@@ -114,7 +114,8 @@ def test_private_unlisted_invite_only_and_offline_events_never_appear():
     assert response.status_code == 200
     titles = [row["title"] for row in response.data["events"]["upcoming"]]
     assert titles == ["Open jam"]
-    assert set(response.data["events"]["upcoming"][0]) == {"public_token", "title", "starts_at", "ends_at", "image_url"}
+    assert set(response.data["events"]["upcoming"][0]) == {
+        "public_token", "title", "starts_at", "ends_at", "timezone_name", "image_url"}
     body = response.content.decode()
     for hidden in ("Private board", "Unlisted test", "Invite dinner", "Offline page", "Draft idea"):
         assert hidden not in body

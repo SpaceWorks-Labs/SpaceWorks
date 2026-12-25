@@ -60,6 +60,7 @@ def hosted_insights(events, *, now=None):
     ranked = (window.annotate(attended_count=Count("registrations", filter=attended, distinct=True))
               .filter(attended_count__gte=K).order_by("-attended_count", "-starts_at", "pk")[:TOP])
     top = [{"event_id": row.pk, "title": row.title, "starts_at": row.starts_at,
+            "timezone_name": row.timezone_name,
             "attended": row.attended_count} for row in ranked]
     return {"window_days": WINDOW_DAYS, "k": K, "top_events": top, "returning": returning_share(window)}
 

@@ -50,7 +50,8 @@ def events_section(makerspace, window):
     return {
         "upcoming": [{
             "public_token": str(event.public_token), "title": event.title,
-            "starts_at": event.starts_at, "ends_at": event.ends_at, "image_url": _cover(event),
+            "starts_at": event.starts_at, "ends_at": event.ends_at,
+            "timezone_name": event.timezone_name, "image_url": _cover(event),
         } for event in upcoming[:UPCOMING_LIMIT]],
         "upcoming_count": suppressed(upcoming.count()),
         "held": suppressed(held.count()),

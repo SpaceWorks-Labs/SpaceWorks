@@ -114,6 +114,7 @@ def series_turnout(event, *, actor=None):
                       attended=Count("registrations", filter=Q(registrations__is_crew=False,
                                                            registrations__status="attended"))))
     return [{"event_id": row.pk, "title": row.title, "starts_at": row.starts_at,
+             "timezone_name": row.timezone_name,
              "registered": row.registered, "attended": row.attended} for row in rows]
 
 

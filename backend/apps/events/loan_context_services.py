@@ -78,6 +78,7 @@ def _view(actor, req, row, intended):
         # Uniform permission avoids disclosing whether a hidden participant exists.
         result = {"active": True, "revision": row.revision, "event_id": safe_id(old.pk),
                   "event_title": old.title, "starts_at": old.starts_at,
+                  "timezone_name": old.timezone_name,
                   "may_view_participant": may_participant, "can_write": may_participant}
         if may_participant:
             result["participant_registration_id"] = safe_id(row.participant_registration_id) if row.participant_registration_id else None

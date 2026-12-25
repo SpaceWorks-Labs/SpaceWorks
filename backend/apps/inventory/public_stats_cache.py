@@ -48,7 +48,7 @@ def _key(makerspace):
         from .public_stats_events import UPCOMING_LIMIT, listed_upcoming
 
         cards = listed_upcoming(makerspace).values_list(
-            "pk", "public_token", "title", "starts_at", "ends_at", "image_key", "series__image_key",
+            "pk", "public_token", "title", "starts_at", "ends_at", "timezone_name", "image_key", "series__image_key",
             "series_override_fields",
         )[:UPCOMING_LIMIT]
         for card in cards:

@@ -24,7 +24,8 @@ def _event(actor, space, session):
     if event.makerspace_id != space.pk or not event_authority.can(actor, event, VIEW):
         return None
     return {"event_id": event.pk, "title": event.title, "starts_at": event.starts_at,
-            "ends_at": event.ends_at, "registration_status": registration.status}
+            "ends_at": event.ends_at, "timezone_name": event.timezone_name,
+            "registration_status": registration.status}
 
 
 def _booking(actor, space, session, window_end):

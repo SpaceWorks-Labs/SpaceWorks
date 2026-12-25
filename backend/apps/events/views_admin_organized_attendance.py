@@ -27,6 +27,7 @@ class OrganizedAttendanceRowSerializer(serializers.Serializer):
     title = serializers.CharField()
     venue_name = serializers.CharField()
     starts_at = serializers.DateTimeField()
+    timezone_name = serializers.CharField(help_text="The event's own clock, on which its times are shown.")
     status = serializers.CharField()
     registered = serializers.IntegerField()
     attended = serializers.IntegerField()
@@ -65,7 +66,7 @@ class OrganizedEventAttendanceView(APIView):
         truncated = len(page) > LIMIT
         results = [{
             "event_id": event.pk, "title": event.title, "venue_name": event.makerspace.name,
-            "starts_at": event.starts_at, "status": event.status, "registered": event.registered_count,
+            "starts_at": event.starts_at, "timezone_name": event.timezone_name, "status": event.status, "registered": event.registered_count,
             "attended": event.attended_count,
             "attendance_rate_percent": _rate(event.attended_count, event.registered_count),
         } for event in page[:LIMIT]]

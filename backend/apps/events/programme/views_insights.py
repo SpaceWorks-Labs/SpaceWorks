@@ -32,6 +32,7 @@ class TopEventSerializer(serializers.Serializer):
     event_id = serializers.IntegerField()
     title = serializers.CharField()
     starts_at = serializers.DateTimeField()
+    timezone_name = serializers.CharField(help_text="The event's own clock, on which its times are shown.")
     attended = serializers.IntegerField(min_value=0)
 
 

@@ -6,6 +6,7 @@ class RelatedEventSerializer(serializers.Serializer):
     title = serializers.CharField()
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
+    timezone_name = serializers.CharField(help_text="The event's own clock, on which its times are shown.")
     registration_status = serializers.CharField()
 
 

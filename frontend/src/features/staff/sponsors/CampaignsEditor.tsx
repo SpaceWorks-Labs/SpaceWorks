@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { EmptyState, Field, ListRow, Modal, StatusPill } from "../../../components/ui";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { campaignStatus, donationStaffApi, donationStaffKeys, type CampaignInput, type StaffCampaign } from "./staffDonationsApi";
 import { fundraisingError } from "./staffSponsorsApi";
 import { EventTimeInput } from "../../events/EventTimeInput";
@@ -90,7 +91,7 @@ function CampaignLink({ makerspaceSlug, row }: { makerspaceSlug: string; row: St
     <button type="button" className="desk-button-ghost min-h-11" onClick={() => void Promise.resolve()
       .then(() => navigator.clipboard.writeText(url)).then(() => setCopied("yes"), () => setCopied("failed"))}>
       {t({ id: "fundraising.campaign.copyLink", message: "Copy link" })}</button>
-    <span role="status">{copied === "yes" ? t({ id: "fundraising.campaign.linkCopied", message: "Link copied" })
-      : copied === "failed" ? t({ id: "fundraising.campaign.copyFailed", message: "Could not copy. Select the address instead." }) : null}</span>
+    <LiveStatus as="span">{copied === "yes" ? t({ id: "fundraising.campaign.linkCopied", message: "Link copied" })
+      : copied === "failed" ? t({ id: "fundraising.campaign.copyFailed", message: "Could not copy. Select the address instead." }) : null}</LiveStatus>
   </div>;
 }

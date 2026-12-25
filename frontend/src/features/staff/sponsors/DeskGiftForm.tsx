@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Field, Modal } from "../../../components/ui";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { fieldErrors } from "../../../lib/api/errors";
 import { SETTLEMENT_METHODS } from "../paymentsApi";
 import { donationStaffApi, invalidateFundraising, type DeskGiftInput, type StaffCampaign } from "./staffDonationsApi";
@@ -35,7 +36,7 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
     ? fundraisingError(save.error) : "";
   if (waiting) return <Modal open onClose={onClose} title={t`Record a gift received in person`}>
     <div className="grid gap-3">
-      <p role="status">{t({ id: "fundraising.gift.awaitingDone", message: "Waiting for a second person to confirm. The gift counts as received once they do." })}</p>
+      <LiveStatus>{t({ id: "fundraising.gift.awaitingDone", message: "Waiting for a second person to confirm. The gift counts as received once they do." })}</LiveStatus>
       <button type="button" className="desk-button justify-self-end" onClick={onClose}>{t({ id: "fundraising.gift.awaitingClose", message: "Close" })}</button>
     </div>
   </Modal>;

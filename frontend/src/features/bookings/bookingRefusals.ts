@@ -8,7 +8,7 @@ import { StructuredApiError } from "../../lib/api/errors";
  */
 export function bookingRefusalText(error: unknown): string | undefined {
   if (!(error instanceof StructuredApiError)) return undefined;
-  if (error.status === 403 && error.code === "machine_access_expired") return t`The booker's machine access has ended. A space manager can renew it in Machines, under Machine access.`;
+  if (error.status === 403 && error.code === "machine_access_expired") return t`The booker's machine access has ended. The machine's manager can renew it in Machines, under Machine access.`;
   if (error.status === 403 && error.code === "no_machine_access") return t`The booker needs machine access before this booking can be approved.`;
   if (error.status !== 409) return undefined;
   switch (error.code) {

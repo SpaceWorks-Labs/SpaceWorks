@@ -31,7 +31,7 @@ Bietet dir das Team einen Pass per E-Mail an, wartet er unter **Dir angebotene P
 
 ## Was ein Gast darf
 
-Der Space entscheidet, was ein Pass freischaltet. Ausleihen kann **Keine Ausleihe**, **Nur vor Ort, Rückgabe bis zum Ende des Passes** oder volle Ausleihe mit Kaution sein. Die Maschinennutzung kann ausgeschlossen sein, beaufsichtigt in einer Sitzung mit Anleitung stattfinden oder erlaubt sein, nachdem die Space-Leitung den Zugang zu dieser Maschine freigegeben hat.
+Der Space entscheidet, was ein Pass freischaltet. Ausleihen kann **Keine Ausleihe**, **Nur vor Ort, Rückgabe bis zum Ende des Passes** oder volle Ausleihe mit Kaution sein. Die Maschinennutzung kann ausgeschlossen sein, beaufsichtigt in einer Sitzung mit Anleitung stattfinden oder erlaubt sein, nachdem die Maschinenverwaltung den Zugang zu dieser Maschine freigegeben hat.
 
 Nach mehreren Besuchen siehst du eventuell **Gefallen dir deine Besuche?** mit einem Link zum Beitritt. Mit dem Beitritt wird der Gast zum Mitglied und der Pass endet.
 

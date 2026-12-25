@@ -65,7 +65,7 @@ export function GuestPassPolicySettings({ makerspaceId }: { makerspaceId: number
         <Field label={t`Guest borrowing`} error={errors.on("guest_borrowing_mode")}><select className="desk-input w-full" value={draft.guest_borrowing_mode} onChange={(event) => set("guest_borrowing_mode", event.target.value as GuestPassPolicy["guest_borrowing_mode"])}>
           {BORROW_MODES.map((mode) => <option key={mode} value={mode}>{borrowModeLabel(mode)}</option>)}</select></Field>
       </SettingsRow>
-      <SettingsRow label={t`Guest machine use`} helper={t`Supervised: only inside an instructor's session. After access: once a space manager has given the guest access to that machine.`}>
+      <SettingsRow label={t`Guest machine use`} helper={t`Supervised: only inside an instructor's session. After access: once the machine's manager has given the guest access to that machine.`}>
         <Field label={t`Guest machine use`} error={errors.on("guest_machine_mode")}><select className="desk-input w-full" value={draft.guest_machine_mode} onChange={(event) => set("guest_machine_mode", event.target.value as GuestPassPolicy["guest_machine_mode"])}>
           {MACHINE_MODES.map((mode) => <option key={mode} value={mode}>{machineModeLabel(mode)}</option>)}</select></Field>
       </SettingsRow>

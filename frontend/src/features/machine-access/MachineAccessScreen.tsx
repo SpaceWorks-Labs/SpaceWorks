@@ -14,6 +14,6 @@ export function MachineAccessScreen({ makerspaceId, machines, onBack }: { makers
       machines: machines.map(machine => ({ id: machine.id, name: machine.name, machine_type: machine.machine_type.id })) };
   }, [machines]);
   return <DetailLayout title={t`Machine access`} back={{ label: t`Machines`, onClick: onBack }}
-    meta={[t`Who may use which machine, given by a space manager`]} state={{ status: "ready" }}
+    meta={[t`Who may use which machine, given by the machine's manager`]} state={{ status: "ready" }}
     main={<MachineAccessPanel makerspaceId={makerspaceId} targets={targets} />} />;
 }

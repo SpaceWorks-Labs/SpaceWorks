@@ -31,7 +31,7 @@ If staff offer you a pass by e-mail, it waits under **Passes offered to you**, f
 
 ## What a guest may do
 
-The space decides what a pass unlocks. Borrowing may be **No borrowing**, **On site only, due back by the end of the pass**, or full borrowing with a deposit. Machine use may be none, supervised in an instructor's session, or allowed after a space manager gives access to that machine.
+The space decides what a pass unlocks. Borrowing may be **No borrowing**, **On site only, due back by the end of the pass**, or full borrowing with a deposit. Machine use may be none, supervised in an instructor's session, or allowed after the machine's manager gives access to that machine.
 
 After several visits you may see **Enjoying your visits?** with a link to join. Joining turns the guest into a member and ends the pass.
 

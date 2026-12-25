@@ -11,7 +11,7 @@ from rest_framework.exceptions import APIException
 class CertificationsRetired(APIException):
     status_code = 410
     default_code = "certifications_retired"
-    default_detail = gettext_lazy("Machine certifications were retired. A space manager now grants machine access.")
+    default_detail = gettext_lazy("Machine certifications were retired. The machine's manager now grants machine access.")
 
     def __init__(self):
         super().__init__({"detail": self.default_detail, "code": self.default_code}, self.default_code)

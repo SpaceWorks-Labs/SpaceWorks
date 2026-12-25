@@ -19,7 +19,7 @@ export function OpenToAllToggle({ machineId, makerspaceId, value, canEdit, unitL
     <label className="flex min-h-11 items-center gap-2 text-sm">
       <input type="checkbox" checked={current} disabled={!canEdit || unitLocked || save.isPending} onChange={event => save.mutate(event.target.checked)} />
       {t`Open to all members`}</label>
-    <p className="text-sm text-muted">{current ? t`Any active member can use this machine without being given access.` : t`Members need access from a space manager before they can use this machine.`}</p>
+    <p className="text-sm text-muted">{current ? t`Any active member can use this machine without being given access.` : t`Members need access from the machine's manager before they can use this machine.`}</p>
     {canEdit && unitLocked ? <UnitLimitNote /> : null}
     {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </div>;

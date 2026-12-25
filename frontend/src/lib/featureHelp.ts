@@ -75,7 +75,7 @@ export function featureHelp(key: string): string | undefined {
     case "events.pairwise_judging": return t`Judges compare two projects at a time and pick the better one.`;
     case "machines.certification_reminders": return t`Retired: machine access replaced certifications, so this switch does nothing.`;
     case "maintenance.reminders": return t`Notify scoped maintainers before and after maintenance is due.`;
-    case "machines.certifications": return t`Retired: a space manager now gives machine access, so this switch does nothing.`;
+    case "machines.certifications": return t`Retired: the machine's manager now gives machine access, so this switch does nothing.`;
     case "machines.induction_events": return t`Retired: induction events were replaced by machine access, so this switch does nothing.`;
     case "inventory.kiosk": return t`Self-service scanner stations, opened with a station PIN.`;
     case "bookings.passes": return t`Printable passes for people with a booking.`;

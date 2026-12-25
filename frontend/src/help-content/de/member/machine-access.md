@@ -1,6 +1,6 @@
 ---
 title: Mein Maschinenzugang
-summary: Sieh, zu welchen Maschinen dir die Space-Leitung Zugang gegeben hat und wann er endet.
+summary: Sieh, zu welchen Maschinen du Zugang hast und wann er endet.
 order: 84
 keywords: Maschinenzugang, Freigabe, abgelaufen, offen für alle Mitglieder, Zertifikat, Einweisung, machine access, grant, expired, open to all members, certification, training
 ---

@@ -39,7 +39,7 @@ describe("OpenToAllToggle", () => {
     const client = new QueryClient();
     client.setQueryData(["machine", 9], { open_to_all_members: false });
     wrap(<OpenToAllToggle machineId={9} makerspaceId={4} value={false} canEdit />, client);
-    expect(screen.getByText("Members need access from a space manager before they can use this machine.")).toBeVisible();
+    expect(screen.getByText("Members need access from the machine's manager before they can use this machine.")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Open to all members" }));
     expect(await screen.findByText("Any active member can use this machine without being given access.")).toBeVisible();
     expect(api.staffRequest).toHaveBeenCalledWith("/admin/machines/9/open-access", { method: "PATCH", body: JSON.stringify({ open_to_all_members: true }) });

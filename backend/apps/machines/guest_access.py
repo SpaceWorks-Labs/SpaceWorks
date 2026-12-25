@@ -57,6 +57,6 @@ def require_guest_machine(guest_pass, user, makerspace, *, machine=None, machine
         if not allowed:
             raise GuestMachineRefused(
                 "guest_pass_machine_access_required",
-                gettext("A guest needs machine access from a space manager for this machine first."))
+                gettext("A guest needs machine access from the machine's manager for this machine first."))
         return
     raise GuestMachineRefused("guest_pass_no_machines", gettext("Your guest pass does not include machine use."))

@@ -13,7 +13,7 @@ export function BookableSpaceMachineType({ makerspaceId, value, onChange }: {
       {value && !rows.some((row) => row.id === value) ? <option value={value}>{t`Existing training link`}</option> : null}
       {rows.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
     </select>
-    <span className="text-xs font-normal text-muted">{t`Members need machine access from a space manager to book this room.`}</span>
+    <span className="text-xs font-normal text-muted">{t`Members need machine access from the machine's manager to book this room.`}</span>
     {query.isLoading ? <LogoLoader label={t`Loading machine types…`} size={48} className="min-h-16 py-3" /> : null}
     {query.isError ? <span className="text-xs font-normal text-muted">{t`Machine types are unavailable. Staff with machine scope can configure the training link while Machines is enabled.`}</span> : null}
   </label>;

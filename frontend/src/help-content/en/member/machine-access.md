@@ -1,6 +1,6 @@
 ---
 title: My machine access
-summary: See which machines a space manager has given you access to, and when it ends.
+summary: See which machines you have been given access to, and when it ends.
 order: 84
 keywords: machine access, grant, expired, open to all members, certification, training
 ---

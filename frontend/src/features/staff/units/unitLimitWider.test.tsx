@@ -14,7 +14,12 @@ import { ReimbursementRequests } from "../eventReimbursements/ReimbursementReque
 import { StaffClaimForm } from "../eventReimbursements/StaffClaimForm";
 import { DeviceIdentitySection } from "../panels/DeviceIdentitySection";
 import { AdapterBindings } from "../panels/machine/adapters/AdapterBindings";
+import { AdapterDetail } from "../panels/machine/adapters/AdapterDetail";
+import { AdapterTypeProfiles } from "../panels/machine/adapters/AdapterTypeProfiles";
 import type { AdapterSummary, AdapterSwitches } from "../panels/machine/adapters/adaptersApi";
+import { PrinterBindingsSection } from "../panels/machine/integrations/PrinterBindingsSection";
+import { TypeIntegrationSection } from "../panels/machine/integrations/TypeIntegrationSection";
+import type { Machine } from "../machinesApi";
 import { markBoughtError } from "../panels/MarkBoughtDialog";
 import { ProcurementRow, type ToBuyItem } from "../panels/ProcurementPanelRows";
 
@@ -26,6 +31,9 @@ const refusal = new StructuredApiError(403, { code: "unit_scope_forbids", detail
 const scope = { actorId: 1, makerspaceId: 7, eventId: 5 };
 const quiz = { id: 4, title: "Laser safety", description: "", revision: 1, archived_at: null, created_at: "2026-11-01T09:00:00Z",
   updated_at: "2026-11-01T09:00:00Z", question_count: 1, attempts: 2 };
+const page = (results: object[]) => ({ count: results.length, next: null, previous: null, results });
+const bridge = { id: "d", name: "Bridge", status: "active", online: true, offline_since: null, last_seen_at: null, adapter_kind: null,
+  vendor: "", software_version: "", capabilities: [], config_version: 1, hello_at: null };
 const travel = (budget: object) => ({ id: 3, uuid: "u", version: 1, state: "requested", kind: "travel", member_id: 9, owner_label: "Asha",
   currency: "INR", estimated_total_minor: 5000, category_estimates: [], submitted_at: null, reason_code: "", budget, award: null,
   allowed_actions: ["decide"], tiers: [] });
@@ -33,6 +41,16 @@ const travel = (budget: object) => ({ id: 3, uuid: "u", version: 1, state: "requ
 function serve(scoped: boolean) {
   request.mockImplementation(async path => {
     if (path.includes("/member-units")) return { levels: [], templates: [], limit: null, used: 1, scoped, limited_staff: null, units: [] };
+    if (path.endsWith("/adapters/d")) return { ...bridge, bindings: [] };
+    if (path.endsWith("/webhook")) return { url: "https://hooks.example.com/a", enabled: true, include_data: false, secret_version: 1 };
+    if (path.endsWith("/webhook/deliveries")) return { results: [] };
+    if (path.endsWith("/machine-types")) return [{ id: 8, name: "Laser" }];
+    if (path.endsWith("/adapter-profile")) return { machine_type_id: 8, config: {}, updated_at: null };
+    if (path.endsWith("/integrations")) return [{ id: "i1", kind: "printer_agent", enabled: false }];
+    if (path.includes("/device-printer-bindings")) return page([{ id: "p1", device: "d2", machine: 21, enabled: true, auto_apply_terminal: false }]);
+    if (path.includes("/makerspace/7/devices")) return page([{ id: "d2", name: "Bench printer", kind: "printer", status: "active" }]);
+    if (path.includes("/printer-jobs")) return page([]);
+    if (path.includes("/machine-service/board")) return { lanes: [] };
     if (path.endsWith("/versions")) return { current: 1, results: [] };
     if (path.includes("/quizzes/4")) return { ...quiz, schema: newQuizSchema() };
     if (path.includes("/quizzes")) return { count: 1, next: null, previous: null, results: [quiz] };
@@ -45,6 +63,11 @@ function serve(scoped: boolean) {
 }
 const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
   <MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
+const detail = (view: string) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  <MemoryRouter initialEntries={[`/?adapter_view=${view}`]}><AdapterDetail makerspaceId={7} adapterId="d" switches={{} as AdapterSwitches} onBack={vi.fn()} /></MemoryRouter>
+</QueryClientProvider>);
+const connection = () => wrap(<><PrinterBindingsSection makerspaceId={7} machineTypeId={8} machines={[{ id: 21, name: "Prusa" }] as Machine[]} />
+  <TypeIntegrationSection makerspaceId={7} machineTypeId={8} /></>);
 const device = (over: Partial<Device>) => ({ id: "d", makerspace: 7, name: "Bridge", kind: "adapter", status: "active", key_fingerprint: "abc",
   key_version: 1, offline_threshold_seconds: 300, ...over } as Device);
 const item = (over: Partial<ToBuyItem>): ToBuyItem => ({ id: 4, kind: "hardware", machine_type: null, machine_type_name: null, name: "Glue",
@@ -75,6 +98,40 @@ describe("a role limited to one unit", () => {
     unmount();
     wrap(<DeviceIdentitySection device={device({ kind: "label_printer" })} onGrant={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Rotate key" })).toBeEnabled();
+  });
+
+  it.each([true, false])("treats a printer that is bound to a machine like an adapter in use (2325, bound: %s)", async bound => {
+    wrap(<DeviceIdentitySection device={device({ kind: "printer", whole_space_only: bound })} onGrant={vi.fn()} />);
+    if (bound) expect(await screen.findByText(WHY)).toBeVisible();
+    expect((screen.getByRole("button", { name: "Rotate key" }) as HTMLButtonElement).disabled).toBe(bound);
+  });
+
+  it("cannot revoke a working adapter or change its webhook and config (F8)", async () => {
+    const { unmount } = detail("webhook");
+    expect(await screen.findByText(WHY)).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Save webhook" })).toBeDisabled();
+    for (const name of ["Rotate secret", "Turn off"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Revoke adapter/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText(/only staff of the whole space can revoke it/)).toBeVisible();
+    unmount();
+    detail("offline");
+    expect(await screen.findByLabelText(/New config/)).toBeDisabled();
+    expect(await screen.findByText(WHY)).toBeVisible();
+  });
+
+  it("reads the safety defaults and the printer connection of a type, and changes neither (F8)", async () => {
+    const { unmount } = wrap(<AdapterTypeProfiles makerspaceId={7} />);
+    expect(await screen.findByText(WHY)).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Save defaults", hidden: true })).toBeDisabled();
+    unmount();
+    connection();
+    expect(await screen.findByText(WHY)).toBeVisible();
+    expect(await screen.findByText(/not change or disconnect a connected printer/)).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Disconnect" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Remove" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Switched on" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Connected" })).toBeDisabled();
+    expect(screen.getByLabelText("Printer device")).toBeEnabled();
   });
 
   it("is told why the event's travel budget is closed", async () => {
@@ -112,6 +169,18 @@ describe("a role limited to one unit", () => {
 
 describe("whole-space staff", () => {
   beforeEach(() => serve(false));
+
+  it("change the adapter, the type's defaults and its connection as before", async () => {
+    const { unmount } = detail("webhook");
+    expect(await screen.findByRole("button", { name: "Save webhook" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Revoke adapter/ })).not.toHaveAttribute("aria-disabled", "true");
+    unmount();
+    wrap(<AdapterTypeProfiles makerspaceId={7} />);
+    connection();
+    expect(await screen.findByRole("button", { name: "Save defaults", hidden: true })).toBeEnabled();
+    for (const name of ["Disconnect", "Remove"]) expect(await screen.findByRole("button", { name })).toBeEnabled();
+    expect(screen.queryByText(WHY)).toBeNull();
+  });
 
   it("change tests, keys and budgets as before", async () => {
     wrap(<><QuizDesk makerspaceId={7} /><DeviceIdentitySection device={device({})} onGrant={vi.fn()} /><ReimbursementRequests scope={scope} /></>);

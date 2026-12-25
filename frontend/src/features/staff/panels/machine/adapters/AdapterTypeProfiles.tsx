@@ -12,6 +12,7 @@ import { LogoLoader } from "../../../../../components/LogoLoader";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 import { draftAfterSave } from "../../../../../lib/keepTyped";
+import { UnitLimitNote, useUnitLimited } from "../../../units/unitLimit";
 
 const toMinutes = (value: string) => { const n = Number(value); return value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 1440 ? n : undefined; };
 
@@ -56,12 +57,14 @@ function ProfileForm({ makerspaceId, typeId, name, profile, reloadError }: Props
 export function AdapterTypeProfiles({ makerspaceId }: { makerspaceId: number }) {
   const types = useQuery({ queryKey: machineKeys.types(makerspaceId), queryFn: () => getMachineTypes(makerspaceId) });
   const rows = collectionResults(types.data);
+  const limited = useUnitLimited(makerspaceId);
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Set safety defaults once per kind of machine. Each adapter target on a machine of that type follows them unless it overrides a value.`}</p>
     {types.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
     <ErrorBlock error={types.error} resource={t`machine types`} onRetry={() => { void types.refetch(); }} />
     {types.isSuccess && !rows.length ? <p className="text-sm text-muted">{t`No machine types yet.`}</p> : null}
+    {limited && rows.length ? <UnitLimitNote /> : null}
     {rows.map(row => <details key={row.id} className="rounded-2xl border border-line bg-panel p-4"><summary className="cursor-pointer font-semibold">{row.name}</summary>
-      <div className="mt-3"><TypeProfileForm makerspaceId={makerspaceId} typeId={row.id} name={row.name} /></div></details>)}
+      <fieldset disabled={limited} className="m-0 mt-3 min-w-0 border-0 p-0"><TypeProfileForm makerspaceId={makerspaceId} typeId={row.id} name={row.name} /></fieldset></details>)}
   </div>;
 }

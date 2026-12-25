@@ -13,6 +13,7 @@ import { useTargetLabel } from "./bindingTargets";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../../../lib/unsavedWork";
+import { UnitLimitNote } from "../../../units/unitLimit";
 
 const healthTone = (health: string | undefined) => health === "ok" ? "success" as const : health === "degraded" ? "warn" as const : health === "failing" ? "danger" as const : "neutral" as const;
 export const healthLabel = (health: string | undefined) => health === "ok" ? t`Healthy` : health === "degraded" ? t`Degraded` : health === "failing" ? t`Failing` : t`Not reported`;
@@ -76,7 +77,7 @@ function PushConfig({ adapterId, versions }: { adapterId: string; versions: Conf
 }
 
 /** The offline access cache status of each binding (never the digests) and the versioned config pushed to the adapter (decision 321f, g). */
-export function AdapterOfflineConfig({ makerspaceId, adapter }: { makerspaceId: number; adapter: AdapterSummary }) {
+export function AdapterOfflineConfig({ makerspaceId, adapter, locked = false }: { makerspaceId: number; adapter: AdapterSummary; locked?: boolean }) {
   const caches = adapter.bindings.filter(row => row.capabilities.includes("access.cache"));
   const label = useTargetLabel(makerspaceId, caches);
   const versions = useQuery({ queryKey: mediaKeys.configs(adapter.id), queryFn: () => mediaApi.configVersions(adapter.id) });
@@ -94,7 +95,8 @@ export function AdapterOfflineConfig({ makerspaceId, adapter }: { makerspaceId: 
       <h3 className="title-section">{t`Config versions`}</h3>
       <p className="text-sm text-muted">{t`Settings the adapter fetches and confirms. Do not put passwords or tokens here; keep those on the adapter.`}</p>
       <LoadedForm query={versions} message={adapterErrorMessage}>{rows => <>
-        <PushConfig adapterId={adapter.id} versions={Array.isArray(rows) ? rows : []} />
+        {locked ? <UnitLimitNote /> : null}
+        <fieldset disabled={locked} className="m-0 grid min-w-0 border-0 p-0"><PushConfig adapterId={adapter.id} versions={Array.isArray(rows) ? rows : []} /></fieldset>
         <ul className="grid gap-2" aria-label={t`Pushed versions`}>{(Array.isArray(rows) ? rows : []).map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3 text-sm">
           <strong>{t`Version ${ph({ version: row.version })}`}</strong><StatusPill label={ackLabel(row)} tone={row.ack_outcome === "applied" ? "success" : row.ack_outcome === "rejected" ? "danger" : "warn"} />
           <span className="text-muted"><RelativeTime date={row.created_at} /></span>{row.ack_detail ? <span>{row.ack_detail}</span> : null}</li>)}</ul></>}</LoadedForm>

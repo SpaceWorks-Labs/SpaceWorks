@@ -18,6 +18,7 @@ import { AdapterWatch } from "./AdapterWatch";
 import { ShelfPointer } from "./ShelfPointer";
 import { adapterErrorMessage, adapterKindLabel, capabilityLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type AdapterSwitches } from "./adaptersApi";
+import { useUnitLimited } from "../../../units/unitLimit";
 
 export function AdapterDetail({ makerspaceId, adapterId, switches, onBack }: {
   makerspaceId: number; adapterId: string; switches: AdapterSwitches; onBack: () => void;
@@ -40,6 +41,8 @@ export function AdapterDetail({ makerspaceId, adapterId, switches, onBack }: {
     ...(switches.kiosk && data && isKioskAdapter(data) ? [{ key: "kiosk", label: t`Kiosk`, href: "#" }] : []), { key: "webhook", label: t`Webhook`, href: "#" }, { key: "logs", label: t`Logs`, href: "#" }];
   const active = tabs.find(tab => tab.key === params.get("adapter_view"))?.key ?? "status";
   const revoked = data?.status === "revoked";
+  // Decisions 2296 and 2311: an adapter that serves somebody runs machines of every unit, so its webhook, its config and revoking it are whole-space work.
+  const locked = useUnitLimited(makerspaceId, Boolean(data && (data.status !== "pending" || data.bindings.length)));
   const online = data?.online ?? false;
   return <>
     <DetailLayout back={{ label: t`All adapters`, onClick: onBack }} title={data?.name ?? t`Device adapter`}
@@ -60,13 +63,14 @@ export function AdapterDetail({ makerspaceId, adapterId, switches, onBack }: {
         {active === "detections" ? <AdapterDetections makerspaceId={makerspaceId} adapter={data} /> : null}
         {active === "telemetry" ? <AdapterTelemetry makerspaceId={makerspaceId} adapter={data} /> : null}
         {active === "diagnostics" ? <AdapterDiagnostics makerspaceId={makerspaceId} adapter={data} bundles={Boolean(switches.artifacts)} /> : null}
-        {active === "offline" ? <AdapterOfflineConfig makerspaceId={makerspaceId} adapter={data} /> : null}
+        {active === "offline" ? <AdapterOfflineConfig makerspaceId={makerspaceId} adapter={data} locked={locked} /> : null}
         {active === "kiosk" ? <AdapterKiosk makerspaceId={makerspaceId} adapter={data} /> : null}
-        {active === "webhook" ? <AdapterWebhook makerspaceId={makerspaceId} adapterId={adapterId} /> : null}
+        {active === "webhook" ? <AdapterWebhook makerspaceId={makerspaceId} adapterId={adapterId} locked={locked} /> : null}
         {active === "logs" ? <AdapterLogs makerspaceId={makerspaceId} adapter={data} /> : null}
       </div> : null}
       danger={data && !revoked ? [{ title: t`Revoke this adapter`, consequence: t`The bridge stops working at once. Its history stays in the logs. This cannot be undone.`,
-        action: { label: t`Revoke adapter`, pending: revoke.isPending, onClick: () => revoke.mutate(),
+        action: { label: t`Revoke adapter`, pending: revoke.isPending, disabled: locked,
+          disabledReason: locked ? t`This device runs machines of the whole space, so only staff of the whole space can revoke it.` : undefined, onClick: () => revoke.mutate(),
           confirm: { title: t`Revoke ${ph({ name: data.name })}?`, message: t`The bridge will be cut off immediately. To use that hardware again you will enrol a new bridge and bind it again.`, confirmLabel: t`Revoke adapter` } } }] : undefined} />
   </>;
 }

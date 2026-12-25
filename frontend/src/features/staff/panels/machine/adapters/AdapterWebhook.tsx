@@ -9,6 +9,7 @@ import { adapterError, adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Webhook } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { UnitLimitNote } from "../../../units/unitLimit";
 
 /** The `whsec_` secret, shown exactly once after a save that created it or a rotation. */
 function SecretReveal({ secret, onDone }: { secret: string; onDone: () => void }) {
@@ -26,7 +27,7 @@ function SecretReveal({ secret, onDone }: { secret: string; onDone: () => void }
 }
 
 /** Optional push endpoint of an adapter: a content-free wake-up so the bridge need not poll. The work is still leased over the signed API. */
-export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: number; adapterId: string }) {
+export function AdapterWebhook({ makerspaceId, adapterId, locked = false }: { makerspaceId: number; adapterId: string; locked?: boolean }) {
   const client = useQueryClient();
   const hook = useQuery({ queryKey: adapterKeys.webhook(makerspaceId, adapterId), queryFn: () => adaptersApi.webhook(adapterId), retry: false });
   const deliveries = useQuery({ queryKey: adapterKeys.deliveries(makerspaceId, adapterId), queryFn: () => adaptersApi.deliveries(adapterId), refetchInterval: 30_000, enabled: hook.isSuccess });
@@ -59,8 +60,9 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
     <p className="text-sm text-muted">{t`A webhook only wakes the bridge up when work is waiting. It carries no member or job details, and the work is still fetched over the bridge's signed connection.`}</p>
     {secret ? <SecretReveal secret={secret} onDone={() => setSecret("")} /> : null}
     {disabled ? <Callout size="inline" tone="danger" lead={t`This webhook switched itself off.`} body={current?.disabled_reason || t`It failed ten times in a row.`}
-      action={{ label: t`Re-enable`, onClick: () => current && save.mutate({ url: current.url, include_data: current.include_data }) }} /> : null}
-    <form className="grid gap-3 rounded-2xl border border-line bg-panel p-4" aria-label={t`Webhook settings`}
+      action={locked ? undefined : { label: t`Re-enable`, onClick: () => current && save.mutate({ url: current.url, include_data: current.include_data }) }} /> : null}
+    {locked ? <UnitLimitNote /> : null}
+    <fieldset disabled={locked} className="m-0 grid min-w-0 border-0 p-0"><form className="grid gap-3 rounded-2xl border border-line bg-panel p-4" aria-label={t`Webhook settings`}
       onSubmit={event => { event.preventDefault(); save.mutate({ url: shownUrl.trim(), include_data: shownNames }); }}>
       <div className="flex flex-wrap items-center gap-2"><h3 className="title-section flex-1">{t`Webhook`}</h3>
         {current ? <StatusPill label={disabled ? t`Switched off` : t`On`} tone={disabled ? "danger" : "success"} /> : null}</div>
@@ -75,7 +77,7 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
         {current && !disabled ? <button type="button" className="desk-button" onClick={() => ask("off")}>{t`Turn off`}</button> : null}
       </div>
       {absent ? <p className="text-sm text-muted">{t`No webhook yet. The bridge polls instead.`}</p> : null}
-    </form>
+    </form></fieldset>
     {current ? <section className="grid gap-2" aria-label={t`Deliveries`}><h3 className="title-section">{t`Deliveries`}</h3>
       {deliveries.data?.results.length ? <ul className="grid gap-2">{deliveries.data.results.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
         <div className="min-w-0 flex-1"><p className="font-semibold">{row.type}</p>

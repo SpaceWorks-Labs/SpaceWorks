@@ -15,6 +15,7 @@ import { PrinterJobsList } from "./PrinterJobsList";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
+import { useUnitLimited } from "../../../units/unitLimit";
 
 export function PrinterBindingsSection({ makerspaceId, machineTypeId, machines }: {
   makerspaceId: number; machineTypeId: number; machines: Machine[];
@@ -22,6 +23,7 @@ export function PrinterBindingsSection({ makerspaceId, machineTypeId, machines }
   const bindings = usePrinterBindings(makerspaceId);
   const devices = useQuery({ queryKey: [...deviceQueryKeys.root(makerspaceId), "list", "all"], queryFn: () => collectPublicPages(page => devicesApi.list(makerspaceId, page)) });
   const change = useBindingMutation(makerspaceId);
+  const limited = useUnitLimited(makerspaceId);
   const [removing, setRemoving] = useState<PrinterBinding | null>(null);
   const machineIds = new Set(machines.map(machine => machine.id));
   const rows = (bindings.data ?? []).filter(row => row.machine !== null && machineIds.has(row.machine));
@@ -31,6 +33,8 @@ export function PrinterBindingsSection({ makerspaceId, machineTypeId, machines }
   return <section className="grid gap-3 rounded-xl border border-line bg-panel p-3" aria-label={t`Printer connections`}>
     <h3 className="title-panel">{t`Printer connections`}</h3>
     <p className="text-sm text-muted">{t`Connect an enrolled printer device to a machine of this type. Add and enrol devices in the Devices tab.`}</p>
+    {limited ? <p role="note" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">
+      {t`Your role is limited to one unit. You can connect a printer to a machine that your unit added and that nothing drives yet, but not change or disconnect a connected printer.`}</p> : null}
     {bindings.isLoading ? <LogoLoader label={t`Loading printer connections…`} size={48} className="min-h-16 py-3" /> : null}
     {bindings.error ? <ErrorBlock error={bindings.error} resource={t`printer connections`} onRetry={isRetryable(bindings.error) ? () => void bindings.refetch() : undefined} /> : null}
     {bindings.isSuccess && !rows.length ? <p className="text-sm text-muted">{t`No printer is connected to these machines yet.`}</p> : null}
@@ -40,11 +44,11 @@ export function PrinterBindingsSection({ makerspaceId, machineTypeId, machines }
           <span className="text-muted">{t`Drives ${ph({ machineName: machineName(row.machine) })}`}</span></span>
         <StatusPill tone={row.enabled ? "success" : "neutral"} label={row.enabled ? t`On` : t`Off`} />
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={row.enabled}
-          disabled={change.isPending} onChange={event => change.mutate({ id: row.id, patch: { enabled: event.target.checked } })} />{t`Connected`}</label>
+          disabled={change.isPending || limited} onChange={event => change.mutate({ id: row.id, patch: { enabled: event.target.checked } })} />{t`Connected`}</label>
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={row.auto_apply_terminal}
-          disabled={change.isPending} onChange={event => change.mutate({ id: row.id, patch: { auto_apply_terminal: event.target.checked } })} />
+          disabled={change.isPending || limited} onChange={event => change.mutate({ id: row.id, patch: { auto_apply_terminal: event.target.checked } })} />
           {t`Apply results automatically`}</label>
-        <button type="button" className="desk-button-ghost min-h-11" onClick={() => setRemoving(row)}>{t`Disconnect`}</button>
+        <button type="button" className="desk-button-ghost min-h-11" disabled={limited} onClick={() => setRemoving(row)}>{t`Disconnect`}</button>
       </li>)}
     </ul>
     {devices.isLoading ? <LogoLoader label={t`Loading devices…`} size={48} className="min-h-16 py-3" /> : null}

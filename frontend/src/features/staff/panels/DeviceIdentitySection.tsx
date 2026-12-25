@@ -61,8 +61,8 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
       void client.invalidateQueries({ queryKey: deviceQueryKeys.root(device.makerspace) });
     },
   });
-  // Decision 2296: an adapter in use runs machines of every unit, so a new key for it, or revoking it, is whole-space work (2311).
-  const keyLocked = useUnitLimited(device.makerspace, device.kind === "adapter" && device.status !== "pending");
+  // Decisions 2296, 2311 and 2325: an adapter in use, or a printer bound to a machine, works for every unit, so a new key for it, or revoking it, is whole-space work.
+  const keyLocked = useUnitLimited(device.makerspace, device.whole_space_only ?? (device.kind === "adapter" && device.status !== "pending"));
   const dirty = name !== device.name || threshold !== device.offline_threshold_seconds;
   const quotaRefusal = action.variables === "enrollment" && action.error instanceof StructuredApiError
     && action.error.status === 409 && (action.error.code === "devices_quota_reached" || action.error.code === "adapter_bridges_quota_reached");
@@ -88,7 +88,7 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
     {quotaRefusal ? <ErrorText message={adapterErrorMessage(action.error)} /> : !confirmRevoke ? <ErrorBlock error={action.error}
       onRetry={action.variables && isRetryable(action.error) ? () => action.mutate(action.variables!) : undefined} /> : null}
     <DangerZone title={t`Revoke device`} consequence={t`Stops signed requests immediately. Enroll the device again to reactivate it.`}
-      action={{ label: t`Revoke device`, disabled: action.isPending || keyLocked || device.status === "revoked", disabledReason: device.status === "revoked" ? t`This device is already revoked.` : keyLocked ? t`This adapter runs machines of the whole space, so only staff of the whole space can revoke it.` : t`Wait for the current change to finish.`, onClick: () => { action.reset(); setConfirmRevoke(true); } }} />
+      action={{ label: t`Revoke device`, disabled: action.isPending || keyLocked || device.status === "revoked", disabledReason: device.status === "revoked" ? t`This device is already revoked.` : keyLocked ? t`This device runs machines of the whole space, so only staff of the whole space can revoke it.` : t`Wait for the current change to finish.`, onClick: () => { action.reset(); setConfirmRevoke(true); } }} />
     <ConfirmDialog open={confirmRevoke} onCancel={() => { setConfirmRevoke(false); action.reset(); }} title={t`Revoke device`}
       onConfirm={() => action.mutate("revoke")} pending={action.isPending} tone="danger" error={action.error}
       message={t`This immediately stops signed requests from this device. Re-enrollment is required to activate it again.`} />

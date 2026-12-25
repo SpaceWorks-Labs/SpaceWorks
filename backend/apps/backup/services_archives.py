@@ -209,11 +209,11 @@ def _run_archive_locked(archive_id, *, manage_lease=True, lease_holder=None):
 @transaction.atomic
 def _claim_archive(archive_id, holder):
     staging_key = f"backup-archives/staging/{archive_id}/{holder}.tar.age"
-    claimed = BackupArchive.objects.filter(
+    claimed = lock_audited_rows(BackupArchive.objects.filter(
         pk=archive_id,
         status=BackupArchive.Status.PENDING,
         build_holder__isnull=True,
-    ).update(
+    ), role="lock_only").update(
         status=BackupArchive.Status.RUNNING,
         build_holder=holder,
         staging_object_key=staging_key,
@@ -229,11 +229,11 @@ def _claim_archive(archive_id, holder):
 
 @transaction.atomic
 def _claim_promotion(archive_id, holder):
-    claimed = BackupArchive.objects.filter(
+    claimed = lock_audited_rows(BackupArchive.objects.filter(
         pk=archive_id,
         status=BackupArchive.Status.RUNNING,
         build_holder=holder,
-    ).update(status=BackupArchive.Status.PROMOTING, updated_at=timezone.now())
+    ), role="lock_only").update(status=BackupArchive.Status.PROMOTING, updated_at=timezone.now())
     if not claimed:
         logger.warning(
             "backup_archive_promotion_claim_lost",

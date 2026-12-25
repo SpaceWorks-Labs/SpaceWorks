@@ -9,7 +9,7 @@ import { downloadStationRoster, endStationSession, resumeStationSession, startSt
 import { loadOfflineState, wipeOfflineState, type OfflineCheckInState } from "../staff/eventCheckInOfflineStore";
 
 vi.mock("../staff/eventCheckInOfflineApi", () => ({ startStationSession: vi.fn(), resumeStationSession: vi.fn(), endStationSession: vi.fn(), downloadStationRoster: vi.fn(), syncStationRoster: vi.fn() }));
-vi.mock("../staff/eventCheckInOfflineStore", () => ({ loadOfflineState: vi.fn(), wipeOfflineState: vi.fn(), UnsentCheckInsError: class extends Error {} }));
+vi.mock("../staff/eventCheckInOfflineStore", () => ({ loadOfflineState: vi.fn(), startNewStationSignIn: vi.fn(async () => undefined), wipeOfflineState: vi.fn(), UnsentCheckInsError: class extends Error {} }));
 vi.mock("../staff/OfflineCheckInOperator", () => ({ OfflineCheckInOperator: ({ download, synchronize, explain }: Parameters<typeof RealOperator>[0]) => {
   const [text, setText] = useState("");
   const run = (work: Promise<unknown>, step: "download" | "send") => { work.catch((cause: unknown) => setText(explain?.(cause, step) ?? "")); };

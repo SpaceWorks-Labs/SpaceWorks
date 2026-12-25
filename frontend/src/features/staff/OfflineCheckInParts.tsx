@@ -1,5 +1,6 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { useRef } from "react";
 
 import { formatLocale } from "../../lib/format";
 import { offlineSyncOutcomeLabel } from "./checkInLabels";
@@ -9,7 +10,9 @@ import { unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineStor
 /** What is left once the attendee list is gone: never removed without a word (decision 2271). */
 export function UnsentWork({ state, tooLate, switchedOff }: { state: OfflineCheckInState; tooLate: boolean; switchedOff: boolean }) {
   const deadline = new Date(state.roster.sync_deadline).toLocaleString(formatLocale());
-  if (!unsentCount(state)) return switchedOff ? null : <p className="text-muted">{t`Everything on this device was sent. Download the roster to scan again.`}</p>;
+  if (!unsentCount(state)) return switchedOff || state.lost?.length ? null : <p className="text-muted">{t`Everything on this device was sent. Download the roster to scan again.`}</p>;
+  const names = guestNames(state);
+  const named = state.operations.some(item => names(item));
   return <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-2 text-warn-ink">
     <p className="font-semibold">{tooLate
       ? plural(ph({ unsentWork: unsentCount(state) }), { one: "# record was not sent in time, and the server no longer takes it.", other: "# records were not sent in time, and the server no longer takes them." })
@@ -18,8 +21,35 @@ export function UnsentWork({ state, tooLate, switchedOff }: { state: OfflineChec
       : switchedOff ? t`Offline check-in is switched off for this event, so the server does not take them. Switch it on again before ${ph({ deadline })} to synchronize, or check those guests in again and remove the records here.`
       : t`The attendee list was removed from this device. Synchronize before ${ph({ deadline })}.`}</p>
     {state.refusal ? <p>{t`The server refused the last attempt: ${ph({ refusal: state.refusal })}`}</p> : null}
-    {state.operations.length ? <details><summary className="cursor-pointer">{t`Times these check-ins were recorded`}</summary>
-      <ul className="mt-1 list-disc pl-5">{state.operations.map(item => <li key={item.operation_id}>{new Date(item.reported_occurred_at).toLocaleString(formatLocale())}</li>)}</ul></details> : null}
+    {state.operations.length ? <details open={named}><summary className="cursor-pointer">{named ? t`Guests whose check-in was not sent` : t`Times these check-ins were recorded`}</summary>
+      <ul className="mt-1 list-disc pl-5">{state.operations.map(item => <li key={item.operation_id} className="break-words">{names(item) ? <><strong>{names(item)}</strong> · </> : null}{new Date(item.reported_occurred_at).toLocaleString(formatLocale())}</li>)}</ul></details> : null}
+  </div>;
+}
+
+/** The name of a record's guest, from whichever attendee list is on this device. */
+function guestNames({ roster }: OfflineCheckInState) {
+  return (item: { checkin_token?: string; registration_id?: number }) => roster.registrations.find(row => item.checkin_token
+    ? row.checkin_token === item.checkin_token : row.registration_id === item.registration_id)?.name ?? "";
+}
+
+/** What an earlier PIN sign-in did not send: staff check these guests in again and tick them off (decision 2341). */
+export function CheckInAgain({ state, onDone }: { state: OfflineCheckInState; onDone: (operationId: string) => Promise<void> }) {
+  const heading = useRef<HTMLParagraphElement>(null);
+  const names = guestNames(state);
+  const lost = state.lost ?? [];
+  if (!lost.length) return null;
+  return <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-2 text-warn-ink">
+    <p ref={heading} tabIndex={-1} role="status" className="font-semibold">{plural(ph({ lostRecords: lost.length }), {
+      one: "# record from before the PIN was entered again can no longer be sent.", other: "# records from before the PIN was entered again can no longer be sent." })}</p>
+    <p>{t`Check these guests in again with their ticket, then tick them off here.`}</p>
+    <ul className="grid gap-2">{lost.map(item => {
+      const guest = names(item) || t`Name no longer on this device`;
+      const recordedAt = new Date(item.occurred_at).toLocaleString(formatLocale());
+      return <li key={item.operation_id} className="flex flex-wrap items-center justify-between gap-2 border-t border-warn pt-2">
+        <span className="min-w-0 break-words"><strong>{guest}</strong><br />{item.checkin_token ? t`Checked in ${ph({ recordedAt })}` : t`Badge printed ${ph({ recordedAt })}`}</span>
+        <button type="button" className="desk-button" aria-label={t`Tick off ${ph({ guest })}, ${ph({ recordedAt })}`}
+          onClick={() => { void onDone(item.operation_id).then(() => heading.current?.focus()); }}>{t`Tick off`}</button>
+      </li>; })}</ul>
   </div>;
 }
 

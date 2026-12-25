@@ -3,7 +3,7 @@ import type { BadgeReceipt } from "./eventBadges/deskBadgeApi";
 import type { OfflineRoster, QueuedCheckIn, SyncOutcome } from "./eventCheckInOfflineApi";
 import { expired as isExpired } from "../../lib/encryptedIndexedDb";
 import {
-  allRecords, assemble, commit, hasLeftovers, onlyNames, openDatabase, readRecords, unsentCount, withoutNames,
+  allRecords, assemble, commit, hasLeftovers, onlyNames, onlyUnsentGuests, openDatabase, readRecords, unsentCount, withoutNames,
   type OfflineCheckInState, type Records,
 } from "./eventCheckInOfflineRecords";
 
@@ -65,7 +65,8 @@ async function update(scope: string, change: (state: OfflineCheckInState) => voi
       if (!state || (!sendOnlyToo && isSendOnly(state))) return null;
       change(state);
       const work = hasLeftovers(state) || !isSendOnly(state) ? withoutNames(state) : null;
-      const next = records.names && !records.names.split ? { ...split(state), work } : { work };
+      const next = records.names && !records.names.split ? { ...split(state), work }
+        : state.namesRemoved && state.roster.registrations.length ? { names: onlyUnsentGuests(state), work } : { work };
       if (await commit(db, scope, records, next)) return state;
     }
   });
@@ -84,7 +85,7 @@ export async function saveOfflineRoster(scope: string, roster: OfflineRoster, is
       const stored = await assemble(db, records);
       if (stored && unsentCount(stored)) throw new UnsentCheckInsError(stored);
       // Refusals nobody has noted yet stay beside the new list.
-      const next: OfflineCheckInState = { ...onlyNames(roster), conflicts: stored?.conflicts ?? [] };
+      const next: OfflineCheckInState = { ...onlyNames(roster), conflicts: stored?.conflicts ?? [], ...(stored?.lost ? { lost: stored.lost } : {}) };
       if (await commit(db, scope, records, { names: onlyNames(roster), work: hasLeftovers(next) ? withoutNames(next) : null }, isCurrent)) return next;
     }
     return null;
@@ -94,7 +95,7 @@ export async function saveOfflineRoster(scope: string, roster: OfflineRoster, is
 export async function loadOfflineState(scope: string): Promise<OfflineCheckInState | null> {
   return withDatabase(async db => {
     const state = await assemble(db, await readRecords(db, scope));
-    if (state && !isSendOnly(state)) return state;
+    if (state && (!isSendOnly(state) || state.roster.registrations.length)) return state;
     // Names that cannot be removed must not hide the unsent work beside them; the clean-up before this reports them.
     await dropNames(db, scope).catch(() => undefined);
     return await leftovers(db, scope) ?? await adoptUnsent(db, scope);
@@ -158,13 +159,53 @@ export async function removeOfflineNames(scope: string) {
   await withDatabase(db => dropNames(db, scope));
 }
 
-/** The server refused this device: remove the attendee list, keep unsent work with the reason. */
+/** The attendee list goes, except the names of the guests whose check-ins were not sent (decision 2341). */
+async function keepUnsentGuests(scope: string, change: (state: OfflineCheckInState) => void): Promise<OfflineCheckInState | null> {
+  return withDatabase(async db => {
+    for (;;) {
+      const records = await readRecords(db, scope);
+      const state = await assemble(db, records);
+      if (!state || !hasLeftovers(state)) {
+        if (await commit(db, scope, records, { names: null, work: null })) return null;
+        continue;
+      }
+      change(state);
+      const names = onlyUnsentGuests(state), work = withoutNames(state);
+      const shown = { ...work, roster: { ...work.roster, registrations: names?.roster.registrations ?? [] } };
+      const written = await commit(db, scope, records, { names, work }).catch(() => null);
+      if (written) return shown;
+      if (written === null) {
+        // Full storage: the list still goes, and the names are at least shown now.
+        await dropNames(db, scope);
+        return shown;
+      }
+    }
+  });
+}
+
+/** The server refused this device: remove the attendee list, keep unsent work with its guests and the reason. */
 export async function refuseOfflineState(scope: string, reason: string): Promise<OfflineCheckInState | null> {
-  await removeOfflineNames(scope);
-  const state = await withDatabase(db => leftovers(db, scope));
-  if (!state) return null;
-  // The reason needs a write; with full storage it is at least shown now.
-  return await update(scope, current => { current.refusal = reason; }, true).catch(() => null) ?? { ...state, refusal: reason };
+  return keepUnsentGuests(scope, state => { state.refusal = reason; });
+}
+
+/**
+ * A new PIN sign-in at the station. The server ties a lease to the sign-in that downloaded it, so what the earlier one
+ * did not send can never be sent: it becomes a list of guests to check in again, and a new roster can be downloaded.
+ */
+export async function startNewStationSignIn(scope: string): Promise<void> {
+  await keepUnsentGuests(scope, state => {
+    state.lost = [...state.lost ?? [],
+      ...state.operations.map(({ operation_id, checkin_token, reported_occurred_at }) => ({ operation_id, checkin_token, occurred_at: reported_occurred_at })),
+      ...(state.badgeReceipts ?? []).map(({ operation_id, registration_id, printed_at }) => ({ operation_id, registration_id, occurred_at: printed_at }))];
+    state.operations = [];
+    state.badgeReceipts = [];
+    delete state.refusal;
+  });
+}
+
+/** Staff have dealt with this guest. */
+export async function tickOffLost(scope: string, operationId: string) {
+  await update(scope, state => { state.lost = state.lost?.filter(item => item.operation_id !== operationId); }, true);
 }
 
 const rosterExpired = () => new Error(i18n._({ id: "offline.dc24a771fe3d", message: "The offline roster expired. Download it again." }));

@@ -14,7 +14,7 @@ import {
   syncStationRoster,
 } from "../staff/eventCheckInOfflineApi";
 import { hasLeftovers, type OfflineCheckInState } from "../staff/eventCheckInOfflineRecords";
-import { loadOfflineState, wipeOfflineState } from "../staff/eventCheckInOfflineStore";
+import { loadOfflineState, startNewStationSignIn, wipeOfflineState } from "../staff/eventCheckInOfflineStore";
 import { OfflineCheckInOperator } from "../staff/OfflineCheckInOperator";
 
 export function EventCheckInStationPage() {
@@ -23,7 +23,7 @@ export function EventCheckInStationPage() {
 }
 
 /** Each kind of record that locking removes, as its own sentence. */
-function lostByLocking({ operations, badgeReceipts = [], conflicts = [] }: OfflineCheckInState) {
+function lostByLocking({ operations, badgeReceipts = [], conflicts = [], lost = [] }: OfflineCheckInState) {
   return [
     operations.length ? plural(ph({ pendingCount: operations.length }), {
       one: "# unsynced check-in will be permanently removed from this device before it reaches the server.",
@@ -36,6 +36,10 @@ function lostByLocking({ operations, badgeReceipts = [], conflicts = [] }: Offli
     conflicts.length ? plural(ph({ refusedCheckIns: conflicts.length }), {
       one: "# check-in that the server refused has not been noted yet.",
       other: "# check-ins that the server refused have not been noted yet.",
+    }) : "",
+    lost.length ? plural(ph({ guestsToCheckInAgain: lost.length }), {
+      one: "# record of a guest to check in again has not been ticked off yet.",
+      other: "# records of guests to check in again have not been ticked off yet.",
     }) : "",
   ].filter(Boolean).join(" ");
 }
@@ -75,6 +79,8 @@ function Station({ stationToken }: { stationToken: string }) {
     setError(null);
     try {
       await startStationSession(stationToken, pin);
+      // Full or unreadable storage never keeps the station locked; the list itself says so once it is open.
+      await startNewStationSignIn(scope).catch(() => undefined);
       setRestoreFailed(false);
       setActive(true);
     }

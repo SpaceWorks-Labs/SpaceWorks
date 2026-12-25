@@ -145,8 +145,37 @@ describe("unsent work outlives the roster and the session (screens-01b-r2 F1, de
     await pruneExpiredOfflineStates();
     expect((await loadOfflineState(scope))?.operations).toEqual([op]);
   });
-  it("a refusal keeps the check-in with the reason", async () => {
-    expect(await refuseOfflineState(scope, "Lease revoked")).toMatchObject({ operations: [op], refusal: "Lease revoked", roster: { registrations: [] } });
+  it("a refusal keeps the check-in with the reason, and only its own guest's name (decision 2341)", async () => {
+    await applySyncResults(scope, [{ operation_id: "a", outcome: "applied" }], "2026-10-10T01:10:00Z");
+    await saveOfflineRoster(scope, { ...lease, registrations: [...lease.registrations, { registration_id: 2, checkin_token: "other-qr", name: "Somebody Else", host_waiver_state: "on_file" }] });
+    await queueOfflineCheckIn(scope, op);
+    const guest = { registration_id: 1, name: "Person" };
+    expect(await refuseOfflineState(scope, "Lease revoked")).toMatchObject({ operations: [op], refusal: "Lease revoked", roster: { registrations: [guest] } });
+    const kept = await loadOfflineState(scope);
+    expect(kept).toMatchObject({ namesRemoved: true, operations: [op], refusal: "Lease revoked", roster: { registrations: [guest] } });
+    expect(JSON.stringify(kept)).not.toContain("Somebody Else");
+    at("2026-10-11T00:00:01Z");
+    await pruneExpiredOfflineStates();
+    const late = await loadOfflineState(scope);
+    expect(late?.operations).toEqual([op]);
+    expect(JSON.stringify(late)).not.toContain("Person");
+  });
+  it.each([
+    ["signed out", () => wipeOfflineScopes("session:person:")],
+    ["switched off", () => removeOfflineNames(scope)],
+  ])("a refused device that is %s keeps no name at all (decision 2271)", async (_how, leave) => {
+    await refuseOfflineState(scope, "Lease revoked");
+    await leave();
+    const state = await loadOfflineState(scope);
+    expect(state?.operations).toEqual([op]);
+    expect(JSON.stringify(state)).not.toContain("Person");
+  });
+  it("the name goes with the last record that needs it", async () => {
+    await refuseOfflineState(scope, "Lease revoked");
+    await applySyncResults(scope, [{ operation_id: "a", outcome: "outside_window" }], "2026-10-10T02:00:00Z");
+    const state = await loadOfflineState(scope);
+    expect(state?.conflicts).toHaveLength(1);
+    expect(JSON.stringify(state)).not.toContain("Person");
   });
   it("signing out removes the names, and the same person finds the check-in in the next session", async () => {
     await wipeOfflineScopes("session:person:");

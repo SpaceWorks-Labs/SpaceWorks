@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { usePrintReceipts } from "../../components/card-print";
 import { ActionControl, DangerZone, ScanWorkbench } from "../../components/ui";
-import { StructuredApiError } from "../../lib/api";
+import { isSurfaceOff, StructuredApiError } from "../../lib/api";
 import { DeskPrintSheet } from "./eventBadges/DeskPrintSheet";
 import type { BadgeReceipt, DeskBadge, DeskBundle, DeskResponse } from "./eventBadges/deskBadgeApi";
 import { waiverStateLabel } from "./checkInLabels";
@@ -28,6 +28,7 @@ import {
   refuseOfflineState,
   removeOfflineNames,
   saveOfflineRoster,
+  tickOffLost,
   UnsentCheckInsError,
   unsentCount,
   wipeOfflineState,
@@ -36,11 +37,13 @@ import {
 import { hasLeftovers, withoutNames } from "./eventCheckInOfflineRecords";
 import { namesStillHere } from "./offlineAttendeeCleanup";
 import { findScanned } from "./offlineScanMatch";
-import { RefusedCheckIns, RosterStatus, UnsentWork } from "./OfflineCheckInParts";
+import { CheckInAgain, RefusedCheckIns, RosterStatus, UnsentWork } from "./OfflineCheckInParts";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const SYNC_BATCH = 200;
+/** The server takes nothing more from this person: 404 is its answer to somebody without any staff role (unit-scope-wider-1-r3 F2). */
+const turnedAway = (cause: unknown): cause is StructuredApiError => cause instanceof StructuredApiError && [403, 404, 410].includes(cause.status);
 
 export function OfflineCheckInOperator({
   scope: resourceScope,
@@ -50,7 +53,7 @@ export function OfflineCheckInOperator({
   autoDownload = false,
   fetchBadge,
   switchedOff = false,
-  explain = (cause) => cause instanceof Error ? cause.message : undefined,
+  explain = (cause) => cause instanceof StructuredApiError && cause.status === 404 && !isSurfaceOff(cause) ? t`You can no longer check guests in for this event. Ask its organizer.` : cause instanceof Error ? cause.message : undefined,
 }: {
   scope: string;
   download: () => Promise<OfflineRoster>;
@@ -118,8 +121,8 @@ export function OfflineCheckInOperator({
       if (saved) setState(saved);
     } catch (cause) {
       if (cause instanceof UnsentCheckInsError) setState(cause.state);
-      else if (cause instanceof StructuredApiError && [400, 403, 410].includes(cause.status)) {
-        setState(await refuseOfflineState(scope, explain(cause, "download") ?? cause.message));
+      else if (turnedAway(cause) || (cause instanceof StructuredApiError && cause.status === 400)) {
+        setState(await refuseOfflineState(scope, explain(cause, "download") ?? cause.message)); setResolved(null); setScanning(false);
       }
       setError(explain(cause, "download") ?? t`Could not download roster.`);
     }
@@ -147,7 +150,8 @@ export function OfflineCheckInOperator({
     };
   }, [refresh]);
   useEffect(() => {
-    if (autoDownload && loaded && !state && !busy && !autoAttempted) {
+    // Guests to check in again need a new list to be scanned against (decision 2341).
+    if (autoDownload && loaded && (!state || (state.lost?.length && isSendOnly(state) && !unsentCount(state))) && !busy && !autoAttempted) {
       setAutoAttempted(true);
       void downloadNow();
     }
@@ -163,7 +167,7 @@ export function OfflineCheckInOperator({
       // Someone added after the roster was downloaded: refresh it, but only when nothing is waiting to sync
       // (a new lease would strand queued check-ins and prints).
       if (state.operations.length || state.badgeReceipts?.length) { setError(t`Synchronize first, then refresh the roster to include people added since it was downloaded.`); return; }
-      try { const fresh = await saveOfflineRoster(scope, await download(), isCurrent); if (!fresh) return; setState(fresh); match = await findScanned(fresh.roster, value); } catch { /* fall through to the message below */ }
+      try { const fresh = await saveOfflineRoster(scope, await download(), isCurrent); if (!fresh) return; setState(fresh); match = await findScanned(fresh.roster, value); } catch (cause) { if (turnedAway(cause)) { setResolved(null); setState(await refuseOfflineState(scope, explain(cause, "download") ?? cause.message)); setError(explain(cause, "download") ?? cause.message); return; } }
     }
     if (!match) { setError(t`That is not a check-in code for this event.`); return; }
     setResolved(match);
@@ -231,7 +235,7 @@ export function OfflineCheckInOperator({
       await onSynchronized?.();
     } catch (cause) {
       // Only a revoked or expired lease invalidates the whole device; a refused batch (400) keeps the queue.
-      if (cause instanceof StructuredApiError && ([403, 410].includes(cause.status) || cause.code === "checkin_lease_window_changed")) {
+      if (turnedAway(cause) || (cause instanceof StructuredApiError && cause.code === "checkin_lease_window_changed")) {
         setState(await refuseOfflineState(scope, explain(cause, "send") ?? cause.message)); setResolved(null); setScanning(false); setPrinting(null);
       }
       setError(explain(cause, "send") ?? t`Could not synchronize check-ins.`);
@@ -243,6 +247,11 @@ export function OfflineCheckInOperator({
     if (!state) return;
     await noteConflicts(scope, state.conflicts);
     await refresh();
+  }
+
+  async function tickOff(operationId: string) {
+    try { await tickOffLost(scope, operationId); await refresh(); }
+    catch (cause) { setError(explain(cause, "save") ?? t`Could not save this. Try again.`); }
   }
 
   async function wipe() {
@@ -262,6 +271,7 @@ export function OfflineCheckInOperator({
         disabledReason: !unsent || busy ? undefined : tooLate ? t`Remove the unsent check-ins from this device first.` : t`Synchronize first. Check-ins saved on this device have not been sent yet.` }} />}
     </div>
     {state ? <div className="mt-3 grid gap-2 text-sm">
+      <CheckInAgain state={state} onDone={tickOff} />
       {sendOnly ? <UnsentWork state={state} tooLate={tooLate} switchedOff={switchedOff} /> : <>
         <RosterStatus expiresAt={state.roster.expires_at} queued={state.operations.length} lastSyncedAt={state.lastSyncedAt} />
         <p className="text-xs text-muted">{t`Keep this page open while disconnected. Closing or reloading cannot reopen it offline in this release.`}</p></>}
@@ -278,7 +288,7 @@ export function OfflineCheckInOperator({
       other: "# check-ins recorded under another account are still on this device. Sign in with that account to send them." })}</p> : null}
     {/* The guest is standing at the door: name large, Confirm full-width on a phone, and the card
         scrolled into view because the scan happens further down the page. */}
-    {resolved ? <div ref={resolvedRef} className="mt-3 scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)] rounded-md border border-line p-3"><p className="break-words text-lg font-semibold text-ink">{resolved.name}</p><p className="text-sm text-muted">{t`Waiver: ${ph({ waiverStateLabel: waiverStateLabel(resolved.host_waiver_state) })}`}</p><div className="mt-3 grid gap-2 sm:flex sm:flex-wrap"><button className={`desk-button-primary min-h-12 ${FOCUS}`} type="button" onClick={() => { void confirmOnce(); }}>{t`Confirm attendance`}</button><button className={`desk-button ${FOCUS}`} type="button" onClick={() => setResolved(null)}>{t`Cancel`}</button></div></div> : null}
+    {resolved ? <div ref={resolvedRef} className="mt-3 scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)] rounded-md border border-line p-3"><p className="break-words text-lg font-semibold text-ink">{resolved.name || t`The ticket is valid. This guest is outside your unit, so no name is shown.`}</p><p className="text-sm text-muted">{t`Waiver: ${ph({ waiverStateLabel: waiverStateLabel(resolved.host_waiver_state) })}`}</p><div className="mt-3 grid gap-2 sm:flex sm:flex-wrap"><button className={`desk-button-primary min-h-12 ${FOCUS}`} type="button" onClick={() => { void confirmOnce(); }}>{t`Confirm attendance`}</button><button className={`desk-button ${FOCUS}`} type="button" onClick={() => setResolved(null)}>{t`Cancel`}</button></div></div> : null}
     {printing ? <DeskPrintSheet badge={printing.badge} bundle={printing.bundle} onSkip={() => setPrinting(null)}
       onPrinted={(info) => receipts.record({ registration_id: printing.badge.registration_id, method: "offline", ...info })} /> : null}
     {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}

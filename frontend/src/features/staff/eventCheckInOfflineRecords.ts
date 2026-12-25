@@ -4,7 +4,8 @@ import { openEncryptedDatabase, requestValue, transactionDone, keyFor, encryptBy
 
 /**
  * How an event's offline check-in lies on the device (screens-01b-r3 F2). One event has two records: the attendee
- * list under `scope`, and what was never sent under `unsent|scope`, which holds no name. So taking the names away is
+ * list under `scope` (after a refusal only the guests of unsent check-ins), and what was never sent under
+ * `unsent|scope`, which holds no name. So taking the names away is
  * always a delete and needs no storage. A record without `split` was written before that and holds both.
  */
 const DB_NAME = "spaceworks-event-checkin-v1";
@@ -12,6 +13,9 @@ const DB_VERSION = 1;
 const KEY_STORE = "keys";
 const BLOB_STORE = "blobs";
 const WORK = "unsent|";
+
+/** A check-in or badge print that no sign-in can send any more: that guest has to be checked in again (decision 2341). */
+export type LostCheckIn = { operation_id: string; checkin_token?: string; registration_id?: number; occurred_at: string };
 
 export type OfflineCheckInState = {
   roster: OfflineRoster;
@@ -21,7 +25,12 @@ export type OfflineCheckInState = {
   lastSyncedAt: string | null;
   /** Badge prints made offline, sent with the next sync (idempotent by operation_id). */
   badgeReceipts?: BadgeReceipt[];
-  /** The attendee list is gone (roster expired, signed out, or refused); only unsent work is left (decision 2271). */
+  /** Left by an earlier PIN sign-in of this station; listed until staff tick each guest off. */
+  lost?: LostCheckIn[];
+  /**
+   * The attendee list is gone (roster expired, signed out, or refused); only unsent work is left (decision 2271).
+   * After a refusal `roster.registrations` still names the guests of that work, and nobody else.
+   */
   namesRemoved?: true;
   /** The server's last refusal of this unsent work, kept so a reload still says why. */
   refusal?: string;
@@ -39,12 +48,27 @@ export function unsentCount(state: OfflineCheckInState | null) {
   return (state?.operations.length ?? 0) + (state?.badgeReceipts?.length ?? 0);
 }
 /** Something the person at the door still has to send, or to know about. */
-export const hasLeftovers = (state: OfflineCheckInState | null) => unsentCount(state) > 0 || Boolean(state?.conflicts.length);
+export const hasLeftovers = (state: OfflineCheckInState | null) => unsentCount(state) > 0 || Boolean(state?.conflicts?.length || state?.lost?.length);
 
 export const withoutNames = (state: OfflineCheckInState): OfflineCheckInState => ({
   ...state, namesRemoved: true, roster: { ...state.roster, registrations: [], badges: undefined },
 });
 export const onlyNames = (roster: OfflineRoster): OfflineCheckInState => ({ roster, operations: [], conflicts: [], lastSyncedAt: null });
+
+/** The guests of what was not sent, without anybody else. */
+function unsentGuests(state: OfflineCheckInState) {
+  const codes = new Set([...state.operations, ...state.lost ?? []].map(item => item.checkin_token));
+  const people = new Set([...state.badgeReceipts ?? [], ...state.lost ?? []].map(item => item.registration_id));
+  return state.roster.registrations.filter(row => (row.checkin_token && codes.has(row.checkin_token)) || people.has(row.registration_id))
+    .map(({ registration_id, checkin_token, name, host_waiver_state }) => ({ registration_id, checkin_token, name, host_waiver_state }));
+}
+
+/** The list record after a refusal: it goes at the server's deadline, and at once when the names must leave. */
+export function onlyUnsentGuests(state: OfflineCheckInState): OfflineCheckInState | null {
+  const registrations = unsentGuests(state);
+  return registrations.length ? { namesRemoved: true, ...onlyNames({
+    ...state.roster, registrations, badges: undefined, expires_at: state.roster.sync_deadline }) } : null;
+}
 
 export async function readRecords(db: IDBDatabase, scope: string): Promise<Records> {
   const store = db.transaction(BLOB_STORE).objectStore(BLOB_STORE);
@@ -84,7 +108,10 @@ export async function assemble(db: IDBDatabase, records: Records): Promise<Offli
     const { namesRemoved: _gone, ...rest } = work ?? names;
     return { ...rest, roster: names.roster };
   }
-  return work && hasLeftovers(work) ? withoutNames(work) : null;
+  if (!work || !hasLeftovers(work)) return null;
+  const left = withoutNames(work);
+  if (names?.namesRemoved && !isExpired(names.roster.expires_at)) left.roster.registrations = names.roster.registrations;
+  return left;
 }
 
 const sameBlob = (left?: StoredBlob, right?: StoredBlob) =>

@@ -83,6 +83,7 @@ def _entry_problems(entries):
         "target_user_id": gettext("target_user_id is the number of the account here for link_existing, else null"),
         "grant_staff_roles": gettext("grant_staff_roles is true or false for link_existing, else null"),
         "without_address": gettext("without_address is true or false, and true only for create_walk_in"),
+        "other_address": gettext("other_address is true or false, and true only for link_existing"),
     }
     clean, problems, seen = {}, [], set()
     for position, entry in enumerate(entries, start=1):
@@ -143,9 +144,31 @@ def _account_problems(clean, people, signs_in):
     problems = [gettext("Entry %(number)s: account %(account)s is not a person's account here.")
                 % {"number": number, "account": account}
                 for number, account in linked.items() if account not in usable]
+    problems += [gettext(
+        "Entry %(number)s: account %(account)s here has another address, or one of the two has none. Check the number. If "
+        "it is really the same person, set other_address to true.") % {"number": number, "account": linked[number]}
+        for number in address_differences(clean.values(), people) if linked[number] in usable]
     created = [people[number] for number, item in clean.items()
                if number in people and number in signs_in and number not in linked and not item.get("without_address")]
     return problems + address_problems(created)
+
+
+def address_differences(decisions, people):
+    """Archived ids of the people linked to an account here with another address, unless the entry confirms it with
+    ``other_address``: a mistyped or swapped account number would join two strangers for good (backend-B07-r6 F2)."""
+    from apps.accounts.models import User
+
+    linked = {str(item["source_user_id"]): item["target_user_id"] for item in decisions
+              if item["identity_resolution"] == LINK and not item.get("other_address") and str(item["source_user_id"]) in people}
+    here = {pk: _plain(email) for pk, email in User._base_manager.filter(
+        pk__in=list(linked.values())).values_list("pk", "email")} if linked else {}
+    return sorted((number for number, account in linked.items()
+                   if not here.get(account) or here[account] != _plain(people[number].get("email"))),
+                  key=lambda number: (len(number), number))
+
+
+def _plain(address):
+    return (address or "").strip().lower()
 
 
 def address_refusals(decisions, people, signs_in):
@@ -175,7 +198,7 @@ def address_holders(rows):
     from apps.accounts.models import User
     from apps.accounts.staff_identity import account_q
 
-    wanted = {str(row["id"]): (row.get("email") or "").strip().lower() for row in rows}
+    wanted = {str(row["id"]): _plain(row.get("email")) for row in rows}
     held = {address: (pk, confirmed is not None) for address, pk, confirmed in User._base_manager.annotate(
         address=Lower("email")).filter(account_q(), address__in=[value for value in wanted.values() if value])
         .values_list("address", "pk", "email_verified_at")}

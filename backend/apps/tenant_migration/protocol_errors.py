@@ -78,3 +78,14 @@ class AddressHeldHere(ValueError):
         super().__init__(gettext(
             "An account here already uses the address of %(count)s person(s) below. For each one, link that account, "
             "or add them as a walk-in without address or sign-in.") % {"count": len(self.numbers)})
+
+
+class AddressDiffers(ValueError):
+    """Linked people whose account here has another address, not confirmed with ``other_address`` (backend-B07-r6 F2)."""
+    code = "address_differs"
+
+    def __init__(self, numbers):
+        self.numbers = list(numbers)
+        super().__init__(gettext(
+            "The account chosen for %(count)s person(s) below has another address, or one of the two has none. Check each "
+            "one, and confirm it if it is really the same person.") % {"count": len(self.numbers)})

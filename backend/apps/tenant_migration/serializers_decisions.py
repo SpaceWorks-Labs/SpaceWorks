@@ -26,6 +26,12 @@ class ImportIdentityDecisionSerializer(serializers.Serializer):
                   "create such a person with a sign-in is refused with 400, code address_held_here and address_held, "
                   "the list of their archived ids.",
     )
+    other_address = serializers.BooleanField(
+        required=False, default=False,
+        help_text="link_existing only: confirms that the account here is the same person although its address differs "
+                  "from the archived one, or one of them has none. A submit without it is refused with 400, code "
+                  "address_differs and address_differs, the list of their archived ids.",
+    )
 
     def validate(self, attrs):
         target = attrs.get("target_user_id")
@@ -41,6 +47,10 @@ class ImportIdentityDecisionSerializer(serializers.Serializer):
         if attrs.get("without_address") and linked:
             raise serializers.ValidationError(
                 {"without_address": gettext("Only a newly created person can arrive without the address.")}
+            )
+        if attrs.get("other_address") and not linked:
+            raise serializers.ValidationError(
+                {"other_address": gettext("Only a link to an account here can confirm another address.")}
             )
         return attrs
 

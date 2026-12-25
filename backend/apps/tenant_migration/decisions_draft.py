@@ -42,6 +42,7 @@ def write_decisions_draft(actor, archive, sha256, path):
         "source_user_id": str(row["id"]), "masked_email": masked_email(row.get("email")),
         "identity_resolution": "", "membership_disposition": "",
         "target_user_id": None, "grant_staff_roles": None, "without_address": False,
+        "other_address": False,
     } for row in rows]
     _write_private(Path(path), json.dumps({"archive": sha256, "people": people}, indent=2) + "\n")
     return len(people), notes

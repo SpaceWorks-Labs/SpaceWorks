@@ -79,8 +79,8 @@ Commands run on the **new server**, from the install folder (`/opt/spaceworks` u
    | `The file is not the one the old server made` | Compare the 16 characters. If they are right, copy the file again (step 5). |
    | `Add --admin and one of these usernames` | Run it again with `--admin <username>`: the superadmin of the new server who does the import. |
    | `here has the same address` | An account on the new server already uses the address of somebody from this space. Nothing was imported. Follow [Someone already has an account on the new server](#someone-already-has-an-account-on-the-new-server). |
-   | `This space is already on this server` | It was imported before. Open the space it names. A server never holds the same space twice. |
-   | `running or stopped halfway` | An import of this space was started before. Run the command it shows, with `--retry`; do not start a new one. |
+   | `This space is already on this server` | It was imported before. Open the space it names. A server never holds the same space twice. If you do not want that one, archive it, delete it for good and import again. The accounts of its people stay on the server: [link them](#someone-already-has-an-account-on-the-new-server). |
+   | `running or stopped halfway` | An import of this space was started before. Run the command it shows, with `--retry`; do not start a new one. If the file is gone, it fails every time or you do not want it any more, [stop it for good](#stop-an-import-for-good). |
 
 7. **Check.** Open the space on the new server and look at the members, the loans and the photos. Make new kiosk addresses and PINs. Everyone signs in again.
 
@@ -100,6 +100,18 @@ It checks that the file is the same one, puts its files back, verifies them and 
 records that were already imported are kept, and the old server is never contacted or changed. `--retry` also
 finishes an import that was made with `--no-activate` and whose files were cleaned up in the meantime. If the
 import stopped before it created the space, the script says so: run it again without `--retry`.
+
+### Stop an import for good
+
+When `--retry` fails every time, or the file is gone, give the import up. Nothing on the old server changes:
+
+```bash
+bash scripts/move-space.sh stop <import number>
+```
+
+**You should see** the name of the unfinished space, and that nothing was deleted yet. Run the command again with
+`--confirm` and the short name it shows. It deletes that space, its files and the people who came only with it. Then
+import the space again, from the same file or a new export. A space that was switched on is never touched.
 
 ### Someone already has an account on the new server
 
@@ -131,14 +143,16 @@ space. Commands run on the new server, in `/opt/spaceworks`.
    | `source_user_id` | The person's number on the old server. Do not change it. |
    | `masked_email` | Do not change it: the import compares it with the archive. |
    | `identity_resolution` | `link_existing` uses the account that is here. `create_walk_in` makes a new account, and the person keeps their sign-in. |
-   | `membership_disposition` | `import_membership`: the person stays a member. `no_membership`: the person does not. |
+   | `membership_disposition` | `import_membership`: the person stays a member. `no_membership`: the person does not, and somebody without any other record in the space is not brought along at all. |
    | `target_user_id` | Only with `link_existing`: the number of the account here. |
    | `grant_staff_roles` | Only with `link_existing`. `true` for staff and Space Managers who keep their roles, `false` for everybody else. |
    | `without_address` | `true` only when the account here belongs to **somebody else**. See below. |
+   | `other_address` | `true` only when you link an account that has **another address**, or none, and you are sure it is the same person. Without it the import refuses, so a mistyped number joins nobody. |
 
    **The account here belongs to somebody else?** Never link it: a stranger would get this person's loans and membership.
    Write `create_walk_in` and `"without_address": true`. The person then arrives as a visitor record without the address
-   and without a sign-in. Their history is kept, and they can claim it later with the help of your staff.
+   and without a sign-in. Their history is kept, and they can claim it later with the help of your staff. Staff roles are
+   not kept: the import names whose role it left out. Give it again when the person has an account.
 
    **Two entries with the same address?** Step 1 names them, and says which one signs in if only one does. Link at most
    one of them: an account can be linked only once. The other may be a visitor whom staff typed in at the desk; step 4
@@ -164,7 +178,8 @@ space. Commands run on the new server, in `/opt/spaceworks`.
          "membership_disposition": "import_membership",
          "target_user_id": 4,
          "grant_staff_roles": true,
-         "without_address": false
+         "without_address": false,
+         "other_address": false
        },
        {
          "source_user_id": "15",
@@ -173,7 +188,8 @@ space. Commands run on the new server, in `/opt/spaceworks`.
          "membership_disposition": "import_membership",
          "target_user_id": null,
          "grant_staff_roles": null,
-         "without_address": false
+         "without_address": false,
+         "other_address": false
        }
      ]
    }
@@ -196,6 +212,7 @@ A linked person signs in with the password of the account that is here.
 - Every person is created. Staff keep their roles; staff and members keep their password, authenticator and recovery codes. Passkeys only travel when the destination answers on the same domain.
 - Sessions and devices never travel, so everyone signs in again.
 - If an email already exists on the destination, the import refuses until you [link that person](#someone-already-has-an-account-on-the-new-server).
+- Cards in Apple Wallet and Google Wallet do not travel. A card that a member already added stays on the phone, but nobody updates it any more. When wallet passes are [set up](wallet-passes.md) on the new server, ask members to remove the old card and add it again there.
 - Wallet signing credentials, platform request-rate overrides, the hosting switch and each space's hosting type are platform-level and are re-entered on the target.
 
 > **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source: **Move a space**, last step, **Reopen**, or on the self-host move's page in `/control/`. Without the console, run `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.

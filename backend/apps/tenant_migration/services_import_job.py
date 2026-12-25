@@ -40,12 +40,15 @@ def submit_identity_decisions(*, actor, job, decisions):
         from .identity_decision_validation import validate_membership_dispositions
 
         validate_membership_dispositions(portable, decisions)
-        from .decisions_check import address_refusals, signs_in_ids
-        from .protocol_errors import AddressHeldHere
+        from .decisions_check import address_differences, address_refusals, signs_in_ids
+        from .protocol_errors import AddressDiffers, AddressHeldHere
 
         refused = address_refusals(decisions, source_rows, signs_in_ids(portable))
         if refused:
             raise AddressHeldHere(refused)
+        different = address_differences(decisions, source_rows)
+        if different:
+            raise AddressDiffers(different)
     with transaction.atomic():
         locked = TenantImportJob.objects.select_for_update().get(pk=job.pk)
         if locked.status not in {

@@ -21,6 +21,14 @@ PEOPLE = [
 ]
 
 
+def _accounts_here(monkeypatch, addresses):
+    """What the query for the linked accounts returns; the comparison itself is the real one."""
+    from apps.accounts.models import User
+
+    monkeypatch.setattr(User._base_manager, "filter", lambda pk__in: SimpleNamespace(values_list=lambda *_names: [
+        (pk, address) for pk, address in addresses.items() if pk in pk__in]))
+
+
 @pytest.fixture
 def archive(tmp_path, monkeypatch):
     path = tmp_path / "move.tar.age"
@@ -38,6 +46,7 @@ def archive(tmp_path, monkeypatch):
     for module in (decisions_draft, decisions_check):
         monkeypatch.setattr(module, "address_holders", lambda rows: {})
     monkeypatch.setattr(decisions_check, "usable_accounts", lambda ids: {7})
+    _accounts_here(monkeypatch, {7: "Meera@Example.test"})  # capitals make no difference
     monkeypatch.setattr(selfhost_move_import, "refuse_aborted_archive", lambda digest: None)
     monkeypatch.setattr(selfhost_move_import, "refuse_second_copy", lambda digest: None)
     return path
@@ -55,7 +64,8 @@ def test_the_draft_has_every_person_with_empty_choices_and_no_personal_text(arch
     assert draft["archive"] == decisions_draft.sha256_file(archive)
     assert draft["people"][0] == {
         "source_user_id": "12", "masked_email": "m***@example.test", "identity_resolution": "",
-        "membership_disposition": "", "target_user_id": None, "grant_staff_roles": None, "without_address": False}
+        "membership_disposition": "", "target_user_id": None, "grant_staff_roles": None, "without_address": False,
+        "other_address": False}
     assert [row["source_user_id"] for row in draft["people"]] == ["12", "13"]
     assert not any(private in text for private in ("Meera", "Nair", "meera", "Walk-in", "walkin"))
     if os.name != "nt":
@@ -131,6 +141,7 @@ def test_a_filled_in_file_gives_the_decisions_to_store(archive):
     ({**LINKED, "target_user_id": True}, "Entry 12: target_user_id is the number"),
     ({**LINKED, "target_user_id": 8}, "Entry 12: account 8 is not a person's account here"),
     ({**LINKED, "without_address": True}, "Entry 12: without_address is true or false, and true only"),
+    ({**NEW, "other_address": True}, "Entry 12: other_address is true or false, and true only for link_existing"),
     ({**NEW, "target_user_id": 7}, "Entry 12: target_user_id is the number"),
     ({**NEW, "grant_staff_roles": True}, "Entry 12: grant_staff_roles is true or false"),
     ({**NEW, "membership_disposition": ""}, "Entry 12: write import_membership or no_membership"),
@@ -144,6 +155,40 @@ def test_each_mistake_is_named_with_its_entry_and_what_to_write(archive, entry, 
     refused = _refused(archive, entry, OTHER)
     assert refused.code == "decisions_refused" and words in str(refused), str(refused)
     assert "example.test" not in str(refused)
+
+
+SWAPPED = [{**LINKED, "target_user_id": 8}, {**LINKED, "source_user_id": "13", "target_user_id": 7}]
+
+
+@pytest.mark.parametrize("accounts, people, refused", [
+    ({7: "adam@example.test"}, [LINKED, OTHER], ["12"]),                                    # another account
+    ({7: ""}, [LINKED, OTHER], ["12"]),                                                     # an account without address
+    ({7: "meera@example.test", 8: "mina@example.test"}, SWAPPED, ["12", "13"]),              # one masked address, swapped
+    ({7: "x@example.test"}, [NEW, {**LINKED, "source_user_id": "13", "masked_email": ""}], ["13"]),  # none in the archive
+])
+def test_a_link_to_another_address_needs_an_explicit_yes(archive, monkeypatch, accounts, people, refused):
+    if people is SWAPPED:
+        monkeypatch.setitem(PEOPLE[1], "email", "mina@example.test")
+    _accounts_here(monkeypatch, accounts)
+    monkeypatch.setattr(decisions_check, "usable_accounts", lambda ids: set(accounts))
+    text = str(_refused(archive, *people))
+    assert text.count("here has another address") == len(refused) and "@" not in text
+    assert all(f"Entry {number}: account" in text for number in refused)
+    confirmed = [{**entry, "other_address": True} if entry["identity_resolution"] == "link_existing" else entry
+                 for entry in people]
+    assert len(_check(archive, *confirmed)) == 2
+
+
+def test_the_console_refuses_the_same_link_by_archived_id(monkeypatch):
+    from apps.tenant_migration.protocol_errors import AddressDiffers
+    from apps.tenant_migration.views_common import protocol_error
+
+    _accounts_here(monkeypatch, {7: "adam@example.test"})
+    people = {str(row["id"]): row for row in PEOPLE}
+    assert decisions_check.address_differences([LINKED, OTHER], people) == ["12"]
+    assert decisions_check.address_differences([{**LINKED, "other_address": True}, OTHER], people) == []
+    answer = protocol_error(AddressDiffers(["12"]))
+    assert (answer.status_code, answer.data["code"], answer.data["address_differs"]) == (400, "address_differs", ["12"])
 
 
 def test_all_mistakes_are_said_at_once(archive):

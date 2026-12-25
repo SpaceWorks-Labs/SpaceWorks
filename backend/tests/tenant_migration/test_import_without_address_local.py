@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from apps.accounts.models import User
 from apps.tenant_migration import (
     archive_stream, decisions_check, identity_decision_validation, import_staging, services_import_job,
     services_import_staging,
@@ -64,6 +65,28 @@ def test_the_submit_is_refused_with_the_ids_before_anything_is_stored(held, monk
     with pytest.raises(AddressHeldHere) as refused:
         services_import_job.submit_identity_decisions(actor=object(), job=SimpleNamespace(archive_path=""), decisions=decisions)
     assert refused.value.numbers == ["12"]
+
+
+def test_a_link_to_another_address_stops_the_submit_too(monkeypatch, tmp_path):
+    """backend-B07-r6 F2: the real submit, with an account here whose address differs."""
+    from apps.tenant_migration.protocol_errors import AddressDiffers
+
+    @contextmanager
+    def opened(_path, **_kwargs):
+        yield tmp_path, frozenset()
+
+    monkeypatch.setattr(services_import_job, "_require_superadmin", lambda actor: None)
+    monkeypatch.setattr(services_import_staging, "rows_archive_path", lambda job: tmp_path / "rows")
+    monkeypatch.setattr(import_staging, "decrypted_archive", opened)
+    monkeypatch.setattr(archive_stream, "PortableArchive", lambda root: SimpleNamespace(
+        root=root, rows=lambda _label: iter([PEOPLE["13"]])))
+    monkeypatch.setattr(identity_decision_validation, "validate_membership_dispositions", lambda archive, decisions: None)
+    monkeypatch.setattr(User._base_manager, "filter", lambda pk__in: SimpleNamespace(
+        values_list=lambda *_names: [(7, "another@example.test")]))
+    with pytest.raises(AddressDiffers) as refused:
+        services_import_job.submit_identity_decisions(
+            actor=object(), job=SimpleNamespace(archive_path=""), decisions=[_decision(13, "link_existing")])
+    assert refused.value.numbers == ["13"]
 
 
 def test_the_refusal_names_the_people_by_archived_id():

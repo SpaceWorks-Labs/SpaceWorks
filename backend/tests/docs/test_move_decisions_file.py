@@ -9,7 +9,7 @@ from tests.docs.test_people_docs import read, section
 
 PAGE, HEADING = "docs/how-to/move-a-space.md", "Someone already has an account on the new server"
 DRAFT = {"identity_resolution": "", "membership_disposition": "", "target_user_id": None, "grant_staff_roles": None,
-         "without_address": False}
+         "without_address": False, "other_address": False}
 
 
 def example():

@@ -94,6 +94,7 @@ def test_a_written_draft_links_creates_and_leaves_out(move_keys, tmp_path):  # n
             person.set_password("travels-1")
             person.save(update_fields=["password"])
             make_membership(person, space)
+        people["desk"] = make_staff(space, username="cmd-draft-desk", email="desk@cmd-draft.test", password="travels-1")
         here = make_user("cmd-draft-here")
         move = moves.request_move(manager, space, "We are going self-hosted.")
         moves.decide(root, move, approve=True)
@@ -101,7 +102,7 @@ def test_a_written_draft_links_creates_and_leaves_out(move_keys, tmp_path):  # n
         moves.start_export(root, move, move_keys["target"][1])
         done = moves.run_export(move.pk, move_keys["target"][1], root.pk)
         assert done.status == SelfHostMoveRequest.Status.EXPORTED, done.failure_code
-        # Same database: only the stranger's address is still used by an account here.
+        # Same database: only the addresses of the stranger and of the second manager are still used by an account here.
         User.objects.filter(pk__in=[manager.pk, people["created"].pk, people["left"].pk]).update(email="")
 
         draft, out = tmp_path / "decisions.json", io.StringIO()
@@ -109,7 +110,7 @@ def test_a_written_draft_links_creates_and_leaves_out(move_keys, tmp_path):  # n
         call_command("import_portable_tenant_dump", *base, f"--decisions-draft={draft}", stdout=out)
         stranger = people["stranger"].pk
         assert f"Entry {stranger}: account {stranger} here has the same address" in out.getvalue()
-        assert out.getvalue().count("has the same address") == 1 and "@" not in out.getvalue()
+        assert out.getvalue().count("has the same address") == 2 and "@" not in out.getvalue()
         data = json.loads(draft.read_text(encoding="utf-8"))
         rows = {row["source_user_id"]: row for row in data["people"]}
         assert data["archive"] == done.artifact_sha256
@@ -129,19 +130,33 @@ def test_a_written_draft_links_creates_and_leaves_out(move_keys, tmp_path):  # n
         assert not TenantImportJob.objects.exists()
 
         rows[str(manager.pk)].update(identity_resolution="link_existing", target_user_id=here.pk, grant_staff_roles=True)
-        rows[str(stranger)]["without_address"] = True
+        with pytest.raises(CommandError, match=f"Entry {manager.pk}: account {here.pk} here has another address"):
+            run()
+        rows[str(manager.pk)]["other_address"] = True
+        rows[str(stranger)]["without_address"] = rows[str(people["desk"].pk)]["without_address"] = True
         rows[str(people["left"].pk)]["membership_disposition"] = "no_membership"
         run("--slug=cmd-draft-target")
         target = Makerspace.objects.get(slug="cmd-draft-target")
         assert target.lifecycle_state == "active"
         assert MakerspaceMembership.staff_tracks.filter(makerspace=target, user=here, status="active").exists()
         job = TenantImportJob.objects.get(target_makerspace=target)
-        made = {name: User.objects.get(pk=job.identity_decisions.get(source_user_id=str(person.pk)).target_user_id)
-                for name, person in people.items()}
+        arrived = {name: job.identity_decisions.get(source_user_id=str(person.pk)).target_user_id
+                   for name, person in people.items()}
+        # Without a membership and without any other record here, a person is not brought along at all.
+        assert arrived.pop("left") is None
+        made = {name: User.objects.get(pk=number) for name, number in arrived.items()}
         assert made["created"].email and made["created"].check_password("travels-1") and not made["created"].is_walk_in
         assert made["stranger"].is_walk_in and made["stranger"].email == "" and not made["stranger"].has_usable_password()
         members = set(MakerspaceMembership.objects.filter(makerspace=target).values_list("user_id", flat=True))
-        assert made["stranger"].pk in members and made["left"].pk not in members
+        assert {made["stranger"].pk, made["created"].pk} <= members
+        # backend-B07-r6 F1: a manager who arrives without an address does not keep the role, and the report says so.
+        role = MakerspaceMembership.staff_tracks.get(makerspace=target, user=made["desk"])
+        assert made["desk"].is_walk_in and role.status == "revoked"
+        assert [(row["source_user_id"], row["target_user_id"], row["role"]) for row in
+                job.materialization_report["staff_roles_left_out"]] == [
+                    (str(people["desk"].pk), made["desk"].pk, "space_manager")]
+        assert AuditLog.objects.filter(action="tenant_migration.staff_roles_left_out", makerspace=target,
+                                       target_id=str(made["desk"].pk)).count() == 1
 
         with pytest.raises(CommandError, match="already_imported.*cmd-draft-target"):
             run("--slug=cmd-draft-again")

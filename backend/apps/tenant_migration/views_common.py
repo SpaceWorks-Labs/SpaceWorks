@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from .gate_errors import SourceMigrationGateError
 from .insertion_errors import TenantInsertionError
 from .preflight import SourcePreflightError
-from .protocol_errors import AddressHeldHere, TenantMigrationProtocolError, UploadOffsetMismatchError
+from .protocol_errors import AddressDiffers, AddressHeldHere, TenantMigrationProtocolError, UploadOffsetMismatchError
 from .serializers import FieldValidationErrorSerializer, TypedErrorSerializer
 
 logger = logging.getLogger(__name__)
@@ -59,6 +59,9 @@ def protocol_error(exc):
     if isinstance(exc, AddressHeldHere):
         # The ids, as strings, so the console can offer "without address" for exactly these people.
         return Response({"detail": str(exc), "code": exc.code, "address_held": [str(number) for number in exc.numbers]},
+                        status=status.HTTP_400_BAD_REQUEST)
+    if isinstance(exc, AddressDiffers):
+        return Response({"detail": str(exc), "code": exc.code, "address_differs": [str(number) for number in exc.numbers]},
                         status=status.HTTP_400_BAD_REQUEST)
     if isinstance(exc, SourcePreflightError):
         return Response(

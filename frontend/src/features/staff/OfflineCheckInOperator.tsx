@@ -35,6 +35,7 @@ import {
 } from "./eventCheckInOfflineStore";
 import { hasLeftovers, withoutNames } from "./eventCheckInOfflineRecords";
 import { namesStillHere } from "./offlineAttendeeCleanup";
+import { findScanned } from "./offlineScanMatch";
 import { RefusedCheckIns, RosterStatus, UnsentWork } from "./OfflineCheckInParts";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -77,7 +78,8 @@ export function OfflineCheckInOperator({
   const [autoAttempted, setAutoAttempted] = useState(false);
   // False until the stored state has been read once: auto-download must not mistake "not loaded yet" for "nothing stored".
   const [loaded, setLoaded] = useState(false);
-  const [others, setOthers] = useState(0);
+  /** Null until the store was read: nothing is said about it before that (screens-01b-r5 F1). */
+  const [others, setOthers] = useState<number | null>(null);
   const confirming = useRef(false);
   const resolvedRef = useRef<HTMLDivElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
@@ -156,15 +158,12 @@ export function OfflineCheckInOperator({
     if (!state || isSendOnly(state)) {
       setError(t`The offline roster expired. Download it again.`); void refresh(); return;
     }
-    const find = (roster: OfflineRoster) => roster.registrations.find(
-      (row) => row.checkin_token.toLowerCase() === value.trim().toLowerCase(),
-    );
-    let match = find(state.roster);
+    let match = await findScanned(state.roster, value);
     if (!match && navigator.onLine) {
       // Someone added after the roster was downloaded: refresh it, but only when nothing is waiting to sync
       // (a new lease would strand queued check-ins and prints).
       if (state.operations.length || state.badgeReceipts?.length) { setError(t`Synchronize first, then refresh the roster to include people added since it was downloaded.`); return; }
-      try { const fresh = await saveOfflineRoster(scope, await download(), isCurrent); if (!fresh) return; setState(fresh); match = find(fresh.roster); } catch { /* fall through to the message below */ }
+      try { const fresh = await saveOfflineRoster(scope, await download(), isCurrent); if (!fresh) return; setState(fresh); match = await findScanned(fresh.roster, value); } catch { /* fall through to the message below */ }
     }
     if (!match) { setError(t`That is not a check-in code for this event.`); return; }
     setResolved(match);
@@ -272,7 +271,7 @@ export function OfflineCheckInOperator({
       </div>
       <p aria-live="polite" className="sr-only">{plural(ph({ queuedCount: state.operations.length }), { one: "# queued check-in.", other: "# queued check-ins." })} {plural(ph({ conflictCount: state.conflicts.length }), { one: "# conflict.", other: "# conflicts." })}</p>
       {state.conflicts.length ? <RefusedCheckIns conflicts={state.conflicts} onNoted={() => { void noted(); }} /> : null}
-    </div> : storageProblem ? null : <p className="mt-3 text-sm text-muted">{t`No attendee data is stored on this device.`}</p>}
+    </div> : storageProblem || others !== 0 ? null : <p className="mt-3 text-sm text-muted">{t`No attendee list for this event is stored on this device.`}</p>}
     {storageProblem ? <p className="mt-3 text-sm text-danger" role="alert">{storageProblem}</p> : null}
     {others ? <p className="mt-3 rounded-md border border-warn bg-warn-soft p-2 text-sm text-warn-ink">{plural(ph({ othersCount: others }), {
       one: "# check-in recorded under another account is still on this device. Sign in with that account to send it.",

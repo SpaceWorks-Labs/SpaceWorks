@@ -3,7 +3,9 @@ import type { BadgeReceipt, DeskBadge, DeskBundle, DeskResponse, ReceiptResult }
 
 export type OfflineRosterRegistration = {
   registration_id: number;
+  /** Empty for a guest outside the unit of a limited downloader: `checkin_fingerprint` stands in for it. */
   checkin_token: string;
+  checkin_fingerprint?: string;
   name: string;
   host_waiver_state: "not_required" | "on_file" | "missing";
   /** With events.badge_desk_print: what the desk needs to print this person offline. */
@@ -22,6 +24,8 @@ export type OfflineRoster = {
   sync_deadline: string;
   event: { id: number; title: string; starts_at: string; ends_at: string };
   registrations: OfflineRosterRegistration[];
+  /** Present only with fingerprints; new for each download. */
+  code_salt?: string;
   /** Published badge designs, role map and logos; present only when the badge desk switch is on. */
   badges?: DeskBundle;
 };

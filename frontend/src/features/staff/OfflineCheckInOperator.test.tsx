@@ -7,11 +7,11 @@ import type { OfflineRoster, QueuedCheckIn, SyncResponse } from "./eventCheckInO
 import type { OfflineCheckInState } from "./eventCheckInOfflineStore";
 
 // The encrypted store is covered by its own tests; here it is a plain in-memory map keyed by scope.
-const { store, record, elsewhere, fails } = vi.hoisted(() => ({ store: new Map<string, unknown>(), record: vi.fn(), elsewhere: { count: 0 }, fails: { prune: false, remove: false, load: false } }));
+const { store, record, elsewhere, fails } = vi.hoisted(() => ({ store: new Map<string, unknown>(), record: vi.fn(), elsewhere: { count: 0 }, fails: { prune: false, remove: false, load: false, held: undefined as Promise<void> | undefined } }));
 vi.mock("./eventCheckInOfflineStore", async () => ({
   ...await vi.importActual<typeof import("./eventCheckInOfflineStore")>("./eventCheckInOfflineStore"),
   pruneExpiredOfflineStates: async () => { if (fails.prune) throw new DOMException("full", "QuotaExceededError"); },
-  loadOfflineState: async (scope: string) => { if (fails.load) throw new Error("unreadable"); return store.get(scope) ?? null; },
+  loadOfflineState: async (scope: string) => { await fails.held; if (fails.load) throw new Error("unreadable"); return store.get(scope) ?? null; },
   saveOfflineRoster: async (scope: string, roster: OfflineRoster, isCurrent: () => boolean) => { if (!isCurrent()) return null; const s = { roster, operations: [], conflicts: [], lastSyncedAt: null, badgeReceipts: [] }; store.set(scope, s); return s; },
   queueOfflineCheckIn: async (scope: string, op: QueuedCheckIn) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, operations: [...s.operations, op] }; store.set(scope, n); return n; },
   queueBadgeReceipt: async (scope: string, receipt: unknown) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, badgeReceipts: [...(s.badgeReceipts ?? []), receipt] }; store.set(scope, n); return n; },
@@ -62,16 +62,32 @@ async function scan(value: string) {
 const setOnline = (value: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, value });
 
 beforeEach(() => {
-  elsewhere.count = 0; Object.assign(fails, { prune: false, remove: false, load: false }); store.clear(); record.mockReset(); setOnline(true);
+  elsewhere.count = 0; Object.assign(fails, { prune: false, remove: false, load: false, held: undefined }); store.clear(); record.mockReset(); setOnline(true);
   download = vi.fn(async () => roster());
   synchronize = vi.fn(async (): Promise<SyncResponse> => ({ recorded_at: "2026-11-02T00:00:00Z", results: [] }));
 });
 afterEach(() => setOnline(true));
 
 describe("empty and download states", () => {
+  it("speaks only of this event's list, once the store was read and nobody else's check-ins wait (screens-01b-r5 F1)", async () => {
+    const nothing = "No attendee list for this event is stored on this device.";
+    let release = () => {};
+    fails.held = new Promise<void>(resolve => { release = resolve; });
+    const view = await mount();
+    expect(screen.queryByText(nothing)).toBeNull();
+    expect(screen.queryByText(/recorded under another account/)).toBeNull();
+    await act(async () => { release(); });
+    expect(await screen.findByText(nothing)).toBeVisible();
+    view.unmount();
+    elsewhere.count = 2;
+    await mount();
+    expect(await screen.findByText(/2 check-ins recorded under another account/)).toBeVisible();
+    expect(screen.queryByText(nothing)).toBeNull();
+  });
+
   it("says nothing is stored and offers Download roster; downloading stores it", async () => {
     await mount();
-    expect(screen.getByText("No attendee data is stored on this device.")).toBeInTheDocument();
+    expect(screen.getByText("No attendee list for this event is stored on this device.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Wipe attendee data/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Download roster" }));
     expect(await screen.findByRole("button", { name: "Refresh roster" })).toBeInTheDocument();
@@ -96,7 +112,7 @@ describe("empty and download states", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh roster" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Lease revoked");
     expect(store.has(SCOPE)).toBe(false);
-    expect(screen.getByText("No attendee data is stored on this device.")).toBeInTheDocument();
+    expect(screen.getByText("No attendee list for this event is stored on this device.")).toBeInTheDocument();
   });
   it("keeps stored data on a transient failure and falls back to a generic message for non-errors", async () => {
     seed();
@@ -231,6 +247,17 @@ describe("scanning", () => {
 });
 
 describe("confirming attendance", () => {
+  it("checks in a guest of another unit offline with the code that was scanned (decision 2330)", async () => {
+    seed({}, { code_salt: "salt", registrations: [{ registration_id: 7, checkin_token: "", checkin_fingerprint: "c719cf3584da9063e7d2dac990fd445567b7e91025d748f42b33c0c865545713", name: "", host_waiver_state: "on_file" }] });
+    const fetchBadge = vi.fn().mockRejectedValue(new Error("no desk"));
+    await mount({ fetchBadge });
+    await scan(" SWEC2.FarCode ");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm attendance" }));
+    await waitFor(() => expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(1));
+    expect((store.get(SCOPE) as OfflineCheckInState).operations[0].checkin_token).toBe("SWEC2.FarCode");
+    await waitFor(() => expect(fetchBadge).toHaveBeenCalledWith(7, "SWEC2.FarCode"));
+  });
+
   it("queues a check-in with a fresh operation id and the person's token", async () => {
     seed();
     await mount();
@@ -400,7 +427,7 @@ describe("wipe", () => {
     const confirm = screen.getByRole("button", { name: "Wipe attendee data" });
     fireEvent.click(confirm);
     await waitFor(() => expect(store.has(SCOPE)).toBe(false));
-    expect(await screen.findByText("No attendee data is stored on this device.")).toBeInTheDocument();
+    expect(await screen.findByText("No attendee list for this event is stored on this device.")).toBeInTheDocument();
   });
 });
 
@@ -413,7 +440,7 @@ describe("after the roster expired (screens-01b-r2 F1)", () => {
     synchronize.mockResolvedValue({ recorded_at: "2026-11-03T00:00:00Z", results: [{ operation_id: "late", outcome: "applied" }] });
     await mount();
     expect(screen.getByText("1 record on this device has not been sent yet.")).toBeVisible();
-    expect(screen.queryByText("No attendee data is stored on this device.")).toBeNull();
+    expect(screen.queryByText("No attendee list for this event is stored on this device.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
     expect(await screen.findByText("Everything on this device was sent. Download the roster to scan again.")).toBeVisible();
@@ -427,7 +454,7 @@ describe("after the roster expired (screens-01b-r2 F1)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove unsent check-ins…" }));
     expect(store.has(SCOPE)).toBe(true);
     fireEvent.click(await screen.findByRole("button", { name: "Remove unsent check-ins" }));
-    expect(await screen.findByText("No attendee data is stored on this device.")).toBeVisible();
+    expect(await screen.findByText("No attendee list for this event is stored on this device.")).toBeVisible();
     expect(store.has(SCOPE)).toBe(false);
   });
   it("says when another account's check-ins wait on this device", async () => {
@@ -464,7 +491,7 @@ describe("leftovers stay in sight (screens-01b-r3)", () => {
     await mount();
     expect(screen.getByRole("alert")).toHaveTextContent("1 synchronization conflict");
     fireEvent.click(screen.getByRole("button", { name: "I have noted these" }));
-    expect(await screen.findByText("No attendee data is stored on this device.")).toBeVisible();
+    expect(await screen.findByText("No attendee list for this event is stored on this device.")).toBeVisible();
     expect(store.has(SCOPE)).toBe(false);
   });
   it("does not store a roster that arrives after the station was locked (F8)", async () => {
@@ -503,7 +530,7 @@ it("shows the station's own words instead of the server's, also in the kept reco
 describe("a clean-up that fails is said, and hides nothing (screens-01b-r4 F1)", () => {
   const op: QueuedCheckIn = { operation_id: "left", checkin_token: "TOKEN-ONE", reported_occurred_at: "2026-11-01T10:00:00Z" };
   const NAMES = /^Attendee names from offline check-in are still on this device/;
-  const NOTHING = "No attendee data is stored on this device.";
+  const NOTHING = "No attendee list for this event is stored on this device.";
 
   it("still shows the unsent check-in with Synchronize when names could not be removed", async () => {
     fails.prune = true;

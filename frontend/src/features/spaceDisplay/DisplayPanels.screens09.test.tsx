@@ -20,6 +20,14 @@ it("caps the machines, puts free ones first and counts every one left out", () =
   expect(screen.getByText("and 52 more machines")).toBeVisible();
 });
 
+// persona-fx-workshop F9: read from across the room, and a broken machine stands out without relying on colour alone.
+it("shows machine names large and an out-of-service machine as a solid label", () => {
+  render(<MachinesPanel data={{ in_use: 0, free: 0, out_of_service: 1, items: [{ name: "Laser A", type: "Laser", status: "out_of_service" }] }} />);
+  expect(screen.getByText("Laser A")).toHaveClass("text-4xl", "text-ink");
+  expect(screen.getByText("Laser")).toHaveClass("text-2xl");
+  expect(screen.getByText("Out of service")).toHaveClass("text-3xl", "bg-danger", "text-on-danger");
+});
+
 it("caps live and coming events with their own counts", () => {
   const live = Array.from({ length: 5 }, (_, i) => event(i, true));
   render(<CalendarPanel now={0} timeZone="UTC" data={{ month: "2999-01", live, events: [...live, ...Array.from({ length: 9 }, (_, i) => event(i, false))] }} />);

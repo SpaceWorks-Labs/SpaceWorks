@@ -37,9 +37,9 @@ export function MachinesPanel({ data, rows = TV_ROWS }: { data: MachinesNow; row
     <h2 id="tv-machines" className={heading}>{t`Machines now`}</h2>
     <p className="text-3xl text-ink">{t`${ph({ free: data.free })} free · ${ph({ inUse: data.in_use })} in use · ${ph({ outOfService: data.out_of_service })} out of service`}</p>
     <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{shown.map((item) =>
-      <li key={`${item.name}-${item.type}`} className="flex items-center justify-between gap-4 rounded-xl border border-line bg-panel p-5">
-        <span className="min-w-0"><span className="block break-words text-2xl font-semibold text-ink">{item.name}</span><span className="block text-lg text-muted">{item.type}</span></span>
-        <span className={`rounded-full border px-3 py-1 text-lg font-semibold ${item.status === "free" ? "border-success text-success-ink" : item.status === "in_use" ? "border-warn text-warn-ink" : "border-line text-muted"}`}>{machineStatusLabel(item.status)}</span>
+      <li key={`${item.name}-${item.type}`} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-panel p-5">
+        <span className="min-w-0"><span className="block break-words text-4xl font-semibold text-ink">{item.name}</span><span className="block text-2xl text-muted">{item.type}</span></span>
+        <span className={`rounded-full border px-4 py-1 text-3xl font-semibold ${item.status === "free" ? "border-success text-success-ink" : item.status === "in_use" ? "border-warn text-warn-ink" : "border-danger bg-danger text-on-danger"}`}>{machineStatusLabel(item.status)}</span>
       </li>)}</ul>
     {hidden > 0 ? <p className={more}>{plural(ph({ hidden }), { one: "and # more machine", other: "and # more machines" })}</p> : null}
   </section>;

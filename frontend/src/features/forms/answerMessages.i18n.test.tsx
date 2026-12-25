@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import stored from "../../../../backend/tests/answer_contracts/fixtures/event-form-v2.json";
 import { activatePseudoLocale, pseudo } from "../../test/pseudoLocale";
 import type { CustomFormSchema, VersionedCustomFormSchema } from "./customFormTypes";
+import { CustomFormBuilder } from "./CustomFormBuilder";
 import { useEventForm } from "./useEventForm";
 
 const versionOne: CustomFormSchema = [
@@ -31,6 +32,16 @@ it("shows a missing answer, the required mark and Yes / No in the active languag
     expect(screen.getByRole("group", { name: `Team name ${pseudo("(required)")}` })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "send" }));
     expect(screen.getAllByText(pseudo("This question is required.")).length).toBe(2);
+  } finally {
+    restore();
+  }
+});
+
+it("names the answer types in the language that is active when they are shown (api-contract-r2b L3)", () => {
+  const restore = activatePseudoLocale(["Short text", "Number", "Yes / No"]);
+  try {
+    render(<CustomFormBuilder value={versionOne} onChange={() => undefined} />);
+    for (const name of ["Short text", "Number", "Yes / No"]) expect(screen.getAllByRole("option", { name: pseudo(name) }).length).toBeGreaterThan(0);
   } finally {
     restore();
   }

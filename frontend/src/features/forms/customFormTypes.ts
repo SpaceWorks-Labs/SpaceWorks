@@ -67,15 +67,16 @@ export const CHOICE_QUESTION_TYPES = new Set<CustomQuestionType>([
   "dropdown",
 ]);
 
+/** Read when shown, so the words follow a change of language. */
 export const QUESTION_TYPE_LABELS: Record<CustomQuestionType, string> = {
-  short_text: t`Short text`,
-  paragraph: t`Paragraph`,
-  number: t`Number`,
-  date: t`Date`,
-  single_choice: t`Single choice`,
-  multi_choice: t`Multiple choice`,
-  dropdown: t`Dropdown`,
-  yes_no: t`Yes / No`,
+  get short_text() { return t`Short text`; },
+  get paragraph() { return t`Paragraph`; },
+  get number() { return t`Number`; },
+  get date() { return t`Date`; },
+  get single_choice() { return t`Single choice`; },
+  get multi_choice() { return t`Multiple choice`; },
+  get dropdown() { return t`Dropdown`; },
+  get yes_no() { return t`Yes / No`; },
 };
 
 export function customAnswerErrors(value: unknown): Record<string, string> {

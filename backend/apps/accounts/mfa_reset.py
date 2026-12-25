@@ -23,6 +23,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts.login_security_contract import MFA_RESET_NOT_ALLOWED
 
 RULE_SUPERADMIN, RULE_SPACE_MANAGER, RULE_HOST = "superadmin", "space_manager", "host"
@@ -135,6 +136,8 @@ def reset(actor, person, reason, makerspace=None, *, rule=None):
     if makerspace is not None:
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(makerspace.pk)
+    # The space, when one is named, before the person: the audit entry refers to it, and membership writers lock it first.
+    list(lock_makerspace_rows((getattr(makerspace, "pk", None),), role="lock_only", no_key=True))
     person, passkeys = _clear(person, actor)
     close_grace(person, after_reset=True)
     from apps.accounts import security_sign_in_link

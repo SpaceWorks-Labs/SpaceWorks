@@ -24,6 +24,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.accounts.staff_identity import account_q, is_person
 from apps.accounts.transition_services import WalkInTransitionError, transition_walk_in_to_account
@@ -82,6 +83,8 @@ def send(actor, makerspace, user_id, action):
     """Count and audit one sending, then mail it. Returns (walk-in, whether the mail went out)."""
     from apps.audit.models import AuditLog
     with transaction.atomic():
+        # The space before the person: the audit entry below refers to it, and membership writers lock it first.
+        lock_makerspace(makerspace.pk, role="write", no_key=True)
         user = User.objects.select_for_update().get(pk=_walk_in_of(makerspace, user_id, actor, action))
         if not user.is_walk_in or not (user.email or "").strip():
             raise AccountLinkError("account_link_not_possible", gettext(

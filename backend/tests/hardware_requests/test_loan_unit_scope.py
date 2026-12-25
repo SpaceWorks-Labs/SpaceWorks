@@ -76,15 +76,18 @@ def _loan(world, member, product, *, direct):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_another_units_direct_loan_shows_no_photo_no_timeline_and_no_custody():
+def test_another_units_direct_loan_shows_no_photo_no_timeline_and_no_custody(monkeypatch):
     from apps.audit.models import AuditLog
     from tests.return_helpers import make_product
+    # The photos are rows only: storage says they are there and signs a link.
+    monkeypatch.setattr("apps.evidence.views.object_exists", lambda *args, **kwargs: True)
+    monkeypatch.setattr("apps.evidence.views.presigned_get_url", lambda *args, **kwargs: "https://files.example/photo")
     world, lead, boss, unlimit = three("usw4-loan", modules=("evidence_uploads",))
     product = make_product(world.space)
     theirs, mine, reviewed = (_loan(world, world.far, product, direct=True), _loan(world, world.near, product, direct=True),
                               _loan(world, world.far, product, direct=False))
-    photo = lambda row: reverse("evidence-detail", kwargs={"pk": row.issue_evidence_id})
-    timeline = lambda row: reverse("request-timeline", kwargs={"pk": row.pk})
+    photo = lambda row: reverse("evidence_admin:evidence-detail", kwargs={"pk": row.issue_evidence_id})
+    timeline = lambda row: reverse("hardware_requests:request-timeline", kwargs={"pk": row.pk})
     for url in (photo, timeline):
         missing = lead.get(url(NS(pk=10 ** 8, issue_evidence_id=10 ** 8)))
         refused = lead.get(url(theirs))
@@ -92,7 +95,7 @@ def test_another_units_direct_loan_shows_no_photo_no_timeline_and_no_custody():
         assert [lead.get(url(row)).status_code for row in (mine, reviewed)] == [200, 200]
     assert not AuditLog.objects.filter(action="evidence.viewed", target_id=str(theirs.issue_evidence_id)).exists()
 
-    custody = reverse("admin-inventory-chain-of-custody", kwargs={"pk": product.pk})
+    custody = reverse("hardware_requests:admin-inventory-chain-of-custody", kwargs={"pk": product.pk})
 
     def named(client):
         events = client.get(custody).json()["events"]

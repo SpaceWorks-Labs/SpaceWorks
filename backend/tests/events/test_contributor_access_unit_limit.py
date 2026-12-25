@@ -20,8 +20,10 @@ LOCKS = NS(account_ids=(ACTOR.pk, 9), event_id=5, tenant_ids=(SPACE.pk,))
 
 
 @pytest.fixture(autouse=True)
-def authority(monkeypatch):
-    """The approver runs the event; only the unit limit is in question."""
+def authority(request, monkeypatch):
+    """The approver runs the event; only the unit limit is in question. The database case asks the real rules."""
+    if request.node.get_closest_marker("django_db"):
+        return
     for name in ("can", "can_manage_grants", "_active", "require"):
         monkeypatch.setattr(sources.event_authority, name, lambda *args, **kwargs: True)
 
@@ -166,30 +168,37 @@ def test_the_limit_is_asked_for_the_right_to_run_events(monkeypatch):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_approving_a_role_through_the_route_gives_no_access_beyond_the_unit():
+def test_approving_a_role_through_the_route_gives_no_access_beyond_the_unit(monkeypatch, settings):
+    """Proposed and approved as the screen does it, with the real ports (as test_decision15_coorganizer_journeys)."""
     from django.urls import reverse
+    from apps.events.contributions import ports as contributor_ports
     from apps.events.contributions.models import EventRoleAssignment
-    from apps.events.models import EventStaffGrant
+    from apps.events.contributions.models_roles import EventGrantEntitlement
+    from apps.events.contributions.runtime import ContributorPorts
     from tests.admin_api.unit_scope_3_support import three
     from tests.events.ticketing_helpers import open_event
-    world, lead, boss, _unlimit = three("w4b-role", "events.volunteering", "events.mentoring", modules=("events",))
+    settings.PII_ENCRYPTION_ENABLED = False
+    monkeypatch.setattr(contributor_ports, "_adapter", ContributorPorts())
+    world, lead, boss, _unlimit = three("w4b-role", "events.volunteering", modules=("events",))
     event = open_event(world.space)
 
-    def role(delegated):
-        return EventRoleAssignment.objects.create(event=event, makerspace=world.space, member=world.near.user,
-            role="volunteer", state="proposed", origin="staff", delegated_permissions=delegated)
+    def send(client, name, version, body, **kwargs):
+        operation = str(uuid4())
+        return client.post(reverse(f"events-programme-admin-roles-{name}", kwargs={"pk": event.pk, **kwargs}),
+                           {"operation_id": operation, "expected_version": version, **body}, format="json",
+                           HTTP_IDEMPOTENCY_KEY=operation)
 
-    def approve(client, row):
-        return client.post(reverse("events-programme-admin-roles-approve", kwargs={"pk": event.pk, "assignment_id": row.pk}),
-                           {"operation_id": str(uuid4()), "expected_version": row.version}, format="json")
-    row = role(["check_in"])
-    answer = approve(lead, row)
-    assert answer.status_code == 403 and answer.json()["code"] == "unit_scope_forbids", answer.content
-    row.refresh_from_db()
-    assert row.state == "proposed" and not EventStaffGrant.objects.filter(user=world.near.user).exists()
-    saved = approve(boss, row)
+    def proposed(member, permissions):
+        answer = send(lead, "list", 0, {"member_id": member.user_id, "role": "volunteer", "delegated_permissions": permissions})
+        assert answer.status_code == 201, answer.content
+        return answer.json()
+    row = proposed(world.near, ["check_in"])
+    refused = send(lead, "approve", row["version"], {}, assignment_id=row["id"])
+    assert refused.status_code == 403 and refused.json()["code"] == "unit_scope_forbids", refused.content
+    assert EventRoleAssignment.objects.get(pk=row["id"]).state == "proposed"
+    assert not EventGrantEntitlement.objects.exists()
+    saved = send(boss, "approve", row["version"], {}, assignment_id=row["id"])
     assert saved.status_code == 200, saved.content
-    assert EventStaffGrant.objects.get(user=world.near.user, event=event).permissions == ["check_in"]
-    EventRoleAssignment.objects.filter(pk=row.pk).update(state="revoked")  # one live role a person
-    plain = approve(lead, role([]))
-    assert plain.status_code == 200, plain.content
+    assert EventGrantEntitlement.objects.get(role_assignment_id=row["id"]).permissions == ["check_in"]
+    plain = proposed(world.member("w4b-role-plain", world.inside), [])
+    assert send(lead, "approve", plain["version"], {}, assignment_id=plain["id"]).status_code == 200

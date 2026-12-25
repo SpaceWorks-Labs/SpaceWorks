@@ -19,7 +19,7 @@ const ITEM_KINDS: Record<string, () => string> = {
 function LeftOutList({ items, count, label }: { items: PriceDropLeftOut[]; count: number; label: string }) {
   return <><ul tabIndex={0} aria-label={label}
     className="grid max-h-48 gap-1 overflow-y-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-    {items.map(item => <li key={`${item.item_type}-${item.item_id}`}
+    {items.map(item => <li key={`${item.item_type}-${item.item_id}-${item.payment_id}`}
       className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-line px-3 py-2">
       <span className="min-w-0 break-words font-semibold text-ink">{ITEM_KINDS[item.item_type]?.() ?? t`Item`} #{item.item_id} · {item.label}</span>
       <span className="tabular-nums text-ink">{formatMoney(item.amount, item.currency)}</span>
@@ -52,7 +52,7 @@ export function PriceDropDialog({ report, onConfirm, onClose }: {
         <LeftOutList items={other.items} count={other.count}
           label={t({ id: "finance.priceDrop.leftOutList", message: "Paid items left out" })} /></> : null}
       {uncovered ? <><p className="text-warn-ink">{t({ id: "finance.priceDrop.notCovered",
-        message: "Part of what these paid was taken by a ticket change, on its own payment. No refund case covers it: refund that payment from Payments." })}</p>
+        message: "Part of what is owed cannot go into a refund case, because less than that is left on the payment. It stays listed under Refunds until someone settles it." })}</p>
         <LeftOutList items={uncovered.items} count={uncovered.count}
           label={t({ id: "finance.priceDrop.notCoveredList", message: "Amounts no refund case covers" })} /></> : null}
       {lower ? <><p className="text-ink">
@@ -60,7 +60,7 @@ export function PriceDropDialog({ report, onConfirm, onClose }: {
       <p className="text-muted">{t`The Space Manager or a finance admin approves every refund in the refund queue. Nothing is paid back until then, and people who paid the old price are never asked for more.`}</p>
       <ul tabIndex={0} aria-label={t`Paid items that would cost less`}
         className="grid max-h-72 gap-1 overflow-y-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        {report.items.map(item => <li key={`${item.item_type}-${item.item_id}`}
+        {report.items.map(item => <li key={`${item.item_type}-${item.item_id}-${item.payment_id}`}
           className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-line px-3 py-2">
           <span className="min-w-0 break-words">
             <span className="font-semibold text-ink">{AREA_LABELS[item.area] ?? t`Item`} · {item.label}</span>

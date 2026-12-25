@@ -56,8 +56,14 @@ def paid_ticket_price(registration):
 
 
 def _price_drop_offered(payment, registration):
-    """Lane L24 (#163A): money already offered back on this seat because its price dropped."""
-    if payment is None:
-        return Decimal("0")
-    from apps.payments.price_drop.shares import prior_shares, standing
-    return standing(0, prior_shares(payment, f"registration:{registration.pk}"))[1]
+    """Lane L24 (#163A): money already offered back on this seat because its price dropped,
+    on every charge that took money for it, open items included."""
+    from apps.payments.price_drop import open_items
+    from apps.payments.price_drop.seat_charges import offered
+    from .orders_settlement import order_payment
+    charges = [payment] + [order_payment(order) for order in EventOrder.objects.filter(
+        source_registration=registration, kind=EventOrder.Kind.TYPE_CHANGE, status=EventOrder.Status.PAID)]
+    item = f"registration:{registration.pk}"
+    kept = open_items.for_registration(registration.event.makerspace_id, registration.pk)
+    return sum((offered(charge, item) for charge in charges if charge is not None), Decimal("0")) + sum(
+        (row["recorded"] for row in kept.values()), Decimal("0"))

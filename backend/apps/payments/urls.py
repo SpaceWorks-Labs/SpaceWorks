@@ -20,6 +20,7 @@ from apps.payments.views_refunds_offline import PaymentOfflineRefundView, Paymen
 from apps.payments.views_refund_cases import (
     RefundCaseApproveView, RefundCaseDeclineView, RefundCaseDetailView, RefundCaseListView,
 )
+from apps.payments.views_price_drop_items import PriceDropOpenItemSettleView, PriceDropOpenItemsView
 from apps.payments.views_refund_policies import RefundPlanPolicyView, RefundPolicyDetailView, RefundPolicyListView
 from apps.payments.views_reconciliation import (
     PaymentBulkMarkOfflineView,
@@ -37,6 +38,8 @@ REFUND_CASE_PATTERNS = [
     path("admin/makerspace/<int:makerspace_id>/refund-cases/<int:case_id>", RefundCaseDetailView.as_view(), name="refund-case-detail"),
     path("admin/makerspace/<int:makerspace_id>/refund-cases/<int:case_id>/approve", RefundCaseApproveView.as_view(), name="refund-case-approve"),
     path("admin/makerspace/<int:makerspace_id>/refund-cases/<int:case_id>/decline", RefundCaseDeclineView.as_view(), name="refund-case-decline"),
+    path("admin/makerspace/<int:makerspace_id>/price-drop-open-items", PriceDropOpenItemsView.as_view(), name="price-drop-open-items"),
+    path("admin/makerspace/<int:makerspace_id>/price-drop-open-items/settle", PriceDropOpenItemSettleView.as_view(), name="price-drop-open-item-settle"),
     path("admin/makerspace/<int:makerspace_id>/refund-policies", RefundPolicyListView.as_view(), name="refund-policy-list"),
     path("admin/makerspace/<int:makerspace_id>/refund-policies/membership/plans/<int:plan_id>", RefundPlanPolicyView.as_view(), name="refund-policy-plan"),
     path("admin/makerspace/<int:makerspace_id>/refund-policies/<str:area>", RefundPolicyDetailView.as_view(), name="refund-policy-detail"),

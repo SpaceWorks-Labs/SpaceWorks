@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pytest
 from django.utils import timezone
 
-from apps.events import orders_pricing, quote_currency
+from apps.events import quote_currency
 from apps.events.models import EventRegistration
-from apps.payments.price_drop import find_tickets, preview, shares
+from apps.payments.price_drop import find_tickets, open_items, preview, seat_charges, shares
 
 
 class Rows(list):
@@ -26,8 +26,11 @@ def find(monkeypatch, *, paid_in, space, paid, now):
     payment = SimpleNamespace(pk=4, currency=paid_in, amount=Decimal(paid), status="paid_online",
                               pricing_snapshot={"lines": [{"unit_amount": paid}]},
                               refund_cases=SimpleNamespace(all=lambda: []))
-    monkeypatch.setattr(EventRegistration, "objects", Rows([SimpleNamespace(pk=9)]))
-    monkeypatch.setattr(orders_pricing, "paid_ticket_price", lambda row: (payment.amount, payment))
+    monkeypatch.setattr(EventRegistration, "objects", Rows([SimpleNamespace(pk=9, ticket_type_id=None,
+                                                              event=SimpleNamespace(makerspace_id=1))]))
+    monkeypatch.setattr(seat_charges, "sources", lambda row: ((payment, payment.amount, True), [], Decimal(0)))
+    monkeypatch.setattr(open_items, "for_registration", lambda *a: {})
+    monkeypatch.setattr(open_items, "hand_refunds", lambda *a, **k: Decimal(0))
     monkeypatch.setattr(quote_currency, "space_currency", lambda makerspace: space)
     monkeypatch.setattr(shares, "refundable_balance", lambda row: row.amount)
     collector = preview.Collector()

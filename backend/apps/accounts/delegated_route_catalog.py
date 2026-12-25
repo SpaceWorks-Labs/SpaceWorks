@@ -192,7 +192,7 @@ payment-settlement-amend pending-requests problem-report-list problem-report-res
 qr-containers qr-print qr-print-batch-detail qr-print-batch-download qr-print-batch-items qr-print-batch-items-bulk
 qr-print-batches qr-rebind-target qr-resolve qr-revoke qr-scan qr-tools qr-external-assign report-catalog
 report-catalog-aggregate report-export report-export-aggregate report-schedule-detail
-report-schedule-run-now report-schedules request-accept request-assign-box request-history
+report-schedule-run-now report-schedule-take-over report-schedules request-accept request-assign-box request-history
 request-declare-lost request-issue request-reject request-return request-return-due request-timeline
 saved-report-view-detail saved-report-views staff-kit-preview staff-loan-renew
 staff-payment-document-url staff-payment-documents stock-transfer-detail stock-transfers
@@ -253,6 +253,7 @@ SHARED_ROUTES |= {"device-staff-grant"}
 SHARED_ROUTES |= {"device-event-grant"}  # #173 (L21b): the native event-role step-up.
 # Refund cases follow each charge's subject authority, like the reconciliation routes.
 MEMBERSHIP_ROUTES |= {"refund-case-list", "refund-case-detail", "refund-case-approve", "refund-case-decline",
+                      "price-drop-open-items", "price-drop-open-item-settle",
                       "refund-policy-list", "refund-policy-detail", "refund-policy-plan"}
 
 # Release 2 L1, the public event surface: event-authority and space-settings routes.

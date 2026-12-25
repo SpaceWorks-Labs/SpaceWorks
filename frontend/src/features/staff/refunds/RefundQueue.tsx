@@ -9,6 +9,7 @@ import { RefundCaseRow } from "./RefundCaseRow";
 import { RefundDecisionDialog } from "./RefundDecisionDialog";
 import { RefundPolicyPanel } from "./RefundPolicyPanel";
 import { RefundBulkMatching } from "./RefundBulkMatching";
+import { PriceDropOpenItems } from "./PriceDropOpenItems";
 import { BulkDecisionBar } from "../bulk/BulkDecisionBar";
 import { formatMoney } from "../paymentsApi";
 import { currencyExponent } from "../../../lib/money";
@@ -57,7 +58,7 @@ export function RefundQueue({ makerspaceId, makerspaceName, canDecide, canEditPo
   const tabs = CASE_STATUS_TABS.map(([value, label]) => ({
     key: value || "all", label, count: status === value ? cases.data?.count : undefined,
   }));
-  return <ListLayout
+  return <><PriceDropOpenItems makerspaceId={makerspaceId} canSettle={canDecide} /><ListLayout
     header={{ title: t`Refunds`, subtitle: makerspaceName ? t`What members may be owed by ${makerspaceName}. No money moves until someone approves it.` : t`What members may be owed by your makerspace. No money moves until someone approves it.`,
       secondary: { label: t`Refund policy`, onClick: () => setPolicyOpen(true) } }}
     state={cases.isLoading ? { status: "loading" } : cases.error && !cases.data
@@ -97,5 +98,5 @@ export function RefundQueue({ makerspaceId, makerspaceName, canDecide, canEditPo
       {policyOpen ? <DetailLayout presentation="drawer" open onClose={() => setPolicyOpen(false)} title={t`Refund policy`}
         state={{ status: "ready" }} main={<RefundPolicyPanel makerspaceId={makerspaceId} canEdit={canEditPolicy} />} /> : null}
     </>}
-  />;
+  /></>;
 }

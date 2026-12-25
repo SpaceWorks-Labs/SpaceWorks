@@ -10,4 +10,8 @@ from .presentation_catalog_types import P
 ENTRIES = (
     P("pricing.price_drop_refunds_opened", gettext_noop("Refund cases opened after a price drop"),
       ("area", "items", "case_ids", "payment_ids")),
+    P("pricing.price_drop_uncovered", gettext_noop("Price drop left money no refund case could carry"),
+      ("registration_id", "payment_id", "amount", "currency")),
+    P("pricing.price_drop_uncovered_settled", gettext_noop("Left-over price drop money marked settled"),
+      ("registration_id", "payment_id", "amount", "currency")),
 )

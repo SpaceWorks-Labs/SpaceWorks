@@ -26,8 +26,8 @@ from apps.audit import services as audit
 from apps.makerspaces.member_unit_scope import holds_space_wide, is_narrowed
 from apps.makerspaces.platform import feature_enabled
 from apps.payments.models import RefundCase
-from apps.payments.price_drop import FEATURE
-from apps.payments.price_drop.preview import PreviewUnavailable, active_collector
+from apps.payments.price_drop import FEATURE, open_items
+from apps.payments.price_drop.preview import PreviewUnavailable, active_collector, note_not_covered
 
 AREA_ACTIONS = {"bookings": rbac.Action.MANAGE_BOOKINGS, "machines": rbac.Action.MANAGE_MACHINES,
                 "events": rbac.Action.MANAGE_EVENTS, "membership": rbac.Action.MANAGE_MAKERSPACE}
@@ -62,7 +62,12 @@ def on_price_change(actor, makerspace, area, *, target, find):
         items = list(find())
         if items:
             require_refunds_for_everyone(actor, makerspace, area)
-        collector.items.extend(items)
+        for affected in items:
+            if affected.uncovered:
+                note_not_covered(affected.payment, affected.item_type, affected.item_id, affected.label,
+                                 affected.difference)
+            else:
+                collector.items.append(affected)
         return []
     if not enabled:
         return []
@@ -72,6 +77,9 @@ def on_price_change(actor, makerspace, area, *, target, find):
     require_refunds_for_everyone(actor, makerspace, area)
     cases = []
     for affected in items:
+        if affected.uncovered:
+            open_items.record(actor, makerspace, affected.item_id, affected.payment, affected.difference)
+            continue
         case = open_share(affected, actor=actor, reason_code=RefundCase.ReasonCode.PRICE_DROP, source="price_drop")
         if case is not None:
             cases.append(case)

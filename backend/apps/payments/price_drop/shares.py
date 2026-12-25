@@ -35,6 +35,8 @@ class Affected:
     #: Owed back on the charge: rounded down and capped at the refundable balance.
     difference: Decimal
     starts_at: datetime | None = None
+    #: No refund case can carry it: kept as an open item instead (tickets).
+    uncovered: bool = False
     facts: dict = field(default_factory=dict)
 
     @property
@@ -82,17 +84,6 @@ def capped(payment, amount):
     return round_down(max(min(Decimal(amount), refundable_balance(payment)), ZERO), payment.currency)
 
 
-def after_change(payment, *, after, paid):
-    """A seat changed to another type: owed is what was really paid for it above the new price,
-    as far as this charge can give it back (the rest sits on the change order's own charge).
-    `paid` already counts every earlier refund and offer, so no old price enters."""
-    after, paid = Decimal(after), Decimal(paid)
-    if after >= paid:
-        return None
-    owed = capped(payment, paid - after)
-    return (paid, owed) if owed > 0 else None
-
-
 def by_total(payment, item, *, before, after, charged_for=None):
     """A whole quote re-priced (bookings, jobs, memberships): `(baseline, owed)` or None.
 
@@ -109,15 +100,17 @@ def by_total(payment, item, *, before, after, charged_for=None):
     return (baseline, owed) if owed > 0 else None
 
 
-def by_unit(payment, item, *, before, after, paid):
-    """One seat on a shared charge (tickets): `(baseline, owed)` or None.
+def by_unit(payment, item, *, before, after, paid, hand=ZERO):
+    """One seat (tickets): `(baseline, owed)` or None.
 
-    `paid` is what the seat cost after its discounts, net of earlier offers; the drop is
+    `paid` is what the seat still holds after its discounts and earlier offers; the drop is
     taken in proportion, so a seat bought with a promo gets the promo's share of the drop.
+    `hand` was refunded by hand: it counts in full against what is owed. Not capped at a
+    balance: the caller spreads the sum over the charges that took the money.
     """
     baseline, _ = standing(before, prior_shares(payment, item))
-    after, paid = Decimal(after), Decimal(paid)
-    if after >= baseline or baseline <= 0 or paid <= 0:
+    after, paid, hand = Decimal(after), Decimal(paid), Decimal(hand)
+    if after >= baseline or baseline <= 0 or paid + hand <= 0:
         return None
-    owed = capped(payment, paid * (baseline - after) / baseline)
+    owed = round_down((paid + hand) * (baseline - after) / baseline - hand, payment.currency)
     return (baseline, owed) if owed > 0 else None

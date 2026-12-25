@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 from django.utils import timezone
 
-from apps.events import orders_pricing, quote_currency
+from apps.events import quote_currency
 from apps.events.models import EventRegistration
-from apps.payments.price_drop import find_tickets, shares
+from apps.payments.price_drop import find_tickets, open_items, seat_charges, shares
 
 FIRST, HELD = 1, 2
 
@@ -26,24 +26,37 @@ class Rows(list):
 
 
 def drop(monkeypatch, *, listed, paid, now, held=HELD, charged="", refundable="", earlier=(), seat=False):
-    """`listed` is the list price of the type bought first; `charged` what its charge took."""
-    charged = Decimal(charged or listed)
-    cases = [SimpleNamespace(policy_snapshot={"shares": list(earlier)})]
-    payment = SimpleNamespace(pk=4, currency="usd", amount=charged, status="paid_online",
-                              pricing_snapshot={"lines": [{"unit_amount": listed, "detail": {"ticket_type_id": FIRST}}]},
-                              refund_cases=SimpleNamespace(all=lambda: cases))
-    registration = SimpleNamespace(pk=9, ticket_type_id=held)
+    """`listed` is the list price of the type bought first; `paid` what the seat holds now. More
+    than `listed` was taken by a change order, less was given back by a change down (decision 2338)."""
+    listed_amount, paid_amount = Decimal(charged or listed), Decimal(paid)
+    cases = [SimpleNamespace(status="approved", due_amount=Decimal(0),
+                             policy_snapshot={"shares": list(earlier)})]
+
+    def charge(pk, amount, rows=()):
+        return SimpleNamespace(pk=pk, currency="usd", amount=Decimal(amount), status="paid_online",
+                               pricing_snapshot={"lines": [{"unit_amount": listed,
+                                                            "detail": {"ticket_type_id": FIRST}}]},
+                               refund_cases=SimpleNamespace(all=lambda: list(rows)))
+
+    payment = charge(4, listed_amount, cases)
+    registration = SimpleNamespace(pk=9, ticket_type_id=held, event=SimpleNamespace(makerspace_id=1))
     if seat:  # a group order: the seat's own order line says what was bought first
         payment.pricing_snapshot = {}
         registration.order_seat = SimpleNamespace(
             line=SimpleNamespace(kind="ticket", ticket_type_id=FIRST, unit_amount=Decimal(listed)))
+    offered = sum(Decimal(row["share"]) for row in earlier)
+    more = paid_amount + offered - listed_amount
+    changes = [(charge(5, more), more, True)] if more > 0 else []
+    monkeypatch.setattr(seat_charges, "sources", lambda row: (
+        (payment, listed_amount, not seat), changes, max(-more, Decimal(0))))
+    monkeypatch.setattr(open_items, "for_registration", lambda *a: {})
+    monkeypatch.setattr(open_items, "hand_refunds", lambda *a, **k: Decimal(0))
     monkeypatch.setattr(EventRegistration, "objects", Rows([registration]))
-    monkeypatch.setattr(orders_pricing, "paid_ticket_price", lambda row: (Decimal(paid), payment))
     monkeypatch.setattr(quote_currency, "space_currency", lambda makerspace: "usd")
-    monkeypatch.setattr(shares, "refundable_balance", lambda row: Decimal(refundable or row.amount))
+    monkeypatch.setattr(shares, "refundable_balance", lambda row: Decimal(refundable) if refundable and row.pk == 4 else row.amount)
     found = find_tickets.find_tickets(SimpleNamespace(
         starts_at=timezone.now() + timedelta(days=2), payment_amount=Decimal(now), makerspace=1, title="Class"))
-    return [row.difference for row in found]
+    return [row.difference for row in found if not row.uncovered]
 
 
 @pytest.mark.parametrize("seat", [False, True])
@@ -51,7 +64,7 @@ def drop(monkeypatch, *, listed, paid, now, held=HELD, charged="", refundable=""
     ("300", "100", "80", "100", ["20.00"]),    # changed down, then a drop
     ("300", "100", "120", "100", []),          # changed down, then a rise
     ("100", "300", "250", "100", ["50.00"]),   # changed up, then a drop
-    ("100", "300", "90", "100", ["100.00"]),   # capped at what the first charge can give back
+    ("100", "300", "90", "100", ["200.00", "10.00"]),  # each charge gives back what it took (decision 2338)
 ])
 def test_a_changed_seat_owes_what_it_paid_above_the_new_price(monkeypatch, seat, listed, paid, now, refundable, owed):
     found = drop(monkeypatch, listed=listed, paid=paid, now=now, refundable=refundable, seat=seat)
@@ -69,14 +82,6 @@ def test_an_unchanged_seat_with_a_promo_keeps_the_promos_share(monkeypatch):
     assert found == [Decimal("40.00")]
 
 
-def test_what_the_change_order_took_is_reported_as_not_covered(monkeypatch):
-    from apps.payments.price_drop import preview
-
-    collector = preview.Collector()
-    token = preview._ACTIVE.set(collector)
-    try:
-        drop(monkeypatch, listed="100", paid="300", now="90", refundable="100")
-    finally:
-        preview._ACTIVE.reset(token)
-    not_covered = collector.report()["not_covered"]
-    assert [(row["item_id"], row["amount"]) for row in not_covered["items"]] == [(9, "110.00")]
+def test_what_the_change_order_took_is_offered_on_its_own_charge(monkeypatch):
+    # Decision 2338: it was only named as not covered; now the person who paid it gets it back.
+    assert drop(monkeypatch, listed="100", paid="300", now="90") == [Decimal("200.00"), Decimal("10.00")]

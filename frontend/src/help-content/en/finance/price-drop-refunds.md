@@ -18,6 +18,10 @@ When a price goes down after people have paid for something not yet used, Space 
 
 Each payment gets its own refund case. A price rise never charges anyone more. A ticket type that has sold can only go down, and only if it's fixed-price.
 
+## Tickets that were changed
+
+If someone paid more to change their ticket, each payment gets back the part it took, to the person who paid it. When less is left on a payment than is owed, the rest is listed in **Refunds** under **Still owed after a price drop**. Pay the person back, then press **Mark settled**.
+
 ## Approve the differences
 
 1. Open **Refunds**. Price cases are labelled **Price lowered after payment**, **Prepaid job cancelled before it started** or **Job cost less than its prepaid quote**.

@@ -78,10 +78,10 @@ def note_other_currency(payment, item_type, item_id, label, amount):
 
 
 def note_not_covered(payment, item_type, item_id, label, amount):
-    """Paid above the new price on another charge than this one (a ticket change order)."""
+    """Owed back above what this charge can still carry: it becomes an open item in Payments."""
     collector = _ACTIVE.get()
     if collector is not None and amount > 0:
-        collector.not_covered[(item_type, item_id)] = _left_out(payment, item_type, item_id, label, amount)
+        collector.not_covered[(item_type, item_id, payment.pk)] = _left_out(payment, item_type, item_id, label, amount)
 
 
 def active_collector():

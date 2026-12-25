@@ -67,10 +67,10 @@ describe("ticket claim page", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it("says that the sender took the offer back (screens-05-r2 F3)", async () => {
-    mocks.request.mockRejectedValue(new StructuredApiError(404, { detail: "The sender cancelled this ticket offer.", code: "claim_invalid", reason: "cancelled" }));
+  it("says that the offer was taken back or replaced (screens-05-r2 F3, r3 F5)", async () => {
+    mocks.request.mockRejectedValue(new StructuredApiError(404, { detail: "This offer was cancelled or replaced.", code: "claim_invalid", reason: "cancelled" }));
     show("transfer");
-    expect(await screen.findByText("The sender cancelled this offer. The ticket stays with them.")).toBeVisible();
+    expect(await screen.findByText("This offer was cancelled or replaced. Look for a newer email, or ask the sender.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Accept the ticket" })).toBeDisabled();
   });
 

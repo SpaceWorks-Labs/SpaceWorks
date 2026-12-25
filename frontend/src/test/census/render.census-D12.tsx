@@ -216,8 +216,9 @@ describe(`D12 every ${mode} production route, at the real fetch boundary`, () =>
         await assertSettled();
         const action = actionFor(row);
         if (action) {
-          // The shared LiveAnnouncer repeats empty copy in one sr-only status span; assert the visible copy itself.
-          expect(screen.getByText(action.idle, { exact: true, ignore: "script, style, .sr-only" })).toBeVisible();
+          // The shared LiveAnnouncer repeats empty copy inside its sr-only status region, one child span per message
+          // since aud-a11y-r2 F3 (6b06dbbed); assert the visible copy itself.
+          expect(screen.getByText(action.idle, { exact: true, ignore: "script, style, .sr-only, .sr-only *" })).toBeVisible();
           expect(network.domain().filter(exchange => exchange.method !== "GET")).toEqual([]);
           if (row.screen === "EventCheckInStationPage") {
             expect(await screen.findByRole("button", { name: action.button })).toBeVisible();

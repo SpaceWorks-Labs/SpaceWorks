@@ -13,6 +13,7 @@ pytestmark = pytest.mark.django_db
 def test_only_one_run_a_day_claims_the_mail_and_it_is_audited(monkeypatch):
     now = timezone.now()
     monkeypatch.setattr(problem_digest, "recipients", lambda: [type("P", (), {"email": "root@example.org"})])
+    monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
     monkeypatch.setattr(problem_digest, "_mail", lambda lines, people: len(people))
     snapshot = {"checked_at": now, "results": [
         {"key": "offsite", "status": "error", "message": "x", "makerspace_id": None}]}

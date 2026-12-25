@@ -2,7 +2,8 @@
 
 Runs inside the 15-minute check task. An error is mailed at once and again every day it lasts. A warning is
 mailed once, and only after it lasted some hours: an offsite copy is "waiting to upload" after every backup.
-The state of a backup and a silent scheduler have their own mails (operator_alerts, "Deployment backup failed").
+A failed or overdue backup and a silent scheduler have their own mails (operator_alerts, "Deployment backup failed").
+Backups that are switched off have none, so they are mailed here, and again every 30 days (persona-fx-backup-r2 F3).
 """
 import logging
 from datetime import timedelta
@@ -22,6 +23,7 @@ SEEN_SECONDS = 30 * 24 * 3600
 ONCE_A = timedelta(hours=24)
 RETRY_AFTER = timedelta(hours=1)
 WARNING_LASTS = timedelta(hours=6)
+BACKUPS_OFF_AGAIN = timedelta(days=30)
 MOST_LINES = 20
 
 
@@ -29,11 +31,16 @@ def _groups(results):
     """The worst status of each check (and space), with its messages."""
     groups = {}
     for row in results:
-        if row["key"] == "backup":
-            continue
         group = groups.setdefault(f"{row['key']}:{row['makerspace_id'] or ''}", {"error": [], "warn": []})
+        message = row["message"]
+        if row["key"] == "backup":
+            if not row.get("switched_off"):
+                continue
+            message += " " + gettext("Without a backup, a broken disk means that everything is lost. Turn them on under "
+                                     "\"Backup & restore\". If you back this server up another way, set "
+                                     "BACKUPS_TAKEN_ELSEWHERE=true in .env and run: bash scripts/apply-settings.sh")
         if row["status"] in group:
-            group[row["status"]].append(row["message"])
+            group[row["status"]].append(message)
     return groups
 
 
@@ -42,7 +49,7 @@ def _warnings(groups, now):
     seen = {key: value for key, value in (cache.get(SEEN_KEY) or {}).items() if key not in groups or groups[key]["warn"]}
     for key, group in groups.items():
         if group["warn"]:
-            seen.setdefault(key, {"since": now, "told": False})
+            seen.setdefault(key, {"since": now, "told_at": None})
     cache.set(SEEN_KEY, seen, SEEN_SECONDS)
     return seen
 
@@ -56,13 +63,23 @@ def send_problem_digest(snapshot):
         return 0
 
 
+def _is_due(key, warning, now):
+    told = warning.get("told_at")
+    if told:
+        return key == "backup:" and now - told >= BACKUPS_OFF_AGAIN
+    return now - warning["since"] >= WARNING_LASTS
+
+
 def _send(results, now):
+    from apps.integrations.email import email_enabled
+
     groups = _groups(results)
     seen = _warnings(groups, now)
     errors = [line for group in groups.values() for line in group["error"]]
-    due = [key for key, group in groups.items()
-           if group["warn"] and not seen[key]["told"] and now - seen[key]["since"] >= WARNING_LASTS]
+    due = [key for key, group in groups.items() if group["warn"] and _is_due(key, seen[key], now)]
     if not errors and not due:
+        return 0
+    if not email_enabled():  # nothing can leave, so nothing is told and the day is not used up (r2 F7)
         return 0
     people = [user.email for user in recipients()]
     if not people or not _claim(now):
@@ -71,7 +88,7 @@ def _send(results, now):
     if not sent:  # nothing left the server: try again in an hour, not tomorrow
         PeriodicTaskRun.objects.filter(name=MARKER, last_run_at=now).update(last_run_at=now - ONCE_A + RETRY_AFTER)
         return 0
-    cache.set(SEEN_KEY, {key: {**value, "told": value["told"] or key in due} for key, value in seen.items()}, SEEN_SECONDS)
+    cache.set(SEEN_KEY, {key: {**value, "told_at": now} if key in due else value for key, value in seen.items()}, SEEN_SECONDS)
     audit.record(None, "backup.operator_notice_sent",
                  meta={"notice": "platform_problems", "scope": "deployment", "recipients": sent})
     return sent

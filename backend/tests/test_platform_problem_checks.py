@@ -70,6 +70,7 @@ def test_email_health(configured, failed, expected):
     data = tenant_data()
     data["health"]["smtp"]["configured"] = configured
     data["health"]["email"]["failed"] = failed
+    data["health"]["email"]["last_failure"] = {"created_at": timezone.now()} if failed else None
     assert status(checks.email_check(data, timezone.now())) == expected
 
 
@@ -77,7 +78,8 @@ def test_email_health(configured, failed, expected):
 def test_telegram_health_including_destinations(configured, failed, expected):
     data = tenant_data()
     data["health"]["chat_destinations"]["destinations"] = [
-        {"channel": "telegram", "is_active": True, "configured": configured, "failed": failed},
+        {"channel": "telegram", "is_active": True, "configured": configured, "failed": failed,
+         "last_failure": {"at": timezone.now()} if failed else None},
     ]
     assert status(checks.telegram_check(data, timezone.now())) == expected
 

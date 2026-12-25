@@ -7,6 +7,7 @@ from django.utils.translation import gettext
 
 PLATFORM_DATA_URL = "/admin/platform-data"
 MAIL_SETTINGS_URL = "/admin/platform?section=email"
+FAILURE_IS_NEW = timedelta(hours=24)
 
 
 def result(key, status, message, link, makerspace_id=None):
@@ -15,12 +16,16 @@ def result(key, status, message, link, makerspace_id=None):
 
 
 def backup_check(data, now):
+    if data.get("taken_elsewhere") and not data["automatic_enabled"]:
+        return [result("backup", "ok", gettext("Backups are made another way."), PLATFORM_DATA_URL)]
+    switched_off = False
     if data["has_error"] or data["status"] == "failed":
         status, message = "error", gettext("The latest deployment backup failed.")
     elif not data["automatic_enabled"]:
         # A managed deployment is backed up by its provider.
         provider = data["status"] == "deployment_backup_requires_host_supervisor"
         status = "ok" if provider else "warn"
+        switched_off = not provider
         message = gettext("Run by whoever runs your server") if provider else gettext("Automatic backups are off.")
     elif not data["last_success_at"]:
         status, message = "warn", gettext("No successful scheduled backup has been recorded.")
@@ -29,7 +34,8 @@ def backup_check(data, now):
         cadence = timedelta(minutes=data["cadence_minutes"])
         status = "error" if age > cadence * 3 else "warn" if age > cadence * 1.5 else "ok"
         message = gettext("Deployment backup is overdue.") if status != "ok" else gettext("Deployment backup is current.")
-    return [result("backup", status, message, PLATFORM_DATA_URL)]
+    # The daily mail reads this mark: every other state of a backup has its own mail.
+    return [{**result("backup", status, message, PLATFORM_DATA_URL), "switched_off": switched_off}]
 
 
 def offsite_check(data, now):
@@ -89,6 +95,14 @@ def _tenant_result(data, key, status, message, tab="settings/health"):
                    f"/m/{space.slug}/admin/{tab}", space.pk)]
 
 
+def _still_failing(failed_at, sent_at, now):
+    """The newest failure is an error only while it is new and nothing was delivered after it.
+
+    Failed rows are kept for a year, so a count alone mailed the superadmins every day (persona-fx-backup-r2 F2).
+    """
+    return bool(failed_at) and now - failed_at < FAILURE_IS_NEW and (not sent_at or failed_at >= sent_at)
+
+
 def email_check(data, now):
     if "email" not in data["space"].enabled_modules:
         return _tenant_result(data, "email", "ok", gettext("email module is disabled."))
@@ -96,11 +110,14 @@ def email_check(data, now):
     email, smtp = health["email"], health["smtp"]
     if email.get("status") == "error" or smtp.get("status") == "error":
         status, message = "error", gettext("email health reports an error.")
-    elif email.get("failed"):
+    elif email.get("failed") and _still_failing((email.get("last_failure") or {}).get("created_at"),
+                                                email.get("last_sent_at"), now):
         status, message = "error", gettext("failed email deliveries need attention.")
     elif (email.get("status") != "ok" or smtp.get("status") != "ok"
           or not smtp.get("configured")):
         status, message = "warn", gettext("email is unconfigured, stalled or could not be checked.")
+    elif email.get("failed"):
+        status, message = "warn", gettext("some emails could not be delivered.")
     else:
         status, message = "ok", gettext("email delivery is healthy.")
     return _tenant_result(data, "email", status, message,
@@ -115,15 +132,18 @@ def telegram_check(data, now):
     destinations = [r for r in chat.get("destinations", []) if r["channel"] == "telegram"]
     rooms = [r for r in destinations if r["is_active"]]
     legacy = chat.get("legacy_deliveries", {}).get("telegram", {})
-    failed = legacy.get("failed", 0) + sum(r.get("failed", 0) for r in rooms)
+    failed = [r for r in (legacy, *rooms) if r.get("failed")]
+    failing = any(_still_failing((r.get("last_failure") or {}).get("at"), r.get("last_sent_at"), now) for r in failed)
     # Existing destinations suppress legacy delivery, including inactive ones.
     configured = all(r.get("configured") for r in rooms) if rooms else (
         not destinations and health["telegram"].get("configured")
     )
-    status = "error" if failed or health["telegram"].get("status") == "error" else (
+    status = "error" if failing or health["telegram"].get("status") == "error" else (
         "warn" if not configured or chat.get("status") == "unknown"
-        or health["telegram"].get("status") != "ok" else "ok"
+        or health["telegram"].get("status") != "ok" else "past" if failed else "ok"
     )
+    if status == "past":
+        return _tenant_result(data, "telegram", "warn", gettext("some Telegram messages could not be delivered."), "api-access")
     return _tenant_result(data, "telegram", status, {
         "ok": gettext("Telegram delivery is healthy."),
         "warn": gettext("Telegram is unconfigured or could not be checked."),

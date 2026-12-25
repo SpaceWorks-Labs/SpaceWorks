@@ -73,7 +73,7 @@ def evaluate(now=None):
     else:
         config = PlatformBackupSettings.objects.filter(pk=1).first()
         if config is None or not config.automatic_backups_enabled:
-            backup = "off"
+            backup = "external" if settings.BACKUPS_TAKEN_ELSEWHERE else "off"
         elif running is None:
             backup = "ok"
         else:

@@ -78,6 +78,7 @@ def _backup_snapshot():
         "started_at": run.started_at if run else None,
         "finished_at": run.finished_at if run else None,
         "has_error": bool(config and config.last_error),
+        "taken_elsewhere": settings.BACKUPS_TAKEN_ELSEWHERE,
         "cadence_minutes": next(c for n, _, c in SCHEDULED_TASKS
                                 if n == "scheduled-deployment-backup"),
     }

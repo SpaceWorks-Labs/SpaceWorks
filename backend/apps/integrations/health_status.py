@@ -96,6 +96,7 @@ def _email_section(makerspace):
         last_failure["error"] = (last_failure.get("error") or "")[:200]
     return {
         **counts,
+        "last_sent_at": last_sent_at,  # for the platform checks; the screen's serializer leaves it out
         "last_failure": last_failure,
         "status": "warn" if failure_active or counts["stalled"] else "ok",
     }

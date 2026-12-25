@@ -50,6 +50,8 @@ BACKUP_DECISION_SECONDS = env.int("BACKUP_DECISION_SECONDS", default=5 * 60)
 BACKUP_PRESIGN_DRAIN_SECONDS = _drain_seconds(env.int(
     "BACKUP_PRESIGN_DRAIN_SECONDS", default=LONGEST_UPLOAD_URL_SECONDS
 ))
+# The owner backs this server up another way, so "Automatic backups are off." is no problem to report.
+BACKUPS_TAKEN_ELSEWHERE = env.bool("BACKUPS_TAKEN_ELSEWHERE", default=False)
 BACKUP_OPS_DIR = env("BACKUP_OPS_DIR", default="/var/lib/spaceworks/ops")
 # The same folder as the server's owner sees it; only named in texts, never opened by the app.
 SPACEWORKS_OPS_HOST_DIR = env("SPACEWORKS_OPS_HOST_DIR", default="/var/lib/spaceworks/ops").rstrip("/")

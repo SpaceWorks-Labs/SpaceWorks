@@ -28,7 +28,8 @@ schemas. They introduce no module keys or new feature switches.
 
 ## Problem checks
 
-- Backup: switched off warns, except on a managed deployment, where the provider takes them; missing successful automatic backup warns;
+- Backup: switched off warns, except on a managed deployment, where the provider takes them, and with
+  `BACKUPS_TAKEN_ELSEWHERE=true`, for a server that is backed up another way; missing successful automatic backup warns;
   age over 1.5 scheduled cadences warns (36 hours today), over 3 errors (72 hours);
   last failed run or settings failure errors. Reads do not create singleton settings.
 - Offsite: no active destination or a nonverified latest result warns; any visible
@@ -40,8 +41,10 @@ schemas. They introduce no module keys or new feature switches.
 - Disk space: under 15 % free warns, under 5 % errors. It looks at the operations folder and the disk where Docker keeps
   its data. A cloud deployment has no server disk and is not checked.
 - Mail server: warns when platform email is not set up.
+- Failed emails and Telegram messages: an error only while the newest failure is less than a day old and nothing was
+  delivered after it. Older failures warn.
 - Email/Telegram: disabled modules are informational; missing configuration or
-  unknown/stalled health warns; failed delivery errors. Existing destination and
+  unknown/stalled health warns. Existing destination and
   legacy-channel health are both considered. These checks perform no network probes.
   Inactive Telegram destinations suppress legacy delivery and warn. Monitoring
   reads only the required integration sections and never bootstraps settings rows.
@@ -63,8 +66,10 @@ tenant-scoped results so hiding a tenant takes effect immediately. No new model 
 migration is needed. This task changes no tenant state.
 
 It mails the superadmins at most once a day about what it found. An error is mailed at once, and again each day it lasts.
-A warning is mailed once, after it has lasted six hours. Each mail is in the audit log. The mail is not sent for a failed
-or overdue backup or for a stopped scheduler, because those have their own mails. A superadmin stops all of them with
+A warning is mailed once, after it has lasted six hours. Each mail is in the audit log. While automatic
+backups are off, that warning is mailed again every 30 days; `BACKUPS_TAKEN_ELSEWHERE=true` stops it. The mail is not sent
+for a failed or overdue backup or for a stopped scheduler, because those have their own mails. Without a mail server nothing
+is sent, and the problems found are mailed once one is set up. A superadmin stops all of them with
 "Deployment backup failed" under **My notification channels**.
 
 Celery terminal task signals now write the same `PeriodicTaskRun` journal as cron.

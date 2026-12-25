@@ -6,6 +6,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 
 
 def _run(command, **options):
@@ -59,6 +60,35 @@ foreach ($rule in $acl.GetAccessRules($true, $true, [System.Security.Principal.S
                    env={**os.environ, "SPACEWORKS_PRIVATE_PATH": str(path.absolute()), "SPACEWORKS_PRIVATE_SID": windows_sid()},
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
     return info
+
+
+def flush_folder(folder):
+    if os.name != "nt":
+        descriptor = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
+
+def write_private(path, raw):
+    # A name of its own per write: one left by a killed run can never block the next one.
+    descriptor, name = tempfile.mkstemp(prefix=path.stem + ".", suffix=".new", dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            make_private(temporary)
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        # One run at a time holds the install folder, so any other temporary file is a leftover.
+        for stale in (path.with_suffix(".new"), *path.parent.glob(path.stem + ".*.new")):
+            if stale.is_file() or stale.is_symlink():
+                stale.unlink()
+        flush_folder(path.parent)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

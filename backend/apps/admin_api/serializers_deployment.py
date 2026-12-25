@@ -82,6 +82,7 @@ class WorkerHeartbeatSerializer(serializers.Serializer):
 
 class DeploymentSummarySerializer(DeploymentNoticeSerializer):
     scope = serializers.ChoiceField(choices=["deployment"])
+    backend_version = serializers.CharField(required=False)
     topology = serializers.CharField()
     database_transport = serializers.CharField()
     database_major = serializers.IntegerField()

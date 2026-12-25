@@ -2,6 +2,7 @@
 
 from collections import Counter
 
+from django.conf import settings
 from django.utils import timezone
 from django.utils.translation import get_language
 
@@ -68,7 +69,8 @@ def _usage_block(spaces):
 def _dashboard_summary(now, ids, states, totals, tenants):
     from .deployment_projection import deployment_projection
     return {
-        "deployment": deployment_projection(),
+        # The release of this backend; the web app knows only its own (persona-fx-backup F10).
+        "deployment": {**deployment_projection(), "backend_version": settings.SPECTACULAR_SETTINGS["VERSION"]},
         "checked_at": now, "tenants_by_state": dict(states),
         "usage_totals": dict(totals), "tenants": tenants,
         "backup": backup_snapshot(), "offsite": offsite_snapshot(ids),

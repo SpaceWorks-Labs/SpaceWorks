@@ -49,6 +49,11 @@ describe("deployment scope", () => {
     expect(screen.getByText("Unknown", { exact: true })).toBeInTheDocument();
     expect(screen.getByText("PostgreSQL 16, Unknown")).toBeInTheDocument();
   });
+  it("shows the server's own version beside the web app's, and storage in plain words (persona-fx-backup F10 F13)", () => {
+    render(<DeploymentPanel data={{ ...host(), backend_version: "1.0.0" } as DeploymentSummary} />);
+    expect(screen.getByText("Server: SpaceWorks 1.0.0")).toBeVisible();
+    expect(screen.getByText("evidence: a file that is too large is refused during the upload, and older versions of a file are kept.")).toBeVisible();
+  });
   it("describes PUT finalization, unversioned storage and no scanner", () => {
     render(<DeploymentPanel data={host({ scanner: "none", storage: [{ label: "backups", upload: "put", versioned: false, object_lock: false }] })} />);
     expect(screen.getByText(/backups: PUT finalization-time size validation; unversioned; Object Lock/)).toBeInTheDocument();

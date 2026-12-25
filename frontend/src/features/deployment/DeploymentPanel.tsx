@@ -7,6 +7,8 @@ import type { DeploymentSummary, TenantDeploymentSummary } from "./types";
 
 /** Mount inside the existing AppShell settings/health layout after server authorization. */
 export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDeploymentSummary }) {
+  // The generated type names this field after the next regeneration of src/generated/api.ts.
+  const serverVersion = "backend_version" in data && typeof data.backend_version === "string" ? data.backend_version : "";
   return <section className="grid gap-4" aria-label={t`Deployment`}>
     <h2 className="text-lg font-semibold text-ink">{t`Deployment`}</h2>
     <DeploymentNotices data={data} />
@@ -14,14 +16,17 @@ export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDepl
       {data.profile === "free" && data.objects?.scope === "tenant" ? <QuotaCard label={t`Your makerspace’s object storage`} sample={data.objects} /> : null}
       {data.deployment_warning ? <p className="text-sm text-warn-ink">{t`The deployment needs operator attention. Requests or scheduled work may be delayed; contact your operator.`}</p> : null}
     </> : <>
-      {/* UX-D (decision 1100): "Which version runs here". The web app knows its own build (the repository VERSION file,
-          vite define); the API does not report its version yet (backend item B6), so the row says which half it is. */}
-      <SettingsRow label={t`Version`}>{t`SpaceWorks ${WEB_VERSION} (this web app's build)`}</SettingsRow>
+      {/* UX-D (decision 1100): the web app and the API are separate builds, so each says its own version. */}
+      <SettingsRow label={t`Version`}>
+        {serverVersion ? <p>{t`Server: SpaceWorks ${serverVersion}`}</p> : null}
+        <p>{t`SpaceWorks ${WEB_VERSION} (this web app's build)`}</p>
+      </SettingsRow>
       <SettingsRow label={t`Launch mode`}>{launchModeText(data)}</SettingsRow>
       <SettingsRow label={t`Process and scheduler topology`}>{topologyLabel(data.topology)}</SettingsRow>
       <SettingsRow label={t`Database`}>{databaseText(data)}</SettingsRow>
       <SettingsRow label={t`Storage guarantees`}>{data.storage.length ? <ul className="grid gap-2">{data.storage.map((store, index) => <li key={index}>
-        {storeGuarantees(store)}</li>)}</ul> : <p>{t`No storage guarantees have been verified.`}</p>}</SettingsRow>
+        <p>{storeSummary(store)}</p>
+        <details><summary className="min-h-11 cursor-pointer py-2 text-muted">{t`Details`}</summary><p>{storeGuarantees(store)}</p></details></li>)}</ul> : <p>{t`No storage guarantees have been verified.`}</p>}</SettingsRow>
       <SettingsRow label={t`Scanner policy`}>{data.scanner === "clamav" ? t`ClamAV (fails closed on scan failure)` : t`None`}</SettingsRow>
       <SettingsRow label={t`Worker heartbeat`}>
         <p>{workerStatus(data.worker_heartbeat?.state)}</p>
@@ -106,6 +111,14 @@ function recoveryReasonLabel(reason?: string) {
 function dumpReasonLabel(reason?: string) {
   return reason === "qualification_required" ? t`This deployment must qualify for portable export.`
     : t`Direct/session maintenance, isolated scratch databases and capture proofs must pass before export.`;
+}
+
+/** What one storage target means for the operator, in plain words; the technical terms are under Details. */
+function storeSummary(store: DeploymentSummary["storage"][number]) {
+  const { label } = store;
+  const size = store.upload === "post" ? t`a file that is too large is refused during the upload` : t`the size of a file is checked after the upload`;
+  const history = store.versioned ? t`older versions of a file are kept` : t`older versions of a file are not kept`;
+  return t`${label}: ${size}, and ${history}.`;
 }
 
 /** One storage target's guarantees as a single sentence, so a translation can reorder the parts. */

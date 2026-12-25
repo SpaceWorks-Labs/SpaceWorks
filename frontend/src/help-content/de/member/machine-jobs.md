@@ -25,4 +25,4 @@ modules: machine_service
 
 Hole ihn innerhalb von 14 Tagen ab, sonst geht der Gegenstand in den Besitz des Space über. Wenn ein Durchlauf durch Verschulden des Space scheitert, wird er kostenlos wiederholt.
 
-> **Wer das tun kann:** aktive Mitglieder, die eingecheckt sind und den Haftungsverzicht angenommen haben. Ist die Maschine nicht offen für alle Mitglieder, brauchst du Zugang zu ihr; siehe [Mein Maschinenzugang](help:member/machine-access).
+> **Wer das tun kann:** aktive Mitglieder, die den Haftungsverzicht angenommen haben, von überall aus: Für einen Auftrag musst du nicht eingecheckt sein, nur um eine Maschine selbst zu bedienen. Wer mit einem Gastpass da ist, sendet Aufträge, während er oder sie eingecheckt ist. Ist die Maschine nicht offen für alle Mitglieder, brauchst du Zugang zu ihr; siehe [Mein Maschinenzugang](help:member/machine-access).

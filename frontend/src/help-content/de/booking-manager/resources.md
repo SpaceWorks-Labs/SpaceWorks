@@ -8,7 +8,7 @@ modules: bookings
 ## Eine Ressource erstellen
 
 1. Öffne **Buchungen**, dann **Spaces**, und wähle **Neuer Space**.
-2. Gib Name, Art, Kapazität, Ort und Beschreibung ein. Für Maschinenzeit wähle **Maschinenzeit** und die Maschine: Die Einweisungsregeln ihres Typs gelten automatisch.
+2. Gib Name, Art, Kapazität, Ort und Beschreibung ein. Für Maschinenzeit wähle **Maschinenzeit** und die Maschine: Das Mitglied braucht dann [Zugang zu dieser Maschine](help:machine-manager/machine-access).
 3. Lege den Buchungspreis fest, ob sie öffentlich gelistet wird und wann sie verfügbar ist.
 4. Wähle **Space erstellen**.
 
@@ -21,9 +21,9 @@ Jeder Space hat **Anfragen**, **Kalender**, **Probleme**, **Fotos** und **Einste
 1. Öffne den Space und wähle **Neue Buchung**, dann **Für ein Mitglied buchen**.
 2. Wähle das Mitglied, den Beginn und das Ende.
 3. Um sie wöchentlich zu wiederholen, setze das Häkchen bei der Wiederholungsoption und lege fest, wie oft (2 bis 52).
-4. Füge eine Team-Notiz hinzu und bei Bedarf eine Begründung für das Übergehen der Einweisung. Wähle **Buchung erstellen**.
+4. Füge bei Bedarf eine **Team-Notiz** hinzu. Wähle **Preis prüfen**, dann **Preis bestätigen und Buchung erstellen**; bei einer Wiederholung **Buchung erstellen**.
 
-Das Mitglied braucht eine aktive Mitgliedschaft und einen aktuellen Haftungsverzicht. Jede Wiederholung wird einzeln geprüft.
+Das Mitglied braucht eine aktive Mitgliedschaft und einen aktuellen Haftungsverzicht sowie Zugang zur Maschine, falls der Space mit einer verknüpft ist. Das lässt sich nicht übergehen: Gib zuerst den Zugang. Jede Wiederholung wird einzeln geprüft.
 
 Buchungsregeln für den ganzen Space (Fristen, Limits) liegen bei der Space-Leitung.
 

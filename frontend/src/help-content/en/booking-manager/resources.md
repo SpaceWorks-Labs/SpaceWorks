@@ -8,7 +8,7 @@ modules: bookings
 ## Create a resource
 
 1. Open **Bookings**, then **Spaces**, and press **New space**.
-2. Fill in its name, type, capacity, location and description. For machine time, choose **Machine time** and pick the machine: its type's training rules apply automatically.
+2. Fill in its name, type, capacity, location and description. For machine time, choose **Machine time** and pick the machine: the member then needs [access to that machine](help:machine-manager/machine-access).
 3. Set the booking price, whether it's listed publicly, and when it's available.
 4. Press **Create space**.
 
@@ -21,9 +21,9 @@ Each space has **Requests**, **Calendar**, **Issues**, **Photos** and **Settings
 1. Open the space and press **New booking**, then **Book for a member**.
 2. Choose the member, the start and the end.
 3. To repeat it weekly, tick the repeat option and set how many times (2 to 52).
-4. Add a staff note, and a certification override reason if needed. Press **Create booking**.
+4. Add a **Staff note** if you need one. Press **Review price**, then **Confirm price and create booking**; for a repeat, press **Create booking**.
 
-The member needs an active membership and a current waiver. Each repeat is checked on its own.
+The member needs an active membership and a current waiver, and access to the machine if the space is linked to one. Nobody can override that: give the access first. Each repeat is checked on its own.
 
 Booking rules for the whole space (cut-offs, limits) belong to the Space Manager.
 

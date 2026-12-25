@@ -50,6 +50,21 @@ describe("help content", () => {
     }
   });
 
+  // persona-fx-workshop-r2 F5: words, not links. Certifications decide nothing any more; a job needs no check-in.
+  it.each(["en", "de"])("does not tell staff that a certification decides who uses a machine (%s)", locale => {
+    const rows = helpArticles(locale);
+    for (const id of ["space-manager/safety-tests", "booking-manager/resources"]) {
+      const article = rows.find(row => row.id === id)!;
+      expect(`${article.summary} ${article.keywords} ${article.body}`, id).not.toMatch(/certif|zertifi|training rules|Einweisung/i);
+    }
+  });
+
+  it("says in German too that a job is sent from anywhere", () => {
+    const body = helpArticles("de").find(row => row.id === "member/machine-jobs")!.body;
+    expect(body).toContain("Für einen Auftrag musst du nicht eingecheckt sein");
+    expect(body).not.toMatch(/aktive Mitglieder, die eingecheckt/);
+  });
+
   // persona-fx-workshop F5: an article behind a retired feature is never shown, so a link to it is a dead end.
   it.each(["en", "de"])("links to no article whose feature is retired (%s)", locale => {
     const retired = helpArticles(locale).filter(article => article.features.some(key => RETIRED_FEATURES.has(key))).map(article => article.id);

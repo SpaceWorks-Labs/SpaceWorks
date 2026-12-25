@@ -1,8 +1,8 @@
 ---
 title: Sicherheitstests
-summary: Schreibe einen Test, lege Bestehensgrenze und Versuche fest, bewerte schriftliche Antworten und verknüpfe ein Bestehen mit einer Zertifizierung.
+summary: Schreibe einen Test, lege Bestehensgrenze und Versuche fest, bewerte schriftliche Antworten und verlange ihn für eine Maschine.
 order: 86
-keywords: Test, Quiz, Sicherheitstest, Fragenpool, Bestehensgrenze, Versuche, Bewertung, Zertifizierung, Ergebnisse, test, quiz, safety test, question bank, pass mark, attempts, grading, certification, results
+keywords: Test, Quiz, Sicherheitstest, Fragenpool, Bestehensgrenze, Versuche, Bewertung, erforderlicher Test, Ergebnisse, test, quiz, safety test, question bank, pass mark, attempts, grading, required test, results
 modules: membership
 features: membership.quizzes
 actions: manage_members
@@ -13,7 +13,7 @@ Ein Test prüft, was ein Mitglied weiß, bevor es eine Maschine nutzt. Mitgliede
 
 1. Öffne **Mitglieder**, dann **Tests**, und wähle **Neuer Test**.
 2. Füge Fragen hinzu, lege die Bestehensgrenze fest und wie viele Versuche ein Mitglied bekommt.
-3. Verknüpfe ihn optional mit einer Zertifizierung, damit ein Bestehen sie vergibt.
+3. Soll eine Maschine ihn verlangen, öffne die Maschine unter **Maschinen** und wähle den Test unter **Erforderlicher Test**. Ein bestandener Test gibt allein noch keinen Zugang; siehe [Maschinenzugang](help:space-manager/machine-access).
 
 ![Screenshot: the Tests desk](screenshot:sm-tests)
 

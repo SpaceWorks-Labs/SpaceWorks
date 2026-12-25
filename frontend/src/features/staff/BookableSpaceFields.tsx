@@ -31,7 +31,7 @@ export function BookableSpaceFields({ values, set, machineTypes, typesError, pag
         <option value="dev_room">{t`Development room`}</option><option value="bench">{t`Bench`}</option><option value="meeting">{t`Meeting room`}</option><option value="other">{t`Other`}</option>
         {machineTime?.available || machineKind ? <option value="machine">{t`Machine time`}</option> : null}
       </select></SettingsRow>
-      {machineKind && machineTime ? <SettingsRow label={t`Machine`} htmlFor={id + "-booked-machine"} helper={t`Members book time on this machine. Its machine type, and that type's training rules, apply automatically.`}>
+      {machineKind && machineTime ? <SettingsRow label={t`Machine`} htmlFor={id + "-booked-machine"} helper={t`Members book time on this machine. They need access to it first.`}>
         {machineTime.picker(id + "-booked-machine")}
       </SettingsRow> : null}
       <SettingsRow label={t`Capacity`} htmlFor={id + "-capacity"} helper={t`Use 0 when no capacity is published.`}>

@@ -25,7 +25,7 @@ export const membershipAndMobile = (): CataloguePart => ({
       t`Plan payment modes: free, online or in hand, or in hand only`,
       t`Renewal conditions: approval, re-asked answers or photo, renewing into another plan and extra grace days`,
       t`Every change to a member's application answers is audited by field, never by value`,
-      t`Written safety tests with a pass mark, attempts, grading and a certification on a pass`,
+      t`Written safety tests with a pass mark, attempts and grading, which a machine can require`,
       t`Membership pause with a resume day, no charge while paused, and a member self-service switch`,
       t`Lost and found with member claims and a staff hand-over`,
       t`Who can use: one default per area (bookings, events, loans, machines, shop, passes, public inventory, volunteering) by plan, unit, group, organisation or certification, with per-item overrides`,

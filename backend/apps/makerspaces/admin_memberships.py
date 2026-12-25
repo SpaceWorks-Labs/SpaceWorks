@@ -145,7 +145,7 @@ class MemberProjectAdmin(_NoDirectDeleteAdmin):
 
 
 @admin.register(MemberCard)
-class MemberCardAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class MemberCardAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     """Read-only: issue/reissue/revoke are staff-console actions routed through the
     member-card services, and the photo is a private object with no admin preview."""
 

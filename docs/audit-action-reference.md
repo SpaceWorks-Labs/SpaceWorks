@@ -646,6 +646,7 @@ wrapper actions that show a label built from the key. 745 of them show their met
 | `event.prize.recovery_opened` | Prize money owed back | Withheld |
 | `event.prize.recovery_repaid` | Prize money repaid | Withheld |
 | `event.prize.recovery_waived` | Prize money recovery waived | Withheld |
+| `event.prize.reinstated` | Prize open again after the team was reinstated | Withheld |
 | `event.prize.share_confirmed` | Prize share confirmed | Withheld |
 | `event.prize.share_declined` | Prize share declined | Withheld |
 | `event.prize.split_proposed` | Prize split proposed by the team leader | Withheld |
@@ -1839,7 +1840,7 @@ wrapper actions that show a label built from the key. 745 of them show their met
 | `subject_export.download_url_issued` | Personal data export download issued | Reviewed fields only |
 | `subject_export.failed` | Personal data export failed | Reviewed fields only |
 | `subject_export.handed_over` | Walk-in's data export opened by staff | Reviewed fields only |
-| `subject_export.prepared_by_staff` | Personal data export prepared by staff | Reviewed fields only |
+| `subject_export.prepared_by_staff` | Personal data export prepared by staff | None declared |
 | `subject_export.requested` | Personal data export requested | None declared |
 | `subject_export.started` | Personal data export started | None declared |
 | `technician.archived` | Technician archived | Reviewed fields only |

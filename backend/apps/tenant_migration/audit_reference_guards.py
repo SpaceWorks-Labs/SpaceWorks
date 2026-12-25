@@ -132,7 +132,7 @@ def discover_audit_meta_references(apps_dir=APPS_DIR):
         if not isinstance(meta, ast.Dict):
             unresolved.append(_unresolved(path, node, "non-literal meta"))
             continue
-        actions |= names
+        # `actions` stays the literal vocabulary; a wrapper's names are held by the presentation guard's prefixes.
         for action in names or {None}:  # an unread action matters only when the metadata names an id
             paths, ids = set(), set()
             _discover_dict(action, meta, "", paths, ids, unresolved, path, node)

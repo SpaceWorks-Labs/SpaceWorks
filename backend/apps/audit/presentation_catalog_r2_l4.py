@@ -25,7 +25,7 @@ ENTRIES = (
     P("membership.consent_given", gettext_noop("Consent given"), ("membership_id", "consent_id", "purpose", "notice_version")),
     P("membership.consent_withdrawn", gettext_noop("Consent withdrawn"), ("membership_id", "consent_id", "purpose")),
     P("membership.erasure_requested", gettext_noop("Erasure requested"), ("membership_id", "request_id")),
-    P("membership.erasure_recorded", gettext_noop("Erasure request recorded by staff"), ("membership_id", "request_id", "reason")),
+    P("membership.erasure_recorded", gettext_noop("Erasure request recorded by staff"), ("membership_id", "request_id")),
     P("membership.erasure_withdrawn", gettext_noop("Erasure request withdrawn"), ("membership_id", "request_id")),
     P("membership.erasure_approved", gettext_noop("Erasure approved"), ("membership_id", "request_id")),
     P("membership.erasure_rejected", gettext_noop("Erasure rejected"), ("membership_id", "request_id")),

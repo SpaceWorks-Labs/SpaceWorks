@@ -166,6 +166,10 @@ def test_no_entry_permits_a_personal_or_free_text_key():
                 ("membership.application_file_removed", "reason"),
                 # The stocktake scheduler writes prior_dispatch_failed or stocktake_sessions_monthly_quota_reached.
                 ("stocktake.schedule_skipped", "reason"),
+                # receipt_recovery._refusal: the server's own check of the stored file (size_changed, missing, ...).
+                ("evidence.file_unusable", "reason"),
+                # report_schedule_holders.tell_managers: creator_not_space_staff or creator_lacks_action.
+                ("report_schedule.paused", "reason"),
                 # A display player's own label (not a person's name) and its host address.
                 ("presence.anthias_player_added", "name"), ("presence.anthias_player_removed", "name")}
     leaking = [

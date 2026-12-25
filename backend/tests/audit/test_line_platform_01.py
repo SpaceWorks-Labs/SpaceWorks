@@ -193,6 +193,7 @@ def test_free_text_like_audit_leaves_remain_explicitly_reviewed():
     terms = {"reason", "note", "notes", "name", "email", "phone", "message", "text",
              "body", "comment", "description", "label", "question"}
     reviewed = {
+        ("report_schedule.paused", "reason"): "report_schedule_holders.tell_managers: creator_not_space_staff or creator_lacks_action",
         ("evidence.file_unusable", "reason"): "receipt_recovery._refusal: the server's own check of the file, no person's text",
         ("managed_hosting.hosting_type_changed", "reason"): "hosting transitions: superadmin or hosting_request",
         ("member_card.auto_issue_skipped", "reason"): "member_card_services: eligibility and quota codes",

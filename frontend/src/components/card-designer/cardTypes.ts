@@ -120,6 +120,8 @@ export type StudioSubject = Pick<CardDesign, "id" | "answer_fields"> & { domain:
 export type CardDesign = Omit<WireCardDesign, "document" | "archived_at" | "pending_approval" | "last_review" | "answer_fields" | "card_role" | "badge_format"> & {
   makerspace_id?: number; document: CardDocument; archived_at?: WireCardDesign["archived_at"];
   pending_approval: CardReview | null; last_review: CardReview | null;
+  /** Why a published design is not printed (a suspended organization's shared design). */
+  paused_reason?: string | null;
   /** A programme's printed questions, placeable as {{field:<key>}}. */
   answer_fields?: { key: string; label: string }[];
 };

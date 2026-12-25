@@ -1,6 +1,7 @@
 """Card-engine serializers. A design document is validated by `layout.normalize_document`,
 not field by field here; these shapes only carry it."""
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from .default_templates import TEMPLATES
@@ -32,6 +33,8 @@ class CardDesignSerializer(serializers.ModelSerializer):
     target_label = serializers.SerializerMethodField()
     answer_fields = serializers.SerializerMethodField(
         help_text="Answers this design may place as {{field:<key>}}: a programme's printed questions.")
+    paused_reason = serializers.SerializerMethodField(
+        help_text="Why this design is not printed although it is published; null when nothing stops it.")
     badge_format = serializers.SerializerMethodField(
         help_text="`badge_v1` while the design is edited in the badge designer (its layers are compiled); else null.")
 
@@ -40,7 +43,7 @@ class CardDesignSerializer(serializers.ModelSerializer):
         fields = ("id", "domain", "name", "plan_id", "title_id", "programme_id", "organization_id", "event_id",
                   "ticket_type_id", "target_label", "status", "document", "revision", "published_revision",
                   "published_at", "archived_at", "has_unpublished_changes", "pending_approval", "last_review", "needs_approval",
-                  "can_approve", "can_edit", "answer_fields", "card_role", "badge_format",
+                  "can_approve", "can_edit", "answer_fields", "card_role", "badge_format", "paused_reason",
                   "updated_at")
         read_only_fields = fields
 
@@ -74,6 +77,13 @@ class CardDesignSerializer(serializers.ModelSerializer):
         from .whole_space import may_change
         actor = self._actor()
         return bool(actor and actor.is_authenticated and can_edit(actor, obj) and may_change(actor, obj))
+
+    def get_paused_reason(self, obj) -> str | None:
+        from .org_default import unprinted_shared_design_organization
+        if not unprinted_shared_design_organization(obj):
+            return None
+        return gettext("The organization is suspended, so its shared design is not printed. "
+                       "Each space prints its own design, or the built-in one.")
 
     def get_badge_format(self, obj) -> str | None:
         return "badge_v1" if isinstance(obj.document, dict) and obj.document.get("source") else None

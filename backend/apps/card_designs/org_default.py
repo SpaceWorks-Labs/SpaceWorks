@@ -10,6 +10,7 @@ Only owned spaces in use count (decision 2302): editing needs `MANAGE_MEMBER_CAR
 not change the card in one of the spaces it reaches. Anyone else gets the uniform 404.
 """
 from django.db import transaction
+from django.db.models import Q
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -46,6 +47,30 @@ def owner_organization_id(makerspace_id):
     from apps.organizations.models import OrganizationMakerspace
     return OrganizationMakerspace.objects.filter(makerspace_id=makerspace_id, relationship="owner").values_list(
         "organization_id", flat=True).first()
+
+
+def paused(organization_id):
+    """Suspended by the platform (or switched off): its shared design is not printed."""
+    from apps.organizations.models import Organization
+    return Organization.objects.filter(Q(is_active=False) | Q(review_status="suspended"), pk=organization_id).exists()
+
+
+def unprinted_shared_design_organization(design):
+    """The paused organisation whose shared design this design's staff should be told about: the shared
+    design itself, or a member-card design of a space whose owner has a published default."""
+    from apps.tenant_rls.context import bind
+    if design.domain != CardDesign.Domain.MEMBER_CARDS:
+        return None
+    organization_id = design.organization_id or owner_organization_id(design.makerspace_id)
+    if not organization_id or not paused(organization_id):
+        return None
+    if design.organization_id:
+        return organization_id
+    with bind(None):
+        published = CardDesign.objects.filter(organization_id=organization_id, domain=design.domain,
+                                              event__isnull=True, archived_at__isnull=True,
+                                              published_at__isnull=False).exists()
+    return organization_id if published else None
 
 
 def can_manage(actor, organization_id):

@@ -46,9 +46,9 @@ def _resolve(makerspace_id, domain, *, plan_id=None, title_id=None, programme_id
             chain.append(rows.filter(plan_id=plan_id))
         # O-B4: the space's owner organisation's default, ahead of the space default. One member card serves
         # both the space and the organisation, so this is the same card with the organisation's design.
-        from .org_default import owner_organization_id
+        from .org_default import owner_organization_id, paused
         organization_id = owner_organization_id(makerspace_id)
-        if organization_id:
+        if organization_id and not paused(organization_id):
             defaults = CardDesign.objects.filter(organization_id=organization_id, domain=domain,
                                                  event__isnull=True, archived_at__isnull=True)
             # The default is stored in the organisation's first owned space, which a request bound to a

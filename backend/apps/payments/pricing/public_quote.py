@@ -158,7 +158,12 @@ def public_quote(space, domain, viewer, data):
     card = resolver.rate_card(space, domain)
     target, params = _target(space, domain, viewer, data)
     member = _member(space, viewer)
-    priced = resolver.quote(space, domain, target, member=member, params=params, card=card)
+    priced = None
+    if domain == "membership" and params["joining"]:
+        from apps.makerspaces.membership_admission_pricing import new_joiner_quote
+        priced = new_joiner_quote(space, target)  # the same calculation as the charge
+    if priced is None:
+        priced = resolver.quote(space, domain, target, member=member, params=params, card=card)
     charged = priced.subset(*{line.subject_type for line in priced.lines if line.subject_type != "loan_deposit"})
     deposit = priced.subset("loan_deposit") if domain == "loans" else None
     tax = estimate(space, charged.total, charged.currency, member=member)

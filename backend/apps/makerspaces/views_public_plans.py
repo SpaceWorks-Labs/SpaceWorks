@@ -60,6 +60,7 @@ class PublicInviteLinkView(APIView):
                    responses={200: inline_serializer("PublicInviteLink", {
                        "valid": serializers.BooleanField(), "plan_id": serializers.IntegerField(allow_null=True),
                        "plan_name": serializers.CharField(allow_blank=True), "label": serializers.CharField(allow_blank=True),
+                       "plan": PublicPlanSerializer(allow_null=True),
                    }), **NOT_FOUND})
     def get(self, request, makerspace_slug, code):
         from apps.makerspaces.membership_invite_links import peek
@@ -67,4 +68,6 @@ class PublicInviteLinkView(APIView):
         link = peek(space, code)
         plan = link.plan if link.plan_id and link.plan.archived_at is None and link.plan.is_active else None
         return Response({"valid": True, "plan_id": plan.pk if plan else None,
-                         "plan_name": plan.name if plan else "", "label": link.label})
+                         "plan_name": plan.name if plan else "", "label": link.label,
+                         # An invite may be for a plan the space does not list, so its price and period travel here.
+                         "plan": render_public_plans(space, [plan])[0] if plan else None})

@@ -138,12 +138,13 @@ def sync_plan_features(makerspace, actor=None):
 
 def _public_plan_context(space, plans):
     from apps.makerspaces.membership_admission_settings import settings_for
+    from apps.makerspaces.membership_admission_pricing import new_joiner_fee
     from apps.makerspaces.membership_join_order import effective_order
 
     base = settings_for(space)
     fees, modes, orders = {}, {}, {}
     for plan in plans:
-        amount, _currency = fee_amount(base, plan)
+        amount, _currency = new_joiner_fee(base, plan)
         fees[plan.pk] = amount if amount and amount > 0 else None
         effective = plan_policy(space, plan, base)
         modes[plan.pk] = effective.join_mode

@@ -37,3 +37,14 @@ def test_the_join_pages_default_plan_stays_quotable():
     MakerspaceMembershipSettings.objects.update_or_create(
         makerspace=space, defaults={"default_plan": default, "configured": True})
     assert quote(space, default).status_code == 200
+
+
+def test_a_joining_quote_uses_the_plans_own_fee():
+    """persona-fx-membership-r2 F1: the space's fee never stands beside a plan that sets its own."""
+    space, _ = pricing_space("quote-own-fee")
+    MakerspaceMembershipSettings.objects.update_or_create(
+        makerspace=space, defaults={"configured": True, "joining_fee": D("5.00"), "joining_fee_currency": "usd"})
+    for name, fee, total in (("Own", D("25.00"), "45.00"), ("None", D("0.00"), "20.00"), ("Space", None, "25.00")):
+        row = plan(space, name, is_public=True, joining_fee=fee)
+        answer = APIClient().post(url(space), {"domain": "membership", "plan_id": row.pk, "joining": True}, format="json")
+        assert answer.status_code == 200 and D(str(answer.data["quote"]["total"])) == D(total)

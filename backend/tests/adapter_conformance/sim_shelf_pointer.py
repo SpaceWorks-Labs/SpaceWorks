@@ -5,7 +5,8 @@ it serves, so tests can assert on what the pointer would be told to do:
 
 * ``locate.indicate`` ``point``/``light`` -> record the pose, switch the (pretend) laser/LED on, remember the on-time;
 * ``locate.indicate`` ``clear`` -> switch everything off, always;
-* ``locate.calibrate`` ``aim``/``jog`` -> move the (pretend) head.
+* ``locate.calibrate`` ``aim``/``jog`` -> move the (pretend) head with the light on for ``duration_seconds``;
+* ``locate.calibrate`` ``clear`` -> switch everything off, like ``clear`` above.
 
 It also applies the SAFE defaults a real adapter keeps even if the server mis-sent a value: it never exceeds the
 ``laser_power_pct`` or ``duration_seconds`` it was handed, and ``tick`` auto-clears when the on-time is over. The
@@ -29,15 +30,22 @@ class SimShelfPointer(MockAdapter):
         name, params = command["command"], command["params"]
         if command["capability"] == "locate.indicate" and name == "indicate":
             if params["mode"] == "clear":
-                self.pose, self.on_seconds, self.power_pct = None, 0, 0
-                self.log.append("clears: laser and LEDs off")
-                return
+                return self.off()
             self.pose = params["pose"]
             self.on_seconds = params["duration_seconds"]
             self.power_pct = params["pose"].get("laser_power_pct", 100 if "pan_deg" in params["pose"] else 0)
             self.log.append(f"{params['mode']}s {_describe(self.pose)} for {self.on_seconds} s")
         elif command["capability"] == "locate.calibrate":
+            if name == "clear":
+                return self.off()
+            if "pose" in params:
+                self.pose = params["pose"]
+            self.on_seconds = params["duration_seconds"]
             self.log.append(f"{name}: {_describe(params.get('pose') or params)}")
+
+    def off(self):
+        self.pose, self.on_seconds, self.power_pct = None, 0, 0
+        self.log.append("clears: laser and LEDs off")
 
     def tick(self, seconds):
         """Time passes; the pointer switches itself off when its on-time is used up (the auto-clear a real one keeps)."""

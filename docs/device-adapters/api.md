@@ -61,13 +61,13 @@ Ack: `{"lease_token": "...", "outcome": "succeeded|failed", "result_code": "ok"}
 lease expires and the command returns to the queue (bounded attempts, a TTL of ten minutes). A re-ack is idempotent. Every lease is audited as `devices.adapter_command_leased` (binding, command, capability,
 command name and attempt; never the token or the params), next to `adapter_command_queued` (who asked) and
 `adapter_command_acked`.
-A stop (`pause`, `cancel`, `power` with `on: false`, `indicate` with `mode: clear`) closes every earlier start of the
+A stop (`pause`, `cancel`, `power` with `on: false`, `indicate` with `mode: clear`, `locate.calibrate` `clear`) closes every earlier start of the
 same target that you have not acknowledged, waiting or already leased: `resume` and power on, or `point`, `light`, `aim`
 and `jog`. Such a command ends as `failed` with `superseded`, is never leased again, and a late ack answers `404`. Do the
 commands you lease one after the other, in the order you got them.
 A command whose capability's child switch went off after it was queued is never leased (it fails with
 `capability_switched_off`). Commands: `control` (`pause resume cancel power`), `door.access` (`unlock`),
-`locate.indicate` (`indicate`), `locate.calibrate` (`aim jog`), `media.snapshot` (`snapshot`), `label.print`
+`locate.indicate` (`indicate`), `locate.calibrate` (`aim jog clear`), `media.snapshot` (`snapshot`), `label.print`
 (`print`), `diagnostics` (`log_bundle`), `job.dispatch` (`cancel_job`). Params match `schemas/command.*.json`.
 
 ## `POST access/authorize` (child switch `machines.integrations.access`)
@@ -215,7 +215,9 @@ go to the machine then.
 ## Shelf pointer poses and caps
 Poses are validated by kind when saved (`schemas/pose.pan_tilt.json`, `pose.led_segment.json`, `pose.galvo_xy.json`; a pose
 with no `kind` stays free-form, an unknown `kind` is `invalid_pose`). A binding's own config may set `laser_max_power_pct`
-(1..100) and `max_on_seconds` (1..600); the server clamps every `indicate` and `aim` to them and `clear` is never capped.
+(1..100) and `max_on_seconds` (1..600); the server clamps the power of every pose it sends (`indicate` and `aim`) and
+the on-time of every `indicate`, `aim` and `jog`. A calibration move carries `duration_seconds`, 60 at most. `clear` is
+never capped.
 See [hardware/shelf-pointer.md](hardware/shelf-pointer.md).
 
 ## Kiosk shelf light

@@ -18,8 +18,9 @@ from apps.devices.adapter_access import scoped_binding
 from apps.devices.models import AdapterEvent, AdapterPose
 from apps.devices.services_adapter_commands import enqueue
 from apps.devices.services_adapter_core import AdapterError
-from apps.devices.services_adapter_locate_safety import indicate_params, safe_pose
+from apps.devices.services_adapter_locate_safety import calibration_seconds, indicate_params, safe_pose
 from apps.devices.services_locks import lock_tenant
+from apps.devices.shared_authority import require_device_authority
 from apps.devices.adapters.caps.locate_poses import KIND, POSE_KINDS
 from apps.devices.adapters.schema import errors as schema_errors
 
@@ -28,11 +29,23 @@ POSITION_FRESH_SECONDS = 300
 LOCATE_TARGETS = ("storage_location", "item", "box")
 
 
+def pose_binding(actor, binding_id):
+    """The pointer whose saved positions the actor may change: shelves, items and boxes serve every unit."""
+    binding = scoped_binding(actor, binding_id)
+    require_device_authority(actor, binding.device)
+    return binding
+
+
 def _binding(actor, binding_id, capability):
     binding = scoped_binding(actor, binding_id)  # foreign and missing are the same 404 (L-A6)
     if capability not in binding.capabilities:
         raise AdapterError("capability_missing", "This binding does not serve that capability.", status_code=409)
     return binding
+
+
+def _binding_to_change(actor, binding_id):
+    pose_binding(actor, binding_id)
+    return _binding(actor, binding_id, "locate.calibrate")
 
 
 def _target_exists(makerspace_id, target_type, target_id):
@@ -63,12 +76,12 @@ def _valid_pose(pose):
 
 
 def save_pose(actor, binding_id, target_type, target_id, pose, note=""):
-    binding = _binding(actor, binding_id, "locate.calibrate")
+    binding = _binding_to_change(actor, binding_id)
     _valid_target(binding, target_type, target_id)
     _valid_pose(pose)
     with transaction.atomic():
         lock_tenant(binding.makerspace_id)
-        binding = _binding(actor, binding_id, "locate.calibrate")
+        binding = _binding_to_change(actor, binding_id)
         _valid_target(binding, target_type, target_id)
         row, created = AdapterPose.objects.update_or_create(
             binding=binding, target_type=target_type, target_id=str(target_id),
@@ -81,10 +94,10 @@ def save_pose(actor, binding_id, target_type, target_id, pose, note=""):
 
 
 def clear_pose(actor, binding_id, target_type, target_id):
-    binding = _binding(actor, binding_id, "locate.calibrate")
+    binding = _binding_to_change(actor, binding_id)
     with transaction.atomic():
         lock_tenant(binding.makerspace_id)
-        binding = _binding(actor, binding_id, "locate.calibrate")
+        binding = _binding_to_change(actor, binding_id)
         deleted, _ = AdapterPose.objects.filter(binding=binding, target_type=target_type,
                                                 target_id=str(target_id)).delete()
         if not deleted:
@@ -103,11 +116,14 @@ def aim(actor, binding_id, pose):
     """Calibration: move the pointer to a candidate pose (nothing is saved until ``save_pose``)."""
     _valid_pose(pose)
     binding = _binding(actor, binding_id, "locate.calibrate")
-    return enqueue(actor, binding_id, "locate.calibrate", "aim", {"pose": safe_pose(binding, pose)})
+    return enqueue(actor, binding_id, "locate.calibrate", "aim", {
+        "pose": safe_pose(binding, pose), "duration_seconds": calibration_seconds(binding)})
 
 
 def jog(actor, binding_id, dx=0, dy=0):
-    return enqueue(actor, binding_id, "locate.calibrate", "jog", {"dx": dx, "dy": dy})
+    binding = _binding(actor, binding_id, "locate.calibrate")
+    return enqueue(actor, binding_id, "locate.calibrate", "jog", {
+        "dx": dx, "dy": dy, "duration_seconds": calibration_seconds(binding)})
 
 
 def latest_position(actor, binding_id):
@@ -120,9 +136,13 @@ def latest_position(actor, binding_id):
 
 
 def indicate(actor, binding_id, target_type, target_id, *, mode="point", duration_seconds=10, color=""):
-    """Point at (or light) a saved target. ``clear`` needs no target and is never capped; point/light need a saved
-    pose and are clamped to the binding's ``laser_max_power_pct`` / ``max_on_seconds``."""
+    """Point at (or light) a saved target. ``clear`` needs no target and is never capped, and also reaches a pointer
+    that can only be calibrated; point/light need a saved pose and are clamped to the binding's
+    ``laser_max_power_pct`` / ``max_on_seconds``."""
     if mode == "clear":
+        served = scoped_binding(actor, binding_id).capabilities
+        if "locate.indicate" not in served and "locate.calibrate" in served:
+            return enqueue(actor, binding_id, "locate.calibrate", "clear", {})
         return enqueue(actor, binding_id, "locate.indicate", "indicate", indicate_params(None, None, "clear", 0))
     binding = _binding(actor, binding_id, "locate.indicate")
     _valid_target(binding, target_type, target_id)

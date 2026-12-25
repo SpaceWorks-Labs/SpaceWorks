@@ -117,7 +117,7 @@ def test_jog_queues_one_calibration_command_and_audits():
     assert response.status_code == 201, response.content
     command = AdapterCommand.objects.get(pk=response.json()["id"])
     assert (command.capability, command.command) == ("locate.calibrate", "jog")
-    assert command.params == {"dx": 1.5, "dy": -2}
+    assert command.params == {"dx": 1.5, "dy": -2, "duration_seconds": 60}
 
 
 @pytest.mark.parametrize("body,field,code", [({"dx": 1001}, "dx", "max_value"),

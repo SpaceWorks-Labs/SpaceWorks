@@ -101,7 +101,9 @@ A Pi that drives servos and an LED strip uses two bindings, or sends a `led_segm
    clock from the `Date` header of any HTTPS response (even a `401`), then confirm with the signed `GET time?nonce=`.
 3. **Poll** every `poll_seconds` (15 by default): `POST status` per binding, then `POST commands/lease`.
 4. **Execute** the leased command and `POST commands/{id}/ack` within the lease (60 s by default).
-5. **Calibration** commands: `aim {pose}` moves the head to a candidate pose; `jog {dx, dy}` nudges it. After a move,
+5. **Calibration** commands: `aim {pose, duration_seconds}` moves the head to a candidate pose; `jog {dx, dy, duration_seconds}`
+   nudges it. **Switch the light off by yourself when `duration_seconds` have passed since the last move** (60 when it is
+   missing). `clear {}` switches it off at once; it is sent to a binding without `locate.indicate`. After a move,
    send a `calibration.position {session_id, pose}` event so the console shows where the head really is. Nothing is saved
    until staff press save (`PUT poses`).
 6. **Config push.** Staff push servo limits and offsets with `config.push`; fetch `GET config`, apply, and `POST config/ack`.

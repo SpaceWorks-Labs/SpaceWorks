@@ -65,7 +65,7 @@ def test_pointer_or_watch_effect_standing_and_switch(op, key, native):
             assert saved.status == "ended" and saved.ended_at is not None
         else:
             row = AdapterCommand.objects.get(pk=data["id"])
-            params = {"aim": {"pose": {"pan": 9}}, "jog": {"dx": 1.5, "dy": -2},
+            params = {"aim": {"pose": {"pan": 9}, "duration_seconds": 60}, "jog": {"dx": 1.5, "dy": -2, "duration_seconds": 60},
                       "indicate": {"mode": "point", "pose": {"pan": 12, "tilt": 3}, "duration_seconds": 10},
                       "snapshot": {"watch_id": str(saved.pk)}}[op]
             assert (row.binding_id, row.command, row.params, row.status) == (

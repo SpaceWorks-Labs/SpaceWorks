@@ -1,7 +1,7 @@
 """Server-enforced laser limits for shelf pointers (decision 331 addendum).
 
 The adapter only obeys; these caps live in the binding config (``laser_max_power_pct``, ``max_on_seconds``) and are
-applied to every ``indicate`` and ``aim`` command the server builds, whoever asked (staff console, "show on shelf",
+applied to every ``indicate``, ``aim`` and ``jog`` command the server builds, whoever asked (staff console, "show on shelf",
 kiosk scan). A pose of a laser kind (``pan_tilt``, ``galvo_xy``) is always bounded: with no configured on-time cap the
 default below applies, and with a configured power cap an unset ``laser_power_pct`` is raised to the cap's ceiling
 (never above). ``clear`` is NEVER capped, delayed or rate-limited: switching a laser off must always get through.
@@ -10,6 +10,8 @@ from apps.devices.adapters.caps.locate_poses import KIND, LASER_KINDS
 from apps.devices.services_adapter_safety import own_config
 
 DEFAULT_LASER_MAX_ON_SECONDS = 60
+#: How long a calibration move may leave the light on: every move starts it again (screens-02b-r4 F5).
+CALIBRATION_SECONDS = 60
 
 
 def limits(binding):
@@ -35,6 +37,12 @@ def safe_duration(binding, pose, duration_seconds):
     if max_on is None and _is_laser(pose):
         max_on = DEFAULT_LASER_MAX_ON_SECONDS
     return duration_seconds if max_on is None else min(duration_seconds, max_on)
+
+
+def calibration_seconds(binding):
+    """The on-time of one ``aim`` or ``jog``. A move does not say which kind of light the pointer has, so all have it."""
+    _, max_on = limits(binding)
+    return min(CALIBRATION_SECONDS, max_on or CALIBRATION_SECONDS)
 
 
 def indicate_params(binding, pose, mode, duration_seconds, color=""):

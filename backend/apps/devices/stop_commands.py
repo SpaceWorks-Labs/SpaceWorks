@@ -9,6 +9,8 @@ machine after the power-off.
 def is_stop(capability, command, params):
     if capability == "control":
         return command in ("pause", "cancel") or (command == "power" and params.get("on") is False)
+    if capability == "locate.calibrate":
+        return command == "clear"
     return capability == "locate.indicate" and command == "indicate" and params.get("mode") == "clear"
 
 
@@ -17,5 +19,5 @@ def is_cancelled_by(stop, start):
     if stop.capability == "control":
         return start.capability == "control" and (
             start.command == "resume" or (start.command == "power" and start.params.get("on") is not False))
-    return start.capability == "locate.calibrate" or (
-        start.capability == "locate.indicate" and start.params.get("mode") != "clear")
+    return start.capability in ("locate.calibrate", "locate.indicate") and not is_stop(
+        start.capability, start.command, start.params)

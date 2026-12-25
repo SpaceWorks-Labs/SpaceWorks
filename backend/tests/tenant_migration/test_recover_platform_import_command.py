@@ -76,34 +76,73 @@ def test_reopening_a_fence_twice_is_one_audited_reopen_and_then_the_same_typed_r
         call_command("open_pii_write_fence", "--operation", str(operation), "--actor-id", 999999, stdout=io.StringIO())
 
 
-def test_the_draft_option_covers_everybody_the_import_asks_for_and_creates_no_import(move_keys, tmp_path):  # noqa: F811
+def test_a_written_draft_links_creates_and_leaves_out(move_keys, tmp_path):  # noqa: F811
+    """Decisions 2318 and 2340 from end to end: the draft, its hints, the filled-in file and the import."""
     import json
+
+    from apps.makerspaces.models import MakerspaceMembership
+    from tests.accounts.account_factories import make_membership
+    from tests.data_export.portable_helpers import make_user
 
     with enabled_encryption():
         root = superadmin("cmd-draft-root")
         space = make_space("cmd-draft-source")
         get_or_create_active_dek(space.pk)
-        manager = make_staff(space, username="cmd-draft-manager", email="manager@cmd-draft.test")
+        manager = make_staff(space, username="cmd-draft-manager", email="manager@cmd-draft.test", password="travels-1")
+        people = {name: make_user(f"cmd-draft-{name}") for name in ("created", "stranger", "left")}
+        for person in people.values():
+            person.set_password("travels-1")
+            person.save(update_fields=["password"])
+            make_membership(person, space)
+        here = make_user("cmd-draft-here")
         move = moves.request_move(manager, space, "We are going self-hosted.")
         moves.decide(root, move, approve=True)
         pii_access.open_grant(root, space, "Exporting the space for its move")
         moves.start_export(root, move, move_keys["target"][1])
         done = moves.run_export(move.pk, move_keys["target"][1], root.pk)
         assert done.status == SelfHostMoveRequest.Status.EXPORTED, done.failure_code
-        draft = tmp_path / "decisions.json"
-        base = [f"--archive={done.artifact_path}", f"--sha256={done.artifact_sha256}", f"--actor-id={root.pk}"]
-        call_command("import_portable_tenant_dump", *base, f"--decisions-draft={draft}", stdout=io.StringIO())
-        rows = json.loads(draft.read_text(encoding="utf-8"))
-        assert str(manager.pk) in {row["source_user_id"] for row in rows}
-        assert "manager@" not in draft.read_text(encoding="utf-8")
-        assert not TenantImportJob.objects.exists()
-        with pytest.raises(CommandError, match="decisions_incomplete"):
-            call_command("import_portable_tenant_dump", *base, f"--decisions={draft}", stdout=io.StringIO())
+        # Same database: only the stranger's address is still used by an account here.
+        User.objects.filter(pk__in=[manager.pk, people["created"].pk, people["left"].pk]).update(email="")
 
-        User.objects.exclude(pk=root.pk).update(email="")  # same database: no email may clash
-        for row in rows:
+        draft, out = tmp_path / "decisions.json", io.StringIO()
+        base = [f"--archive={done.artifact_path}", f"--sha256={done.artifact_sha256}", f"--actor-id={root.pk}"]
+        call_command("import_portable_tenant_dump", *base, f"--decisions-draft={draft}", stdout=out)
+        stranger = people["stranger"].pk
+        assert f"Entry {stranger}: account {stranger} here has the same address" in out.getvalue()
+        assert out.getvalue().count("has the same address") == 1 and "@" not in out.getvalue()
+        data = json.loads(draft.read_text(encoding="utf-8"))
+        rows = {row["source_user_id"]: row for row in data["people"]}
+        assert data["archive"] == done.artifact_sha256
+        assert {str(manager.pk), *(str(person.pk) for person in people.values())} <= set(rows)
+        assert not TenantImportJob.objects.exists()
+
+        def run(*extra):
+            draft.write_text(json.dumps(data), encoding="utf-8")
+            call_command("import_portable_tenant_dump", *base, f"--decisions={draft}", *extra, stdout=io.StringIO())
+
+        with pytest.raises(CommandError, match="decisions_refused"):
+            run()
+        for row in rows.values():
             row.update(identity_resolution="create_walk_in", membership_disposition="import_membership")
-        draft.write_text(json.dumps(rows), encoding="utf-8")
-        call_command("import_portable_tenant_dump", *base, f"--decisions={draft}", "--slug=cmd-draft-target",
-                     stdout=io.StringIO())
-        assert Makerspace.objects.get(slug="cmd-draft-target").lifecycle_state == "active"
+        with pytest.raises(CommandError, match=f"Entry {stranger}: account {stranger} here"):
+            run()
+        assert not TenantImportJob.objects.exists()
+
+        rows[str(manager.pk)].update(identity_resolution="link_existing", target_user_id=here.pk, grant_staff_roles=True)
+        rows[str(stranger)]["without_address"] = True
+        rows[str(people["left"].pk)]["membership_disposition"] = "no_membership"
+        run("--slug=cmd-draft-target")
+        target = Makerspace.objects.get(slug="cmd-draft-target")
+        assert target.lifecycle_state == "active"
+        assert MakerspaceMembership.staff_tracks.filter(makerspace=target, user=here, status="active").exists()
+        job = TenantImportJob.objects.get(target_makerspace=target)
+        made = {name: User.objects.get(pk=job.identity_decisions.get(source_user_id=str(person.pk)).target_user_id)
+                for name, person in people.items()}
+        assert made["created"].email and made["created"].check_password("travels-1") and not made["created"].is_walk_in
+        assert made["stranger"].is_walk_in and made["stranger"].email == "" and not made["stranger"].has_usable_password()
+        members = set(MakerspaceMembership.objects.filter(makerspace=target).values_list("user_id", flat=True))
+        assert made["stranger"].pk in members and made["left"].pk not in members
+
+        with pytest.raises(CommandError, match="already_imported.*cmd-draft-target"):
+            run("--slug=cmd-draft-again")
+        assert not Makerspace.objects.filter(slug="cmd-draft-again").exists()

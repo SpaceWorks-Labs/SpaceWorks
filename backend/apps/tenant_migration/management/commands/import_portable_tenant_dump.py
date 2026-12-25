@@ -6,21 +6,25 @@
 The archive must have been exported with THIS server's ``TENANT_MIGRATION_AGE_RECIPIENT``
 as the one-shot key. It runs the ordinary admission, staging, identity-decision and
 materialization pipeline; every person is created (staff keep their roles and everyone
-keeps their sign-in) unless ``--decisions`` (a JSON list of import identity decisions)
+keeps their sign-in) unless ``--decisions`` (the file ``--decisions-draft`` writes, filled in)
 says otherwise. An email this server already holds refuses the import until decided.
-``--decisions-draft <new file>`` imports nothing: it writes that list with one entry per person
+``--decisions-draft <new file>`` imports nothing: it writes that file with one entry per person
 and every choice empty, for the operator to fill in.
 
 If the import stops after the space was created, run the same command with ``--retry <import
 id>``: it finishes that import from the same archive. It never contacts the source.
 """
-import json
+import logging
 import uuid
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError
 
 from apps.accounts.models import User
+from apps.tenant_migration.import_report_lines import report_lines
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -53,10 +57,15 @@ class Command(BaseCommand):
             raise CommandError("--decisions-draft imports nothing; leave out the other choices.")
         decisions = None
         if options["decisions"]:
+            from apps.tenant_migration.decisions_check import read_decisions
+            from apps.tenant_migration.selfhost_move_import import SelfHostImportError
+
             try:
-                decisions = json.loads(Path(options["decisions"]).read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                raise CommandError("--decisions must be a readable JSON list.") from None
+                decisions = read_decisions(Path(options["decisions"]))
+            except OSError:
+                raise CommandError("--decisions must name a file that can be read.") from None
+            except SelfHostImportError as exc:
+                raise CommandError(f"Import refused ({exc.code}): {exc}") from None
         actor = User.objects.filter(pk=options["actor_id"]).first()
         if actor is None:
             raise CommandError("--actor-id must name an active platform superadmin.")
@@ -78,9 +87,17 @@ class Command(BaseCommand):
                 job = import_selfhost_move(
                     actor, archive, digest, slug=options["slug"], decisions=decisions, activate=activate,
                     announce=lambda job_id: self.stdout.write(f"Import {job_id} (keep this number for --retry)"))
+        except DatabaseError:
+            # Its text names columns and holds personal values: only the server log gets it.
+            logger.exception("portable_tenant_import_database_error")
+            raise CommandError(
+                "Import refused (database_error): the database refused a row. Look at the log of the server, and run "
+                "the command again; it says whether the import has to go on with --retry.") from None
         except Exception as exc:
             code = getattr(exc, "code", "") or type(exc).__name__
             detail = getattr(exc, "detail", None) or getattr(exc, "messages", None) or str(exc)
             raise CommandError(f"Import refused ({code}): {detail}") from None
         space = job.target_makerspace
         self.stdout.write(self.style.SUCCESS(f"Imported {space.name} as /{space.slug} ({space.lifecycle_state})."))
+        for line in report_lines(job.materialization_report):
+            self.stdout.write(line)

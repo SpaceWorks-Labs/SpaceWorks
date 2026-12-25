@@ -78,7 +78,9 @@ Commands run on the **new server**, from the install folder (`/opt/spaceworks` u
    | --- | --- |
    | `The file is not the one the old server made` | Compare the 16 characters. If they are right, copy the file again (step 5). |
    | `Add --admin and one of these usernames` | Run it again with `--admin <username>`: the superadmin of the new server who does the import. |
-   | `A created person's email already belongs to a target person` | Somebody from this space already has an account on the new server. Nothing was imported. Follow [Someone already has an account on the new server](#someone-already-has-an-account-on-the-new-server). |
+   | `here has the same address` | An account on the new server already uses the address of somebody from this space. Nothing was imported. Follow [Someone already has an account on the new server](#someone-already-has-an-account-on-the-new-server). |
+   | `This space is already on this server` | It was imported before. Open the space it names. A server never holds the same space twice. |
+   | `running or stopped halfway` | An import of this space was started before. Run the command it shows, with `--retry`; do not start a new one. |
 
 7. **Check.** Open the space on the new server and look at the members, the loans and the photos. Make new kiosk addresses and PINs. Everyone signs in again.
 
@@ -111,28 +113,32 @@ space. Commands run on the new server, in `/opt/spaceworks`.
    ```
 
    **You should see** `Nothing was imported. Fill in every choice in decisions.json`. The file has one entry for each
-   person, with a masked email address and no name.
+   person, with a masked email address and no name. It belongs to this one archive and fits no other.
 
-2. **Find the number of the account that is already here.** Put in the person's email address:
+2. **Read the lines above that.** They name each entry whose address an account on this server already uses, with the
+   number of that account, such as `Entry 12: account 4 here has the same address (confirmed)`. `never confirmed` means
+   that nobody has proved the address belongs to that account. To see the username of account 4:
 
    ```bash
-   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py shell -v 0 -c "from apps.accounts.models import User; print(*User.objects.filter(email__iexact='ada@example.org').values_list('id', 'username'))"
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py shell -v 0 -c "from apps.accounts.models import User; print(User.objects.get(pk=4).username)"
    ```
 
-   **You should see** the number and the username, such as `(4, 'ada')`.
-
-3. **Fill in the people who already have an account.** Open the file with `nano decisions.json` and find each one by the
-   masked address. Check that it is really the same person: the import joins the two for good. Leave everybody else as
-   they are, then save.
+3. **Fill in those entries.** Open the file with `nano decisions.json`. Decide for each one whether it is really the same
+   person: the import joins the two for good. Leave everybody else as they are, then save.
 
    | Line | What to write |
    | --- | --- |
    | `source_user_id` | The person's number on the old server. Do not change it. |
-   | `masked_email` | Only helps you to find the person. Do not change it. |
+   | `masked_email` | Do not change it: the import compares it with the archive. |
    | `identity_resolution` | `link_existing` uses the account that is here. `create_walk_in` makes a new account, and the person keeps their sign-in. |
    | `membership_disposition` | `import_membership`: the person stays a member. `no_membership`: the person does not. |
-   | `target_user_id` | Only with `link_existing`: the number from step 2. |
+   | `target_user_id` | Only with `link_existing`: the number of the account here. |
    | `grant_staff_roles` | Only with `link_existing`. `true` for staff and Space Managers who keep their roles, `false` for everybody else. |
+   | `without_address` | `true` only when the account here belongs to **somebody else**. See below. |
+
+   **The account here belongs to somebody else?** Never link it: a stranger would get this person's loans and membership.
+   Write `create_walk_in` and `"without_address": true`. The person then arrives as a visitor record without the address
+   and without a sign-in. Their history is kept, and they can claim it later with the help of your staff.
 
    **Two entries with the same address?** Step 1 names them, and says which one signs in if only one does. Link at most
    one of them: an account can be linked only once. The other may be a visitor whom staff typed in at the desk; step 4
@@ -148,24 +154,29 @@ space. Commands run on the new server, in `/opt/spaceworks`.
    For a space with two people, one of whom already has an account here, the file now looks like this:
 
    ```json
-   [
-     {
-       "source_user_id": "12",
-       "masked_email": "a***@example.org",
-       "identity_resolution": "link_existing",
-       "membership_disposition": "import_membership",
-       "target_user_id": 4,
-       "grant_staff_roles": true
-     },
-     {
-       "source_user_id": "15",
-       "masked_email": "m***@example.org",
-       "identity_resolution": "create_walk_in",
-       "membership_disposition": "import_membership",
-       "target_user_id": null,
-       "grant_staff_roles": null
-     }
-   ]
+   {
+     "archive": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "people": [
+       {
+         "source_user_id": "12",
+         "masked_email": "a***@example.org",
+         "identity_resolution": "link_existing",
+         "membership_disposition": "import_membership",
+         "target_user_id": 4,
+         "grant_staff_roles": true,
+         "without_address": false
+       },
+       {
+         "source_user_id": "15",
+         "masked_email": "m***@example.org",
+         "identity_resolution": "create_walk_in",
+         "membership_disposition": "import_membership",
+         "target_user_id": null,
+         "grant_staff_roles": null,
+         "without_address": false
+       }
+     ]
+   }
    ```
 
 5. **Import again,** without `--retry`:
@@ -174,8 +185,9 @@ space. Commands run on the new server, in `/opt/spaceworks`.
    bash scripts/move-space.sh import ~/move.tar.age --sha256 0123456789abcdef --decisions decisions.json
    ```
 
-   If it says `The decisions file still needs a choice for these people`, it names their numbers and the empty lines.
-   Fill them in and run it again. When the import is done, remove the file with `rm decisions.json`.
+   If it says `The decisions need these corrections`, nothing was imported. It lists every mistake at once, with the
+   number of the entry and what to write. Correct them and run it again. When the import is done, remove the file with
+   `rm decisions.json`.
 
 A linked person signs in with the password of the account that is here.
 

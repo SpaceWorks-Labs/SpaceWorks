@@ -300,6 +300,7 @@ def test_cli_import_cleans_up_copy_if_admission_refuses(tmp_path, settings, monk
     settings.BACKUP_OPS_DIR = tmp_path
     monkeypatch.setattr(services_import_job, "_require_superadmin", Mock())
     monkeypatch.setattr(selfhost_move_import, "refuse_aborted_archive", Mock())
+    monkeypatch.setattr(selfhost_move_import, "refuse_second_copy", Mock())
 
     def refuse(*, archive_path, **kwargs):
         assert archive_path.read_bytes() == b"archive"

@@ -55,7 +55,9 @@ def submit_identity_decisions(*, actor, job, decisions):
                 ImportIdentityDecision(
                     job=locked,
                     source_user_id=source_id,
-                    source_email=source_rows[source_id].get("email") or None,
+                    # None although the archive has one: the person arrives without it (decision 2340).
+                    source_email=(None if item.get("without_address")
+                                  else source_rows[source_id].get("email") or None),
                     identity_resolution=item["identity_resolution"],
                     membership_disposition=item["membership_disposition"],
                     target_user_id=item.get("target_user_id"),
@@ -82,10 +84,14 @@ def submit_identity_decisions(*, actor, job, decisions):
 def claim_import_job(*, actor, job, target_identity=None, offline=False):
     """Move a ready import to its single runnable state under a row lock."""
     from .archive_abort import lock_archive, refuse_aborted_archive
+    from .second_copy import refuse_second_copy, source_lock_key
 
     _require_superadmin(actor)
     lock_archive(job.source_archive_digest)
     refuse_aborted_archive(job.source_archive_digest)
+    if job.source_makerspace_id:
+        lock_archive(source_lock_key(job))
+    refuse_second_copy(job.source_archive_digest, job=job)
     locked = TenantImportJob.objects.select_for_update().get(pk=job.pk)
     if locked.status != TenantImportJob.Status.READY:
         from .protocol_errors import ImportStateError

@@ -106,3 +106,18 @@ def test_signing_waits_for_a_copy_that_is_going_live():
             cursor.execute("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=%s AND granted",
                            [archive_abort.ARCHIVE_LOCK_NAMESPACE])
             assert cursor.fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("same_file", [True, False])
+def test_the_second_of_two_ready_imports_of_one_space_cannot_start(same_file):
+    from apps.tenant_migration.second_copy import SecondCopyError
+
+    actor = superadmin("copy-two")
+    source = {"source_deployment_id": "old-server", "source_makerspace_id": "41"}
+    first, second = _job(Status.READY, **source), _job(Status.READY, DIGEST if same_file else "b" * 64, **source)
+    assert claim_import_job(actor=actor, job=first, offline=True).status == Status.MATERIALIZING
+    with pytest.raises(SecondCopyError) as refused:
+        claim_import_job(actor=actor, job=second, offline=True)
+    assert refused.value.code == "import_unfinished" and f"--retry {first.pk}" in str(refused.value)
+    second.refresh_from_db()
+    assert second.status == Status.READY

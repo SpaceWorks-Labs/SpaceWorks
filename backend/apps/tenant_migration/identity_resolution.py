@@ -210,7 +210,10 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
             if credentials is None:
                 from .credential_block import read_credential_block
                 credentials = read_credential_block(archive, job.source_makerspace_id, deks or {})
-            installed += create_person(source, pk_map.lookup(user_model, source_id), credentials.get(str(source_id)),
+            # Somebody else has the address here: no address and no sign-in, so nobody gets a stranger's records.
+            arrives_without_address = bool(source.get("email")) and not decision.source_email
+            carried = None if arrives_without_address else credentials.get(str(source_id))
+            installed += create_person(source, pk_map.lookup(user_model, source_id), carried,
                                         job.target_makerspace)
         required.mark_resolved(source_id, pk_map.lookup(user_model, source_id))
         _record_created(job, source_id, pk_map.lookup(user_model, source_id))

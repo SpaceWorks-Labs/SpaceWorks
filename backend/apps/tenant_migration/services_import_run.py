@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -152,6 +152,10 @@ def _execute(job, *, actor, target_identity=None, attempt=None, lock=None):
 
 def _record_failure(job, error, *, attempt):
     failure_detail = str(error).strip()[:500] or type(error).__name__
+    if isinstance(error, DatabaseError):
+        # The database's own text names columns and holds personal values; the log keeps it.
+        logger.error("tenant_import_database_error", exc_info=error, extra={"import_id": str(job.pk)})
+        failure_detail = gettext("The database refused a row of this archive. The server log has the details.")
     owned = TenantImportJob.objects.filter(pk=job.pk)
     if attempt is not None:
         owned = owned.filter(run_attempt=attempt)

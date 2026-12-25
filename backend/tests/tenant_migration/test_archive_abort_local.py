@@ -39,6 +39,13 @@ def test_the_command_refuses_before_it_does_any_work(module, function):
     assert calls.index(LIVE) < calls.index("run_import_job")
 
 
+def test_a_claim_asks_for_a_second_copy_under_the_lock():
+    calls = _calls("services_import_job", "claim_import_job")
+    assert calls.index("lock_archive") < calls.index("refuse_second_copy") < calls.index("select_for_update")
+    early = _calls("selfhost_move_import", "import_selfhost_move")
+    assert early.index("refuse_second_copy") < early.index("copyfileobj")
+
+
 def test_the_lock_needs_a_transaction(monkeypatch):
     from types import SimpleNamespace
     monkeypatch.setattr(archive_abort, "connection", SimpleNamespace(in_atomic_block=False))

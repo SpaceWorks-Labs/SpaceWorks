@@ -69,9 +69,12 @@ def create_signing_person(source, target_pk):
     from apps.accounts.staff_identity import account_q
 
     email = (source.get("email") or "").strip()
-    if email and User._base_manager.annotate(address=Lower("email")).filter(
-            account_q(), address=email.lower()).exists():
-        raise IdentityResolutionError("A created person's email already belongs to a target person; link them instead.")
+    holder = User._base_manager.annotate(address=Lower("email")).filter(
+        account_q(), address=email.lower()).values_list("pk", "email_verified_at").first() if email else None
+    if holder:
+        from .decisions_check import holder_text
+
+        raise IdentityResolutionError(holder_text(source["id"], holder[0], holder[1] is not None))
 
     def create(username):
         user = User(

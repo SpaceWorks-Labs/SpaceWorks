@@ -29,6 +29,7 @@ from apps.audit import services as audit
 from .archive_abort import lock_archive, refuse_aborted_archive
 from .import_run_lock import import_run_lock
 from .models_import_job import ImportIdentityDecision, TenantImportJob
+from .second_copy import refuse_second_copy
 
 Resolution = ImportIdentityDecision.IdentityResolution
 Disposition = ImportIdentityDecision.MembershipDisposition
@@ -41,13 +42,20 @@ class SelfHostImportError(RuntimeError):
 
 
 def default_decisions(job):
+    """Create everybody; refuse once, naming every entry whose address an account here already has."""
     from .archive_stream import PortableArchive
+    from .decisions_check import address_problems, refuse, signs_in_ids
     from .import_staging import decrypted_archive
     from .services_import_staging import rows_archive_path
 
     rows_path = rows_archive_path(job)
     with decrypted_archive(rows_path, require_carried_keys=str(rows_path) == job.archive_path) as (root, _carried):
-        users = list(PortableArchive(root).rows("accounts.User"))
+        portable = PortableArchive(root)
+        users = list(portable.rows("accounts.User"))
+        signs_in = signs_in_ids(portable)
+    problems = address_problems([row for row in users if str(row["id"]) in signs_in])
+    if problems:
+        refuse(problems)
     return [{"source_user_id": str(row["id"]), "identity_resolution": Resolution.CREATE_WALK_IN,
              "membership_disposition": Disposition.IMPORT_MEMBERSHIP} for row in users]
 
@@ -69,10 +77,11 @@ def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, a
 
     _require_superadmin(actor)
     refuse_aborted_archive(sha256)
+    refuse_second_copy(sha256)
     if decisions is not None:
-        from .decisions_draft import require_complete_decisions
+        from .decisions_check import checked_decisions
 
-        require_complete_decisions(decisions)
+        decisions = checked_decisions(decisions, archive, sha256)
     target_identity = validate_target_identity({"slug": slug} if slug is not None else {})
     root = Path(settings.BACKUP_OPS_DIR, "tenant-imports")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -92,6 +101,7 @@ def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, a
     job = stage_import_job(job.pk, actor_id=actor.pk)
     if job.status == TenantImportJob.Status.FAILED:
         raise SelfHostImportError(job.failure_code or "invalid_archive", job.failure_detail or "Staging failed.")
+    refuse_second_copy(sha256, job=job)  # now the source space is known too
     if job.status == TenantImportJob.Status.AWAITING_IDENTITY:
         decisions = decisions or default_decisions(job)
         job = submit_identity_decisions(actor=actor, job=job, decisions=decisions)

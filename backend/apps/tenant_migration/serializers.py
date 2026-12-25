@@ -5,8 +5,9 @@ from rest_framework import serializers
 
 from apps.data_export.models import DataExportJob
 
-from .models_import_job import ImportIdentityDecision, TenantImportJob
+from .models_import_job import TenantImportJob
 from .models_protocol import DisclosureClosureApproval, MigrationPairing
+from .serializers_decisions import ImportDecisionListSerializer, ImportIdentityDecisionSerializer  # noqa: F401 -- re-export
 from .serializers_source_freeze import SourceFreezeSerializer
 from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
@@ -173,53 +174,6 @@ class ImportJobSerializer(serializers.ModelSerializer):
             "Migration does not delete the source tenant. Cutover archives it, and "
             "archives are outside the purge guarantee."
         )
-
-
-class ImportIdentityDecisionSerializer(serializers.Serializer):
-    source_user_id = serializers.CharField(max_length=255)
-    identity_resolution = serializers.ChoiceField(
-        choices=ImportIdentityDecision.IdentityResolution.choices
-    )
-    membership_disposition = serializers.ChoiceField(
-        choices=ImportIdentityDecision.MembershipDisposition.choices
-    )
-    target_user_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
-    grant_staff_roles = serializers.BooleanField(
-        required=False, default=False,
-        help_text="link_existing only: keep the person's staff-track roles ACTIVE. Without it a "
-                  "linked person's staff roles arrive revoked (audited tenant_migration.staff_roles_granted).",
-    )
-
-    def validate(self, attrs):
-        target = attrs.get("target_user_id")
-        linked = attrs["identity_resolution"] == "link_existing"
-        if linked != (target is not None):
-            raise serializers.ValidationError(
-                {"target_user_id": gettext("Required only for link_existing decisions.")}
-            )
-        if attrs.get("grant_staff_roles") and not linked:
-            raise serializers.ValidationError(
-                {"grant_staff_roles": gettext("Only a linked person's staff roles take an explicit grant.")}
-            )
-        return attrs
-
-
-class ImportDecisionListSerializer(serializers.Serializer):
-    decisions = ImportIdentityDecisionSerializer(many=True, max_length=20000)
-
-    def validate_decisions(self, values):
-        source_ids = [item["source_user_id"] for item in values]
-        targets = [item["target_user_id"] for item in values if item.get("target_user_id")]
-        if len(source_ids) != len(set(source_ids)):
-            raise serializers.ValidationError(gettext("Each source identity may appear only once."))
-        if len(targets) != len(set(targets)):
-            raise serializers.ValidationError(gettext("A target account may be linked only once."))
-        from apps.accounts.models import User
-
-        existing = set(User.objects.filter(pk__in=targets).values_list("pk", flat=True))
-        if existing != set(targets):
-            raise serializers.ValidationError(gettext("A linked target account does not exist."))
-        return values
 
 
 class ImportRunSerializer(serializers.Serializer):

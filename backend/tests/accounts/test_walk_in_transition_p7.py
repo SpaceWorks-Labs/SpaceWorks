@@ -268,3 +268,19 @@ def test_admin_password_form_transitions_walk_in_before_setting_credential():
         action="member.walk_in_transitioned",
         target_id=str(user.pk),
     ).exists()
+
+
+def test_a_live_staff_role_ends_when_the_record_becomes_an_account():
+    """An imported record can hold a staff role; whoever claims it must not get it (backend-B07-r6 F1)."""
+    from apps.makerspaces.models import MakerspaceMembership
+    from tests.accounts.account_factories import make_staff
+    from tests.data_export.portable_helpers import make_space
+
+    space = make_space("record-with-a-role")
+    person = make_staff(space, username="record-with-a-role", email="")
+    user = make_walk_in(username="claimed-record", email="claimed@example.test")
+    MakerspaceMembership.staff_tracks.filter(makerspace=space, user=person).update(user=user)
+    transition_walk_in_to_account(user, actor=None, address_proven=True)
+    row = MakerspaceMembership.staff_tracks.get(makerspace=space, user=user)
+    assert row.status == "revoked" and row.revoked_at is not None
+    assert AuditLog.objects.filter(action="staff_role.revoked", target_id=str(user.pk), makerspace=space).exists()

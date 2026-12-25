@@ -23,6 +23,7 @@ class IdentityResolutionReport:
     shells_created: int = 0
     shells_remapped: int = 0
     credentials_installed: int = 0
+    without_address: frozenset[str] = frozenset()
 
 
 class RequiredIdentitySet:
@@ -169,7 +170,7 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
         )
 
     linked = created = installed = 0
-    reported, shells = [], []
+    reported, shells, without_address = [], [], set()
     linked_state_fingerprint = 0
     user_model = User
     credentials = None
@@ -212,6 +213,8 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
                 credentials = read_credential_block(archive, job.source_makerspace_id, deks or {})
             # Somebody else has the address here: no address and no sign-in, so nobody gets a stranger's records.
             arrives_without_address = bool(source.get("email")) and not decision.source_email
+            if arrives_without_address:
+                without_address.add(str(source_id))
             carried = None if arrives_without_address else credentials.get(str(source_id))
             installed += create_person(source, pk_map.lookup(user_model, source_id), carried,
                                         job.target_makerspace)
@@ -231,6 +234,7 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
         shells_created=shells_created,
         shells_remapped=shells_remapped,
         credentials_installed=installed,
+        without_address=frozenset(without_address),
     )
 
 

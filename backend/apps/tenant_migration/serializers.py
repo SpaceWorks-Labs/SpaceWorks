@@ -196,11 +196,20 @@ class DeletedRecordReferenceSerializer(serializers.Serializer):
     count = serializers.IntegerField(min_value=1)
 
 
+class StaffRoleLeftOutSerializer(serializers.Serializer):
+    """Somebody imported without their address: the staff role did not come along."""
+
+    source_user_id = serializers.CharField()
+    target_user_id = serializers.IntegerField()
+    role = serializers.CharField()
+
+
 class VerificationReportSerializer(serializers.Serializer):
     format_version = serializers.IntegerField()
     target_makerspace_id = serializers.IntegerField()
     unresolved_audit_meta_ids = serializers.IntegerField(required=False, min_value=0)
     deleted_record_references = DeletedRecordReferenceSerializer(many=True, required=False)
+    staff_roles_left_out = StaffRoleLeftOutSerializer(many=True, required=False)
     imported = serializers.DictField()
     resolved = serializers.DictField()
     dropped = serializers.DictField()

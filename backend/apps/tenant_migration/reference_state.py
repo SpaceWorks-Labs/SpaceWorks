@@ -19,6 +19,8 @@ class ReferenceState:
         self.unresolved_audit_meta_ids = 0
         self.inert_ids = {}  # the number standing for each deleted record a row still names
         self.absent_references = set()  # (naming model, deleted record's model, source id)
+        self.without_address = frozenset()  # archived people created without their address
+        self.staff_roles_left_out = []  # (archived person, role): see portable_staff.record_left_out
         self._archived = {}
         self.connection = require_import_transaction(using)
         with self.connection.cursor() as cursor:

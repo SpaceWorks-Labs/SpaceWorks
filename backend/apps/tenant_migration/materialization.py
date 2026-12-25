@@ -119,6 +119,7 @@ def materialize_tenant(
                     archive, locked_job, pk_map, required_identities, deks
                 )
                 references.bind_equipment_identities(required_identities)
+                references.without_address = identities.without_address
                 installed_versions = install_carried_deks(target, carried)
                 from .semantic_reimbursements import prepare_project_refs, reset_project_refs
                 project_refs = prepare_project_refs(archive, pk_map)
@@ -146,6 +147,8 @@ def materialize_tenant(
                 # past them so verification reports them as unattested history rather
                 # than as MACs this deployment stripped.
                 advance_attestation_cutover(target.pk)
+                from .portable_staff import record_left_out
+                staff_left_out = record_left_out(locked_job, target, references, pk_map)
                 external_count = materialize_external_references(
                     archive, locked_job, target, pk_map, batch_size=batch_size
                 )
@@ -184,6 +187,7 @@ def materialize_tenant(
             locked_job.materialization_report["public_page_pointer_fixups"] = page_fixups
             locked_job.materialization_report["unresolved_audit_meta_ids"] = references.unresolved_audit_meta_ids
             locked_job.materialization_report["deleted_record_references"] = soft_references.report(references)
+            locked_job.materialization_report["staff_roles_left_out"] = staff_left_out
             locked_job.materialization_report["accounts"] = {
                 "shells_created": identities.shells_created, "shells_remapped": identities.shells_remapped,
                 "credentials_installed": identities.credentials_installed,

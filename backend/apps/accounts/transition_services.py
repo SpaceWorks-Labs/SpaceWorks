@@ -47,7 +47,27 @@ def unregister_walk_in_revocation_hook(name: str) -> None:
 def lock_walk_in_tenants(user_id):
     from apps.makerspaces.models import MakerspaceMembership
 
-    lock_makerspaces(MakerspaceMembership.objects.filter(user_id=user_id).values_list("makerspace_id", flat=True), role="write")
+    lock_makerspaces(MakerspaceMembership.all_tracks.filter(user_id=user_id).values_list("makerspace_id", flat=True), role="write")
+
+
+def _end_staff_roles(actor, user):
+    """No staff role survives the step from a record to an account: nobody proved whose record it was.
+
+    ``grant_staff_role`` never gives one to a walk-in, but an imported record can hold one (backend-B07-r6 F1).
+    A superadmin gives it again on purpose.
+    """
+    from apps.card_designs.staff_card_hooks import after_access_ended
+    from apps.makerspaces.models import MakerspaceMembership
+
+    rows = MakerspaceMembership.staff_tracks.select_for_update(of=("self",)).select_related("makerspace").filter(
+        user=user, status="active").order_by("makerspace_id")
+    for row in rows:
+        row.status, row.revoked_at, row.revoked_by = "revoked", timezone.now(), actor
+        row.revocation_reason = "The record became an account"
+        row.save(update_fields=["status", "revoked_at", "revoked_by", "revocation_reason"])
+        audit.record(actor, "staff_role.revoked", makerspace=row.makerspace, target=user,
+                     meta={"membership_id": row.pk, "reason": row.revocation_reason})
+        after_access_ended(actor, row)
 
 
 def transition_walk_in_to_account(
@@ -87,6 +107,7 @@ def transition_walk_in_to_account(
         transitioned_at = timezone.now()
         for hook in hooks:
             hook(locked, transitioned_at)
+        _end_staff_roles(actor, locked)
 
         blacklist_outstanding_tokens(locked)
         if credential_writer is not None:

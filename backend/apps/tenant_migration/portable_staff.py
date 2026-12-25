@@ -5,8 +5,8 @@ roles and machine-type scopes, and the person's notification choices in this spa
 with that person under the ordinary link/create decision. Their built-in roles resolve by
 protected slug to the target's seeded roles. A person LINKED to an existing target person
 arrives with every staff-track row REVOKED unless the superadmin granted them explicitly
-(``ImportIdentityDecision.grant_staff_roles``); a created person's staff track keeps its
-source membership status. Personal access restrictions are projected separately.
+(``ImportIdentityDecision.grant_staff_roles``), and so does a person created without their
+address; any other created person's staff track keeps its source membership status. Personal access restrictions are projected separately.
 
 An archive written before one account per person (the split format, Q11) converts one
 version back: its roster has no ``track`` column, and a staff account's rows (built-in
@@ -91,8 +91,8 @@ def create_provenance_stub(source, target_pk):
     User.objects.create(pk=target_pk, **_stub_values(uuid4().hex))
 
 
-def apply_staff_role(model, source, row, target, job=None):
-    """Resolve a carried staff row's built-in role; a linked person's row stays revoked."""
+def apply_staff_role(model, source, row, target, job=None, references=None):
+    """Resolve a carried staff row's built-in role; the row of a person whose roles are not kept arrives revoked."""
     if not source.get("_staff_account"):
         return False
     slug = source.get("_staff_role_slug")
@@ -102,15 +102,35 @@ def apply_staff_role(model, source, row, target, job=None):
             slug=slug, is_protected=True, is_default=True).pk
         if field == "assigned_role":
             row["role"] = ROLE_BY_SLUG[slug].legacy_role or "custom"
-    if model._meta.label == MEMBERSHIP and job is not None and not staff_roles_kept(job, source["user_id"]):
+    unproven = getattr(references, "without_address", ())
+    if model._meta.label == MEMBERSHIP and job is not None and not staff_roles_kept(job, source["user_id"], unproven):
+        if str(source["user_id"]) in unproven and row.get("status") == "active":
+            references.staff_roles_left_out.append((str(source["user_id"]), slug))
         row["status"] = "revoked"
         row["revoked_at"] = row.get("revoked_at") or timezone.now()
     return True
 
 
-def staff_roles_kept(job, source_user_id):
+def staff_roles_kept(job, source_user_id, without_address=()):
+    """``without_address``: people created without their address. Nobody knows who will claim such a record."""
     from .identity_resolution import decision_for_source_user
 
+    if str(source_user_id) in without_address:
+        return False
     decision = decision_for_source_user(job, source_user_id)
     return (decision.identity_resolution != decision.IdentityResolution.LINK_EXISTING
             or decision.grant_staff_roles)
+
+
+def record_left_out(job, target, references, pk_map):
+    """Audit and list whose staff role was left out, by number, so a superadmin can give it again on purpose."""
+    from apps.accounts.models import User
+    from apps.audit import services as audit
+
+    people = []
+    for source_id, role in sorted(references.staff_roles_left_out, key=lambda item: (len(item[0]), item[0])):
+        user = User._base_manager.get(pk=pk_map.lookup(User, source_id))
+        audit.record(job.actor, "tenant_migration.staff_roles_left_out", makerspace=target, target=user,
+                     meta={"import_id": str(job.pk), "source_user_id": source_id, "role": role})
+        people.append({"source_user_id": source_id, "target_user_id": user.pk, "role": role})
+    return people

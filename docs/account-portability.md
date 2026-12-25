@@ -44,7 +44,9 @@ space's staff and restoring it deleted them.
   row, its additional roles and machine-type scopes, and that person's notification choices
   here travel under the person's ordinary decision, with built-in roles resolved by
   protected slug to the target's seeded roles. Member personal preferences stay local.
-- **Created people** keep the source status of their staff rows. **Linked people** (an
+- **Created people** keep the source status of their staff rows, except a person created without their address: those
+  rows arrive REVOKED, audited `tenant_migration.staff_roles_left_out` and listed in the report. A walk-in record that
+  becomes an account loses any live staff role (`transition_services`). **Linked people** (an
   existing target person) get every staff-track row REVOKED unless the superadmin sets
   `grant_staff_roles` on that decision, which is audited `tenant_migration.staff_roles_granted`.
   Only a person may be linked; platform provenance and shells are always created inert.

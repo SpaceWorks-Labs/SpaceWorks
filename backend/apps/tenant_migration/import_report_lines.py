@@ -8,6 +8,9 @@ def report_lines(report):
     """One plain line for each count above zero."""
     missing = sum(row["count"] for row in report.get("deleted_record_references") or ())
     unmatched = report.get("unresolved_audit_meta_ids") or 0
+    for person in report.get("staff_roles_left_out") or ():
+        yield (f"Entry {person['source_user_id']} arrived as account {person['target_user_id']} without the staff role "
+               f"{person['role']}. Give it again when that person has an account.")
     if missing:
         yield (f"{missing} reference{'s' if missing > 1 else ''} named records that were not in the archive, "
                f"so {'they lead' if missing > 1 else 'it leads'} nowhere here.")

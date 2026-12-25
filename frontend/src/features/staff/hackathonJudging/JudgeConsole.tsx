@@ -1,12 +1,13 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { DetailLayout } from '../../../components/layouts';
 import { ConfirmDialog, EmptyState, ErrorBlock, ErrorText, Field, Pagination, StatusPill } from '../../../components/ui';
-import { isMissing, useAssignments, useSubmitAssignment } from './api';
+import { isMissing, judgingKey, useAssignments, useSubmitAssignment } from './api';
 import { draftPlace, useJudgeDraft } from './judgeDraft';
 import { useUnsavedChanges } from '../../events/stagedForms/UnsavedChanges';
 import { PairwiseDesk } from './PairwiseDesk';
-import { ScoreNextBar } from './ScoreNextBar';
+import { finishesProject, ScoreNextBar } from './ScoreNextBar';
 import { JudgeListFilters, type JudgeFilters, STATE_LABELS } from './JudgeListFilters';
 import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateProgrammeBoundary';
 import { StructuredApiError } from '../../../lib/api';
@@ -16,6 +17,7 @@ import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 function JudgeConsoleContent({ scope, renderAssets, pairwiseEnabled = false }: { scope: Scope; renderAssets: (assetIds: number[]) => ReactNode; pairwiseEnabled?: boolean }) {
   const [page, setPage] = useState(1); const [filters, setFilters] = useState<JudgeFilters>({ state: '', q: '' });
+  const client = useQueryClient();
   const { query, closed } = useAssignments(scope, page, filters);
   useStepBackPage(query, page, setPage);
   const [resets, setResets] = useState<Record<number, number>>({});
@@ -52,8 +54,8 @@ function JudgeConsoleContent({ scope, renderAssets, pairwiseEnabled = false }: {
         onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} /> : null}
       {pairwiseEnabled ? <PairwiseDesk scope={scope} renderAssets={renderAssets} /> : null}
       <ScoreNextBar scope={scope} assignments={query.data?.results ?? []} onOpen={setScoring} beforeLeaving={guardedNext}
-        renderEditor={(row, afterSubmit) => <JudgeCard key={`next:${row.id}:${row.version}`} scope={scope} assignment={row} renderAssets={renderAssets}
-          onLost={setLost} onDirty={markNext} afterSubmit={afterSubmit} />} />
+        renderEditor={(row, afterSubmit) => <JudgeCard key={`next:${row.id}`} scope={scope} assignment={row} renderAssets={renderAssets}
+          onLost={setLost} onDirty={markNext} afterSubmit={afterSubmit} onReload={() => client.invalidateQueries({ queryKey: judgingKey(scope) })} />} />
       <JudgeListFilters key={filterKey} value={filters} counts={query.data?.state_counts} onChange={filter} />
       {!query.data?.count ? filtered ? <EmptyState title={t`No projects match`} description={t`Clear the search or choose another filter.`} />
         : <EmptyState title={t`No assigned projects`} description={t`Your projects will appear here when the organizer assigns this round.`} /> : null}
@@ -75,23 +77,27 @@ export function JudgeConsole(props: Parameters<typeof JudgeConsoleContent>[0]) {
 type Dirty = (id: number, dirty: boolean, discard?: () => void) => void;
 type Submitted = (action: 'score' | 'rank' | 'recuse' | 'skip', fields: Record<string, unknown>) => void;
 /** One project with its own sending state; losing access to judging still closes the whole desk. */
-function JudgeCard({ scope, assignment, onLost, afterSubmit, ...rest }: { scope: Scope; assignment: Assignment; onLost: (error: unknown) => void; afterSubmit?: Submitted;
+function JudgeCard({ scope, assignment, onLost, afterSubmit, onReload, ...rest }: { scope: Scope; assignment: Assignment; onLost: (error: unknown) => void; afterSubmit?: Submitted;
   renderAssets: (assetIds: number[]) => ReactNode; onReload?: () => Promise<void>; onDirty?: Dirty }) {
   const submit = useSubmitAssignment(scope);
   return <JudgeAssignmentEditor {...rest} place={draftPlace(scope, assignment.round_id)} assignment={assignment} pending={submit.isPending} error={submit.error}
-    saved={submit.data}
-    onSubmit={(action, fields) => submit.mutate({ assignment, action, fields }, {
+    saved={submit.data} finished={submit.isSuccess && finishesProject(submit.variables.action, submit.variables.fields)}
+    onReload={async () => { submit.reset(); await onReload?.(); }}
+    onSubmit={(action, fields, version) => submit.mutate({ assignment, action, fields, version }, {
       onSuccess: () => afterSubmit?.(action, fields),
       onError: error => { if (error instanceof StructuredApiError && [401, 403].includes(error.status)) onLost(error); } })} />;
 }
 
-export function JudgeAssignmentEditor({ assignment: row, place, saved, onSubmit, pending, error, renderAssets, onReload, onDirty }: {
+export function JudgeAssignmentEditor({ assignment: row, place, saved, finished = false, onSubmit, pending, error, renderAssets, onReload, onDirty }: {
   assignment: Assignment;
   /** Where this card's unsent input is kept on the device. */
   place?: string;
-  onSubmit: (action: 'score' | 'rank' | 'recuse' | 'skip', fields: Record<string, unknown>) => void;
+  /** `version` is the saved version the input was typed on. */
+  onSubmit: (action: 'score' | 'rank' | 'recuse' | 'skip', fields: Record<string, unknown>, version: number) => void;
   /** The server's answer to the last send: it has the input now. */
   saved?: { version: number };
+  /** That send was the last one for this project; a private draft is not. */
+  finished?: boolean;
   pending: boolean; error: unknown; renderAssets: (assetIds: number[]) => ReactNode;
   onReload?: () => Promise<void>;
   /** Whether this card holds input the server has not got. */
@@ -100,7 +106,9 @@ export function JudgeAssignmentEditor({ assignment: row, place, saved, onSubmit,
   const draft = useJudgeDraft(row, place);
   const { scores, notes, feedback, ranked, reason } = draft.input;
   // Someone else's team, a recorded conflict, a team that left: this one project cannot be judged any more.
-  const gone = isMissing(error); const locked = pending || gone || draft.waiting;
+  const gone = isMissing(error); const locked = pending || gone || (finished && draft.waiting);
+  const outdated = draft.outdated && !pending && !gone;
+  const send = (action: 'score' | 'rank' | 'recuse' | 'skip', fields: Record<string, unknown>) => onSubmit(action, fields, draft.version);
   const dirty = draft.typed && !gone && row.allowed_actions.length > 0;
   const { id } = row; const latest = useRef(draft); useEffect(() => { latest.current = draft; });
   useEffect(() => { onDirty?.(id, dirty, () => latest.current.discard()); return () => onDirty?.(id, false); }, [id, dirty, onDirty]);
@@ -122,25 +130,26 @@ export function JudgeAssignmentEditor({ assignment: row, place, saved, onSubmit,
       </Field>)}
       <Field label={t`Private notes`} hint={t`Visible only to you in this judging assignment. Never shown to the team.`}><textarea className="desk-input min-h-24" maxLength={4000} value={notes} onChange={e => draft.change({ notes: e.target.value })} /></Field>
       <Field label={t`Feedback for the team`} hint={t`Shown to the team, without your name, only if the organisers share this round's feedback.`}><textarea className="desk-input min-h-24" maxLength={4000} value={feedback} onChange={e => draft.change({ feedback: e.target.value })} /></Field>
-      <div className="flex flex-wrap gap-2"><button type="button" className="desk-button min-h-11" onClick={() => onSubmit('score', { scores, notes, team_feedback: feedback, submit: false })}>{t`Save private draft`}</button>
-        <button type="button" className="desk-button-primary min-h-11" disabled={!rubricValid} onClick={() => onSubmit('score', { scores, notes, team_feedback: feedback, submit: true })}>{t`Submit judgment`}</button></div>
+      <div className="flex flex-wrap gap-2"><button type="button" className="desk-button min-h-11" onClick={() => send('score', { scores, notes, team_feedback: feedback, submit: false })}>{t`Save private draft`}</button>
+        <button type="button" className="desk-button-primary min-h-11" disabled={!rubricValid} onClick={() => send('score', { scores, notes, team_feedback: feedback, submit: true })}>{t`Submit judgment`}</button></div>
     </fieldset> : <fieldset className="grid gap-3" disabled={locked || !row.allowed_actions.includes('rank')}>
       <legend className="mb-3 font-semibold">{t`Rank your batch`}</legend><p className="text-sm text-muted">{t`Rank ${rankCount} distinct projects. Every submitted ballot has a six-point budget; a smaller batch is normalized.`}</p>
       {Array.from({ length: rankCount }, (_, index) => <Field key={index} label={t`Rank ${ph({ number: index + 1 })}`}><select className="desk-input min-h-11" value={ranked[index]}
         onChange={e => draft.change({ ranked: ranked.map((value, i) => i === index ? e.target.value : value) })}><option value="">{t`Choose a project`}</option>
         {row.batch_projects.map(project => <option key={project.snapshot_id} value={project.snapshot_id}>{project.title}</option>)}</select></Field>)}
-      <button type="button" className="desk-button-primary min-h-11" disabled={!rankValid} onClick={() => onSubmit('rank', { ordered_top3: ranks })}>{t`Submit top-three ballot`}</button>
+      <button type="button" className="desk-button-primary min-h-11" disabled={!rankValid} onClick={() => send('rank', { ordered_top3: ranks })}>{t`Submit top-three ballot`}</button>
     </fieldset>}
     {row.allowed_actions.includes('recuse') || row.allowed_actions.includes('skip') ? <fieldset className="grid gap-3" disabled={locked}>
       <legend className="mb-3 font-semibold">{t`Unable to judge this project?`}</legend>
       <Field label={t`Private reason`}><textarea className="desk-input min-h-24" maxLength={2000} value={reason} onChange={e => draft.change({ reason: e.target.value })} /></Field>
-      <div className="flex flex-wrap gap-2"><button className="desk-button min-h-11" type="button" disabled={!reason.trim()} onClick={() => onSubmit('recuse', { reason })}>{t`Declare conflict and recuse`}</button>
-        <button className="desk-button min-h-11" type="button" disabled={!reason.trim()} onClick={() => onSubmit('skip', { reason })}>{t`Skip for reassignment`}</button></div>
+      <div className="flex flex-wrap gap-2"><button className="desk-button min-h-11" type="button" disabled={!reason.trim()} onClick={() => send('recuse', { reason })}>{t`Declare conflict and recuse`}</button>
+        <button className="desk-button min-h-11" type="button" disabled={!reason.trim()} onClick={() => send('skip', { reason })}>{t`Skip for reassignment`}</button></div>
     </fieldset> : null}
     {draft.restored ? <p className="text-sm text-muted">{t`What you typed here before was kept on this device. It is not sent yet.`}</p> : null}
     {draft.unkept ? <p className="text-sm text-warn-ink">{t`This device cannot keep what you type. Save a private draft before you leave.`}</p> : null}
     {gone ? <ErrorText message={t`This project is no longer yours to judge. What you typed was not sent.`} /> : <ErrorBlock error={error} />}
+    {outdated && !error ? <p className="text-sm text-warn-ink">{t`A newer version of this project was saved since you started typing. Your text is still here, but it cannot be sent over the newer version.`}</p> : null}
     {error && !gone ? <p className="text-sm text-muted">{t`Your draft is still here. Reload the assignment to review a changed version before trying again.`}</p> : null}
-    {error && !gone && onReload ? <button className="desk-button min-h-11" type="button" disabled={pending} onClick={() => { draft.discard(); void onReload(); }}>{t`Discard this draft and reload the assignment`}</button> : null}
+    {(error && !gone && onReload) || outdated ? <button className="desk-button min-h-11" type="button" disabled={pending} onClick={() => { draft.discard(); void onReload?.(); }}>{t`Discard this draft and reload the assignment`}</button> : null}
   </article>;
 }

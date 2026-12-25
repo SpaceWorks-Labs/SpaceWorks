@@ -38,9 +38,11 @@ export function useJudgeDraft(row: Assignment, place = '') {
   // Once our own save has come back with the list, the saved row speaks for itself again.
   const current = draft && (typed || row.version < draft.version) ? draft : null;
   const input = current?.input ?? inputOf(row);
+  // What is sent names the version it was typed on, so scores given elsewhere since are never overwritten unseen.
+  const version = current?.version ?? row.version;
   const change = (part: Partial<JudgeInput>) => {
     touched.current = true;
-    const next = { version: current?.version ?? row.version, start: current?.start ?? inputOf(row), input: { ...input, ...part } };
+    const next = { version, start: current?.start ?? inputOf(row), input: { ...input, ...part } };
     setDraft(next);
     if (!place) return;
     if (text(next.input) === text(next.start)) drop();
@@ -51,5 +53,5 @@ export function useJudgeDraft(row: Assignment, place = '') {
     setDraft(version ? { version, start: input, input } : null); setRestored(false); drop();
   };
   const discard = () => { setDraft(null); setRestored(false); drop(); };
-  return { input, change, typed, restored: restored && typed, unkept: unkept && typed, waiting: current !== null && !typed, sent, discard, drop };
+  return { input, change, typed, version, outdated: typed && row.version > version, restored: restored && typed, unkept: unkept && typed, waiting: current !== null && !typed, sent, discard, drop };
 }

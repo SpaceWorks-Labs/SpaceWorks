@@ -50,9 +50,9 @@ export const isMissing = (error: unknown) => error instanceof StructuredApiError
 /** One card's own sending state: a refusal belongs to the project it was for, never to the whole page. */
 export function useSubmitAssignment(scope: Scope) {
   const client = useQueryClient();
-  const submit = useMutation({ retry: false, mutationFn: ({ assignment, action, fields }: {
-    assignment: Assignment; action: 'score' | 'rank' | 'recuse' | 'skip'; fields: Record<string, unknown>;
-  }) => { const body = { ...fields, ...command(assignment.version) };
+  const submit = useMutation({ retry: false, mutationFn: ({ assignment, action, fields, version }: {
+    assignment: Assignment; action: 'score' | 'rank' | 'recuse' | 'skip'; fields: Record<string, unknown>; version: number;
+  }) => { const body = { ...fields, ...command(version) };
     return staffRequest<Envelope>(path(scope, `judge-assignments/${assignment.id}/${action}/`), {
       method: 'POST', headers: { 'Idempotency-Key': body.operation_id }, body: JSON.stringify(body) }); },
     // Here and not on the card: the card may be gone before the answer comes.

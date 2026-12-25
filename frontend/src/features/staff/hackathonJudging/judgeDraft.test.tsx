@@ -99,3 +99,50 @@ describe("a judge's typed scores (screens-03-r3 F1)", () => {
     expect(within(await project('Kettle')).getByRole('combobox', { name: /Build quality/ })).toHaveValue('');
   });
 });
+
+describe('a card sends the version it was typed on (screens-03-r3 F2)', () => {
+  const NEWER = 'A newer version of this project was saved since you started typing. Your text is still here, but it cannot be sent over the newer version.';
+  const sentBodies = () => vi.mocked(staffRequest).mock.calls.filter(([, init]) => init?.body).map(([, init]) => JSON.parse(String(init!.body)));
+
+  it('names the first version when a newer one arrives, says so, and can let the draft go', async () => {
+    let version = 4; let kept = 'First notes';
+    answer((_path, writing) => { if (writing) throw new StructuredApiError(409, { code: 'stale_version', detail: 'This item changed.' });
+      return page([card(1, 'Kettle', { version, notes: kept })]); });
+    mount();
+    type(await project('Kettle'), 'Typed here');
+    version = 6; kept = 'Typed on another phone'; await reload();
+    const kettle = await project('Kettle');
+    expect(await within(kettle).findByText(NEWER)).toBeInTheDocument();
+    expect(notes(kettle)).toHaveValue('Typed here');
+    fireEvent.click(within(kettle).getByRole('button', { name: 'Save private draft' }));
+    await waitFor(() => expect(sentBodies()).toHaveLength(1));
+    expect(sentBodies()[0]).toMatchObject({ expected_version: 4, notes: 'Typed here' });
+    expect(await within(kettle).findByText('Your draft is still here. Reload the assignment to review a changed version before trying again.')).toBeInTheDocument();
+    fireEvent.click(within(kettle).getByRole('button', { name: 'Discard this draft and reload the assignment' }));
+    await waitFor(async () => expect(notes(await project('Kettle'))).toHaveValue('Typed on another phone'));
+    expect(screen.queryByText(NEWER)).toBeNull();
+  });
+
+  it('shows the new scores at once on a card nobody typed in', async () => {
+    let row = card(1, 'Kettle', { version: 4, notes: '' });
+    answer(() => page([row]));
+    mount(); await project('Kettle');
+    row = card(1, 'Kettle', { version: 5, notes: 'Saved elsewhere' }); await reload();
+    await waitFor(async () => expect(notes(await project('Kettle'))).toHaveValue('Saved elsewhere'));
+    expect(screen.queryByText(NEWER)).toBeNull();
+  });
+
+  it('goes on typing after a private draft whose reload failed, with the version that was saved', async () => {
+    let saves = 0;
+    answer((_path, writing) => { if (writing) { saves += 1; return { id: 1, version: 4 + saves }; }
+      if (saves) throw new StructuredApiError(503, { detail: 'Busy.' }); return page([card(1, 'Kettle', { version: 4 })]); });
+    mount();
+    const kettle = await project('Kettle');
+    type(kettle, 'One'); fireEvent.click(within(kettle).getByRole('button', { name: 'Save private draft' }));
+    await screen.findByText('Your projects could not be reloaded. What you typed is still here.');
+    await waitFor(() => expect(notes(kettle)).toBeEnabled());
+    type(kettle, 'Two'); fireEvent.click(within(kettle).getByRole('button', { name: 'Save private draft' }));
+    await waitFor(() => expect(sentBodies()).toHaveLength(2));
+    expect(sentBodies().map(body => body.expected_version)).toEqual([4, 5]);
+  });
+});

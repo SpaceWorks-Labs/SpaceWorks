@@ -3,6 +3,7 @@ import { intakePayload, type IntakeValues, type TypeIntake } from "../inventory/
 import { entriesPayload, entriesProblem, type EntryValues } from "../machine-consumables/entries";
 import type { PublicFilamentPool } from "../printing/publicApi";
 import type { JobSubmitBody, JobType } from "./types";
+import { knownZone, localDateIn } from "../../lib/format";
 
 export type JobDraft = {
   title: string; description: string; sourceLink: string; copies: number | string; neededBy: string;
@@ -17,17 +18,17 @@ export const emptyDraft: JobDraft = {
 
 const trimmed = (value: string) => value.trim() || undefined;
 
-export function todayIso(now = new Date()) {
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
+/** Today on the space's calendar, which the server compares a needed-by day with (space-clock-r2 F5). */
+export function todayIso(now = new Date(), timeZone?: string) {
+  return localDateIn(knownZone(timeZone), now);
 }
 
 /** What still blocks the details step, in words; empty when it is complete. */
-export function detailsProblem(draft: JobDraft, type: JobType | undefined, intake: TypeIntake | undefined, now = new Date()) {
+export function detailsProblem(draft: JobDraft, type: JobType | undefined, intake: TypeIntake | undefined, now = new Date(), timeZone?: string) {
   if (!draft.title.trim()) return t`Give your job a title.`;
   const copies = Number(draft.copies);
   if (!Number.isInteger(copies) || copies < 1 || copies > 999) return t`Copies must be between 1 and 999.`;
-  if (draft.neededBy && draft.neededBy < todayIso(now)) return t`The needed-by date can't be in the past.`;
+  if (draft.neededBy && draft.neededBy < todayIso(now, timeZone)) return t`The needed-by date can't be in the past.`;
   if (draft.sourceLink.trim() && !/^https?:\/\/\S+$/i.test(draft.sourceLink.trim())) return t`The source link must start with http:// or https://.`;
   if (type && !type.is_printer) {
     const missing = (intake?.intake_schema.fields ?? []).find(field => field.required && field.type !== "boolean"

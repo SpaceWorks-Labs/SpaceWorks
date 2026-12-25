@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { formatLocale } from "../../lib/format";
+import { formatLocale, knownZone, otherZone } from "../../lib/format";
 import type { ConsumableEntry, EntryRow } from "../machine-consumables/entries";
 import { serviceStatusLabel, serviceStatusTone, type ServiceRequestEta } from "../machine-service/types";
 
@@ -89,12 +89,15 @@ export function failureText(job: Pick<MemberJob, "fail_code" | "failure_outcome"
 }
 
 const DAY = 24 * 60 * 60 * 1000;
-function clock(date: Date) {
-  return new Intl.DateTimeFormat(formatLocale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+function clock(date: Date, timeZone?: string) {
+  return new Intl.DateTimeFormat(formatLocale(), { hour: "2-digit", minute: "2-digit", hour12: false, timeZone,
+    timeZoneName: otherZone(timeZone) ? "short" : undefined }).format(date);
 }
 
-/** Within a day: "in about 2 h 10 min". Beyond: a day and a clock time, "Thu, about 14:00". */
-export function etaWhen(iso: string, now: Date, minutesLabel: (minutes: number) => string) {
+/** Within a day: "in about 2 h 10 min". Beyond: a day and a clock time, "Thu, about 14:00", on the space's clock and
+ *  naming its zone when it is not the reader's (space-clock-r2 F5). */
+export function etaWhen(iso: string, now: Date, minutesLabel: (minutes: number) => string, spaceZone?: string) {
+  const timeZone = knownZone(spaceZone);
   const date = new Date(iso);
   const ms = date.getTime() - now.getTime();
   if (ms <= 0) return t`now`;
@@ -103,7 +106,7 @@ export function etaWhen(iso: string, now: Date, minutesLabel: (minutes: number) 
     return t`in ${minutes}`;
   }
   const day = new Intl.DateTimeFormat(formatLocale(), ms > 6 * DAY
-    ? { weekday: "short", day: "numeric", month: "short" } : { weekday: "short" }).format(date);
-  const time = clock(date);
+    ? { weekday: "short", day: "numeric", month: "short", timeZone } : { weekday: "short", timeZone }).format(date);
+  const time = clock(date, timeZone);
   return t`${day}, about ${time}`;
 }

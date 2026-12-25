@@ -4,13 +4,13 @@ import { minutesLabel } from "../machine-service/ServiceRequestEta";
 import { etaWhen, type MemberJob } from "./types";
 
 /** "#3 in queue" or "You're next", and when it should start and be ready. Server values only. */
-export function JobQueueStatus({ job, now = new Date() }: { job: Pick<MemberJob, "label" | "position" | "eta">; now?: Date }) {
+export function JobQueueStatus({ job, now = new Date(), timeZone }: { job: Pick<MemberJob, "label" | "position" | "eta">; now?: Date; timeZone?: string }) {
   const queued = job.label === "in_queue";
   const running = job.label === "in_progress";
   if (!queued && !running) return null;
   const eta = job.eta;
   const known = eta && eta.confidence !== "unavailable" && eta.estimated_finish_at;
-  const when = (iso: string) => etaWhen(iso, now, minutesLabel);
+  const when = (iso: string) => etaWhen(iso, now, minutesLabel, timeZone);
   return <div className="grid gap-2" data-testid="job-queue-status">
     {queued && job.position != null ? <p className="title-section text-ink">
       {job.position <= 1 ? t`You're next` : <><span className="tabular-nums">#{job.position}</span> {t` in queue`}</>}</p> : null}

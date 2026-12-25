@@ -12,14 +12,14 @@ import { isRetryable } from "../../lib/api/errors";
 import { formatNumber } from "../../lib/format";
 
 /** One line under the title: where the job stands in words, server values only. */
-export function jobSummary(job: MemberJob, now = new Date()) {
+export function jobSummary(job: MemberJob, now = new Date(), timeZone?: string) {
   const parts = [job.machine_type_name];
   if (job.label === "in_queue" && job.position != null) {
     const position = formatNumber(job.position);
     parts.push(job.position <= 1 ? t`You're next` : t`#${position} in queue`);
   }
   if ((job.label === "in_queue" || job.label === "in_progress") && job.eta?.estimated_finish_at && job.eta.confidence !== "unavailable") {
-    const estimate = etaWhen(job.eta.estimated_finish_at, now, minutesLabel);
+    const estimate = etaWhen(job.eta.estimated_finish_at, now, minutesLabel, timeZone);
     parts.push(t`ready ${estimate}`);
   }
   if (job.label === "needs_changes") parts.push(t`Staff need something from you`);
@@ -49,7 +49,7 @@ function JobList({ context }: { context: MemberJobsContext }) {
     body={{ kind: "rows", rows: <ul className="grid gap-3">{ordered.map(job => {
       const label = jobLabel(job.label);
       return <li key={job.id}><ListRow title={job.title} href={context.path(`member/machine-jobs/${job.id}`)}
-        identity={{ kind: "icon", icon: "Wrench", tone: "info" }} meta={jobSummary(job)}
+        identity={{ kind: "icon", icon: "Wrench", tone: "info" }} meta={jobSummary(job, new Date(), context.timeZone)}
         right={<StatusPill label={label.text} tone={label.tone} />} /></li>;
     })}</ul> }} />;
 }

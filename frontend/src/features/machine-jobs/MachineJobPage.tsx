@@ -69,7 +69,7 @@ function JobDetail({ id, context }: { id: number; context: MemberJobsContext }) 
       <JobQuoteCard job={job} paymentsHref={context.path("member/payments")} onUpdated={updated} />
       <JobChangesPanel job={job} slug={context.slug} onUpdated={updated} />
       <JobConsumablesReportCard job={job} onUpdated={() => { void query.refetch(); }} />
-      {job.label === "in_queue" || job.label === "in_progress" ? <section className="desk-panel p-5" aria-label={t`Queue and estimate`}><JobQueueStatus job={job} /></section> : null}
+      {job.label === "in_queue" || job.label === "in_progress" ? <section className="desk-panel p-5" aria-label={t`Queue and estimate`}><JobQueueStatus job={job} timeZone={context.timeZone} /></section> : null}
       {job.label === "submitted" ? <p className="text-sm text-muted">{t`Staff will review your job. You'll see a quote here if it needs one.`}</p> : null}
       <section className="desk-panel grid gap-3 p-5" aria-labelledby="job-timeline-title">
         <h2 id="job-timeline-title" className="title-panel">{t`Timeline`}</h2>

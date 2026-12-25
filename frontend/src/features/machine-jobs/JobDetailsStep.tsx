@@ -11,6 +11,7 @@ import type { JobType } from "./types";
 type Props = {
   draft: JobDraft; update: (patch: Partial<JobDraft>) => void; type: JobType;
   intake?: TypeIntake; pools?: PublicFilamentPool[]; poolsError?: Error | null; disabled?: boolean; makerspaceId?: number;
+  /** The space's zone: the earliest needed-by day is its today (space-clock-r2 F5). */ timeZone?: string;
 };
 
 /** The printer's material pickers: the space's catalogue (material, then colour) and its live spools. */
@@ -42,7 +43,7 @@ function PrinterMaterial({ draft, update, intake, pools, poolsError }: Omit<Prop
 }
 
 /** Step 3: what to make, how many, by when, and on what material. */
-export function JobDetailsStep({ draft, update, type, intake, pools, poolsError, disabled, makerspaceId }: Props) {
+export function JobDetailsStep({ draft, update, type, intake, pools, poolsError, disabled, makerspaceId, timeZone }: Props) {
   return <fieldset className="grid gap-5" disabled={disabled}>
     <legend className="title-section mb-1">{t`Job details`}</legend>
     <MachineTypeGuide makerspaceId={makerspaceId} typeId={type.machine_type_id} when="job_request" />
@@ -54,7 +55,7 @@ export function JobDetailsStep({ draft, update, type, intake, pools, poolsError,
       <Field label={t`Copies`}><input className="desk-input w-full tabular-nums" type="number" min={1} max={999} value={draft.copies}
         onChange={event => update({ copies: event.target.value })} /></Field>
       <Field label={t`Needed by (optional)`} hint={t`Staff try to plan around it; it isn't a promise.`}>
-        <input className="desk-input w-full" type="date" min={todayIso()} value={draft.neededBy} onChange={event => update({ neededBy: event.target.value })} />
+        <input className="desk-input w-full" type="date" min={todayIso(new Date(), timeZone)} value={draft.neededBy} onChange={event => update({ neededBy: event.target.value })} />
       </Field>
     </div>
     <Field label={t`Source link (optional)`} hint={t`Where the design came from, for example a model page.`}>

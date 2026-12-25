@@ -64,7 +64,7 @@ export function JobRequestPage() {
     onAuthenticated={() => { void member.identity.refetch(); }} /></div>;
 
   const accepted = type ? extensionList(type) : [];
-  const problem = detailsProblem(draft, type, flow.intake.data);
+  const problem = detailsProblem(draft, type, flow.intake.data, new Date(), bootstrap?.makerspace.timezone);
   const acked = draft.acks.pickup && draft.acks.failure && draft.acks.content;
   const index = JOB_STEPS.indexOf(step);
   const busy = submit.isPending;
@@ -95,7 +95,7 @@ export function JobRequestPage() {
         {flow.intake.isError ? <ErrorText message={t`Couldn't load the machine's materials and request fields.`}
           onRetry={isRetryable(flow.intake.error) && !flow.intake.isFetching ? () => { void flow.intake.refetch(); } : undefined} /> : null}
         <JobDetailsStep draft={draft} update={flow.update} type={type} intake={flow.intake.data} pools={flow.pools.data}
-          poolsError={flow.pools.error} disabled={busy} makerspaceId={bootstrap?.makerspace.id} /></div>
+          poolsError={flow.pools.error} disabled={busy} makerspaceId={bootstrap?.makerspace.id} timeZone={bootstrap?.makerspace.timezone} /></div>
         : <div className="grid gap-5">
           <JobConfirmStep type={type} draft={draft} fileCount={flow.models.length} screenshotCount={flow.screenshots.length} disabled={busy} showPrice={showPrice}
             makerspaceId={bootstrap?.makerspace.id} onEvent={eventId => flow.update({ eventId })}

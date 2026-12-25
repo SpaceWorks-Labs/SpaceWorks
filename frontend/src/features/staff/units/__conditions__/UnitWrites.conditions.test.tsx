@@ -140,7 +140,8 @@ it("retries the same import rejection after an outage and refreshes the queue on
       return { id: 8, review_status: "rejected" };
     }
     if (path === `${base}/member-units`) return tree;
-    return attempts === 2 ? [] : [row];
+    const results = attempts === 2 ? [] : [row];
+    return { count: results.length, next: null, previous: null, results };
   });
   const { cache, invalidate } = mount(<ImportReviewQueue makerspaceId={7} />);
   fireEvent.click(await screen.findByRole("button", { name: "Reject" }));

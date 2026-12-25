@@ -26,9 +26,10 @@ beforeEach(() => { staffRequest.mockReset(); });
 describe("import review queue (verify mode)", () => {
   it("approves and rejects held rows for the unit lead", async () => {
     staffRequest.mockImplementation((path: string) => {
-      if (path.endsWith("/member-import-reviews")) return Promise.resolve([
+      // A page of 24 (backend-B15 r3), as the server sends it.
+      if (path.endsWith("/member-import-reviews")) return Promise.resolve({ count: 2, next: null, previous: null, results: [
         { id: 40, unit_id: 2, review_status: "pending", row_status: "pending", name: "Ravi", email: "ravi@example.test", created_at: "2026-11-01T10:00:00Z" },
-        { id: 41, unit_id: 2, review_status: "pending", row_status: "pending", name: "***", email: "***", created_at: "2026-11-01T10:00:00Z" }]);
+        { id: 41, unit_id: 2, review_status: "pending", row_status: "pending", name: "***", email: "***", created_at: "2026-11-01T10:00:00Z" }] });
       if (path.includes("/member-import-reviews/")) return Promise.resolve({ id: 40, review_status: "approved" });
       return Promise.resolve(tree);
     });
@@ -44,7 +45,7 @@ describe("import review queue (verify mode)", () => {
   });
 
   it("says when nothing is waiting, and disappears while units are off", async () => {
-    staffRequest.mockImplementation((path: string) => Promise.resolve(path.endsWith("/member-import-reviews") ? [] : tree));
+    staffRequest.mockImplementation((path: string) => Promise.resolve(path.endsWith("/member-import-reviews") ? { count: 0, next: null, previous: null, results: [] } : tree));
     const { unmount } = wrap(<ImportReviewQueue makerspaceId={4} />);
     expect(await screen.findByText("Nothing waiting for review.")).toBeVisible();
     unmount();

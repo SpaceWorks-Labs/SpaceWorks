@@ -74,7 +74,7 @@ def test_a_reset_mails_one_link_that_signs_the_person_in(mail, django_capture_on
     policy.save()
     user = person("b12-r5-reset")
     enrolled(user)
-    admin = person("b12-r5-admin", is_superuser=True)
+    admin = person("b12-r5-admin", account_kind="platform")
 
     with django_capture_on_commit_callbacks(execute=True):
         mfa_reset.reset(admin, User.objects.get(pk=user.pk), "lost phone")
@@ -105,20 +105,60 @@ def test_a_mail_that_never_left_is_free_also_with_encrypted_pii(monkeypatch, set
     from apps.integrations.mail_providers import delivery
     from apps.integrations.mail_providers.budget import BudgetDeferred
 
+    user = person("b12-r5-" + failure)
+    raw = security_sign_in_link.create(user)
     settings.PII_ENCRYPTION_ENABLED = True
     settings.TRANSIENT_MESSAGES_VIA_CELERY = False
     monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
 
+    tried = []
+
     def fail(*args, **kwargs):
+        tried.append(True)
         if failure == "budget":
             raise BudgetDeferred("email_tick_budget_exhausted")
         raise ConnectionRefusedError("no connection")
 
     monkeypatch.setattr(delivery, "send", fail)
-    user = person("b12-r5-" + failure)
-    raw = security_sign_in_link.create(user)
 
     security_sign_in_link.send(user, raw)
 
     links = list(MFAChallenge.objects.filter(user=user))
+    assert tried == [True]
     assert security_sign_in_link._undelivered(links) == {links[0].pk}
+
+
+def _reset(username, capture, *, times=1, confirmed=True):
+    policy = PlatformLoginMethods.load()
+    policy.password_enabled = False
+    policy.save()
+    user = person(username)
+    enrolled(user)
+    admin = person(username + "-admin", account_kind="platform")
+    if not confirmed:
+        User.objects.filter(pk=user.pk).update(email_verified_at=None)
+    for _ in range(times):
+        with capture(execute=True):
+            mfa_reset.reset(admin, User.objects.get(pk=user.pk), "lost phone")
+    return User.objects.get(pk=user.pk)
+
+
+def _mailed_links(sent):
+    return [item["text_body"].split("#signin=", 1)[1].split()[0] for item in sent if "#signin=" in item["text_body"]]
+
+
+@pytest.mark.django_db
+def test_a_reset_mails_no_link_to_an_unconfirmed_address(mail, django_capture_on_commit_callbacks):
+    _reset("b12-r6-unconfirmed", django_capture_on_commit_callbacks, confirmed=False)
+
+    assert _mailed_links(mail) == []
+
+
+@pytest.mark.django_db
+def test_two_resets_leave_exactly_one_working_link(mail, django_capture_on_commit_callbacks):
+    _reset("b12-r6-twice", django_capture_on_commit_callbacks, times=2)
+
+    first, second = _mailed_links(mail)
+    answers = [APIClient().post(SIGN_IN, {"sign_in_token": raw}, format="json", HTTP_ORIGIN=ORIGIN)
+               for raw in (first, second)]
+    assert [answer.status_code for answer in answers] == [400, 200]

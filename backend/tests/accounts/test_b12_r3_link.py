@@ -107,11 +107,11 @@ def test_a_denied_address_cannot_redeem_and_previews_leave_the_action_open(
         mail, django_capture_on_commit_callbacks):
     user = person("b12-denied")
     raw = security_sign_in_link.create(user)
-    IPAccessRule.objects.create(cidr="127.0.0.1", action="deny", created_by=person("b12-owner", is_superuser=True))
+    IPAccessRule.objects.create(cidr="127.0.0.1", action="deny", created_by=person("b12-owner", account_kind="platform"))
 
     refused = APIClient().post(SIGN_IN, {"sign_in_token": raw}, format="json", HTTP_ORIGIN=ORIGIN)
 
-    assert refused.data["code"] == "ip_blocked"
+    assert refused.json()["code"] == "ip_blocked"  # the guard answers before any DRF response
     assert MFAChallenge.objects.get(user=user).consumed_at is None
     with django_capture_on_commit_callbacks(execute=True):
         security_alerts.create(user, "new_device")

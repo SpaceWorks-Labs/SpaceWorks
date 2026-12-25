@@ -218,14 +218,16 @@ def test_only_the_staff_answer_has_the_note_and_the_codes_are_described():
 
 
 @pytest.mark.parametrize(("manages", "shown"), [(True, True), (False, False)])
-def test_the_note_is_masked_for_staff_who_only_scan(monkeypatch, manages, shown):
+@pytest.mark.parametrize("holder", [5, 6, None])
+def test_the_note_is_masked_for_staff_who_only_scan_and_for_the_holder(monkeypatch, manages, shown, holder):
     from apps.makerspaces import member_card_serializers as module
     monkeypatch.setattr(module.MemberCardSerializer, "to_representation", lambda self, card: {"revoked_note": "Took a drill"})
     monkeypatch.setattr(module, "pii_visible", lambda viewer, space: True)
     monkeypatch.setattr(module.rbac, "can", lambda viewer, action, space: manages)
-    context = {"request": SimpleNamespace(user=object())}
-    data = module.MemberCardAdminSerializer(context=context).to_representation(SimpleNamespace(makerspace_id=4))
-    assert (data["revoked_note"] == "Took a drill") is shown and data["revoked_note"]
+    context = {"request": SimpleNamespace(user=SimpleNamespace(pk=5))}
+    data = module.MemberCardAdminSerializer(context=context).to_representation(SimpleNamespace(
+        makerspace_id=4, membership=holder and SimpleNamespace(user_id=holder)))
+    assert (data["revoked_note"] == "Took a drill") is (shown and holder != 5) and data["revoked_note"]
 
 
 @pytest.mark.django_db

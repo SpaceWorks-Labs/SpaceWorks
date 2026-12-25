@@ -76,7 +76,9 @@ class MemberCardAdminSerializer(MemberCardSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         viewer = getattr(self.context.get("request"), "user", None)
-        if not (pii_visible(viewer, instance.makerspace_id) and self._manages(viewer, instance.makerspace_id)):
+        # Nobody reads the note about their own card: their data file sends them to the privacy contact for it too.
+        own = instance.membership is not None and viewer is not None and instance.membership.user_id == viewer.pk
+        if own or not (pii_visible(viewer, instance.makerspace_id) and self._manages(viewer, instance.makerspace_id)):
             mask_data(data, ("revoked_note",))
         return data
 

@@ -69,7 +69,7 @@ def test_donor_and_price_drop_totals_keep_currency_labels():
     from apps.payments.donations.views_staff_area import donors
     from apps.payments.price_drop.preview import Collector
     at = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    gifts = [NS(donor_id=1, donor_email="member@example.test", donor_name="Member", status="paid",
+    gifts = [NS(pk=int(value), donor_id=1, donor_email="member@example.test", donor_name="Member", status="paid",
                 currency=currency, amount=Decimal(value), recognize_publicly=False, created_at=at)
              for currency, value in [("usd", 1), ("kwd", 2), ("jpy", 300)]]
     result = donors(gifts, set(), masked=False)

@@ -25,9 +25,10 @@ def _valid(row):
 
 
 def _opens(before, row):
-    """Does this save let more access out than before: a new row, more permissions, or no approval any more?"""
-    return before is None or bool(set(row.permission_preset) - set(before[0])) or (
-        before[1] and not row.approval_required)
+    """Does this save let more access out than before: a new row, more permissions, no approval any more, or opening
+    one that nobody approves?"""
+    return before is None or bool(set(row.permission_preset) - set(before[0])) or not row.approval_required and (
+        before[1] or row.state == "open" != before[2])
 
 
 def save_posting(*, actor, event_id, payload, posting_id=None):
@@ -42,7 +43,7 @@ def save_posting(*, actor, event_id, payload, posting_id=None):
             EventRolePosting(event=event, makerspace_id=event.makerspace_id))
         check_version(row, payload["expected_version"]) if posting_id else _zero(payload)
         original_role = row.role
-        before = (row.permission_preset, row.approval_required) if posting_id else None
+        before = (row.permission_preset, row.approval_required, row.state) if posting_id else None
         for key, value in payload.items():
             if key not in ("operation_id", "expected_version", "form_schema"):
                 setattr(row, key, value)
@@ -123,7 +124,7 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
                     cancel_locked(actor=actor, event=event, booking_id=booking.pk, locks=locks, reason_code="slot_changed")
         if shift_id and "kind" in payload and payload["kind"] != row.kind and (row.signups.exists() or row.bookings.exists()):
             raise ValidationError({"kind": gettext("A slot with participation history cannot change kind.")})
-        before, old_posting = ((row.permission_preset, row.approval_required) if shift_id else None), row.posting_id
+        before, old_posting = ((row.permission_preset, row.approval_required, row.state) if shift_id else None), row.posting_id
         for key, value in payload.items():
             if key not in ("operation_id", "expected_version", "cancel_bookings", "reason"):
                 setattr(row, key, value)

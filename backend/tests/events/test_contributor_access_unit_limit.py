@@ -206,6 +206,7 @@ def _saved(monkeypatch, command, **row):
 
 
 CREW = {"role": "volunteer", "permission_preset": ["check_in"], "approval_required": True}
+AUTO = {**CREW, "approval_required": False}
 
 
 @pytest.mark.parametrize("stored,fields,allowed", [
@@ -218,6 +219,12 @@ CREW = {"role": "volunteer", "permission_preset": ["check_in"], "approval_requir
     ({**CREW, "approval_required": False}, {"approval_required": True}, True),
     ({**CREW, "approval_required": False}, {"title": "New", "approval_required": False}, True),
     ({**CREW, "permission_preset": []}, {"approval_required": False}, True),
+    ({**AUTO, "state": "draft"}, {"state": "open"}, False),
+    ({**AUTO, "state": "closed"}, {"state": "open"}, False),
+    ({**AUTO, "role": "mentor", "permission_preset": [], "state": "draft"}, {"state": "open"}, False),
+    ({**CREW, "state": "draft"}, {"state": "open"}, True),
+    ({**AUTO, "permission_preset": [], "state": "draft"}, {"state": "open"}, True),
+    (AUTO, {"state": "open", "title": "New"}, True),
 ])
 def test_a_limited_organiser_opens_no_access_on_a_colleagues_posting(
         limits, monkeypatch, stored, fields, allowed):  # noqa: F811
@@ -248,6 +255,9 @@ NEW = {"posting_id": 1, "starts_at": 1, "ends_at": 2, "signup_deadline": 1, "tas
     (SHIFT, {"task": "Desk", "capacity": 9, "permission_preset": ["check_in"], "approval_required": True}, True),
     ({**SHIFT, "approval_required": False}, {"approval_required": True}, True),
     (SHIFT, {"state": "closed"}, True),
+    ({**SHIFT, "approval_required": False, "state": "closed"}, {"state": "open"}, False),
+    ({**SHIFT, "state": "closed"}, {"state": "open"}, True),
+    ({**SHIFT, "approval_required": False, "permission_preset": [], "state": "closed"}, {"state": "open"}, True),
     (SHIFT, {"permission_preset": []}, True),
 ])
 def test_a_limited_organiser_opens_no_access_with_a_shift(limits, monkeypatch, stored, fields, allowed):  # noqa: F811
@@ -356,4 +366,8 @@ def test_a_colleagues_posting_gives_no_access_that_a_limited_organiser_opened(mo
     plain = send(lead, "post", "shifts-list", 0, {**shift, "permission_preset": []})
     assert plain.status_code == 201, plain.content
     assert patch(boss, {"approval_required": False}).status_code == 200
+    assert refused(patch(lead, {"state": "open"}))  # wider-4-r4 F1: the draft that nobody would approve
+    posting.refresh_from_db()
+    assert posting.state == "draft"
+    assert patch(boss, {"state": "open"}).status_code == 200
     assert send(boss, "post", "shifts-list", 0, {**shift, "permission_preset": ["check_in"]}).status_code == 201

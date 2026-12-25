@@ -22,6 +22,14 @@ from apps.machines.serializers import (
     MachineTypeUpdateSerializer,
 )
 from apps.makerspaces.guards import require_module, require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
+
+
+def _require_type_author(actor, makerspace_id):
+    """A machine type names no owner and every unit's machines use it, so its author works for the whole space (2296)."""
+    if not rbac.is_space_manager_identity(actor, makerspace_id):
+        raise PermissionDenied()
+    require_space_wide(actor, makerspace_id, rbac.Action.MANAGE_MACHINES)
 
 
 class MachineTypeListCreateView(APIView):
@@ -85,14 +93,12 @@ class MachineTypeListCreateView(APIView):
     )
     def post(self, request, makerspace_id, *args, **kwargs):
         require_module(makerspace_id, 'machines')
-        if not rbac.is_space_manager_identity(request.user, makerspace_id):
-            raise PermissionDenied()
+        _require_type_author(request.user, makerspace_id)
         serializer = MachineTypeCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             makerspace = require_module_locked(makerspace_id, "machines")
-            if not rbac.is_space_manager_identity(request.user, makerspace.pk):
-                raise PermissionDenied()
+            _require_type_author(request.user, makerspace.pk)
             rows = MachineType.objects.filter(makerspace=makerspace)
             if rows.filter(name__iexact=serializer.validated_data["name"]).exists():
                 raise ValidationError({"name": gettext("A machine type with this name already exists in this makerspace.")})
@@ -155,11 +161,11 @@ class MachineTypeDetailView(APIView):
     )
     def patch(self, request, makerspace_id, pk, *args, **kwargs):
         require_module(makerspace_id, 'machines')
-        if not rbac.is_space_manager_identity(request.user, makerspace_id):
-            raise PermissionDenied()
+        _require_type_author(request.user, makerspace_id)
         try:
             with transaction.atomic():
                 lock_makerspaces((makerspace_id,), role="write", serialize=True)
+                _require_type_author(request.user, makerspace_id)
                 machine_type = get_object_or_404(
                     MachineType.objects.select_for_update(no_key=True).filter(
                         Q(makerspace_id=makerspace_id) | Q(makerspace__isnull=True)

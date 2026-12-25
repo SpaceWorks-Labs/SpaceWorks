@@ -17,6 +17,8 @@
 
 # Shared application routing for platform and custom-domain hosts.
 (backend_paths) {
+    # Text, scripts and JSON leave compressed: a phone downloads about a third of the bytes.
+    encode zstd gzip
     # One reference per request: the backend logs it, and this proxy's own error answers carry it.
     request_header X-Request-ID {http.request.uuid}
     handle_errors {

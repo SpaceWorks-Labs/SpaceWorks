@@ -350,3 +350,19 @@ def test_every_compose_interpolation_is_documented_by_an_environment_example():
         for key in re.findall(r"(?<!\$)\$\{([A-Z][A-Z0-9_]+)", path.read_text(encoding="utf-8"))
     }
     assert used - documented == set()
+
+
+@pytest.mark.parametrize(("name", "block"), [
+    ("Caddyfile", None), ("Caddyfile.saas", "(backend_paths) {"), ("Caddyfile.saas-install", "(application) {")])
+def test_every_public_proxy_compresses(name, block):
+    source = (ROOT / "deploy" / name).read_text(encoding="utf-8")
+    # The snippet every public site imports (or, with one site only, the file itself).
+    body = source if block is None else source.split(block, 1)[1].split("\n}\n", 1)[0]
+    assert "\n    encode zstd gzip\n" in body
+
+
+def test_the_frontend_server_compresses_scripts_styles_and_json():
+    source = (ROOT / "frontend" / "nginx.conf").read_text(encoding="utf-8")
+    assert "\n    gzip on;\n" in source and "\n    gzip_proxied any;\n" in source
+    types = source.split("gzip_types", 1)[1].split(";", 1)[0].split()
+    assert {"text/css", "application/javascript", "application/json", "application/wasm"} <= set(types)

@@ -17,6 +17,7 @@ from apps.core.lock_order import lock_makerspaces
 from apps.audit.services import record
 
 from .models import Incident, IncidentAction
+from .action_notices import notify_assigned
 from .notify import staff_reported
 from .scope import area_for, can_record, can_triage, incidents_on, require_incidents
 
@@ -176,6 +177,8 @@ def add_action(actor, incident, *, description, assignee=None, due_date=None):
         incident=incident, description=description, assignee=assignee, due_date=due_date, created_by=actor)
     record(actor, "incident.action_added", makerspace=incident.makerspace, target=action,
            meta={"incident_id": incident.pk, "action_id": action.pk, "assignee_id": getattr(assignee, "pk", None)})
+    if assignee is not None and assignee.pk != actor.pk:  # nobody is told about their own choice
+        notify_assigned(action)
     return action
 
 

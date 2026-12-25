@@ -29,3 +29,7 @@ class MaintenanceConfig(AppConfig):
         from .incidents.notify import register as register_incidents
 
         register_incidents()
+        # persona-fx-workshop F12: the follow-up assignee's own notices.
+        from .incidents.action_notices import register as register_incident_actions
+
+        register_incident_actions()

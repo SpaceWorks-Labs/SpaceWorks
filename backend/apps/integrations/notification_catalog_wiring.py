@@ -18,7 +18,8 @@ STOCK, MAINTENANCE, CERTIFICATIONS, MEMBERS = "stock", "maintenance", "certifica
 # family -> events appended to `FEATURE_EVENTS`
 EVENTS = {
     STOCK: ("consumable_low", "warranty_expiring", "stock_transfer"),
-    MAINTENANCE: ("work_order_assigned", "machine_downtime"),
+    # persona-fx-workshop F12: the assignee of a safety follow-up (producer: maintenance/incidents/action_notices.py).
+    MAINTENANCE: ("work_order_assigned", "machine_downtime", "incident_action_assigned", "incident_action_due"),
     CERTIFICATIONS: ("supervised_session",),
     MEMBERS: ("day_pass_sold",),
 }
@@ -30,6 +31,8 @@ EVENT_SOURCES = {
     (STOCK, "stock_transfer"): "stock_transfers",
     (MAINTENANCE, "work_order_assigned"): "machines.maintenance|inventory.maintenance|bookings.room_maintenance",
     (MAINTENANCE, "machine_downtime"): "machines",
+    (MAINTENANCE, "incident_action_assigned"): "safety.incidents",
+    (MAINTENANCE, "incident_action_due"): "safety.incidents",
     (CERTIFICATIONS, "supervised_session"): "machines.supervised_sessions",
     (MEMBERS, "day_pass_sold"): "membership.day_passes",
 }
@@ -41,6 +44,7 @@ SOURCE_MODULES = {
     "operations.stock_transfer": "stock_transfers",
     "maintenance.work_order": "machines.maintenance|inventory.maintenance|bookings.room_maintenance",
     "machines.downtime": "machines",
+    "maintenance.incident_action": "safety.incidents",
 }
 
 # (family, event, source kind, audience, media, rooms, transport, quiet_hours) -- see `notification_catalog_legacy.group`
@@ -51,12 +55,15 @@ ROWS = (
     (STOCK, "stock_transfer", "operations.stock_transfer", "staff", _PERSONAL, True, "envelope", True),
     (MAINTENANCE, "work_order_assigned", "maintenance.work_order", "requester", _PERSONAL, False, "envelope", True),
     (MAINTENANCE, "machine_downtime", "machines.downtime", "staff", _PERSONAL, True, "envelope", True),
+    (MAINTENANCE, "incident_action_assigned", "maintenance.incident_action", "requester", _PERSONAL, False, "envelope", True),
+    (MAINTENANCE, "incident_action_due", "maintenance.incident_action", "requester", _PERSONAL, False, "envelope", True),
     (CERTIFICATIONS, "supervised_session", "machines.supervised_session", "requester", _PERSONAL, False, "envelope", True),
     (MEMBERS, "day_pass_sold", "membership.day_pass", "staff", _PERSONAL, False, "envelope", True),
 )
 
 # Notices addressed to one person: never a staff room body.
-PERSONAL_ONLY = frozenset({(MAINTENANCE, "work_order_assigned"), (CERTIFICATIONS, "supervised_session")})
+PERSONAL_ONLY = frozenset({(MAINTENANCE, "work_order_assigned"), (CERTIFICATIONS, "supervised_session"),
+                           (MAINTENANCE, "incident_action_assigned"), (MAINTENANCE, "incident_action_due")})
 
 # Staff chat templates: ids and a name only (never a member's details).
 CHAT_FIELDS = {

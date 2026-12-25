@@ -153,6 +153,7 @@ def test_personal_only_chat_exclusions_are_explicit_registered_events():
         ("members", "details_needed"),  # join package (decision 10): the complete-your-details reminder
         ("devices", "adapter_session_ending"),
         # COMP-1 (decision 976): one-recipient notices to the assignee / the supervisee, no staff room body.
+        ("maintenance", "incident_action_assigned"), ("maintenance", "incident_action_due"),  # persona-fx-workshop F12
         ("maintenance", "work_order_assigned"), ("certifications", "supervised_session"),
         ("events", "pay_window_opened"), ("events", "pay_window_expired"),
         ("api_access", "platform_limit.warning"), ("api_access", "platform_limit.reached"),

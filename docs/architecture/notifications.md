@@ -124,8 +124,10 @@ setup. A channel that is not set up is skipped, not failed.
 | `offline`, `recovered` | devices | staff | the state edge | device liveness |
 | `granted`, `revoked`, `expiring` | certifications | member | the grant's revision; `expiry_notice_sent_at` | machine access; the expiry sweep takes one tenant boundary per grant |
 | `profile_opened` | members | member | `open_notice_pending` + revision | one-time notice |
+| `data_export_ready` | members | member | one per export file | the copy of their data staff prepared is in Your data |
 | `platform_limit.warning`, `platform_limit.reached` | (direct inbox) | Space Managers, superadmins | per space, key, level, month and person; a marker row per crossing | 80 % and 100 % |
 | `incident_reported` | maintenance | staff | the incident row | a safety incident or near miss reported to the register |
+| `incident_action_assigned`, `incident_action_due` | maintenance | the assignee | the follow-up, its assignee and due date | personal only; the second is sent once, the day before the due date |
 | `hours_bank_low` | bookings | booking staff | a level marker | an organisation's hours bank |
 | `guardian_consent_requested` | members | guardian | the consent row's revision | personal only |
 | `guardian_declined` | members | staff who manage the minor | the minor record's revision | the connected account said "I'm not the guardian"; names no one, no room post |
@@ -353,6 +355,7 @@ under several families is a separate preference cell in each.
 | `repair_quote_pending` | `machines.repairs` |
 | `repair_dispatched` | `machines.repairs` |
 | `incident_reported` | `safety.incidents` |
+| `incident_action_assigned`, `incident_action_due` | `safety.incidents` |
 | `repair_closed` | `machines.issue_reporting|machines.repairs` |
 
 ### members (family switch: `membership`)
@@ -393,6 +396,7 @@ under several families is a separate preference cell in each.
 | `guardian_consent_requested` | `membership.minors` |
 | `guardian_declined` | `membership.minors` |
 | `profile_opened` | `membership` |
+| `data_export_ready` | `membership` |
 
 ### api_access (family switch: `platform`)
 

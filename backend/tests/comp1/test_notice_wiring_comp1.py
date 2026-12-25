@@ -23,7 +23,7 @@ from tests.fixed_roles.helpers import staff_account
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_notifications]
 NEW = {"stock": {"consumable_low", "warranty_expiring", "stock_transfer"},
-       "maintenance": {"work_order_assigned", "machine_downtime"}, "certifications": {"supervised_session"},
+       "maintenance": {"work_order_assigned", "machine_downtime", "incident_action_assigned", "incident_action_due"}, "certifications": {"supervised_session"},
        "members": {"day_pass_sold"}}
 
 

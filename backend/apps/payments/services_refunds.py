@@ -244,7 +244,9 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
         space = lock_makerspace(refund.payment.makerspace_id, role="write")
         Payment.objects.select_for_update().get(pk=refund.payment_id, makerspace=space)
         cases = approved_cases_for_refund(refund.pk)
-        released = released_cases_for_refund(refund)
+        # Only a success that binds its provider id can be a released refund arriving late.
+        released = (released_cases_for_refund(refund)
+                    if status == Refund.Status.SUCCEEDED and not refund.external_refund_id else [])
         locked = Refund.objects.select_for_update(of=("self",)).select_related("payment__makerspace").get(pk=refund.pk)
         if only_current_attempt and (locked.dispatch_attempted_at != refund.dispatch_attempted_at
                                      or locked.external_refund_id):

@@ -57,13 +57,11 @@ def _money(value):
 def case_parts(case, *, names, amends, cases, by_registration, seen=()):
     """`[(seat_id, amount, lowered)]`: the places this refund case is about."""
     from apps.payments.price_drop import SOURCES
+    from apps.payments.refund_case_dues import case_dues
 
     from .models import EventOrderDue
     parts = [(due.seat_id, due.amount, due.kind == EventOrderDue.Kind.TYPE_CHANGE)
-             for due in case.event_order_dues.all() if due.seat_id is not None]
-    # The rest of a case a late refund paid in part: its dues stay on the closed case.
-    parts += [(seat_id, _money(amount), lowered) for seat_id, amount, lowered
-              in (case.policy_snapshot or {}).get("places", [])]
+             for due in case_dues(case, cases) if due.seat_id is not None]
     failed = []
     for share in (case.policy_snapshot or {}).get("shares", []):
         kind, _, number = str(share.get("item") or "").partition(":")
@@ -85,7 +83,7 @@ def refund_parts(refund_id, *, names, amends, cases, by_registration, seen=()):
     chain = _chain(refund_id, amends)
     said = next((names[pk] for pk in chain if pk in names), None)
     if said is not None:
-        return [(seat_id, amount, False) for seat_id, amount in said]
+        return [(seat_id, amount, bool(mark and mark[0])) for seat_id, amount, *mark in said]
     return [part for case in cases if case.refund_id in chain and case.pk not in seen
             for part in case_parts(case, names=names, amends=amends, cases=cases, by_registration=by_registration,
                                    seen=seen)]
@@ -132,7 +130,7 @@ def _number(value):
 
 
 def named_places(payment):
-    """`{refund_id: [(seat_id or None, amount), ...]}` as staff said it."""
+    """`{refund_id: [(seat_id or None, amount, lowered), ...]}` as it was kept with the refund."""
     from apps.audit.models import AuditLog
     names = {}
     for meta in AuditLog.objects.filter(
@@ -140,7 +138,8 @@ def named_places(payment):
             target_id=str(payment.pk)).order_by("created_at", "pk").values_list("meta", flat=True):
         refund_id = _number(meta.get("refund_id"))
         if refund_id is not None:
-            names.setdefault(refund_id, []).append((_number(meta.get("seat_id")), _money(meta.get("amount"))))
+            names.setdefault(refund_id, []).append(
+                (_number(meta.get("seat_id")), _money(meta.get("amount")), meta.get("lowered") is True))
     return names
 
 

@@ -117,7 +117,9 @@ def flag_duplicate_refund(refund, *, actor):
     if again is not None and case_ids:
         case = RefundCase.objects.filter(pk__in=case_ids, payment=payment).order_by("pk").first()
         if case is not None and case.refund_id != refund.pk:
-            name_from_case(refund, case, actor=actor)  # the case points at the newer refund now
+            # The case points at the newer refund now.
+            release = next(row for row in release_rows(refund) if row[0].get("case_id") == case.pk)
+            name_from_case(refund, case, release, actor=actor)
     if again is None:
         capture = None
         if refund.capture_payment_key:  # a separate capture is compared with its own money

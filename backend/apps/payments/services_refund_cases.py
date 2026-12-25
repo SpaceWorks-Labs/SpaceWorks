@@ -18,6 +18,7 @@ from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, RefundCase
+from apps.payments.refund_case_dues import case_dues
 from apps.payments.refund_policy import area_for, assess, refundable_balance, round_down
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
@@ -189,39 +190,37 @@ def approve_released_cases(cases, refund, *, actor):
     for case in cases:
         added, later_refund = _added_since_release(case, refund), getattr(case, "refund_id", None)
         case.status, case.refund = RefundCase.Status.APPROVED, refund
-        fields, shares = ["status", "refund", "updated_at"], []
+        fields, rest = ["status", "refund", "updated_at"], None
         if added:
+            snapshot = dict(case.policy_snapshot or {})
             count = case.released[0].get("shares", 0)
-            all_shares = list((case.policy_snapshot or {}).get("shares", []))
-            shares = all_shares[count:]
+            shares = list(snapshot.get("shares", []))
+            owed = round_down(min(added, refundable_balance(case.payment)), case.payment.currency)
+            if owed > 0:
+                later = [due.pk for due in case_dues(case) if due.created_at > case.released[1]]
+                snapshot["moved_due_ids"] = [*snapshot.get("moved_due_ids", []), *later]
+                rest = (owed, {"shares": shares[count:], "due_ids": later})
             case.due_amount -= added
-            case.policy_snapshot = {**(case.policy_snapshot or {}), "shares": all_shares[:count]}
+            case.policy_snapshot = {**snapshot, "shares": shares[:count]}
             fields += ["due_amount", "policy_snapshot"]
         case.save(update_fields=fields)
         record_case(actor, "payment.refund_case_approved", case, refund_id=refund.pk)
-        if added:
-            _open_rest(case, added, shares, later_refund if later_refund != refund.pk else None, actor=actor)
+        if rest:
+            _open_rest(case, *rest, later_refund if later_refund != refund.pk else None, actor=actor)
     return cases
 
 
-def _open_rest(closed, added, shares, later_refund, *, actor):
-    """The part of a released case the late refund did not pay. Order dues cannot move to another
-    case (append-only), so their places travel in the snapshot."""
-    owed = round_down(min(added, refundable_balance(closed.payment)), closed.payment.currency)
-    if owed <= 0:
-        return None
-    dues = getattr(closed, "event_order_dues", None)
-    places = [[due.seat_id, str(due.amount), due.kind == "type_change"] for due in (dues.all() if dues else ())
-              if due.seat_id and due.created_at > closed.released[1]]
+def _open_rest(closed, owed, snapshot, later_refund, *, actor):
+    """The part of a released case the late refund did not pay."""
+    shares = snapshot["shares"]
     has_due = RefundCase.objects.filter(payment=closed.payment, kind=RefundCase.Kind.DUE,
                                         separate_capture=False).exists()
     case = RefundCase.objects.create(
         payment=closed.payment, kind=RefundCase.Kind.REQUEST if has_due else RefundCase.Kind.DUE,
         area=closed.area, reason_code=(shares[-1].get("reason_code") if shares else None) or closed.reason_code,
-        due_amount=owed, refund_id=later_refund, policy_snapshot={"shares": shares, "places": places})
+        due_amount=owed, refund_id=later_refund, policy_snapshot=snapshot)
     record_case(actor, "payment.refund_case_opened", case, due_amount=str(owed), reason_code=case.reason_code)
     _notify(case, "refund_due_opened")
-    return case
 
 
 def mark_approval_failed(cases, refund, *, actor):

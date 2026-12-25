@@ -7,6 +7,7 @@ its payment row lock, before it writes the refund, and `name_places` right after
 """
 
 from decimal import Decimal
+from types import SimpleNamespace
 
 from django.utils.translation import gettext
 
@@ -41,9 +42,11 @@ def _spread(amount, seats, payment, back):
 
 def _over(order, seats, case):
     """Nobody can take or keep a place of it any more, so nothing depends on the answer."""
+    from apps.payments.refund_case_dues import case_dues
+
     return (order.status != EventOrder.Status.PAID or all(seat.status == EventOrderSeat.Status.VOID for seat in seats)
             or (order.event_id and order.event.status == Event.Status.CANCELLED)
-            or (case is not None and any(due.seat_id is None for due in case.event_order_dues.all())))
+            or (case is not None and any(due.seat_id is None for due in case_dues(case))))
 
 
 def places_for(payment, amount, *, seat_ids=None, case=None, cancel_tickets=False):
@@ -90,10 +93,10 @@ def _named_by_case(order, payment, case):
 def name_places(refund, parts, *, actor):
     """Keep the answer with the refund, one append-only row for each place."""
     payment = refund.payment
-    for seat_id, amount in parts:
+    for seat_id, amount, *mark in parts:
         record(actor, "payment.refund_place_named", makerspace=payment.makerspace, target=payment,
                meta={"payment_id": payment.pk, "refund_id": refund.pk, "seat_id": seat_id,
-                     "amount": str(amount), "currency": refund.currency})
+                     "amount": str(amount), "currency": refund.currency, "lowered": bool(mark and mark[0])})
 
 
 def same_places(payment, refund, seat_ids):
@@ -101,12 +104,15 @@ def same_places(payment, refund, seat_ids):
     from .orders_returned import named_places
     if seat_ids is None:
         return True
-    return set(seat_ids) >= {seat_id for seat_id, _amount in named_places(payment).get(refund.pk, []) if seat_id}
+    return set(seat_ids) >= {seat_id for seat_id, *_ in named_places(payment).get(refund.pk, []) if seat_id}
 
 
-def name_from_case(refund, case, *, actor):
-    """Keep the places of the case a refund was approved for, once the case points at a newer one."""
+def name_from_case(refund, case, release, *, actor):
+    """Keep the places of the case a refund was approved for, once the case points at a newer one.
+
+    `release` is `(meta, when)` of that refund's release: what was added afterwards is not its money."""
     from apps.payments.models import Refund, RefundCase
+    from apps.payments.refund_case_dues import case_dues
 
     from .orders_returned import case_parts, named_places
     payment = refund.payment
@@ -116,12 +122,17 @@ def name_from_case(refund, case, *, actor):
         return
     refunds = Refund.objects.filter(payment=payment).values_list("pk", "amends_id")
     cases = list(RefundCase.objects.filter(payment=payment, separate_capture=False).prefetch_related("event_order_dues"))
-    parts = case_parts(case, names=names, amends=dict(refunds), cases=cases, by_registration=dict(
+    meta, when = release
+    shares = list((case.policy_snapshot or {}).get("shares", []))[:meta.get("shares")]
+    dues = [due for due in case_dues(case, cases) if due.created_at <= when]
+    then = SimpleNamespace(pk=case.pk, refund_id=None, policy_snapshot={"shares": shares},
+                           event_order_dues=SimpleNamespace(all=lambda: dues))
+    parts = case_parts(then, names=names, amends=dict(refunds), cases=cases, by_registration=dict(
         order.seats.filter(registration__isnull=False).values_list("registration_id", "pk")))
     rest, kept = refund.amount, []
-    for seat_id, amount, _lowered in parts:
+    for seat_id, amount, lowered in parts:
         took = min(amount, rest)
         if took > 0:
-            kept.append((seat_id, took))
+            kept.append((seat_id, took, lowered))
             rest -= took
     name_places(refund, kept, actor=actor)

@@ -9,6 +9,7 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit.services import record
+from apps.integrations import outbound_names
 from apps.integrations.notification_cutover import boundary
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -51,6 +52,7 @@ class MessagingTestView(APIView):
         serializer = MessagingTestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         space = settings_space(request.user, makerspace_id)
+        outbound_names.require_window(request.user, space.pk)
         values = serializer.validated_data
         from apps.integrations.notification_diagnostics import queue
         with boundary(), tenant_write(space.pk):

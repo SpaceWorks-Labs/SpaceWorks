@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.reauthentication import require_recent_reauth
+from apps.integrations import outbound_names
 from apps.audit import services as audit
 from .notification_api_errors import REAUTH_403, errors
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -61,6 +62,8 @@ class ChannelSettingsView(APIView):
         serializer = ChannelPatchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
+        if data != {"enabled": False}:  # switching a channel off needs no window
+            outbound_names.require_window(request.user, space.pk)
         if data.pop("install", False):
             # line-web-03-r2 F9: verify with the provider before any write, then save settings, credentials
             # and identity below in configure's one transaction with one audit entry.

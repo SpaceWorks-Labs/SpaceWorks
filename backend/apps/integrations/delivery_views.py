@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.integrations import outbound_names
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
@@ -138,6 +139,8 @@ class DeliveryTestView(APIView):
                 destination = get_object_or_404(rbac.scope_by_action(
                     request.user, rbac.Action.MANAGE_MAKERSPACE, NotificationDestination.objects.all(),
                 ), pk=destination_id, makerspace=space, is_active=True)
+                if outbound_names.destination_carries_names(destination.channel, destination.payload_version):
+                    outbound_names.require_window(request.user, space.pk)
                 if channel_module_blocks(space, destination.channel):
                     raise ValidationError({"module": gettext("The destination channel is disabled.")})
                 from apps.integrations.delivery_tests import queue_destination_test

@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
 from apps.accounts.reauthentication import require_recent_reauth
+from apps.integrations import outbound_names
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
@@ -49,6 +50,7 @@ class MessagingSettingsView(APIView):
         space = settings_space(request.user, makerspace_id)
         require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2240
         require_recent_reauth(request)
+        outbound_names.require_window(request.user, space.pk)
         serializer = MessagingSettingsSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         save_settings(request.user, space, serializer.validated_data)

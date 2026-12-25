@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.integrations import outbound_names
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_local_action
 from apps.admin_api import settings_audit
 from apps.admin_api.serializers_theme import MAKERSPACE_WRITE_ERRORS
@@ -174,7 +175,7 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
             404: _NOT_FOUND,
             409: OpenApiResponse(ErrorSerializer, description=(
                 "`stale_version`, or switch-off blocked by `machine_sessions_open`, `tagout_open`, or `pauses_active`, or "
-                "`staff_limits_confirmation_required` (send `confirm_staff_limits` once a person agreed)."
+                "`staff_limits_confirmation_required` (send `confirm_staff_limits` and `staff_limits_shown` once a person agreed)."
             )),
         },
     ),
@@ -223,6 +224,8 @@ class MakerspaceDetailView(generics.RetrieveUpdateAPIView):
         require_space_wide(request.user, locked.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         serializer = self.get_serializer(locked, data=request.data, partial=kwargs.get("partial", False))
         serializer.is_valid(raise_exception=True)
+        if outbound_names.settings_redirect_names(locked, serializer.validated_data):
+            outbound_names.require_window(request.user, locked.pk)
         self.perform_update(serializer)
         return Response(serializer.data)
 

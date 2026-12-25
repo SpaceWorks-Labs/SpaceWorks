@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.integrations import outbound_names
 from apps.audit import services as audit
 from .notification_api_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -54,6 +55,7 @@ class ContractTestView(APIView):
         if not sending_allowed():
             raise CutoverClosed()
         space = contract_space(request.user, makerspace_id, manager=True)
+        outbound_names.require_window(request.user, space.pk)
         serializer = ContractTestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

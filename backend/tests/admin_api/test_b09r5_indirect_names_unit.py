@@ -46,6 +46,44 @@ CREDENTIALS = [
     ("shift and combined calendar feeds", NONE, "apps.events.views_calendar_feeds_r2:PublicCombinedFeedView",
      "the owner's own entries"),
     ("maintenance calendar feed", NONE, "apps.maintenance.calendar_feed", "machine names and task text, no person fields"),
+    ("chat room or webhook: create", WINDOW, "apps.admin_api.views_notification_destinations:NotificationDestinationListView.post",
+     "messages carry names and e-mails; a version 2 webhook does not"),
+    ("chat room or webhook: change", WINDOW, "apps.admin_api.views_notification_destinations:NotificationDestinationDetailView.put",
+     "same; switching it off is open"),
+    ("signed webhook: new secret", WINDOW, "apps.admin_api.views_notification_destination_secret:NotificationDestinationRotateSecretView.post",
+     "version 1 sends the message text"),
+    ("space chat and mail server settings", WINDOW, "apps.admin_api.views_makerspaces:MakerspaceDetailView.update",
+     "a new chat id, webhook, token or mail server receives names"),
+    ("channel settings and sender", WINDOW, "apps.integrations.notification_api_channels:ChannelSettingsView.patch",
+     "the sender account sees messages"),
+    ("channel test", WINDOW, "apps.integrations.notification_api_delivery:ContractTestView.post",
+     "tests a delivery route"),
+    ("Slack installation", WINDOW, "apps.integrations.notification_slack_views:SlackInstallStartView.post",
+     "connects a workspace; the callback needs its state"),
+    ("Mattermost and Discord installation", WINDOW, "apps.integrations.notification_slack_views:ChatInstallationView.post",
+     "connects a workspace"),
+    ("chat room test", WINDOW, "apps.integrations.delivery_views:DeliveryTestView.post",
+     "tests a room; the e-mail test goes to the tester only"),
+    ("Telegram test alert", WINDOW, "apps.integrations.views:TelegramTestAlertView.post",
+     "tests the space's room"),
+    ("own SMS and WhatsApp sender settings", WINDOW, "apps.integrations.messaging.views_settings:MessagingSettingsView.patch",
+     "the sender account sees numbers and messages"),
+    ("own sender test", WINDOW, "apps.integrations.messaging.views_test:MessagingTestView.post",
+     "tests that sender"),
+    ("API client: create", WINDOW, "apps.admin_api.api_client_views:ApiClientListCreateView.create",
+     "participant and booking scopes answer with names"),
+    ("API client: change", WINDOW, "apps.admin_api.api_client_views:ApiClientDetailView.perform_update",
+     "same; revoking is open"),
+    ("API client: new secret", WINDOW, "apps.admin_api.api_client_views:ApiClientRotateSecretView.post",
+     "same"),
+    ("approved API key request", NONE, "apps.apiclients.key_request_decisions:approve",
+     "issues the legacy scope only, which answers no names"),
+    ("staff mail recipients", NONE, "apps.admin_api.views_notification_recipients:NotificationRecipientsView",
+     "only the space's own staff; a superadmin is never one"),
+    ("recipient rules", NONE, "apps.admin_api.views_recipient_rules:NotificationRecipientRulesView",
+     "same staff only"),
+    ("adapter push webhook", NONE, "apps.devices.views_adapter_push:AdapterWebhookView",
+     "ids, types and command names only"),
 ]
 
 
@@ -60,7 +98,8 @@ def _code(path):
 @pytest.mark.parametrize("credential,decision,path,why", CREDENTIALS, ids=[row[0] for row in CREDENTIALS])
 def test_every_credential_is_decided_as_the_table_says(credential, decision, path, why):
     source = _code(path)
-    asks = "require_pii_access(" in source or "pii_visible(" in source
+    asks = any(call in source for call in ("require_pii_access(", "pii_visible(", "require_window(",
+                                          "require_for_scopes(", "require_for_change("))
     assert asks == (decision == WINDOW) and why
 
 

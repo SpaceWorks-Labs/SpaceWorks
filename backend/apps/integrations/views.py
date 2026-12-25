@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from .delivery_views import staff_space
 from apps.audit import services as audit
 from apps.accounts.models import User
+from apps.integrations import outbound_names
 from apps.integrations.serializers import (
     TelegramTestAlertSerializer,
     TelegramWebhookSerializer,
@@ -113,6 +114,7 @@ class TelegramTestAlertView(APIView):
             raise PermissionDenied()
         makerspace = staff_space(request.user, serializer.validated_data["makerspace_id"])
         require_module(makerspace, "telegram")
+        outbound_names.require_window(request.user, makerspace.pk)
         from apps.integrations.dispatch_channels import configuration_blocks, _channel_configured
         from apps.makerspaces import limits
         if configuration_blocks(makerspace, "telegram"):

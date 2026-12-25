@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from apps.accounts import rbac
+from apps.integrations import outbound_names
 from apps.admin_api.api_client_serializers import (
     ApiClientSerializer,
     ApiClientCreateResponseSerializer,
@@ -106,6 +107,7 @@ class ApiClientListCreateView(RecentReauthenticationMixin, generics.ListCreateAP
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         makerspace = get_object_or_404(lock_makerspace_rows((makerspace.pk,), role="write", no_key=True))
+        outbound_names.require_for_scopes(request.user, makerspace.pk, serializer.validated_data["scopes"])
         limits.check_quota(makerspace, "api_clients", adding=1)
         try:
             client, secret = ApiClient.issue(
@@ -184,6 +186,7 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
                 pk=serializer.instance.pk
             )
             previous_scopes = list(serializer.instance.scopes)
+            outbound_names.require_for_change(self.request.user, serializer.instance, serializer.validated_data)
             if serializer.instance.makerspace_id != makerspace_id:
                 raise PermissionDenied()
             serializer.instance.makerspace = makerspace
@@ -268,6 +271,7 @@ class ApiClientRotateSecretView(RecentReauthenticationMixin, generics.GenericAPI
                 raise PermissionDenied(
                     gettext("Only a global superadmin may rotate a client with privileged scopes.")
                 )
+            outbound_names.require_for_scopes(request.user, client.makerspace_id, client.scopes)
             if_match = request.headers.get("If-Match")
             if if_match is not None and client_etag(client) != if_match.strip():
                 raise ApiClientChanged(gettext("This API client changed. Refresh it before rotating its secret."))

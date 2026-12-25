@@ -13,6 +13,7 @@ from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.integrations import outbound_names
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.makerspaces.guards import SurfaceOff, require_module
 from apps.makerspaces.servability import servable_queryset
@@ -202,6 +203,7 @@ class SlackInstallStartView(APIView):
         responses={201: OAuthStartSerializer, **errors(400, 401, 403, 404, 429, 423, 503)})
     def post(self, request, makerspace_id):
         space = contract_space(request.user, makerspace_id, manager=True)
+        outbound_names.require_window(request.user, space.pk)
         config = configuration(space.pk, "slack")
         try:
             creds = config.get_credentials()
@@ -231,6 +233,7 @@ class ChatInstallationView(APIView):
         space = contract_space(request.user, makerspace_id, manager=True)
         # Every installation body carries bot/app secrets.
         require_recent_reauth(request)
+        outbound_names.require_window(request.user, space.pk)
         config = configuration(space.pk, self.channel)
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)

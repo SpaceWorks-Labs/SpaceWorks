@@ -17,6 +17,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_notification_destinations import NotificationDestinationSerializer
 from apps.audit import services as audit
+from apps.integrations import outbound_names
 from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.integrations.models_destinations import NotificationDestination
 from apps.integrations.notification_enums import ChatNotificationChannel
@@ -61,6 +62,8 @@ class NotificationDestinationRotateSecretView(APIView):
                 return Response({"code": "not_a_signed_webhook",
                                 "detail": gettext("Only signed-webhook destinations have a signing secret.")},
                                 status=status.HTTP_400_BAD_REQUEST)
+            if outbound_names.destination_carries_names(destination.channel, destination.payload_version):
+                outbound_names.require_window(request.user, makerspace.pk)
             fresh = rotate_signing_secret(destination, grace_hours=grace)
             destination.save()
             audit.record(request.user, "notification_destination.secret_rotated", makerspace=makerspace,

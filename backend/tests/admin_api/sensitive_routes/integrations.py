@@ -3,10 +3,13 @@
 ROWS = {
     "integrations.delivery_views.DeliveryLogListView.get": "person | unit",
     "integrations.delivery_views.DeliveryLogRetryView.post": "person | unit",
-    "integrations.delivery_views.DeliveryTestView.post": "person | permission",
+    "integrations.delivery_views.DeliveryTestView.post": (
+        "person | unit,window", "asks for the personal-data window: tests a room that receives names"),
     "integrations.messaging.views_settings.MessagingSettingsView.get": "person | permission",
-    "integrations.messaging.views_settings.MessagingSettingsView.patch": "person | unit",
-    "integrations.messaging.views_test.MessagingTestView.post": "person | permission",
+    "integrations.messaging.views_settings.MessagingSettingsView.patch": (
+        "person | unit,window", "asks for the personal-data window: the sender account sees messages"),
+    "integrations.messaging.views_test.MessagingTestView.post": (
+        "person | window", "asks for the personal-data window: tests that sender"),
     "integrations.org_sender_views.OrganizationEmailSenderView.get": "person | permission",
     "integrations.org_sender_views.OrganizationEmailSenderView.put": "person | permission",
     "integrations.reminder_views.ReminderMessagingView.get": "person | unit",

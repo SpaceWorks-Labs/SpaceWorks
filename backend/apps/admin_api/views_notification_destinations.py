@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 
 from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
+from apps.integrations import outbound_names
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_notification_destinations import (
     NotificationDestinationSerializer,
@@ -108,6 +109,8 @@ class NotificationDestinationListView(APIView):
         payload = NotificationDestinationWriteSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
+        if outbound_names.destination_carries_names(data["channel"], data.get("payload_version", 1)):
+            outbound_names.require_window(request.user, makerspace.pk)
 
         # A room on a channel whose module is uninstalled would accept the credential and
         # then SKIP every send — the same reason the matrix omits that column entirely.
@@ -185,6 +188,10 @@ class NotificationDestinationDetailView(APIView):
         )
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
+        version = data.get("payload_version", destination.payload_version)
+        if (data.get("is_active", destination.is_active)  # switching a room off needs no window
+                and outbound_names.destination_carries_names(destination.channel, version)):
+            outbound_names.require_window(request.user, makerspace.pk)
 
         with _destination_write(makerspace, data.get("scope")) as makerspace:
             destination = get_object_or_404(_queryset(makerspace).select_for_update(), pk=destination_id)

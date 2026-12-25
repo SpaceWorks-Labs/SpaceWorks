@@ -147,7 +147,8 @@ ROWS = {
     "admin_api.views_makerspace_images.MakerspaceLogoImageView.put": "money,person,file | unit",
     "admin_api.views_makerspace_profile.MakerspaceProfileView.get": "money | permission",
     "admin_api.views_makerspace_profile.MakerspaceProfileView.patch": "money | permission",
-    "admin_api.views_makerspaces.MakerspaceDetailView": "money,person | unit",
+    "admin_api.views_makerspaces.MakerspaceDetailView": (
+        "money,person | unit,window", "asks for the personal-data window: a new room or mail server receives names"),
     "admin_api.views_makerspaces.MakerspaceListCreateView": "money,person | unit",
     "admin_api.views_member_activity.MemberActivityView.get": "person | unit",
     "admin_api.views_member_capabilities.AdminMembershipCapabilitiesView.patch": "money,person | unit",

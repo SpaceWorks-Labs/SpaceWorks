@@ -151,7 +151,7 @@ def require_prepared_photo(job, registration_id, presentation_id, version, photo
 
 
 def snapshots(job):
-    from apps.makerspaces.local_time import to_local
+    from apps.makerspaces.local_time import in_zone, to_local
     from apps.events.contributions.crew_reads import crew_labels
     result = []
     qrs = list(job.resources.filter(kind="qr").select_related("registration"))
@@ -162,7 +162,7 @@ def snapshots(job):
         logo = job.resources.filter(kind="logo", registration=registration, bound_at__isnull=False).first()
         result.append(BadgeSnapshot(registration_id=registration.pk, event_id=job.event_id,
             member_id=registration.member_id, authorized_fields=(("name", registration.name),
-                ("event", job.event.title), ("eventDate", job.event.starts_at.strftime("%d %B %Y")),
+                ("event", job.event.title), ("eventDate", in_zone(job.event.timezone_name, job.event.starts_at).strftime("%d %B %Y")),
                 ("organisation", job.event.makerspace.name), ("issueDate", to_local(job.event.makerspace, job.created_at).strftime("%d %B %Y")),
                 ("crewRole", crew.get(registration.pk, ""))), template_revision=str(job.template_revision_id),
             stock=job.stock, logo_artwork_revision=str(logo.pk) if logo else None, credential_generation=qr.credential_generation,

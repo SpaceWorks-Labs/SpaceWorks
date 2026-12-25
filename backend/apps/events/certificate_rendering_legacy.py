@@ -4,6 +4,8 @@ from django.utils.translation import gettext
 from io import BytesIO
 from pathlib import Path
 
+from apps.makerspaces.local_time import in_zone
+
 
 def _register_fonts():
     import reportlab
@@ -44,7 +46,7 @@ def render_legacy_certificate_pdf(certificate):
     canvas.drawCentredString(width / 2, height - 111 * mm, "attended")
     canvas.setFont("CertificateVeraBold", 20)
     canvas.drawCentredString(width / 2, height - 130 * mm, certificate.event_title)
-    date_label = certificate.event_starts_at.strftime("%d %B %Y")
+    date_label = in_zone(getattr(certificate, "event_timezone_name", "UTC"), certificate.event_starts_at).strftime("%d %B %Y")
     canvas.setFont("CertificateVera", 13)
     canvas.drawCentredString(width / 2, height - 149 * mm, date_label)
     canvas.drawString(22 * mm, 24 * mm, certificate.issuer_name)

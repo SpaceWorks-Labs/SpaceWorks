@@ -3,6 +3,7 @@
 from io import BytesIO
 
 from apps.events.certificate_rendering_legacy import render_legacy_certificate_pdf
+from apps.makerspaces.local_time import in_zone
 from apps.operations.printable_pdf import text_box
 
 
@@ -64,7 +65,7 @@ def _draw_text(canvas, certificate):
         labels = (("Certificate of Attendance", 34, 28, True),
                   ("This certifies that", 57, 14, False),
                   ("attended", 101, 14, False), (certificate.event_title, 117, 20, True),
-                  (certificate.event_starts_at.strftime("%d %B %Y"), 138, 13, False),
+                  (in_zone(getattr(certificate, "event_timezone_name", "UTC"), certificate.event_starts_at).strftime("%d %B %Y"), 138, 13, False),
                   (certificate.issuer_name, 167, 12, False),
                   (f"Serial {certificate.serial} / Revision {certificate.revision}", 181, 8, False))
         for value, y, size, bold in labels:

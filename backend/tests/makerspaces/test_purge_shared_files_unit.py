@@ -11,6 +11,7 @@ from apps.makerspaces import purge_object_receipts, purge_object_references
 from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
 from apps.tenant_migration import object_import, object_storage
 from apps.tenant_migration.models import TenantImportObject
+from apps.tenant_rls.context import Binding, bind, capability_context, current, tenant_context
 
 KEY = "makerspace/source/logo.png"
 
@@ -78,6 +79,64 @@ def test_every_retry_asks_again_before_it_deletes(named, monkeypatch, held):
     assert purge_object_receipts._reconcile_one.__wrapped__(1, now) is not held
     assert deleted == ([] if held else [("pictures", KEY)])
     assert row.next_reconcile_at > now and (row.last_reconciled_at is None) is held
+
+
+@pytest.fixture
+def receipts(monkeypatch, buckets):
+    """The real receipt functions over one due receipt, with what they write and delete."""
+    row = TenantPurgeObjectReceipt(pk=1, storage_endpoint="http://store", bucket="pictures", object_key=KEY,
+                                   next_reconcile_at=timezone.now())
+    seen = SimpleNamespace(row=row, written=[], deleted=[])
+    due = SimpleNamespace(order_by=lambda *_a: SimpleNamespace(values_list=lambda *_a, **_kw: [1]))
+    locked = SimpleNamespace(filter=lambda **_kw: SimpleNamespace(first=lambda: row))
+    monkeypatch.setattr(TenantPurgeObjectReceipt, "save", lambda self, **_kw: None)
+    monkeypatch.setattr(TenantPurgeObjectReceipt, "objects", SimpleNamespace(
+        bulk_create=seen.written.extend, filter=lambda **_kw: due, select_for_update=lambda **_kw: locked))
+    monkeypatch.setattr(purge_object_receipts, "_reconcile_one", purge_object_receipts._reconcile_one.__wrapped__)
+    monkeypatch.setattr(purge_object_receipts, "StorageQuotaReservation", SimpleNamespace(
+        objects=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(iterator=lambda: ()))))
+    monkeypatch.setattr(purge_object_receipts, "DeploymentRecoveryState", SimpleNamespace(
+        Mode=SimpleNamespace(NORMAL="normal"),
+        objects=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(exists=lambda: True))))
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(purge_object_receipts, "delete_all_versions", lambda _client, *, bucket, key: (
+        seen.deleted.append((bucket, key)), SimpleNamespace(absence_confirmed=True))[1])
+    return seen
+
+
+@pytest.mark.parametrize("scope, capability", [
+    (lambda: tenant_context(7), "platform_console"), (lambda: tenant_context([7, 8]), "platform_console"),
+    (lambda: capability_context("per_space_restore"), "per_space_restore"), (lambda: bind(None), None)])
+def test_the_question_sees_the_rows_of_every_space(monkeypatch, receipts, scope, capability):
+    """servability-r3 F1: the console binds a purge to the purged space, which hides the row of another space."""
+    asked = []
+
+    def rows(kind, keys):  # what row-level security does: another space's row shows only without a space scope
+        binding = current()
+        asked.append(binding and binding.capability)
+        if binding is None or binding.capability:
+            yield from (key for key in keys if (kind, key) == ("public_image", KEY))
+
+    monkeypatch.setattr(purge_object_references, "named_query", rows)
+    with scope():
+        outer = current()
+        assert purge_object_receipts.record_purge_object_receipts(7, [], [KEY]) == 0
+        assert purge_object_receipts.reconcile_purge_objects() == 0
+        assert current() is outer
+    assert set(asked) == {capability} and not receipts.written and not receipts.deleted
+    assert receipts.row.last_reconciled_at is None
+
+
+def test_no_answer_never_means_that_a_file_is_free(monkeypatch, receipts):
+    """A binding that names neither a space nor a capability hides every row."""
+    monkeypatch.setattr(purge_object_references, "named_query", lambda *_args: pytest.fail("asked without the rows"))
+    before = receipts.row.next_reconcile_at
+    with bind(Binding(label="broken")):
+        with pytest.raises(purge_object_references.ObjectUseUnknown):
+            purge_object_receipts.record_purge_object_receipts(7, [], [KEY])
+        assert purge_object_receipts.reconcile_purge_objects() == 0
+    assert not receipts.written and not receipts.deleted
+    assert receipts.row.next_reconcile_at == before  # still due
 
 
 def _rows_only_in(monkeypatch, *tables):

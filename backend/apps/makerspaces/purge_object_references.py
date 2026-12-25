@@ -9,6 +9,7 @@ from django.apps import apps
 from django.conf import settings
 
 from apps.backup.capture_managers import every_row
+from apps.tenant_rls.context import current
 
 PRIVATE, PUBLIC, FROM_ROW = "private", "public_image", "from_row"
 # Coordination rows that hold the only copy of a person's own file.
@@ -19,6 +20,10 @@ ACCOUNT_FILES = frozenset({
 # Restore copies outlive their space with an empty link, and nobody else ever uses their keys.
 NOT_LIVING = frozenset({"backup.RestoreRollbackObject"})
 BATCH = 500
+
+
+class ObjectUseUnknown(RuntimeError):
+    """The rows of some spaces are hidden here, so nobody can say that a file is free."""
 
 
 def _fields():
@@ -65,11 +70,21 @@ def _living(bucket, key):
 
 
 def held_objects(objects):
-    """Those of the (bucket, key) pairs that a row still names, so they must not be deleted."""
+    """Those of the (bucket, key) pairs that a row still names, so they must not be deleted.
+
+    A deleted file never comes back, so the rows of every space are asked, whatever space the caller is
+    bound to. Raises `ObjectUseUnknown` when they cannot all be seen: never read that as "free".
+    """
+    from apps.events.profile_photos.purge_scope import purge_dependency_scope
+
     living = {pair: _living(*pair) for pair in objects}
     named = set()
-    for kind in (PRIVATE, PUBLIC):
-        keys = sorted({key for pairs in living.values() for own, key in pairs if own == kind})
-        for start in range(0, len(keys), BATCH):
-            named |= {(kind, key) for key in named_query(kind, keys[start:start + BATCH])}
+    with purge_dependency_scope():
+        binding = current()
+        if binding is not None and not binding.capability:
+            raise ObjectUseUnknown("The rows of all spaces are not visible, so no file is deleted.")
+        for kind in (PRIVATE, PUBLIC):
+            keys = sorted({key for pairs in living.values() for own, key in pairs if own == kind})
+            for start in range(0, len(keys), BATCH):
+                named |= {(kind, key) for key in named_query(kind, keys[start:start + BATCH])}
     return {pair for pair, pairs in living.items() if pairs & named}

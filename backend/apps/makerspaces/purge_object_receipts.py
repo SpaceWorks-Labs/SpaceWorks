@@ -12,14 +12,17 @@ from apps.evidence import storage
 from apps.object_storage import delete_all_versions
 from apps.storage_capabilities.budget import raise_if_fenced
 from .models_purge_receipts import TenantPurgeObjectReceipt
-from .purge_object_references import held_objects
+from .purge_object_references import ObjectUseUnknown, held_objects
 from .models_storage_reservations import StorageQuotaReservation
 
 logger = logging.getLogger(__name__)
 
 
 def record_purge_object_receipts(makerspace_id, private_keys, public_keys):
-    """Call it when the space's own rows are gone: a file that a row still names is somebody else's."""
+    """Call it when the space's own rows are gone: a file that a row still names is somebody else's.
+
+    `ObjectUseUnknown` undoes the purge: without the answer it could neither delete nor keep the files rightly.
+    """
     endpoint = settings.AWS_S3_ENDPOINT_URL or ""
     locators = {(endpoint, settings.AWS_STORAGE_BUCKET_NAME, key) for key in private_keys}
     for key in public_keys:
@@ -51,8 +54,12 @@ def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
     due = TenantPurgeObjectReceipt.objects.filter(next_reconcile_at__lte=now)
     if makerspace_id is not None:
         due = due.filter(source_makerspace_id_snapshot=makerspace_id)
-    return sum(_reconcile_one(pk, now) for pk in due.order_by("next_reconcile_at", "pk")
-               .values_list("pk", flat=True)[:limit])
+    try:
+        return sum(_reconcile_one(pk, now) for pk in due.order_by("next_reconcile_at", "pk")
+                   .values_list("pk", flat=True)[:limit])
+    except ObjectUseUnknown:
+        logger.exception("tenant_purge_object_use_unknown")  # The receipts stay due, so the next run asks again.
+        return 0
 
 
 @transaction.atomic

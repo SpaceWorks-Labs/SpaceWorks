@@ -170,7 +170,7 @@ def open_items(makerspace_id):
 def settle(actor, makerspace, registration_id, payment_id, amount=None):
     """Staff say the money was dealt with; a row is appended, nothing is edited. `amount` is what they
     saw: when it no longer is what is owed, nothing is settled."""
-    from apps.makerspaces.locking import lock_makerspaces
+    from apps.core.lock_order import lock_makerspaces
 
     lock_makerspaces([makerspace.pk], role="write")
     item = next((row for row in open_items(makerspace.pk)

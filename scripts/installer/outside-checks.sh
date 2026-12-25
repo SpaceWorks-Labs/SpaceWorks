@@ -25,7 +25,7 @@ run_outside_checks() {
   say 'Testing the outside services you chose (nothing is started yet)...'
   if [[ "${SPACEWORKS_HOST_CONFIG_BUILD:-0}" == 1 ]]; then
     docker build -q -t "$image" "$ROOT/backend" >/dev/null || return
-  else
+  elif [[ "$image" != sha256:* ]]; then  # an image ID is already on this server and cannot be pulled
     docker pull -q "$image" >/dev/null || return
   fi
   export SW_PROBE_COMPONENTS="$components"

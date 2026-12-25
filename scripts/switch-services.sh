@@ -76,7 +76,14 @@ MESSAGE
 }
 
 # Replace the named keys in .env (one atomic rename), keeping the previous file as .env.before-services.
+# The running app is looked up first: Compose refuses once the settings differ from their record, and
+# only apply-settings.sh makes the new one.
 rewrite_env() {
+  local container
+  container="$("$ROOT/scripts/spaceworks-compose.sh" bundled ps -q backend)" && [[ -n "$container" ]] \
+    && HOST_CONFIG_IMAGE="$(docker inspect --format '{{.Image}}' "${container%%$'\n'*}")" \
+    && [[ -n "$HOST_CONFIG_IMAGE" ]] || die 'Could not inspect the backend service. Nothing was changed.'
+  export HOST_CONFIG_IMAGE
   cp -p -- "$ROOT/.env" "$ROOT/.env.before-services"
   env_file_update "$ROOT/.env" "${@/#/-}"
   chmod 600 "$ROOT/.env"
@@ -85,15 +92,6 @@ rewrite_env() {
 # Test the new settings, then apply them with the control-plane applier (refreshes the topology
 # record, restarts, probes). A failure puts the previous .env back.
 apply_services() {
-  local container
-  if ! container="$("$ROOT/scripts/spaceworks-compose.sh" bundled ps -q backend)" \
-      || [[ -z "$container" ]] \
-      || ! HOST_CONFIG_IMAGE="$(docker inspect --format '{{.Image}}' "${container%%$'\n'*}")" \
-      || [[ -z "$HOST_CONFIG_IMAGE" ]]; then
-    cp -p -- "$ROOT/.env.before-services" "$ROOT/.env"
-    die 'Could not inspect the backend service. The previous .env is back in place.'
-  fi
-  export HOST_CONFIG_IMAGE
   if ! run_outside_checks; then
     cp -p -- "$ROOT/.env.before-services" "$ROOT/.env"
     die 'The new service failed its test, so nothing changed (your previous .env is back in place).'

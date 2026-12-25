@@ -215,8 +215,9 @@ def restock(variant, quantity, *, actor, reason=""):
 def adjust(variant, delta, *, kind, actor, reason, counted=None):
     """A count correction, damage or internal use. Never below zero nor below live holds.
 
-    A shelf count gives `counted`: the difference is taken from the record under its row lock,
-    so a sale made while the person counted is not undone."""
+    A shelf count gives `counted`: the difference is taken from the record under its row lock. A sale
+    made before the count is not undone; one made between counting and saving cannot be told apart
+    from a count that already saw it, so the person saves at once or counts again."""
     ShopStockMovement = _models()[2]
     if kind not in ShopStockMovement.ADJUST_KINDS or not reason.strip():
         raise InsufficientStock("An adjustment needs a kind and a reason.")

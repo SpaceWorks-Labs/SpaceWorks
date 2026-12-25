@@ -27,7 +27,8 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
   const number = Number(value);
   const valid = value.trim() !== "" && Number.isInteger(number) && (kind === "count" ? number >= 0 : number > 0);
   // Damage and internal use are a signed delta. A count sends what was counted: the server takes the
-  // difference from the record as it is then, so a sale made meanwhile is not undone.
+  // difference from the record as it is when saved. A sale made before the count is therefore not undone,
+  // but one made between counting and saving cannot be told apart, so the dialog says to save at once.
   const quantity = kind === "restock" ? number : kind === "count" ? number - target.onHand : -number;
   const canSubmit = !pending && valid && (kind === "count" || quantity !== 0) && (kind === "restock" || Boolean(reason.trim()));
   const itemLabel = target.label;
@@ -47,6 +48,8 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
       {mode === "adjust" ? <SegmentedControl label={t`Why the count changes`} value={kind} options={ADJUST_KINDS} onChange={next => setKind(next as StockMove["kind"])} /> : null}
       <Field label={label}><input className="desk-input min-h-11 w-32 tabular-nums" type="number" min={0} step={1} value={value}
         onChange={event => setValue(event.target.value)} /></Field>
+      {kind === "count" ? <p className="text-sm text-muted">{t({ id: "shop.stock.saveAfterCounting",
+        message: "Save straight after counting. Count again if something was sold in between." })}</p> : null}
       {kind === "count" && valid ? <LiveStatus className="text-sm">{quantity === 0 ? t`No change.` : t`${ph({ sign: quantity > 0 ? "+" : "" })}${quantity} against the record.`}</LiveStatus> : null}
       <Field label={kind === "restock" ? t`Note (optional)` : t`Reason`}><input className="desk-input min-h-11" value={reason}
         onChange={event => setReason(event.target.value)} /></Field>

@@ -187,8 +187,8 @@ def test_a_to_buy_item_hides_staff_of_another_unit(unit, kind, action):
 def test_the_list_and_its_pages_name_the_colleague_to_whole_space_staff_only():
     from apps.maintenance.models import IssueReport
     from tests.return_helpers import make_product
-    world, lead, boss, unlimit = three("usw6-hub", "inventory.repairs", "inventory.to_buy", "safety.incidents",
-                                       modules=("procurement", "staff_admin", "maintenance"))
+    world, lead, boss, unlimit = three("usw6-hub", "inventory.maintenance", "inventory.repairs", "inventory.tobuy",
+                                       "safety.incidents")
     issue = IssueReport.objects.create(
         makerspace=world.space, area="inventory", subject_type="inventory_product", product=make_product(world.space),
         source="staff", title="Broken", description="Loose", reporter=world.boss, reporter_name="Boss Name",

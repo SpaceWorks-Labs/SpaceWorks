@@ -75,7 +75,7 @@ def test_settings_grants_list_only_people_of_the_own_unit(monkeypatch):
 
 @pytest.mark.django_db(transaction=True)
 def test_the_routes_refuse_a_limited_lead():
-    world, lead, boss, unlimit = three("usw2-settings", "public_presence.page")
+    world, lead, boss, unlimit = three("usw2-settings")
     base = f"/api/v1/admin/makerspace/{world.space.pk}"
     move = f"{base}/selfhost-move-request"
     assert lead.get(move).status_code == 200 and forbids(lead.post(move, {"note": "x"}, format="json"))

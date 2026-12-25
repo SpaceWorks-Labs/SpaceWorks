@@ -69,8 +69,8 @@ def test_a_sponsor_is_read_by_limited_staff_and_changed_by_whole_space_staff(lim
 @pytest.mark.django_db(transaction=True)
 def test_limited_staff_read_sponsors_and_change_none():
     from apps.payments.donations.models import Sponsor, SponsorTier
-    world, lead, boss, unlimit = three("us3-tier", "finance.sponsors", "charges.enabled", "charges.donations",
-                                       modules=("payments",))
+    world, lead, boss, unlimit = three("us3-tier", "finance.donations", "finance.sponsors", "charges.enabled",
+                                       "charges.donations", modules=("payments",))
     sponsor = Sponsor.objects.create(makerspace=world.space, name="Maker Mart")
     tier = SponsorTier.objects.create(makerspace=world.space, name="Gold", amount="500.00", currency="usd")
     listing, tiers = world.url("admin-sponsors"), world.url("admin-sponsor-tiers")

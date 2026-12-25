@@ -165,8 +165,8 @@ def _manager_world():
     from apps.accounts.rbac import Action
     from tests.test_machine_type_email_templates import actor_for, client_for
     w = member_world(False)
-    w.space.enabled_modules = sorted(set(w.space.enabled_modules or []) | {"maintenance"})
-    w.space.save(update_fields=["enabled_modules"])
+    w.space.enabled_features = sorted(set(w.space.enabled_features or []) | {"machines.maintenance"})
+    w.space.save(update_fields=["enabled_features"])
     actor = actor_for(w.space, "mf2-type-manager", [Action.MANAGE_MACHINES], types=[w.kind])
     return w, client_for(actor)
 

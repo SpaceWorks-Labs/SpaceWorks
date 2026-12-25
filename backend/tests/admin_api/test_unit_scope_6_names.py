@@ -102,7 +102,7 @@ def test_a_shared_view_names_no_colleague_of_another_unit(unit):
 def test_the_lists_name_the_colleague_to_whole_space_staff_only():
     from apps.card_designs.models import CardDesign, CardDesignApproval
     from apps.machines.models import Machine, MachineType
-    world, lead, boss, unlimit = three("usw6-names", "membership.cards", modules=("machines", "staff_admin"))
+    world, lead, boss, unlimit = three("usw6-names", modules=("machines", "staff_admin"))
     kind = MachineType.objects.create(makerspace=world.space, name="Mill", slug="usw6-mill")
     machine = Machine.objects.create(makerspace=world.space, machine_type=kind, name="Mill 1")
     for person in (world.boss, world.lead):

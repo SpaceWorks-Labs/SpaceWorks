@@ -33,7 +33,7 @@ def test_a_limited_lead_assigns_their_own_units_staff():
     from apps.makerspaces.models_member_units import StaffUnitScope
     from tests.fixed_roles.helpers import staff_account
 
-    world, lead, boss, unlimit = three("us3-assign", "inventory.maintenance", modules=("inventory", "maintenance"))
+    world, lead, boss, unlimit = three("us3-assign", "inventory.maintenance")
     people = {}
     for name, unit in (("mate", world.inside), ("other", world.outside)):
         people[name] = staff_account(world.space, f"us3-assign-{name}", "space_manager",

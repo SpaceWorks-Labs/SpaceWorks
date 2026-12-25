@@ -138,7 +138,7 @@ def test_the_price_card_of_a_room_is_read_only_for_a_limited_manager(limits, mon
 @pytest.mark.django_db(transaction=True)
 def test_a_limited_manager_keeps_room_work_but_not_its_price():
     from apps.bookings.models import BookableSpace
-    world, lead, boss, unlimit = three("usw4-room", "bookings.enabled", modules=("bookings",))
+    world, lead, boss, unlimit = three("usw4-room", modules=("bookings",))
     room = BookableSpace.objects.create(makerspace=world.space, name="Room", kind="meeting", payment_amount="4.00",
                                         created_by=world.boss)
     url = reverse("admin-bookable-space-detail", kwargs={"pk": room.pk})

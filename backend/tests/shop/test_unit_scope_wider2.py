@@ -19,7 +19,7 @@ from tests.admin_api.unit_scope_3_support import (  # noqa: F401
 from tests.return_helpers import authenticated_client
 from tests.shop.helpers import BASE, staff
 
-SHOP = (*BASE, "shop.cash_up", "shop.returns", "shop.receipts", "shop.tax")
+SHOP = (*BASE, "shop.cash_up", "shop.returns", "shop.receipts", "billing.tax", "shop.tax")
 
 
 def _get(view, **query):

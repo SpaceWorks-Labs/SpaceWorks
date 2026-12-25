@@ -105,7 +105,7 @@ def test_history_leaves_out_a_colleague_of_another_unit(monkeypatch):
 
 @pytest.mark.django_db(transaction=True)
 def test_the_design_routes_refuse_a_limited_lead_and_show_the_design_read_only():
-    world, lead, boss, unlimit = three("usw2-cards", "membership.cards", "membership.card_designer")
+    world, lead, boss, unlimit = three("usw2-cards")
     listed = f"/api/v1/admin/makerspaces/{world.space.pk}/card-designs"
     row = boss.get(listed).json()[0]
     url = f"/api/v1/admin/card-designs/{row['id']}"

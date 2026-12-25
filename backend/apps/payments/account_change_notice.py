@@ -55,14 +55,17 @@ def space_account_changed(makerspace_id, actor, provider):
     _queue(open_spaces().filter(pk=makerspace_id), who, provider)
 
 
-def space_settings_saved(before, row, actor):
+def changed_providers(before, row):
+    """Whose account or keys differ between a ``snapshot`` and ``row``."""
     moved = _moved(before, row)
-    if not moved:
-        return
     providers = [row.provider] if "provider" in moved else []
     providers += [key for key in ("stripe", "razorpay") if any(field.startswith(key) for field in moved)]
     providers += ["connect"] if "connect_account_id" in moved else []
-    for provider in dict.fromkeys(providers):
+    return list(dict.fromkeys(providers))
+
+
+def space_settings_saved(before, row, actor):
+    for provider in changed_providers(before, row):
         space_account_changed(row.makerspace_id, actor, provider)
 
 

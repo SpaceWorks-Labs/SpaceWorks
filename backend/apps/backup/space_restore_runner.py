@@ -104,6 +104,7 @@ def _apply_and_restore_objects(op):
     from .space_restore_apply import apply_space_restore
     from .space_restore_objects import named_files, referenced_keys, restore_objects
     from .space_restore_leftovers import as_list, delete_files_of_removed_rows
+    from .space_restore_payment_notice import account_before, tell_after_restore
     from .space_restore_pictures import follow_account_pictures
     from .space_restore_plan import MONEY_LABELS
     from .space_restore_preview import live_fingerprint, rows_after_restore_point
@@ -124,6 +125,7 @@ def _apply_and_restore_objects(op):
                 money = rows_after_restore_point(locked, MONEY_LABELS, op.snapshot_at)
                 wanted, resting = named_files(space.pk)
                 files_before = wanted | resting
+                payment_account = account_before(locked)
                 report = apply_space_restore(locked, archive)
                 from apps.data_export.loan_context_integrity import validate_loan_context_import
                 validate_loan_context_import(locked.pk)
@@ -140,6 +142,7 @@ def _apply_and_restore_objects(op):
         finally:
             for lease in leases:
                 _reopen_own_gate(space, lease, op.confirmed_by)
+        tell_after_restore(payment_account, space, op.confirmed_by)  # the gate is open again
         report["account_pictures_followed"] = follow_account_pictures(space.pk)
         restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(space.pk))
         report.update(delete_files_of_removed_rows(op, restored.pop("archived")), **restored)

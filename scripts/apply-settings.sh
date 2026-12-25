@@ -155,6 +155,7 @@ cleanup() {
 }
 trap cleanup EXIT
 acquire_update_lock
+refuse_unfinished_update
 if [[ -n "$CP_MODE" || -n "$LANDING_MODE" || -n "$NEW_DOMAIN" ]]; then
   backup_env before
   prune_env_backups

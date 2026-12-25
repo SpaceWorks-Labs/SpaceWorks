@@ -21,6 +21,7 @@ backend/.env
 /.spaceworks-answers
 /.spaceworks-layer
 /.spaceworks-update.lock
+/.spaceworks-update-pending
 staticfiles/
 
 # Node / Vite

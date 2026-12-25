@@ -141,6 +141,8 @@ restore_previous_release() {
   [[ "${SPACEWORKS_OPERATION_LOCK_HELD:-0}" == 1 ]] || die 'Release rollback requires the shared Linux host operation lock.'
   [[ ! -e "$ROOT/.spaceworks-import-pending.json" && ! -L "$ROOT/.spaceworks-import-pending.json" ]] \
     || die 'A database import is pending. Finish its recovery before rolling back a release.'
+  [[ "$(cut -d ' ' -f 2 "$ROOT/.spaceworks-update-pending" 2>/dev/null)" != @(files|restoring) ]] \
+    || die 'An update stopped while it changed server files; the database was not changed. Run the update again first.'
   local installed
   [[ -f "$VERSION_FILE" && ! -L "$VERSION_FILE" ]] || die "$refusal"
   installed="$(cat "$VERSION_FILE")"
@@ -241,7 +243,7 @@ restore_previous_release() {
   printf '%s\n' "$prior" > "$marker"
   chmod 644 "$marker"
   mv -f -- "$marker" "$VERSION_FILE"
-  rm -f -- "$ROOT/.spaceworks-transition.json" "$ROOT/.spaceworks-rollback-active"
+  rm -f -- "$ROOT/.spaceworks-transition.json" "$ROOT/.spaceworks-rollback-active" "$ROOT/.spaceworks-update-pending"
   rollback_record complete || die 'The previous release is running but writing the deployment rollback log failed.'
   ROLLBACK_IN_PROGRESS=0
   say "Rollback complete: $prior. Recorded in deployment.log."

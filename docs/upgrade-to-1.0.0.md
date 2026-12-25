@@ -99,6 +99,12 @@ that network, and an **allow** rule starts to lift the limits for it. Other rule
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
 ```
 
+**It was interrupted?** Run the same command again. It goes on where it stopped; see
+[An update that was interrupted](update-recovery.md#an-update-that-was-interrupted).
+
+**The settings changed since they were last applied?** The update stops before it changes anything and prints the command
+to run. It prints the full command for 0.9.x, which has no `apply-settings.sh`. Then run the installer again.
+
 **Make a new backup right after the update.** A whole-server backup from 0.9.x cannot be restored on 1.0.0 or newer. In
 the staff console open **Platform > Data & recovery > Backup & restore**, choose **Whole platform**, press **Create full
 deployment archive** and download it. Then

@@ -45,11 +45,13 @@ snapshot_host_configuration() {
   HOST_CONFIG_SNAPSHOT_READY=1
 }
 
+# With keep-settings the settings and their record are left as they are; the caller makes a new record.
 rollback_host_configuration() {
   [[ "${HOST_CONFIG_SNAPSHOT_READY:-0}" == 1 ]] || return 0
   local state relative destination temporary
   while read -r state relative; do
     bundle_path_safe "$relative" || return
+    [[ "${1:-}" != keep-settings || ( "$relative" != .env && "$relative" != .spaceworks-layer ) ]] || continue
     destination="$ROOT/$relative"
     if [[ "$state" == present ]]; then
       temporary="$(mktemp "$(dirname "$destination")/.deploy-recover.XXXXXX")" || return
@@ -59,7 +61,7 @@ rollback_host_configuration() {
       rm -f -- "$destination" || return
     fi
   done < "$HOST_CONFIG_BACKUP_DIR/files"
-  if [[ -f "$HOST_CONFIG_BACKUP_DIR/records.json" ]]; then
+  if [[ "${1:-}" != keep-settings && -f "$HOST_CONFIG_BACKUP_DIR/records.json" ]]; then
     docker run --rm --user 0:0 --network none --entrypoint python \
       -v "$OPS_DIR:/ops" -v "$HOST_CONFIG_BACKUP_DIR:/snapshot" "$HOST_RECORD_SNAPSHOT_IMAGE" \
       -c "$(cat "$UPDATE_SCRIPT_DIR/installer/record-snapshot.py")" restore /ops /snapshot/records.json || return

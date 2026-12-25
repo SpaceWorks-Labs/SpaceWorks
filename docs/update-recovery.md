@@ -37,6 +37,29 @@ printed by the updater. It reuses the recorded target release, database identity
 backup. Interruptions before topology preparation still require supervised recovery from the
 retained backup.
 
+## An update that was interrupted
+
+The power went, or the terminal closed, during an update? Run the installer again and choose
+**1) Update to this release**. It is the same command each time, also when the site is down:
+
+```bash
+curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
+```
+
+It finds where the update stopped:
+
+- **While server files were changing.** The old app was not touched. The installer puts the old server files back and
+  starts the update again.
+- **After the app was stopped.** It finishes the update with the release, the backup and the copy of the old server files
+  that were recorded. It does not need the app to run.
+
+Your settings stay as they are now, with any change you made in between. Until the update is complete,
+`apply-settings.sh` refuses, so that new settings do not mix with half-changed files. If you started the app by hand
+after the migrations began, `--rollback` is not offered later, because the backup does not hold what was written since.
+
+An update that **failed** and went back to the old release by itself needs nothing special: correct the cause and run the
+same command.
+
 ## Verify a hosted frontend
 
 The updater checks the running backend's complete revision and private readiness before

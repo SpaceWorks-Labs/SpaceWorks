@@ -99,6 +99,7 @@ printf '%s\n' "$*" >> "$TEST_DOCKER_LOG"
 case "$*" in
   "run "*/validate-compose-wrapper.py*|"run "*/configure-compose-wrapper.py*|"run "*records.json*|"run "*/update-rollback-record.py*)
     MSYS_NO_PATHCONV=1 exec "$TEST_PYTHON" "$TEST_FAKE_DOCKER" "$TEST_REPO" "$@" ;;
+  "inspect --format {{.State.StartedAt}} "*) echo "${TEST_APP_STARTED:-2020-01-01T00:00:00Z}"; exit 0 ;;
   "run "*" -s") cat >/dev/null; printf 'age1%058d\n' 0; exit 0 ;;
   "image inspect "*) [[ " ${TEST_MISSING_IMAGES:-} " != *" ${!#} "* ]] || exit 1; printf 'sha256:%064d\n' 0; exit 0 ;;
 esac
@@ -110,7 +111,7 @@ STOP = r'''
 stop_here() { [[ "${TEST_STOP:-}" != "$1" ]] || { trap - EXIT; exit 137; }; }
 stop_around() {
   eval "real_$(declare -f "$1")"
-  eval "$1() { stop_here before-$1; real_$1 \"\$@\" || return; stop_here after-$1; }"
+  eval "$1() { stop_here before-$1; [[ \"\${TEST_STOP:-}\" != fail-$1 ]] || return 1; real_$1 \"\$@\" || return; stop_here after-$1; }"
 }
 '''
 STOPS = {
@@ -127,6 +128,9 @@ case "$*" in
   "bundled stop "*) : > "$state" ;;
   "bundled up -d --no-deps "*) rm -f -- "$state" ;;
   "bundled ps -q --status running "*) [[ -e "$state" ]] || echo service-container; exit 0 ;;
+  # As with the real program: a stopped app cannot run a command and is not in the list of running containers.
+  "bundled exec -T backend "*) [[ ! -e "$state" ]] || exit 1 ;;
+  "bundled ps -q backend"|"bundled ps --quiet backend") [[ ! -e "$state" ]] || exit 0 ;;
 esac
 '''
 

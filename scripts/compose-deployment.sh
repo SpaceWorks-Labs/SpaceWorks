@@ -175,6 +175,15 @@ installed_release_tag() {
   printf '%s' "$tag"
 }
 
+# New settings would be mixed with half-replaced server files. After a failed update that went back to the
+# old app by itself (step "reverted") they are fine.
+refuse_unfinished_update() {
+  [[ -e "$ROOT/.spaceworks-update-pending" ]] || return 0
+  [[ "$(cut -d ' ' -f 2 "$ROOT/.spaceworks-update-pending")" != reverted ]] || return 0
+  echo 'An update did not finish. Run the update again first: it goes on where it stopped (docs/update-recovery.md).' >&2
+  return 64
+}
+
 # An import, a rollback or a restore that was cut off leaves the app stopped on purpose: starting it would
 # let people write to a half-replaced database. IMAGE is a local backend image. Callers hold both locks.
 refuse_unfinished_recovery() {

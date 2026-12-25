@@ -42,7 +42,7 @@ MODULE_CONFIRM_REMOVALS=0
 NO_MODULE_CHANGES=0
 REQUESTED_VERSION=""
 RELEASE_ROLLBACK=0
-BUNDLE_STAGE="" PRE_H1_BACKUP=""
+BUNDLE_STAGE="" PRE_H1_BACKUP="" UPDATE_RESUME=0 UPDATE_STEP=""
 say() { printf '[Space Works updater] %s\n' "$*"; }
 warn() { printf '[Space Works updater] WARNING: %s\n' "$*" >&2; }
 die() { printf '[Space Works updater] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -98,13 +98,17 @@ cleanup() {
   set +e
   if [[ "$deployment_started" == 1 && "$release_healthy" == 0 ]]; then
     rollback_application_images
-    [[ "${UPDATE_ROLLBACK_PROVEN:-0}" != 1 ]] || seal_update_backups rolled_back \
-      || warn 'Healthy image rollback retained private backups without automatic expiry.'
+    if [[ "${UPDATE_ROLLBACK_PROVEN:-0}" == 1 ]]; then
+      # The next update first puts the old server files back, so their copy must not expire.
+      [[ -n "$PRE_H1_BACKUP" ]] || { write_update_journal reverted && HOST_CONFIG_BACKUP_DIR=''; }
+      seal_update_backups rolled_back || warn 'Healthy image rollback retained private backups without automatic expiry.'
+    fi
   fi
   if [[ "$exit_code" != 0 && "$host_configuration_started" == 1 && "$deployment_started" == 0 ]]; then
     warn "Host configuration upgrade stopped before deployment; the database was not replaced."
     if declare -F rollback_host_configuration >/dev/null && rollback_host_configuration; then
       say 'Restored the exact previous host files, environment and topology records; keep the database backup.'
+      clear_update_journal
       seal_update_backups rolled_back || warn 'Configuration rollback retained backups without automatic expiry.'
     else
       warn 'Host rollback needs recovery from the private host-config snapshot; keep writers stopped.'
@@ -131,8 +135,9 @@ if [[ "$RELEASE_ROLLBACK" == 1 ]]; then restore_previous_release; exit 0; fi
 # The installed release was pulled under the old organisation name on older servers.
 alias_renamed_release_images "$(cat "$VERSION_FILE" 2>/dev/null)" || die 'Could not give the installed images their new name.'
 source "$UPDATE_SCRIPT_DIR/installer/pre-h1.sh"
+resume_interrupted_update
 transition_pre_h1
-[[ -n "${PRE_H1_BACKUP:-}" ]] || require_applied_settings
+[[ -n "${PRE_H1_BACKUP:-}" || "$UPDATE_RESUME" == 1 ]] || require_applied_settings
 source "$UPDATE_SCRIPT_DIR/retire-update-polling.sh"
 retire_update_polling
 if [[ "$MODULE_REQUESTED" == 1 ]]; then
@@ -146,7 +151,7 @@ if [[ "$MODULE_ONLY" == 1 ]]; then
   say "Module review complete."
   exit 0
 fi
-if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
+if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   # A pinned deployment checks its exact tag, including releases beyond the list's first page.
   if [[ -n "$REQUESTED_VERSION" ]]; then
     RELEASE_API="https://api.github.com/repos/$SPACEWORKS_REPOSITORY/releases/tags/v$REQUESTED_VERSION"
@@ -192,6 +197,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   prepare_host_bundle_snapshot
   # From here to the new record below, only this program changes the files that the record covers.
   require_applied_settings
+  write_update_journal files || die 'Could not record the progress of the update.'
   source "$UPDATE_SCRIPT_DIR/retire-update-tombstone.sh"
   retire_update_tombstone
   install_staged_host_bundle "$(cd "$UPDATE_SCRIPT_DIR/.." && pwd)"
@@ -232,17 +238,18 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   install_producer_capability
   save_release_rollback "$previous_version" \
     "$SPACEWORKS_PRIVILEGED_TARGET_NAME|$SPACEWORKS_PRIVILEGED_TARGET_OID|$SPACEWORKS_PRIVILEGED_TARGET_UUID"
+  write_update_journal stopped || die 'Could not record the progress of the update.'
+fi
+if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   say "Running migrations and replacing application containers."
   # Always exclude every local writer before the migrate dependency can start.
   # This also covers irreversible data migrations; external writers must be fenced by the operator.
   deployment_started=1
   "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}"
   rollback_target=("$SPACEWORKS_PRIVILEGED_TARGET_NAME" "$SPACEWORKS_PRIVILEGED_TARGET_OID" "$SPACEWORKS_PRIVILEGED_TARGET_UUID")
-  check_update_backup_before_migration "${rollback_target[@]}"
+  begin_update_migration "${rollback_target[@]}"
   prepare_update_runtime
-  if [[ -n "$previous_version" ]]; then
-    checkpoint_migrated_release "${rollback_target[@]}" || die 'Could not record the migration checkpoint.'
-  fi
+  record_update_checkpoint "${rollback_target[@]}"
   start_update_runtime
   refresh_update_proxy_edges
   verify_running_release "$version" || die "Could not verify the revision and readiness of release $version. The backup is backups/$backup_name."
@@ -262,6 +269,7 @@ fi
 [[ ! -L "$RETENTION_PENDING" ]] && { [[ -d "$RETENTION_PENDING" ]] || (umask 077; mkdir -- "$RETENTION_PENDING"); } \
   || retry_after_health_check 'Could not mark retention maintenance as pending.'
 write_installed_version || retry_after_health_check 'Could not write the installed release version.'
+clear_update_journal
 retained_paths=("$ROOT/backups/$backup_name" "$ROOT/backups/$backup_name.state.json")
 [[ -z "${HOST_CONFIG_BACKUP_DIR:-}" ]] || retained_paths+=("$HOST_CONFIG_BACKUP_DIR")
 source "$UPDATE_SCRIPT_DIR/installer/retention.sh"

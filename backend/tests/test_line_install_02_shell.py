@@ -715,8 +715,11 @@ class InstallerShellTests(unittest.TestCase):
             persist_verified_release() { echo revision >> "$ROOT/actions"; [[ "$TEST_FAILURE" != revision ]]; }
             """)
         self.stub("scripts/installer/update-rollback-state.sh", """
-            check_update_backup_before_migration() { :; }
-            checkpoint_migrated_release() { :; }
+            resume_interrupted_update() { :; }
+            write_update_journal() { :; }
+            clear_update_journal() { :; }
+            begin_update_migration() { :; }
+            record_update_checkpoint() { :; }
             """)
         self.stub("scripts/installer/update-restore-release.sh", "save_release_rollback() { :; }")
         self.stub("scripts/installer/privileged-target.sh", """

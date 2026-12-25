@@ -186,6 +186,8 @@ flowchart TD
 | `No published release ... was found` | Check `--version` and `--repo`; a fork must run its **Continuous Release** workflow once. |
 | `Release X predates this installer` | `--version` named a release older than 1.0.0; pin a newer one or omit `--version`. |
 | `Refusing ...: ... is installed and upgrades are forward-only` | Choose a newer release or run `scripts/update.sh --rollback`. |
+| `The settings or a server file changed since they were last applied` | `.env` or a server file was changed by hand. Run the command it prints, `bash scripts/apply-settings.sh` in the install folder. It also works while the app is stopped, and starts it. |
+| `An update did not finish` | Run the installer again and choose **1**. It goes on where the update stopped; see [An update that was interrupted](update-recovery.md#an-update-that-was-interrupted). |
 | `rollback_backup_unverified` | Check that the verified backup and matching host snapshot from the latest update are present and intact. |
 | `TCP port N is already in use` | Stop the program holding it (`sudo ss -ltnp 'sport = :N'`), or choose the own-reverse-proxy HTTPS option (port 8080). |
 | `At least 10 GB of free disk is needed` / `Insufficient host capacity` | Free disk on the install directory and Docker's data root (`docker info --format '{{.DockerRootDir}}'`). |

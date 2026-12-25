@@ -28,12 +28,12 @@ class StaffOrderDetailSerializer(StaffOrderSerializer):
     def get_place_money(self, obj):
         from .orders_money_back import owed_for
         from .orders_returned import returned
-        from .orders_settlement import place_share
+        from .place_money import place_charged
         payment = self._payment(obj)
         if obj.status != obj.Status.PAID or obj.total <= 0 or payment is None or payment.status not in PAID_PAYMENT_STATUSES:
             return []
         back = returned(obj, payment)
-        rows = [{"seat_id": seat.pk, "price": place_share(seat, payment), "returned": back.of(seat.pk),
+        rows = [{"seat_id": seat.pk, "price": place_charged(seat, payment)[1], "returned": back.of(seat.pk),
                  "owed": owed_for(seat, payment), "unknown": back.unknown}
                 for seat in obj.seats.all() if seat.status == seat.Status.UNCLAIMED]
         return PlaceMoneySerializer(rows, many=True).data

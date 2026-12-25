@@ -21,19 +21,20 @@ ZERO = Decimal("0")
 def _choices(seats, payment, back):
     from apps.makerspaces.serializers_guest_passes import masked_email
 
-    from .orders_settlement import place_share
+    from .place_money import place_charged
     return [{"seat_id": seat.pk, "number": number, "ticket": seat.line.label, "status": seat.status,
              "attendee": masked_email(seat.attendee_email) if seat.attendee_email else "",
-             "price": str(place_share(seat, payment)), "returned": str(back.of(seat.pk))}
+             "price": str(place_charged(seat, payment)[1]), "returned": str(back.of(seat.pk))}
             for number, seat in enumerate(seats, 1)]
 
 
 def _spread(amount, seats, payment, back):
-    """Fill the chosen places up to what each still holds; what is left over belongs to none."""
-    from .orders_settlement import place_share
+    """Fill the chosen places up to what each still holds; what is left over belongs to none. A place
+    holds what was charged for it, tax included."""
+    from .place_money import place_charged
     parts = []
     for seat in seats:
-        took = min(amount, max(place_share(seat, payment) - back.of(seat.pk), ZERO))
+        took = min(amount, max(place_charged(seat, payment)[1] - back.of(seat.pk), ZERO))
         if took > 0:
             parts.append((seat.pk, took))
             amount -= took

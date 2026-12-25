@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { DetailLayout } from "../../../components/layouts";
 import { KeyValueCard, StatusPill, type Action } from "../../../components/ui";
-import { eventPickupRefreshInterval, isUnpaid, orderStatus, shopMoney } from "../../shop/shopApi";
+import { eventPickupRefreshInterval, isUnpaid, moneyTaken, orderStatus, shopMoney } from "../../shop/shopApi";
 import { ShopBuyerOrderView } from "../../shop/ShopBuyerOrderView";
 import { invalidateRefundViews } from "../refunds/refundsApi";
 import { paymentStatusLabel } from "../paymentsApi";
@@ -51,7 +51,7 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
   const outside = Boolean((order as (ShopStaffOrder & { buyer_outside_unit?: boolean }) | undefined)?.buyer_outside_unit);
   if (order && receipt) return <ShopReceipt makerspaceId={makerspaceId} orderId={order.id} ownAddressOnly={outside} onBack={() => setReceipt(false)} />;
   const status = order?.status ?? "";
-  const label = orderStatus(status);
+  const label = orderStatus(status, order?.payment_status === "waived");
   // An earlier refusal belongs to the earlier try, so every dialog opens clean.
   const open = (next: Dialog) => () => {
     for (const mutation of [collect, pay, cancel, giveBack, movePickup]) mutation.reset();
@@ -110,7 +110,7 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
       onMovePickup={access.sell ? () => movePickup.mutate(undefined, { onSuccess: () => collect.reset() }) : undefined}
       movePending={movePickup.isPending} moveError={movePickup.error} /> : null}
     {order && dialog === "pay" ? <PaymentDialog open order={order} onClose={() => setDialog(null)} pending={pay.isPending} error={pay.error} onSubmit={body => pay.mutate(body)} /> : null}
-    {order && dialog === "cancel" ? <CancelDialog open paid={Boolean(order.paid_at)} onClose={() => setDialog(null)} pending={cancel.isPending}
+    {order && dialog === "cancel" ? <CancelDialog open paid={moneyTaken(order)} onClose={() => setDialog(null)} pending={cancel.isPending}
       error={cancel.error} onSubmit={reason => cancel.mutate(reason)} /> : null}
     {order && dialog === "return" ? <ShopReturnDialog open order={order} onClose={() => setDialog(null)} pending={giveBack.isPending}
       error={giveBack.error} onSubmit={(rows, reason, key) => giveBack.mutate([order.id, rows, reason, key])} /> : null}

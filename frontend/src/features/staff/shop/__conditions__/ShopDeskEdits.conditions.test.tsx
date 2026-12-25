@@ -160,7 +160,8 @@ describe("one order at the desk (ShopOrderDetail)", () => {
   });
 
   it("cancelling a paid order needs a reason, says a refund case opens, and a refusal names why", async () => {
-    serve("paid", () => { throw apiError(409, { code: "order_not_cancellable" }); });
+    // Money was taken (80.00), so a refund case opens; a paid order of nothing opens none (line-web-04a-r6 F3).
+    serve("paid", () => { throw apiError(409, { code: "order_not_cancellable" }); }, { amount_due: "80.00" });
     show();
     await menu("Cancel order");
     const dialog = await screen.findByRole("dialog");

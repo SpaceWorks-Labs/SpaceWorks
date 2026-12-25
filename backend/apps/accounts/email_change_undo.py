@@ -46,25 +46,27 @@ def recently_moved(user):
 
 
 def last_expiry(user, now):
-    """When the last open undo link ends, or ``None`` without one."""
-    return _links(user, now).order_by("-expires_at").values_list("expires_at", flat=True).first()
+    """When the last open alert ends, or ``None`` without one."""
+    return _open(user).filter(expires_at__gt=now).order_by("-expires_at").values_list("expires_at", flat=True).first()
 
 
 def discard_alerts(user, now):
-    """An account is being deleted: its alerts go, unless an undo link is open.
+    """An account is being deleted: only its expired alerts go.
 
-    Then every unexpired one stays, for the link itself and for what it has to undo. Retention and the final purge
-    delete them later.
+    Whoever asked for the deletion may not be the owner, whose link still takes back what was added and has the
+    restore mail sent. Retention and the final purge delete the others later.
     """
     from apps.accounts.models import SecurityAlert
 
-    rows = SecurityAlert.objects.filter(user_id=user.pk)
-    (rows.filter(expires_at__lte=now) if _links(user, now).exists() else rows).delete()
+    SecurityAlert.objects.filter(user_id=user.pk, expires_at__lte=now).delete()
 
 
 def tell_of_deletion(user, now):
+    """Every address that can still undo a change, and the account's own confirmed one."""
     for address in sorted(set(_links(user, now).values_list("previous_email", flat=True))):
         tell(user, address, email_change_mail.DELETION)
+    if user.email_verified_at:
+        tell(user, user.email, email_change_mail.DELETION_OWN)
 
 
 def undo_link(alert, *, lock=False):

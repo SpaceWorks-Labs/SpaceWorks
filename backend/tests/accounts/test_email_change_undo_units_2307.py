@@ -25,6 +25,9 @@ def test_a_notice_carries_no_link_and_goes_to_the_address_given(mails, what):
     if what == email_change_mail.DELETION:  # the way back is the earlier mail
         assert "about to be deleted" in mail["subject"] and "earlier e-mail" in mail["text_body"]
         assert "about to be deleted" in mail["html_body"]
+    elif what == email_change_mail.DELETION_OWN:
+        assert "about to be deleted" in mail["subject"] and '"Forgot password?"' in mail["text_body"]
+        assert "restores the account" in mail["text_body"] and "restores the account" in mail["html_body"]
     else:
         assert "contact the platform administrator" in mail["text_body"] and "was changed" in mail["subject"]
     assert "now@example.test" not in mail["text_body"] + mail["html_body"]

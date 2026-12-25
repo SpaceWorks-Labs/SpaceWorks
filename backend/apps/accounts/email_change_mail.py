@@ -8,7 +8,8 @@ them write to strangers.
 Every mail is logged under the account that caused it (``recipient_id``), not under the mailbox's owner, so deleting
 that account clears the log rows too.
 
-``notice`` tells an address that it was removed from an account or set for one (decision 2307). It never
+``notice`` tells an address that it was removed from an account or set for one (decision 2307), or that the account
+is about to be deleted. It never
 carries a link: whoever reads that mailbox gets no way into the account from it.
 """
 
@@ -23,6 +24,7 @@ EVENT = "security_email_change"
 NOTICE_EVENT = "security_email_notice"
 RETURNED, UNDONE, CONTROL_OLD, CONTROL_NEW = "returned", "undone", "control_old", "control_new"
 DELETION = "deletion"  # to the address of every open undo link
+DELETION_OWN = "deletion_own"  # to the address the account has
 UNPROVEN = "unproven"  # to an address the account never confirmed: it may be a stranger's, so no undo
 NOTICES = {
     UNDONE: gettext_noop("Someone used the security link we sent to the earlier e-mail address of your Space Works "
@@ -34,6 +36,10 @@ NOTICES = {
     DELETION: gettext_noop("Someone asked us to delete the Space Works account that used this address until recently. "
                            "If that was not you, open the link in our earlier e-mail about the changed address. It "
                            "brings this address back, and we then mail you a link that restores the account."),
+    DELETION_OWN: gettext_noop("Someone asked us to delete your Space Works account. If that was you, there is nothing to "
+                               "do. If it was not, open the link in our last security e-mail, if you got one: it removes "
+                               "sign-in methods that were added since. Then choose \"Forgot password?\" on the sign-in "
+                               "page and enter this address. We mail you a link that restores the account."),
     CONTROL_OLD: gettext_noop("A platform administrator changed the e-mail address of your Space Works account, "
                               "so this address no longer belongs to it."),
     CONTROL_NEW: gettext_noop("A platform administrator set this address for your Space Works account."),
@@ -72,6 +78,6 @@ def send(user, address, link, *, minutes):
 
 
 def notice(user, address, what):
-    subject, heading = DELETION_TITLE if what == DELETION else CHANGED_TITLE
+    subject, heading = DELETION_TITLE if what in (DELETION, DELETION_OWN) else CHANGED_TITLE
     _dispatch(user, address, subject, "security_email_notice",
               lambda: {"what": gettext(NOTICES[what]), "heading": gettext(heading), "at": timezone.now()}, NOTICE_EVENT)

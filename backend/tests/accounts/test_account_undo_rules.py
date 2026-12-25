@@ -1,4 +1,4 @@
-"""An action of an account may not weaken an open undo link (``account_undo_rules``). Without a database."""
+"""An action of an account may not weaken the link of an open alert (``account_undo_rules``). Without a database."""
 
 import ast
 from contextlib import nullcontext
@@ -34,7 +34,7 @@ def test_every_action_of_the_sign_in_routes_has_a_row():
     found = {name for path, name, view in _routes(get_resolver().url_patterns)
              if path.startswith("api/v1/auth/") and view and any(hasattr(view, method) for method in UNSAFE)}
     assert "auth-account-deletion" in found and "auth-account-merge-confirm" in found
-    assert found - set(account_undo_rules.ACTIONS) == set(), "Decide in account_undo_rules what these do to an undo link"
+    assert found - set(account_undo_rules.ACTIONS) == set(), "Decide in account_undo_rules what these do to an open alert"
     assert set(account_undo_rules.ACTIONS) - found == set(), "These no longer exist"
     decisions = {account_undo_rules.NOTHING, account_undo_rules.ADDED, account_undo_rules.REMOVED,
                  account_undo_rules.GUARDED}
@@ -56,14 +56,19 @@ def queries(monkeypatch):
     return state
 
 
-def test_deletion_keeps_the_alerts_while_an_undo_link_is_open(queries):
-    email_change_undo.discard_alerts(User(pk=7), NOW)
-    assert "expires_at" not in queries.deleted.pop().split("WHERE", 1)[1]  # none open: every alert goes, as before
-    queries.open = True
-    email_change_undo.discard_alerts(User(pk=7), NOW)
-    (kept,) = queries.deleted
-    assert '"expires_at" <=' in kept  # only what has expired
-    assert '"previous_email" = ' in queries.asked[-1] and '"used_at" IS NULL' in queries.asked[-1]
+def test_deletion_only_ever_removes_expired_alerts(queries):
+    for queries.open in (False, True):
+        email_change_undo.discard_alerts(User(pk=7), NOW)
+        assert '"expires_at" <=' in queries.deleted.pop().split("WHERE", 1)[1]
+    assert queries.asked == []  # whatever is open
+
+
+def test_the_purge_waits_for_every_open_alert(monkeypatch):
+    asked = []
+    monkeypatch.setattr(QuerySet, "first", lambda rows: asked.append(str(rows.query)) or NOW)
+    assert email_change_undo.last_expiry(User(pk=7), NOW) == NOW
+    where = asked[0].split("WHERE", 1)[1]
+    assert '"used_at" IS NULL' in where and '"expires_at" >' in where and "previous_email" not in where
 
 
 def test_deletion_leaves_the_alerts_to_that_rule():
@@ -72,13 +77,16 @@ def test_deletion_leaves_the_alerts_to_that_rule():
     assert "discard_alerts" in {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
 
 
-def test_deletion_tells_every_address_that_can_still_undo(monkeypatch):
+def test_deletion_tells_every_address_that_can_still_undo_and_the_present_one(monkeypatch):
     told = []
     monkeypatch.setattr(email_change_undo, "_links",
                         lambda user, now: SimpleNamespace(values_list=lambda *a, **k: ["b@x.test", "a@x.test", "b@x.test"]))
     monkeypatch.setattr(email_change_undo, "tell", lambda user, address, what: told.append((address, what)))
-    email_change_undo.tell_of_deletion(User(pk=7), NOW)
-    assert told == [("a@x.test", "deletion"), ("b@x.test", "deletion")]
+    email_change_undo.tell_of_deletion(User(pk=7, email="now@x.test", email_verified_at=NOW), NOW)
+    assert told == [("a@x.test", "deletion"), ("b@x.test", "deletion"), ("now@x.test", "deletion_own")]
+    told.clear()
+    email_change_undo.tell_of_deletion(User(pk=7, email="unproven@x.test"), NOW)
+    assert "unproven@x.test" not in dict(told)
 
 
 @pytest.mark.parametrize("open_link, moves, moved", [

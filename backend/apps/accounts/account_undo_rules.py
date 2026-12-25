@@ -1,12 +1,13 @@
-"""What each action of the ``/api/v1/auth/`` routes means for the undo link of a changed e-mail address.
+"""What each action of the ``/api/v1/auth/`` routes means for the links in a person's open security alerts.
 
-The rule (decision 2307): until that link has expired, nothing whoever holds the account can do may weaken it. What
+The rule (decision 2307): until such a link has expired, nothing whoever holds the account can do may weaken it. That
+is the undo link of a changed e-mail address and the link of every ordinary alert ("This wasn't me"). What
 such an action would remove is kept for the undo and only then ended. ``tests/accounts/test_account_undo_rules.py``
 fails for a route here that changes something and has no row, so a new action cannot be added without deciding this.
 
 - ``NOTHING``: it touches neither the alerts nor anything the link needs;
 - ``ADDED``: it adds a way in, and the link takes that back (``account_access_kinds``);
-- ``REMOVED``: it takes a way in away. The link needs none of them, it signs the person in by the old mailbox;
+- ``REMOVED``: it takes a way in away. The link needs none of them, it signs the person in by the mailbox;
 - ``GUARDED``: it could weaken the link, and the code named in the reason keeps it from doing so.
 """
 
@@ -29,15 +30,16 @@ ACTIONS = {
     "auth-change-password": (NOTHING, "Ends no alert."),
     "auth-forgot-password": (GUARDED, "A code asked for a moment ago does not hold back the one the link asks for "
                                       "(``security_not_me.use``)."),
-    "auth-reset-password": (GUARDED, "Ends the ordinary alerts, never an undo link "
-                                     "(``security_not_me.expire_outstanding``)."),
+    "auth-reset-password": (GUARDED, "Needs the account's mailbox. Ends the ordinary alerts sent there, never an undo "
+                                     "link, which still counts them (``security_not_me.expire_outstanding``)."),
     # The whole account.
-    "auth-account-deletion": (GUARDED, "The alerts stay, the old address is told, the purge waits for the link, and "
-                                       "using it restores the account (``email_change_undo.discard_alerts``)."),
-    "auth-account-restore-email": (NOTHING, "Ends no alert."),
-    "auth-account-restore-phone": (NOTHING, "Ends no alert."),
-    "auth-account-restore-social-start": (NOTHING, "Ends no alert."),
-    "auth-account-restore-social-complete": (NOTHING, "Ends no alert."),
+    "auth-account-deletion": (GUARDED, "Every open alert stays, the old address and the present one are told, the "
+                                       "purge waits for the last link, and using one has the restore mail sent "
+                                       "(``email_change_undo.discard_alerts``)."),
+    "auth-account-restore-email": (NOTHING, "Needs the account's mailbox and ends no alert."),
+    "auth-account-restore-phone": (NOTHING, "Ends no alert; refused while the account has an address."),
+    "auth-account-restore-social-start": (NOTHING, "Ends no alert; refused while the account has an address."),
+    "auth-account-restore-social-complete": (NOTHING, "Ends no alert; refused while the account has an address."),
     "auth-account-merge-start": (GUARDED, "An account whose address just moved is no source "
                                           "(``account_merge_eligibility.source_refusal``)."),
     "auth-account-merge-prove": (GUARDED, "Refused as at the start, and by password while a factor or recovery codes "

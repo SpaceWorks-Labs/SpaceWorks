@@ -165,7 +165,7 @@ def _attempt(request):
         user.is_active = False
         user.set_unusable_password()
         user.deletion_requested_at = now
-        # Never before an earlier owner of the address could undo its change.
+        # Never before the owner could use the link of an alert that is still open.
         user.deletion_purge_after = max(now + timedelta(days=settings.ACCOUNT_DELETION_RETENTION_DAYS),
                                         email_change_undo.last_expiry(user, now) or now)
         from apps.makerspaces.secrets import encrypt_value

@@ -58,8 +58,9 @@ def test_deletion_leaves_the_undo_link_and_it_asks_for_the_restore_mail(
     _change(user, mail, django_capture_on_commit_callbacks)
     token = _token(mail, "security_email_changed")
     _delete(user, django_capture_on_commit_callbacks)
-    (note,) = [m for m in _notices(mail) if "about to be deleted" in m["subject"]]
-    assert note["to_email"] == old and "http" not in note["text_body"]
+    notes = [m for m in _notices(mail) if "about to be deleted" in m["subject"]]
+    assert sorted(m["to_email"] for m in notes) == sorted([old, user.email])
+    assert all("http" not in m["text_body"] for m in notes)
     assert user.deletion_purge_after >= SecurityAlert.objects.get(user=user, previous_email=old).expires_at
     planned = _undo_preview(token)
     assert planned["deletion_pending"] is True and planned["sign_in_link"] is False
@@ -70,13 +71,28 @@ def test_deletion_leaves_the_undo_link_and_it_asks_for_the_restore_mail(
     assert user.email == old and user.deletion_requested_at and confirmed_address(user) == old
 
 
-def test_without_an_undo_link_deletion_still_removes_the_alerts(mail, django_capture_on_commit_callbacks):  # noqa: F811
+def test_deletion_leaves_an_ordinary_alert_that_takes_back_a_new_provider(
+        mail, resets, settings, django_capture_on_commit_callbacks):  # noqa: F811
     from apps.accounts import security_alerts
+    from apps.accounts.models_social import SocialIdentity
 
+    settings.ACCOUNT_DELETION_RETENTION_DAYS = 1
     user = person("rules-plain")
-    security_alerts.create(user, "new_device")
+    SocialIdentity.objects.create(user=user, provider="google", provider_sub="rules-added")
+    with django_capture_on_commit_callbacks(execute=True):
+        security_alerts.signin_method_linked(user)
+    token = _token(mail, "security_mfa_changed")
+    gone = SecurityAlert.objects.create(user=user, kind="new_device", nonce_digest="g" * 64,
+                                        sent_at=timezone.now() - timedelta(days=30), expires_at=timezone.now() - timedelta(days=1))
     _delete(user, django_capture_on_commit_callbacks)
-    assert not SecurityAlert.objects.filter(user=user).exists()
+    alert = SecurityAlert.objects.get(user=user)
+    assert alert.pk != gone.pk and user.deletion_purge_after >= alert.expires_at
+    (note,) = _notices(mail)
+    assert note["to_email"] == user.email and "Forgot password?" in note["text_body"] and "http" not in note["text_body"]
+    used = _not_me(token, django_capture_on_commit_callbacks).data
+    assert used["deletion_pending"] is True and used["password_reset_requested"] is True, used
+    assert used["removed"]["providers"] == ["google"] and resets == [user.email]
+    assert not SocialIdentity.objects.filter(user=user).exists()
 
 
 def test_an_account_whose_address_moved_cannot_be_linked_until_the_link_expires(

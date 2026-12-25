@@ -15,6 +15,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.core.lock_order import lock_related_makerspaces, lock_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import require_space_wide
 
 from . import areas
 from .models_contacts import CHANNELS
@@ -192,6 +193,8 @@ def set_default(actor, space, *, area, contact, machine_type=None, room=None, re
         raise ValidationError({"area": gettext("Choose machines, inventory or rooms.")})
     if not rbac.can(actor, areas.MANAGER_ACTION[area], space.pk):
         raise PermissionDenied()
+    # Decision 2297: the pre-ticked list is the whole space's.
+    require_space_wide(actor, space.pk, areas.MANAGER_ACTION[area])
     if contact.makerspace_id != space.pk:
         raise ValidationError({"contact_id": gettext("Choose a technician of this makerspace.")})
     lock_makerspaces((space.pk,), role="write")

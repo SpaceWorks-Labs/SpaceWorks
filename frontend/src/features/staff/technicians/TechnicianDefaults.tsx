@@ -6,6 +6,7 @@ import { ErrorText, Field } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { useTechnicians } from "./techniciansApi";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { WholeSpaceFieldset } from "../units/unitLimit";
 
 export type Area = "machines" | "inventory" | "rooms";
 export type TechnicianDefault = { id: number; area: Area; machine_type_id: number | null; room_id: number | null; contact_id: number };
@@ -49,6 +50,7 @@ export function TechnicianDefaults({ makerspaceId, areas }: { makerspaceId: numb
     {defaults.isLoading ? <LogoLoader label={t`Loading defaults…`} size={48} className="min-h-16 py-3" /> : null}
     {defaults.error ? <ErrorText message={defaults.error.message} /> : null}
     {defaults.data && !defaults.data.length ? <p className="text-sm text-muted">{t`No defaults yet.`}</p> : null}
+    <WholeSpaceFieldset makerspaceId={makerspaceId}><div className="grid gap-3">
     <ul className="grid gap-2">
       {(defaults.data ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-panel p-2">
         <span className="text-sm">{name(row.contact_id)} · {areaLabels()[row.area]} · {label(row)}</span>
@@ -69,6 +71,7 @@ export function TechnicianDefaults({ makerspaceId, areas }: { makerspaceId: numb
           {narrowOptions.map(row => <option key={`${row.kind}-${row.id}`} value={String(row.id)}>{row.label ?? String(row.id)}</option>)}</select></Field>
       <button type="submit" className="desk-button" disabled={!form.contact || change.isPending}>{t`Add default`}</button>
     </form> : null}
+    </div></WholeSpaceFieldset>
     {change.error ? <ErrorText message={change.error.message} /> : null}
   </section>;
 }

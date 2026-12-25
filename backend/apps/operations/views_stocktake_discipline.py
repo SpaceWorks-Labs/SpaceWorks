@@ -36,6 +36,11 @@ def space_for(actor, pk):
     return space
 
 
+def _whole_space(actor, makerspace_id):
+    """The count plan is the whole space's, like the policy above (decision 2297)."""
+    require_space_wide(actor, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
+
+
 class StrictModelSerializer(serializers.ModelSerializer):
     def to_internal_value(self, data):
         if not isinstance(data, Mapping):
@@ -130,6 +135,7 @@ class StocktakeScheduleListView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         space = serializer.context["space"]
         require_action(self.request.user, rbac.Action.MANAGE_MAKERSPACE, space.pk)
+        _whole_space(self.request.user, space.pk)
         from apps.makerspaces.guards import require_module_locked
         require_module_locked(space, "stocktake")  # fix839: gate re-checked under the makerspace row lock
         row = serializer.save(makerspace=space)
@@ -167,10 +173,12 @@ class StocktakeScheduleDetailView(generics.RetrieveUpdateDestroyAPIView):
         # fix839: apply the validated changes to a locked, fresh row (no stale full-row overwrite).
         lock_makerspaces((serializer.instance.makerspace_id,), role="write")
         serializer.instance = type(serializer.instance).objects.select_for_update().get(pk=serializer.instance.pk)
+        _whole_space(self.request.user, serializer.instance.makerspace_id)
         row = serializer.save()
         record(self.request.user, "stocktake.schedule_updated", makerspace=row.makerspace, target=row)
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        _whole_space(self.request.user, instance.makerspace_id)
         record(self.request.user, "stocktake.schedule_deleted", makerspace=instance.makerspace, target=instance)
         instance.delete()

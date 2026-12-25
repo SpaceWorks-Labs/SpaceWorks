@@ -66,7 +66,9 @@ def row_of(user, space):
     return MakerspaceMembership.staff_tracks.get(user=user, makerspace=space)
 
 
-def test_list_carries_rows_and_policy(space):
+def test_list_carries_rows_and_policy(space, monkeypatch):
+    mail = []
+    monkeypatch.setattr("apps.admin_api.views_staff_roles.makerspace_email_enabled", lambda _space: bool(mail))
     manager = make_staff(space, username="sr-manager", password=PASSWORD)
     make_staff(space, username="sr-tech", password=PASSWORD, role_slug="inventory_manager")
     response = client_for(manager).get(url(space))
@@ -75,7 +77,9 @@ def test_list_carries_rows_and_policy(space):
     policy = response.data["policy"]
     assert policy["can_manage_space_managers"] is False
     assert "space_manager" not in {role["slug"] for role in policy["grantable_roles"]}
-    assert policy["email_invites_available"] is True
+    assert policy["email_invites_available"] is False  # no mail account anywhere (persona-fx-setup F4)
+    mail.append("set up")
+    assert client_for(manager).get(url(space)).data["policy"]["email_invites_available"] is True
     assert response["Cache-Control"] == "private, no-store"
 
 

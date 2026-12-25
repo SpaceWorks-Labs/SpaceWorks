@@ -6,7 +6,7 @@ import { clearAccessToken, setAccessToken } from "../../../../lib/api";
 import { setRouteSessionContext } from "../../../../lib/api/sessionContext";
 import { expectNoA11yViolations } from "../../../../test/axe";
 import { StaffRolesPanel } from "./StaffRolesPanel";
-import { staffRolesKey, type StaffRoleRow, type StaffRolesPolicy } from "./staffRolesApi";
+import { deliveryText, staffRolesKey, type StaffRoleRow, type StaffRolesPolicy } from "./staffRolesApi";
 
 const policy: StaffRolesPolicy = {
   grantable_roles: [{ slug: "inventory_manager", name: "Inventory Manager", combinable: true },
@@ -214,4 +214,9 @@ it("shows no limit to whole-space staff, who still set one for others", async ()
   await screen.findByRole("dialog");
   expect(screen.queryByText(/Your access is limited to/)).not.toBeInTheDocument();
   await waitFor(() => expect(calls.some(call => /unit/.test(call.path))).toBe(true));
+});
+
+it("blames the mail account, not the address, when email does not work (persona-fx-setup F4)", () => {
+  expect(deliveryText("unavailable")).toBe("The invitation could not be sent because email isn't working for this space. Ask your platform administrator to check it, then resend from Invitations.");
+  expect(deliveryText("failed")).toBe("The email could not be sent; ask them to check the address and resend.");
 });

@@ -131,7 +131,7 @@ export function StaffStep({ makerspace }: StepProps) {
   if (roles.error) return <ErrorText message={staffRoleErrorText(roles.error)} />;
   const policy = roles.data.policy;
   if (!policy.email_invites_available) {
-    return <p className="text-sm text-muted">{t`Email is not set up on this server yet, so invitations can't be sent. Skip this step; you can invite staff later from People › Staff & roles.`}</p>;
+    return <p className="text-sm text-muted">{t`Email isn't set up for this space yet, so invitations can't be sent. Ask your platform administrator, or give a staff role to an existing member in People › Staff & roles.`}</p>;
   }
   const ready = email.trim().length > 0 && validRoleSet(policy, draft.roles);
   const submit = () => { if (ready && !invite.isPending) invite.mutate(); };

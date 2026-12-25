@@ -7,8 +7,10 @@ intervals wholly in a gap may collapse and are ignored. Hours are advisory here:
 this module does not impose booking/presence policy.
 """
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
+
+from django.utils import formats
 
 from .profile_validation import WEEKDAYS
 
@@ -21,6 +23,23 @@ def _aware(dt):
 
 def to_local(makerspace, dt):
     return _aware(dt).astimezone(ZoneInfo(makerspace.timezone))
+
+
+def in_zone(zone_name, dt):
+    """``dt`` on the named zone's clock; on UTC for a name this server does not know."""
+    try:
+        zone = ZoneInfo(zone_name or "UTC")
+    except Exception:
+        zone = timezone.utc
+    return _aware(dt).astimezone(zone)
+
+
+def clock_text(zone, dt):
+    """A moment as mails and notices write it: the active locale's date and time, with the zone named.
+
+    ``zone`` is a zone name or a ``tzinfo``: the event's for what happens at an event, else the space's."""
+    local = _aware(dt).astimezone(zone) if isinstance(zone, tzinfo) else in_zone(zone, dt)
+    return f"{formats.date_format(local, 'DATETIME_FORMAT')} {local:%Z}"
 
 
 def local_date_expression(instant_field, timezone_field):

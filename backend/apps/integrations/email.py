@@ -152,6 +152,24 @@ def email_enabled() -> bool:
     )
 
 
+def makerspace_email_enabled(makerspace) -> bool:
+    """Would ``makerspace_mail_connection`` reach a real mail account now: the space's own, else the platform's?"""
+    from apps.managed_hosting.platform_switch import platform_allowed
+    from .mail_providers.selection import stored_config
+    from .space_smtp_gate import own_smtp_in_use, smtp_verified
+    try:
+        if own_smtp_in_use(makerspace):
+            if smtp_verified(makerspace):
+                makerspace.get_smtp_password()  # an unreadable password sends nothing
+                return _is_smtp_backend() or settings.DEBUG
+        elif stored_config(makerspace, tenant=True) is not None:
+            return True
+    except Exception:
+        logger.warning("makerspace_email_configuration_unavailable", extra={"makerspace_id": makerspace.pk})
+        return False
+    return platform_allowed(makerspace, "email") and email_enabled()
+
+
 def send_password_reset_email(recipient, reset_url):
     from apps.integrations.dispatch import dispatch_email
 

@@ -96,7 +96,7 @@ it("explains when email is not set up instead of offering an invite that cannot 
   localStorage.setItem("spaceworks.setup.wizard:manager:7", JSON.stringify({ step: 4, finished: false, started: true }));
   staffRequest.mockResolvedValue({ count: 0, next: null, previous: null, results: [], policy: { ...policy, email_invites_available: false } });
   mount();
-  expect(await screen.findByText(/Email is not set up on this server yet/)).toBeVisible();
+  expect(await screen.findByText(/Email isn't set up for this space yet.*give a staff role to an existing member/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Send invitation" })).not.toBeInTheDocument();
 });
 

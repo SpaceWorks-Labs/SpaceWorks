@@ -36,7 +36,9 @@ class StaffInvitationSerializer(PiiMaskingSerializerMixin, serializers.ModelSeri
 
 
 class StaffInvitationDeliverySerializer(StaffInvitationSerializer):
-    delivery_status = serializers.CharField(help_text="Whether the invitation email was sent; never the link.")
+    delivery_status = serializers.CharField(help_text=(
+        "Never the link. sent, pending or sending; already_created; unavailable (e-mail does not work for this "
+        "space); failed or skipped (this address was refused)."))
 
     class Meta(StaffInvitationSerializer.Meta):
         fields = [*StaffInvitationSerializer.Meta.fields, "delivery_status"]

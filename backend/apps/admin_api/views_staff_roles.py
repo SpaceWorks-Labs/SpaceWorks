@@ -17,6 +17,7 @@ from apps.accounts import staff_account_lifecycle as lifecycle, staff_account_se
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.accounts.services_staff_invitations import issue, onboarding_available
+from apps.integrations.email import makerspace_email_enabled
 from apps.accounts.staff_account_policy import scoped_space
 from apps.accounts.staff_invitation_delivery import deliver
 from apps.admin_api.permissions import IsActiveStaff
@@ -77,7 +78,7 @@ def policy(space, superadmin, actor):
                  and (slug not in ROLE_MODULES or module_enabled(space, ROLE_MODULES[slug]))]
     return {"limited_to": limit_names(actor, space.pk),
             "grantable_roles": grantable, "can_manage_space_managers": superadmin,
-            "email_invites_available": onboarding_available(space),
+            "email_invites_available": onboarding_available(space) and makerspace_email_enabled(space),
             "machine_types": list(assignable_machine_types(space).values("id", "name")),
             "machines": list(assignable_machines(space).values("id", "name", "machine_type_id")),
             "scoped_role_slugs": sorted(SCOPED_ROLE_SLUGS)}
@@ -86,7 +87,8 @@ def policy(space, superadmin, actor):
 class StaffRoleListCreateView(StaffRoleBase):
     @extend_schema(tags=TAGS, summary="List a makerspace's staff roles",
                    description="One row per person holding staff roles here, with the viewer's policy "
-                               "(grantable roles, machine types, whether email invitations are on). A Space Manager "
+                               "(grantable roles, machine types, whether an email invitation can be sent: the "
+                               "switches are on and a mail account is set up for the space or the platform). A Space Manager "
                                "limited to a unit sees only staff limited inside that unit; `policy.limited_to` "
                                "names the limit, which everyone they grant or invite also gets.",
                    parameters=[OpenApiParameter("include_revoked", str, enum=["0", "1"]),

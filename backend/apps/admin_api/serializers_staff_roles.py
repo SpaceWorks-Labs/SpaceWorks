@@ -174,4 +174,6 @@ class StaffRoleCreatedSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=("granted", "invited"))
     staff_role = StaffRoleSerializer(allow_null=True)
     invitation_id = serializers.IntegerField(allow_null=True)
-    delivery_status = serializers.CharField(allow_null=True, help_text="Invitations only; never the link.")
+    delivery_status = serializers.CharField(allow_null=True, help_text=(
+        "Invitations only; never the link. unavailable: e-mail does not work for this space. failed or skipped: "
+        "this address was refused."))

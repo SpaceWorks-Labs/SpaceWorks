@@ -35,12 +35,20 @@ def _role_names(invitation):
     return ", ".join(names.get(slug, slug) for slug in invitation.role_snapshot) or invitation.role.name
 
 
+def _status_of(log):
+    """``unavailable`` when mail does not work here; ``failed``/``skipped`` when it is this one address."""
+    if log.status not in ("failed", "skipped") or "RecipientsRefused" in log.error or "suppress" in log.error or "opted_out" in log.error:
+        return log.status
+    return "unavailable"
+
+
 def deliver(invitation, raw):
     """After commit. Returns ``{"delivery_status": ...}`` (never the link)."""
     if not raw:
         return {"delivery_status": "already_created"}
     from apps.integrations.dispatch import dispatch_email
     from apps.integrations.invite_chat import dispatch_invite_chat
+    from apps.makerspaces.local_time import clock_text
 
     space, link, roles = invitation.makerspace, accept_link(invitation, raw), _role_names(invitation)
     label = f"You are invited to be {roles} at {space.name}"
@@ -48,11 +56,11 @@ def deliver(invitation, raw):
     try:
         log = dispatch_email(
             to_email=invitation.email, subject=gettext('Staff invitation to {name}').format(name=space.name),
-            text_body=gettext('{label}.\nAccept: {link}\nExpires: {value}.\nSign in to your own account (or create one with this email address) to accept; we will email you a code to confirm the address. If you did not expect this invitation, ignore it.').format(label=label, link=link, value=invitation.expires_at.isoformat()),
+            text_body=gettext('{label}.\nAccept: {link}\nExpires: {value}.\nSign in to your own account (or create one with this email address) to accept; we will email you a code to confirm the address. If you did not expect this invitation, ignore it.').format(label=label, link=link, value=clock_text(space.timezone, invitation.expires_at)),
             makerspace=space, stream="account", event="staff_invitation", audience="staff",
             persist_body=False, sync=True,
         )
-        status = log.status
+        status = _status_of(log)
     except Exception:
         # No exception text or traceback: provider failures can carry credentials.
         logger.warning("staff_invitation_delivery_failed", extra={"invitation_id": invitation.pk})

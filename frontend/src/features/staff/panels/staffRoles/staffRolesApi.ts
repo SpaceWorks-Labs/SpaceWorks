@@ -96,6 +96,7 @@ export function deliveryText(status: string | null | undefined) {
   if (status === "already_created") return t`This invitation is already open.`;
   if (status === "sent") return t`Invitation email sent.`;
   if (status === "pending" || status === "sending") return t`Invitation email queued. It is being sent now.`;
+  if (status === "unavailable") return t`The invitation could not be sent because email isn't working for this space. Ask your platform administrator to check it, then resend from Invitations.`;
   return t`The email could not be sent; ask them to check the address and resend.`;
 }
 

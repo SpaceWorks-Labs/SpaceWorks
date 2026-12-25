@@ -79,9 +79,9 @@ def test_former_gap_has_live_switches_and_an_executable_proof(keys, path, name, 
 def test_all_57_former_gaps_and_the_deposit_http_subgap_have_one_inventory_entry():
     keys = [key for group in GROUPS for key in group[0]]
     assert len(keys) == len(set(keys)) == 58
-    from tests.modules.switch_matrix_object_contracts_rest import OPERATIONS, keys_for, object_cases
+    from tests.modules.switch_matrix_object_contracts_rest import OPERATIONS, SHARDS, keys_for, object_cases
     for key in ("events.crew_claims", "events.staff_claims"):
         indexes = {index for index, op in enumerate(OPERATIONS) if key in keys_for(op)}
         assert indexes
         assert {(index, key, native) for index in indexes for native in (False, True)} <= {
-            case for shard in range(4) for case in object_cases(shard)}
+            case for shard in range(SHARDS) for case in object_cases(shard)}

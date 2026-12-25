@@ -1,4 +1,4 @@
-"""CX11B seeded object switch contracts, shard 4/5."""
+"""CX11B seeded object switch contracts, shard 4/6."""
 import pytest
 from tests.modules.test_switch_matrix_objects_rest_isolation import PHASES, cx11b_isolated_phase  # noqa: F401
 
@@ -7,7 +7,7 @@ from tests.modules.switch_matrix_object_contracts_rest import case_id, object_ca
 from tests.modules.test_switch_matrix_objects_rest_support import run
 
 pytestmark = pytest.mark.django_db(transaction=True)
-CASES = object_cases(3, shards=5)
+CASES = object_cases(3, shards=6)
 assert len(CASES) * len(PHASES) <= 150
 
 

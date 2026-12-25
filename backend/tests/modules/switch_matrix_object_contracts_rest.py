@@ -203,7 +203,7 @@ OPERATIONS += tuple(Operation("reimbursement", name, method, extra_modules=("eve
     for name, method in REIMBURSEMENT_OPERATIONS)
 
 
-SHARDS = 5
+SHARDS = 6  # 76 cases x 2 phases passed the 150-per-file limit at five shards
 
 
 def keys_for(operation):

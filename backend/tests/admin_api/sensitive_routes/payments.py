@@ -110,7 +110,7 @@ ROWS = {
     "payments.views_pricing_items.PriceOverrideView.get": ("money | unit",
         'Shares its module with the save, whose refunds need whole-space staff; prices name nobody.'),
     "payments.views_pricing_items.PriceOverrideView.put": ("money | unit",
-        'Limited staff may change a price, but not one whose refunds reach people of every unit (2237).'),
+        'Prices every unit pays are set by whole-space staff (2301, 2321); so are saves that refund people (2237).'),
     "payments.views_reconciliation.PaymentBulkMarkOfflineView.post": "money,person | unit,window",
     "payments.views_reconciliation.PaymentBulkWaiveView.post": "money,person | unit,window",
     "payments.views_reconciliation.PaymentListView.get": "money,person | unit",

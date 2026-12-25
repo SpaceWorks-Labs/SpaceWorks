@@ -63,4 +63,5 @@ def require_no_other_copy(pairing):
         target_makerspace__lifecycle_state__in=(target_state.IMPORTING, target_state.ABORTED),
     ).exists():
         raise TransitionConflictError(gettext(
-            "Another space from this archive is live or suspended on this server, so the move cannot be aborted."))
+            "Another space from this archive exists on this server and could be opened again. "
+            "Archive it and delete it for good, then try again."))

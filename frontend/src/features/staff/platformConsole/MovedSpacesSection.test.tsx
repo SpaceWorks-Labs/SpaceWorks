@@ -48,7 +48,7 @@ it("keeps a reopened move as history, without a way to recover it", async () => 
   expect(old.queryByLabelText(/You get it there with Stop the import for good/)).toBeNull();
   expect(old.queryByRole("button", { name: /Recover source/ })).toBeNull();
   expect(old.queryByRole("button", { name: "Get the switch-over receipt" })).toBeNull();
-  expect(old.getByText(/If the lost server comes back, keep it offline/)).toBeVisible();
+  expect(old.getByText(/If the lost server comes back, keep it closed to everyone but you/)).toBeVisible();
 });
 
 it("reaches a move that is older than the first page", async () => {

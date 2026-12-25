@@ -7,7 +7,7 @@ import { forceReopenSource } from "./sourceReopenApi";
 import { ErrorText } from "./tenantMigrationUi";
 
 /** Said before a forced reopening and afterwards: the old receipt may already be on the other server. */
-export const ifServerComesBack = () => t`If the lost server comes back, keep it offline until its copy is off. Do not activate the import there: choose Stop the import for good. If the copy is already active, archive it there first.`;
+export const ifServerComesBack = () => t`If the lost server comes back, keep it closed to everyone but you. If the copy is not active yet, choose Stop the import for good there. If it is already active, archive it there; no receipt is needed.`;
 
 /** For a new server that is gone for good, so it can never give an abort receipt (decision 2269). */
 export function ForceReopenSource({ makerspaceId, pairingId, spaceName, onReopened }: {

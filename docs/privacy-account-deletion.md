@@ -21,6 +21,17 @@ Charges need none of this: the person can still pay them at `/member/archived`.
 A space you handed over as a file (self-host move) and archived here counts as archived too. When the new server has it, you can
 **Purge** the copy here instead; that is refused while the copy still has unsettled money.
 
+**The space is paused or read-only.** A person with nothing open there can delete their account all the same. With something
+open they need the staff, who cannot record anything in either state.
+
+1. Choose **Unblock** (paused) or **Lift read-only**.
+2. Let the staff finish what is open, as in step 3 above.
+3. Choose **Suspend** or **Make read-only** again if it is still needed.
+4. Ask the person to press **Refresh deletion check**.
+
+**The space is "temporarily unavailable" for longer than a day.** A move that was given up left it paused. End the pause:
+**Move a space**, last step, **Reopen**.
+
 **The space moved to another server.** The copy here stays closed for good, so nothing can be recorded in it, and
 **Unarchive** is refused. What is open is settled on the new server.
 

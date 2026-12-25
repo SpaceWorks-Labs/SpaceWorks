@@ -82,8 +82,19 @@ def test_a_closed_space_is_not_called_temporary_and_still_blocks(collect, why, w
     assert (("active_loans", 7) in rows) == (why == "archived")
 
 
-def test_a_paused_space_is_still_temporary(collect):
-    assert "temporarily" in collect(gated=[7])["makerspace_gated", 7]["detail"]
+def test_a_frozen_space_is_temporary_and_says_when_to_ask(collect):
+    for state in (None, {7: "paused"}, {7: "read_only"}):
+        detail = collect(gated=[7], state=state)["makerspace_gated", 7]["detail"]
+        assert "temporarily" in detail and "longer than a day" in detail
+
+
+@pytest.mark.parametrize("why", ["paused", "read_only"])
+def test_a_paused_or_read_only_space_blocks_only_with_something_open_and_names_the_operator(collect, why):
+    assert collect(state={7: why}) == {}
+    rows = collect(account=[("active_loans", 7), ("refund_in_progress", 7)], state={7: why})
+    assert "staff cannot do this now. Ask the operator" in rows["active_loans", 7]["detail"]
+    assert rows["active_loans", 7]["makerspace_closed"] == (why == "paused")
+    assert "operator" not in rows["refund_in_progress", 7]["detail"]  # it settles by itself
 
 
 def test_no_space_loses_its_last_blocker(collect):
@@ -93,9 +104,11 @@ def test_no_space_loses_its_last_blocker(collect):
 def test_why_a_space_is_closed(monkeypatch):
     monkeypatch.setattr(SourceMigrationGate, "objects", Values([1]))
     monkeypatch.setattr(Makerspace, "objects", Values([
-        (1, "active", "2026-01-01"), (2, "aborted", None), (3, "active", "2026-01-01"), (4, "suspended", None),
-        (5, "importing", None)]))
-    assert closed.closed_spaces({1, 2, 3, 4, 5}) == {1: "moved", 2: "cancelled", 3: "archived"}
+        (1, "active", "2026-01-01", None), (2, "aborted", None, None), (3, "active", "2026-01-01", None),
+        (4, "suspended", None, None), (5, "importing", None, None), (6, "active", None, "2026-01-01"),
+        (7, "active", None, None)]))
+    assert closed.closed_spaces({1, 2, 3, 4, 5, 6, 7}) == {
+        1: "moved", 2: "cancelled", 3: "archived", 4: "paused", 6: "read_only"}
 
 
 @pytest.mark.parametrize("purge", [True, False])

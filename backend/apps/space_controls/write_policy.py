@@ -15,6 +15,7 @@ notification delivery. So no view, task or message needs its own patch.
 * READ-ONLY refuses only where enforcement is switched on: unsafe HTTP requests (except
   exports and the space controls) and scheduled sweeps that create records. Delivery of
   existing messages, expiry, retention and settlement keep running: they create nothing new.
+* A person may leave, withdraw a consent, unsubscribe and delete their account in either state (``personal_rights``).
 * The live platform SUPERADMIN may write in either state (#195, applying #110/#190):
   ``superadmin_bypass`` admits it and audits every such write. Everyone else is refused.
 """
@@ -52,7 +53,7 @@ PAYMENT_ROUTES = frozenset({"admin-makerspace-hosting-invoice-checkout"})
 READ_ONLY_ROUTES = frozenset("""
 one-click-unsubscribe email-bounce-webhook email-provider-webhook telegram-webhook
 data-export-list-create data-export-detail data-export-download-url member-subject-export-list
-member-subject-export-detail member-saved-details-export-create admin-makerspace-pii-access
+member-subject-export-detail member-subject-export-download member-saved-details-export-create admin-makerspace-pii-access
 admin-inventory-export to-buy-export report-export ledger-export finance-event-payout-export
 report-export-job report-export-job-download report-export-job-ticket
 platform-tenant-report-job platform-tenant-report-download platform-tenant-report-ticket

@@ -25,6 +25,7 @@ from apps.audit import services as audit
 from apps.encryption.write_fence import lock_shared_pii_fences
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
 from apps.organizations.models import Organization
+from apps.space_controls.personal_rights import leaving
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 
@@ -70,6 +71,7 @@ def _gates(ids):
     return gated
 
 
+@leaving()
 def preview(request):
     from apps.accounts.account_kind_guards import require_member_account
     require_member_account(request.user)
@@ -119,6 +121,7 @@ def _audit_refusal(user, blockers):
                  meta={"blocker_codes": sorted({row["code"] for row in blockers})})
 
 
+@leaving()
 def _attempt(request):
     ids, org_ids = tenant_ids(request.user), organization_ids(request.user)
     with transaction.atomic():

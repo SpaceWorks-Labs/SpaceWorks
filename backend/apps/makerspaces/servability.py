@@ -46,7 +46,7 @@ def superadmin_admitted() -> bool:
 
 @contextmanager
 def admitting_paused():
-    """Stopping a machine works in a paused space, for the people who may run it (decision 2328)."""
+    """Stopping a machine (decision 2328) and ending something about yourself (``personal_rights``) work in a paused space."""
     token = _stop_admitted.set(True)
     try:
         yield

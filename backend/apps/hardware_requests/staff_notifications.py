@@ -1,4 +1,5 @@
 from apps.hardware_requests.display import requester_label
+from apps.makerspaces.local_time import clock_text
 
 
 def _staff_summary(request):
@@ -13,7 +14,7 @@ def _staff_summary(request):
     if request.assigned_box_id:
         lines.append(f"Box: {request.assigned_box.code}")
     if request.return_due_at:
-        lines.append(f"Return due: {request.return_due_at}")
+        lines.append(f"Return due: {clock_text(request.makerspace.timezone, request.return_due_at)}")
     if request.rejection_reason:
         lines.append(f"Reason: {request.rejection_reason}")
     return "\n".join(lines)

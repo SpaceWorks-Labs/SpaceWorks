@@ -7,10 +7,12 @@ intervals wholly in a gap may collapse and are ignored. Hours are advisory here:
 this module does not impose booking/presence policy.
 """
 
+from contextlib import nullcontext
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
 
 from django.utils import formats
+from django.utils import timezone as django_timezone
 
 from .profile_validation import WEEKDAYS
 
@@ -32,6 +34,14 @@ def in_zone(zone_name, dt):
     except Exception:
         zone = timezone.utc
     return _aware(dt).astimezone(zone)
+
+
+def space_clock(makerspace):
+    """Render on the space's clock: every datetime a mail template writes is converted to it, not UTC."""
+    try:
+        return django_timezone.override(ZoneInfo(makerspace.timezone))
+    except Exception:  # no space, or a name this server does not know: leave the clock as it is
+        return nullcontext()
 
 
 def clock_text(zone, dt):

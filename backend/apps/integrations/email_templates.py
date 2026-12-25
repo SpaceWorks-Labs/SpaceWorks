@@ -6,6 +6,7 @@ from django.utils.translation import gettext
 
 from config.locale_resolution import override_for
 
+from apps.makerspaces.local_time import space_clock
 from apps.integrations.email_templates_registry import bag, get_entry
 from apps.integrations.event_labels import with_event_label
 from apps.integrations.models import EmailTemplate, MachineTypeEmailTemplate
@@ -98,7 +99,12 @@ def printing_context(print_request, status_url, public_token):
     }
 
 
-def render(makerspace, stream, audience, key, context, *, machine_type=None, use_tz=None, recipient=None):
+def render(makerspace, stream, audience, key, context, **options):
+    with space_clock(makerspace):
+        return _render(makerspace, stream, audience, key, context, **options)
+
+
+def _render(makerspace, stream, audience, key, context, *, machine_type=None, use_tz=None, recipient=None):
     # use_tz=False is for contexts already localized to a resolved UTC offset;
     # a second template conversion would lose that offset during a DST fold.
     # is_active=False means "use the built-in default for this event" (the original

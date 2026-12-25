@@ -12,7 +12,7 @@ HARDWARE_REQUESTER_DEFAULTS = {
         "subject": gettext_noop("{{ makerspace.name }} request approved"),
         "text": (
             gettext_noop("Your makerspace request #{{ request.id }} has been approved."
-            "{% if request.return_due_at %}\n\nReturn by: {{ request.return_due_at }}{% endif %}")
+            "{% if request.return_due_at %}\n\nReturn by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}")
         ),
     },
     "request_rejected": {
@@ -26,7 +26,7 @@ HARDWARE_REQUESTER_DEFAULTS = {
         "subject": gettext_noop("{{ makerspace.name }} request issued"),
         "text": (
             gettext_noop("Your approved makerspace request #{{ request.id }} has been handed out."
-            "{% if request.return_due_at %}\n\nReturn by: {{ request.return_due_at }}{% endif %}")
+            "{% if request.return_due_at %}\n\nReturn by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}")
         ),
     },
     "request_returned": {
@@ -43,7 +43,7 @@ HARDWARE_REQUESTER_DEFAULTS = {
         "subject": gettext_noop("{{ makerspace.name }} return reminder"),
         "text": (
             gettext_noop("Your makerspace request #{{ request.id }} is due for return."
-            "{% if request.return_due_at %}\n\nReturn due: {{ request.return_due_at }}{% endif %}")
+            "{% if request.return_due_at %}\n\nReturn due: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}")
         ),
     },
 }

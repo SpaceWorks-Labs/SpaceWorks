@@ -77,7 +77,7 @@ def _hardware_sample_context(staff=False):
             "Email: alex@example.com\n"
             "Phone: +15550101010\n"
             "Box: BOX-7\n"
-            "Return due: 2026-06-28 18:00:00+00:00"
+            "Return due: June 28, 2026, 6 p.m. IST"
         )
     return context
 

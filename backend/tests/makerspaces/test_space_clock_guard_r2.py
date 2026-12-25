@@ -26,6 +26,8 @@ ISO_IN_WORDS = {  # date-only values
     "maintenance/reminders.py", "maintenance/reminders_subjects.py", "makerspaces/notifications_p2_members_join.py",
     "payments/donations/notices.py",
 }
+BARE_FOR_A_MACHINE = {"accounts/account_restore.py"}  # an HMAC input
+LOCAL_ISO_FOR_A_MACHINE = set()
 STORED_MOMENT_AS_IS = {"events/certificates/merge.py"}  # rows frozen before issue_date keep their bytes
 
 
@@ -33,7 +35,23 @@ def _is_words(node):
     return isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in WORDS
 
 
+# `{{ name_at }}` with no filter: the value is text already, written by clock_text.
+TEXT_ALREADY = {"subject.expires_at"}
+BARE_IN_TEMPLATE = re.compile(r"\{\{\s*([\w.]+(?:_at|_since|_by))\s*\}\}")
+
+
 def _faults(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        if set(BARE_IN_TEMPLATE.findall(node.value)) - TEXT_ALREADY:
+            yield "template"
+    if (isinstance(node, ast.FormattedValue) and node.format_spec is None
+            and isinstance(node.value, ast.Attribute) and node.value.attr.endswith("_at")):
+        yield "bare"
+    if (isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "isoformat"
+            and isinstance(node.func.value, ast.Call)
+            and getattr(node.func.value.func, "id", getattr(node.func.value.func, "attr", ""))
+            in {"to_local", "localtime"}):
+        yield "local-iso"
     if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "strftime":
         pattern = ast.unparse(node.args[0]) if node.args else ""
         if "%H" in pattern and not re.search("%[Zz]", pattern):
@@ -58,7 +76,8 @@ def _faults(node):
 
 def test_no_new_time_is_written_without_its_clock():
     allowed = {"clock": CLOCK_WITHOUT_ZONE, "iso": ISO_IN_WORDS, "stored": STORED_MOMENT_AS_IS,
-               "format": {"makerspaces/local_time.py"}}
+               "format": {"makerspaces/local_time.py"}, "template": set(), "bare": BARE_FOR_A_MACHINE,
+               "local-iso": LOCAL_ISO_FOR_A_MACHINE}
     found = set()
     for path in APPS.rglob("*.py"):
         name = path.relative_to(APPS).as_posix()

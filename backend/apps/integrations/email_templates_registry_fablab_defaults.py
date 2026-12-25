@@ -168,7 +168,7 @@ Next due: {{ schedule.next_due }}
 Active: {{ schedule.is_active }}
 {% endif %}{% if log %}Log: #{{ log.id }}
 Summary: {{ log.summary }}
-Performed at: {{ log.performed_at }}
+Performed at: {{ log.performed_at|date:'DATETIME_FORMAT' }} {{ log.performed_at|date:'T' }}
 {% if log.parts_note %}Parts note: {{ log.parts_note }}
 {% endif %}{% endif %}""")
 

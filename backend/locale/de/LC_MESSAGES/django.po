@@ -16563,8 +16563,8 @@ msgstr "Deine Makerspace-Anfrage #{{ request.id }} ist eingegangen.\n\nStatus: {
 msgid "{{ makerspace.name }} request approved"
 msgstr "{{ makerspace.name }}: Anfrage genehmigt"
 
-msgid "Your makerspace request #{{ request.id }} has been approved.{% if request.return_due_at %}\n\nReturn by: {{ request.return_due_at }}{% endif %}"
-msgstr "Deine Makerspace-Anfrage #{{ request.id }} wurde genehmigt.{% if request.return_due_at %}\n\nRückgabe bis: {{ request.return_due_at }}{% endif %}"
+msgid "Your makerspace request #{{ request.id }} has been approved.{% if request.return_due_at %}\n\nReturn by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}"
+msgstr "Deine Makerspace-Anfrage #{{ request.id }} wurde genehmigt.{% if request.return_due_at %}\n\nRückgabe bis: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}"
 
 msgid "{{ makerspace.name }} request rejected"
 msgstr "{{ makerspace.name }}: Anfrage abgelehnt"
@@ -16575,8 +16575,8 @@ msgstr "Deine Makerspace-Anfrage #{{ request.id }} wurde abgelehnt.{% if request
 msgid "{{ makerspace.name }} request issued"
 msgstr "{{ makerspace.name }}: Anfrage ausgegeben"
 
-msgid "Your approved makerspace request #{{ request.id }} has been handed out.{% if request.return_due_at %}\n\nReturn by: {{ request.return_due_at }}{% endif %}"
-msgstr "Deine genehmigte Makerspace-Anfrage #{{ request.id }} wurde ausgegeben.{% if request.return_due_at %}\n\nRückgabe bis: {{ request.return_due_at }}{% endif %}"
+msgid "Your approved makerspace request #{{ request.id }} has been handed out.{% if request.return_due_at %}\n\nReturn by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}"
+msgstr "Deine genehmigte Makerspace-Anfrage #{{ request.id }} wurde ausgegeben.{% if request.return_due_at %}\n\nRückgabe bis: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}"
 
 msgid "{{ makerspace.name }} request returned"
 msgstr "{{ makerspace.name }}: Anfrage zurückgegeben"
@@ -16587,8 +16587,8 @@ msgstr "{% if request.status == 'partially_returned' %}Wir haben eine Teilrückg
 msgid "{{ makerspace.name }} return reminder"
 msgstr "{{ makerspace.name }}: Rückgabeerinnerung"
 
-msgid "Your makerspace request #{{ request.id }} is due for return.{% if request.return_due_at %}\n\nReturn due: {{ request.return_due_at }}{% endif %}"
-msgstr "Für deine Makerspace-Anfrage #{{ request.id }} ist die Rückgabe fällig.{% if request.return_due_at %}\n\nRückgabe fällig: {{ request.return_due_at }}{% endif %}"
+msgid "Your makerspace request #{{ request.id }} is due for return.{% if request.return_due_at %}\n\nReturn due: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}"
+msgstr "Für deine Makerspace-Anfrage #{{ request.id }} ist die Rückgabe fällig.{% if request.return_due_at %}\n\nRückgabe fällig: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request.return_due_at|date:'T' }}{% endif %}"
 
 msgid "{{ makerspace.name }} hardware request #{{ request.id }} submitted"
 msgstr "{{ makerspace.name }}: Hardware-Anfrage #{{ request.id }} abgesendet"
@@ -16713,14 +16713,14 @@ msgstr "Druckanfrage #{{ print_request.id }} {{ event }}.\n\nStatus: {{ print_re
 msgid "Device offline: {{ device.name }}"
 msgstr "Gerät offline: {{ device.name }}"
 
-msgid "Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) is offline.\nLast seen: {{ device.last_seen_at }}\nOffline since: {{ device.offline_since }}"
-msgstr "Das Gerät {{ device.name }} ({{ device.kind }}, {{ device.id }}) ist offline.\nZuletzt gesehen: {{ device.last_seen_at }}\nOffline seit: {{ device.offline_since }}"
+msgid "Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) is offline.\nLast seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device.last_seen_at|date:'T' }}\nOffline since: {{ device.offline_since|date:'DATETIME_FORMAT' }} {{ device.offline_since|date:'T' }}"
+msgstr "Das Gerät {{ device.name }} ({{ device.kind }}, {{ device.id }}) ist offline.\nZuletzt gesehen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device.last_seen_at|date:'T' }}\nOffline seit: {{ device.offline_since|date:'DATETIME_FORMAT' }} {{ device.offline_since|date:'T' }}"
 
 msgid "Device recovered: {{ device.name }}"
 msgstr "Gerät wieder erreichbar: {{ device.name }}"
 
-msgid "Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) has recovered.\nLast seen: {{ device.last_seen_at }}"
-msgstr "Das Gerät {{ device.name }} ({{ device.kind }}, {{ device.id }}) ist wieder erreichbar.\nZuletzt gesehen: {{ device.last_seen_at }}"
+msgid "Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) has recovered.\nLast seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device.last_seen_at|date:'T' }}"
+msgstr "Das Gerät {{ device.name }} ({{ device.kind }}, {{ device.id }}) ist wieder erreichbar.\nZuletzt gesehen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device.last_seen_at|date:'T' }}"
 
 msgid "Machine needs attention: {{ device.name }}"
 msgstr "Maschine braucht Aufmerksamkeit: {{ device.name }}"
@@ -16914,8 +16914,8 @@ msgstr "Hallo {{ booking.name }},\n\n{{ makerspace.name }}\nSpace: {{ booking.sp
 msgid "{{ makerspace.name }} maintenance {{ event_label }}: {{ machine.name }}"
 msgstr "{{ makerspace.name }} Wartung {{ event_label }}: {{ machine.name }}"
 
-msgid "Maintenance {{ event_label }}.\nMachine: {{ machine.name }}\n{% if schedule %}Schedule: #{{ schedule.id }}\nDescription: {{ schedule.description }}\nNext due: {{ schedule.next_due }}\nActive: {{ schedule.is_active }}\n{% endif %}{% if log %}Log: #{{ log.id }}\nSummary: {{ log.summary }}\nPerformed at: {{ log.performed_at }}\n{% if log.parts_note %}Parts note: {{ log.parts_note }}\n{% endif %}{% endif %}"
-msgstr "Wartung {{ event_label }}.\nMaschine: {{ machine.name }}\n{% if schedule %}Zeitplan: #{{ schedule.id }}\nBeschreibung: {{ schedule.description }}\nNächste Fälligkeit: {{ schedule.next_due }}\nAktiv: {{ schedule.is_active }}\n{% endif %}{% if log %}Protokoll: #{{ log.id }}\nZusammenfassung: {{ log.summary }}\nDurchgeführt am: {{ log.performed_at }}\n{% if log.parts_note %}Hinweis zu Teilen: {{ log.parts_note }}\n{% endif %}{% endif %}"
+msgid "Maintenance {{ event_label }}.\nMachine: {{ machine.name }}\n{% if schedule %}Schedule: #{{ schedule.id }}\nDescription: {{ schedule.description }}\nNext due: {{ schedule.next_due }}\nActive: {{ schedule.is_active }}\n{% endif %}{% if log %}Log: #{{ log.id }}\nSummary: {{ log.summary }}\nPerformed at: {{ log.performed_at|date:'DATETIME_FORMAT' }} {{ log.performed_at|date:'T' }}\n{% if log.parts_note %}Parts note: {{ log.parts_note }}\n{% endif %}{% endif %}"
+msgstr "Wartung {{ event_label }}.\nMaschine: {{ machine.name }}\n{% if schedule %}Zeitplan: #{{ schedule.id }}\nBeschreibung: {{ schedule.description }}\nNächste Fälligkeit: {{ schedule.next_due }}\nAktiv: {{ schedule.is_active }}\n{% endif %}{% if log %}Protokoll: #{{ log.id }}\nZusammenfassung: {{ log.summary }}\nDurchgeführt am: {{ log.performed_at|date:'DATETIME_FORMAT' }} {{ log.performed_at|date:'T' }}\n{% if log.parts_note %}Hinweis zu Teilen: {{ log.parts_note }}\n{% endif %}{% endif %}"
 
 msgid "Maintenance scheduled for {{ machine.name }}"
 msgstr "Wartung für {{ machine.name }} geplant"

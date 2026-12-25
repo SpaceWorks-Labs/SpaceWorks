@@ -1,12 +1,14 @@
 """Round 22B shard 07 (decisions 627, 760): machine-access / certification notices print the expiry on the SPACE's wall clock.
 
-``notify_access`` / ``notify`` / ``notify_guest`` build the member text "... Expiry: <iso>." from ``to_local(space, grant.expires_at)``.
+``notify_access`` / ``notify`` / ``notify_guest`` build the member text "... Expiry: <date and time, zone>." on the space's clock.
 The grant is a stand-in row, the fan-out is captured (it needs the notification catalogue, not the clock), and the printed expiry is
 compared with an independent ``zoneinfo`` rendering at the scenario's five local midnights, one microsecond either side - so a UTC
 rendering (a different calendar day / hour in every scenario) fails.
 """
 from types import SimpleNamespace as NS
 from zoneinfo import ZoneInfo
+
+from django.utils.formats import date_format
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.scenarios_census_D04 import EDGE, key
@@ -40,7 +42,9 @@ def _expiry_exercise(module_path, call_name, versions, event):
         for at in (start - EDGE, start, end - EDGE, end, case.now):
             seen = _capture(patch, module, *versions)
             invoke(_grant(space, at), event)
-            assert f"Expiry: {at.astimezone(NY).isoformat()}." in seen["own"]["text"], (case.name, at, seen["own"])
+            there = at.astimezone(NY)
+            printed = f"Expiry: {date_format(there, 'DATETIME_FORMAT')} {there:%Z}."
+            assert printed in seen["own"]["text"], (case.name, at, seen["own"])
         seen = _capture(patch, module, *versions)
         invoke(_grant(space, None), event)
         assert seen["own"]["text"].endswith("Expiry: none.") or seen["own"]["text"].endswith("Expiry: ."), seen["own"]

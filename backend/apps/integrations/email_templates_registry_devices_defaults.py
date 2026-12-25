@@ -5,12 +5,12 @@ DEFAULTS = {
     "offline": (
         gettext_noop("Device offline: {{ device.name }}"),
         gettext_noop("Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) is offline.\n"
-        "Last seen: {{ device.last_seen_at }}\nOffline since: {{ device.offline_since }}"),
+        "Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device.last_seen_at|date:'T' }}\nOffline since: {{ device.offline_since|date:'DATETIME_FORMAT' }} {{ device.offline_since|date:'T' }}"),
     ),
     "recovered": (
         gettext_noop("Device recovered: {{ device.name }}"),
         gettext_noop("Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) has recovered.\n"
-        "Last seen: {{ device.last_seen_at }}"),
+        "Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device.last_seen_at|date:'T' }}"),
     ),
     # Decision 312: device-adapter notices. Bodies carry the device only (no member, credential or machine detail).
     "adapter_attention": (

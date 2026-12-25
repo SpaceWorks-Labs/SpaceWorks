@@ -11,7 +11,7 @@ from apps.integrations.email_templates_registry_helpers import bag
 from apps.integrations.notification_catalog_sources import event_live
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.hardware_requests.notifications_p2 import safe_adapter
-from apps.makerspaces.local_time import to_local
+from apps.makerspaces.local_time import clock_text, to_local
 from .models import CertificationGrant, CertificationType
 
 KIND = "machines.certification"
@@ -67,7 +67,7 @@ def eligible(envelope):
 @safe_adapter
 def notify(grant, event, *, include_staff=True):
     certification, space = grant.certification_type, grant.certification_type.makerspace
-    expiry = to_local(space, grant.expires_at).isoformat() if grant.expires_at else ""
+    expiry = clock_text(space.timezone, grant.expires_at) if grant.expires_at else ""
     context = {"makerspace": bag(name=space.name), "event_name": event,
                "subject": bag(id=grant.pk, name=certification.name[:160], expires_at=expiry)}
     staff = render(space, "certifications", "staff", event, context)
@@ -137,7 +137,7 @@ def notify_guest(grant, event):
 
     Owner leg only: staff already made the decision and the audit row records it."""
     space, certification = grant.makerspace, grant.certification_type
-    expiry = to_local(space, grant.expires_at).isoformat() if grant.expires_at else ""
+    expiry = clock_text(space.timezone, grant.expires_at) if grant.expires_at else ""
     what = gettext(GRANT_WORDS[event])
     own = {"subject": gettext("Certification %(what)s") % {"what": what},
            "text": gettext("Your certification %(name)s: %(what)s. Expiry: %(expiry)s.") % {

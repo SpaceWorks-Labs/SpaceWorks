@@ -87,6 +87,7 @@ def render_chat_text(makerspace, feature, event, fallback_text, context=None, *,
         return fallback_text
 
     from apps.integrations.models_chat_templates import ChatTemplate
+    from apps.makerspaces.local_time import space_clock
 
     try:
         row = ChatTemplate.objects.filter(
@@ -106,7 +107,8 @@ def render_chat_text(makerspace, feature, event, fallback_text, context=None, *,
         # autoescape off: this is plain text posted to a chat API, and escaping would
         # render "&amp;" in a Slack message. It is not HTML; the body is space-written, so
         # it runs in the restricted engine (2192).
-        rendered = render_tenant(row.text_body, context)
+        with space_clock(makerspace):
+            rendered = render_tenant(row.text_body, context)
     except Exception:
         logger.warning(
             "chat_template_render_failed",

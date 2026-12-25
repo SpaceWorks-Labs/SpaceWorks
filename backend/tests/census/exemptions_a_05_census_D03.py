@@ -82,7 +82,7 @@ EXEMPTIONS = {
         '7decd3ae07dad8087111c514fae45bc7c1cac0d37df6f9bd3b35de0843b90724',
         'the function takes select_for_update (row = HackathonProgrammeOptions.objects.select_for_update().filter(event=event).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/payouts.py::reverse_payout.run::create#1': (
-        'df6e40490806220554b74440b90fb1c20b8209e9ca6fca164e656a3490e3ccb9',
+        'cce44eea410bca8ef37d50c65dcbaa837707133813437089bb71b1ae87da56c7',
         'the function takes select_for_update (payout = HackathonPrizePayout.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/peoples_choice.py::update.run::save#1': (
         '7c4059e83087838c741ce2c83d4113405414ebc9da379905dc157734a844521a',

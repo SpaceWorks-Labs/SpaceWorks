@@ -151,6 +151,11 @@ class PayoutRead(ClosedSerializer):
     ledger_entry_id = serializers.IntegerField()
     created_at = serializers.DateTimeField()
     allowed_actions = serializers.ListField(child=serializers.CharField())
+    state = serializers.ChoiceField(choices=("paid", "reversed", "recovery_open", "repaid", "reversal"), required=False,
+                                    help_text="repaid: the winner paid the money back, so it can no longer be reversed.")
+    replaces_id = serializers.IntegerField(allow_null=True, required=False,
+                                           help_text="The earlier payout that was paid back, when a winner is paid again.")
+    replaces_paid_on = serializers.DateField(allow_null=True, required=False)
 
 
 class PrizeTaxProposal(ClosedSerializer):

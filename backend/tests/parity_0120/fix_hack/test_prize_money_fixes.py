@@ -19,6 +19,9 @@ class _Awards(list):
     def exclude(self, **kw):
         return _Awards(a for a in self if a.pk != kw["pk"])
 
+    def values_list(self, name, flat):
+        return [getattr(a, name) for a in self]
+
 
 def _award(pk, prize_id, snapshot_id):
     return SimpleNamespace(pk=pk, prize_id=prize_id, submission_snapshot_id=snapshot_id,
@@ -32,9 +35,12 @@ def _teams(monkeypatch, teams):
 
 def test_lineage_joins_awards_of_the_same_prize_and_team_across_revisions(monkeypatch):
     rev1, rev2, other_team = _award(1, 5, 10), _award(2, 5, 11), _award(3, 5, 12)
-    _teams(monkeypatch, {10: 100, 11: 100, 12: 200})
+    teams = {10: 100, 11: 100, 12: 200}
+    _teams(monkeypatch, teams)
     monkeypatch.setattr(prize_lineage.EventAward, "objects",
-                        SimpleNamespace(filter=lambda **kw: _Awards([rev1, rev2, other_team])))
+                        SimpleNamespace(filter=lambda **kw: _Awards(
+                            row for row in (rev1, rev2, other_team) if (row.prize_id, teams[row.submission_snapshot_id])
+                            == (kw["prize_id"], kw["submission_snapshot__submission__team_id"]))))
     assert prize_lineage.lineage_ids(rev2) == [2, 1]  # the corrected award sees the paid one
 
 
@@ -180,3 +186,79 @@ def test_reveal_requires_a_recent_reauthentication(monkeypatch):
     monkeypatch.setattr(views_prize, "require_recent_reauth", refuse)
     with pytest.raises(RecentAuthenticationRequired):
         views_prize.PrizeClaimReveal().post(SimpleNamespace(user=SimpleNamespace(pk=1), data={}), 1, 7)
+
+
+# --- a prize that was paid back (decision 2336, screens-03-r3 F4) -----------------------------------------
+
+class _Outcomes:
+    """The recorded facts of one payout, answered as `HackathonPrizeOutcome.objects.filter(...)`."""
+
+    def __init__(self, *kinds): self.kinds = kinds
+    def filter(self, **kw): return self
+    def values_list(self, *a, **kw): return list(self.kinds)
+    def exists(self): return self.kinds == ("recovery_opened",)
+
+
+def _payout_row(**over):
+    return SimpleNamespace(**{**dict(
+        pk=4, event_id=1, award_id=2, award=SimpleNamespace(prize_name="First"), prize_id=3, prize=None,
+        peoples_choice_standing_id=None, peoples_choice_standing=None, recipient_id=7, kind="payout", reverses_id=None,
+        amount=Decimal("1000.00"), tds_amount=Decimal("0"), net_amount=None, currency="inr", method="cash",
+        reference="R1", paid_on=date(2026, 11, 5), ledger_entry_id=9, ledger_entry=object(), created_at=None,
+        replaces_id=None, replaces=None), **over})
+
+
+def _reversals(monkeypatch, row, *kinds):
+    from contextlib import contextmanager
+    from unittest.mock import MagicMock
+    from apps.events.judging import payouts
+    from apps.events.judging.models_prize_money import HackathonPrizeOutcome
+
+    @contextmanager
+    def mutation(*args, **kwargs):
+        yield SimpleNamespace(pk=1, makerspace=object()), None
+
+    rows = MagicMock()
+    rows.select_for_update.return_value.filter.return_value.first.return_value = row
+    rows.filter.return_value.exists.return_value = False
+    rows.create.side_effect = AssertionError("a paid-back payout was reversed")
+    monkeypatch.setattr(payouts.HackathonPrizePayout, "objects", rows)
+    monkeypatch.setattr(HackathonPrizeOutcome, "objects", _Outcomes(*kinds))
+    monkeypatch.setattr(payouts, "mutation", mutation)
+    monkeypatch.setattr(payouts, "require_recorder", lambda *a: None)
+    monkeypatch.setattr(payouts, "command", lambda *a, run, **kw: run())
+    monkeypatch.setattr("apps.payments.ledger_api.void", lambda *a: None)
+    return payouts
+
+
+@pytest.mark.parametrize("kinds, code", [
+    (("recovery_opened",), "recovery_open"), (("recovery_opened", "recovery_repaid"), "recovery_repaid")])
+def test_a_payout_with_an_open_or_repaid_recovery_is_neither_reversed_nor_offered(monkeypatch, kinds, code):
+    from uuid import uuid4
+    row = _payout_row()
+    payouts = _reversals(monkeypatch, row, *kinds)
+    with pytest.raises(ProgrammeError) as refused:
+        payouts.reverse_payout(1, 4, actor=None, data={
+            "operation_id": str(uuid4()), "expected_version": 0, "reason": "Paid twice"})
+    assert refused.value.detail["code"] == code
+    shown = payouts.projection(row)
+    assert shown["allowed_actions"] == [] and shown["state"] in ("recovery_open", "repaid")
+
+
+def test_a_waived_recovery_leaves_the_payout_as_it_was(monkeypatch):
+    payouts = _reversals(monkeypatch, _payout_row(), "recovery_opened", "recovery_waived")
+    shown = payouts.projection(_payout_row())
+    assert (shown["state"], shown["allowed_actions"]) == ("paid", ["reverse"])
+
+
+def test_a_second_payout_names_the_one_it_replaces(monkeypatch):
+    payouts = _reversals(monkeypatch, _payout_row())
+    shown = payouts.projection(_payout_row(pk=6, replaces_id=4, replaces=_payout_row()))
+    assert (shown["replaces_id"], shown["replaces_paid_on"]) == (4, date(2026, 11, 5))
+
+
+def test_a_payout_that_was_paid_back_no_longer_settles_the_prize():
+    from apps.events.judging.models_payouts import HackathonPrizePayout
+    held = str(prize_lineage.standing(HackathonPrizePayout.objects.filter(award_id=2)).query)
+    assert "NOT (EXISTS" in held or "NOT EXISTS" in held
+    assert "recovery_repaid" in held and "recovery_waived" not in held

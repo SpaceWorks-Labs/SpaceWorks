@@ -8,7 +8,9 @@ export type TeamPerson = { member_id: number; member_name?: string };
 export type PayableAward = Omit<PrizePayableAwardRead, 'shares'> & { shares: NamedShare[]; members?: TeamPerson[] };
 export type NamedClaim = StaffClaimRow & Named & { prize_name?: string };
 export type NamedOutcome = OutcomeRead & Named & { prize_name?: string };
-export type NamedPayout = PayoutRead & { recipient_name?: string };
+export type NamedPayout = PayoutRead & { recipient_name?: string; state?: 'paid' | 'reversed' | 'recovery_open' | 'repaid' | 'reversal';
+  /** The day of the earlier payout that was paid back, when this one pays the winner again. */
+  replaces_id?: number | null; replaces_paid_on?: string | null };
 export type NamedDeposit = DepositRow & Named;
 export type NamedCharge = MissingTeamChargeRead & { leader_name?: string };
 

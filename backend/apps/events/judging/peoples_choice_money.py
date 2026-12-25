@@ -22,8 +22,8 @@ def published_prize(event):
 
 
 def standing_paid(standing):
-    return HackathonPrizePayout.objects.filter(peoples_choice_standing=standing, kind="payout",
-                                               reversal__isnull=True).exists()
+    from .prize_lineage import standing as still_held
+    return still_held(HackathonPrizePayout.objects.filter(peoples_choice_standing=standing)).exists()
 
 
 def is_space_cash(prize):

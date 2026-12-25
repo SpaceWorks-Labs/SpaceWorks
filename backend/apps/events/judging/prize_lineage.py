@@ -10,10 +10,16 @@ A correction that drops a paid team from a prize cannot take the money back: it 
 the amount. Nothing here moves money.
 """
 
+from django.db.models import Exists, OuterRef
+
 from .models_payouts import HackathonPrizePayout
 from .models_prize_money import HackathonPrizeOutcome
 from .models_results import EventAward
 from .provider_values import eligible_snapshot_ids
+
+
+def _repaid():
+    return Exists(HackathonPrizeOutcome.objects.filter(payout=OuterRef("pk"), kind="recovery_repaid"))
 
 
 def _team(award):
@@ -34,9 +40,8 @@ def lineage_ids(award):
 def result_awards(result):
     """The awards of one result revision as a correction starts from them: named, with what was already paid."""
     awards = list(result.awards.select_related("submission_snapshot__submission__event", "reason").order_by("prize_id", "rank", "pk"))
-    paid = set(HackathonPrizePayout.objects.filter(
-        event_id=result.event_id, kind="payout", reversal__isnull=True, award__isnull=False,
-    ).values_list("prize_id", "award__submission_snapshot__submission__team_id"))
+    paid = set(standing(HackathonPrizePayout.objects.filter(
+        event_id=result.event_id, award__isnull=False)).values_list("prize_id", "award__submission_snapshot__submission__team_id"))
     winners = eligible_snapshot_ids([row.submission_snapshot for row in awards])
     return [{"prize_id": row.prize_id, "prize_name": row.prize_name, "snapshot_id": row.submission_snapshot_id,
              "title": row.submission_snapshot.project.get("title", ""), "rank": row.rank,
@@ -45,8 +50,35 @@ def result_awards(result):
              "eligible": row.submission_snapshot_id in winners} for row in awards]
 
 
+def standing(payouts):
+    """The payouts a winner still holds: not reversed, and not paid back after a recovery (decision 2336).
+
+    Money that came back settles nothing, so the prize is owed again when the team may win again."""
+    return payouts.filter(kind="payout", reversal__isnull=True).filter(~_repaid())
+
+
 def standing_payouts(award):
-    return HackathonPrizePayout.objects.filter(award_id__in=lineage_ids(award), kind="payout", reversal__isnull=True)
+    return standing(HackathonPrizePayout.objects.filter(award_id__in=lineage_ids(award)))
+
+
+def replaced_by_new(award, recipient, *, shared):
+    """The payout that a new one for this prize replaces: the last one that was paid back."""
+    rows = HackathonPrizePayout.objects.filter(award_id__in=lineage_ids(award))
+    return last_repaid(rows.filter(recipient_id=recipient) if shared else rows)
+
+
+def last_repaid(payouts):
+    return payouts.filter(kind="payout", reversal__isnull=True).filter(_repaid()).order_by("-pk").first()
+
+
+def recovery_of(payout):
+    """None, "open", "repaid" or "waived". A payout has at most one recovery."""
+    kinds = set(HackathonPrizeOutcome.objects.filter(payout=payout).values_list("kind", flat=True))
+    if "recovery_repaid" in kinds:
+        return "repaid"
+    if "recovery_waived" in kinds:
+        return "waived"
+    return "open" if "recovery_opened" in kinds else None
 
 
 def recoveries_for_correction_locked(*, event, actor, new_awards):

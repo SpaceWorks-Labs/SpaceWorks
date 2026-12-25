@@ -1713,6 +1713,7 @@
         "recipient": "models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')",
         "kind": "models.CharField(max_length=8, default='payout', choices=(('payout', 'Payout'), ('reversal', 'Reversal')))",
         "reverses": "models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='reversal')",
+        "replaces": "models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT, related_name='+')",
         "amount": "MoneyDecimalField(max_digits=13, decimal_places=3)",
         "currency": "models.CharField(max_length=3)",
         "method": "models.CharField(max_length=16)",
@@ -1752,6 +1753,10 @@
         },
         "reverses": {
           "definition": "models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='reversal')",
+          "target": "events.HackathonPrizePayout"
+        },
+        "replaces": {
+          "definition": "models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT, related_name='+')",
           "target": "events.HackathonPrizePayout"
         },
         "ledger_entry": {

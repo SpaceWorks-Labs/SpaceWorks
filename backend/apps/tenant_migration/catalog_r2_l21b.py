@@ -16,7 +16,7 @@ FIELD_NAMES = {
         'id version event results_email submission_receipt_email finalists_email refund_on_disqualification '
         'entry_fee team_fee updated_at'.split()),
     'events.HackathonPrizePayout': frozenset(
-        'id makerspace event award prize recipient kind reverses amount currency method reference paid_on '
+        'id makerspace event award prize recipient kind reverses replaces amount currency method reference paid_on '
         'ledger_entry recorded_by created_at'.split()),
 }
 #: New columns on existing programme models.
@@ -61,7 +61,7 @@ AUTHORITY_FIELDS = {
     **{('events.HackathonPrizePayout', name): _EVIDENCE for name in (
         'kind', 'amount', 'currency', 'method', 'reference', 'paid_on', 'created_at')},
     **{('events.HackathonPrizePayout', name): _REFERENCE for name in (
-        'makerspace', 'event', 'award', 'prize', 'recipient', 'reverses', 'ledger_entry', 'recorded_by')},
+        'makerspace', 'event', 'award', 'prize', 'recipient', 'reverses', 'replaces', 'ledger_entry', 'recorded_by')},
 }
 
 # Panel seats, finalists and programme options are unique per tenant-owned parent (round, advance,

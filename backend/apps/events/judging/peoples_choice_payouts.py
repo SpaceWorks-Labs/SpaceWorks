@@ -22,6 +22,7 @@ from .models_peoples_choice import PeoplesChoiceStanding
 from .peoples_choice import require_live, result_for
 from .peoples_choice_money import standing_paid as _standing_paid, tax_proposal
 from .ports import runtime
+from .prize_lineage import last_repaid
 from .serializers import validated
 from .serializers_l21b import PayoutRead
 from .serializers_peoples_choice import PeoplesChoicePayoutInput
@@ -96,7 +97,9 @@ def record_payout(event_id, *, actor, data):
             payout = HackathonPrizePayout(makerspace=event.makerspace, event=event, peoples_choice_standing=standing,
                                           prize=prize, recipient_id=recipient, amount=amount, tds_amount=tds,
                                           net_amount=amount - tds, currency=money, method=values["method"],
-                                          reference=values["reference"], paid_on=values["paid_on"], recorded_by=actor)
+                                          reference=values["reference"], paid_on=values["paid_on"], recorded_by=actor,
+                                          replaces=last_repaid(HackathonPrizePayout.objects.filter(
+                                              peoples_choice_standing=standing)))
             memo = f" (gross; tax deducted {tds} {money.upper()})" if tds else ""
             payout.ledger_entry = record_expense(
                 event.makerspace, "events", None, amount, money, values["method"], values["reference"],

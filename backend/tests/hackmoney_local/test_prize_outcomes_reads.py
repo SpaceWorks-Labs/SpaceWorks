@@ -189,3 +189,39 @@ def test_prizes_owed_report_lists_unsettled_awards_without_naming_anyone(world):
     assert not {"recipient_id", "member_id", "name", "email"} & set(row)
     pay(world, award)
     assert not [item for item in build_prizes_owed(world.space.pk).records if item["event_id"] == world.event.pk]
+
+
+def test_a_reinstated_winner_is_paid_again_and_the_books_stay_true(world):
+    """Decision 2336 (screens-03-r3 F4): pay, disqualify, pay back, reinstate, pay again."""
+    from apps.events.judging import payouts
+    from apps.events.judging.models_payouts import HackathonPrizePayout
+    from apps.events.submissions.entry_fees import on_disqualified
+    from apps.events.submissions.models_projects import SubmissionSnapshot
+    from apps.operations.reports_prizes_owed import build_prizes_owed
+    award, _members = winning_award(world, second_member=False)
+    first = pay(world, award)
+    project = SubmissionSnapshot.objects.get(pk=award.submission_snapshot_id).submission
+    on_disqualified(event=world.event, project=project, actor=world.manager)
+    opened = HackathonPrizeOutcome.objects.get(kind="recovery_opened")
+    prize_outcomes.resolve_recovery(world.event.pk, opened.pk, actor=world.manager, data=command(
+        0, outcome="repaid", method="bank_transfer", reference="RET-1", happened_on="2026-11-06"))
+    with pytest.raises(ProgrammeError) as refused:
+        payouts.reverse_payout(world.event.pk, first["id"], actor=world.manager, data=command(0, reason="Paid back"))
+    assert refused.value.detail["code"] == "recovery_repaid"
+    # `on_disqualified` is only the money step, so the team may win here: that is the reinstated state.
+    listed = next(row for row in payouts.payable_awards(world.event) if row["id"] == award.pk)
+    assert (listed["paid"], listed["status"]) == (False, "owed")
+    owed = next(row for row in build_prizes_owed(world.space.pk).records if row["event_id"] == world.event.pk)
+    assert (owed["status"], owed["amount_outstanding"]) == ("owed", Decimal("1000.00"))
+    assert prize_reads.prize_pool(world.event)["owed"] == Decimal("1000.00")
+    second = pay(world, award)
+    assert second["replaces_id"] == first["id"] and second["id"] != first["id"]
+    with pytest.raises(ProgrammeError) as twice:
+        pay(world, award)
+    assert twice.value.detail["code"] == "payout_exists"
+    pool = prize_reads.prize_pool(world.event)
+    assert (pool["paid_gross"], pool["recovered"], pool["owed"]) == (Decimal("2000.00"), Decimal("1000.00"), Decimal("0"))
+    entries = LedgerEntry.objects.filter(makerspace=world.space, category__in=("prize", "prize_recovery"))
+    assert sorted(entries.values_list("kind", "amount")) == [
+        ("expense", Decimal("1000.00")), ("expense", Decimal("1000.00")), ("receipt", Decimal("1000.00"))]
+    assert not HackathonPrizePayout.objects.filter(kind="reversal").exists()

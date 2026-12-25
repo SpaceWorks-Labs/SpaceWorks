@@ -23,6 +23,8 @@ class HackathonPrizePayout(AppendOnly):
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     kind = models.CharField(max_length=8, default="payout", choices=(("payout", "Payout"), ("reversal", "Reversal")))
     reverses = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT, related_name="reversal")
+    # Decision 2336: the earlier payout whose money came back, when a winner is paid again.
+    replaces = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     amount = MoneyDecimalField(max_digits=13, decimal_places=3)  # gross: the ledger expense
     # Hack-money G7 (#181, record only): tax deducted at source and what reached the winner.
     tds_amount = MoneyDecimalField(max_digits=13, decimal_places=3, default=0)

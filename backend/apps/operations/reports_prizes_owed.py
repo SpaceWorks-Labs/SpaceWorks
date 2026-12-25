@@ -24,12 +24,11 @@ def _spaces(makerspace_id):
 
 def _outstanding(award, status):
     from django.db.models import Sum
-    from apps.events.judging.models_payouts import HackathonPrizePayout
+    from apps.events.judging.prize_lineage import standing_payouts
     prize = award.prize
     if prize.kind != "cash" or prize.funding != "space" or status not in OPEN:
         return None
-    paid = HackathonPrizePayout.objects.filter(award=award, kind="payout", reversal__isnull=True).aggregate(
-        total=Sum("amount"))["total"] or Decimal("0")
+    paid = standing_payouts(award).aggregate(total=Sum("amount"))["total"] or Decimal("0")
     return max((prize.amount_per_winner or Decimal("0")) - paid, Decimal("0"))
 
 

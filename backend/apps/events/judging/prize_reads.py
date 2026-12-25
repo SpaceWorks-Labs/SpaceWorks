@@ -162,6 +162,7 @@ def prize_pool(event):
                                   subject_id__in=earmarked.values("pk"), currency=money,
                                   status__in=PAID_PAYMENT_STATUSES)
     funded = sum((max(row.amount - succeeded_total(row), ZERO) for row in paid), ZERO)  # refunds go back
+    # Every payment made, also one that came back: `recovered` holds the returned part, as the ledger does.
     standing = HackathonPrizePayout.objects.filter(event=event, currency=money, kind="payout", reversal__isnull=True)
     totals = standing.aggregate(gross=Sum("amount"), tds=Sum("tds_amount"))
     owed = ZERO

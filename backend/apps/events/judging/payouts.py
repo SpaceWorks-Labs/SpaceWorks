@@ -3,7 +3,8 @@
 Who records: a holder of RECORD_PAYMENT in the space, or the Event Manager (MANAGE_EVENTS). Each
 payout writes one L5 ledger expense (domain ``events``, category ``prize``) in the same transaction.
 Rows are append-only; a mistake is corrected with a reversal row, which voids that ledger expense.
-A winner of a PUBLISHED result is paid at most once while a payout stands.
+A winner of a PUBLISHED result is paid at most once while a payout stands. A payout whose money came back
+is never reversed: paying that winner again is a new payout that names the one it replaces (decision 2336).
 """
 
 from django.utils.translation import gettext
@@ -75,6 +76,7 @@ def record_payout(event_id, *, actor, data):
                 raise ProgrammeError("stale_version", gettext("A new payout uses expected_version 0."), current_version=0)
             from .payout_checks import require_verified_claim
             from .payout_split import lineage_shares, payout_amount
+            from .prize_lineage import replaced_by_new
             from .prize_precision import require_precision
             require_verified_claim(event, award, recipient, actor)  # verified details, and a second person (C-38 unchanged)
             amount = payout_amount(award, recipient, values.get("amount"))
@@ -91,7 +93,8 @@ def record_payout(event_id, *, actor, data):
                                           recipient_id=recipient, amount=amount, tds_amount=tds,
                                           net_amount=amount - tds, currency=money,
                                           method=values["method"], reference=values["reference"],
-                                          paid_on=values["paid_on"], recorded_by=actor)
+                                          paid_on=values["paid_on"], recorded_by=actor,
+                                          replaces=replaced_by_new(award, recipient, shared=lineage_shares(award).exists()))
             # A LedgerConflict (409) rolls the whole payout back with the event transaction.
             payout.ledger_entry = record_expense(
                 event.makerspace, "events", None, amount, money, values["method"], values["reference"],
@@ -167,9 +170,11 @@ def reverse_payout(event_id, payout_id, *, actor, data):
                 raise ProgrammeError("stale_version", gettext("Reversals use expected_version 0."), current_version=0)
             if HackathonPrizePayout.objects.filter(reverses=payout).exists():
                 raise ProgrammeError("already_reversed", gettext("This payout is already reversed."))
-            from .models_prize_money import HackathonPrizeOutcome
-            if HackathonPrizeOutcome.objects.filter(payout=payout, kind="recovery_opened",
-                                                    resolution__isnull=True).exists():
+            from .prize_lineage import recovery_of
+            recovery = recovery_of(payout)
+            if recovery == "repaid":  # voiding the expense too would count the returned money twice (decision 2336)
+                raise ProgrammeError("recovery_repaid", gettext("This prize was paid back, so its payout can no longer be reversed."))
+            if recovery == "open":
                 raise ProgrammeError("recovery_open", gettext("Close the open recovery for this payout before reversing it."))
             from apps.payments.ledger_api import void
             void(payout.ledger_entry, actor, values["reason"])
@@ -211,7 +216,7 @@ def listing(event_id, *, actor):
     from .prize_access import admit_finance_read, allowed_payees, unit_awards
     admit_finance_read(event, actor, standing)
     rows = HackathonPrizePayout.objects.filter(event=event).select_related(
-        "award", "peoples_choice_standing__result").order_by("-pk")
+        "award", "peoples_choice_standing__result", "replaces").order_by("-pk")
     allowed = allowed_payees(actor, event.makerspace_id)
     if allowed is not None:  # prize money stays in the unit, as recording it does (decision 2237)
         rows = rows.filter(recipient_id__in=allowed)
@@ -243,11 +248,18 @@ def payable_awards(event):
             for project in (runtime().snapshot(award.submission_snapshot_id),)]
 
 
+def payout_state(row):
+    """paid | reversed | recovery_open | repaid for a payout, `reversal` for the row that reversed one."""
+    from .prize_lineage import recovery_of
+    if row.kind != "payout":
+        return "reversal"
+    if HackathonPrizePayout.objects.filter(reverses=row).exists():
+        return "reversed"
+    return {"open": "recovery_open", "repaid": "repaid"}.get(recovery_of(row), "paid")
+
+
 def projection(row, *, recorder=True):
-    from .models_prize_money import HackathonPrizeOutcome
-    reversible = (recorder and row.kind == "payout" and not HackathonPrizePayout.objects.filter(reverses=row).exists()
-                  and not HackathonPrizeOutcome.objects.filter(payout=row, kind="recovery_opened",
-                                                               resolution__isnull=True).exists())
+    state = payout_state(row)
     # A People's choice payout (#181) names its winning standing instead of a judged award.
     name = row.award.prize_name if row.award_id else row.peoples_choice_standing.result.prize_name
     return {"id": row.pk, "event_id": row.event_id, "award_id": row.award_id, "prize_id": row.prize_id,
@@ -257,4 +269,6 @@ def projection(row, *, recorder=True):
             "net_amount": row.net_amount if row.net_amount is not None else row.amount - row.tds_amount,
             "currency": row.currency, "method": row.method,
             "reference": row.reference, "paid_on": row.paid_on, "ledger_entry_id": row.ledger_entry_id,
-            "created_at": row.created_at, "allowed_actions": ["reverse"] if reversible else []}
+            "created_at": row.created_at, "allowed_actions": ["reverse"] if recorder and state == "paid" else [],
+            "state": state, "replaces_id": row.replaces_id,
+            "replaces_paid_on": row.replaces.paid_on if row.replaces_id else None}

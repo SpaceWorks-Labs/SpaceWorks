@@ -34,14 +34,20 @@ export function PrizePayoutsPanel({ scope, claims = false }: { scope: Scope; cla
   </section>;
 }
 
+/** `state` is newer than the rest of the row, so an older answer still falls back to what can be done with it. */
+const payoutState = (row: NamedPayout) => row.kind === 'reversal' ? t`Reversal` : row.state === 'repaid' ? t`Paid back`
+  : row.state === 'recovery_open' ? t`Owed back` : row.state === 'paid' || row.allowed_actions.includes('reverse') ? t`Paid` : t`Reversed`;
+
 function PayoutRow({ row, busy, onReverse }: { row: NamedPayout; busy: boolean; onReverse: (reason: string) => void }) {
   const [reason, setReason] = useState('');
   const taxed = Number(row.tds_amount) > 0;
   return <article className="grid gap-2 rounded-xl border border-line bg-panel p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{row.prize_name}</p>
-      <StatusPill label={row.kind === 'reversal' ? t`Reversal` : row.allowed_actions.includes('reverse') ? t`Paid` : t`Reversed`} /></div>
+      <StatusPill label={payoutState(row)} /></div>
     <p className="text-sm">{taxed ? t`Gross ${ph({ amount: formatMoney(row.amount, row.currency) })} · tax deducted ${ph({ tdsAmount: formatMoney(row.tds_amount, row.currency) })} · net ${ph({ netAmount: formatMoney(row.net_amount, row.currency) })}` : formatMoney(row.amount, row.currency)}
       {` · ${paymentMethodLabel(row.method)} · ${row.paid_on}`}{row.reference ? ` · ${row.reference}` : ''}{row.recipient_id ? ` · ${personName(row.recipient_name, row.recipient_id)}` : ''}</p>
+    {row.state === 'repaid' ? <p className="text-sm text-muted">{t`The winner paid this back, so it can no longer be reversed. If the team wins again, record a new payout.`}</p> : null}
+    {row.replaces_paid_on ? <p className="text-sm text-muted">{t`Paid again: the payout of ${ph({ paidOn: row.replaces_paid_on })} was paid back.`}</p> : null}
     {row.allowed_actions.includes('reverse') ? <div className="flex flex-wrap items-end gap-2">
       <Field label={t`Reason for reversing`}><input className="desk-input min-h-11" maxLength={300} value={reason} onChange={e => setReason(e.target.value)} /></Field>
       <ActionControl action={{ label: t`Reverse payout`, tone: 'danger', disabled: busy || !reason.trim(), disabledReason: reason.trim() ? undefined : t`Write the reason first.`, onClick: () => onReverse(reason.trim()),

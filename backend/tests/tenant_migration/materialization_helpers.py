@@ -2,7 +2,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 
 from django.apps import apps
-from django.db import connection, transaction
+from django.db import connection, models, transaction
 from django.utils import timezone
 
 from apps.data_export.runner import build_archive
@@ -25,18 +25,36 @@ def _models_with_non_regenerable_identity():
     ]
 
 
-def _delete_all(model, depth=0):
+def _open_loop(loop):
+    """Empty the optional protected pointers between these models; answer how many rows changed."""
+    changed = 0
+    for model in loop:
+        for field in model._meta.local_concrete_fields:
+            if field.null and field.is_relation and field.related_model in loop \
+                    and field.remote_field.on_delete is models.PROTECT:
+                changed += model._base_manager.filter(**{f"{field.name}__isnull": False}).update(**{field.name: None})
+    return changed
+
+
+def _delete_all(model, path=()):
     """Delete every local row, first removing rows that PROTECT them (e.g. a template
-    revision pinning its artwork); the source is already captured in the archive."""
-    from django.db.models import ProtectedError
-    try:
-        model._base_manager.all().delete()
-    except ProtectedError as exc:
-        if depth > 8:
-            raise
-        for dependent in {type(row) for row in exc.protected_objects}:
-            _delete_all(dependent, depth + 1)
-        model._base_manager.all().delete()
+    revision pinning its artwork); the source is already captured in the archive.
+
+    Two rows may protect each other (a project names its newest snapshot, the snapshot its
+    project): then the optional pointer of the loop is emptied first."""
+    path = (*path, model)
+    while True:
+        try:
+            model._base_manager.all().delete()
+            return
+        except models.ProtectedError as exc:
+            for dependent in {type(row) for row in exc.protected_objects}:
+                if dependent not in path:
+                    _delete_all(dependent, path)
+                elif not _open_loop(path[path.index(dependent):]):
+                    raise
+                elif dependent is not model:
+                    return  # the outer row can go now, and must go first
 
 
 @contextmanager

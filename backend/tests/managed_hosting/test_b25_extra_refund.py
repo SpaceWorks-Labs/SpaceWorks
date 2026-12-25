@@ -97,3 +97,22 @@ def test_an_overdue_space_with_a_running_old_debit_is_left_alone(world):
     PlatformHostingBillingSettings.objects.update_or_create(pk=1, defaults={"auto_enforce_enabled": True})
     billing.enforce_overdue(later, unpaid=set())
     assert not SpaceControlState.objects.filter(makerspace=space, read_only_at__isnull=False).exists()
+
+
+@pytest.mark.parametrize(("failures", "outcome"), [(1, "unknown"), (0, "failed")])
+def test_an_earlier_failed_attempt_does_not_answer_for_this_one(monkeypatch, failures, outcome):
+    monkeypatch.setattr(requests, "post", Mock(side_effect=requests.Timeout()))
+    listed = Mock(json=lambda: {"items": [{"status": "failed", "amount": 100}]})
+    monkeypatch.setattr(requests, "get", Mock(return_value=listed))
+    assert extra_payments._send(SETTINGS, SimpleNamespace(pk=5), {**ITEM, "failures": failures}) == outcome
+
+
+def test_a_page_paid_while_it_was_being_closed_gives_no_new_page(monkeypatch):
+    pages = iter([online_lookup.Page("open"), online_lookup.Page("paid")])
+    settled = Mock(side_effect=online_lookup.InvoicePaid())
+    monkeypatch.setattr(online_lookup, "read_page", lambda *_: next(pages))
+    monkeypatch.setattr(online_lookup, "close_page", lambda *_: False)
+    monkeypatch.setattr(online_lookup, "settle_found", settled)
+    with pytest.raises(online_lookup.InvoicePaid):
+        online_lookup.clear_unclosed(None, SimpleNamespace(pk=5, unclosed_pages=[["stripe", "cs_0"]]))
+    assert settled.called

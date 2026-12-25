@@ -143,19 +143,30 @@ def _apply_unclosed(settings_row, invoice, provider, handle, unpaid):
 def clear_unclosed(settings_row, invoice):
     """Before a new page: an older one must not be paid, or about to be."""
     for provider, handle in list(invoice.unclosed_pages):
-        try:
-            page = read_page(settings_row, provider, handle, invoice)
-        except Exception as exc:
-            logger.warning("hosting_payment_lookup_failed", extra={
-                "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})
-            page = Page(PENDING)
-        if page.state == PAID:
-            settle_found(invoice, page)
-        if page.state == PENDING:
-            raise SpaceControlConflict("checkout_completing", gettext(
-                "A payment for this invoice just went through; it will show as paid shortly."))
-        if page.state != OPEN_PAGE or close_page(settings_row, provider, handle):
+        state = _read_old_page(settings_row, invoice, provider, handle)
+        if state == OPEN_PAGE:
+            if close_page(settings_row, provider, handle):
+                state = DEAD
+            else:  # a refused close is also what a page paid this moment answers
+                state = _read_old_page(settings_row, invoice, provider, handle)
+        if state != OPEN_PAGE:
             forget(invoice.pk, provider, handle)
+
+
+def _read_old_page(settings_row, invoice, provider, handle):
+    """The old page's state; a paid one settles here, a paying or unreadable one refuses the new page."""
+    try:
+        page = read_page(settings_row, provider, handle, invoice)
+    except Exception as exc:
+        logger.warning("hosting_payment_lookup_failed", extra={
+            "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})
+        page = Page(PENDING)
+    if page.state == PAID:
+        settle_found(invoice, page)
+    if page.state == PENDING:
+        raise SpaceControlConflict("checkout_completing", gettext(
+            "A payment for this invoice just went through; it will show as paid shortly."))
+    return page.state
 
 
 def _apply(settings_row, invoice, provider, handle, unpaid, kind):

@@ -41,6 +41,12 @@ def _version(profile):
     return revision(profile.pk, profile.guardian_user_id, terms.version if terms else "", *_asks(profile))
 
 
+def can_be_asked(user):
+    """A notice for anybody else reaches no one. Asked first, because a deferred fan-out always answers "scheduled"."""
+    from apps.accounts.principal_guards import is_anonymous_requester
+    return user.is_active and not user.is_tenant_dump_stub and not is_anonymous_requester(user)
+
+
 @safe_adapter
 def notify_requested(profile):
     from .minors import current_consent
@@ -119,7 +125,7 @@ def eligible(envelope):
     from apps.makerspaces.platform import feature_enabled
     from apps.makerspaces.servability import is_servable
 
-    from .guardian_link import refuses
+    from .guardian_link import refuses_account
     from .minors import current_consent
     from .models import MinorProfile
     profile = rbac.scope_notification_policy(MinorProfile.objects.all(),
@@ -132,7 +138,7 @@ def eligible(envelope):
                 and profile.cleared_at is None and _version(profile) == envelope.revision
                 and current_consent(profile) is None and is_servable(profile.makerspace)
                 and feature_enabled(profile.makerspace, FEATURE)
-                and not refuses(profile, profile.guardian_user.email))
+                and not refuses_account(profile))
 
 
 def register():

@@ -55,6 +55,16 @@ def address_digest(value):
     return salted_hmac(SALT, address_key(value)).hexdigest()
 
 
+def _account_key(user_id):
+    """Stands for an account next to the addresses: it may have none, or another one later (screens-07 r7 F3)."""
+    return f"account:{user_id}"
+
+
+def account_digests(user):
+    """What a refusal is compared with for a connected account: the account itself and its address."""
+    return {address_digest(key) for key in (_account_key(user.pk), user.email) if key}
+
+
 def connected_addresses(profile):
     """Digests of what the connected account answers for: its own address, and those it or an account merged into it
     was connected through. Its address may have changed since, so the audited link decides (screens-07 r5 F3)."""
@@ -73,7 +83,7 @@ def _invalid():
 
 
 def refused_addresses(makerspace, profiles):
-    """{record id: digests of the addresses whose owner said "I'm not the guardian" of it}. They are never mailed for it again.
+    """{record id: digests of the addresses and accounts that said "I'm not the guardian" of it}. They are never asked again.
 
     The entry of that moment names them, whatever happened to the account since (screens-07 r5 F3). Older entries, and
     those of another installation, name none that match: then it is the present address of the account that said so, or of the
@@ -104,10 +114,11 @@ def refused_addresses(makerspace, profiles):
     refused = {}
     for target, people in said.items():
         addresses = set()
-        for pk in people:
+        for pk in people - {None}:
+            addresses.add(_account_key(pk))
             while pk in accounts:
                 email, pk = accounts[pk]
-                addresses.add(email)
+                addresses |= {email, _account_key(pk) if pk else ""}
         if target in unchanged:
             addresses.add(address_key(wanted[target].guardian_email))
         refused[wanted[target].pk] = named[target] | {address_digest(address) for address in addresses - {""}}
@@ -118,19 +129,23 @@ def refuses(profile, email):
     return address_digest(email) in refused_addresses(profile.makerspace, [profile]).get(profile.pk, set())
 
 
+def refuses_account(profile):
+    return bool(account_digests(profile.guardian_user) & refused_addresses(profile.makerspace, [profile]).get(profile.pk, set()))
+
+
 def _nobody_to_ask(profile):
     from apps.makerspaces.minors import current_consent
     return (profile.cleared_at is not None or profile.guardian_user_id is not None or not profile.guardian_email
             or current_consent(profile) is not None)
 
 
-def _limit_reached(profile, email=None):
-    """Five mails a day for one record, and for one address over all records of the space.
+def _limit_reached(profile, asked=None):
+    """Five mails a day for one record, and for one address (`asked`: or account) over all records of the space.
 
     An entry names the address it went to; where that does not match, a record counts by the address it has now.
     """
     from apps.audit.models import AuditLog
-    own, address = str(profile.pk), address_key(profile.guardian_email if email is None else email)
+    own, address = str(profile.pk), address_key(asked or profile.guardian_email)
     digest = address_digest(address)
     sent = list(AuditLog.objects.filter(makerspace=profile.makerspace, action__in=(*SENDS, ASKED),
                                         created_at__gt=timezone.now() - timedelta(days=1)).values_list("target_id", "meta"))
@@ -185,25 +200,28 @@ def _ask_again(actor, profile):
     """
     from apps.audit.models import AuditLog
     from apps.makerspaces.minors import active_terms, current_consent
-    from apps.makerspaces.notifications_guardian import notify_requested
-    email = profile.guardian_user.email
+    from apps.makerspaces.notifications_guardian import can_be_asked, notify_requested
+    asked = profile.guardian_user.email or _account_key(profile.guardian_user_id)  # each account without one has its own limit
     if profile.cleared_at is not None or current_consent(profile) is not None:
         raise CommunityError("guardian_link_not_needed", gettext("There is nothing to ask: the consent is on file."), 409)
     if active_terms(profile.makerspace) is None:
         raise CommunityError("guardian_terms_missing", gettext("This space has not published guardian consent terms yet."), 409)
-    if email and refuses(profile, email):
+    if refuses_account(profile):
         raise CommunityError("guardian_link_refused", gettext(
             "This person said they are not the guardian. Enter another address, or take a signature at the desk."), 409)
     if AuditLog.objects.filter(makerspace=profile.makerspace, action__in=(ASKED,), target_id=str(profile.pk),
                                created_at__gt=timezone.now() - ASK_PAUSE).exists():
         raise CommunityError("guardian_asked_recently", gettext(
             "The guardian was asked a moment ago. Try again in two minutes."), 429)
-    if _limit_reached(profile, email):
+    if not can_be_asked(profile.guardian_user):  # not counted: nothing goes out
+        return False
+    if _limit_reached(profile, asked):
         raise CommunityError("guardian_link_limit", gettext(
             "The guardian was asked several times today. Try again tomorrow, or take a signature at the desk."), 429)
     audit.record(actor, "membership.minor_guardian_asked_again", makerspace=profile.makerspace, target=profile,
-                 meta={"address_digest": address_digest(email) if email else ""})
-    return notify_requested(profile) is not None
+                 meta={"address_digest": address_digest(asked)})
+    result = notify_requested(profile)
+    return result is not None and result.scheduled
 
 
 def resend(actor, makerspace, profile_id, record_version=None):

@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.makerspaces.guardian_change import RecordChanged
-from apps.makerspaces.guardian_link import address_digest, refused_addresses
+from apps.makerspaces.guardian_link import account_digests, address_digest, refused_addresses
 from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.serializers_community import staff_minor_payload
 
@@ -38,7 +38,7 @@ def with_guardian_accounts(viewer, space, profiles):
         if profile.guardian_user_id in readable:
             row["guardian_account_email"] = profile.guardian_user.email
         linked = profile.guardian_user_id is not None
-        address = profile.guardian_user.email if linked else profile.guardian_email
-        row["guardian_refused"] = (not linked or row["consent_state"] == "none") and address_digest(address) in refused.get(profile.pk, ())
+        who = account_digests(profile.guardian_user) if linked else {address_digest(profile.guardian_email)}
+        row["guardian_refused"] = (not linked or row["consent_state"] == "none") and bool(who & refused.get(profile.pk, set()))
         rows.append(row)
     return rows

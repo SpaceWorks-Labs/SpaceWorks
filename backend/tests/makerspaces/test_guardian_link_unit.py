@@ -26,7 +26,7 @@ class _Profile(SimpleNamespace):
 
 
 def _account(pk=5, email="Pat@Example.org", verified=True):
-    return SimpleNamespace(pk=pk, email=email, email_verified_at=SAVED if verified else None)
+    return SimpleNamespace(pk=pk, email=email, email_verified_at=SAVED if verified else None, is_active=True, is_tenant_dump_stub=False)
 
 
 class _Rows(list):
@@ -366,7 +366,8 @@ def test_no_plain_address_goes_into_the_audit_log(world, monkeypatch):
 def ended(world, monkeypatch):
     """Pat's account is connected and the consent of pk 4 has ended; `world.notices` holds the dedup version of each notice."""
     from apps.makerspaces import notifications_guardian as notices
-    world.notices, world.terms = [], SimpleNamespace(version="v1")
+    world.notices, world.terms, world.scheduled = [], SimpleNamespace(version="v1"), True
+    monkeypatch.setattr("apps.accounts.principal_guards.is_anonymous_requester", lambda user: False)
     world.consents = [SimpleNamespace(pk=4)]
     world.profile.guardian_user = _account()
     monkeypatch.setattr(minors, "active_terms", lambda space: world.terms)
@@ -376,7 +377,7 @@ def ended(world, monkeypatch):
     def fanout(version, **kw):
         if version not in world.notices:  # what the dedup key does
             world.notices.append(version)
-        return object()
+        return SimpleNamespace(scheduled=world.scheduled)
 
     monkeypatch.setattr(notices, "fanout", fanout)
     real = getattr(notices.notify_requested, "__wrapped__", notices.notify_requested)
@@ -440,4 +441,40 @@ def test_asking_again_counts_in_the_five_a_day(ended):
         ended.now += timedelta(minutes=3)
     _not_asked(ended, "guardian_link_limit", 429)
     ended.now += timedelta(days=1)
+    assert _ask(ended) is True
+
+
+# screens-07 r7 F3
+def test_nobody_was_asked_when_no_notice_was_scheduled(ended):
+    ended.scheduled = False
+    assert _ask(ended) is False
+
+
+@pytest.mark.parametrize("why", ["is_tenant_dump_stub", "is_active"])
+def test_an_account_nobody_uses_yet_is_not_asked_and_not_counted(ended, why):
+    setattr(ended.profile.guardian_user, why, why == "is_tenant_dump_stub")
+    assert _ask(ended) is False and ended.audited == [] and ended.notices == []
+
+
+def test_accounts_without_an_address_do_not_share_the_limit(ended):
+    ended.profile.guardian_user, ended.profile.guardian_email = _account(email=""), ""
+    sibling = _Profile(pk=7, makerspace=SPACE, guardian_user=_account(8, ""), guardian_email="", cleared_at=None)
+    ended.others = [sibling]
+    for _ in range(5):
+        guardian_link.audit.record(_account(pk=9), guardian_link.ASKED, target=sibling,
+                                   meta={"address_digest": guardian_link.address_digest("account:8")})
+    ended.now += timedelta(minutes=3)
+    assert _ask(ended) is True
+    assert guardian_link._limit_reached(sibling, "account:8") is True
+
+
+@pytest.mark.parametrize("merged", [False, True], ids=["same-account", "merged"])
+def test_not_me_holds_for_an_account_without_an_address(ended, merged):
+    said = _account(email="")
+    ended.people.append(SimpleNamespace(pk=5, email="", merged_into_id=8 if merged else None))
+    ended.people.append(SimpleNamespace(pk=8, email="", merged_into_id=None))
+    guardian_link.audit.record(said, guardian_link.DISCONNECTED, target=ended.profile, meta={"reason_code": "not_the_guardian"})
+    ended.profile.guardian_user, ended.profile.guardian_email = _account(8, "") if merged else said, ""
+    _not_asked(ended, "guardian_link_refused", 409)
+    ended.profile.guardian_user = _account(11, "")  # somebody else
     assert _ask(ended) is True

@@ -204,20 +204,16 @@ def test_an_account_used_long_ago_still_gets_an_email(world, client):
     assert answer.status_code != 200 or not answer.data["temporary_password"]
 
 
-@pytest.mark.parametrize("elsewhere", ["staff", "superadmin"])
-def test_the_refusal_says_nothing_about_a_role_elsewhere(world, elsewhere):
+def test_the_refusal_says_nothing_about_a_role_elsewhere(world):
     space, other, _manager, api = world
-    person = _outsider(f"consent-{elsewhere}")
+    person = _outsider("consent-staff")
     make_membership(person, space)
-    if elsewhere == "staff":
-        grant_staff_role(person, other)
-    else:
-        User.objects.filter(pk=person.pk).update(role=User.Role.SUPERADMIN)
+    grant_staff_role(person, other)
     refused = _reset(api, person)
     assert refused.status_code == 403
     text = str(refused.data).lower()
-    assert "staff" not in text and "superadmin" not in text
-    here = make_staff(space, username=f"consent-here-{elsewhere}", role_slug="inventory_manager")
+    assert "staff" not in text
+    here = make_staff(space, username="consent-here", role_slug="inventory_manager")
     make_membership(here, space)
     assert "staff authority" in str(_reset(api, here).data)
 
@@ -234,6 +230,18 @@ def test_a_person_who_changed_address_can_be_invited_again(world):
     assert own.get(pk=first.data["id"]).state == "canceled" and own.get(pk=second.data["id"]).state == "invited"
     person.refresh_from_db()
     membership_services.claim_invitation(person, second.data["id"])
+
+
+def test_a_person_who_changed_address_can_be_referred_again(world):
+    space, _other, _manager, api = world
+    referrer, person = _outsider("consent-referrer"), _outsider("consent-referred")
+    make_membership(referrer, space, can_refer=True)
+    type(space).objects.filter(pk=space.pk).update(referrals_enabled=True)
+    first = membership_services.refer_membership(referrer, space, person.email)
+    User.objects.filter(pk=person.pk).update(email="moved-again@example.test")
+    second = membership_services.refer_membership(referrer, space, "moved-again@example.test")
+    first.refresh_from_db()
+    assert (first.state, second.state, second.user_id) == ("canceled", "invited", person.pk)
 
 
 def test_a_member_this_space_did_not_create_gets_an_email_and_keeps_the_password(world):

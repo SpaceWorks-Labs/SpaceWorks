@@ -17,7 +17,7 @@ from apps.accounts.staff_identity import has_elevated_authority, is_person
 from apps.admin_api.temporary_password import may_show_temporary_password
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
-from apps.makerspaces.member_unit_scope import user_in_scope
+from apps.makerspaces.member_unit_scope import is_narrowed, user_in_scope
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 
@@ -149,12 +149,23 @@ def _target_for_reset(actor, pk, is_superadmin):
     base = User.objects.all()
     if scope is not rbac.ALL:
         base = base.filter(makerspace_memberships__makerspace_id__in=scope).distinct()
-    target = get_object_or_404(base, pk=pk)
-    # Decision 2253: staff limited to a unit help its people only; anyone else answers like a missing account.
-    memberships = _memberships_managed_by(actor, target)
-    if memberships and not any(_within_reach(actor, membership) for membership in memberships):
+    target = base.filter(pk=pk).first()
+    # Decision 2253: staff limited to a unit help its people only; anyone else answers like a missing account,
+    # also a staff person of another unit who is no member.
+    if target is None or not _in_reach(actor, target, scope):
         raise Http404()
     return target
+
+
+def _in_reach(actor, target, scope):
+    memberships = _memberships_managed_by(actor, target)
+    if memberships:
+        return any(_within_reach(actor, membership) for membership in memberships)
+    staff = MakerspaceMembership.staff_tracks.filter(user=target)
+    if scope is not rbac.ALL:
+        staff = staff.filter(makerspace_id__in=scope)
+    return any(not is_narrowed(actor, space_id, rbac.Action.MANAGE_MAKERSPACE)
+               for space_id in staff.values_list("makerspace_id", flat=True))
 
 
 def _memberships_managed_by(actor, target):

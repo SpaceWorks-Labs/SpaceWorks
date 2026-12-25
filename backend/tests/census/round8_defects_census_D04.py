@@ -48,8 +48,9 @@ def card_check_day(case, patch):
 
 def loan_notice_window(case, patch):
     start, end = case.bounds
-    event = {"title": "Census event", "starts_at": start, "ends_at": end}
-    window = f"{case.date.isoformat()} 00:00 to {(case.date + DAY).isoformat()} 00:00"
+    event = {"title": "Census event", "starts_at": start, "ends_at": end, "timezone_name": "America/Los_Angeles"}
+    there = [at.astimezone(ZoneInfo("America/Los_Angeles")) for at in (start, end)]
+    window = " to ".join(f"{formats.date_format(at, 'DATETIME_FORMAT')} {at:%Z}" for at in there)
     yield Probe({"rendered": {"subject": "Loan issued", "text": "Body"}, "event": event, "makerspace": case.space()},
                 {"subject": "Loan issued (for Census event)",
                  "text": f"Body\n\nFor event: Census event\nEvent window: {window}"})
@@ -57,9 +58,9 @@ def loan_notice_window(case, patch):
 
 def fablab_interval(case, patch):
     start, end = case.bounds
-    expected = (f"{formats.date_format(local(case.date, 0), 'DATETIME_FORMAT')} to "
-                f"{formats.date_format(local(case.date + DAY, 0), 'DATETIME_FORMAT')}")
-    yield Probe({"starts_at": start, "ends_at": end, "makerspace": case.space()}, expected)
+    expected = " to ".join(f"{formats.date_format(local(day, 0), 'DATETIME_FORMAT')} {local(day, 0):%Z}"
+                           for day in (case.date, case.date + DAY))
+    yield Probe({"starts_at": start, "ends_at": end, "zone": "America/New_York"}, expected)
 
 
 def trial_reminder(case, patch):

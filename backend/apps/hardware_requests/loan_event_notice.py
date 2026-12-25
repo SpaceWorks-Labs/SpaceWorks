@@ -23,10 +23,12 @@ def loan_event(row):
     found = EventLoanContext.objects.filter(
         request_id=row.pk, makerspace_id=row.makerspace_id, active=True,
         event__makerspace_id=row.makerspace_id,
-    ).values_list("event_id", "event__title", "event__starts_at", "event__ends_at").first()
+    ).values_list("event_id", "event__title", "event__starts_at", "event__ends_at",
+                  "event__timezone_name").first()
     if not found:
         return None
     return {"id": found[0], "title": found[1], "starts_at": found[2], "ends_at": found[3],
+            "timezone_name": found[4],
             "desk_link": f"/admin/events/{found[0]}"}
 
 
@@ -57,7 +59,9 @@ def annotate(rendered, event, makerspace=None):
     if event.get("starts_at") and event.get("ends_at"):
         from django.utils import timezone
         from apps.makerspaces.local_time import clock_text
-        zone = makerspace.timezone if makerspace is not None else timezone.get_current_timezone()
+        # The event's own clock (2306); the loan's due time stays on the space's.
+        zone = event.get("timezone_name") or (
+            makerspace.timezone if makerspace is not None else timezone.get_current_timezone())
         start, end = (clock_text(zone, event[key]) for key in ("starts_at", "ends_at"))
         window = gettext("Event window: %(start)s to %(end)s") % {"start": start, "end": end}
     lines = [out.get("text", "").rstrip(), "", gettext("For event: %(title)s") % {"title": title}] + ([window] if window else [])

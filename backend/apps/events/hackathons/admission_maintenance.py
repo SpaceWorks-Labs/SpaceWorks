@@ -49,13 +49,15 @@ def maintenance_boundary(event_id):
             LockedContext(event_id=event_id, tenant_ids=tenants, account_ids=accounts), None, None)
 
 
-def expire_due(*, event_id, limit=100):
+def expire_due(*, event_id, limit=100, keep_missed=False):
     """Idempotent by current state/deadline; bounded batches, no external I/O."""
     from .admission_rsvp import subject_applications_locked, end_group_locked
     expired = 0
     with maintenance_boundary(event_id) as ctx:
-        due = list(HackathonApplication.objects.filter(event=ctx.event, state="offered",
-            rsvp_due_at__lte=timezone.now()).order_by("rsvp_due_at", "pk")[:limit])
+        lapsed = HackathonApplication.objects.filter(event=ctx.event, state="offered", rsvp_due_at__lte=timezone.now())
+        if keep_missed:  # their renewal failed, so they wait for it (decision 2316) while newer ones expire
+            lapsed = lapsed.filter(rsvp_due_at__gt=timezone.now() - MISSED_AFTER)
+        due = list(lapsed.order_by("rsvp_due_at", "pk")[:limit])
         handled = set()
         # A first sweep meets offers of events long over: they are closed without telling anyone.
         over = ctx.event.status == "completed" or timezone.now() >= ctx.event.ends_at

@@ -58,14 +58,39 @@ def test_offers_of_finished_events_close_without_mail(monkeypatch, status, quiet
     assert maintenance.expire_due(event_id=1) == 1 and told == [quiet]
 
 
-def test_a_failing_expiry_is_reported_to_the_operators(monkeypatch):
-    sent = []
+@pytest.mark.parametrize("broken", ["freeze", "renewal", "expiry"])
+def test_any_failing_step_is_reported_and_offers_are_still_handled(monkeypatch, broken):
+    sent, ran = [], {}
     monkeypatch.setattr(operation_failure_policy, "safely", lambda **kw: sent.append(kw))
 
-    def broken(**kwargs):
-        raise RuntimeError("boom")
+    def step(name):
+        def call(**options):
+            ran[name] = options
+            if name == broken:
+                raise RuntimeError("boom")
+        return call
 
     config = SimpleNamespace(event_id=7, event=SimpleNamespace(makerspace_id=5))
-    tasks_programme._expire_and_report(broken, config)
-    assert sent[0]["event"] == "event_offer_expiry_failed" and sent[0]["about_space"] == 5
-    assert "recovered" not in sent[0]
+    tasks_programme._close_offers(config, step("freeze"), step("renewal"), step("expiry"))
+    assert set(ran) == {"freeze", "renewal", "expiry"}
+    assert ran["expiry"].get("keep_missed", False) is (broken == "renewal")
+    assert [(s["event"], s["about_space"], "recovered" in s) for s in sent] == [("event_offer_expiry_failed", 5, False)]
+
+
+def test_missed_offers_are_not_expired_while_their_renewal_fails(monkeypatch):
+    asked = []
+
+    class Rows(list):
+        def filter(self, **kw):
+            asked.append(kw)
+            return self
+
+        def order_by(self, *a):
+            return self
+
+    event = SimpleNamespace(status="published", ends_at=timezone.now() + timedelta(days=1))
+    _sweepable(monkeypatch, event, None)
+    monkeypatch.setattr(maintenance, "HackathonApplication", SimpleNamespace(objects=Rows()))
+    monkeypatch.setattr(admission_promotion, "promote_after_release", lambda ctx: None)
+    assert maintenance.expire_due(event_id=1, keep_missed=True) == 0
+    assert asked[-1]["rsvp_due_at__gt"] < timezone.now() - timedelta(minutes=55)

@@ -11,15 +11,24 @@ from apps.operations.cloud_jobs import bounded
 logger = logging.getLogger(__name__)
 
 
-def _expire_and_report(expire_due, config):
-    """A repeated failure of the expiry reaches the operators; the alert has its own cooldown."""
+def _close_offers(config, freeze, renew, expire):
+    """Freeze, renew and expire, each on its own. Any failure reaches the operators (with a cooldown)."""
     from apps.integrations.operation_failure_policy import safely
+    failed = set()
+
+    def run(name, step, **options):
+        try:
+            step(event_id=config.event_id, **options)
+        except Exception:
+            logger.exception("programme offer %s failed", name, extra={"event_id": config.event_id})
+            failed.add(name)
+
+    run("freeze", freeze, limit=100)
+    run("renewal", renew)  # decision 2316, before anything expires
+    run("expiry", expire, limit=100, **({"keep_missed": True} if "renewal" in failed else {}))
     alert = {"integration": "events.admission_sweep", "kind": f"offer_expiry:{config.event_id}",
              "event": "event_offer_expiry_failed"}
-    try:
-        expire_due(event_id=config.event_id, limit=100)
-    except Exception:
-        logger.exception("programme offer expiry failed", extra={"event_id": config.event_id})
+    if failed:
         safely(**alert, about_space=config.event.makerspace_id, cause="offer_expiry_failed")
     else:
         safely(**alert, recovered=True)
@@ -48,9 +57,7 @@ def sweep_admission_deadlines_task():
         try:
             # Each call establishes its own source/fence/domain boundary. No broker
             # or provider I/O runs while the domain transaction holds row locks.
-            freeze_closed_applications(event_id=config.event_id, limit=100)
-            renew_missed_offers(event_id=config.event_id)  # decision 2316, before anything expires
-            _expire_and_report(expire_due, config)
+            _close_offers(config, freeze_closed_applications, renew_missed_offers, expire_due)
             resume_waitlist(event_id=config.event_id)
             processed += 1
         except Exception:  # One frozen/unavailable tenant must not stop the sweep.

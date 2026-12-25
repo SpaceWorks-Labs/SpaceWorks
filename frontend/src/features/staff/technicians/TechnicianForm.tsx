@@ -38,7 +38,7 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
   const candidates = useQuery({ queryKey: ["technicians", makerspaceId, "candidates"], enabled: !technician && kind === "in_house",
     queryFn: () => staffRequest<Candidate[]>(`/admin/makerspaces/${makerspaceId}/technicians/candidates`) });
   const types = useQuery({ queryKey: ["machine-types", makerspaceId, "technicians"],
-    queryFn: () => staffRequest<{ id: number; name: string }[]>(`/admin/makerspace/${makerspaceId}/machine-types`).catch(() => []) });
+    queryFn: () => staffRequest<{ id: number; name: string }[]>(`/admin/makerspace/${makerspaceId}/machine-types`) });
   const rooms = useSubjectOptions(makerspaceId, "bookable_space");
   const coverageEditable = (technician?.kind ?? kind) === "external" || canSetCoverage;
   const has = (row: CoverageRow) => coverage.some(item => item.kind === row.kind && (item.id ?? null) === (row.id ?? null));
@@ -79,7 +79,7 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
       </select>{wire("person_id").message}</label> : field("name", t`Name`)}
       <div className="grid gap-3 sm:grid-cols-2">{field("email", t`Email`, "email")}{field("phone", t`Phone (for WhatsApp or SMS)`, "tel")}</div>
       {field("telegram_handle", t`Telegram handle (optional)`)}
-      {technician?.pii_masked ? <p className="text-sm text-muted">{t`Open a PII access window to edit contact details.`}</p> : null}
+      {technician?.pii_masked ? <p className="text-sm text-muted">{t`Open personal data access for this space first to edit contact details.`}</p> : null}
       <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="eyebrow mb-1">{t`Send repairs by`}</legend>
         {CHANNELS.map(channel => <label key={channel} className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={channel === "email" || channels.includes(channel)} disabled={channel === "email"}
@@ -91,6 +91,7 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
           onChange={() => flip({ kind: "inventory", id: null })} />{t`All inventory items`}</label>
         {(types.data ?? []).map(row => <label key={`t${row.id}`} className="flex min-h-11 items-center gap-2"><input type="checkbox"
           checked={has({ kind: "machine_type", id: row.id })} onChange={() => flip({ kind: "machine_type", id: row.id })} />{row.name}</label>)}
+        <ErrorBlock error={types.error} resource={t`machine types`} onRetry={() => void types.refetch()} />
         {rooms.options.map(row => <label key={`r${row.id}`} className="flex min-h-11 items-center gap-2"><input type="checkbox"
           checked={has({ kind: "room", id: row.id })} onChange={() => flip({ kind: "room", id: row.id })} />{row.label}</label>)}
         <ErrorBlock error={rooms.error} resource={t`rooms`} onRetry={rooms.retry} />

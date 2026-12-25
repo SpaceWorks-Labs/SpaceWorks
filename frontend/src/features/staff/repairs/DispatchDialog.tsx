@@ -1,5 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Modal } from "../../../components/ui";
 import { CHANNEL_LABELS, type Channel, type Technician } from "../technicians/techniciansApi";
@@ -21,10 +21,12 @@ function mayArrive(issue: IssueDetail, contactId: number) {
  * Each goes out by email plus every chat channel they chose AND opted in to. Notify only:
  * nothing in the message asks them to click anything.
  */
-export function DispatchDialog({ issue, technicians, onClose }: { issue: IssueDetail; technicians: Technician[]; onClose: () => void }) {
+export function DispatchDialog({ issue, technicians, loadError, onClose }: { issue: IssueDetail; technicians: Technician[]; loadError?: ReactNode; onClose: () => void }) {
   const step = useIssueStep(issue.id);
   const live = technicians.filter(row => !row.is_archived);
-  const [picked, setPicked] = useState<number[]>(issue.default_contact_ids.filter(id => live.some(row => row.id === id)));
+  const [chosen, setPicked] = useState<number[]>(issue.default_contact_ids);
+  // The list may arrive after the dialog opened (screens-04-r3 F4): only people on it count as picked.
+  const picked = chosen.filter(id => live.some(row => row.id === id));
   const [note, setNote] = useState("");
   const [again, setAgain] = useState(false);
   const toggle = (id: number) => setPicked(current => current.includes(id) ? current.filter(row => row !== id) : [...current, id]);
@@ -43,7 +45,8 @@ export function DispatchDialog({ issue, technicians, onClose }: { issue: IssueDe
           <span><span className="font-semibold">{row.name}</span>
             <span className="block text-muted">{row.kind === "in_house" ? t`In-house` : t`Contractor`} · {reach(row).join(", ") || t`No channel yet`}</span></span>
         </label>)}
-      </fieldset> : <p className="text-sm text-muted">{t`No technicians yet. Add them under Technicians.`}</p>}
+      </fieldset> : loadError ? null : <p className="text-sm text-muted">{t`No technicians yet. Add them under Technicians.`}</p>}
+      {loadError}
       <label className="eyebrow grid gap-1">{t`Note for them (optional)`}<textarea className="desk-input min-h-20" maxLength={500}
         value={note} onChange={event => setNote(event.target.value)} /></label>
       <p className="text-sm text-muted">{t`Chat channels need the technician's one-time opt-in. Every send is recorded on this issue.`}</p>

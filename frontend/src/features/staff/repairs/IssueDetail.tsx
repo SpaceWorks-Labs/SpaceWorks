@@ -19,7 +19,9 @@ export function IssueDetail({ id, makerspaceId, timeZone, onBack }: { id: number
   const query = useIssue(id);
   const issue = query.data;
   const manager = issue?.viewer_role === "manager";
-  const technicians = useTechnicians(makerspaceId, manager).data ?? [];
+  const people = useTechnicians(makerspaceId, manager);
+  const technicians = people.data ?? [];
+  const peopleError = <ErrorBlock error={people.error} resource={t`the technicians`} onRetry={() => void people.refetch()} />;
   const items = useSubjectOptions(makerspaceId, "inventory_product", manager);
   const step = useIssueStep(id, makerspaceId);
   const [open, setOpen] = useState<string | null>(null);
@@ -40,10 +42,11 @@ export function IssueDetail({ id, makerspaceId, timeZone, onBack }: { id: number
       {step.error && !spec ? <p role="alert" className="text-sm text-danger">{step.error.message}</p> : null}
       <IssueRecord issue={issue} />
       {spec ? <StepDialog key={open} title={spec.title} submitLabel={spec.submit} fields={spec.fields} note={spec.note}
-        notice={open === "used" ? <ErrorBlock error={items.error} resource={t`the list to choose from`} onRetry={items.retry} /> : null} makerspaceId={makerspaceId}
+        notice={open === "used" ? <ErrorBlock error={items.error} resource={t`the list to choose from`} onRetry={items.retry} />
+          : spec.fields.some(field => field.name === "contact_id") ? peopleError : null} makerspaceId={makerspaceId}
         pending={step.isPending} error={step.error?.message} onClose={() => show(null)}
         onSubmit={body => step.mutate({ step: spec.step, body: spec.map ? spec.map(body) : body }, { onSuccess: () => setOpen(null) })} /> : null}
-      {open === "dispatch" ? <DispatchDialog issue={issue} technicians={technicians} onClose={() => setOpen(null)} /> : null}
+      {open === "dispatch" ? <DispatchDialog issue={issue} technicians={technicians} loadError={people.error ? peopleError : null} onClose={() => setOpen(null)} /> : null}
       {open === "service" ? <ServiceStateDialog issue={issue} makerspaceId={makerspaceId} onClose={() => setOpen(null)} /> : null}
     </div> : null} />;
 }

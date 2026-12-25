@@ -71,7 +71,7 @@ class StocktakeListCreateView(generics.ListCreateAPIView):
         serializer = StocktakeCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         stocktake = services.create_stocktake(request.user, makerspace, serializer.validated_data)
-        return Response(StocktakeSerializer(stocktake).data, status=status.HTTP_201_CREATED)
+        return Response(StocktakeSerializer(stocktake, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 @extend_schema_view(
@@ -124,7 +124,7 @@ class StocktakeCompleteView(APIView):
     @extend_schema(tags=["Stocktake"], summary="Complete stocktake", request=EmptySerializer, responses={200: StocktakeSerializer, **STOCKTAKE_ERROR_RESPONSES})
     def post(self, request, pk, *args, **kwargs):
         stocktake = _stocktake_for_action(request.user, pk, rbac.Action.EDIT_INVENTORY)
-        return Response(StocktakeSerializer(services.complete_stocktake(request.user, stocktake)).data)
+        return Response(StocktakeSerializer(services.complete_stocktake(request.user, stocktake), context={"request": request}).data)
 
 
 class StocktakeApproveView(APIView):
@@ -135,7 +135,7 @@ class StocktakeApproveView(APIView):
     def post(self, request, pk, *args, **kwargs):
         stocktake = _stocktake_for_action(request.user, pk, rbac.Action.EDIT_INVENTORY)
         _require_stocktake_approver(request.user, stocktake)
-        return Response(StocktakeSerializer(services.approve_stocktake(request.user, stocktake)).data)
+        return Response(StocktakeSerializer(services.approve_stocktake(request.user, stocktake), context={"request": request}).data)
 
 
 class StocktakeApplyAdjustmentsView(APIView):
@@ -147,7 +147,7 @@ class StocktakeApplyAdjustmentsView(APIView):
         stocktake = _stocktake_for_action(request.user, pk, rbac.Action.EDIT_INVENTORY)
         if stocktake.approval_required:
             _require_stocktake_approver(request.user, stocktake)
-        return Response(StocktakeApplySerializer(services.apply_stocktake_adjustments(request.user, stocktake)).data)
+        return Response(StocktakeApplySerializer(services.apply_stocktake_adjustments(request.user, stocktake), context={"request": request}).data)
 
 
 def _stocktake_for_action(user, pk, action):

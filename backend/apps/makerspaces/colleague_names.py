@@ -35,6 +35,10 @@ class Colleagues:
             return True
         return user_id in self._ids if self._hidden is None else user_id not in self._hidden
 
+    def knows_staff(self, user_id):
+        """For what only staff do, so that former staff and staff through an organization are not taken for members."""
+        return not self.limited or user_id is None or user_id in self._ids
+
     def q(self, lookup):
         """The rows whose `lookup` (an account id) the reader may know, so that a search tells no hidden name."""
         if not self.limited:

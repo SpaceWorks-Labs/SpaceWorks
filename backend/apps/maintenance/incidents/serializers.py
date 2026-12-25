@@ -58,14 +58,17 @@ class IncidentSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
 
     def to_representation(self, obj):
         data, request = super().to_representation(obj), self.context.get("request")
-        if request is not None and obj.reporter_id:
+        if request is not None and (obj.reporter_id or obj.triaged_by_id):
             known = self.context.setdefault("_colleagues", {})
             if obj.makerspace_id not in known:
                 known[obj.makerspace_id] = Colleagues(request.user, obj.makerspace_id, READERS, members_named=True)
+            known = known[obj.makerspace_id]
             # Decision 2344: staff of another unit, unless a follow-up is theirs.
-            if not known[obj.makerspace_id].knows(obj.reporter_id) \
-                    and obj.reporter_id not in {action["assignee"] for action in data["actions"]}:
+            named = {action["assignee"] for action in data["actions"]}
+            if not known.knows(obj.reporter_id) and obj.reporter_id not in named:
                 data.update(reporter=None, reporter_name=gettext("A colleague"))
+            if not known.knows_staff(obj.triaged_by_id) and obj.triaged_by_id not in named:
+                data["triaged_by"] = None
         return data
 
     def get_reporter_name(self, obj) -> str:

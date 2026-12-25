@@ -1,7 +1,9 @@
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from apps.accounts import rbac
 from apps.inventory.availability_types import MAX_STOCK_QUANTITY
+from apps.makerspaces.colleague_names import Colleagues
 from apps.operations.models import StocktakeLine, StocktakeSession
 from apps.operations.services_stocktake_helpers import _lines_not_applied
 from apps.operations.services_stocktake_recounted import lines_counted_again
@@ -80,6 +82,20 @@ class StocktakeLineSerializer(serializers.ModelSerializer):
 class StocktakeSerializer(serializers.ModelSerializer):
     approval_required = serializers.BooleanField(read_only=True)
     lines = StocktakeLineSerializer(many=True, read_only=True)
+
+    def to_representation(self, stocktake):
+        """The account id of a colleague of another unit is left out, as in the requests list (decision 2344)."""
+        data, request = super().to_representation(stocktake), self.context.get("request")
+        if request is not None:
+            known = self.context.setdefault("_colleagues", {})
+            space_id = stocktake.makerspace_id
+            if space_id not in known:
+                known[space_id] = Colleagues(
+                    request.user, space_id, (rbac.Action.EDIT_INVENTORY, rbac.Action.VIEW_INVENTORY))
+            for person in ("started_by", "approved_by"):
+                if not known[space_id].knows_staff(getattr(stocktake, f"{person}_id")):
+                    data[person] = None
+        return data
 
     class Meta:
         model = StocktakeSession

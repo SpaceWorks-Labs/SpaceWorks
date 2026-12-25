@@ -20,7 +20,7 @@ class StocktakeCancelView(APIView):
                    request=None, responses={200: StocktakeSerializer, **STOCKTAKE_ERROR_RESPONSES})
     def post(self, request, pk, *args, **kwargs):
         stocktake = _stocktake_for_action(request.user, pk, rbac.Action.EDIT_INVENTORY)
-        return Response(StocktakeSerializer(cancel_stocktake(request.user, stocktake)).data)
+        return Response(StocktakeSerializer(cancel_stocktake(request.user, stocktake), context={"request": request}).data)
 
 
 class StocktakeLineDeleteView(APIView):

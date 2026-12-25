@@ -100,18 +100,18 @@ def replay(rows, refunds):
 
 def place_refunds(payment, seat=None):
     """`(when, amount)` refunded by hand for this place. A charge that paid for one place only needs no
-    name; on an order's charge the refund counts for the place it names, and a one-place order also
-    counts a refund that was never tied to anything."""
+    name; on an order's charge the refund counts for the place it names, and an order of one ticket
+    and nothing else also counts a refund that was never tied to anything."""
     rows = Refund.objects.filter(
         payment=payment, status__in=Refund.COUNTED_STATUSES, amended_by__isnull=True, capture_payment_key="",
         refund_cases__isnull=True).exclude(amends__refund_cases__isnull=False).order_by("created_at", "pk")
     if seat is None:
         return [(row.created_at, row.amount) for row in rows]
-    from apps.events.orders_returned import _chain, named_places
+    from apps.events.orders_returned import _chain, named_places, one_place_only
 
     names = named_places(payment)
     amends = dict(Refund.objects.filter(payment=payment).values_list("pk", "amends_id"))
-    alone = seat.order.seats.count() == 1
+    alone = one_place_only(seat.order)
     found = []
     for row in rows:
         said = next((names[pk] for pk in _chain(row.pk, amends) if pk in names), None)

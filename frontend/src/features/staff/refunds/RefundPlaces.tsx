@@ -42,7 +42,9 @@ export function RefundPlaces({ state, currency, disabled }: {
   if (!asked) return null;
   return <fieldset ref={group} tabIndex={-1} disabled={disabled} className="grid gap-1 rounded-card border border-line p-3" aria-describedby="refund-places-why">
     <legend className="px-1 font-semibold text-ink">{t`Which place is this money for?`}</legend>
-    <p id="refund-places-why" className="text-sm text-muted">{t`This order has several places. Only the places you choose count as paid back; the others stay as they are.`}</p>
+    <p id="refund-places-why" className="text-sm text-muted">{state.places.length === 1
+      ? t`This order holds more than a ticket. Choose the place only if the money is for its ticket.`
+      : t`This order has several places. Only the places you choose count as paid back; the others stay as they are.`}</p>
     {state.places.map(place => <label key={place.seat_id} className="flex min-h-11 items-center gap-2 text-sm">
       <input className="h-4 w-4 shrink-0" type="checkbox" checked={state.chosen.includes(place.seat_id)} onChange={() => state.toggle(place.seat_id)} />
       <span className="min-w-0 break-words">

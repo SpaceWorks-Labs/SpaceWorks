@@ -9,7 +9,8 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from apps.events import orders_money_back, orders_refund_places, orders_returned, orders_settlement
+from apps.events import orders_give_back, orders_money_back, orders_refund_places, orders_returned, orders_settlement
+from apps.events import place_money
 
 #: (name, tax rate, places at 100 each, steps)
 ROWS = [
@@ -18,6 +19,9 @@ ROWS = [
     ("desk pays a place in full by hand", "0.18", 2, [("hand", 1, "118")]),
     ("part by hand, then the place is given back", "0.18", 2, [("hand", 1, "50"), ("back", 1)]),
     ("given back, then the other paid by hand", "0.18", 3, [("back", 1), ("hand", 2, "118")]),
+    ("the buyer cancels, tax on top", "0.18", 3, [("cancel", 1)]),
+    ("the buyer cancels after the place was paid by hand", "0", 3, [("hand", 2, "100"), ("cancel", 2)]),
+    ("part by hand, then the buyer cancels", "0.18", 3, [("hand", 1, "50"), ("cancel", 1)]),
 ]
 
 
@@ -51,11 +55,23 @@ class World:
                                    amount=D(amount)))
             self.names[pk] = [(seat_pk, part, False) for seat_pk, part in parts]
             return
+        if way == "cancel":  # the holder cancels in time: the whole share, less what already went back
+            back = self.returned()
+            charge = place_money.ChargeMoney(
+                payment=self.payment, payer_id=1, paid=self.price, price=D(100), hand=back.by_hand(seat_id),
+                case=back.of(seat_id) - back.by_hand(seat_id))
+            for _charge, due in orders_give_back.cancellation_shares([charge], self.price, D(1)):
+                self._open(seat_id, due)
+            seat.status = "void"
+            return
         shares, void = self.shares()  # "back": the place is cancelled or given back, a case opens
         due = orders_money_back.owed(seat_id, self.returned(), shares, void, total=self.payment.amount,
                                      balance=self.payment.amount - sum((r.amount for r in self.refunds), D(0)),
                                      waiting=sum((case.due_amount for case in self.cases), D(0)))
         seat.status = "void"
+        self._open(seat_id, due)
+
+    def _open(self, seat_id, due):
         dues = [NS(pk=seat_id, seat_id=seat_id, kind="seat_cancelled", amount=due)]
         self.cases.append(NS(pk=len(self.cases) + 1, status="open", refund_id=None, due_amount=due,
                              policy_snapshot={}, event_order_dues=NS(all=lambda dues=dues: dues)))
@@ -90,3 +106,19 @@ def test_a_full_refund_by_hand_ends_the_place(monkeypatch):
 
     assert world.names[1] == [(1, D("118"), False)]
     assert orders_money_back.place_is_back(1, world.returned(), shares, void, D(0), partly=False)
+
+
+@pytest.mark.parametrize(("seats", "addon", "only"), [(1, False, True), (1, True, False), (2, False, False)])
+def test_money_is_known_to_be_the_tickets_only_without_an_add_on(seats, addon, only):
+    order = NS(seats=NS(count=lambda: seats), lines=NS(filter=lambda **_: NS(exists=lambda: addon)))
+
+    assert orders_returned.one_place_only(order) is only
+
+
+def test_money_named_for_none_leaves_the_place_fillable(monkeypatch):
+    world = World(monkeypatch, "0", 1)
+    world.refunds.append(NS(pk=1, amends_id=None, status="succeeded", capture_payment_key="", amount=D(10)))
+    world.names[1] = [(None, D(10), False)]
+    shares, void = world.shares()
+
+    assert not orders_money_back.place_is_back(1, world.returned(), shares, void, D(0), partly=True)

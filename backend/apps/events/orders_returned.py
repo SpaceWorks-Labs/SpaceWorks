@@ -50,6 +50,11 @@ def _chain(refund_id, amends):
     return found
 
 
+def one_place_only(order):
+    """Money of this order can only be for its one place: it sold one ticket and nothing else."""
+    return order.seats.count() == 1 and not order.lines.filter(kind="addon").exists()
+
+
 def _money(value):
     return Decimal(str(value or 0))
 

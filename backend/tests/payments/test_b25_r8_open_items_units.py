@@ -47,6 +47,6 @@ def test_a_hand_refund_counts_for_the_place_it_is_about(monkeypatch, seats, name
     rows.filter.return_value.values_list.return_value = [(1, None)]
     monkeypatch.setattr(Refund, "objects", rows)
     monkeypatch.setattr(orders_returned, "named_places", lambda _payment: named)
-    seat = NS(pk=12, order=NS(seats=NS(count=lambda: seats)))
+    seat = NS(pk=12, order=NS(seats=NS(count=lambda: seats), lines=MagicMock(**{"filter.return_value.exists.return_value": False})))
 
     assert open_items.place_refunds(NS(pk=5), seat) == counted

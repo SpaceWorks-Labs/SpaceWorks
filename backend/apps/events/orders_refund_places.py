@@ -1,6 +1,6 @@
 """Staff say which place of an order a refund is for, when it cannot be known (decision 2265).
 
-Known without asking: the order has one place, the whole rest of the money goes back, or the refund
+Known without asking: the order sold one ticket and no add-on, the whole rest of the money goes back, or the refund
 case already names its places. Everything else is refused with the places to choose from; an empty
 choice says the money is for no place (an add-on, a gesture). The payments ledger calls this under
 its payment row lock, before it writes the refund, and `name_places` right after.
@@ -56,7 +56,7 @@ def places_for(payment, amount, *, seat_ids=None, case=None, cancel_tickets=Fals
     from apps.payments.models import Payment
     from apps.payments.refund_policy import refundable_balance
 
-    from .orders_returned import returned
+    from .orders_returned import one_place_only, returned
     order = None
     if payment.subject_type == Payment.SubjectType.EVENT_ORDER and not (case is not None and case.separate_capture):
         order = EventOrder.objects.select_related("event").filter(
@@ -71,7 +71,7 @@ def places_for(payment, amount, *, seat_ids=None, case=None, cancel_tickets=Fals
         return _spread(amount, [seat for seat in seats if seat.pk in seat_ids], payment, back)
     if case is not None and _named_by_case(order, payment, case) >= amount:
         return []
-    if len(seats) == 1 or cancel_tickets or amount >= refundable_balance(payment):
+    if cancel_tickets or amount >= refundable_balance(payment) or one_place_only(order):
         return _spread(amount, seats, payment, back)
     if _over(order, seats, case):
         return []

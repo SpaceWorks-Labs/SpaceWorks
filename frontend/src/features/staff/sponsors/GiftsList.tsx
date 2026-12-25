@@ -53,8 +53,10 @@ export function GiftsList({ makerspaceId, campaigns, canRecord, taxOn, moneyOn =
       onRetry={isRetryable(gifts.error) ? () => void gifts.refetch() : undefined} /> : null}
     {gifts.data && !gifts.data.length ? <EmptyState message={t`No gifts yet. Share your donation page, or record one received in person.`} /> : null}
     {gifts.data?.map(gift => <ListRow key={gift.id} title={t`${ph({ giftAmount: formatMoney(gift.amount, gift.currency) })} · ${ph({ donorName: gift.donor_name || t`Anonymous` })}`}
-      identity={{ kind: "date", date: gift.created_at }}
-      meta={[gift.awaiting_confirmation ? t({ id: "fundraising.gift.awaiting", message: "Waiting for a second person to confirm" }) : "",
+      identity={{ kind: "date", date: gift.paid_at ?? gift.created_at }}
+      meta={[Number(gift.returned_amount) > 0 ? t({ id: "fundraising.gift.returned",
+        message: `Returned ${ph({ returned: formatMoney(gift.returned_amount!, gift.currency) })}` }) : "",
+        gift.awaiting_confirmation ? t({ id: "fundraising.gift.awaiting", message: "Waiting for a second person to confirm" }) : "",
         SOURCE_LABELS[gift.source], gift.campaign_name, gift.is_guest ? t`Guest` : "",
         gift.recognize_publicly ? t`Named on the campaign page` : "",
         gift.wants_tax_receipt ? (gift.donor_pan_masked ? t`Tax receipt asked · PAN ${ph({ donorPanMasked: gift.donor_pan_masked })}` : t`Tax receipt asked`) : ""]

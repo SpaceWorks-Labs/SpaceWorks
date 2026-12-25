@@ -41,6 +41,29 @@ def resume_settlement(payment):
         return None
 
 
+def received_on_receipt(donation):
+    """When an offline gift's money arrived: the date on the receipt that currently stands.
+
+    A gift belongs to that day, not to the day it was typed in or confirmed, so the list, the export,
+    the reports and the tax receipt agree with Finance (which reads the receipt).
+    """
+    from apps.payments.models import ManualSettlement
+
+    return ManualSettlement.objects.filter(
+        payment__makerspace_id=donation.makerspace_id, payment__subject_type="donation",
+        payment__subject_id=donation.pk, amended_by__isnull=True,
+    ).order_by("-created_at", "-pk").values_list("received_at", flat=True).first()
+
+
+def follow_receipt_date(payment, receipt):
+    """A corrected receipt moves the gift to the corrected day. A tax receipt already issued stays."""
+    from .models import Donation
+
+    if payment.subject_type == "donation":
+        Donation.objects.filter(pk=payment.subject_id, makerspace_id=payment.makerspace_id,
+                                status=Donation.Status.PAID).update(paid_at=receipt.received_at)
+
+
 def mark_gift(donation_id, status):
     from .models import Donation
     from .notices import notify_receipt
@@ -56,7 +79,8 @@ def mark_gift(donation_id, status):
         if donation is None or donation.status != Donation.Status.PENDING:
             return donation
         if status in PAID_PAYMENT_STATUSES:
-            donation.status, donation.paid_at = Donation.Status.PAID, timezone.now()
+            received = received_on_receipt(donation) if status == "paid_offline" else None
+            donation.status, donation.paid_at = Donation.Status.PAID, received or timezone.now()
             donation.save(update_fields=["status", "paid_at"])
             receipt = freeze(donation)
             audit.record(None, "donation.paid", makerspace=donation.makerspace, target=donation, meta={

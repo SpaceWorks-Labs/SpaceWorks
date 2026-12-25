@@ -58,6 +58,8 @@ def amend_settlement(*, actor, makerspace_id, payment_id, settlement):
             "previous_method": current.method,
         },
     )
+    from apps.payments.donations.settlement import follow_receipt_date
+    follow_receipt_date(payment, receipt)
     from apps.payments.documents import issue_receipt
     issue_receipt(payment, actor=actor, settlement=receipt)
     return receipt

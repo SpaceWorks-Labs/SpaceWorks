@@ -128,7 +128,8 @@ def build_campaign_progress(makerspace_id, *, limit=None, date_range=None, actor
         records.extend(_campaign_rows(space, date_range))
     return ReportResult(CAMPAIGN_FIELDS, records if limit is None else records[:limit], {
         "definition": "Per campaign (and the general fund) and currency: money received against the goal, gifts "
-                      "still waiting for payment, and the active pledges' monthly equivalent.",
+                      "still waiting for payment, and the active pledges' monthly equivalent. A refund "
+                      "lowers the month the gift was received; Finance books it on the day of the refund.",
         "columns": "donor_count = distinct signed-in givers plus each guest gift; percent_of_goal = "
                    "raised_amount / goal_amount x 100 (goal only in the campaign's own currency).",
         "privacy": "No donor names, contacts or tax identity are included.",

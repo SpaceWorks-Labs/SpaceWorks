@@ -16,6 +16,7 @@ from apps.payments.serializers_reconciliation import ManualSettlementSerializer
 
 from .campaign_slugs import free_slug
 from .models import Donation, DonationCampaign, DonationPledge, DonationSettings
+from .net import returned_amounts
 from .nonprofit import SCHEMES, clean_exemptions
 from .tax_receipts import mask_pan
 
@@ -130,6 +131,7 @@ class DonationSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
     open_claim = serializers.SerializerMethodField()
     awaiting_confirmation = serializers.SerializerMethodField(
         help_text="Recorded as received and waiting for a second person to confirm it.")
+    returned_amount = serializers.SerializerMethodField(help_text="Money given back through refunds; 0 when none.")
     pii_account_fields = ("donor_pan_masked", "donor_address")
 
     class Meta:
@@ -138,13 +140,19 @@ class DonationSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
                   "donor_email", "donor_note", "amount", "currency", "source", "status", "wants_tax_receipt",
                   "donor_pan_masked", "donor_address", "tax_receipt_number", "payment_id", "payment_status",
                   "recognize_publicly", "open_claim", "awaiting_confirmation", "created_at", "paid_at",
-                  "cancelled_at")
+                  "cancelled_at", "returned_amount")
 
     def get_open_claim(self, obj) -> dict | None:
         """The giver's open "I've paid" claim (reference and date), decided in the Donations area."""
         claim = (self.context.get("claims") or {}).get(obj.pk)
         return {"id": claim.pk, "reference": claim.reference, "paid_on": claim.paid_on,
                 "status": claim.status} if claim else None
+
+    def get_returned_amount(self, obj) -> str:
+        returned = self.context.get("returned")  # a list passes all its gifts at once
+        if returned is None:
+            returned = returned_amounts(obj.makerspace_id, [obj.pk])
+        return str(returned.get(obj.pk, 0))
 
     def get_awaiting_confirmation(self, obj) -> bool:
         return obj.pk in (self.context.get("awaiting") or ())

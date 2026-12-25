@@ -5,6 +5,7 @@ on the space's own calendar.
 """
 
 from django.db.models.functions import Coalesce
+from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter
 from rest_framework import serializers
@@ -29,7 +30,10 @@ def period_bounds(space, params):
             day = serializers.DateField().to_internal_value(text)
         except serializers.ValidationError as exc:
             raise serializers.ValidationError({name: exc.detail}) from None
-        bounds.append(local_day_bounds(space, day)[side])
+        try:
+            bounds.append(local_day_bounds(space, day)[side])
+        except OverflowError:  # the first or last day a date can hold has no day beyond it
+            raise serializers.ValidationError({name: [gettext("Choose a date nearer to today.")]}) from None
     return tuple(bounds)
 
 
@@ -55,5 +59,7 @@ def method_and_reference(payments):
     ).values_list("payment_id", "method", "reference")}
     for gift_id, payment in payments.items():
         if gift_id not in found and payment.status == "paid_online":
-            found[gift_id] = (payment.provider, payment.stripe_payment_intent_id or "")
+            # Stripe keeps its own column; every other provider's payment id is the external one.
+            found[gift_id] = (payment.provider,
+                              payment.stripe_payment_intent_id or payment.external_payment_id or "")
     return found

@@ -33,7 +33,7 @@ from .views_staff import ERRORS, TAG, gift_or_404, payments_by_gift
 
 EXPORT_FIELDS = ("id", "created_at", "paid_at", "status", "source", "amount", "currency", "campaign", "donor_name",
                  "donor_email", "guest", "recurring", "recognize_publicly", "tax_receipt_number", "payment_status",
-                 "method", "reference")
+                 "method", "reference", "returned_amount")
 
 
 class DonorSerializer(serializers.Serializer):
@@ -126,12 +126,14 @@ class DonationExportView(APIView):
         rows = list(rows[:20000])
         payments = payments_by_gift(rows, makerspace_id)
         paid_by = method_and_reference(payments)
+        back = returned_amounts(space.pk, [gift.pk for gift in rows])
         table = [EXPORT_FIELDS] + [(
             gift.pk, gift.created_at.isoformat(), gift.paid_at.isoformat() if gift.paid_at else "", gift.status,
             gift.source, str(gift.amount), gift.currency, gift.campaign.name if gift.campaign_id else "",
             gift.donor_name, gift.donor_email, gift.donor_id is None, gift.pledge_id is not None,
             gift.recognize_publicly, (gift.tax_receipt or {}).get("number", ""),
-            getattr(payments.get(gift.pk), "status", ""), *paid_by.get(gift.pk, ("", ""))) for gift in rows]
+            getattr(payments.get(gift.pk), "status", ""), *paid_by.get(gift.pk, ("", "")),
+            str(back.get(gift.pk, 0))) for gift in rows]
         with tenant_write(space.pk):
             audit.record(request.user, "donation.exported", makerspace=space, target=space, meta={
                 "rows": len(rows), "status": status, "campaign_id": int(campaign) if campaign.isdigit() else None})

@@ -21,6 +21,7 @@ from .gates import donation_write as tenant_write
 from . import serializers_staff as s
 from .gates import DONATIONS, PLEDGES, TAX, require_feature, scoped, staff_space, tax_key
 from .models import Donation, DonationCampaign, DonationPledge, DonationSettings
+from .net import returned_amounts
 from .period import PERIOD_PARAMETERS, in_period
 from .serializers_public import PledgeActionSerializer
 
@@ -171,7 +172,8 @@ class DonationListView(APIView):
         rows = list(rows[:500])
         payments = payments_by_gift(rows, makerspace_id)
         context = {"request": request, "payments": payments, "claims": claims_by_gift(payments),
-                   "awaiting": awaiting_by_gift(payments)}
+                   "awaiting": awaiting_by_gift(payments),
+                   "returned": returned_amounts(space.pk, [row.pk for row in rows])}
         return Response(s.DonationSerializer(rows, many=True, context=context).data)
 
     @extend_schema(tags=TAG, summary="Record a gift received in person",

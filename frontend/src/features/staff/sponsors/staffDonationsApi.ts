@@ -14,6 +14,8 @@ export type StaffDonation = {
   cancelled_at: string | null; pii_masked?: boolean; recognize_publicly?: boolean;
   open_claim?: { id: number; reference: string; paid_on: string; status: string } | null;
   awaiting_confirmation?: boolean;
+  /** Money given back through refunds; "0" when none. */
+  returned_amount?: string;
 };
 export type StaffCampaign = {
   id: number; kind: "campaign" | "fund"; name: string; slug: string; description: string; goal_amount: string | null;

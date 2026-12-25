@@ -32,6 +32,9 @@ RESET = ("user.password_reset", 7, {"by_superadmin": False})
     ([("staff.created", 7, {})], True, set()),
     ([("staff.created", 7, {}), ("user.password_changed", 5, {})], False, set()),
     ([("staff.created", 7, {}), RESET, ("user.password_changed", 5, {})], False, set()),
+    # The owner had taken the account over before the manager saw a new password (r3 F6).
+    ([("staff.created", 7, {}), ("user.password_changed", 5, {}), RESET, ("user.password_changed", 5, {})], True, set()),
+    ([("staff.created", 7, {}), ("user.password_reset_via_email", 5, {}), RESET, ("user.password_changed", 5, {})], True, set()),
     ([("staff.created", 8, {}), RESET, ("user.password_changed", 5, {})], True, set()),
     ([("staff.created", 1, {})], False, set()),  # the platform administrator
     ([RESET, ("account.credentials_revoked", None, {"reason": step.ENDED})], False, set()),
@@ -63,7 +66,7 @@ def test_the_old_password_and_its_sessions_end_once(capsys):
     assert BlacklistedToken.objects.filter(token__jti=token["jti"]).exists()
     assert SecurityAlert.objects.filter(user=user, kind="password_changed", delivery_state="queued").count() == 1
     row = AuditLog.objects.get(action="account.credentials_revoked", target_id=str(user.pk))
-    assert row.meta["reason"] == step.ENDED and "ended" in capsys.readouterr().out
+    assert row.meta["reason"] == step.ENDED and f"user_id=[{user.pk}]" in capsys.readouterr().out
     # The person sets a password again another way, then the step runs a second time.
     ended.set_password(OLD)
     ended.save(update_fields=["password"])

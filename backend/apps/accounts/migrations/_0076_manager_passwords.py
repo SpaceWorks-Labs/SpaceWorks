@@ -53,7 +53,8 @@ def end_manager_passwords(apps, schema_editor):
             ask_admin.append(user.pk)
     _end_sessions(models, alias, ended)
     if ended:
-        print(f"\n  {len(ended)} password(s) ended; each person sets a new one with Forgot password.")
+        print(f"\n  {len(ended)} password(s) ended; each person sets a new one with Forgot password: user_id={ended}")
+        print("  If this server cannot send mail, help every one of them.")
     if ask_admin:
         print(f"  NOTICE help these accounts yourself (no address, or a new way to sign in): user_id={ask_admin}")
     if kept:
@@ -68,11 +69,14 @@ def _selected(models, alias):
         Q(is_superuser=True) | Q(role="superadmin")).values_list("pk", flat=True))
     users = _objects(models, "accounts.User", alias).select_for_update().filter(
         pk__in=ids, account_kind__in=("member", "platform"), is_walk_in=False)
-    for user in users.order_by("pk"):
-        if not user.password or not is_password_usable(user.password):
-            continue
-        rows = logs.filter(target_id=str(user.pk), action__in=ACTIONS).order_by("pk")
-        known, new_ways = _known_to_a_manager(rows.values_list("action", "actor_id", "meta"), admins)
+    people = [user for user in users.order_by("pk") if user.password and is_password_usable(user.password)]
+    # One pass over the log for everybody: it has no index on the target.
+    history = {str(user.pk): [] for user in people}
+    rows = logs.filter(target_id__in=list(history), action__in=ACTIONS).order_by("pk")
+    for target, *row in rows.values_list("target_id", "action", "actor_id", "meta").iterator():
+        history[target].append(row)
+    for user in people:
+        known, new_ways = _known_to_a_manager(history[str(user.pk)], admins)
         if known:
             yield user, new_ways
 
@@ -86,14 +90,12 @@ def _known_to_a_manager(rows, admins):
             creator = setter = actor or 0
         elif action == "user.password_reset" and not meta.get("by_superadmin"):
             setter = actor or 0
-        elif action == "user.password_reset" or action in ADMIN_RESETS:
-            setter, new_ways = None, set()
-        elif action == "account.credentials_revoked" and meta.get("reason") in {ENDED, ENDED_ASK_ADMIN}:
-            setter, new_ways = None, set()
-        elif action == "user.password_reset_via_email" and "auth.email_changed" not in new_ways:
-            setter, new_ways = None, set()
-        elif action == "user.password_changed" and setter is not None and setter == creator:
-            setter, new_ways = None, set()
+        elif (action == "user.password_reset" or action in ADMIN_RESETS
+              or (action == "account.credentials_revoked" and meta.get("reason") in {ENDED, ENDED_ASK_ADMIN})
+              or (action == "user.password_reset_via_email" and "auth.email_changed" not in new_ways)
+              or (action == "user.password_changed" and setter is not None and setter == creator)):
+            # Replaced. From here the account is in its owner's use, so a later reset is not "their own creation".
+            creator, setter, new_ways = None, None, set()
         elif action in NEW_WAYS_IN and setter is not None and setter != creator:
             new_ways.add(action)
     return setter is not None, new_ways

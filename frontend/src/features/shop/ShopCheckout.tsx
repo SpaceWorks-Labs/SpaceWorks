@@ -34,6 +34,10 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
   const request = cartRequest(lines);
   const [guest, setGuest] = useState<GuestIdentity>(emptyGuest);
   const [signIn, setSignIn] = useState(false);
+  // Only the first check hides the page: a Retry after an outage keeps the typed details and the emailed code (screens-08-r3 F4).
+  const checking = session === "restoring";
+  const [answered, setAnswered] = useState(!checking);
+  if (!checking && !answered) setAnswered(true);
   // #135 Q-S18: an event page's merch link opens the checkout with that event's pickup chosen.
   const [start] = useState(() => initialPickup(slug, shop.pickup_events));
   const [pickup, setPickup] = useState<"space" | number>(start.pickup);
@@ -94,14 +98,14 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
   });
   if (placed) return <ShopOrderPlaced placed={placed} path={path} />;
   if (!lines.length) return null;
-  if (session === "restoring") return <LogoLoader label={t`Checking your sign-in…`} />;
+  if (checking && !answered) return <LogoLoader label={t`Checking your sign-in…`} />;
   // An outage is not "signed out": say so. A shop with guest orders still takes one, any other shop waits for the answer.
-  const unknown = session === "unknown" && !signIn;
+  const unknown = (session === "unknown" || checking) && !signIn;
   const waits = unknown && !shop.guest_checkout;
   const needsAccount = !signedIn && !waits && (!shop.guest_checkout || signIn);
   const unavailable = [...new Set([...unavailableShopVariants(quoteQuery.error), ...unavailableShopVariants(place.error)])]
     .filter(id => lines.some(line => line.variantId === id));
-  const ready = Boolean(quote) && !quoteQuery.error && !unavailable.length && !quoteQuery.isFetching && (signedIn || guestReady(guest));
+  const ready = Boolean(quote) && !quoteQuery.error && !unavailable.length && !quoteQuery.isFetching && !checking && (signedIn || guestReady(guest));
   const due = Number(quote?.amount_due ?? 0) > 0;
   const payOnline = shop.pay_online && due;
   return <div className="grid gap-4">
@@ -123,7 +127,7 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
     {changed ? <p role="alert" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">
       {t`Prices changed since you looked. This is the new total; confirm to place the order at this price.`}</p> : null}
     {quote ? <ShopQuoteSummary quote={quote} /> : null}
-    {unknown ? <ErrorText message={sessionUnknownMessage()} onRetry={() => onSession("restoring")} /> : null}
+    {unknown ? <div aria-busy={checking}><ErrorText message={sessionUnknownMessage()} onRetry={() => { if (!checking) onSession("restoring"); }} /></div> : null}
     {needsAccount ? <MemberAuthPanel embedded makerspaceSlug={slug}
       context={<p className="text-sm text-muted">{shop.guest_checkout ? t`Sign in to order with your account.` : t`Sign in to order from this shop.`}</p>}
       onAuthenticated={() => { setSignIn(false); setChanged(null); onSession("authenticated"); }} />

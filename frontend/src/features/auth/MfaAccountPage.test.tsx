@@ -80,3 +80,11 @@ describe("Deployment MFA availability", () => {
     expect(screen.queryByText("Two-step sign-in is turned off on this deployment.")).not.toBeInTheDocument();
   });
 });
+
+it("opens at the section the link names (screens-08-r2 F7)", async () => {
+  window.history.replaceState(null, "", "/mfa#sessions");
+  try {
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MfaAccountPage /></MemoryRouter></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Sessions" })).toHaveFocus());
+  } finally { window.history.replaceState(null, "", "/"); }
+});

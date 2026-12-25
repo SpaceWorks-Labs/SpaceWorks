@@ -183,11 +183,12 @@ def _translated(value):
     return gettext(value) if value else value
 
 
-def render_preview(stream, audience, key, subject, text_body, html_body):
+def render_preview(stream, audience, key, subject, text_body, html_body, *, makerspace=None):
     entry = get_entry(stream, audience, key)
     if entry is None:
         raise KeyError(f"Unknown email template: {stream}/{audience}/{key}")
-    return _render_strings(subject, text_body, html_body, entry.sample_context)
+    with space_clock(makerspace):  # the clock the real mail uses
+        return _render_strings(subject, text_body, html_body, entry.sample_context)
 
 
 def _render_strings(subject, text_body, html_body, context, *, use_tz=None, trusted=False):

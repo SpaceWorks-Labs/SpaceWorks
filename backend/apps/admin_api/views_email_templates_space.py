@@ -170,4 +170,5 @@ class EmailTemplatePreviewView(APIView):
             _resolve_type(request.user, makerspace, data["stream"], data["audience"],
                           data["key"], machine_type_id)
         return Response(render_preview(data["stream"], data["audience"], data["key"],
-                                       data["subject"], data["text_body"], data["html_body"]))
+                                       data["subject"], data["text_body"], data["html_body"],
+                                       makerspace=makerspace))

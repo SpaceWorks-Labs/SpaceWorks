@@ -1,5 +1,7 @@
 """Small device stream merged into the existing email/chat template registry."""
 
+from datetime import datetime, timezone
+
 from .email_templates_registry_devices_defaults import DEFAULTS
 from .email_templates_registry_helpers import EmailTemplateRegistryEntry, bag
 
@@ -26,9 +28,9 @@ def build_entries():
             fields=fields, default_subject=subject, default_text=text, default_html="",
             sample_context={"device": bag(id="00000000-0000-0000-0000-000000000001",
                                           name="Label printer", kind="label_printer",
-                                          state=event, last_seen_at="2026-10-10T10:00:00Z",
-                                          offline_since="2026-10-10T10:05:00Z"),
-                            "now": "2026-10-10T10:06:00Z"},
+                                          state=event, last_seen_at=datetime(2026, 10, 10, 10, 0, tzinfo=timezone.utc),
+                                          offline_since=datetime(2026, 10, 10, 10, 5, tzinfo=timezone.utc)),
+                            "now": datetime(2026, 10, 10, 10, 6, tzinfo=timezone.utc)},
         )
         for event, (subject, text) in DEFAULTS.items()
         for audience in sorted({AUDIENCE.get(event, "staff")} | ({"requester"} if event in ALSO_REQUESTER else set()))

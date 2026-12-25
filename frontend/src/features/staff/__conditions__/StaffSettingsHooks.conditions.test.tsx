@@ -27,7 +27,7 @@ function harness() {
 }
 
 beforeEach(() => { request.mockReset(); });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 it("sends the scoped Metabase patch and login actions and invalidates analytics and audit", async () => {
   request.mockResolvedValue({});
@@ -114,9 +114,12 @@ it("uploads the place photo to staging before attaching and refreshes public pro
   const url = "https://storage.example/staging/entrance.png";
   const transport = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
   vi.stubGlobal("fetch", transport);
+  // Uploads go only to a configured storage origin (line-web-02-r2 F2).
+  vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.example");
   request.mockImplementation(async path => {
     if (path.endsWith("/presign/")) return { object_key: key, upload: { url, method: "PUT", headers: { "Content-Type": "image/png" } } };
-    expect(transport).toHaveBeenCalledExactlyOnceWith(url, { method: "PUT", body: file, headers: { "Content-Type": "image/png" } });
+    expect(transport).toHaveBeenCalledExactlyOnceWith(url, { method: "PUT", body: file, headers: { "Content-Type": "image/png" },
+      credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
     return {};
   });
   const { wrapper, invalidate } = harness();

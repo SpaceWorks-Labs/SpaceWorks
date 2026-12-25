@@ -21,7 +21,7 @@ const card: MyCard = { id: 9, kind: "programme_card", makerspace_id: 2, issuer: 
   email_available: false, qr_image: null, photo_set: false, photo_cleanup_available: false, photo_aspect: 0.8 };
 const path = "/member/cards/programme_card/9/photo";
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 it("retries a consented wallet photo after storage failure and withholds Retry after attach is refused", async () => {
   const request = vi.mocked(memberRequest);
@@ -32,6 +32,8 @@ it("retries a consented wallet photo after storage failure and withholds Retry a
   });
   const storage = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(new Response(null, { status: 200 }));
   vi.stubGlobal("fetch", storage);
+  // Uploads go only to a configured storage origin (line-web-02-r2 F2).
+  vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.example");
   const cache = new QueryClient();
   const invalidate = vi.spyOn(cache, "invalidateQueries");
   render(<QueryClientProvider client={cache}><CardPhotoSection card={card} /></QueryClientProvider>);
@@ -45,7 +47,7 @@ it("retries a consented wallet photo after storage failure and withholds Retry a
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   const presign = [path, { method: "POST", body: '{"content_type":"image/jpeg","size":5}' }];
   expect(request.mock.calls).toEqual([presign, presign,
-    [path, { method: "PUT", body: '{"object_key":"card-photos/9/new.jpg","consent":true}' }],
+    [path, { method: "PUT", body: '{"object_key":"card-photos/9/new.jpg","consent":true,"consent_version":"2026-12","consent_locale":"en"}' }],
   ]);
   expect(storage).toHaveBeenCalledTimes(2);
   expect(storage.mock.calls[1]).toEqual(storage.mock.calls[0]);

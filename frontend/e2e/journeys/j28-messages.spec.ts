@@ -3,6 +3,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 
 import { expect, test } from "@playwright/test";
 
+import { alerts, ownText } from "../helpers";
 import { StaffApi, rowsOf, staffConsole, unique } from "../r2";
 import { DESK, PHONE, acceptedRequest, apiUrl, expectPlainWords, findRequest, makeReadyToBorrow, newMember, newProduct, submitRequest, withModuleOff } from "./support-a";
 import { backendSetting, mailCount, moreAction, requireLocalStack } from "./support-b";
@@ -36,7 +37,7 @@ test("a changed 'request accepted' mail reaches the borrower; reset brings the o
       const field = page.getByLabel("Subject", { exact: true });
       await field.fill("{% if %}");
       await page.getByRole("button", { name: "Save", exact: true }).first().click();
-      await expectPlainWords(page.getByRole("alert").or(page.getByText(/template|field/i).and(page.locator("[id$=error]"))).first());
+      await expectPlainWords(alerts(page).or(page.getByText(/template|field/i).and(page.locator("[id$=error]"))).first());
       await field.fill(subject);
       await page.getByLabel("Plain text body").fill("Hello, your things are waiting.");
       await page.getByLabel("Use custom template").check();
@@ -56,9 +57,12 @@ test("a changed 'request accepted' mail reaches the borrower; reset brings the o
       await staffConsole(page, editor);
       await moreAction(page, "Reset to built-in default");
       await page.getByRole("dialog", { name: "Reset email template?" }).getByRole("button", { name: "Reset template" }).click();
-      await expect(page.getByText("Default", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("dialog")).toBeHidden({ timeout: 15_000 });
+      // "Default" is also the name of a tab, so the mark that must go is what proves the reset.
+      await expect(page.getByText("Edited", { exact: true })).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.getByLabel("Subject", { exact: true })).not.toHaveValue(subject);
       await acceptedRequest(staff, member, unique("Mail loan"), item.id, 1);
-      await expect.poll(async () => (await logs(staff, person.account.email)).filter((row) => /accepted/i.test(row.subject)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+      await expect.poll(async () => (await logs(staff, person.account.email)).filter((row) => /request approved$/i.test(row.subject)).length, { timeout: 30_000 }).toBeGreaterThan(0);
       expect(mailCount(person.account.email, subject, since), "the changed words went out once only").toBe(1);
     });
     await test.step("email switched off: the loan goes on, the mail is skipped, a password reset still arrives", async () => {
@@ -105,12 +109,14 @@ test("an alert room gets a signed message; a new secret retires the old one; a b
     await page.setViewportSize(DESK);
     await staffConsole(page, "settings/notifications");
     await page.getByRole("button", { name: "Add a room" }).click();
-    await page.getByLabel("Channel", { exact: true }).selectOption({ label: "Signed webhook" });
+    await page.getByRole("combobox", { name: "Channel", exact: true }).selectOption({ label: "Signed webhook" });
     await page.getByLabel("Room name").fill(room);
     await test.step("a private address is refused, without saving anything", async () => {
       for (const address of ["https://127.0.0.1/hook", "https://169.254.169.254/latest", "http://example.com/hook"]) {
         await page.getByLabel(/^Incoming webhook URL/).fill(address);
+        const refused = page.waitForResponse((answer) => answer.request().method() === "POST" && /\/notification-destinations$/.test(new URL(answer.url()).pathname));
         await page.getByRole("button", { name: "Save room" }).click();
+        expect((await refused).status(), address).toBe(400);
         await expect(page.getByText(/non-public address|https:\/\/ webhook URL/).first()).toBeVisible({ timeout: 15_000 });
       }
     });
@@ -119,7 +125,7 @@ test("an alert room gets a signed message; a new secret retires the old one; a b
     const secretBox = page.getByRole("region", { name: "New signing secret" });
     const first = (await secretBox.getByTestId("signing-secret").innerText()).trim();
     await secretBox.getByRole("button", { name: "I've saved it" }).click();
-    await expect(page.getByText(first)).toHaveCount(0);
+    await expect(ownText(page, first)).toHaveCount(0);
 
     const member = await makeReadyToBorrow(staff, await newMember(staff, "Webhook borrower"));
     const item = await newProduct(staff, "Webhook item", 5);
@@ -179,6 +185,7 @@ test("a chat channel that is not set up says so and sends nothing; its module of
   await expect(slack.getByRole("button", { name: "Send test" })).toHaveCount(0);
   await slack.getByLabel(/^Use Slack/).check();
   await slack.getByLabel(/^Personal messages/).check();
+  await slack.getByRole("button", { name: "Save Slack" }).click();
   await expect(slack.getByText(/^(Enter every required credential|Install the Slack app|Enter the .+) before turning on personal messages\./).first()).toBeVisible();
   await withModuleOff(staff, "slack", async () => {
     await page.reload();
@@ -195,10 +202,10 @@ test("staff whose browser refuses notifications are told how to allow them", asy
   await page.context().clearPermissions();
   await page.setViewportSize(PHONE);
   await staffConsole(page, "notifications");
-  await expect(page.getByText("Browser notifications: off")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, "Browser notifications: off")).toBeVisible({ timeout: 15_000 });
   const state = () => staff.get<{ subscribed_browsers: number }>(`/notifications/browser-alerts/${staff.makerspaceId}`);
   const before = (await state()).subscribed_browsers;
   await page.getByRole("button", { name: "Turn on" }).click();
-  await expect(page.getByText("Your browser blocked notifications. Allow them in its site settings to turn this on.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, "Your browser blocked notifications. Allow them in its site settings to turn this on.")).toBeVisible({ timeout: 15_000 });
   expect((await state()).subscribed_browsers).toBe(before);
 });

@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
+import { alerts, ownText } from "../helpers";
 import { watchConsoleMail } from "../consoleMail";
 import { StaffApi, memberApi, type Account } from "../r2";
 import { ensureRecentAuthentication } from "../ui-overlap/seedResources";
@@ -101,8 +102,9 @@ test("a deleted account comes back from the mailed link, once, with its old righ
   await page.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await expectNoSideScroll(page);
   await page.getByRole("button", { name: "Restore account" }).click();
-  await expect(page.getByRole("link", { name: "Return to sign-in" }).first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByLabel("New password", { exact: true })).toHaveCount(0);
+  // "Return to sign-in" stands on the form too: only the form going away says that it worked.
+  await expect(page.getByLabel("New password", { exact: true })).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole("link", { name: "Return to sign-in" }).first()).toBeVisible();
   expect((await signIn(request, person.account)).ok(), "the old password stays dead").toBe(false);
   expect((await signIn(request, person.account, NEW_PASSWORD)).ok()).toBe(true);
   expect((await staff.membershipOf(person.account)).status, "the membership is not given back").toBe("revoked");
@@ -111,7 +113,7 @@ test("a deleted account comes back from the mailed link, once, with its old righ
   await page.goto(link);
   await page.getByLabel("New password", { exact: true }).fill(`${NEW_PASSWORD}2`);
   await page.getByRole("button", { name: "Restore account" }).click();
-  await expectPlainWords(page.getByRole("alert").first());
+  await expectPlainWords(alerts(page).first());
   await page.context().close();
 });
 
@@ -140,7 +142,7 @@ test("the 'not me' link of a security mail signs everybody out and works once", 
   await page.goto("/about");
   await page.goto(link);
   await page.getByRole("button", { name: "Secure my account" }).click();
-  await expectPlainWords(page.getByRole("alert").first());
+  await expectPlainWords(alerts(page).first());
   await page.context().close();
   await inside.context().close();
 });
@@ -150,7 +152,7 @@ test("no other sign-in is linked by default, and one the platform switches off l
   const person = await newMember(staff, "One way in");
   const page = await memberPage(browser, person, "account?section=security", PHONE);
   await page.getByRole("link", { name: "Manage two-step sign-in" }).click();
-  await expect(page.getByText("No sign-in accounts are linked.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, "No sign-in accounts are linked.")).toBeVisible({ timeout: 15_000 });
   const platform = await platformApi(request);
   const before = await platform.get<{ passkeys_enabled: boolean }>("/admin/platform/login-methods");
   const visitor = await newPerson(browser, PHONE);

@@ -6,6 +6,7 @@ from django.urls import reverse
 from rest_framework.exceptions import NotFound
 
 from apps.devices.models import AdapterCommand
+from apps.devices.services_adapter_core import AdapterError
 from apps.devices.stop_commands import is_stop
 from tests.devices.adapter_command_store import Bridge
 
@@ -34,12 +35,26 @@ def test_a_power_on_handed_out_before_a_power_off_never_comes_back(monkeypatch):
     bridge.ack(off)
     bridge.later(61)  # past the lease of the power-on
     assert bridge.lease() is None
-    with pytest.raises(NotFound):  # a late ack does not reopen it
+    with pytest.raises(AdapterError) as refused:  # a late ack does not reopen it
         bridge.ack(on)
+    assert (refused.value.status_code, refused.value.detail["code"]) == (409, "command_superseded")
     row = bridge.commands[0]
     assert (row.status, row.result_code, row.lease_token_digest) == (AdapterCommand.Status.FAILED, "superseded", None)
     closed = [meta for action, meta in bridge.audits if action == "devices.adapter_command_delivery_failed"]
     assert closed == [{"binding_id": str(bridge.binding.pk), "command_id": on["command_id"], "reason": "superseded"}]
+
+
+def test_a_refused_late_ack_leaves_the_stop_next_in_line(monkeypatch):
+    """screens-02b-r5 F2: 404 would tell a bridge that the space switched it off, and to wait."""
+    bridge = Bridge(monkeypatch, ["control"])
+    bridge.send("control", "power", ON)
+    on = bridge.lease()
+    off = bridge.send("control", "power", OFF)
+    with pytest.raises(AdapterError):
+        bridge.ack(on, "failed")
+    assert bridge.commands[0].status == "failed" and bridge.lease()["command_id"] == str(off.pk)
+    with pytest.raises(NotFound):  # an id this adapter does not own
+        bridge.ack({"command_id": str(uuid.uuid4()), "lease_token": on["lease_token"]})
 
 
 @pytest.mark.parametrize("stop", [("pause", {}), ("cancel", {}), ("power", OFF)])
@@ -118,6 +133,6 @@ def test_the_routes_never_lease_an_old_power_on_again(settings):
     row = AdapterCommand.objects.get(pk=first["command_id"])
     assert (row.status, row.result_code) == ("failed", "superseded")
     late = call(case, "devices:device-adapter-command-ack", [first["command_id"]], {"lease_token": first["lease_token"], "outcome": "succeeded"})
-    assert late.status_code == 404
+    assert (late.status_code, late.data["code"]) == (409, "command_superseded")
     again = call(case, "devices:device-adapter-command-lease").data["command"]
     assert again["command_id"] == off["command_id"]

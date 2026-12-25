@@ -27,6 +27,11 @@ class AdapterError(APIException):
             self.status_code = status_code
 
 
+def superseded():
+    """A later stop ended this command or job: 409, never the 404 that means "switched off" (screens-02b-r5 F2)."""
+    return AdapterError("command_superseded", gettext("A stop came after this. Lease again now."), status_code=409)
+
+
 def check(schema, value, *, label="body", path="$"):
     """Validate against the SAME schema dict that is published under docs/device-adapters/schemas."""
     _require_valid(schema_errors(schema, value, path, limit=MAX_ERRORS), label)

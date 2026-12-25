@@ -23,7 +23,7 @@ from apps.devices.adapters.schema import CODE, obj, text
 from apps.devices.models import AdapterBinding, AdapterCommand, Device
 from apps.devices.report_replay import intent_sha256, target_audits
 from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, SubmissionKey
-from apps.devices.services_adapter_core import AdapterError, audit_adapter, check
+from apps.devices.services_adapter_core import AdapterError, audit_adapter, check, superseded
 from apps.devices.services_locks import lock_tenant
 from apps.devices.stop_commands import SUPERSEDED, is_cancelled_by, is_stop
 from apps.space_controls.machine_stops import only_stops, refuse_a_start
@@ -267,7 +267,7 @@ def acknowledge(principal, command_id, body):
         if command.status in (Status.SUCCEEDED, Status.FAILED):
             receipt = _ack_receipt(device, command)
             if receipt is None:
-                raise NotFound()
+                raise superseded() if command.result_code == SUPERSEDED else NotFound()
             return _replay_ack(device, command, receipt, body)
         _match_lease(body, command.lease_token_digest)
         if command.status != Status.LEASED:

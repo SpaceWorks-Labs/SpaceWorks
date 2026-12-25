@@ -17,11 +17,12 @@ from apps.devices.models import AdapterBinding, Device, DeviceCommand, PrinterJo
 from apps.devices.member_scope import request_in_scope
 from apps.devices.printer_access import live_target, lock_printer_tenant, owned_job
 from apps.devices.report_replay import binding_generation, intent_sha256, legacy_result, target_audits, validation_before_lookup
-from apps.devices.services_adapter_core import AdapterError, check, check_storable
+from apps.devices.services_adapter_core import AdapterError, check, check_storable, superseded
 from apps.devices.services_locks import signed_read_admission
 from apps.devices.services_printer_apply import apply_report
 from apps.devices.services_printer_events import record
 from apps.devices.services_printer_reports import claim_result, require_result_command, telemetry
+from apps.devices.stop_commands import SUPERSEDED
 from apps.machines.models import Machine, MachineServiceRequest
 
 KIND = "adapter_job"
@@ -60,8 +61,8 @@ def create_job(actor, binding_id, service_request_id):
             if binding is None:
                 raise NotFound()
             authorize_staff(actor, makerspace.pk, machine)
-            command = DeviceCommand.objects.create(makerspace=makerspace, device=device, kind=KIND,
-                                                   device_key_version=device.key_version, created_by=actor)
+            command = DeviceCommand.objects.create(
+                makerspace=makerspace, device=device, kind=KIND, device_key_version=device.key_version, created_by=actor)
             job = PrinterJob.objects.create(
                 command=command, makerspace=makerspace, device=device, machine=machine, service_request=request,
                 machine_id_snapshot=machine.pk, machine_name=machine.name, service_request_id_snapshot=request.pk,
@@ -82,6 +83,8 @@ def _own_job(principal, job_id, *, device=None):
     if command.kind != KIND:
         raise NotFound()
     live_target(job, device, require_running=False, conceal=True)
+    if command.status == DeviceCommand.Status.CANCELLED and command.last_error_code == SUPERSEDED:
+        raise superseded()
     return device, job, command
 
 
@@ -135,7 +138,7 @@ def acknowledge(principal, job_id, body):
         elif error is None and job.external_job_id != wanted:
             error = AdapterError("external_job_mismatch", "The job is already bound to another external id.",
                                  status_code=409)
-    if error is not None:
+    if error:
         raise error
     return {"job_id": str(job_id), "status": "acknowledged"}
 
@@ -145,8 +148,8 @@ def progress(principal, job_id, body):
     with transaction.atomic():
         lock_printer_tenant(principal.makerspace_id)
         _device, job, _command = _own_job(principal, job_id)
-        telemetry(principal, job_id, {"external_job_id": job.external_job_id, "telemetry_state": "running",
-                                      "progress_percent": int(body.get("progress_percent", job.progress_percent or 0))})
+        percent = int(body.get("progress_percent", job.progress_percent or 0))
+        telemetry(principal, job_id, {"external_job_id": job.external_job_id, "telemetry_state": "running", "progress_percent": percent})
     return {"job_id": str(job_id), "result": "stored"}
 
 
@@ -196,7 +199,6 @@ def report(principal, job_id, body):
 
     def validate_storable():
         check_storable(REPORT, body, label="job report")
-
     validate_storable()
     with transaction.atomic(), validation_before_lookup(lambda: check(REPORT, body, label="job report")) as require_valid:
         device = adapter_device(principal, lock=True, mapped_write=True)
@@ -260,8 +262,7 @@ def _replay_legacy_report(job, body, entries, audits):
     # corroborate submitted entries, but a rejected report may have left extra rows.
     usage = job.service_request.profile_usage.filter(
         makerspace_id=job.makerspace_id, phase="actual", source="adapter", device_ref=str(job.device_id),
-        created_at__range=(job.created_at, job.reported_at),
-    )
+        created_at__range=(job.created_at, job.reported_at))
     rows = {row.key: row for row in usage}
     try:
         submitted = {
@@ -272,8 +273,7 @@ def _replay_legacy_report(job, body, entries, audits):
     except (KeyError, ModelValidationError) as exc:
         raise PrinterReportReplayConflict(gettext("Terminal report is immutable.")) from exc
     if len(submitted) != len(entries) or any(
-        values != (rows[key].quantity, rows[key].attributes) for key, values in submitted.items()
-    ):
+            values != (rows[key].quantity, rows[key].attributes) for key, values in submitted.items()):
         raise PrinterReportReplayConflict(gettext("Terminal report is immutable."))
     return {"job_id": str(job.pk), "state": legacy_result(job, audits)[0], "operation_id": body["operation_id"]}
 

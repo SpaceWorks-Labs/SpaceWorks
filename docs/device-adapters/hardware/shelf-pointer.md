@@ -158,7 +158,9 @@ An adapter must still keep its own safe defaults, because a server can be wrong 
 
 Poll with a fixed interval while healthy. On a network error or `5xx`, back off exponentially with jitter (1, 2, 4 ... capped
 at 60 s) and reset on success. On `401` check the clock before retrying (skew is the usual cause). On `423` (the space is
-paused, read-only or frozen) wait 60 s, but keep polling `commands/lease`: it still answers there, with `clear` only. On `404` the space switched integrations off: stop polling for 5 minutes. A command
+paused, read-only or frozen) wait 60 s, but keep polling `commands/lease`: it still answers there, with `clear` only. On a `404` from `commands/lease`
+or `status` the space switched integrations off: poll every 5 minutes. A refused ack never means that: after a `404`,
+`409` or `410` on an ack, switch the light off if that command switched it on, and lease again at once. A command
 the pointer never leased expires on the server, so reconnecting never replays stale "point" commands.
 
 ### Payload sizes and polling budget

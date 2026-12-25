@@ -31,10 +31,11 @@ New codes may appear in a later release (see [versioning](versioning.md)): treat
 | 401 | (detail only) | all | Missing, malformed, stale, replayed or invalid signature | Re-sign with a fresh nonce and timestamp |
 | 403 | (detail only) | all | Device revoked, key rotated, wrong device kind or tenant unavailable; a recording upload for a watch opened without `record` | Stop and ask staff |
 | 403 | `requester_blocked` | kiosk issue | The member is restricted | Show `detail` |
-| 404 | (empty) | all | `machines.integrations` (or the capability's child switch) is off; the id is not this adapter's own binding, command, job, watch or artifact; the binding does not serve the route's capability; another tenant's id; a kiosk session that expired | Treat as "not available" |
+| 404 | (empty) | all | `machines.integrations` (or the capability's child switch) is off; the id is not this adapter's own binding, command, job, watch or artifact; the binding does not serve the route's capability; another tenant's id; a kiosk session that expired | Treat as "not available". Slow down polling only for a `404` from `commands/lease` or `status`; after a refused ack, lease again at once |
 | 404 | `binding_unknown` | `events` | The event names a binding that is not this adapter's, or that does not serve the event's capability | Re-read `GET bindings` |
 | 404 | `invalid_link` | `artifacts` | `service_request_id` is not a job in this space assigned to the binding's machine | Drop the link |
 | 409 | `lease_mismatch` | `commands/{id}/ack` | The lease token does not own the command, or the device key was rotated after the lease (the command is closed) | Lease again |
+| 409 | `command_superseded` | `commands/{id}/ack`, `jobs/{id}/ack`, `progress`, `file` | A stop came after this command or job, so it is closed for good | Undo it if you already acted on it (stop the vendor job, switch the light off), then call `commands/lease` at once |
 | 409 | `operation_conflict` | `access/offline-decisions`, `events`, `usage` | The `operation_id` already identifies a different operation or payload. An identical replay returns `duplicate` | Stop retrying with this ID. Use a new ID only for a genuinely new operation |
 | 409 | `unsupported_target` | `sessions/start` | Sessions need a machine binding | Bind a machine |
 | 409 | `session_closed` | `sessions/{id}/stop` | The session already stopped | Nothing to do |

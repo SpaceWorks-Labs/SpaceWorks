@@ -17,6 +17,7 @@ class MockAdapter:
     def __init__(self, client, binding_id=None):
         self.client, self.binding_id = client, binding_id
         self.received = []  # commands this adapter executed, in order
+        self.stopped_jobs = []  # vendor jobs started before an ack that a stop had overtaken
 
     def hello(self):
         return self.client.post("hello", {
@@ -41,8 +42,11 @@ class MockAdapter:
         job = (body or {}).get("job") if status == 200 else None
         if job is None:
             return None
-        self.client.post(f"jobs/{job['job_id']}/ack", {"lease_token": job["lease_token"],
-                                                     "external_job_id": external_job_id})
+        status, body = self.client.post(f"jobs/{job['job_id']}/ack", {"lease_token": job["lease_token"],
+                                                                     "external_job_id": external_job_id})
+        if status == 409 and (body or {}).get("code") == "command_superseded":
+            self.stopped_jobs.append(external_job_id)  # started before the ack: a stop came, so stop it here
+            return None
         return job
 
     def report_job(self, job, minutes=10, consumptions=()):
@@ -96,6 +100,8 @@ class MockAdapter:
         if command is None:
             return None
         self.received.append((command["capability"], command["command"], command["params"]))
-        self.client.post(f"commands/{command['command_id']}/ack",
-                         {"lease_token": command["lease_token"], "outcome": outcome})
+        status, _ = self.client.post(f"commands/{command['command_id']}/ack",
+                                     {"lease_token": command["lease_token"], "outcome": outcome})
+        if status in (404, 409, 410):  # refused: the command no longer counts, and what replaced it is waiting now
+            return self.poll_once(outcome)
         return command

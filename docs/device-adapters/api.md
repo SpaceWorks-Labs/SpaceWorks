@@ -63,8 +63,13 @@ command name and attempt; never the token or the params), next to `adapter_comma
 `adapter_command_acked`.
 A stop (`pause`, `cancel`, `power` with `on: false`, `indicate` with `mode: clear`, `locate.calibrate` `clear`) closes every earlier start of the
 same target that you have not acknowledged, waiting or already leased: `resume` and power on, or `point`, `light`, `aim`
-and `jog`. Such a command ends as `failed` with `superseded`, is never leased again, and a late ack answers `404`. Do the
-commands you lease one after the other, in the order you got them.
+and `jog`. Such a command ends as `failed` with `superseded`, is never leased again, and a late ack answers
+`409 command_superseded`. Do the commands you lease one after the other, in the order you got them.
+A machine stop also cancels every job of that machine that no adapter has acknowledged; `job.dispatch` `cancel_job` cancels
+its own `job_id`. Such a job is never leased again, and its ack, progress and files answer `409 command_superseded`.
+**If you start the vendor job before the ack (to learn its id) and the ack is refused, stop that job.**
+**After any refused ack (`404`, `409`, `410`), call `commands/lease` again at once**: a stop is probably waiting. Never do what a
+refused command asked, and after `command_superseded` undo what you already did.
 A command whose capability's child switch went off after it was queued is never leased (it fails with
 `capability_switched_off`). Commands: `control` (`pause resume cancel power`), `door.access` (`unlock`),
 `locate.indicate` (`indicate`), `locate.calibrate` (`aim jog clear`), `media.snapshot` (`snapshot`), `label.print`

@@ -96,6 +96,29 @@ def test_the_automatic_power_off_calls_the_waiting_job_back_too(monkeypatch):
     assert ended(job) and shop.events[0][3] is None
 
 
+def test_the_ack_of_a_job_a_stop_ended_says_so_and_an_unknown_job_stays_404(monkeypatch):
+    shop = Shop(monkeypatch)
+    ended_job, running, away = shop.job("leased"), shop.job("acknowledged"), shop.job("leased")
+    shop.bridge.send("control", "cancel")
+    away.command.last_error_code = "target_unavailable"
+    known = {job.pk: job for job in shop.jobs}
+
+    def owned(device, job_id, **kwargs):
+        if job_id not in known:
+            raise NotFound()
+        return known[job_id], known[job_id].command
+
+    monkeypatch.setattr(services_adapter_jobs, "owned_job", owned)
+    monkeypatch.setattr(services_adapter_jobs, "live_target", lambda *args, **kwargs: None)
+    own = lambda job_id: services_adapter_jobs._own_job(None, job_id, device=shop.bridge.device)  # noqa: E731
+    with pytest.raises(AdapterError) as refused:
+        own(ended_job.pk)
+    assert (refused.value.status_code, refused.value.detail["code"]) == (409, "command_superseded")
+    assert own(running.pk)[1] is running and own(away.pk)[1] is away  # the ordinary answers of ack stay for these
+    with pytest.raises(NotFound):
+        own(uuid.uuid4())
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("stop", ["cancel", "cancel_job"])
 def test_the_routes_never_lease_a_job_again_after_a_stop(stop):
@@ -108,5 +131,7 @@ def test_the_routes_never_lease_a_job_again_after_a_stop(stop):
         "capability": "job.dispatch", "command": "cancel_job", "params": {"job_id": leased["job_id"]}}
     sent = case["client"].post(reverse("devices:admin-adapter-binding-command", args=[case["binding_id"]]), body, format="json")
     assert sent.status_code == 201, sent.data
+    late = case["sim"].post(f"jobs/{leased['job_id']}/ack", {"lease_token": leased["lease_token"], "external_job_id": "vendor-1"})
+    assert (late.status_code, late.data["code"]) == (409, "command_superseded")
     DeviceCommand.objects.filter(status="leased").update(lease_expires_at=timezone.now() - timedelta(seconds=1))
     assert case["sim"].post("jobs/lease").data["job"] is None

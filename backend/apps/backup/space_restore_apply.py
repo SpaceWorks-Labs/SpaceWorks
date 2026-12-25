@@ -31,6 +31,7 @@ from .space_restore_stock import reapply, shop_counts_to_check, shop_sales_reapp
 from .space_restore_refunds import release_ended_loans
 from .space_restore_subjects import payments_without_subject, reopen_cleared_seats
 from .space_restore_users import UserRemap, rescrub_deleted_accounts
+from .space_restore_withdrawals import erase_again
 
 
 def apply_space_restore(makerspace, archive):
@@ -95,6 +96,7 @@ def apply_space_restore(makerspace, archive):
     report["shop_sales_reapplied"] = reapply(sales)
     report["seats_reopened"] = reopen_cleared_seats(outcome.nulled.get("events.EventOrderSeat.registration", ()))
     report["removed"] = {label: len(pks) for label, pks in gone.items() if pks}
+    erase_again(makerspace, planned.stale.erased_memberships)
     report["accounts_rescrubbed"] = rescrub_deleted_accounts(makerspace, users.referenced)
     report["users_reattributed"] = users.reattributed
     report["merges_followed"] = users.followed_merges

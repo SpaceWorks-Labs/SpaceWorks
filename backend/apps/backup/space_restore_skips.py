@@ -20,8 +20,10 @@ from django.apps import apps
 from django.db import models
 from django.utils.translation import gettext
 
+from .space_restore_merges import drop_selection
 from .space_restore_plan import KEPT_LIVE, SpaceRestoreError, live_queryset
 from .space_restore_stale import StaleRows, stale_rows
+from .space_restore_ties import PRESENTATION
 
 CLEAR, SKIP, REFUSE = "clear", "skip", "refuse"
 MISSING_TARGET = {
@@ -128,6 +130,11 @@ class ArchiveSkips:
             self.cleared[f"{label}.{field.name}"] += 1
             if (label, field.name) == ("events.EventBroadcast", "confirmed_preview") and fields["status"] == "scheduled":
                 fields.update(status="cancelled", available_at=None)
+        if label == PRESENTATION:
+            chosen = fields or record["fields"]
+            if not (chosen.get("selected_profile") and chosen.get("selected_membership")):
+                fields = dict(chosen)  # no photo is chosen any more, so no consent to show one may stay
+                drop_selection(fields)
         return record if fields is None else {**record, "fields": fields}
 
     def counts(self):
@@ -152,7 +159,9 @@ class ArchiveSkips:
                              "references": field.related_model._meta.label, "reason": "target_deleted"})
 
     def _skip(self, label, model, record):
-        self.skipped[label].add(model._meta.pk.to_python(record["pk"]))
+        pk = model._meta.pk.to_python(record["pk"])
+        self.skipped[label].add(pk)
+        self.stale.withdrawals.get(label, set()).discard(pk)  # it is not there, so nothing about it was kept
         return None
 
     def _users(self):
@@ -170,9 +179,9 @@ def planned_skips(makerspace, archive, ordered):
     """Walk the returning rows as the insert will, without writing: what is cleared, left out or refused."""
     from .space_restore_users import UserRemap
 
+    stale = stale_rows(makerspace, archive)  # first: it may add live rows that stay to the archive's
     users = UserRemap(makerspace, archive, read_only=True)
-    skips = ArchiveSkips(missing_targets(makerspace.pk, archive, ordered), refused=[],
-                         stale=stale_rows(makerspace, archive))
+    skips = ArchiveSkips(missing_targets(makerspace.pk, archive, ordered), refused=[], stale=stale)
     for model in ordered:
         for record in returning_rows(model, archive):
             skips.admit(model, users.remap(model, record))

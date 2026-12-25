@@ -55,6 +55,10 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <p>{% translate "Promo codes that keep their present number of uses. Raise the limit if uses by registrations this restore removes should be free again:" %}</p>
 <ul>{% for row in preview.promo_uses_kept %}<li>{{ row.name }}: {{ row.uses }} / {{ row.limit }}</li>{% endfor %}</ul>
 {% endif %}
+{% if preview.withdrawals_kept %}
+<p>{% translate "Removed, switched off or withdrawn by people after the backup. It stays so:" %}</p>
+<ul>{% for row in preview.withdrawals_kept %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>
+{% endif %}
 {% if preview.broadcasts_cancelled %}
 <p>{% translate "Messages that may already have been sent come back as cancelled. Write a new one if somebody still has to get it:" %}</p>
 <ul>{% for row in preview.broadcasts_cancelled %}<li>{{ row.name }} (#{{ row.pk }}, {{ row.written_at }})</li>{% endfor %}</ul>

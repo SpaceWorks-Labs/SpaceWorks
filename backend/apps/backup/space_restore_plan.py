@@ -79,9 +79,17 @@ class SpaceArchive:
         self.makerspace_id = int(self.manifest["makerspace_id"])
         # A test-built or v2 archive reads as stored; v1 converts one version back.
         self.payload_format = self.manifest.get("payload_format", FORMAT)
-        self._rows = {}
+        self._rows, self._kept_live = {}, {}
 
     def rows(self, label):
+        """What a restore brings back: the backup's rows, and the live ones that ``keep_live`` added."""
+        return self.written_rows(label) + self._kept_live.get(label, [])
+
+    def keep_live(self, label, records):
+        """Live rows the restore puts back beside the backup's own: somebody's withdrawal made since (decision 2348)."""
+        self._kept_live[label] = list(records)
+
+    def written_rows(self, label):
         if label not in self._rows:
             rows = self.file_rows(label)
             roles = self.rows("makerspaces.MakerspaceRole") if label == "makerspaces.MakerspaceMembership" else ()

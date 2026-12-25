@@ -17,6 +17,7 @@ from django.apps import apps
 from django.utils import timezone
 
 from .space_restore_refunds import ended_since
+from .space_restore_withdrawals import keep_withdrawals, report as withdrawals_report
 
 LIVE_REGISTRATION = ("pending_approval", "registered", "waitlisted")
 UNSENT = ("scheduled", "queued", "sending")
@@ -31,10 +32,14 @@ class StaleRows:
     broadcasts_cancelled: list = field(default_factory=list)
     left_out: dict = field(default_factory=dict)  # label -> pks that do not come back at all
     explained: set = field(default_factory=set)  # payments whose record is in tickets_cancelled
+    withdrawals: dict = field(default_factory=dict)  # label -> pks of what somebody withdrew since, and that stays so
+    released: dict = field(default_factory=dict)  # label -> how many archived rows somebody gave up since
+    erased_memberships: set = field(default_factory=set)  # memberships this space erased since
 
     def report(self):
         return {"tickets_cancelled": self.tickets_cancelled, "promo_uses_kept": self.promo_uses_kept,
-                "broadcasts_cancelled": self.broadcasts_cancelled}
+                "broadcasts_cancelled": self.broadcasts_cancelled,
+                "withdrawals_kept": withdrawals_report(self.withdrawals, self.released)}
 
 
 def stale_rows(makerspace, archive):
@@ -43,6 +48,7 @@ def stale_rows(makerspace, archive):
     ended_since(makerspace, archive, found)
     _spent_codes(makerspace, archive, found)
     _sent_broadcasts(makerspace, archive, found)
+    keep_withdrawals(makerspace, archive, found)  # last: it adds to the changes above
     return found
 
 

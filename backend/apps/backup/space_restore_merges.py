@@ -86,7 +86,7 @@ class MergeFollow:
         elif label == PRESENTATION:
             chosen = str(fields.get("selected_membership"))
             if self._membership_person.get(chosen, target) != target:
-                _drop_selection(fields)
+                drop_selection(fields)
         return target
 
     def _ties(self):
@@ -126,6 +126,6 @@ def _revoke(fields, source):
     fields["revoked_at"] = fields.get("revoked_at") or (merged_at.isoformat() if merged_at else None)
 
 
-def _drop_selection(fields):
+def drop_selection(fields):
     fields.update(selected_profile=None, selected_membership=None, print_photo_consent=False,
                   public_card_consent=False, public_card_scopes=[])

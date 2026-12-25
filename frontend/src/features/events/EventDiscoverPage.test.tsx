@@ -36,3 +36,15 @@ it("translates availability and uses the singular and plural registration messag
     expect(screen.getByText("2 personnes inscrites")).toBeVisible();
   } finally { view.unmount(); client.clear(); i18n.activate(locale); }
 });
+
+// screens-01a-r4 F2: the chip and the line beside it name the same day, the event's own.
+it.each([["Pacific/Kiritimati", "January 16, 2027"], ["Pacific/Pago_Pago", "January 15, 2027"]])(
+  "shows the event's own day in %s", async (timezone_name, day) => {
+    vi.mocked(publicV1Request).mockImplementation(async path => path.includes("/organizers/")
+      ? { next: null, results: [] }
+      : { count: 1, next: null, results: [{ url: "/one", title: "Night market", description: "", image_url: null, location: "Lab", makerspace_name: "Forge",
+        availability: "Available", registration_count: null, date: "2027-01-15T11:00:00Z", starts_at: "2027-01-15T11:00:00Z", timezone_name }] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><EventDiscoverPage /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByLabelText(day)).toBeVisible();
+  });

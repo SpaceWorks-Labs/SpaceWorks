@@ -14,6 +14,7 @@ import { DiscoveryEventImage } from "./DiscoveryEventImage";
 import { LogoLoader } from "../../components/LogoLoader";
 import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /** `starts_at`/`timezone_name` (line-web-02-r3 F10/F4) are optional until the generated types are refreshed. */
 type Card = import("../../generated/api").DiscoveryCard & { starts_at?: string | null; timezone_name?: string };
@@ -56,7 +57,7 @@ export function EventDiscoverPage() {
   const rawPage = params.get("page") ?? "";
   const parsedPage = /^\d+$/.test(rawPage) ? Number(rawPage) : 1;
   const page = parsedPage > 0 && Number.isSafeInteger(parsedPage) ? parsedPage : 1;
-  const commit = (next: Filters, nextPage: number) => {
+  const commit = (next: Filters, nextPage: number, replace = false) => {
     const updated = new URLSearchParams(params);
     for (const [key, value] of Object.entries(next)) {
       if (value) updated.set(key, value);
@@ -64,11 +65,12 @@ export function EventDiscoverPage() {
     }
     if (nextPage > 1) updated.set("page", String(nextPage));
     else updated.delete("page");
-    setParams(updated);
+    setParams(updated, { replace });
   };
   const query = useQuery({ queryKey: ["event-discover", filters, page], staleTime: 0,
     queryFn: () => publicV1Request<Results>(`/discover/events/?${new URLSearchParams(Object.fromEntries(Object.entries({ ...filters, page: String(page) }).filter(([, value]) => value)))}`),
   });
+  useStepBackPage(query, page, next => commit(filters, next, true));
   const availabilityLabels: Record<string, string> = { Available: t`Available`, Limited: t`Limited`, Full: t`Full` };
   return <PublicLayout makerspace={{ name: "Space Works", slug: "", homeHref: "/" }}
     nav={[{ label: t`Home`, href: "/" }, { label: t`Discover resources`, href: "/discover/bookings" }]}
@@ -96,7 +98,7 @@ export function EventDiscoverPage() {
       {!query.error && query.data ? <section aria-labelledby="discover-events-results" className="grid gap-3">
         <h2 id="discover-events-results" className="title-panel">{plural(ph({ count: query.data.count }), { one: "# event", other: "# events" })}</h2>
         {query.data.results.map((row) => <ListRow key={row.url} href={row.url} title={row.title}
-          identity={row.image_url ? undefined : { kind: "date", date: row.date }}
+          identity={row.image_url ? undefined : { kind: "date", date: row.starts_at ?? row.date, timeZone: row.timezone_name || undefined }}
           identityContent={row.image_url ? <DiscoveryEventImage url={row.image_url} alt={row.image_alt || row.title} /> : undefined}
           meta={<><span>{[row.makerspace_name, cardWhen(row), row.location].filter(Boolean).join(" · ")}</span>
             {row.description ? <span className="mt-1 block line-clamp-2">{row.description}</span> : null}</>}

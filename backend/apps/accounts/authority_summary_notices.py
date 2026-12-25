@@ -1,5 +1,6 @@
 """Optional operational summaries use today's managers, never the revoked role."""
 from django.db import transaction
+from django.db.models import Q
 from django.utils.translation import gettext
 
 from apps.core.lock_order import enter_pii_fence, lock_makerspaces
@@ -61,6 +62,31 @@ def enqueue(receipt, space=None):
             context={}, rendered=lambda: {"subject": gettext("Staff authority changed"),
                 "text": gettext("Sign in to review the staff authority change history."),
                 "link": f"/m/{space.slug}/admin/staff"})
+
+
+@transaction.atomic
+def account_secured(user):
+    """Tell the managers of every space ``user`` has authority in that the account was secured: what it did there
+    lately may not have been its owner's doing."""
+    from apps.audit import services as audit
+    from apps.organizations.models import OrganizationMakerspace, OrganizationMembership
+    from apps.tenant_rls.context import capability_context
+
+    with capability_context("notification_fanout", label="global-authority-summaries"):
+        ids = set(MakerspaceMembership.staff_tracks.filter(user=user, status="active")
+                  .values_list("makerspace_id", flat=True))
+        ids |= set(OrganizationMakerspace.objects.filter(organization__in=OrganizationMembership.objects.filter(
+            ~Q(granted_actions=[]) | ~Q(governance_actions=[]), user=user, status="active",
+        ).values("organization")).values_list("makerspace_id", flat=True))
+        with request_scope():
+            spaces = list(servable_queryset().filter(pk__in=ids).order_by("pk"))
+        if spaces:
+            enter_pii_fence({space.pk for space in spaces})
+            lock_makerspaces({space.pk for space in spaces}, role="write", for_pii=True)
+        for space in spaces:
+            enqueue(audit.record(user, "account.authority_notice_queued", makerspace=space, target=user, meta={
+                "event": "authority_changed", "recipient_id": user.pk, "subject_id": str(user.pk),
+                "revision": "", "organization_id": None}), space)
 
 
 def eligible(envelope):

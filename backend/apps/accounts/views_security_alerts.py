@@ -3,7 +3,7 @@ CSRF-exempt by construction and a signed-in browser adds no authority to it. The
 of decision 2244 has its own route: only that call sets a session, so only it is behind the IP rules.
 Securing an account never is, so a person can always do it."""
 
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -12,6 +12,8 @@ from rest_framework.views import APIView
 
 from apps.accounts import device_memory, security_not_me, security_sign_in_link
 from apps.accounts.auth_cookies import assert_sign_in_origin, clear_refresh_cookies, set_refresh_cookies
+from apps.accounts.schemas_auth import LoginResponseSerializer
+from apps.accounts.serializers_mfa import MFAChallengeResponseSerializer
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.openapi_errors import errors
 
@@ -51,6 +53,8 @@ class NotMeRemovedSerializer(serializers.Serializer):
     passkeys = serializers.IntegerField()
     recovery_codes = serializers.BooleanField()
     calendar_links = serializers.IntegerField(help_text="Calendar links made or renewed since the activity.")
+    older_calendar_links = serializers.IntegerField(help_text="Calendar links made before the activity; they stay.")
+    staff_invitations = serializers.IntegerField(help_text="Open staff invitations the person sent since the activity.")
     browser_alerts = serializers.IntegerField(help_text="Browsers that got this person's notifications.")
 
 
@@ -68,6 +72,12 @@ class NotMeResultSerializer(serializers.Serializer):
         choices=["sent", "failed"], allow_null=True,
         help_text="Set where password sign-in is off and nothing else was left, or where the old address could not come "
                   "back: a one-time link was e-mailed.")
+    deletion_pending = serializers.BooleanField(
+        help_text="The account is waiting for deletion: the mail that was requested restores it.")
+    linked_elsewhere = serializers.BooleanField(
+        help_text="The account was linked to another one. Nothing was changed; the platform administrator can help.")
+    check_spaces = serializers.BooleanField(
+        help_text="The person has staff or organization authority and should check what was made in their spaces.")
 
 
 class PreviewThrottle(ScopedRateThrottle):
@@ -96,7 +106,8 @@ class SecurityAlertNotMeView(APIView):
             "and requests a reset code to the account email. Unlinks every phone number and social sign-in, and "
             "removes authenticators, passkeys and recovery codes added since the earliest alert of the person "
             "that is still unused and unexpired; older second factors are kept. With `preview: true` it only "
-            "answers `{preview, removed, sign_in_link, email_restored}`. Where password sign-in is off and no way in would "
+            "answers `{preview, removed, sign_in_link, email_restored, deletion_pending}`, or `{preview, linked_elsewhere}` for "
+            "an account that was linked to another one. Where password sign-in is off and no way in would "
             "be left, a one-time sign-in link (24 hours) is e-mailed (`auth/security-alerts/sign-in`). While it is "
             "unused, `resend_link: true` with the same token sends a new one, ending the last, and answers "
             "`{sign_in_link, can_resend}`; a preview of such a used alert answers `{preview, resend_link}`. "
@@ -136,7 +147,9 @@ class SecurityAlertSignInView(APIView):
         tags=["Auth"], auth=[], request=SignInLinkRequestSerializer, summary="Sign in with a one-time link",
         description="Spends the e-mailed link: a session, or a second-factor challenge. It works once, for "
                     "24 hours. Refusals are `security_alert_used` (400) and `ip_blocked`.",
-        responses={200: OpenApiResponse(description="A session or a second-factor challenge, as at sign-in."),
+        responses={200: PolymorphicProxySerializer(
+                       component_name="SecuritySignInResult", resource_type_field_name=None,
+                       serializers=[LoginResponseSerializer, MFAChallengeResponseSerializer]),
                    400: OpenApiResponse(ErrorSerializer, description="`security_alert_used`."),
                    **errors(403, 429)},
     )

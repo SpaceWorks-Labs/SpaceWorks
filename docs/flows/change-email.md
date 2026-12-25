@@ -61,7 +61,22 @@ This holds for every security alert, not only the one about the address. An aler
 
 ## What an undo removes
 
-Every phone number and sign-in provider, and the passkeys, authenticator, recovery codes and calendar links added since the first alert the person has not dealt with. Alerts that ended after the address changed count as not dealt with. Every browser stops getting notifications, and an account merge in progress is cancelled. `account_access_kinds.py` lists every kind of thing that lets somebody in or acts for a person, with what happens to it; a test fails for a new kind without a row there.
+Every phone number and sign-in provider, and the passkeys, authenticator, recovery codes and calendar links added since the first alert the person has not dealt with. Alerts that ended after the address changed count as not dealt with. Open staff invitations the person sent since then end as well. Every browser stops getting notifications, and an account merge in progress is cancelled. `account_access_kinds.py` lists every kind of thing that lets somebody in or acts for a person, with what happens to it here, at a password reset, a two-step reset and "Sign out everywhere"; a test fails for a new kind without a row there.
+
+## What the account can do meanwhile
+
+Nothing whoever holds the account does may weaken an open undo link. `account_undo_rules.py` has a row for every action of the sign-in routes, and a test fails for a new one without a row.
+
+```mermaid
+flowchart TD
+  C[Address changed] --> L[Undo link to the old address]
+  L --> D{Meanwhile}
+  D -->|Password reset| K1[Ordinary alerts end, the undo link stays]
+  D -->|Account deletion| K2[Link and alerts stay, the old address is told, the purge waits for the link]
+  D -->|Linking it to another account| K3[Refused until the link has expired]
+  K1 --> U[Link used: old address back, reset code]
+  K2 --> R[Link used: old address back, mail that restores the account]
+```
 
 ## Attacks considered
 

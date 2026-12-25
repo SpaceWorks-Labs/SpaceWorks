@@ -96,8 +96,8 @@ def reset_user_password(actor, target_pk, password=None, data=None):
         for space in audit_spaces:
             audit.record(actor, "user.password_reset", makerspace=space, target=target, meta=meta)
 
-    from apps.accounts.services_tokens import blacklist_outstanding_tokens
-    blacklist_outstanding_tokens(target)
+    from apps.accounts.credential_revocation import revoke_sessions_only
+    revoke_sessions_only(target, reason="user.password_reset", actor=actor)
     from apps.accounts import security_alerts
     security_alerts.password_changed(target)  # S-B: the person learns their password was set
     return PasswordResetResult(user=target, temporary_password=temporary_password)

@@ -221,6 +221,11 @@ def restore(user, alert):
         # not even open the page where the person sets a new address.
         user.self_registered_at = None
         user.save(update_fields=["email", "self_registered_at"])
+    if user.deletion_requested_at is not None:  # the sealed copy names whose records the purge clears
+        from apps.makerspaces.secrets import encrypt_value
+
+        user.deletion_email_ciphertext = encrypt_value(user.email) if user.email else ""
+        user.save(update_fields=["deletion_email_ciphertext"])
     audit_events.record_auth_event(user, "auth.email_change_undone", target=user, meta={
         "restored": restored, "email_hash": audit_events.fingerprint(alert.previous_email)})
     security_alerts.email_moved(user)

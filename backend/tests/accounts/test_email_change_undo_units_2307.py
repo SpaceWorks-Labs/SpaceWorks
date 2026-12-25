@@ -22,12 +22,16 @@ def test_a_notice_carries_no_link_and_goes_to_the_address_given(mails, what):
     assert mail["to_email"] == "left@example.test" and mail["event"] == "security_email_notice"
     assert mail["persist_body"] is False and mail["makerspace"] is None
     assert "token=" not in mail["text_body"] + mail["html_body"] and "http" not in mail["text_body"]
-    assert "contact the platform administrator" in mail["text_body"]
+    if what == email_change_mail.DELETION:  # the way back is the earlier mail
+        assert "about to be deleted" in mail["subject"] and "earlier e-mail" in mail["text_body"]
+        assert "about to be deleted" in mail["html_body"]
+    else:
+        assert "contact the platform administrator" in mail["text_body"] and "was changed" in mail["subject"]
     assert "now@example.test" not in mail["text_body"] + mail["html_body"]
 
 
 REMOVED = {"phone": False, "providers": ["google"], "authenticator": False, "passkeys": 1,
-           "recovery_codes": False, "calendar_links": 0, "browser_alerts": 0,
+           "recovery_codes": False, "calendar_links": 0, "browser_alerts": 0, "staff_invitations": 0,
            "sign_in_link": False}
 PAGE = ("page", "Check this account's phone number, sign-in providers and two-step sign-in too: changing the address "
                 "leaves them as they are.")
@@ -41,6 +45,7 @@ def _control(monkeypatch, *, own=False, proven=True, walk_in=False, undo=None):
     def revoke(user, *, reason, actor):
         steps.append(("revoked", reason, actor.pk))
         user.credential_generation += 1
+        return {"browser_alerts": 2}
 
     monkeypatch.setattr("apps.accounts.credential_revocation.revoke_sessions_only", revoke)
     monkeypatch.setattr("apps.accounts.device_memory.lookup", lambda request, user: "device")
@@ -80,7 +85,7 @@ def test_setting_the_old_address_back_uses_its_undo_link_before_the_alerts_end(m
     steps, _generation = _control(monkeypatch, undo="link")
     assert steps.index(("used", "link")) < steps.index(("ended", 7))
     (page,) = [s[1] for s in steps if s[0] == "page"]
-    assert "Removed: new passkeys, google." in page and "Ask the person to reset it" in page
+    assert "Removed: new passkeys, browser notifications, google." in page and "Ask the person to reset it" in page
     # Never on the superadmin's own row: it would end the password they are working with.
     assert not [s for s in _control(monkeypatch, undo="link", own=True)[0] if s[0] == "used"]
 

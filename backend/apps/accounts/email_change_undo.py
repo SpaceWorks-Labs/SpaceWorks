@@ -6,6 +6,9 @@ account has left could move it again. A change made in ``/control/`` ends all of
 there does first what its undo link would have done.
 """
 
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.utils import timezone
@@ -19,6 +22,49 @@ def _open(user):
     from apps.accounts.models import SecurityAlert
 
     return SecurityAlert.objects.filter(user_id=user.pk, used_at__isnull=True)
+
+
+def _links(user, now):
+    return _open(user).filter(expires_at__gt=now).exclude(previous_email="")
+
+
+def recently_moved(user):
+    """Whether the address changed so lately that its earlier owner may still undo it.
+
+    The audit row covers an earlier address that was never confirmed and so has no link. A superadmin's change does
+    not count: it ends every link.
+    """
+    from apps.audit.models import AuditLog
+
+    now = timezone.now()
+    if _links(user, now).exists():
+        return True
+    moves = AuditLog.objects.filter(
+        action="auth.email_changed", target_type="accounts.user", target_id=str(user.pk),
+        created_at__gt=now - timedelta(days=settings.SECURITY_ALERT_LINK_TTL_DAYS)).values_list("meta", flat=True)
+    return any((meta or {}).get("via") != "control" for meta in moves)
+
+
+def last_expiry(user, now):
+    """When the last open undo link ends, or ``None`` without one."""
+    return _links(user, now).order_by("-expires_at").values_list("expires_at", flat=True).first()
+
+
+def discard_alerts(user, now):
+    """An account is being deleted: its alerts go, unless an undo link is open.
+
+    Then every unexpired one stays, for the link itself and for what it has to undo. Retention and the final purge
+    delete them later.
+    """
+    from apps.accounts.models import SecurityAlert
+
+    rows = SecurityAlert.objects.filter(user_id=user.pk)
+    (rows.filter(expires_at__lte=now) if _links(user, now).exists() else rows).delete()
+
+
+def tell_of_deletion(user, now):
+    for address in sorted(set(_links(user, now).values_list("previous_email", flat=True))):
+        tell(user, address, email_change_mail.DELETION)
 
 
 def undo_link(alert, *, lock=False):
@@ -96,7 +142,8 @@ def _tell_superadmin(request, removed):
         return
     names = {"phone": gettext("the phone number"), "authenticator": gettext("a new authenticator app"),
              "passkeys": gettext("new passkeys"), "recovery_codes": gettext("the recovery codes"),
-             "calendar_links": gettext("new calendar links"), "browser_alerts": gettext("browser notifications")}
+             "calendar_links": gettext("new calendar links"), "browser_alerts": gettext("browser notifications"),
+             "staff_invitations": gettext("open staff invitations")}
     gone = [text for key, text in names.items() if removed[key]] + removed["providers"]
     text = gettext("This address was changed not long ago, so the change was undone completely. Removed: %(removed)s. "
                    "The old password no longer works.") % {"removed": ", ".join(gone) or gettext("nothing")}
@@ -118,8 +165,8 @@ def changed_in_control(request, user, before):
     undo = None if own else _link_of(user, user.email)
     device = device_memory.lookup(request, user) if own else None
     revoke = revoke_all_credentials if undo else revoke_sessions_only
-    revoke(user, reason="account.email_changed", actor=request.user)
-    removed = _use_in_control(user, undo) if undo else None
+    ended = revoke(user, reason="account.email_changed", actor=request.user)
+    removed = {**_use_in_control(user, undo), "browser_alerts": ended["browser_alerts"]} if undo else None
     _open(user).update(used_at=timezone.now())
     audit_events.record_auth_event(request.user, "auth.email_changed", target=user, meta={
         "email_hash": audit_events.fingerprint(user.email),

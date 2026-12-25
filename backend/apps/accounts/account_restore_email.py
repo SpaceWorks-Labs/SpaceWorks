@@ -33,6 +33,17 @@ def send_restore_link(recipient, token):
     return accepted(log)
 
 
+def _way_in(user):
+    """A deleted account keeps no passkey. Where a password signs nobody in either, mail a one-time sign-in link."""
+    from apps.accounts import security_sign_in_link
+
+    if (user.phone_e164 or user.social_identities.exists()
+            or not security_sign_in_link.needed(user, {"kept_passkeys": False})):
+        return
+    raw = security_sign_in_link.create(user)
+    transaction.on_commit(lambda: security_sign_in_link.send(user, raw), robust=True)
+
+
 def confirm_email(email, token, new_password):
     normalized, now = normalize_email(email), timezone.now()
     restored, failure = None, None
@@ -54,6 +65,7 @@ def confirm_email(email, token, new_password):
             if matches(user, row.credential_fingerprint):
                 try:
                     restored = restore_locked(user, fingerprint=row.credential_fingerprint, new_password=new_password)
+                    _way_in(restored)
                 except ValidationError as exc:
                     failure = exc
                 else:

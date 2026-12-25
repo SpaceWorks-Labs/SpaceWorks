@@ -78,7 +78,8 @@ def source_refusal(source, survivor):
         return ALREADY_MERGED
     if account_refusal(source) is not None or converted_record(source) is None:
         return MERGE_NOT_ALLOWED
-    return None
+    from apps.accounts.email_change_undo import recently_moved
+    return MERGE_NOT_ALLOWED if recently_moved(source) else None
 
 
 def held_snapshot(source):

@@ -3,7 +3,7 @@
 Two emailed codes prove a mailbox, never a second factor. When the source has an authenticator or a passkey, a
 merge proven by emailed codes alone moves the person's member data but none of the rows below: they stay on the
 shell and are revoked there. Proving that factor (``credentials``: password with the authenticator code or a
-passkey) moves them.
+passkey) moves them, unless a factor was added since the earliest security alert still open.
 """
 
 from django.db.models import Q
@@ -31,7 +31,17 @@ def withheld(intent, source):
     """True when this proof may not move staff authority. Read it before the source's credentials are revoked."""
     from apps.accounts.account_merge_preview import has_factor
 
-    return intent.method != Intent.Method.CREDENTIALS and has_factor(source)
+    return (intent.method != Intent.Method.CREDENTIALS and has_factor(source)) or _new_factor(source)
+
+
+def _new_factor(source):
+    """Whether a second factor is younger than an alert its owner may not have read: it may not be the owner's."""
+    from apps.accounts.models import UserMFA, WebAuthnCredential
+    from apps.accounts.security_not_me_methods import open_since
+
+    since = open_since(source.pk)
+    return since is not None and (UserMFA.objects.filter(user=source, enabled_at__gte=since).exists()
+                                  or WebAuthnCredential.objects.filter(user=source, created_at__gte=since).exists())
 
 
 def movable_rows(source_id):

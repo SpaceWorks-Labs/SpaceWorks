@@ -19,28 +19,41 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts import audit_events, security_not_me_links
-from apps.accounts.login_security_contract import ALERT_MFA_CHANGED
+from apps.accounts.login_security_contract import ALERT_EMAIL_CHANGED, ALERT_MFA_CHANGED
 
 # A two-step change is alerted right after it commits, so "at the event" reaches this far back.
 SAME_EVENT = timedelta(minutes=1)
+
+
+def _cut_off(rows):
+    first = rows.order_by("sent_at", "pk").first()
+    return first and (first.sent_at - SAME_EVENT if first.kind == ALERT_MFA_CHANGED else first.sent_at)
+
+
+def _mailed(user_id):
+    """The unexpired alerts, without the rows that never were a mail (``security_alerts.email_moved``)."""
+    from apps.accounts.models import SecurityAlert
+
+    return SecurityAlert.objects.filter(user_id=user_id, expires_at__gt=timezone.now()).exclude(
+        kind=ALERT_EMAIL_CHANGED, previous_email="")
+
+
+def open_since(user_id):
+    """When the earliest event of an open alert began, or ``None`` when no alert is open."""
+    return _cut_off(_mailed(user_id).filter(used_at__isnull=True))
 
 
 def _since(alert, undo=None):
     """When the earliest event the person has not dealt with began.
 
     ``undo`` is the undo link used with ``alert``: whoever changed the address may have ended the alerts
-    sent before it, so an alert used since then was not the person's doing. Rows made already used
-    (``security_alerts.email_moved``) were never mailed and tell nothing.
+    sent before it, so an alert used since then was not the person's doing.
     """
-    from apps.accounts.models import SecurityAlert
-
     open_then = Q(used_at__isnull=True)
     if undo is not None:
         open_then |= Q(used_at__gte=undo.sent_at)
-    first = (SecurityAlert.objects.filter(
-        open_then, user_id=alert.user_id, expires_at__gt=timezone.now(),
-    ).exclude(delivery_state="skipped").order_by("sent_at", "pk").first()) or alert
-    return first.sent_at - SAME_EVENT if first.kind == ALERT_MFA_CHANGED else first.sent_at
+    return _cut_off(_mailed(alert.user_id).filter(open_then)) or (
+        alert.sent_at - SAME_EVENT if alert.kind == ALERT_MFA_CHANGED else alert.sent_at)
 
 
 def plan(user, alert, row=None, *, undo=None):
@@ -67,8 +80,10 @@ def plan(user, alert, row=None, *, undo=None):
 
 def summary(found):
     """The answer's ``removed`` object."""
-    return {**{key: found[key] for key in ("phone", "providers", "authenticator", "recovery_codes",
-                                        "calendar_links", "browser_alerts")},
+    return {"phone": bool(found.get("phone")), "providers": found["providers"],
+            **{key: found.get(key, False) for key in ("authenticator", "recovery_codes")},
+            **{key: found.get(key, 0) for key in ("calendar_links", "older_calendar_links", "browser_alerts",
+                                                  "staff_invitations")},
             "passkeys": len(found["passkeys"])}
 
 

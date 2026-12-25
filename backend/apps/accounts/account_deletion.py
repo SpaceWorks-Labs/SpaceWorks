@@ -160,10 +160,14 @@ def _attempt(request):
         from apps.accounts.staff_identity import actor_ids_for
         end_repeating(actor_ids_for(user), ids, actor=user, own=OwnAddresses(user))
         _depart(user, spaces, organizations, now)
+        from apps.accounts import email_change_undo
+        email_change_undo.tell_of_deletion(user, now)
         user.is_active = False
         user.set_unusable_password()
         user.deletion_requested_at = now
-        user.deletion_purge_after = now + timedelta(days=settings.ACCOUNT_DELETION_RETENTION_DAYS)
+        # Never before an earlier owner of the address could undo its change.
+        user.deletion_purge_after = max(now + timedelta(days=settings.ACCOUNT_DELETION_RETENTION_DAYS),
+                                        email_change_undo.last_expiry(user, now) or now)
         from apps.makerspaces.secrets import encrypt_value
         from apps.accounts.apple_revocation import schedule_revocations
         user.deletion_email_ciphertext = encrypt_value(user.email) if user.email else ""

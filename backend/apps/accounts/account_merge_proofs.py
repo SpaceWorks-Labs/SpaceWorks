@@ -26,7 +26,7 @@ from django.utils import timezone
 from apps.accounts import login_codes, secret_guess
 from apps.accounts.account_merge_eligibility import (
     FACTOR_ENROLMENT_REQUIRED, PROOF_EXPIRED, PROOF_FAILED, MergeRefused, identifier_digest,
-    require_survivor, resolve_source, source_email,
+    require_survivor, resolve_source, source_email, source_refusal,
 )
 from apps.audit import services as audit
 from apps.accounts.models_account_merge import AccountMergeIntent as Intent
@@ -155,6 +155,9 @@ def count_failure(survivor, intent, now, request=None):
 
 
 def _check(intent, data, now, request=None):
+    # The answer to a source that stopped being one since the start is an ordinary refusal.
+    if intent.source is not None and source_refusal(intent.source, intent.survivor) is not None:
+        return PROOF_FAILED, _WRONG[intent.method]
     if guesses_spent(intent.source):
         return PROOF_FAILED, _WRONG[intent.method]
     if intent.method == Intent.Method.CREDENTIALS:

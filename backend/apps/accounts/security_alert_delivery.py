@@ -80,7 +80,9 @@ def deliver(alert_id):
     # Provider I/O must run outside the claim transaction, including the free profile.
     from . import security_sign_in_link
     reset_link = security_sign_in_link.link_for_reset(row.user, row.pk) if row.kind == "mfa_changed" else None
-    context = {"user": row.user, "alert": row, "link": link_for(row, nonce), "sign_in_link": reset_link,
+    from .security_not_me_links import browsers_stopped
+    context = {"browsers_stopped": row.kind in ("password_changed", "mfa_changed") and browsers_stopped(row),
+               "user": row.user, "alert": row, "link": link_for(row, nonce), "sign_in_link": reset_link,
                "expires_days": settings.SECURITY_ALERT_LINK_TTL_DAYS}
     started = False
     try:

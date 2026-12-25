@@ -48,11 +48,12 @@ class LogoutAllView(APIView):
                 user=user, blacklistedtoken__isnull=True,
             ).exclude(token="").count()
             from apps.accounts.credential_revocation import revoke_account_sessions
-            revoke_account_sessions(user)
+            ended = revoke_account_sessions(user)
             audit_events.record_auth_event(
                 user, "auth.logout_all", target=user,
                 meta={"web_sessions": sessions, "legacy_sessions": legacy,
-                      "devices": grants, "refresh_tokens": refresh_tokens},
+                      "devices": grants, "refresh_tokens": refresh_tokens,
+                      "browser_alerts": ended["browser_alerts"]},
             )
         response = Response({"web_sessions": sessions + legacy, "devices": grants})
         from apps.accounts.session_context import token_context

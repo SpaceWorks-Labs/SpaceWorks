@@ -41,6 +41,8 @@ def revoke_authentication(user, *, now, revoke_invitations=True):
     counts["refresh_families"] = len(families)
     PushDevice.objects.filter(user=user, active=True).update(active=False, invalidated_at=now)
     counts["push_devices"] = len(live_push)
+    from apps.accounts.security_not_me_links import end_browsers
+    counts["browser_alerts"] = end_browsers(user, now)
     # S-B: every remembered device is forgotten with the sessions it signed in.
     from apps.accounts.device_memory import revoke_all
     counts["known_devices"] = revoke_all(user, now=now)

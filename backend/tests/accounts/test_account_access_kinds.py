@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import models
@@ -20,9 +21,9 @@ def test_every_kind_is_decided_and_no_row_is_left_over():
     found = _found()
     assert found - set(kinds.KINDS) == set(), "Decide what \"This wasn't me\" does with these in account_access_kinds"
     assert set(kinds.KINDS) - found == set(), "These no longer exist"
-    assert {decision for decision, _why in kinds.KINDS.values()} <= {
+    assert {decision for decision, *_why in kinds.KINDS.values()} <= {
         kinds.ENDED, kinds.UNDONE, kinds.KEPT, kinds.NO_ACCESS}
-    assert all(why for _decision, why in kinds.KINDS.values())
+    assert all(row[1] for row in kinds.KINDS.values())
 
 
 @isolate_apps("apps.accounts")
@@ -54,9 +55,16 @@ def test_a_new_kind_is_found_by_its_name_by_its_secret_and_behind_another_one():
     assert new == {"accounts.GardenPasskey", "accounts.Doorbell", "accounts.Spare"}
 
 
-def test_everything_the_links_module_ends_is_marked_undone():
-    labels = {label for label, _ in (*security_not_me_links.CALENDARS, *security_not_me_links.BROWSERS)}
-    assert {kinds.KINDS[label][0] for label in labels} == {kinds.UNDONE}
+@pytest.mark.parametrize("label", ["card_designs.WalletPass", "card_designs.CardVerifyToken",
+                                   "makerspaces.MinorProfile", "data_export.DataExportJob"])
+def test_a_kind_behind_a_card_a_guardian_and_a_requested_file_are_found(monkeypatch, label):
+    monkeypatch.delitem(kinds.KINDS, label)
+    assert _found() - set(kinds.KINDS) == {label}
+
+
+def test_everything_the_links_module_ends_is_marked():
+    assert {kinds.KINDS[label][0] for label, _ in security_not_me_links.CALENDARS} == {kinds.UNDONE}
+    assert {kinds.KINDS[label][0] for label, _ in security_not_me_links.BROWSERS} == {kinds.ENDED}
     for label, owner in security_not_me_links.CALENDARS:
         columns = {field.name for field in apps.get_model(label)._meta.concrete_fields}
         assert {"created_at", "revoked_at", owner.split("__")[0]} <= columns
@@ -81,4 +89,6 @@ def test_alerts_ended_since_the_address_changed_still_set_the_cut_off(monkeypatc
     plain = _cut_off_query(monkeypatch)
     assert '"used_at" IS NULL' in plain and '"used_at" >=' not in plain
     undone = _cut_off_query(monkeypatch, undo=SimpleNamespace(sent_at=timezone.now()))
-    assert '"used_at" IS NULL OR' in undone and '"used_at" >=' in undone and "skipped" in undone
+    assert '"used_at" IS NULL OR' in undone and '"used_at" >=' in undone
+    # Left out: only the row that never was a mail, not one whose mail was skipped for want of an address.
+    assert "delivery_state" not in undone and '"kind" = email_changed' in undone and '"previous_email" = ' in undone

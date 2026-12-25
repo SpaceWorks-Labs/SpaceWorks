@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 EVENT = "security_email_change"
 NOTICE_EVENT = "security_email_notice"
 RETURNED, UNDONE, CONTROL_OLD, CONTROL_NEW = "returned", "undone", "control_old", "control_new"
+DELETION = "deletion"  # to the address of every open undo link
 UNPROVEN = "unproven"  # to an address the account never confirmed: it may be a stranger's, so no undo
 NOTICES = {
     UNDONE: gettext_noop("Someone used the security link we sent to the earlier e-mail address of your Space Works "
@@ -30,10 +31,18 @@ NOTICES = {
                            "longer belongs to it."),
     UNPROVEN: gettext_noop("This address was entered for a Space Works account but never confirmed. It no longer "
                            "belongs to that account."),
+    DELETION: gettext_noop("Someone asked us to delete the Space Works account that used this address until recently. "
+                           "If that was not you, open the link in our earlier e-mail about the changed address. It "
+                           "brings this address back, and we then mail you a link that restores the account."),
     CONTROL_OLD: gettext_noop("A platform administrator changed the e-mail address of your Space Works account, "
                               "so this address no longer belongs to it."),
     CONTROL_NEW: gettext_noop("A platform administrator set this address for your Space Works account."),
 }
+
+CHANGED_TITLE = (gettext_noop("The e-mail address of your Space Works account was changed"),
+                 gettext_noop("Your e-mail address was changed"))
+DELETION_TITLE = (gettext_noop("Your Space Works account is about to be deleted"),
+                  gettext_noop("Your account is about to be deleted"))
 
 
 def _dispatch(user, address, subject, template, context, event):
@@ -63,5 +72,6 @@ def send(user, address, link, *, minutes):
 
 
 def notice(user, address, what):
-    _dispatch(user, address, gettext_noop("The e-mail address of your Space Works account was changed"),
-              "security_email_notice", lambda: {"what": gettext(NOTICES[what]), "at": timezone.now()}, NOTICE_EVENT)
+    subject, heading = DELETION_TITLE if what == DELETION else CHANGED_TITLE
+    _dispatch(user, address, subject, "security_email_notice",
+              lambda: {"what": gettext(NOTICES[what]), "heading": gettext(heading), "at": timezone.now()}, NOTICE_EVENT)

@@ -15,6 +15,10 @@ one transaction:
   account email through the ordinary recovery queue; where password sign-in is off and
   nothing else is left, e-mails a one-time sign-in link instead (``security_sign_in_link``); the same link
   goes to the old address when that one cannot come back, since the account then has no address (2307);
+- ends the open staff invitations the person sent since then and tells the managers of their spaces, when the
+  person has staff or organization authority;
+- on an account waiting for deletion the reset request becomes a restore mail, never a one-time sign-in link; on
+  an account linked to another one nothing changes and the answer says so;
 - when the address was changed after this alert, or by the change the alert is about, first brings the old
   address back, so the code goes there (2263d, 2307; ``email_change_undo.undo_link``);
 - marks this alert used and expires every other outstanding alert of the person, except the
@@ -35,7 +39,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.accounts import security_sign_in_link
+from apps.accounts import security_not_me_links, security_sign_in_link
 from apps.accounts.login_security_contract import SECURITY_ALERT_USED
 from apps.accounts.security_not_me_methods import plan, remove_added_methods, summary
 
@@ -150,39 +154,67 @@ def preview(token):
     user = User.objects.filter(pk=row.user_id).first()
     if user is None:
         raise SecurityAlertUsed()
+    if user.merged_into_id is not None:
+        return {"preview": True, "linked_elsewhere": True}
     from apps.accounts import email_change, email_change_undo
     undo = email_change_undo.undo_link(row)
     found = plan(user, row, undo=undo)
     returns = email_change.can_return(user, undo) if undo else None
+    pending = user.deletion_requested_at is not None
     return {"preview": True, "removed": summary(found),
-            "sign_in_link": returns is False or security_sign_in_link.needed(user, found),
-            "email_restored": returns}
+            "sign_in_link": not pending and (returns is False or security_sign_in_link.needed(user, found)),
+            "email_restored": returns, "deletion_pending": pending}
+
+
+def _linked_elsewhere(user, row):
+    """The account became part of another one: there is nothing left here to secure, and saying so would be wrong."""
+    from apps.accounts import audit_events
+
+    audit_events.record_auth_event(None, "auth.not_me_used", target=user,
+                                   meta={"kind": row.kind, "linked_elsewhere": True})
+    return {"signed_out": False, "email_restored": None, "password_reset_requested": False, "sign_in_link": None,
+            "deletion_pending": False, "linked_elsewhere": True, "check_spaces": False,
+            "removed": summary({"passkeys": [], "providers": []}),
+            "mfa_reset": {"superadmin": True, "space_managers_of": []}}
 
 
 def use(token, request):
     alert_id, nonce = _payload(token)
     row = _live(alert_id, nonce)  # cheap refusal before any lock
     from apps.accounts import audit_events, device_memory, email_change, email_change_undo
+    from apps.accounts.authority_summary_notices import account_secured
     from apps.accounts.credential_revocation import revoke_all_credentials
-    from apps.accounts.models import User
+    from apps.accounts.models import PasswordResetEnvelope, User
+    from apps.accounts.services_password_reset import RESEND_COOLDOWN
+    from apps.accounts.staff_identity import has_elevated_authority
     user = User.objects.filter(pk=row.user_id).first()
     if user is None:
         raise SecurityAlertUsed()
+    if user.merged_into_id is not None:
+        return _linked_elsewhere(user, row)
     with transaction.atomic():
+        security_not_me_links.lock_first(user)
         # The shared credential lock order first (Tenant -> Invitations -> User -> ...).
         try:
-            revoke_all_credentials(user, reason="account.not_me", actor=user)
+            ended = revoke_all_credentials(user, reason="account.not_me", actor=user)
         except User.DoesNotExist as exc:
             raise SecurityAlertUsed() from exc
         row = _live(alert_id, nonce, lock=True)
         now = timezone.now()
         locked = User.objects.select_for_update().get(pk=row.user_id)
+        if locked.merged_into_id is not None:  # a merge finished while this waited; the next try says so
+            raise SecurityAlertUsed()
+        pending = locked.deletion_requested_at is not None
         device_memory.revoke_all(locked, now=now)
         undo = email_change_undo.undo_link(row, lock=True)
         email_restored = email_change.restore(locked, undo) if undo else None
         found = remove_added_methods(locked, row, undo=undo)
-        removed = summary(found)
-        link_needed = email_restored is False or security_sign_in_link.needed(locked, found)
+        removed = {**summary(found), "browser_alerts": ended["browser_alerts"]}
+        # A one-time link refuses an account waiting for deletion; the reset request restores it.
+        link_needed = not pending and (email_restored is False or security_sign_in_link.needed(locked, found))
+        check_spaces = has_elevated_authority(locked) or locked.is_superuser
+        if check_spaces:
+            transaction.on_commit(lambda: account_secured(locked), robust=True)
         locked.set_unusable_password()
         locked.save(update_fields=["password"])
         expire_outstanding(locked, now=now, used=undo or row)
@@ -197,10 +229,13 @@ def use(token, request):
             raw = security_sign_in_link.create(locked, row.pk)
             transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(locked, raw, to=mailbox)))
         else:
+            # Whoever asked for a code a moment ago must not keep the owner's own from leaving.
+            PasswordResetEnvelope.objects.filter(user=locked).update(requested_at=now - RESEND_COOLDOWN)
             transaction.on_commit(lambda: _request_reset(email, platform, request))
     return {"signed_out": True, "email_restored": email_restored,
             "password_reset_requested": bool(email) and not link_needed, "removed": removed,
             "sign_in_link": ("sent" if any(link_sent) else "failed") if link_needed else None,
+            "deletion_pending": pending, "linked_elsewhere": False, "check_spaces": check_spaces,
             "mfa_reset": mfa_reset_contacts(locked) if not platform else {"superadmin": True, "space_managers_of": []}}
 
 

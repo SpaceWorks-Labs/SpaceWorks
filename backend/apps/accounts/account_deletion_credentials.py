@@ -36,5 +36,7 @@ def revoke(user, now):
     # cannot receive a second grace. The final identity purge removes it.
     close_grace(user, now=now)
     for label in ("accounts.WebAuthnCredential", "accounts.WebAuthnCeremony",
-                  "accounts.KnownDevice", "accounts.KnownNetwork", "accounts.SecurityAlert"):
+                  "accounts.KnownDevice", "accounts.KnownNetwork"):
         every_row(apps.get_model(label)).filter(user=user).delete()
+    from apps.accounts.email_change_undo import discard_alerts
+    discard_alerts(user, now)

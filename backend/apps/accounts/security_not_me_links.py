@@ -1,12 +1,14 @@
-"""What a way in leaves behind outside the account when "This wasn't me" is used: calendar links, browsers that
-get the person's alerts, and an account merge in progress (``account_access_kinds`` lists every kind).
+"""What a way in leaves behind outside the account: calendar links, browsers that get the person's alerts, staff
+invitations they sent and an account merge in progress (``account_access_kinds`` lists every kind).
 
 A calendar link is read without signing in, so signing out does not end it. It goes when it was made or renewed
-since the earliest open alert; an older one stays, or every honest calendar would go silent. A browser keeps no
-time of its last opt-in, so all of them go, as phones that get push messages do.
+since the earliest open alert; an older one stays, or every honest calendar would go silent. An open staff
+invitation of that time goes too: an honest one can be sent again. A browser keeps no time of its last opt-in, so
+all of them go with the sessions, as phones that get push messages do (``credential_revocation_helpers``).
 """
 
 import logging
+from datetime import timedelta
 
 from django.apps import apps
 from django.db import DatabaseError, transaction
@@ -53,10 +55,20 @@ def _browsers(user):
             yield rows.filter(**({"active": True} if also else {})), also
 
 
+def _invitations(user, since):
+    from apps.accounts.models import StaffInvitation
+
+    return StaffInvitation.objects.filter(
+        created_by=user, created_at__gte=since, accepted_at__isnull=True, revoked_at__isnull=True)
+
+
 def count(user, since):
-    """What ``end`` would switch off. Reads only."""
-    return {"calendar_links": sum(rows.count() for rows, _also in _calendars(user, since)),
-            "browser_alerts": sum(rows.count() for rows, _also in _browsers(user))}
+    """What ends, and how many older calendar links stay. Reads only."""
+    new = sum(rows.count() for rows, _also in _calendars(user, since))
+    every = sum(rows.count() for rows in (_live(*item, user) for item in CALENDARS) if rows is not None)
+    return {"calendar_links": new, "older_calendar_links": every - new,
+            "browser_alerts": sum(rows.count() for rows, _also in _browsers(user)),
+            "staff_invitations": _invitations(user, since).count()}
 
 
 def end(user, since):
@@ -64,7 +76,52 @@ def end(user, since):
     now = timezone.now()
     _cancel_merges(user, now)
     return {"calendar_links": sum(_revoke(*item, now) for item in _calendars(user, since)),
-            "browser_alerts": sum(_revoke(*item, now) for item in _browsers(user))}
+            "staff_invitations": _end_invitations(user, since, now)}
+
+
+def end_browsers(user, now):
+    """Every browser stops getting the person's notifications; they switch it on again where they want it."""
+    return sum(_revoke(*item, now) for item in _browsers(user))
+
+
+def browsers_stopped(alert):
+    """Whether browsers were switched off by what ``alert`` tells about, which happened just before it was made."""
+    for label, _also in BROWSERS:
+        try:
+            model = apps.get_model(label)
+        except LookupError:
+            continue
+        if model._base_manager.filter(user_id=alert.user_id, revoked_at__gt=alert.sent_at - timedelta(minutes=1),
+                                      revoked_at__lte=alert.sent_at).exists():
+            return True
+    return False
+
+
+def lock_first(user):
+    """What ending needs besides the account, locked before it and in the order a merge and an acceptance use."""
+    from apps.accounts.account_merge_proofs import OPEN
+    from apps.accounts.models import AccountMergeIntent as Intent, StaffInvitation
+
+    list(Intent.objects.select_for_update().filter(Q(survivor=user) | Q(source=user), state__in=OPEN).order_by("pk"))
+    list(StaffInvitation.objects.select_for_update().filter(
+        created_by=user, accepted_at__isnull=True, revoked_at__isnull=True).order_by("pk"))
+
+
+def _end_invitations(user, since, now):
+    from apps.audit import services as audit
+
+    ended = 0
+    for row in _invitations(user, since).select_related("makerspace").order_by("pk"):
+        try:
+            with transaction.atomic():
+                row.revoked_at = now
+                row.save(update_fields=["revoked_at"])
+                audit.record(user, "staff_invitation.revoked", makerspace=row.makerspace, target=row,
+                             meta={"reason": "account_secured"})
+                ended += 1
+        except Exception:  # a space that is being moved, as in ``_revoke``
+            logger.exception("not_me_invitation_not_ended", extra={"invitation_id": row.pk})
+    return ended
 
 
 def _revoke(rows, also, now):

@@ -633,6 +633,7 @@ def test_account_merge_recomputes_reviewed_preview_after_locking_both_accounts(m
     monkeypatch.setattr(account_merge, "_lock_spaces", Mock())
     monkeypatch.setattr(account_merge, "source_refusal", Mock(return_value=None))
     monkeypatch.setattr(account_merge, "require_survivor", Mock())
+    monkeypatch.setattr("apps.accounts.account_merge_authority._new_factor", lambda source: False)
     lock = Mock(return_value=source)
     revoke = Mock()
     monkeypatch.setattr(credential_locks, "lock_credentials", lock)

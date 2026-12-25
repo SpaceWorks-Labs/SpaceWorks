@@ -44,7 +44,8 @@ class _Rollback(Exception):
 class Collector:
     def __init__(self):
         self.items = []
-        self.other_currency = {}  # payment id -> currency of a paid item that was not compared
+        self.other_currency = {}  # item -> a paid item that was not compared (another currency)
+        self.not_covered = {}  # item -> money above the new price that no case reaches
 
     def report(self):
         totals = {}
@@ -54,16 +55,33 @@ class Collector:
                 "items": [row.as_json() for row in self.items[:LIMIT]],
                 "totals": [{"currency": currency, "difference": str(amount)}
                            for currency, amount in sorted(totals.items())],
-                "other_currency": {"count": len(self.other_currency),
-                                   "currencies": sorted(set(self.other_currency.values()))}}
+                "other_currency": {**_listed(self.other_currency),
+                                   "currencies": sorted({row["currency"] for row in self.other_currency.values()})},
+                "not_covered": _listed(self.not_covered)}
 
 
-def note_other_currency(payment):
+def _listed(rows):
+    return {"count": len(rows), "items": list(rows.values())[:LIMIT]}
+
+
+def _left_out(payment, item_type, item_id, label, amount):
+    return {"item_type": item_type, "item_id": item_id, "label": label, "payment_id": payment.pk,
+            "currency": payment.currency, "amount": str(amount)}
+
+
+def note_other_currency(payment, item_type, item_id, label, amount):
     """A paid, unused item in another currency than today's price: its amounts are never
-    compared, so no case opens for it by itself, and the preview tells staff why."""
+    compared, so no case opens for it by itself, and the preview names it for staff."""
     collector = _ACTIVE.get()
     if collector is not None:
-        collector.other_currency[payment.pk] = payment.currency
+        collector.other_currency[(item_type, item_id)] = _left_out(payment, item_type, item_id, label, amount)
+
+
+def note_not_covered(payment, item_type, item_id, label, amount):
+    """Paid above the new price on another charge than this one (a ticket change order)."""
+    collector = _ACTIVE.get()
+    if collector is not None and amount > 0:
+        collector.not_covered[(item_type, item_id)] = _left_out(payment, item_type, item_id, label, amount)
 
 
 def active_collector():

@@ -23,13 +23,20 @@ export type PriceDropItem = {
   case_id: number | null;
 };
 
+/** A paid item no refund case opens for: what it is, and the payment to look at. */
+export type PriceDropLeftOut = {
+  item_type: string; item_id: number; label: string; payment_id: number; currency: string; amount: string;
+};
+
 export type PriceDropReport = {
   count: number;
   truncated: boolean;
   items: PriceDropItem[];
   totals: { currency: string; difference: string }[];
   /** Paid items in another currency than today's price: never compared, no case opens by itself. */
-  other_currency?: { count: number; currencies: string[] };
+  other_currency?: { count: number; currencies: string[]; items: PriceDropLeftOut[] };
+  /** Money above the new price that sits on a ticket change's own charge: no case covers it. */
+  not_covered?: { count: number; items: PriceDropLeftOut[] };
 };
 
 type SpaceFlags = { id: number; enabled_modules?: string[]; enabled_features?: string[] };

@@ -58,7 +58,7 @@ def find_jobs(makerspace):
             continue
         quote = requote(job)
         if quote.currency.lower() != payment.currency:
-            note_other_currency(payment)
+            note_other_currency(payment, "machine_job", job.pk, f"Machine job #{job.pk}", payment.amount)
             continue
         before = frozen_total(payment, job.quote_snapshot)
         after = quote.total

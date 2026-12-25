@@ -31,7 +31,7 @@ export function usePriceDropCheck(makerspaceId?: number): {
     } finally {
       setChecking(false);
     }
-    if (!found || (found.count === 0 && !found.other_currency?.count)) return true;
+    if (!found || (found.count === 0 && !found.other_currency?.count && !found.not_covered?.count)) return true;
     setReport(found);
     return new Promise<boolean>(resolve => { answer.current = resolve; });
   }, [on]);

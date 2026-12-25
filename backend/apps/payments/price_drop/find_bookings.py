@@ -30,7 +30,7 @@ def find_bookings(makerspace, *, space_ids=None):
             continue
         quote = booking_quote(booking)
         if quote.currency.lower() != payment.currency:
-            note_other_currency(payment)
+            note_other_currency(payment, "booking", booking.pk, booking.space.name, payment.amount)
             continue
         before = frozen_total(payment)
         after = quote.total

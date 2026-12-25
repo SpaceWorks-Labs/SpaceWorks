@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from apps.payments.price_drop.preview import note_other_currency
+from apps.payments.price_drop.preview import note_not_covered, note_other_currency
 from apps.payments.price_drop.shares import Affected, after_change, by_unit
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
@@ -62,7 +62,7 @@ def find_tickets(event, *, ticket_type=None):
         if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
             continue
         if payment.currency.lower() != currency:
-            note_other_currency(payment)
+            note_other_currency(payment, "registration", registration.pk, event.title, paid)
             continue
         before = list_price(registration, payment)
         if before is None:
@@ -70,6 +70,8 @@ def find_tickets(event, *, ticket_type=None):
         item = f"registration:{registration.pk}"
         if type_changed(registration, payment):
             result = after_change(payment, after=after, paid=paid)
+            owed_here = result[1] if result else 0
+            note_not_covered(payment, "registration", registration.pk, event.title, paid - after - owed_here)
         else:
             result = by_unit(payment, item, before=before, after=after, paid=paid)
         if result is None:

@@ -67,3 +67,16 @@ def test_a_second_drop_after_a_change_owes_only_the_further_difference(monkeypat
 def test_an_unchanged_seat_with_a_promo_keeps_the_promos_share(monkeypatch):
     found = drop(monkeypatch, listed="100", paid="80", now="50", held=FIRST, charged="80")
     assert found == [Decimal("40.00")]
+
+
+def test_what_the_change_order_took_is_reported_as_not_covered(monkeypatch):
+    from apps.payments.price_drop import preview
+
+    collector = preview.Collector()
+    token = preview._ACTIVE.set(collector)
+    try:
+        drop(monkeypatch, listed="100", paid="300", now="90", refundable="100")
+    finally:
+        preview._ACTIVE.reset(token)
+    not_covered = collector.report()["not_covered"]
+    assert [(row["item_id"], row["amount"]) for row in not_covered["items"]] == [(9, "110.00")]

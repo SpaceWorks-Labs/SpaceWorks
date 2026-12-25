@@ -84,7 +84,7 @@ def find_membership(plan):
         if payment is None:
             continue
         if payment.currency != plan.currency or payment.currency != (term.currency or payment.currency):
-            note_other_currency(payment)
+            note_other_currency(payment, "membership_charge", payment.pk, plan.name, payment.amount)
             continue
         row = _affected(plan, payment, term.price, price_for(plan, term.kind), term.starts_at, term.pk)
         if row is not None:
@@ -96,7 +96,7 @@ def find_membership(plan):
         if payment is None:
             continue
         if payment.currency != plan.currency:
-            note_other_currency(payment)
+            note_other_currency(payment, "membership_charge", payment.pk, plan.name, payment.amount)
             continue
         before = _entered(payment) + _credited(makerspace, payment)
         row = _affected(plan, payment, before, plan.renewal_price, term.ends_at, None)

@@ -46,7 +46,9 @@ def find(monkeypatch, *, paid_in, space, paid, now):
 def test_no_refund_is_worked_out_across_two_currencies(monkeypatch, paid_in, space, paid, now):
     found, other = find(monkeypatch, paid_in=paid_in, space=space, paid=paid, now=now)
     assert found == []
-    assert other == {"count": 1, "currencies": [paid_in]}
+    assert (other["count"], other["currencies"]) == (1, [paid_in])
+    assert other["items"] == [{"item_type": "registration", "item_id": 9, "label": "Class", "payment_id": 4,
+                               "currency": paid_in, "amount": paid}]
 
 
 @pytest.mark.parametrize("currency, paid, now, owed", [
@@ -55,4 +57,4 @@ def test_no_refund_is_worked_out_across_two_currencies(monkeypatch, paid_in, spa
 def test_a_drop_in_the_same_currency_is_still_found(monkeypatch, currency, paid, now, owed):
     found, other = find(monkeypatch, paid_in=currency, space=currency.upper(), paid=paid, now=now)
     assert [row.difference for row in found] == [Decimal(owed)]
-    assert other == {"count": 0, "currencies": []}
+    assert other == {"count": 0, "items": [], "currencies": []}

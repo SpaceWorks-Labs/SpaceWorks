@@ -1,7 +1,8 @@
-import { formatLocale } from "../../../lib/format";
+import { formatLocale, knownZone, localDateIn } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { StaffListContext } from "../StaffListContext";
 
 import { DashboardLayout } from "../../../components/layouts";
 import { EmptyState, StatCard } from "../../../components/ui";
@@ -58,9 +59,11 @@ function CurrencyReport({ report }: { report: ShopCurrencyReport }) {
 
 /** Shop takings for a date range: sales, refunds and tax, by channel, payment method and month, and the best sellers. */
 export function ShopReports({ makerspaceId, unitLimited = false }: { makerspaceId: number; unitLimited?: boolean }) {
-  const today = new Date();
-  const [from, setFrom] = useState(iso(new Date(today.getFullYear(), today.getMonth() - 2, 1)));
-  const [to, setTo] = useState(iso(today));
+  // "Today" and the first month are the space's days, as the report's are (space-clock-r2 F5).
+  const todayInSpace = localDateIn(knownZone(useContext(StaffListContext).makerspace?.timezone));
+  const [year, month] = todayInSpace.split("-").map(Number);
+  const [from, setFrom] = useState(() => iso(new Date(year, month - 3, 1)));
+  const [to, setTo] = useState(todayInSpace);
   const valid = Boolean(from && to && from <= to);
   const query = useQuery({ queryKey: staffShopKeys.report(makerspaceId, from, to), queryFn: () => fetchReport(makerspaceId, from, to),
     enabled: valid && !unitLimited, placeholderData: keepPreviousData });

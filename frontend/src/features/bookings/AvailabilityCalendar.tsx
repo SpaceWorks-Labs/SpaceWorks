@@ -1,7 +1,7 @@
-import { formatLocale } from "../../lib/format";
+import { formatLocale, knownZone, localDateIn, wallTimeToIso } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { usePublicAvailability } from "./publicBookingsApi";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -9,17 +9,15 @@ import { isRetryable } from "../../lib/api/errors";
 
 const WINDOW_DAYS = 14;
 
-function windowDates(offset: number) {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() + offset * WINDOW_DAYS);
-  const end = new Date(start);
-  end.setDate(end.getDate() + WINDOW_DAYS);
-  return { startsAt: start.toISOString(), endsAt: end.toISOString() };
+/** 14 of the space's days from its own midnight (space-clock-r2 F5); without a known zone, the browser's. */
+function windowDates(offset: number, timeZone?: string) {
+  const [year, month, day] = localDateIn(timeZone).split("-").map(Number);
+  const midnight = (shift: number) => wallTimeToIso(`${new Date(Date.UTC(year, month - 1, day + shift)).toISOString().slice(0, 10)}T00:00`, timeZone) ?? "";
+  return { startsAt: midnight(offset * WINDOW_DAYS), endsAt: midnight((offset + 1) * WINDOW_DAYS) };
 }
 
-function rangeLabel(startsAt: string, endsAt: string) {
-  const format = new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium" });
+function rangeLabel(startsAt: string, endsAt: string, timeZone?: string) {
+  const format = new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium", timeZone });
   const inclusiveEnd = new Date(new Date(endsAt).getTime() - 1);
   return `${format.format(new Date(startsAt))} – ${format.format(inclusiveEnd)}`;
 }
@@ -34,15 +32,19 @@ export function AvailabilityCalendar({ makerspaceSlug, publicToken }: {
   publicToken: string;
 }) {
   const [offset, setOffset] = useState(0);
-  const window = useMemo(() => windowDates(offset), [offset]);
+  // The answer names the space's zone; once known it is kept, and the window moves to the space's days.
+  const [zone, setZone] = useState<string>();
+  const window = useMemo(() => windowDates(offset, zone), [offset, zone]);
   const availability = usePublicAvailability(makerspaceSlug, publicToken, window.startsAt, window.endsAt);
+  const served = knownZone(availability.data?.timezone);
+  useEffect(() => { if (served && served !== zone) setZone(served); }, [served, zone]);
 
   return (
     <section className="rounded-lg border border-brand bg-brand-soft p-4" aria-labelledby={"availability-" + publicToken}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 id={"availability-" + publicToken} className="title-section">{t`Published availability`}</h3>
-          <p className="eyebrow mt-1">{rangeLabel(window.startsAt, window.endsAt)}</p>
+          <p className="eyebrow mt-1">{rangeLabel(window.startsAt, window.endsAt, zone)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="desk-button-ghost" type="button" disabled={offset === 0} onClick={() => setOffset((value) => Math.max(0, value - 1))}>{t`Previous 14 days`}</button>

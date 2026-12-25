@@ -20,7 +20,7 @@ from apps.core.lock_order import lock_makerspaces
 from . import grafana_bundle, grafana_client, provisioning
 from .catalogue.registry import VIEWS_VERSION
 from .grafana_validation import normalize_grafana_url, uses_grafana, validate_grafana_dashboards
-from .services import AnalyticsError, _row, existing_row
+from .services import AnalyticsError, _row, existing_row, require_window_for_names
 
 
 def _gate(scope):
@@ -91,6 +91,8 @@ def update(scope, actor, data):
                 raise ValidationError({"dashboards": exc.messages}) from None
             if boards != row.grafana_dashboards:
                 row.grafana_dashboards, changed = boards, [*changed, "dashboards"]
+        if {"grafana_url", "dashboards"} & set(changed):  # a dashboard (and its public link) is being set up
+            require_window_for_names(scope, actor, row)
         if changed:
             row.save()
             record(actor, "analytics.grafana_connection_updated", makerspace=scope.makerspace, target=row,

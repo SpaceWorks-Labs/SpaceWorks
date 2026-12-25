@@ -241,14 +241,19 @@ def revoke_login(scope, actor):
                meta={"scope": scope.label, "role": role})
 
 
+def require_window_for_names(scope, actor, row):
+    """While member details are on, a dashboard shows names: making or opening one asks for the window."""
+    if not scope.platform and row.show_member_details:
+        pii_presentation.require_pii_access(actor, scope.makerspace.pk)
+
+
 def embed(scope, actor, dashboard_id):
     row = existing_row(scope)
     if not (uses_metabase(row.provider) and row.metabase_url and row.embed_secret):
         raise AnalyticsError("analytics_not_configured", "Metabase is not connected yet.")
     if dashboard_id not in {entry["id"] for entry in row.dashboards or []}:
         raise AnalyticsError("analytics_dashboard_unknown", "That dashboard is not listed for this space.")
-    if not scope.platform and row.show_member_details:
-        pii_presentation.require_pii_access(actor, scope.makerspace.pk)
+    require_window_for_names(scope, actor, row)
     url, expires_at = embedding.dashboard_url(row.metabase_url, row.get_embed_secret(), dashboard_id)
     record(actor, "analytics.dashboard_viewed", makerspace=scope.makerspace, target=row,
            meta={"scope": scope.label, "dashboard": dashboard_id})

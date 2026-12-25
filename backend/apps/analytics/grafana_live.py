@@ -13,7 +13,7 @@ from apps.audit.services import record
 
 from . import grafana_client
 from .grafana_services import configured_row, listed
-from .services import AnalyticsError, _row
+from .services import AnalyticsError, _row, require_window_for_names
 
 _REASONS = {
     "dns_failed": gettext_noop("The Grafana host name could not be resolved."),
@@ -82,6 +82,7 @@ def embed(scope, actor, uid):
     entry = listed(row, uid)
     if entry["mode"] != "public":
         raise AnalyticsError("grafana_dashboard_unknown", gettext("That dashboard is shown as an image, not embedded."))
+    require_window_for_names(scope, actor, row)
     record(actor, "analytics.grafana_dashboard_viewed", makerspace=scope.makerspace, target=row,
            meta={"scope": scope.label, "dashboard": uid, "mode": "public"})
     return {"mode": "public", "url": f"{row.grafana_url}/public-dashboards/{entry['public_token']}"}
@@ -94,6 +95,7 @@ def render(scope, actor, uid, *, width, height, theme):
         raise AnalyticsError("grafana_dashboard_unknown", gettext("That dashboard is embedded, not rendered."))
     if not row.grafana_token:
         raise AnalyticsError("grafana_token_missing", gettext("Save a Grafana service-account token first."))
+    require_window_for_names(scope, actor, row)
     params = {"orgId": row.grafana_org_id, "width": width, "height": height, "theme": theme, "kiosk": "true"}
     try:
         status, content_type, body = grafana_client.fetch(

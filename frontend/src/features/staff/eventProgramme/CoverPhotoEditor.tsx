@@ -102,7 +102,7 @@ export function CoverPhotoEditor({ onSave, onPendingChange, title = t`Give the e
       {describe ? <label className="grid gap-1 text-sm">{t`Image description`}<input className="desk-input" maxLength={300} value={alt} onChange={event => setAlt(event.target.value)}
         placeholder={t`Describe the people, place or work shown`} /></label> : null}
     </> : source ? <LogoLoader label={t`Opening the image…`} size={48} className="min-h-16 py-3" /> : null}
-    <div role="status" aria-live="polite" className="text-sm empty:hidden">{saving ? t`Saving cover…` : saved ? <span className="text-success-ink">{t`Cover saved.`}</span> : ""}</div>
+    <div role="status" aria-live="polite" className="text-sm empty:sr-only">{saving ? t`Saving cover…` : saved ? <span className="text-success-ink">{t`Cover saved.`}</span> : ""}</div>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     <div className="flex flex-wrap justify-end gap-2">
       {onCancel ? <button className="desk-button" type="button" disabled={saving} onClick={onCancel}>{t`Cancel`}</button> : null}

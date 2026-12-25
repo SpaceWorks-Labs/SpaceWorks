@@ -54,7 +54,7 @@ export function KnownDevicesList() {
       </div>} /></li>)}</ul>
       : <EmptyState message={t`No remembered devices yet.`} />}
     <PagePager page={page} setPage={setPage} count={query.data?.count} next={query.data?.next} disabled={query.isFetching} />
-    <p role="status" className="text-sm text-ink empty:hidden">{notice}</p>
+    <p role="status" className="text-sm text-ink empty:sr-only">{notice}</p>
     {forget.error ? <ErrorText message={authErrorMessage(forget.error, t`Couldn't forget that device. Try again.`)} /> : null}
     <ConfirmDialog open={Boolean(forgetting)} title={t`Forget this device?`} confirmLabel={t`Forget device`} pending={forget.isPending}
       message={forgetting ? t`${ph({ label: label(forgetting) })} will need the extra check at its next sign-in. It stays signed in until then.` : t`This device will need the extra check at its next sign-in. It stays signed in until then.`}

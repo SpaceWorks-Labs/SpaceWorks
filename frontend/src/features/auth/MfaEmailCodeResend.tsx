@@ -40,7 +40,7 @@ export function MfaEmailCodeResend({ challenge, initialResends = 2, turnstileSit
     <p id="mfa-resend-left" className="text-sm text-muted">
       {refused ? null : left > 0 ? plural(left, { one: "# resend left.", other: "# resends left." }) : t`No resends left. Restart sign-in to get a new code.`}</p>
     {captcha.slot}
-    <p role="status" aria-live="polite" className="text-sm text-ink empty:hidden">{notice}</p>
+    <p role="status" aria-live="polite" className="text-sm text-ink empty:sr-only">{notice}</p>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
   </div>;
 }

@@ -20,7 +20,7 @@ export function MfaRecoveryCodesStep({ completed, onContinue, embedded, eyebrow,
     content={<div className="grid gap-4">
       <ul className="grid grid-cols-2 gap-2">{codes.map(value => <li className="min-w-0 break-all rounded-control border border-line bg-surface p-3 code-text text-sm" key={value}>{value}</li>)}</ul>
       <button type="button" className="desk-button" onClick={() => void copy()}>{t`Copy all codes`}</button>
-      <p role="status" className="text-sm text-muted empty:hidden">{copyNotice}</p>
+      <p role="status" className="text-sm text-muted empty:sr-only">{copyNotice}</p>
       <a className="desk-button" download="space-works-recovery-codes.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(codes.join("\n"))}`}>{t`Download codes`}</a>
     </div>} />;
 }

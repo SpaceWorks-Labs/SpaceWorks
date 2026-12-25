@@ -95,7 +95,7 @@ export function MfaFlow({ challenge, onComplete, onCancel, embedded = false, eye
             <Glyph aria-hidden="true" size={20} />{switchLabels()[other]}</button>;
         })}
       </div> : null}
-      <p role="status" className="text-sm text-muted empty:hidden">{copyNotice}</p>
+      <p role="status" className="text-sm text-muted empty:sr-only">{copyNotice}</p>
       {failure ? <p id="mfa-proof-error" role="alert" className="text-danger">{authErrorMessage(failure, t`Unable to verify. Try again.`)}</p> : null}
     </div>} />;
 }

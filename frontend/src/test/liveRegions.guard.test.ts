@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { conditionalStatusSites, countConditionalStatus, crossFileStatusSites } from "./liveRegionScan";
+import { conditionalStatusSites, countConditionalStatus, crossFileStatusSites, hiddenWhenEmptyLines, sourceModules } from "./liveRegionScan";
 
 /**
  * Decision 2178: the line-web-02-r6 live-region guard over all of `src/`. `liveRegions.baseline.json` lists the
@@ -140,4 +140,15 @@ it("follows a status component into the file that mounts it", () => {
   expect(crossFileStatusSites({ "Result.tsx": modules["Result.tsx"], "Shown.tsx": modules["Shown.tsx"] })).toEqual({});
   const early = "export function Result({ data }) { if (!data) return <></>; return <p role=\"status\">{data}</p>; }";
   expect(countConditionalStatus(early)).toBe(1);
+});
+
+// aud-a11y-r4 F1: `empty:hidden` takes an empty region out of the accessibility tree; no reviewed list.
+it("keeps every empty status region in the accessibility tree", () => {
+  expect(hiddenWhenEmptyLines('const A = () => <p role="status" className="text-sm empty:hidden">{notice}</p>;')).toEqual([1]);
+  expect(hiddenWhenEmptyLines('const A = () => <p aria-live="polite" className={`x ${tone} empty:hidden`}>{notice}</p>;')).toEqual([1]);
+  expect(hiddenWhenEmptyLines('const A = () => <p role="status" className="text-sm empty:sr-only">{notice}</p>;')).toEqual([]);
+  expect(hiddenWhenEmptyLines('const A = () => <p className="empty:hidden">{notice}</p>;')).toEqual([]);
+  const found = Object.entries(sourceModules(join(process.cwd(), "src")))
+    .flatMap(([file, source]) => hiddenWhenEmptyLines(source, file.endsWith(".tsx")).map(line => `${file}:${line}`));
+  expect(found, "use empty:sr-only, not empty:hidden, on a status region").toEqual([]);
 });

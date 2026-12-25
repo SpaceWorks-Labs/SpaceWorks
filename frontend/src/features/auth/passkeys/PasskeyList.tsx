@@ -60,7 +60,7 @@ export function PasskeyList({ onRecoveryCodes, onSignedOut }: {
     {allowed ? supported ? <div><button type="button" className="desk-button-primary min-h-11 gap-2" disabled={busy} onClick={() => { clearFailures(); add.mutate(); }}>
       <Fingerprint aria-hidden="true" size={20} />{add.isPending ? <><BoxArt size={16} mono />{t`Waiting for your device…`}</> : t`Add a passkey`}</button></div>
       : <p className="text-sm text-muted">{t`This browser can't create passkeys. Try a recent version of Chrome, Edge, Firefox or Safari.`}</p> : null}
-    <p role="status" className="text-sm text-ink empty:hidden">{notice}</p>
+    <p role="status" className="text-sm text-ink empty:sr-only">{notice}</p>
     {failure ? <ErrorText message={authErrorMessage(failure, t`Couldn't change your passkeys. Try again.`)} /> : null}
     <ConfirmDialog open={Boolean(removing)} title={t`Remove this passkey?`} tone="danger" confirmLabel={t`Remove passkey`} pending={remove.isPending}
       message={removing?.name ? t`${ph({ removingName: removing.name })} will stop working, and your other devices will be signed out. Remove it from your device's password manager too.` : t`This passkey will stop working, and your other devices will be signed out. Remove it from your device's password manager too.`}

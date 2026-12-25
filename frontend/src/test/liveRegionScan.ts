@@ -223,10 +223,36 @@ export function crossFileStatusSites(modules: Record<string, string>): Record<st
   return found;
 }
 
-/** Conditionally mounted status sites per file under `root`, keyed by the `/`-separated path relative to it. */
-export function conditionalStatusSites(root: string, skip: (path: string) => boolean = () => false) {
+/**
+ * aud-a11y-r4 F1: a status region hidden with `empty:hidden` is `display: none` while empty, so it leaves the
+ * accessibility tree and comes back WITH its text, which is the pattern above. Keep it in the tree with `empty:sr-only`.
+ * The 1-based line of each status or `aria-live` element whose class holds `empty:hidden`.
+ */
+export function hiddenWhenEmptyLines(source: string, tsx = true): number[] {
+  if (!MAY_HAVE_STATUS_ROLE.test(source) || !source.includes("empty:hidden")) return [];
+  const file = parse(source, tsx);
+  const lines: number[] = [];
+  const visit = (node: ts.Node): void => {
+    if (isStatusElement(node) && node.attributes.properties.some(item => ts.isJsxAttribute(item)
+      && item.name.getText() === "className" && /\bempty:hidden\b/.test(item.initializer?.getText() ?? ""))) {
+      lines.push(file.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return lines;
+}
+
+/** Every `.ts`/`.tsx` module under `root` (tests excluded), keyed by its `/`-separated path relative to it. */
+export function sourceModules(root: string): Record<string, string> {
   const modules: Record<string, string> = {};
   for (const path of walk(root)) modules[relative(root, path).split(sep).join("/")] = readFileSync(path, "utf8");
+  return modules;
+}
+
+/** Conditionally mounted status sites per file under `root`, keyed by the `/`-separated path relative to it. */
+export function conditionalStatusSites(root: string, skip: (path: string) => boolean = () => false) {
+  const modules = sourceModules(root);
   const found: Record<string, number> = {};
   for (const [file, source] of Object.entries(modules)) {
     if (skip(file)) continue;

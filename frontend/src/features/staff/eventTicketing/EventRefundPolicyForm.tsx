@@ -7,6 +7,7 @@ import { StructuredApiError } from "../../../lib/api";
 import { panelField, panelInput } from "../eventPanelStyles";
 import { useRefundPolicy, type RefundPolicyInput } from "./staffTicketingApi";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 type SavedPolicy = NonNullable<ReturnType<typeof useRefundPolicy>["policy"]["data"]>;
@@ -23,13 +24,15 @@ export function EventRefundPolicyForm({ eventId, disabled = false }: { eventId: 
 }
 
 function RefundPolicyForm({ saved, save, disabled }: { saved: SavedPolicy; save: ReturnType<typeof useRefundPolicy>["save"]; disabled: boolean }) {
-  const { value: values, set: setValues, saved: keepLater } = useServerDraft(formValues(saved));
+  const { value: values, loaded, set: setValues, saved: keepLater } = useServerDraft(formValues(saved));
   const set = <K extends keyof RefundPolicyInput>(key: K, value: RefundPolicyInput[K]) => setValues(current => ({ ...current, [key]: value }));
   const refused = save.error instanceof StructuredApiError && save.error.code === "policy_less_generous";
   // r3 F2: a box emptied and then hidden by the switch cannot be refused by the browser, so it takes the saved value back.
   const body = (): RefundPolicyInput => values.enabled ? values : { ...values, ...Object.fromEntries(Object.entries(formValues(saved))
     .filter(([key]) => Number.isNaN(values[key as keyof RefundPolicyInput]) || (key === "cancellation_fee" && values.cancellation_fee.trim() === ""))) };
-  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); const sent = body(); save.mutate(sent, { onSuccess: () => { keepLater(sent); toast(t`Refund policy saved.`); } }); }}>
+  // Switching the event's own policy on adopts every term on the screen; otherwise only what was changed is sent.
+  const changes = (sent: RefundPolicyInput) => sent.enabled && !loaded.enabled ? sent : changedOnly(sent, loaded);
+  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); const sent = body(); save.mutate(changes(sent), { onSuccess: () => { keepLater(sent); toast(t`Refund policy saved.`); } }); }}>
     <h3 className="title-section flex items-center gap-2"><BadgePercent aria-hidden="true" size={18} />{t`Refund policy for this event`}</h3>
     {saved.locked ? <p className="text-sm text-muted">{t`Tickets have been sold, so this policy can only become more generous.`}</p> : null}
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={values.enabled} disabled={disabled}

@@ -12,9 +12,12 @@ import { useVenueFee, type VenueFeeInput } from "./staffTicketingApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { formatMoney } from "../../../lib/money";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 const blank: VenueFeeInput = { payer_id: 0, mode: "inherit", basis: "flat", amount: null, room_id: null };
+
+const bodyOf = (values: VenueFeeInput): VenueFeeInput => ({ ...values, amount: values.mode === "custom" ? values.amount ?? "0.00" : null });
 
 const relationLabel = (relation: string) => relation === "member" ? t`Member` : relation === "staff" ? t`Event staff` : t`Registered for this event`;
 
@@ -25,7 +28,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
   const makerspaceId = event.data?.makerspace_id ?? 0;
   const { fee, save, charge } = useVenueFee(eventId, makerspaceId);
   const rooms = useEventRoomChoices(makerspaceId, Boolean(makerspaceId));
-  const { value: values, set: setValues, saved: savedValues } = useServerDraft<VenueFeeInput>(fee.data ? { payer_id: fee.data.payer, mode: fee.data.mode,
+  const { value: values, loaded, set: setValues, saved: savedValues } = useServerDraft<VenueFeeInput>(fee.data ? { payer_id: fee.data.payer, mode: fee.data.mode,
     basis: fee.data.basis, amount: fee.data.amount, room_id: fee.data.room, organization_id: fee.data.organization } : blank);
   const { value: payer, set: setPayer, saved: savedPayer } = useServerDraft<PickerOption | null>(fee.data ? { id: fee.data.payer, label: fee.data.payer_name } : null);
   const [term, setTerm] = useState("");
@@ -42,7 +45,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
   const knownRoom = values.room_id && !roomRows.some(room => room.id === values.room_id) ? values.room_id : null;
   return <Card><form className="grid gap-4" aria-label={t`Venue fee`} onSubmit={submit => { submit.preventDefault();
     if (!values.payer_id) return;
-    save.mutate({ ...values, amount: values.mode === "custom" ? values.amount ?? "0.00" : null }, { onSuccess: () => { savedValues(values); savedPayer(payer); } }); }}>
+    save.mutate(fee.data ? changedOnly(bodyOf(values), bodyOf(loaded)) : bodyOf(values), { onSuccess: () => { savedValues(values); savedPayer(payer); } }); }}>
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="title-section">{t`Venue fee for hosting`}</h3>
       <ScreenHelp screen="events.venue-fees" className="" /></div>
     {fee.isLoading ? <LogoLoader label={t`Loading the venue fee…`} size={48} className="min-h-16 py-3" /> : null}

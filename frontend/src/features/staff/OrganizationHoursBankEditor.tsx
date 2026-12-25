@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ErrorBlock, Field, PagePager } from "../../components/ui";
 import { formatDate } from "../../lib/format";
 import { isRetryable } from "../../lib/api/errors";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 import { useStepBackPage } from "../../lib/useStepBackPage";
 import { OrganizationHoursLedgerTable, minutesToHours } from "./OrganizationHoursLedgerTable";
@@ -39,11 +40,13 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
   if (bank.isError && isRetryable(bank.error)) return <ErrorBlock error={bank.error} resource={t`the hours bank`} onRetry={() => { void bank.refetch(); }} />;
   if (bank.isError) return <p role="alert" className="text-sm text-danger">{t`The hours bank is unavailable for this organization.`}</p>;
   const data = bank.data;
-  const allowanceReady = validHours(hours) && Number(hours) >= 0 && Number(hours) <= MAX_HOURS;
+  const changes = changedOnly({ allowance_minutes: toMinutes(hours), period },
+    { allowance_minutes: toMinutes(allowance.loaded.hours), period: allowance.loaded.period });
+  const allowanceReady = Object.keys(changes).length > 0 && validHours(hours) && Number(hours) >= 0 && Number(hours) <= MAX_HOURS;
   const adjustReady = validHours(delta) && toMinutes(delta) !== 0 && reason.trim().length > 0;
   const saveSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (allowanceReady) saveAllowance.mutate({ allowance_minutes: toMinutes(hours), period }, { onSuccess: () => allowance.saved(allowance.value) });
+    if (allowanceReady) saveAllowance.mutate(changes, { onSuccess: () => allowance.saved(allowance.value) });
   };
   const adjustSubmit = (event: FormEvent) => {
     event.preventDefault();

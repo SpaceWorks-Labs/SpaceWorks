@@ -116,7 +116,7 @@ it("patches the email template draft and refreshes its detail and list", async (
     [{ queryKey: ["email-templates", 7] }], [{ queryKey: ["email-template", 7, "hardware", "members", "accepted", "space"] }],
   ]));
   expect(request.mock.calls.filter(([, init]) => init?.method === "PATCH")).toEqual(Array.from({ length: 2 }, () => [
-    templatePath, { method: "PATCH", body: '{"subject":"Ready for collection","text_body":"Hello","html_body":"","is_active":true}' },
+    templatePath, { method: "PATCH", body: '{"subject":"Ready for collection"}' },
   ]));
 });
 

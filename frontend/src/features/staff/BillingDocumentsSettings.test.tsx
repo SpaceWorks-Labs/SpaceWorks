@@ -22,7 +22,7 @@ describe("Core billing documents settings", () => {
     fireEvent.change(await screen.findByLabelText("Number prefix"), { target: { value: "SW-" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/billing-settings", {
-      method: "PATCH", body: JSON.stringify({ number_prefix: "SW-", bill_prefix: "BILL-", payment_instructions: "Pay at the desk", legal_name: "", address: "", tax_id: "", footer: "", account_codes: policy.account_codes }),
+      method: "PATCH", body: JSON.stringify({ number_prefix: "SW-" }),
     }));
   });
 

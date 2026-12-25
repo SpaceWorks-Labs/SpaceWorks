@@ -16,8 +16,8 @@ export function WebsiteEmbedOrigins({ makerspaceId }: { makerspaceId: number }) 
     if (!Array.isArray(data.origins) || data.origins.some((value) => typeof value !== "string")) throw new Error(t`Embed settings are unavailable.`);
     return data;
   } });
-  const { value: origins, set: setOrigins, saved } = useServerDraft(query.data?.origins.join("\n") ?? "");
-  const dirty = origins !== (query.data?.origins.join("\n") ?? "");
+  const { value: origins, loaded, set: setOrigins, saved } = useServerDraft(query.data?.origins.join("\n") ?? "");
+  const dirty = origins !== loaded;
   const save = useMutation({ mutationFn: () => staffRequest(path, { method: "PUT", body: JSON.stringify({ origins: origins.split("\n").map((row) => row.trim()).filter(Boolean) }) }),
     onMutate: () => origins,
     onSuccess: async (_data, _next, sent) => { await client.invalidateQueries({ queryKey: key }); saved(sent); },

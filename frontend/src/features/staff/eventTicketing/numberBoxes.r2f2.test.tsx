@@ -49,12 +49,12 @@ it("r2 F2: an emptied full-refund window is refused instead of saving a full ref
   expect(posted()[0].full_before_minutes).toBe(1440);
 });
 
-it("r3 F2: an emptied refund box that the switch then hides sends the saved number, not null", async () => {
+it("r3 F2: an emptied refund box that the switch then hides is not sent, so the saved number stays", async () => {
   render(<QueryClientProvider client={client()}><EventRefundPolicyForm eventId={4} /></QueryClientProvider>);
   fireEvent.change(await screen.findByLabelText("Full refund until (hours before the start)"), { target: { value: "" } });
   fireEvent.change(screen.getByLabelText("Partial refund, percent"), { target: { value: "" } });
   fireEvent.click(screen.getByLabelText("Use this event's own policy instead of the space's"));
   fireEvent.click(screen.getByRole("button", { name: "Save refund policy" }));
   await waitFor(() => expect(posted()).toHaveLength(1));
-  expect(posted()[0]).toMatchObject({ enabled: false, full_before_minutes: 2880, partial_percent: 50 });
+  expect(posted()[0]).toEqual({ enabled: false });
 });

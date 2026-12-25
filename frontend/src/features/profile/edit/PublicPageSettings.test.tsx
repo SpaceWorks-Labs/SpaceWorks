@@ -230,14 +230,14 @@ describe("profile form", () => {
     expect(note).toHaveAttribute("maxLength", "120");
     fireEvent.change(note, { target: { value: "Need a CNC buddy" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(patches()[0]).toMatchObject({ status: "open_to_collaborate", status_note: "Need a CNC buddy", headline: "Builds robots" }));
+    await waitFor(() => expect(patches()[0]).toEqual({ status: "open_to_collaborate", status_note: "Need a CNC buddy" }));
   });
 
   it("sends skills, https links and interests on save, and never the project list (projects save on their own API)", async () => {
     show();
     fireEvent.change(await screen.findByRole("textbox", { name: "Interests" }), { target: { value: "gliders, sailing" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(patches()[0]).toMatchObject({ interests: ["gliders", "sailing"], domains: ["Robotics"] }));
+    await waitFor(() => expect(patches()[0]).toEqual({ interests: ["gliders", "sailing"] }));
     expect(patches()[0]).not.toHaveProperty("projects");
     expect(await screen.findByRole("heading", { name: "Rover" })).toBeInTheDocument();
   });

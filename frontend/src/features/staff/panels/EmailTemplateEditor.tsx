@@ -8,6 +8,7 @@ import { DefaultReference, MergeFields, PreviewPane, TemplateHeader, templateCat
 import { staffRequest } from "../../../lib/api";
 import { EmailTemplateTypeSelector, type MachineTypeOption } from "./EmailTemplateTypeSelector";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 export type TemplateSummary = {
   stream: string;
@@ -77,7 +78,7 @@ export function EmailTemplateEditor({
     queryFn: () => staffRequest<TemplateDetail>(path),
   });
   const server = useMemo(() => detail.data ? detailToDraft(detail.data) : emptyDraft, [detail.data]);
-  const { value: draft, set: setDraft, saved, reset: followServer } = useServerDraft(server);
+  const { value: draft, loaded, set: setDraft, saved, reset: followServer } = useServerDraft(server);
   useEffect(() => { followServer(); }, [path, followServer]); // Another template: what was typed belonged to the last one.
   useEffect(() => { setDebouncedDraft(server); }, [server]);
   useEffect(() => {
@@ -115,7 +116,7 @@ export function EmailTemplateEditor({
   };
   const save = useMutation({
     mutationFn: () =>
-      staffRequest<TemplateDetail>(path, { method: "PATCH", body: JSON.stringify(draft) }),
+      staffRequest<TemplateDetail>(path, { method: "PATCH", body: JSON.stringify(changedOnly(draft, loaded)) }),
     onMutate: () => ({ draft, detailKey }),
     onSuccess: (updated, _sent, sent) => {
       queryClient.setQueryData(sent.detailKey, updated);
@@ -147,7 +148,7 @@ export function EmailTemplateEditor({
       target?.setSelectionRange(start + token.length, start + token.length);
     });
   };
-  const dirty = Boolean(detail.data && JSON.stringify(draft) !== JSON.stringify(detailToDraft(detail.data)));
+  const dirty = Boolean(detail.data && JSON.stringify(draft) !== JSON.stringify(loaded));
   const submit = () => { if (detail.data && !save.isPending && !reset.isPending) save.mutate(); };
   const errors = placeFieldErrors(save.error, ["subject", "text_body", "html_body"]);
   const problem = detail.data?.is_active ? detail.data.problem : "";

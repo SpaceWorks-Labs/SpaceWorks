@@ -50,7 +50,7 @@ export function useStaffCardSettings(makerspaceId: number) {
 export function useSaveStaffCardSettings(makerspaceId: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { prefix: string; pattern: string }) => staffRequest<StaffCardSettings>(
+    mutationFn: (body: Partial<{ prefix: string; pattern: string }>) => staffRequest<StaffCardSettings>(
       `${space(makerspaceId)}/staff-cards/settings`, { method: "PUT", body: JSON.stringify(body) }),
     onSuccess: (saved) => client.setQueryData(staffCardKeys.settings(makerspaceId), saved),
   });

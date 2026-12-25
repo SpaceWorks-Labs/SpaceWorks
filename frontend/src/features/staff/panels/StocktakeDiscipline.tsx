@@ -12,6 +12,7 @@ import { usePaginatedQuery } from "../../../lib/usePaginatedQuery";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { useUnitLimited, WholeSpaceFieldset } from "../units/unitLimit";
 
@@ -24,18 +25,18 @@ export function StocktakeDiscipline({ makerspaceId }: { makerspaceId: number }) 
   const base = `/admin/makerspace/${makerspaceId}`;
   const policy = useQuery({ queryKey: ["stocktake-policy", makerspaceId], queryFn: () => staffRequest<Policy>(`${base}/stocktake-policy`) });
   const schedules = usePaginatedQuery<Schedule>({ key: ["stocktake-schedules", makerspaceId], path: `${base}/stocktake-schedules`, resetKey: String(makerspaceId) });
-  const { value: draft, set: setDraft, saved, reset } = useServerDraft<Policy>(policy.data ?? { blind_default: false, variance_threshold: null });
+  const { value: draft, loaded, set: setDraft, saved, reset } = useServerDraft<Policy>(policy.data ?? { blind_default: false, variance_threshold: null });
   const [name, setName] = useState(() => t`Cycle count`);
   const [days, setDays] = useState(30);
   const [due, setDue] = useState("");
-  const save = useMutation({ mutationFn: () => staffRequest(`${base}/stocktake-policy`, { method: "PUT", body: JSON.stringify(draft) }), onMutate: () => draft, onSuccess: async (_data, _sent, sent) => { toast(t`Count policy saved.`); await client.invalidateQueries({ queryKey: ["stocktake-policy", makerspaceId] }); saved(sent); } });
+  const save = useMutation({ mutationFn: () => staffRequest(`${base}/stocktake-policy`, { method: "PUT", body: JSON.stringify(changedOnly(draft, loaded)) }), onMutate: () => draft, onSuccess: async (_data, _sent, sent) => { toast(t`Count policy saved.`); await client.invalidateQueries({ queryKey: ["stocktake-policy", makerspaceId] }); saved(sent); } });
   const create = useMutation({ mutationFn: () => staffRequest(`${base}/stocktake-schedules`, { method: "POST", body: JSON.stringify({ name, interval_days: days, next_due: due, blind: draft.blind_default }) }), onSuccess: () => { setName(t`Cycle count`); setDays(30); setDue(""); toast(t`Count schedule updated.`); client.invalidateQueries({ queryKey: ["stocktake-schedules", makerspaceId] }); } });
   const toggle = useMutation({ mutationFn: (row: Schedule) => staffRequest(`${base}/stocktake-schedules/${row.id}`, { method: "PATCH", body: JSON.stringify({ is_active: !row.is_active }) }), onSuccess: () => { toast(t`Count schedule updated.`); client.invalidateQueries({ queryKey: ["stocktake-schedules", makerspaceId] }); } });
   return <SettingsLayout header={{ title: t`Count policy and schedule`, subtitle: t`Choose how counts are checked and when the next one is due.` }} state={inventoryQueryState(policy, "count policy")}
     sections={[{ id: "policy", title: t`Count policy`, rows: <WholeSpaceFieldset makerspaceId={makerspaceId}>
       <SettingsRow label={t`Blind counts by default`} helper={t`Counters enter what they find without seeing expected quantities.`}><label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={draft.blind_default} onChange={event => setDraft({ ...draft, blind_default: event.target.checked })} />{t`Blind counts by default`}</label></SettingsRow>
       <SettingsRow label={t`Variance threshold`} helper={t`Leave blank to require approval for every count.`}><Field label={t`Variance units allowed without approval`}><input className="desk-input" type="number" min={0} value={draft.variance_threshold ?? ""} onChange={event => setDraft({ ...draft, variance_threshold: event.target.value === "" ? null : Number(event.target.value) })} /></Field></SettingsRow>
-    </WholeSpaceFieldset>, save: { dirty: JSON.stringify(draft) !== JSON.stringify(policy.data), pending: save.isPending, disabled: !policy.data || limited, onSave: () => save.mutate(), onDiscard: reset, error: save.error?.message } },
+    </WholeSpaceFieldset>, save: { dirty: JSON.stringify(draft) !== JSON.stringify(loaded), pending: save.isPending, disabled: !policy.data || limited, onSave: () => save.mutate(), onDiscard: reset, error: save.error?.message } },
     { id: "schedules", title: t`Schedules`, rows: <WholeSpaceFieldset makerspaceId={makerspaceId}><div className="grid gap-6">
       <form className="grid gap-4" onSubmit={event => { event.preventDefault(); create.mutate(); }}>
         <SettingsRow label={t`Next count`}><Field label={t`Count name`}><input required className="desk-input" value={name} onChange={event => setName(event.target.value)} /></Field></SettingsRow>

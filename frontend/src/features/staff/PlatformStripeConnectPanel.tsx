@@ -8,6 +8,7 @@ import { useStaffGet } from "./StaffPanels";
 import { toast } from "../../components/ui/toastStore";
 import { parseIntegerDraft } from "../../lib/integerDraft";
 import { isRetryable } from "../../lib/api/errors";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 type PlatformPaymentSettings = {
   id: number;
@@ -33,15 +34,15 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
   const [publishableKey, setPublishableKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
-  const { value: clientId, set: setClientId, saved: savedClientId, reset: resetClientId } = useServerDraft(settings.data?.stripe_connect_client_id ?? "");
-  const { value: feeBps, set: setFeeBps, saved: savedFeeBps, reset: resetFeeBps } = useServerDraft(String(settings.data?.application_fee_bps ?? 0));
+  const { value: clientId, loaded: loadedClientId, set: setClientId, saved: savedClientId, reset: resetClientId } = useServerDraft(settings.data?.stripe_connect_client_id ?? "");
+  const { value: feeBps, loaded: loadedFeeBps, set: setFeeBps, saved: savedFeeBps, reset: resetFeeBps } = useServerDraft(String(settings.data?.application_fee_bps ?? 0));
   const save = useMutation({
     mutationFn: () =>
       staffRequest<PlatformPaymentSettings>("/admin/platform/payment-settings", {
         method: "PATCH",
         body: JSON.stringify({
-          stripe_connect_client_id: clientId,
-          application_fee_bps: Number(feeBps),
+          ...changedOnly({ stripe_connect_client_id: clientId, application_fee_bps: Number(feeBps) },
+            { stripe_connect_client_id: loadedClientId, application_fee_bps: Number(loadedFeeBps) }),
           ...(publishableKey ? { stripe_publishable_key: publishableKey } : {}),
           ...(secretKey ? { stripe_secret_key: secretKey } : {}),
           ...(webhookSecret ? { stripe_webhook_secret: webhookSecret } : {}),
@@ -68,7 +69,7 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
       queryClient.invalidateQueries({ queryKey: ["platform-payment-settings"] }),
   });
   const busy = settings.isLoading || save.isPending || clearCredential.isPending;
-  const dirty = Boolean(publishableKey || secretKey || webhookSecret || clientId !== (settings.data?.stripe_connect_client_id ?? "") || feeBps !== String(settings.data?.application_fee_bps ?? 0));
+  const dirty = Boolean(publishableKey || secretKey || webhookSecret || clientId !== loadedClientId || feeBps !== loadedFeeBps);
   const fee = parseIntegerDraft(feeBps, 0, 10000);
   const credentials: { key: RevocableCredential; label: string; saved: boolean }[] = [
     { key: "stripe_publishable_key", label: t`Clear publishable key`, saved: Boolean(settings.data?.stripe_publishable_key_set) },

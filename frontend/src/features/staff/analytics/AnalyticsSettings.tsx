@@ -14,6 +14,7 @@ import {
   usesMetabase,
 } from "./analyticsApi";
 import { toast } from "../../../components/ui/toastStore";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { LogoLoader } from "../../../components/LogoLoader";
 
@@ -26,11 +27,11 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
   const connection = useAnalyticsConnection(scope, true);
   const update = useUpdateAnalyticsConnection(scope);
   // Creating the login or switching the tool refetches the connection: typed values survive that.
-  const { value: url, set: setUrl, saved: savedUrl } = useServerDraft(connection.data?.metabase_url ?? "");
+  const { value: url, loaded: loadedUrl, set: setUrl, saved: savedUrl } = useServerDraft(connection.data?.metabase_url ?? "");
   const [secret, setSecret] = useState("");
   const storedDashboards = useMemo(() => toDraft(connection.data?.dashboards ?? []), [connection.data]);
-  const { value: dashboards, set: setDashboards, saved: savedDashboards } = useServerDraft(storedDashboards);
-  const { value: details, set: setDetails, saved: savedDetails } = useServerDraft(Boolean(connection.data?.show_member_details));
+  const { value: dashboards, loaded: loadedDashboards, set: setDashboards, saved: savedDashboards } = useServerDraft(storedDashboards);
+  const { value: details, loaded: loadedDetails, set: setDetails, saved: savedDetails } = useServerDraft(Boolean(connection.data?.show_member_details));
   const [incomplete, setIncomplete] = useState(false);
   const errorIds = useId();
 
@@ -44,6 +45,7 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
   const placed = placeFieldErrors(update.error, ["metabase_url", "embed_secret"],
     update.error instanceof StructuredApiError ? "" : t`Try again.`);
   const wire = wireFieldErrors(placed.on, errorIds);
+  const rowsOf = (rows: DashboardDraft[]) => rows.filter((row) => row.id.trim()).map((row) => ({ id: Number(row.id), title: row.title.trim() }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // An empty row is only leftover; a titled row without its number would vanish, so it is asked for instead.
@@ -51,10 +53,9 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
     setIncomplete(missingNumber);
     if (missingNumber || update.isPending) return;
     update.mutate({
-      metabase_url: url,
-      dashboards: dashboards.filter((row) => row.id.trim()).map((row) => ({ id: Number(row.id), title: row.title.trim() })),
+      ...changedOnly({ metabase_url: url, dashboards: rowsOf(dashboards) }, { metabase_url: loadedUrl, dashboards: rowsOf(loadedDashboards) }),
       ...(secret ? { embed_secret: secret } : {}),
-      ...(scope.kind === "space" ? { show_member_details: details } : {}),
+      ...(scope.kind === "space" && details !== loadedDetails ? { show_member_details: details } : {}),
     }, { onSuccess: () => { setSecret(now => now === secret ? "" : now); savedUrl(url); savedDashboards(dashboards); savedDetails(details); toast(t`Metabase connection saved.`); } });
   };
   const setRow = (index: number, change: Partial<DashboardDraft>) =>

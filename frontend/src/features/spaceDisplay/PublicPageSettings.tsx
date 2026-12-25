@@ -9,17 +9,21 @@ import type { DisplayPrivacy } from "./api";
 import { privacyLabel } from "./DisplayConfigFields";
 import { PanelOrderEditor } from "./PanelOrderEditor";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 export const nowSectionLabel = (key: NowSection): string => ({ here_now: t`Here now`, machines: t`Machines now`, events: t`Events calendar`,
   public_stats: t`Public stats`, opening_hours: t`Opening hours` })[key];
+
+const bodyOf = ({ sections, privacy, refresh }: { sections: NowSection[]; privacy: DisplayPrivacy; refresh: string }) =>
+  ({ sections, privacy, refresh_seconds: Number(refresh) });
 
 function Form({ makerspaceId, initial }: { makerspaceId: number; initial: NowConfig }) {
   const client = useQueryClient();
   const form = useServerDraft({ sections: initial.sections, privacy: initial.privacy as DisplayPrivacy, refresh: String(initial.refresh_seconds) });
   const { sections, privacy, refresh } = form.value;
   const set = (patch: Partial<typeof form.value>) => form.set(current => ({ ...current, ...patch }));
-  const save = useMutation({ mutationFn: () => nowConfigApi.put(makerspaceId, { sections, privacy, refresh_seconds: Number(refresh) }),
+  const save = useMutation({ mutationFn: () => nowConfigApi.put(makerspaceId, changedOnly(bodyOf(form.value), bodyOf(form.loaded))),
     onMutate: () => form.value,
     onSuccess: async (_data, _sent, sent) => {
       await Promise.all([client.invalidateQueries({ queryKey: anthiasKeys.nowConfig(makerspaceId) }),

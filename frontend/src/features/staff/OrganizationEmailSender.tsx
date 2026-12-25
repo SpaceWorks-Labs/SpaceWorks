@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorBlock, Field } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 import { staffRequest } from "../../lib/api";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -15,8 +16,8 @@ export function OrganizationEmailSender({ organizationId }: { organizationId: nu
   const key = ["organization-email-sender", organizationId];
   const path = `/admin/organizations/${organizationId}/email-sender/`;
   const query = useQuery({ queryKey: key, queryFn: () => staffRequest<Sender>(path), retry: false });
-  const { value, set, saved, edited } = useServerDraft({ sender_name: query.data?.sender_name ?? "", reply_to: query.data?.reply_to ?? "" });
-  const save = useMutation({ mutationFn: () => staffRequest<Sender>(path, { method: "PUT", body: JSON.stringify(value) }),
+  const { value, loaded, set, saved, edited } = useServerDraft({ sender_name: query.data?.sender_name ?? "", reply_to: query.data?.reply_to ?? "" });
+  const save = useMutation({ mutationFn: () => staffRequest<Sender>(path, { method: "PUT", body: JSON.stringify(changedOnly(value, loaded)) }),
     onMutate: () => value,
     onSuccess: (data, _next, sent) => { client.setQueryData(key, data); saved(sent, { sender_name: data.sender_name, reply_to: data.reply_to }); } });
   // A refusal (no access, switched off) has nothing to offer here; an outage does (F22).

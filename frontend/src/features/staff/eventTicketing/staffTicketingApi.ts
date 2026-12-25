@@ -21,7 +21,9 @@ export type VenueFee = { id: number; payer: number; payer_name: string; organiza
   charge_attempts?: number; last_charge_error?: string; charge_retry_blocked?: boolean };
 export type VenueFeeInput = { payer_id: number; organization_id?: number | null; room_id?: number | null;
   mode: VenueFee["mode"]; basis: VenueFee["basis"]; amount?: string | null };
-export type StaffOrder = TicketOrder & { buyer: number; buyer_name: string };
+/** What each empty paid place cost, got back and is still owed; only the order's own screen has it. */
+export type PlaceMoney = { seat_id: number; price: string; returned: string; owed: string; unknown: string };
+export type StaffOrder = TicketOrder & { buyer: number; buyer_name: string; place_money?: PlaceMoney[] };
 /** Ends one paid place nobody has taken; its share goes to the refunds to decide (decision 2265). */
 export const giveBackPlace = (orderId: number, seatId: number) =>
   staffRequest<StaffOrder>(`/admin/event-orders/${orderId}/seats/${seatId}/give-back/`, send("POST"));
@@ -53,7 +55,7 @@ export function useSalesSettings(eventId: number) {
   const key = ["event", eventId, "sales-settings"];
   const refresh = useRefresh([key]);
   const settings = useQuery({ queryKey: key, queryFn: () => staffRequest<SalesSettings>(eventPath(eventId, "sales-settings")) });
-  const save = useMutation({ onSuccess: refresh, mutationFn: (body: SalesSettings) =>
+  const save = useMutation({ onSuccess: refresh, mutationFn: (body: Partial<SalesSettings>) =>
     staffRequest<SalesSettings>(eventPath(eventId, "sales-settings"), send("PUT", body)) });
   return { settings, save };
 }
@@ -67,7 +69,7 @@ export function useRefundPolicy(eventId: number) {
   const key = ["event", eventId, "refund-policy"];
   const refresh = useRefresh([key, ["event-ticket-shop"]]);
   const policy = useQuery({ queryKey: key, queryFn: () => staffRequest<StaffRefundPolicy>(eventPath(eventId, "refund-policy")) });
-  const save = useMutation({ onSuccess: refresh, mutationFn: (body: RefundPolicyInput) =>
+  const save = useMutation({ onSuccess: refresh, mutationFn: (body: Partial<RefundPolicyInput>) =>
     staffRequest<StaffRefundPolicy>(eventPath(eventId, "refund-policy"), send("POST", body)) });
   return { policy, save };
 }
@@ -78,7 +80,7 @@ export function useVenueFee(eventId: number, makerspaceId = 0) {
   const refresh = useRefresh([key]);
   const fee = useQuery({ queryKey: key, retry: false,
     queryFn: () => staffRequest<VenueFee>(eventPath(eventId, "venue-fee")) });
-  const save = useMutation({ onSuccess: refresh, mutationFn: (body: VenueFeeInput) =>
+  const save = useMutation({ onSuccess: refresh, mutationFn: (body: Partial<VenueFeeInput>) =>
     staffRequest<VenueFee>(eventPath(eventId, "venue-fee"), send("PUT", body)) });
   const charge = useMutation({ onSuccess: () => {
     if (makerspaceId) invalidateRefundViews(client, makerspaceId);

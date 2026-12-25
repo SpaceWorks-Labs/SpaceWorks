@@ -21,9 +21,9 @@ describe('OrganizationEmailSender (OR-11)', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('prefills the saved sender and PUTs the edited name and reply-to', async () => {
+  it('prefills the saved sender and PUTs only the edited name', async () => {
     vi.mocked(staffRequest).mockImplementation(async (_p: string, o?: RequestInit) =>
-      (o?.method === 'PUT' ? { ...JSON.parse(String(o.body)), updated_at: 'now' } : { sender_name: 'Robotics Club', reply_to: 'club@example.org', updated_at: null }) as never);
+      (o?.method === 'PUT' ? { sender_name: 'Robotics Club', reply_to: 'club@example.org', ...JSON.parse(String(o.body)), updated_at: 'now' } : { sender_name: 'Robotics Club', reply_to: 'club@example.org', updated_at: null }) as never);
     mount();
     const name = await screen.findByLabelText('Sender name') as HTMLInputElement;
     expect(name.value).toBe('Robotics Club');
@@ -31,7 +31,7 @@ describe('OrganizationEmailSender (OR-11)', () => {
     fireEvent.change(name, { target: { value: 'Robo Team' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save sender' }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith('/admin/organizations/12/email-sender/',
-      { method: 'PUT', body: JSON.stringify({ sender_name: 'Robo Team', reply_to: 'club@example.org' }) }));
+      { method: 'PUT', body: JSON.stringify({ sender_name: 'Robo Team' }) }));
     expect(await screen.findByText('Sender saved.')).toBeTruthy();
   });
 

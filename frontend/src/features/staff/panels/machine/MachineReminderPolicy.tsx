@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../../lib/api";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { LiveStatus } from "../../../../components/ui/LiveStatus";
+import { changedOnly } from "../../../../lib/keepTyped";
 import { useServerDraft } from "../../../../lib/useServerDraft";
 
 type Policy = { cert_reminder_days: number | null; reminder_lead_days: number | null; grace_days: number | null };
@@ -11,8 +12,8 @@ export function MachineReminderPolicy({ makerspaceId, machineTypeId , visible = 
   const key = ["machine-policy", makerspaceId, machineTypeId];
   const client = useQueryClient();
   const query = useQuery({ queryKey: key, queryFn: () => staffRequest<Policy>(path) });
-  const { value: draft, set: setDraft, saved } = useServerDraft<Policy>(query.data ?? { cert_reminder_days: null, reminder_lead_days: null, grace_days: null });
-  const save = useMutation({ mutationFn: () => staffRequest<Policy>(path, { method: "PUT", body: JSON.stringify(draft) }), onMutate: () => draft,
+  const { value: draft, loaded, set: setDraft, saved } = useServerDraft<Policy>(query.data ?? { cert_reminder_days: null, reminder_lead_days: null, grace_days: null });
+  const save = useMutation({ mutationFn: () => staffRequest<Policy>(path, { method: "PUT", body: JSON.stringify(changedOnly(draft, loaded)) }), onMutate: () => draft,
     onSuccess: async (_data, _sent, sent) => { await client.invalidateQueries({ queryKey: key }); saved(sent); } });
   if (!visible) return null;
   return <section className="rounded-xl border border-line bg-panel p-3">

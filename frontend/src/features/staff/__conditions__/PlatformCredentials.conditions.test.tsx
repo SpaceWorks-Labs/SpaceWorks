@@ -139,7 +139,7 @@ describe("Stripe Connect settings by credential state", () => {
     fireEvent.change(secret, { target: { value: "sk_live_x" } });
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(JSON.parse(writes()[0][1].body)).toEqual({ stripe_connect_client_id: "ca_123", application_fee_bps: 50, stripe_secret_key: "sk_live_x" });
+    expect(JSON.parse(writes()[0][1].body)).toEqual({ stripe_secret_key: "sk_live_x" });
     await waitFor(() => expect(secret).toHaveValue(""));
   });
   it("a refused save shows the server's sentence in an alert and keeps the typed key", async () => {

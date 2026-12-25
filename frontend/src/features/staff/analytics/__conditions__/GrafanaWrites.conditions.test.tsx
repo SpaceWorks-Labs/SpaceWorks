@@ -23,7 +23,7 @@ const settings: GrafanaConnection = {
 const result: GrafanaTestResult = { ok: true, version: "11.3.0", dashboards_found: 0, checks: [] };
 const operations: Record<Operation, [string, RequestInit]> = {
   connection: [`${base}/connection`, { method: "PATCH", body: JSON.stringify({
-    grafana_url: "https://charts.example.org", org_id: 2, dashboards: [],
+    grafana_url: "https://charts.example.org",
   }) }],
   "replace token": [`${base}/token`, { method: "POST", body: JSON.stringify({ token: "glsa_new_token" }) }],
   "remove token": [`${base}/token`, { method: "DELETE" }],
@@ -193,7 +193,7 @@ it("puts nested Grafana validation on the submitted dashboard field after blank 
   expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 400, code: undefined });
   expect(invalidate).not.toHaveBeenCalled();
   expect(writes()).toEqual([[`${base}/connection`, { method: "PATCH", body: JSON.stringify({
-    grafana_url: settings.grafana_url, org_id: 2, dashboards: [{ uid: "inventory", title: "", mode: "public", public_token: "" }],
+    dashboards: [{ uid: "inventory", title: "", mode: "public", public_token: "" }],
   }) }]]);
 });
 
@@ -214,6 +214,6 @@ it("puts a Grafana dashboard list refusal on the dashboard group", async () => {
   expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 400, code: undefined });
   expect(invalidate).not.toHaveBeenCalled();
   expect(writes()).toEqual([[`${base}/connection`, { method: "PATCH", body: JSON.stringify({
-    grafana_url: settings.grafana_url, org_id: settings.org_id, dashboards: [row, row],
+    dashboards: [row, row],
   }) }]]);
 });

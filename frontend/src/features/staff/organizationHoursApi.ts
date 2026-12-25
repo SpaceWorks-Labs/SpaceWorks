@@ -45,7 +45,7 @@ export function useOrganizationHoursWrites(makerspaceId: number, organizationId:
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: organizationHoursKeys.all });
   const saveAllowance = useMutation({
-    mutationFn: (body: { allowance_minutes: number; period: HoursPeriod }) =>
+    mutationFn: (body: Partial<{ allowance_minutes: number; period: HoursPeriod }>) =>
       staffRequest<OrganizationHoursBank>(staffBase(makerspaceId, organizationId), { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: refresh });
   const adjust = useMutation({

@@ -19,6 +19,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedChanges } from "../../events/stagedForms/UnsavedChanges";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 const PROFILE_FIELDS = ["status", "status_note", "headline", "institution", "bio", "domains",
@@ -29,12 +30,12 @@ function ProfileForm({ profile }: { profile: AccountProfile }) {
   const client = useQueryClient();
   const patch = usePatchProfile();
   // An avatar upload refetches the profile; a form someone typed in keeps its text.
-  const { value: draft, set: setDraft, saved, reset, edited: dirty } = useServerDraft<ProfileDraft>(seedDraft(profile));
+  const { value: draft, loaded, set: setDraft, saved, reset, edited: dirty } = useServerDraft<ProfileDraft>(seedDraft(profile));
   useUnsavedChanges(dirty);
   const edit = (changes: Partial<ProfileDraft>) => setDraft(current => ({ ...current, ...changes }));
   const errors = placeFieldErrors(patch.error, PROFILE_FIELDS);
   const badLink = draft.links.some(link => link.url.trim() !== "" && !isPublicLink(link.url.trim()));
-  const save = () => patch.mutate(draftToPatch(draft), { onSuccess: answer => saved(draft, seedDraft(answer)) });
+  const save = () => patch.mutate(changedOnly(draftToPatch(draft), draftToPatch(loaded)), { onSuccess: answer => saved(draft, seedDraft(answer)) });
   return <div className="grid gap-5">
     <SettingsSection title={t`Photo`}>
       <div className="py-4"><ImageUploader request={memberRequest} endpoint="/member/profile/image" currentUrl={profile.avatar_url} label={t`Avatar`}

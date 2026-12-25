@@ -11,6 +11,7 @@ import { formatMoney } from "../staff/paymentsApi";
 import { financeError } from "./financeApi";
 import { GstinCheck } from "./GstinCheck";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 type Tax = {
@@ -50,7 +51,7 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspaceId}/billing/tax`;
   const policy = useQuery({ queryKey: ["billing-tax", makerspaceId], queryFn: () => staffRequest<Tax>(path) });
-  const { value: form, set: setForm, saved, edited } = useServerDraft<Form | null>(policy.data ? toForm(policy.data) : null);
+  const { value: form, loaded, set: setForm, saved, edited } = useServerDraft<Form | null>(policy.data ? toForm(policy.data) : null);
   const draft = form && withoutRate(form);
   const rate = form?.rate ?? "";
   const [rateTouched, setRateTouched] = useState(false);
@@ -68,7 +69,8 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const download = useMutation({ mutationFn: (value: string) => downloadStaffFile(`${path}/gstr1.json?month=${encodeURIComponent(value)}`, `GSTR1-${value}.json`) });
   const validMonth = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month);
   const save = useMutation({
-    mutationFn: () => staffRequest<Tax>(path, { method: "PUT", body: JSON.stringify(settings) }),
+    mutationFn: () => staffRequest<Tax>(path, { method: "PUT",
+      body: JSON.stringify(settings && loaded ? changedOnly(settings, withoutRate(loaded)) : settings) }),
     onMutate: () => form,
     onSuccess: (data, _sent, sent) => { client.setQueryData(["billing-tax", makerspaceId], data); saved(sent, toForm(data)); setRateTouched(false); },
   });

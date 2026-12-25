@@ -5,6 +5,7 @@ import { ErrorText, Field, SettingsActions, SettingsRow } from "../../../compone
 import { guestErrorText, guestKeys, guestStaffApi, type GuestPassPolicy } from "../../guestPasses/api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 type Waiver = Pick<GuestPassPolicy, "waiver_required_on_site" | "waiver_gate_without_passes">;
@@ -21,9 +22,9 @@ export function GuestWaiverSettings({ makerspaceId, passesOn }: { makerspaceId: 
   const key = guestKeys.policy(makerspaceId);
   const policy = useQuery({ queryKey: key, queryFn: () => guestStaffApi.policy(makerspaceId) });
   // Shares its policy row with the guest pass rules: a save there must not replace what is typed here (screens-07 F6).
-  const { value: draft, set: setDraft, saved, reset } = useServerDraft<Waiver | null>(policy.data ? pick(policy.data) : null);
+  const { value: draft, loaded, set: setDraft, saved, reset } = useServerDraft<Waiver | null>(policy.data ? pick(policy.data) : null);
   const save = useMutation({
-    mutationFn: (next: Waiver) => guestStaffApi.savePolicy(makerspaceId, next),
+    mutationFn: (next: Waiver) => guestStaffApi.savePolicy(makerspaceId, loaded ? changedOnly(next, loaded) : next),
     onSuccess: (data, sent) => { client.setQueryData(key, data); saved(sent, pick(data)); },
   });
   const dirty = Boolean(draft && policy.data && JSON.stringify(draft) !== JSON.stringify(pick(policy.data)));

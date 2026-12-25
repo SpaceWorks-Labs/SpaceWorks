@@ -10,16 +10,17 @@ import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../lib/api/errors";
 import { UnsavedWork } from "../../../../lib/unsavedWork";
+import { changedOnly } from "../../../../lib/keepTyped";
 import { useServerDraft } from "../../../../lib/useServerDraft";
 
 export function StaffNumbering({ makerspaceId }: { makerspaceId: number }) {
   const settings = useStaffCardSettings(makerspaceId);
   const save = useSaveStaffCardSettings(makerspaceId);
-  const { value: draft, set: setDraft, saved: keepLater } = useServerDraft({ prefix: settings.data?.prefix ?? "", pattern: settings.data?.pattern ?? "" });
+  const { value: draft, loaded, set: setDraft, saved: keepLater } = useServerDraft({ prefix: settings.data?.prefix ?? "", pattern: settings.data?.pattern ?? "" });
   if (settings.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
   if (settings.isError || !settings.data) return <ErrorBlock error={settings.error} resource={t`staff card numbering`} onRetry={isRetryable(settings.error) ? () => void settings.refetch() : undefined} />;
   const saved = settings.data;
-  const changed = draft.prefix !== saved.prefix || draft.pattern !== saved.pattern;
+  const changed = draft.prefix !== loaded.prefix || draft.pattern !== loaded.pattern;
   const invalid = Boolean(patternProblem(draft.prefix, draft.pattern, STAFF_TOKENS));
 
   return <div className="grid max-w-2xl gap-4"><UnsavedWork dirty={changed} />
@@ -29,7 +30,7 @@ export function StaffNumbering({ makerspaceId }: { makerspaceId: number }) {
       <p className="text-xs text-muted">{t`Now issuing: ${ph({ preview: saved.preview.join(", ") })}. Cards already issued keep their number.`}</p>
       {save.error ? <ErrorBlock error={save.error} /> : null}
       <button type="button" className="desk-button-primary min-h-11 w-fit" disabled={!changed || invalid || save.isPending}
-        onClick={() => save.mutate(draft, { onSuccess: () => keepLater(draft) })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save numbering`}</button>
+        onClick={() => save.mutate(changedOnly(draft, loaded), { onSuccess: () => keepLater(draft) })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save numbering`}</button>
     </section>
     <Callout size="inline" tone={saved.auto_issue ? "success" : "warn"}
       lead={saved.auto_issue ? t`Cards are issued automatically when a staff role is granted.` : t`Cards are issued by hand. Switch on automatic issue under Features.`} />

@@ -32,5 +32,5 @@ it("keeps the saved booking fee when only the order size changes (F7)", async ()
   fireEvent.click(screen.getByRole("button", { name: "Save sales rules" }));
   await waitFor(() => expect(vi.mocked(staffRequest).mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
   const call = vi.mocked(staffRequest).mock.calls.find(([, init]) => init?.method === "PUT")!;
-  expect(JSON.parse(String(call[1]?.body))).toEqual({ ...saved, max_tickets_per_order: 6 });
+  expect(JSON.parse(String(call[1]?.body))).toEqual({ max_tickets_per_order: 6 });
 });

@@ -127,7 +127,6 @@ describe("PlatformSpacesPanel", () => {
     const form = await screen.findByRole("form", { name: "Billing settings" });
     fireEvent.change(within(form).getByLabelText("Stripe webhook secret"), { target: { value: "whsec_test" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save billing settings" }));
-    await waitFor(() => expect(sent("/admin/platform/hosting-billing-settings", "PATCH")).toEqual({ auto_enforce_enabled: false, grace_days: 14,
-      provider: "stripe", razorpay_key_id: "", stripe_webhook_secret: "whsec_test" }));
+    await waitFor(() => expect(sent("/admin/platform/hosting-billing-settings", "PATCH")).toEqual({ stripe_webhook_secret: "whsec_test" }));
   });
 });

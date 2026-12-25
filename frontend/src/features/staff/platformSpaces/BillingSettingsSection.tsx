@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { ErrorText, Field, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "./ActionDialog";
-import { keepTyped } from "../../../lib/keepTyped";
+import { changedOnly, keepTyped } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { useBillingSettings, useSaveBillingSettings, type BillingSettings } from "./plansApi";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -18,10 +18,10 @@ const SECRETS = () => [
 
 function BillingForm({ data }: { data: BillingSettings }) {
   const save = useSaveBillingSettings();
-  const { value: auto, set: setAuto, saved: savedAuto } = useServerDraft(data.auto_enforce_enabled);
-  const { value: grace, set: setGrace, saved: savedGrace } = useServerDraft(String(data.grace_days));
-  const { value: provider, set: setProvider, saved: savedProvider } = useServerDraft(data.provider);
-  const { value: keyId, set: setKeyId, saved: savedKeyId } = useServerDraft(data.razorpay_key_id);
+  const { value: auto, loaded: loadedAuto, set: setAuto, saved: savedAuto } = useServerDraft(data.auto_enforce_enabled);
+  const { value: grace, loaded: loadedGrace, set: setGrace, saved: savedGrace } = useServerDraft(String(data.grace_days));
+  const { value: provider, loaded: loadedProvider, set: setProvider, saved: savedProvider } = useServerDraft(data.provider);
+  const { value: keyId, loaded: loadedKeyId, set: setKeyId, saved: savedKeyId } = useServerDraft(data.razorpay_key_id);
   // Write-only: a secret is sent only when typed here ("" would clear it, so blank fields are left out).
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   // Decision 2273: an emptied box is refused; 0 grace days must be typed (line-web-04b r3 F1).
@@ -31,7 +31,8 @@ function BillingForm({ data }: { data: BillingSettings }) {
     event.preventDefault();
     if (!valid || save.isPending) return;
     const typed = Object.fromEntries(Object.entries(secrets).filter(([, value]) => value.trim() !== ""));
-    save.mutate({ auto_enforce_enabled: auto, grace_days: Number(grace), provider, razorpay_key_id: keyId.trim(), ...typed },
+    save.mutate({ ...changedOnly({ auto_enforce_enabled: auto, grace_days: Number(grace), provider, razorpay_key_id: keyId.trim() },
+      { auto_enforce_enabled: loadedAuto, grace_days: Number(loadedGrace), provider: loadedProvider, razorpay_key_id: loadedKeyId.trim() }), ...typed },
       { onSuccess: () => { setSecrets(now => keepTyped(now, secrets, {})); savedAuto(auto); savedGrace(grace); savedProvider(provider); savedKeyId(keyId); toast(t`Billing settings saved.`); } });
   };
   return <form className="grid gap-4" aria-label={t`Billing settings`} onSubmit={submit} noValidate>

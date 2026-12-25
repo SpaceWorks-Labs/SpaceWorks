@@ -222,7 +222,7 @@ it("refreshes the public page settings after saving and places a refused interva
     if (init?.method === "PUT") {
       const next = JSON.parse(init.body);
       if (next.refresh_seconds > 300) throw apiError(400, { refresh_seconds: ["Ensure this value is less than or equal to 300."] });
-      value = next;
+      value = { ...now, ...next };
     }
     return value;
   });
@@ -238,7 +238,7 @@ it("refreshes the public page settings after saving and places a refused interva
   fireEvent.change(field(), { target: { value: "45" } });
   fireEvent.click(save());
   await waitFor(() => expect(client.getQueryData(anthiasKeys.nowConfig(5))).toEqual({ ...now, refresh_seconds: 45 }));
-  expect(writes()).toEqual([500, 45].map(refresh_seconds => [url, { method: "PUT", body: JSON.stringify({ ...now, refresh_seconds }) }]));
+  expect(writes()).toEqual([500, 45].map(refresh_seconds => [url, { method: "PUT", body: JSON.stringify({ refresh_seconds }) }]));
   expect(invalidate).toHaveBeenCalledWith({ queryKey: anthiasKeys.nowConfig(5) });
 });
 
@@ -282,5 +282,5 @@ it.each([
   if (retry) expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
   else expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(invalidate).not.toHaveBeenCalled();
-  expect(writes()).toEqual([[url, { method: "PUT", body: JSON.stringify({ ...now, refresh_seconds: 90 }) }]]);
+  expect(writes()).toEqual([[url, { method: "PUT", body: JSON.stringify({ refresh_seconds: 90 }) }]]);
 });

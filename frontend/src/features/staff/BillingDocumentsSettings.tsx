@@ -8,9 +8,14 @@ import { Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 type Billing = { number_prefix: string; bill_prefix: string; payment_instructions: string; legal_name: string; address: string; tax_id: string; footer: string; account_codes: Record<string, string>; upi_vpa: string; upi_payee_name: string };
+
+const documentFields = (row: Billing | null) => ({ number_prefix: row?.number_prefix, bill_prefix: row?.bill_prefix,
+  payment_instructions: row?.payment_instructions, legal_name: row?.legal_name, address: row?.address,
+  tax_id: row?.tax_id, footer: row?.footer, upi_vpa: row?.upi_vpa, upi_payee_name: row?.upi_payee_name });
 
 export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
@@ -18,19 +23,16 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
   const key = ["billing-policy", makerspaceId];
   const path = `/admin/makerspace/${makerspaceId}/billing-settings`;
   const policy = useQuery({ queryKey: key, queryFn: () => staffRequest<Billing>(path), enabled: expanded });
-  const { value: draft, set: setDraft, saved: savedDraft, reset: resetDraft } = useServerDraft<Billing | null>(policy.data ?? null);
-  const { value: codes, set: setCodes, saved: savedCodes, reset: resetCodes } = useServerDraft(JSON.stringify(policy.data?.account_codes ?? {}, null, 2));
+  const { value: draft, loaded, set: setDraft, saved: savedDraft, reset: resetDraft } = useServerDraft<Billing | null>(policy.data ?? null);
+  const { value: codes, loaded: loadedCodes, set: setCodes, saved: savedCodes, reset: resetCodes } = useServerDraft(JSON.stringify(policy.data?.account_codes ?? {}, null, 2));
   const save = useMutation({
     mutationFn: () => {
       let account_codes: unknown;
       try { account_codes = JSON.parse(codes); } catch {
         throw new Error(t`The account codes are not valid JSON. Check the braces and quotes, for example {"income": "4000"}.`);
       }
-      return staffRequest<Billing>(path, { method: "PATCH", body: JSON.stringify({
-        number_prefix: draft?.number_prefix, bill_prefix: draft?.bill_prefix,
-        payment_instructions: draft?.payment_instructions, legal_name: draft?.legal_name, address: draft?.address,
-        tax_id: draft?.tax_id, footer: draft?.footer, account_codes, upi_vpa: draft?.upi_vpa, upi_payee_name: draft?.upi_payee_name,
-      }) });
+      return staffRequest<Billing>(path, { method: "PATCH", body: JSON.stringify(changedOnly(
+        { ...documentFields(draft), account_codes }, { ...documentFields(loaded), account_codes: JSON.parse(loadedCodes) as unknown })) });
     },
     onMutate: () => ({ draft, codes }),
     onSuccess: (data, _sent, sent) => { client.setQueryData(key, data); savedDraft(sent.draft, data); savedCodes(sent.codes); void client.invalidateQueries({ queryKey: ["operations-report", "accounting-journal"] }); },
@@ -48,7 +50,7 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
         <Field label={t`Payment instructions`}><textarea className="desk-input" rows={4} maxLength={2000} value={draft.payment_instructions} onChange={event => setDraft({ ...draft, payment_instructions: event.target.value })} /></Field>
         <Field label={t`Accounting account codes (JSON)`}><textarea className="desk-input code-text" rows={6} value={codes} onChange={(event) => setCodes(event.target.value)} /></Field>
         <p className="text-xs text-muted">{t`Defaults: income 4000, cash 1000, online 1010, loan-deposit liability 2100. Override individual payment subject types as needed.`}</p>
-        <SettingsEditorActions dirty={Boolean(draft && policy.data && (JSON.stringify(draft) !== JSON.stringify(policy.data) || codes !== JSON.stringify(policy.data.account_codes, null, 2)))} onDiscard={() => { resetDraft(); resetCodes(); }} pending={save.isPending} disabled={save.isPending} />
+        <SettingsEditorActions dirty={Boolean(draft && policy.data && (JSON.stringify(draft) !== JSON.stringify(loaded) || codes !== loadedCodes))} onDiscard={() => { resetDraft(); resetCodes(); }} pending={save.isPending} disabled={save.isPending} />
         {save.isSuccess ? <LiveStatus>{t`Document settings saved.`}</LiveStatus> : null}
       </form> : null}
     </></SettingsQueryState> : null}

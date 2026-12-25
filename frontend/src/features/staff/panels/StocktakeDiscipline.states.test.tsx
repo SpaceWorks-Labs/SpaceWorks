@@ -30,7 +30,7 @@ it("policy changed: saves the blind default and refreshes the policy", async () 
   const blind = (await screen.findAllByRole("checkbox", { name: "Blind counts by default" }))[0];
   fireEvent.click(blind);
   fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/stocktake-policy", { method: "PUT", body: JSON.stringify({ blind_default: true, variance_threshold: null }) }));
+  await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/stocktake-policy", { method: "PUT", body: JSON.stringify({ blind_default: true }) }));
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["stocktake-policy", 7] }));
 });
 

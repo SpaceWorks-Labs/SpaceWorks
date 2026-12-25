@@ -10,6 +10,7 @@ import { GrafanaTokenCard } from "./GrafanaTokenCard";
 import { GrafanaToolsCard } from "./GrafanaToolsCard";
 import { type GrafanaDashboardEntry, useGrafanaConnection, useGrafanaMutations } from "./grafanaApi";
 import { toast } from "../../../components/ui/toastStore";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { LogoLoader } from "../../../components/LogoLoader";
 
@@ -28,9 +29,9 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
   const { update } = useGrafanaMutations(scope);
   const errorIds = useId();
   // Saving the token or creating the login refetches the connection: typed values survive that.
-  const { value: url, set: setUrl, saved: savedUrl } = useServerDraft(connection.data?.grafana_url ?? "");
-  const { value: orgId, set: setOrgId, saved: savedOrgId } = useServerDraft(String(connection.data?.org_id ?? 1));
-  const { value: dashboards, set: setDashboards, saved: savedDashboards } = useServerDraft(connection.data?.dashboards ?? NO_DASHBOARDS);
+  const { value: url, loaded: loadedUrl, set: setUrl, saved: savedUrl } = useServerDraft(connection.data?.grafana_url ?? "");
+  const { value: orgId, loaded: loadedOrgId, set: setOrgId, saved: savedOrgId } = useServerDraft(String(connection.data?.org_id ?? 1));
+  const { value: dashboards, loaded: loadedDashboards, set: setDashboards, saved: savedDashboards } = useServerDraft(connection.data?.dashboards ?? NO_DASHBOARDS);
   const [submittedRows, setSubmittedRows] = useState<number[]>([]);
   const [incomplete, setIncomplete] = useState(false);
 
@@ -55,14 +56,15 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
     if (unfinished) { update.reset(); return; }
     const submitted = dashboards.flatMap((row, index) => row.uid.trim() ? [{ row, index }] : []);
     setSubmittedRows(submitted.map(({ index }) => index));
-    update.mutate({
-      grafana_url: url.trim(),
-      org_id: Number(orgId) || 1,
-      dashboards: submitted.map(({ row }) => ({
+    const bodyOf = (address: string, organization: string, rows: typeof dashboards) => ({
+      grafana_url: address.trim(),
+      org_id: Number(organization) || 1,
+      dashboards: rows.filter(row => row.uid.trim()).map(row => ({
         uid: row.uid.trim(), title: row.title.trim(), mode: row.mode,
         public_token: row.mode === "public" ? row.public_token.trim() : "",
       })),
-    }, { onSuccess: () => { savedUrl(url); savedOrgId(orgId); savedDashboards(dashboards); toast(t`Grafana connection saved.`); } });
+    });
+    update.mutate(changedOnly(bodyOf(url, orgId, dashboards), bodyOf(loadedUrl, loadedOrgId, loadedDashboards)), { onSuccess: () => { savedUrl(url); savedOrgId(orgId); savedDashboards(dashboards); toast(t`Grafana connection saved.`); } });
   };
 
   return (

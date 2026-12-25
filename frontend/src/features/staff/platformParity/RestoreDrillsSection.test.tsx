@@ -47,6 +47,6 @@ describe("RestoreDrillsSection", () => {
     fireEvent.change(days, { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/platform/restore-drills/settings", { method: "PATCH",
-      body: JSON.stringify({ restore_drill_interval_days: 0, archive_ready_notice_enabled: false }) }, "platform"));
+      body: JSON.stringify({ restore_drill_interval_days: 0 }) }, "platform"));
   });
 });

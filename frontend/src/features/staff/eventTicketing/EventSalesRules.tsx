@@ -6,6 +6,7 @@ import { toast } from "../../../components/ui/toastStore";
 import { panelField, panelInput } from "../eventPanelStyles";
 import { useSalesSettings, type SalesSettings } from "./staffTicketingApi";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 /** Booking fee, order size and the transfer / type-change switches for one event. */
@@ -17,9 +18,9 @@ export function EventSalesRules({ eventId, transfers, disabled = false }: { even
 }
 
 function SalesRulesForm({ saved, save, transfers, disabled }: { saved: SalesSettings; save: ReturnType<typeof useSalesSettings>["save"]; transfers: boolean; disabled: boolean }) {
-  const { value: values, set: setValues, saved: keepLater } = useServerDraft(saved);
+  const { value: values, loaded, set: setValues, saved: keepLater } = useServerDraft(saved);
   const set = <K extends keyof SalesSettings>(key: K, value: SalesSettings[K]) => setValues(current => ({ ...current, [key]: value }));
-  return <Card><form className="grid gap-4" aria-label={t`Sales rules`} onSubmit={event => { event.preventDefault(); save.mutate(values, { onSuccess: () => { keepLater(values); toast(t`Sales rules saved.`); } }); }}>
+  return <Card><form className="grid gap-4" aria-label={t`Sales rules`} onSubmit={event => { event.preventDefault(); save.mutate(changedOnly(values, loaded), { onSuccess: () => { keepLater(values); toast(t`Sales rules saved.`); } }); }}>
     <h3 className="title-section">{t`Sales rules`}</h3>
     <label className={panelField}>{t`Booking fee, fixed per order`}<input className={panelInput} type="number" min="0" step="any" value={values.booking_fee_fixed} disabled={disabled}
         onChange={event => set("booking_fee_fixed", event.target.value)} /></label>

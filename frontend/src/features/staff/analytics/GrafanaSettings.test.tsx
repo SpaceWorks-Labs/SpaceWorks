@@ -109,14 +109,14 @@ describe("GrafanaSettings", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/grafana/token", { method: "DELETE" }));
   });
 
-  it("saves the URL, organization and dashboards", async () => {
+  it("saves the changed dashboards", async () => {
     mockApi("/admin/makerspaces/7/grafana");
     const form = await openSettings({ kind: "space", makerspaceId: 7 });
     expect((within(form).getByLabelText(/Grafana dashboard 1 public access token/) as HTMLInputElement).value).toBe("a".repeat(32));
     fireEvent.change(within(form).getByLabelText(/Grafana dashboard 1 display/), { target: { value: "render" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save Grafana connection" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/grafana/connection", {
-      method: "PATCH", body: JSON.stringify({ grafana_url: "https://grafana.example.org", org_id: 2,
+      method: "PATCH", body: JSON.stringify({
         dashboards: [{ uid: "inv", title: "Inventory", mode: "render", public_token: "" }] }),
     }));
   });

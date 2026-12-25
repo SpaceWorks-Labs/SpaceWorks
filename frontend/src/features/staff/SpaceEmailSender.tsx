@@ -6,6 +6,7 @@ import { formatDateTime } from "../../lib/format";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../lib/unsavedWork";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 /** Parity E-B8 (A19) fields on the makerspace payload; typed locally until `generated/api.ts` is regenerated. */
@@ -34,10 +35,11 @@ export function SpaceEmailSender({ makerspaceId }: { makerspaceId: number }) {
   const key = ["makerspace-settings", makerspaceId];
   const space = useQuery({ queryKey: key, queryFn: () => staffRequest<SenderSettings>(path) });
   const identityOn = space.data?.enabled_features?.includes("email.sender_identity") ?? false;
-  const { value: name, set: setName, saved: savedName } = useServerDraft(space.data?.email_from_name ?? "");
-  const { value: replyTo, set: setReplyTo, saved: savedReplyTo } = useServerDraft(space.data?.email_reply_to ?? "");
+  const { value: name, loaded: loadedName, set: setName, saved: savedName } = useServerDraft(space.data?.email_from_name ?? "");
+  const { value: replyTo, loaded: loadedReplyTo, set: setReplyTo, saved: savedReplyTo } = useServerDraft(space.data?.email_reply_to ?? "");
   const save = useMutation({
-    mutationFn: () => staffRequest<SenderSettings>(path, { method: "PATCH", body: JSON.stringify({ email_from_name: name.trim(), email_reply_to: replyTo.trim() }) }),
+    mutationFn: () => staffRequest<SenderSettings>(path, { method: "PATCH", body: JSON.stringify(changedOnly({ email_from_name: name.trim(), email_reply_to: replyTo.trim() },
+      { email_from_name: loadedName.trim(), email_reply_to: loadedReplyTo.trim() })) }),
     onMutate: () => ({ name, replyTo }),
     onSuccess: (data, _sent, sent) => { client.setQueryData(key, data); savedName(sent.name); savedReplyTo(sent.replyTo); void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }); },
   });
@@ -48,7 +50,7 @@ export function SpaceEmailSender({ makerspaceId }: { makerspaceId: number }) {
   // A 422 carries the same result body: the test ran and was refused.
   const failure = test.error instanceof StructuredApiError ? testResultMessage(String(test.error.code ?? (test.error.body as { code?: string }).code ?? ""))
     : test.error ? t`The test did not complete. Try again.` : null;
-  const dirty = name !== (space.data?.email_from_name ?? "") || replyTo !== (space.data?.email_reply_to ?? "");
+  const dirty = name !== loadedName || replyTo !== loadedReplyTo;
   useUnsavedWork(dirty);
   const verified = space.data?.smtp_verified;
   return <>

@@ -14,7 +14,7 @@ from apps.accounts.platform_authority import is_platform_superadmin
 from apps.audit import services as audit
 from apps.makerspaces import role_services
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.member_unit_scope import user_in_scope
+from apps.makerspaces.member_unit_scope import is_narrowed, user_in_scope
 from apps.makerspaces.membership_address_release import release_moved_address, withdraw_moved_invitation
 from apps.makerspaces.membership_plan_policy import plan_policy
 from apps.makerspaces.membership_activation import _activate_membership
@@ -103,6 +103,7 @@ def invite_membership(actor, makerspace, invite_email, assigned_role):
             raise ValidationError({"detail": gettext("This person is already an active member.")})
         withdraw_moved_invitation(actor, makerspace, email, user)
         release_moved_address(actor, makerspace, email, user)
+        limited = is_narrowed(actor, makerspace.pk, rbac.Action.MANAGE_MEMBERS)
         try:
             request = MembershipRequest.objects.create(
                 makerspace=makerspace, user=user, invite_email=email,
@@ -110,6 +111,9 @@ def invite_membership(actor, makerspace, invite_email, assigned_role):
                 invited_by=actor, assigned_role=role,
             )
         except IntegrityError as exc:
+            if limited:  # it may be another unit's invitation
+                raise ValidationError({"detail": gettext(
+                    "This person cannot be added here. Ask someone who manages the whole makerspace.")}) from exc
             raise ValidationError({"detail": gettext("An open invitation already exists.")}, code="conflict") from exc
         place_added_member(actor, request, unit)
         audit.record(actor, "membership.invited", makerspace=makerspace, target=request,
@@ -141,6 +145,7 @@ def refer_membership(actor, makerspace, invite_email):
         ).exists():
             raise ValidationError({"detail": gettext("This person is already an active member.")})
         role = _member_role(makerspace)
+        withdraw_moved_invitation(actor, makerspace, email, target)
         release_moved_address(actor, makerspace, email, target)
         try:
             request = MembershipRequest.objects.create(
@@ -226,6 +231,9 @@ def _approve_request(actor, request, assigned_role, plan=None):
             makerspace=makerspace, user=request.user
         ).first()
         role_services.can_assign_role(actor, makerspace, assigned_role, target_membership=existing)
-        return _activate_membership(actor, makerspace, request.user, assigned_role,
-                                    request=request, source="approval", plan=plan)
+        from apps.makerspaces.membership_import_accept import finish_import, pending_import_for
+        imported = pending_import_for(request)  # a returning person whose import waits for this decision
+        membership = _activate_membership(actor, makerspace, request.user, assigned_role, request=request,
+                                          source="approval", plan=plan, skip_dues=imported is not None)
+        return membership if imported is None else finish_import(actor, membership, imported, open_term=plan is None)
 

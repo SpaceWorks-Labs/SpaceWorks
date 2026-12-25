@@ -88,7 +88,8 @@ register("apps.admin_api.views_community_minors.MinorConsentRecordView", "POST",
 register("apps.admin_api.views_community_minors.MinorClearView", "POST", Effect(
     audit=("membership.minor_cleared",), tables=(MINOR,), rows={MINOR: {}}, scope={MINOR: SPACE},
     after={MINOR: {"cleared_at": "set"}}, sources=("apps.makerspaces.minors.clear_minor",),
-    actions=("manage_members",), gates=("membership", "membership.minors"), bodyless=True, json_rendered=True,
+    actions=("manage_members",), gates=("membership", "membership.minors"), json_rendered=True,
+    repeat_noop=True, address_body=True,
     object_keys=("profile_id",), foreign=profile_plain_foreign, setup=profile_plain, outsider=DENY,
 ))
 

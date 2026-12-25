@@ -295,3 +295,20 @@ def test_nobody_signs_a_text_they_were_not_shown(world, monkeypatch):
     sign(terms_version="v2")
     sign()  # an API caller that does not say what was shown
     assert [row["terms_version"] for row in created] == ["v2", "v2"]
+
+
+# screens-07 r5 F5: "No longer a minor" on an old list, after the age was corrected.
+def test_a_corrected_age_is_seen_before_the_record_is_closed(world, monkeypatch):
+    row = lambda *args, **kw: SimpleNamespace(select_for_update=lambda **kw: SimpleNamespace(get=lambda: world.profile))  # noqa: E731
+    monkeypatch.setattr(minors, "MinorProfile", SimpleNamespace(objects=SimpleNamespace(
+        select_related=lambda *args: SimpleNamespace(filter=lambda **kw: None))))
+    monkeypatch.setattr(minors, "lock_related_makerspaces", row)
+    world.profile.pk = 6
+    old = guardian_change.record_version(world.profile)
+    world.profile.updated_at = SAVED + timedelta(seconds=1)
+    with pytest.raises(guardian_change.RecordChanged):
+        minors.clear_minor(STAFF, world.profile, old)
+    assert world.profile.cleared_at is None and world.audited == []
+    minors.clear_minor(STAFF, world.profile, guardian_change.record_version(world.profile))
+    assert world.profile.cleared_at is not None and world.audited == ["membership.minor_cleared"]
+    assert minors.clear_minor(STAFF, world.profile, old) is world.profile  # already closed: a second press changes nothing

@@ -192,7 +192,7 @@ def remove_guardian(actor, makerspace, user, record_version=None):
     return profile
 
 
-def clear_minor(actor, profile):
+def clear_minor(actor, profile, record_version=None):
     """The person is no longer treated as a minor (came of age, or recorded by mistake). Consents stay as history."""
     _write_gate(profile.makerspace)
     with transaction.atomic():
@@ -201,6 +201,7 @@ def clear_minor(actor, profile):
             .filter(pk=profile.pk), role="write",
         ).select_for_update(of=('self',)).get()
         if row.cleared_at is None:
+            require_current(row, record_version)  # the age may have been corrected since (screens-07 r5 F5)
             row.cleared_at = timezone.now()
             row.save(update_fields=["cleared_at", "updated_at"])
             audit.record(actor, "membership.minor_cleared", makerspace=row.makerspace, target=row)

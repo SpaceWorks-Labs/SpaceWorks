@@ -76,7 +76,7 @@ export const communityStaffApi = {
   savePolicy: (id: number, next: Partial<CommunityPolicy>) => staffRequest<CommunityPolicy>(`${admin(id)}/community-policy`, json("PATCH", next)),
   minors: (id: number, page: number, only?: number | null) => staffRequest<Paged<MinorProfile>>(`${admin(id)}/minors?page=${page}${only ? `&id=${only}` : ""}`),
   recordMinor: (id: number, input: MinorInput) => staffRequest<MinorProfile>(`${admin(id)}/minors`, json("POST", input)),
-  clearMinor: (id: number, profileId: number) => staffRequest<MinorProfile>(`${admin(id)}/minors/${profileId}/clear`, json("POST")),
+  clearMinor: (id: number, minor: MinorProfile) => staffRequest<MinorProfile>(`${admin(id)}/minors/${minor.id}/clear`, json("POST", { record_version: minor.record_version })),
   sendGuardianLink: (id: number, minor: MinorProfile) => staffRequest<MinorProfile>(`${admin(id)}/minors/${minor.id}/guardian-link`, json("POST", { record_version: minor.record_version })),
   consents: (id: number, profileId: number) => staffRequest<ConsentHistoryRow[]>(`${admin(id)}/minors/${profileId}/consents`),
   recordConsent: (id: number, profileId: number, input: { signed_name: string; accepted: boolean; operation_id?: string; record_version?: string; terms_version?: string }) =>

@@ -371,3 +371,16 @@ it("names the text a desk signature is for and asks again when a newer one is pu
   expect(within(desk).getByRole("checkbox")).not.toBeChecked();
   expect(within(desk).getByRole("button", { name: "Record signature" })).toBeDisabled();
 });
+
+// screens-07 r5 F5: an old list made a 12-year-old an adult after a colleague had corrected the age.
+it("shows the corrected record before somebody is no longer treated as a minor", async () => {
+  await openEdit({ record_version: "0.old", age: 17 });
+  refuse({ record_version: "0.new", age: 12 }, "/minors/6/clear");
+  fireEvent.click(screen.getByRole("button", { name: "No longer a minor", hidden: true }));
+  const dialog = await screen.findByRole("dialog", { name: "No longer a minor" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "No longer a minor" }));
+  expect(await within(dialog).findByText("Someone else changed this record, so nothing was saved.")).toBeVisible();
+  expect(within(dialog).getByText(/The record now says: Age 12/)).toBeVisible();
+  fireEvent.click(within(dialog).getByRole("button", { name: "No longer a minor" }));
+  await waitFor(() => expect(bodies("/minors/6/clear")).toEqual([{ record_version: "0.old" }, { record_version: "0.new" }]));
+});

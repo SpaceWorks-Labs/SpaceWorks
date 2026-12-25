@@ -170,15 +170,18 @@ class MinorProfileListView(MinorChangeView):
         return Response(payload, status=status.HTTP_201_CREATED)
 
 
-class MinorClearView(APIView):
+class MinorClearView(MinorChangeView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="Stop treating a person as a minor",
-                   description="Came of age or recorded by mistake. Consents stay as history. Audited.",
-                   request=None, responses={200: MinorProfileSerializer, **ERRORS})
+                   description="Came of age or recorded by mistake. Consents stay as history. An older `record_version` is "
+                               "refused with 409 `stale_minor_version` and the `current` record. Audited.",
+                   request=MinorVersionInputSerializer, responses={200: MinorProfileSerializer, **ERRORS})
     def post(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")
-        row = minors.clear_minor(request.user, _profile(request.user, space, profile_id))
+        data = MinorVersionInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        row = minors.clear_minor(request.user, _profile(request.user, space, profile_id), data.validated_data.get("record_version"))
         return Response(*with_guardian_accounts(request.user, space, [row]))
 
 

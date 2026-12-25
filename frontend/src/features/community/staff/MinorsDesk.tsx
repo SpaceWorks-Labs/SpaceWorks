@@ -9,6 +9,7 @@ import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
 import { communityKeys, communityStaffApi, type Consent, type MinorProfile } from "../api";
+import { ChangedMinorNotice, changedMinor } from "./ChangedMinorNotice";
 import { DeskConsentDialog, RecordMinorDialog } from "./MinorDialogs";
 import { GuardianTermsPanel } from "./GuardianTermsPanel";
 import { MinorConsentHistory } from "./MinorConsentHistory";
@@ -58,7 +59,10 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
   const leaving = useStepBackPage(minors, page, setPage);
   const [recorded, setRecorded] = useState<MinorProfile | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) });
-  const clear = useMutation({ mutationFn: (profileId: number) => communityStaffApi.clearMinor(makerspaceId, profileId), onSuccess: () => { setClearing(null); return refresh(); } });
+  const clear = useMutation({ mutationFn: (minor: MinorProfile) => communityStaffApi.clearMinor(makerspaceId, minor), onSuccess: () => { setClearing(null); return refresh(); },
+    // The age may have been corrected meanwhile: show the record as it is now before asking again (screens-07 r5 F5).
+    onError: (error) => { const current = changedMinor(error); if (current) { setClearing(current); void refresh(); } } });
+  const changedSince = changedMinor(clear.error);
   const revoke = useMutation({ mutationFn: (consentId: number) => communityStaffApi.revokeConsent(makerspaceId, consentId),
     onSuccess: () => { setLastConsent(null); setRevoking(null); void refresh(); } });
   const sendLink = useMutation({ mutationFn: (minor: MinorProfile) => communityStaffApi.sendGuardianLink(makerspaceId, minor),
@@ -119,9 +123,9 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
     </section>
     {minors.isSuccess ? <GuardianTermsPanel makerspaceId={makerspaceId} canPublish={canManageMakerspace} /> : null}
     <ConfirmDialog open={minors.isSuccess && Boolean(clearing)} tone="danger" title={t`No longer a minor`}
-      confirmLabel={clear.error && isRetryable(clear.error) ? t`Retry` : t`No longer a minor`} pending={clear.isPending} error={clear.error}
+      confirmLabel={clear.error && isRetryable(clear.error) ? t`Retry` : t`No longer a minor`} pending={clear.isPending} error={changedSince ? null : clear.error}
       message={t`This person will no longer be subject to the minor rules. Their consent history will stay on record.`}
-      onCancel={() => setClearing(null)} onConfirm={() => { if (clearing) clear.mutate(clearing.id); }} />
+      onCancel={() => setClearing(null)} onConfirm={() => { if (clearing) clear.mutate(clearing); }}>{changedSince ? <ChangedMinorNotice minor={changedSince} summary={minorSummaryText(changedSince)} /> : null}</ConfirmDialog>
     <ConfirmDialog open={minors.isSuccess && Boolean(revoking)} tone="danger" title={revoking ? t`Revoke ${ph({ userName: revoking.minor.user_name })}'s consent?` : t`Revoke this consent?`}
       confirmLabel={revoke.error && isRetryable(revoke.error) ? t`Retry` : t`Revoke consent`} pending={revoke.isPending} error={revoke.error}
       message={t`The minor is refused again until a guardian signs a new consent. The revoked consent stays in the history.`}

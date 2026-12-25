@@ -10314,7 +10314,7 @@ articles. A text with no German translation shows in English. The contributor ho
   "I'm not the guardian": disconnected at once, audited as `membership.minor_guardian_disconnected`, and the staff who may manage that minor
   get `guardian_declined`, which names no one and says so when a desk signature still counts.
 - **A change to a minor's record names the state it was decided on.** Staff rows carry `record_version` (`guardian_change.record_version`);
-  a save, a guardian removal, a desk signature and a resend send it back, `require_current` compares it under the row lock, and an older one is
+  a save, a guardian removal, a desk signature, a resend and "No longer a minor" send it back, `require_current` compares it under the row lock, and an older one is
   refused with 409 `stale_minor_version` plus the `current` record, changing nothing. A save without a version may only create (decision 2324): a
   person who has a record, cleared or not, gets 409 `minor_already_recorded` with `current`, checked under the lock, and the dialog goes on as
   "Edit record". That is also the way back for somebody marked "No longer a minor". The guardian's own "I'm not the guardian" needs no version: it counts only while that account is connected.

@@ -286,3 +286,18 @@ def test_a_signature_on_an_older_text_is_refused_online_and_at_the_desk(mails):
     assert profile.consents.count() == before and minors.current_consent(profile) is None
     for account, url in routes:
         assert _staff(account).post(url, {**body, "terms_version": "v2"}, format="json").data["terms_version"] == "v2"
+
+
+# screens-07 r5 F5
+def test_an_old_list_does_not_close_a_record_whose_age_was_corrected(mails):
+    space, staff, child = _setup("guardian-late-clear")
+    _connect(space, child)
+    old = record_version(minors.record_minor(staff, space, child, date_of_birth=_born(17)))
+    profile = MinorProfile.objects.get(user=child)
+    assert _change(_staff(staff), _url("admin-minors", space), child, date_of_birth=_born(12)).status_code == 201
+    late = _staff(staff).post(_url("admin-minor-clear", space, profile.pk), {"record_version": old}, format="json")
+    assert (late.status_code, str(late.data["code"]), late.data["current"]["age"]) == (409, "stale_minor_version", 12)
+    profile.refresh_from_db()
+    assert profile.cleared_at is None
+    now = {"record_version": late.data["current"]["record_version"]}
+    assert _staff(staff).post(_url("admin-minor-clear", space, profile.pk), now, format="json").status_code == 200

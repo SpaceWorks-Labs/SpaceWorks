@@ -6,7 +6,7 @@ import { ConfirmDialog, ErrorBlock, ListRow, Pagination, SegmentedControl, Statu
 import { QueryContent } from "../../components/layouts/LayoutFrame";
 import { staffRequest } from "../../lib/api";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
-import { formatDateTime } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import type { Paginated } from "../../lib/usePaginatedQuery";
 import { invalidateRegistrationViews, registrationQueueKey } from "./eventsRegistrationApi";
 export { registrationQueueKey } from "./eventsRegistrationApi";
@@ -14,7 +14,7 @@ import { opsQueryState, opsStatusLabel } from "./opsPresentation";
 
 export type QueueRow = {
   id: number; status: "pending_approval" | "waitlisted"; created_at: string; name: string;
-  event: { id: number; title: string; starts_at: string; capacity: number };
+  event: { id: number; title: string; starts_at: string; timezone_name?: string; capacity: number };
 };
 export type RegistrationQueueFilter = "all" | QueueRow["status"];
 type Decision = "approve" | "promote" | "reject";
@@ -56,7 +56,6 @@ export function EventRegistrationQueue({ makerspaceId, onOpenEvent }: { makerspa
   const action = useRegistrationDecision(makerspaceId);
   const data = queue.data;
   const rejectingName = rejecting?.name || t`This person`;
-  const when = (value: string) => formatDateTime(value);
   return <section aria-labelledby="event-queue-title" className="grid gap-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
@@ -74,9 +73,9 @@ export function EventRegistrationQueue({ makerspaceId, onOpenEvent }: { makerspa
         const busy = action.isPending && action.variables?.row.id === row.id;
         const decision: Decision = row.status === "waitlisted" ? "promote" : "approve";
         const who = row.name || t`Unnamed registration`;
-        return <li key={row.id}><ListRow title={row.name || t`Unnamed registration`} identity={{ kind: "date", date: row.event.starts_at }}
+        return <li key={row.id}><ListRow title={row.name || t`Unnamed registration`} identity={{ kind: "date", date: row.event.starts_at, timeZone: row.event.timezone_name }}
           meta={<><span className="block font-medium text-ink">{row.event.title}</span>
-            <span className="block">{t`Event ${ph({ when: when(row.event.starts_at) })} · registered ${ph({ createdAt: when(row.created_at) })}`}</span></>}
+            <span className="block">{t`Event ${ph({ when: formatEventDateTime(row.event.starts_at, row.event.timezone_name) })} · registered ${ph({ createdAt: formatEventDateTime(row.created_at, row.event.timezone_name) })}`}</span></>}
           right={<div className="flex flex-wrap items-center justify-end gap-2">
             <StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} />
             <button type="button" className="desk-button-brand min-h-11" disabled={busy}

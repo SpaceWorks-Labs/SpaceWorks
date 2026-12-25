@@ -5,7 +5,7 @@ export type Domain = "event" | "booking";
 export type Context = { active: boolean; generation: string; revision: number; can_write: boolean;
   event_id?: number; booking_id?: number; may_view_participant?: boolean; participant_registration_id?: number | null;
   /** The active link in words; the participant's name only with `may_view_participant`. */
-  event_title?: string; room_name?: string; starts_at?: string; participant_name?: string | null };
+  event_title?: string; room_name?: string; starts_at?: string; timezone_name?: string; participant_name?: string | null };
 const safe = (v: unknown, min: number): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= min;
 export function parseContext(value: unknown, domain: Domain): Context {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(t`Invalid context response`);

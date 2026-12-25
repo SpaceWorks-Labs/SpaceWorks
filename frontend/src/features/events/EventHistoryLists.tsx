@@ -46,13 +46,13 @@ export function EventHistoryLists({ history, emptyMessage, compact = false, page
     {speaking.length ? <section className="grid gap-3" aria-label={t`Spoke at`}>
       <h3 className="title-section">{t`Spoke at`}</h3>
       {speaking.slice(0, compact ? 5 : undefined).map((row) => <ListRow key={row.speaker_id} title={row.event.title}
-        identity={{ kind: "date", date: row.event.starts_at }} meta={when(row.event)} right={<StatusBadge status="speaker" label={t`Speaker`} />} />)}
+        identity={{ kind: "date", date: row.event.starts_at, timeZone: row.event.timezone_name || undefined }} meta={when(row.event)} right={<StatusBadge status="speaker" label={t`Speaker`} />} />)}
       {pager("speaking", pageOf(history.speaking))}
     </section> : null}
     {registrations.length ? <section className="grid gap-3" aria-label={t`Registrations`}>
       <h3 className="title-section">{compact ? t`Recent registrations` : t`Registrations`}</h3>
       {registrations.slice(0, shown).map((row) => <ListRow key={row.registration_id} title={row.event.title}
-        identity={{ kind: "date", date: row.event.starts_at }} meta={when(row.event)}
+        identity={{ kind: "date", date: row.event.starts_at, timeZone: row.event.timezone_name || undefined }} meta={when(row.event)}
         href={ticketHref && !["cancelled", "rejected"].includes(row.status) ? ticketHref(row.registration_id) : undefined}
         right={<StatusBadge status={row.status} label={statusLabel(row.status)} />} />)}
       {compact && registrations.length > shown ? <p className="text-sm text-muted">{t`Showing the ${shown} most recent of ${ph({ length: registrations.length })}.`}</p> : null}

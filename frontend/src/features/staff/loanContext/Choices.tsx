@@ -2,19 +2,19 @@ import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { staffRequest } from "../../../lib/api";
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../../events/formatEventDateTime";
 import { opsStatusLabel } from "../opsPresentation";
 import type { Domain } from "./api";
 import { EventPanelPager } from "../EventPanelPager";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ErrorBlock } from "../../../components/ui/ErrorBlock";
 
-type Choice = { id: number; title?: string; name?: string; space_name?: string; starts_at?: string };
+type Choice = { id: number; title?: string; name?: string; space_name?: string; starts_at?: string; timezone_name?: string };
 type Page = { count?: number; results: Choice[]; next: string | null; previous: string | null };
 /** A choice as the desk knows it: the event's title or the booked space, with the time it starts. */
 export function choiceName(row: Choice, domain: Domain, spaceName?: string) {
   const name = domain === "event" ? row.title || t`Event #${ph({ id: row.id })}` : spaceName || row.space_name || t`Booking #${ph({ id: row.id })}`;
-  return row.starts_at ? `${name} · ${formatDateTime(row.starts_at)}` : name;
+  return row.starts_at ? `${name} · ${formatEventDateTime(row.starts_at, row.timezone_name)}` : name;
 }
 
 function EventChoices({ tenant, scope, onSelect }: { tenant: number; scope: string; onSelect: (id: number, name: string) => void }) {

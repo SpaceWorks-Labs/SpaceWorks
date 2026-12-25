@@ -82,7 +82,7 @@ function TvBoard({ stats }: { stats: PublicStatsResponse }) {
           </div>)}</dl>
           {events.length ? <ul className="mt-6 grid gap-3 text-2xl">{events.map(event => <li key={event.public_token}
             className="flex flex-wrap justify-between gap-4"><span className="min-w-0 break-words font-semibold">{event.title}</span>
-            <span className="tabular-nums text-muted">{formatDate(event.starts_at)}</span></li>)}</ul> : null}
+            <span className="tabular-nums text-muted">{formatDate(event.starts_at, event.timezone_name)}</span></li>)}</ul> : null}
         </section>;
       })}
     </div>

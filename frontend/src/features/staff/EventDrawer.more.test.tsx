@@ -62,6 +62,12 @@ describe("event drawer tabs", () => {
     expect(screen.queryByRole("navigation", { name: "More sections" })).toBeNull();
   });
 
+  it.each([["Pacific/Kiritimati", "January 16, 2027"], ["Pacific/Pago_Pago", "January 15, 2027"]])(
+    "the date beside the title is the event's own day in %s (screens-01a-r3 F2)", (timezone_name, day) => {
+      show(null, { starts_at: "2027-01-15T11:00:00Z", ends_at: "2027-01-15T13:00:00Z", timezone_name });
+      expect(screen.getByLabelText(day)).toBeInTheDocument();
+    });
+
   it("keeps Check-in visible on a draft and explains it opens on publish", () => {
     show("checkin", { can_manage_staff: false, staff_permissions: ["check_in"] });
     expect(labels("Page sections")).toContain("Check-in");

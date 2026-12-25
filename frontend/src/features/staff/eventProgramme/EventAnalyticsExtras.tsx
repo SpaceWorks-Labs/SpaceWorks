@@ -16,7 +16,7 @@ export type AnalyticsExtras = {
   checkin_methods: { method: string; count: number }[];
   answers: { question_id: string; label: string; type: string; answers: Count[]; total: number }[];
   waitlist: { ever_waitlisted: number; promoted: number; still_waiting: number; conversion_percent: number | null };
-  series: { event_id: number; title: string; starts_at: string; registered: number; attended: number }[];
+  series: { event_id: number; title: string; starts_at: string; timezone_name?: string; registered: number; attended: number }[];
   short_link_visits: { day: string; count: number }[] | null;
   /** S16: per submission stage (hand-typed until the client is regenerated). */
   submission_stages?: StageFunnelRow[];
@@ -75,7 +75,7 @@ export function EventAnalyticsExtras({ makerspaceId, eventId }: { makerspaceId: 
     </dl>
     {data.series.length > 1 ? <ScrollRegion label={t`Turnout across the series`}><table className="w-full text-left text-sm"><caption className="mb-2 text-left font-semibold">{t`Turnout across the series`}</caption>
       <thead><tr><th scope="col" className="p-2">{t`Date`}</th><th scope="col" className="p-2">{t`Going`}</th><th scope="col" className="p-2">{t`Came`}</th></tr></thead>
-      <tbody>{data.series.map(row => <tr key={row.event_id}><th scope="row" className="p-2 font-normal">{formatDate(row.starts_at)}</th><td className="p-2 tabular-nums">{row.registered}</td><td className="p-2 tabular-nums">{row.attended}</td></tr>)}</tbody></table></ScrollRegion> : null}
+      <tbody>{data.series.map(row => <tr key={row.event_id}><th scope="row" className="p-2 font-normal">{formatDate(row.starts_at, { dateStyle: "medium", timeZone: row.timezone_name })}</th><td className="p-2 tabular-nums">{row.registered}</td><td className="p-2 tabular-nums">{row.attended}</td></tr>)}</tbody></table></ScrollRegion> : null}
     {data.submission_stages?.length ? <StageFunnel rows={data.submission_stages} /> : null}
     {data.short_link_visits ? <p className="text-sm">{plural(visits, { one: "Short link: # visit in the last 30 days. Only a daily count is kept, never who visited.", other: "Short link: # visits in the last 30 days. Only a daily count is kept, never who visited." })}</p> : null}
   </section></Card>;

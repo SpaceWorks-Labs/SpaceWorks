@@ -8,7 +8,7 @@ import { isRetryable } from "../../../lib/api/errors";
 
 export type EventInsights = {
   window_days: number; k: number;
-  top_events: { event_id: number; title: string; starts_at: string; attended: number }[];
+  top_events: { event_id: number; title: string; starts_at: string; timezone_name?: string; attended: number }[];
   returning: { suppressed: boolean; attendees: number | null; returning_percent: number | null };
 };
 
@@ -36,7 +36,7 @@ export function EventInsightsCard({ path, onOpenEvent }: { path: string; onOpenE
             {onOpenEvent ? <button type="button" className="min-h-11 truncate text-left font-semibold text-ink underline-offset-4 hover:underline" onClick={() => onOpenEvent(row.event_id)}>{row.title}</button>
               : <span className="truncate font-semibold text-ink">{row.title}</span>}
             <span aria-hidden="true" className="h-1.5 rounded-full bg-surface"><span className="block h-1.5 rounded-full bg-brand" style={{ width: `${(row.attended / most) * 100}%` }} /></span>
-            <span className="text-xs text-muted">{formatDate(row.starts_at)}</span>
+            <span className="text-xs text-muted">{formatDate(row.starts_at, { dateStyle: "medium", timeZone: row.timezone_name })}</span>
           </span>
           <span className="tabular-nums font-semibold">{plural(ph({ attended: row.attended }), { one: "# came", other: "# came" })}</span>
         </li>)}</ol> : <EmptyState message={t`No events with check-ins in this period yet.`} />}

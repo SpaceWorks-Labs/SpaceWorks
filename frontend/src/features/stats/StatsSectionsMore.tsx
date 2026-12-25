@@ -30,8 +30,8 @@ export function EventsSection({ events, period, eventHref, visibility }: {
     {publicWidgetVisible(visibility, "events.upcoming_list") ? <div><h3 className="title-section mb-3">{t`Coming up`}</h3>
       {events.upcoming.length ? <ul className="grid gap-3">{events.upcoming.map(event => <li key={event.public_token}>
         <ListRow title={event.title} href={eventHref(event.public_token)}
-          identity={event.image_url ? { kind: "image", src: event.image_url } : { kind: "date", date: event.starts_at }}
-          meta={formatDate(event.starts_at)} />
+          identity={event.image_url ? { kind: "image", src: event.image_url } : { kind: "date", date: event.starts_at, timeZone: event.timezone_name }}
+          meta={formatDate(event.starts_at, event.timezone_name)} />
       </li>)}</ul> : <EmptyState message={t`No public events coming up. New events will appear here when they are published.`} />}
     </div> : null}
   </Section>;

@@ -45,7 +45,7 @@ export type Dispute = {
   currency: string; reason: string; status: "open" | "under_review" | "won" | "lost" | "closed";
   provider_status: string; evidence_due_at: string | null; opened_at: string;
 };
-export type FinanceEventOption = { id: number; title: string; starts_at: string };
+export type FinanceEventOption = { id: number; title: string; starts_at: string; timezone_name?: string };
 export type EventMoney = {
   event_id: number; event: string; currency: string; income: string; refunds: string; other_income: string;
   expenses: string; payouts: string; spent: string; budget: string | null; budget_left: string | null; net: string;

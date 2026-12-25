@@ -33,7 +33,7 @@ export type PublicStatsResponse = {
 };
 
 export type PublicStatsEvents = {
-  upcoming: { public_token: string; title: string; starts_at: string; ends_at: string; image_url: string | null }[];
+  upcoming: { public_token: string; title: string; starts_at: string; ends_at: string; timezone_name?: string; image_url: string | null }[];
   upcoming_count: PublicCount | null;
   held: PublicCount | null;
   attendees: PublicCount | null;

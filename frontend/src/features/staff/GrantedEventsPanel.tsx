@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { eventPermissionLabel } from "./eventStaffPermissions";
 import { useState } from "react";
@@ -65,9 +65,9 @@ export function GrantedEventsPanel({ makerspaceId, grants = [], frame }: { maker
       {series.length && events.isLoading ? <LiveStatus as="div" className="grid gap-3"><span className="sr-only">{t`Loading assigned events…`}</span><LogoLoader size={48} className="min-h-20 py-3" /><LogoLoader size={48} className="min-h-20 py-3" /></LiveStatus> : null}
       {series.length && events.error ? <ErrorText message={eventErrorText(events.error)} onRetry={isRetryable(events.error) ? retry : undefined} /> : null}
       {rows.length ? <section className="grid gap-3" aria-label={t`Assigned events list`}>{series.length ? <h2 className="title-section">{t`Events`}</h2> : null}
-        {rows.map((event) => <ListRow key={event.id} title={event.title} identity={{ kind: "date", date: event.starts_at }} draft={event.status === "draft"}
+        {rows.map((event) => <ListRow key={event.id} title={event.title} identity={{ kind: "date", date: event.starts_at, timeZone: event.timezone_name || undefined }} draft={event.status === "draft"}
           onClick={() => setSelected(event)}
-          meta={<>{new Date(event.starts_at).toLocaleString(formatLocale())}{event.location ? ` · ${event.location}` : ""}<span className="block">{permissionList(event.staff_permissions)}</span>{event.registration_counts ? <span className="block tabular-nums">{t`${ph({ pendingApproval: event.registration_counts.pending_approval })} pending · ${ph({ waitlisted: event.registration_counts.waitlisted })} waitlisted`}</span> : null}</>}
+          meta={<>{formatEventDateTime(event.starts_at, event.timezone_name)}{event.location ? ` · ${event.location}` : ""}<span className="block">{permissionList(event.staff_permissions)}</span>{event.registration_counts ? <span className="block tabular-nums">{t`${ph({ pendingApproval: event.registration_counts.pending_approval })} pending · ${ph({ waitlisted: event.registration_counts.waitlisted })} waitlisted`}</span> : null}</>}
           right={<StatusBadge domain="event" status={event.status} label={opsStatusLabel(event.status)} />} />)}
       </section> : null}
     </> }}

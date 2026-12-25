@@ -22,7 +22,7 @@ export const organizedEventKeys = {
 /** A25: counts only, across every venue the organization ran events at. Hand-typed from
  * backend/apps/events/views_admin_organized_attendance.py until the generated client is regenerated. */
 export type OrganizedAttendanceRow = {
-  event_id: number; title: string; venue_name: string; starts_at: string; status: string;
+  event_id: number; title: string; venue_name: string; starts_at: string; timezone_name?: string; status: string;
   registered: number; attended: number; attendance_rate_percent: number | null;
 };
 export type OrganizedAttendance = {

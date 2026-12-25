@@ -82,7 +82,7 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
   const heading = domain === "event" ? t`Linked event` : t`Linked booking`;
   const refused = domain === "event" ? t`Your role can't see which event this loan is linked to.` : t`Your role can't see which booking this loan is linked to.`;
   const saved = current?.active && (domain === "event" ? current.event_title : current.room_name)
-    ? choiceName({ id: selected!, title: current.event_title, starts_at: current.starts_at }, domain, current.room_name) : undefined;
+    ? choiceName({ id: selected!, title: current.event_title, starts_at: current.starts_at, timezone_name: current.timezone_name }, domain, current.room_name) : undefined;
   const nameOf = (id: number) => (id === selected ? saved : undefined) ?? names[id] ?? (domain === "event" ? t`Event #${id}` : t`Booking #${id}`);
   if (denied) return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={heading}>
     <h3 className="title-section">{heading}</h3>

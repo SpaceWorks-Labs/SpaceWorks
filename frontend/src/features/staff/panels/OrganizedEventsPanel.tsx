@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../../events/formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { guestCounts } from "../guestCounts";
@@ -37,9 +37,9 @@ export function OrganizedEventsPanel() {
   return <div onClickCapture={tabs.onClickCapture}><ListLayout header={{ title: t`Organized events`, subtitle: t`Events you run with your organization, across spaces.` }}
     state={opsQueryState(events, "organized events")} tabs={tabs.tabs} activeTab={tabs.active} isEmpty={events.isSuccess && !count}
     empty={{ message: dated ? (tabs.active === "past" ? t`No past organized events.` : t`No upcoming organized events.`) : t`No organized events. Events your organization runs will appear here.` }}
-    body={{ kind: "rows", rows: rows.map(row => <ListRow key={row.id} title={row.title} identity={{ kind: "date", date: row.starts_at }} draft={row.status === "draft"}
+    body={{ kind: "rows", rows: rows.map(row => <ListRow key={row.id} title={row.title} identity={{ kind: "date", date: row.starts_at, timeZone: row.timezone_name || undefined }} draft={row.status === "draft"}
       onClick={() => setSelected({ id: row.id, makerspace_id: row.makerspace_id, makerspace_slug: (row as SelectedEvent).makerspace_slug })}
-      meta={<><span>{formatDateTime(row.starts_at)} · {formatDateTime(row.ends_at)} · {row.location || t`Location to be confirmed`}</span><span className="block">{row.organizers.map(organizer => <span className="block" key={organizer.slug}><span>{organizer.name}</span> <span>({organizer.slug})</span></span>)}</span></>}
+      meta={<><span>{formatEventDateTime(row.starts_at, row.timezone_name)} · {formatEventDateTime(row.ends_at, row.timezone_name)} · {row.location || t`Location to be confirmed`}</span><span className="block">{row.organizers.map(organizer => <span className="block" key={organizer.slug}><span>{organizer.name}</span> <span>({organizer.slug})</span></span>)}</span></>}
       right={<div className="grid justify-items-end gap-2"><StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} /><RegistrationTotals event={row} />{row.capacity ? <progress className="h-1 w-28 accent-accent" value={guestCounts(row).going} max={row.capacity} aria-label={t`${ph({ title: row.title })} places filled`} /> : null}</div>} />) }}
     pagination={events.data ? { page, pageSize: PAGE_SIZE, count, onChange: setPage } : undefined} /></div>;
 }

@@ -27,7 +27,7 @@ export type PresenceTVRow = { display_name: string; status: PresenceStatus; sinc
 
 /** What staff may see around one live check-in; each part is empty unless the viewer's area covers it. */
 export type PresenceRelated = {
-  event: { event_id: number; title: string; starts_at: string; ends_at: string; registration_status: string } | null;
+  event: { event_id: number; title: string; starts_at: string; ends_at: string; timezone_name?: string; registration_status: string } | null;
   booking: { booking_id: number; space_name: string; starts_at: string; ends_at: string; arrived_at: string; status: string } | null;
   machine_sessions: { session_id: number; machine_name: string; started_at: string; ended_at: string | null; source: string }[];
 };
@@ -57,7 +57,7 @@ export const presenceApi = {
   roster: (makerspaceId: number, page: number) =>
     staffRequest<Page<PresenceRosterRow>>(`/admin/makerspace/${makerspaceId}/presence-sessions/current?page=${page}`),
   // Decision 223 (j): `waiver_accepted_at_desk` stamps a guest-pass holder's waiver while checking them in.
-  staffCheckIn: (makerspaceId: number, input: PresenceStartInput & { account_id: number; waiver_accepted_at_desk?: boolean }) =>
+  staffCheckIn: (makerspaceId: number, input: PresenceStartInput & { account_id: number; waiver_accepted_at_desk?: boolean; pass_code?: string }) =>
     staffRequest<PresenceSession>(`/admin/makerspace/${makerspaceId}/presence-sessions/check-in`, json(input)),
   checkInGuests: (makerspaceId: number, q: string) =>
     staffRequest<{ results: CheckInGuest[] }>(`/admin/makerspace/${makerspaceId}/presence-sessions/check-in-guests?${new URLSearchParams({ q })}`),

@@ -3,7 +3,8 @@ import { ph, t } from "@lingui/core/macro";
 import { ListLayout } from "../../../components/layouts";
 import { DataTable, StatusBadge, type DataTableColumn } from "../../../components/ui";
 import type { Tab } from "../../../components/ui";
-import { formatDateTime, formatNumber, formatPercent } from "../../../lib/format";
+import { formatEventDateTime } from "../../events/formatEventDateTime";
+import { formatNumber, formatPercent } from "../../../lib/format";
 import { useOrganizedAttendance, type OrganizedAttendanceRow } from "../organizedEventsApi";
 import { opsQueryState, opsStatusLabel } from "../opsPresentation";
 
@@ -24,7 +25,7 @@ export function OrganizedAttendanceTable({ tabs, activeTab }: { tabs: Tab[]; act
   const columns: DataTableColumn<OrganizedAttendanceRow>[] = [
     { key: "title", header: t`Event`, phone: "title" },
     { key: "venue_name", header: t`Venue` },
-    { key: "starts_at", header: t`Starts`, render: row => formatDateTime(row.starts_at) },
+    { key: "starts_at", header: t`Starts`, render: row => formatEventDateTime(row.starts_at, row.timezone_name) },
     { key: "status", header: t`Status`, phone: "status", render: row => <StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} /> },
     { key: "registered", header: t`Registered`, className: "tabular-nums", render: row => formatNumber(row.registered) },
     { key: "attended", header: t`Attended`, className: "tabular-nums", render: row => formatNumber(row.attended) },

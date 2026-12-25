@@ -29,7 +29,7 @@ export function FinanceEventPicker({ makerspaceId, value, onChange }: { makerspa
     <Field label={t`Event`} hint={!found.length ? t`No events match your search.` : events.data?.next ? t`Showing the latest events. Search by name to find an older one.` : undefined}>
       <select className="desk-input" value={value} onChange={event => { setChosen(rows.find(row => String(row.id) === event.target.value) ?? null); onChange(event.target.value); }}>
         <option value="">{t`Choose an event`}</option>
-        {rows.map(row => <option key={row.id} value={String(row.id)}>{row.title} · {formatDate(row.starts_at)}</option>)}
+        {rows.map(row => <option key={row.id} value={String(row.id)}>{row.title} · {formatDate(row.starts_at, { dateStyle: "medium", timeZone: row.timezone_name })}</option>)}
       </select></Field>
   </div>;
 }

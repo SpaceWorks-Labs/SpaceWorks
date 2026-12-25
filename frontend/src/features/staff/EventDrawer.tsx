@@ -121,7 +121,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
   return <EventTimeZone.Provider value={event?.timezone_name || undefined}><ProgrammeSessionBoundary error={eventQuery.error}>
     <div onClickCapture={tabs.onClickCapture}>
       <DetailLayout title={event?.title ?? t`Event details`} back={{ label: t`All events`, onClick: onClose }}
-        identity={event ? { kind: "date", date: event.starts_at } : undefined}
+        identity={event ? { kind: "date", date: event.starts_at, timeZone: event.timezone_name || undefined } : undefined}
         status={event ? <StatusBadge domain="event" status={event.status} label={opsStatusLabel(event.status)} /> : undefined}
         meta={event ? [...(recurring ? [recurring] : []), event.is_public ? t`Public` : t`Private`, event.location, (event.capacity ? t`${ph({ registered: guestCounts(event).going })} / ${ph({ capacity: event.capacity })} going` : t`${ph({ registered: guestCounts(event).going })} / unlimited going`)] : undefined}
         state={opsQueryState(eventQuery, t`this event`)} tabs={tabs.tabs} activeTab={tabs.active}

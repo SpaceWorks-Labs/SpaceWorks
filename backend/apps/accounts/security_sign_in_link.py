@@ -160,14 +160,26 @@ def renewable(user, alert_id):
 
 def _undelivered(links):
     """Ids of the links whose mail certainly never left; an uncertain answer is not among them."""
-    from django.db.models import Q
-
     from apps.integrations.models import EmailLog
 
-    refused = Q(status="skipped") | Q(status__in=("failed", "pending"),
-                                      source_metadata__acceptance="definite_nonacceptance")
-    return set(EmailLog.objects.filter(refused, source_kind=SOURCE, source_id__in=[link.pk for link in links])
-               .values_list("source_id", flat=True))
+    rows = EmailLog.objects.filter(source_kind=SOURCE, source_id__in=[link.pk for link in links])
+    return {pk for pk, status, metadata in rows.values_list("source_id", "status", "source_metadata")
+            if _never_left(status, metadata)}
+
+
+def _never_left(status, metadata):
+    """A mail skipped on a retry may still have arrived with its first, unanswered try."""
+    acceptance = metadata.get("acceptance")
+    if status == "skipped":
+        return acceptance != "unknown"
+    return status in ("failed", "pending") and acceptance == "definite_nonacceptance"
+
+
+def acceptance_after(metadata, refused):
+    """What to record for this try: once a try may have arrived, a later refusal does not undo it."""
+    if refused and metadata.get("acceptance") != "unknown":
+        return "definite_nonacceptance"
+    return "unknown"
 
 
 def _by_secret(raw):

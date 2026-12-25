@@ -212,8 +212,12 @@ def _deliver(log):
             from .mail_providers.delivery import definite_nonacceptance
             refused = definite_nonacceptance(exc) or (isinstance(exc, BudgetDeferred)
                 and (exc.retry_at is not None or exc.code == "email_tick_budget_exhausted"))
-            log.source_metadata = {**log.source_metadata, "acceptance":
-                "definite_nonacceptance" if refused else "unknown"}
+            if log.source_kind == "accounts.sign_in_link":
+                from apps.accounts.security_sign_in_link import acceptance_after
+                acceptance = acceptance_after(log.source_metadata, refused)
+            else:
+                acceptance = "definite_nonacceptance" if refused else "unknown"
+            log.source_metadata = {**log.source_metadata, "acceptance": acceptance}
             log.email_retryable = False
             lease_save(log, ["source_metadata", "email_retryable", "updated_at"])
         if isinstance(exc, BudgetDeferred):

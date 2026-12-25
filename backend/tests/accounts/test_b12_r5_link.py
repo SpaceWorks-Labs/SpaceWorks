@@ -225,3 +225,18 @@ def test_a_waiting_link_never_rides_a_later_alert(mail, django_capture_on_commit
         security_alerts.create(User.objects.get(pk=user.pk), "mfa_changed")
 
     assert mail and _mailed_links(mail) == []
+
+
+@pytest.mark.parametrize("status,acceptance,never", [
+    ("skipped", None, True), ("skipped", "unknown", False), ("failed", "definite_nonacceptance", True),
+    ("pending", "definite_nonacceptance", True), ("failed", "unknown", False), ("sent", None, False),
+])
+def test_which_mails_certainly_never_left(status, acceptance, never):
+    metadata = {"acceptance": acceptance} if acceptance else {}
+
+    assert security_sign_in_link._never_left(status, metadata) is never
+
+
+def test_a_later_refusal_does_not_undo_an_unanswered_try():
+    assert security_sign_in_link.acceptance_after({"acceptance": "unknown"}, True) == "unknown"
+    assert security_sign_in_link.acceptance_after({}, True) == "definite_nonacceptance"

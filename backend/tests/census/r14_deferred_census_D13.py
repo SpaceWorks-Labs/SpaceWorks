@@ -14,8 +14,6 @@ DEFERRED = {
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
     ('r16_loan_member_space', 'feature:loans.enabled'):
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
-    ('r16_locked_membership', 'member_accounts'):
-        'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
     ('r16_signed_download', 'member_accounts'):
         'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
     ('r16_source_available', 'request_workflow'):

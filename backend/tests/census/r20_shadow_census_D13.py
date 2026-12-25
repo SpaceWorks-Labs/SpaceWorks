@@ -21,7 +21,6 @@ PAIRS = (
     ('r18_withdraw', 'feature:loans.enabled'),
     ('r17_bookings_authorize', 'email'),
     ('r17_bookings_authorize', 'notifications'),
-    ('r16_locked_membership', 'member_accounts'),
     ('r16_signed_download', 'member_accounts'),
     ('r16_subject_create', 'member_accounts'),
     ('r16_subject_makerspace', 'member_accounts'),

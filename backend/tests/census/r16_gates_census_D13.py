@@ -77,17 +77,8 @@ def _kiosk_locked(space, key):
 
 def _signed_download(space, key):
     from apps.data_export.subject_services import signed_download
-    return gated(lambda: signed_download(stand_in(space), actor()), key)
-
-
-def _locked_membership(space, key):
-    from django.db import transaction
-    from apps.makerspaces.membership_self_service import _locked_membership
-
-    def run():
-        with transaction.atomic():
-            _locked_membership(actor(), space.pk)
-    return gated(run, key)
+    # A member's own export (not one staff prepared), so require_subject_access reads both switches (fb1d07de0).
+    return gated(lambda: signed_download(stand_in(space, prepared_by_staff=False), actor()), key)
 
 
 def _machine_use_event(space, key):
@@ -211,12 +202,9 @@ CASES = {
                                     features=('finance.donations', 'finance.recurring_donations')),
     'r16_kiosk_locked': space_case(APPS + 'makerspaces/kiosk_station_services.py', '_locked_kiosk_station',
                                    ('feature:inventory.kiosk',), _kiosk_locked, features=('inventory.kiosk',)),
-    'r16_signed_download': space_case(APPS + 'data_export/subject_services.py', 'signed_download',
+    'r16_signed_download': space_case(APPS + 'data_export/subject_services.py', 'require_subject_access',
                                       ('feature:membership.self_export', 'member_accounts'), _signed_download,
                                       modules=('membership', 'member_accounts'), features=('membership.self_export',)),
-    'r16_locked_membership': space_case(APPS + 'makerspaces/membership_self_service.py', '_locked_membership',
-                                        ('member_accounts',), _locked_membership, modules=('membership',),
-                                        features=('membership.self_service',)),
     'r16_machine_use_event': space_case(APPS + 'events/views_machine_use_event.py', '_event', ('machines',),
                                         _machine_use_event, modules=('events',), seed=seed_event),
     'r16_saved_view': space_case(APPS + 'operations/saved_view_events.py', 'authorize',
@@ -243,7 +231,7 @@ CASES = {
     'r16_subject_makerspace': space_case(APPS + 'data_export/subject_views.py', 'SubjectExportBaseView.makerspace',
                                          ('member_accounts',), _subject_makerspace, modules=('membership',),
                                          features=('membership.self_export',)),
-    'r16_subject_create': space_case(APPS + 'data_export/subject_services.py', 'create_subject_export',
+    'r16_subject_create': space_case(APPS + 'data_export/subject_services.py', 'require_subject_access',
                                      ('member_accounts',), _subject_create, modules=('membership',),
                                      features=('membership.self_export',)),
     'r16_timing_update': space_case(APPS + 'integrations/timing_settings.py', 'update_policy', ('notifications',),

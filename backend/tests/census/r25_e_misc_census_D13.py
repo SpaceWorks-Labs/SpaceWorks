@@ -57,6 +57,22 @@ def _export(space, key):
     return bool(seen)
 
 
+
+def _visible_jobs(space, key):
+    """A member's own (not staff-prepared) export is listed only while the member's own export is on (fb1d07de0)."""
+    from datetime import timedelta
+    from uuid import uuid4
+    from django.utils import timezone
+    from apps.data_export import subject_services as services
+    from apps.data_export.models import DataExportJob
+    user, identifier = member_row(space).user, uuid4()
+    DataExportJob.objects.create(
+        id=identifier, makerspace=fresh(space), requested_by=user, fidelity=services.SUBJECT_FIDELITY,
+        object_key='data-exports/%d/subjects/%s.zip' % (space.pk, identifier),
+        expires_at=timezone.now() + timedelta(hours=1))
+    return services.visible_own_jobs(user, fresh(space)).filter(pk=identifier).exists()
+
+
 def seed_machine_member(space):
     seed_machine(space)
     seed_member(space)
@@ -187,9 +203,13 @@ CASES = {
     'r25e_supervised_open': space_case(APPS + 'machines/views_supervised.py', 'SupervisedSessionOpenView.post', ('events',),
                                        _supervised_open, modules=('machines', 'events'),
                                        features=('machines.supervised_sessions',), seed=seed_machine_member),
-    'r25e_subject_export': value_case(APPS + 'data_export/subject_services.py', 'run_subject_export',
+    'r25e_subject_export': value_case(APPS + 'data_export/subject_services.py', 'require_subject_access',
                                       ('feature:membership.self_export', 'member_accounts'), _export, modules=MEMBERSHIP,
                                       features=('membership.self_export',), seed=seed_member),
+    'r25e_visible_jobs': value_case(APPS + 'data_export/subject_services.py', 'visible_own_jobs',
+                                    ('feature:membership.self_export',), _visible_jobs,
+                                    modules=MEMBERSHIP + ('member_accounts',),
+                                    features=('membership.self_export',), seed=seed_member),
     'r25e_member_print': D((APPS + 'card_designs/views_print_face.py', 'MemberCardPrintFaceView.printable_card'),
                            ('feature:membership.card_desk_print',), _member_print, _reach, modules=MEMBERSHIP,
                            seed=seed_member_card),

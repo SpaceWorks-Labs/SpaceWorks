@@ -222,7 +222,8 @@ CASES = {
                                      ('membership', 'feature:membership.self_export'),
                                      _subject_makerspace, modules=('membership', 'member_accounts'),
                                      features=('membership.self_export',)),
-    'subject_create': space_case(APPS + 'data_export/subject_services.py', 'create_subject_export',
+    # fb1d07de0 (persona-fx-setup F7): create, run and download share require_subject_access, which reads both switches.
+    'subject_create': space_case(APPS + 'data_export/subject_services.py', 'require_subject_access',
                                  ('feature:membership.self_export',), _subject_create,
                                  modules=('membership', 'member_accounts'), features=('membership.self_export',)),
     'decision_event': space_case(APPS + 'events/booking_decision_access.py', 'authorized_event', ('bookings',),

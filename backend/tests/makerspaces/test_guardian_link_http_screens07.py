@@ -320,10 +320,47 @@ def test_a_name_added_later_is_compared_with_who_signed(mails, name, kept):
     assert named.data["consent_state"] == ("valid" if kept else "none")
 
 
+def _inbox(space, on=True):
+    """Members of the space get this notice in their inbox, or nowhere: e-mail for it is off by default."""
+    from apps.integrations.models import NotificationPreference
+    space.refresh_from_db()
+    space.enabled_modules = sorted(set(space.enabled_modules) | {"notifications"})
+    space.enabled_features = sorted(set(space.enabled_features) | {"notifications.member_inbox"})
+    space.save(update_fields=["enabled_modules", "enabled_features"])
+    for channel in ("in_app", "email"):
+        NotificationPreference.objects.update_or_create(
+            makerspace=space, feature="members", channel=channel, defaults={"enabled": on and channel == "in_app"})
+
+
+# screens-07 r8 F1
+@pytest.mark.parametrize("why", ["suspended", "deletion", "left", "muted", "channels"])
+def test_a_guardian_no_message_can_reach_is_not_said_to_be_asked(mails, why):
+    from apps.integrations.models import NotificationEnvelope
+    space, staff, _child, profile, guardian = _connected(f"guardian-unreached-{why}")
+    minors.revoke_consent(staff, minors.current_consent(profile))
+    _inbox(space, on=why != "channels")
+    if why == "suspended":
+        guardian.access_status = "suspended"
+        guardian.save(update_fields=["access_status"])
+    elif why == "deletion":
+        guardian.deletion_requested_at = timezone.now()
+        guardian.save(update_fields=["deletion_requested_at"])
+    elif why in ("left", "muted"):
+        _connect(space, guardian)
+        MakerspaceMembership.objects.filter(makerspace=space, user=guardian).update(
+            **({"status": "revoked"} if why == "left" else {"receives_notifications": False}))
+    before = NotificationEnvelope.objects.filter(makerspace=space).count()
+    asked = _staff(staff).post(_url("admin-minor-guardian-link", space, profile.pk))
+    assert asked.status_code == 200 and asked.data["guardian_asked"] is False
+    assert not AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_asked_again").exists()
+    assert NotificationEnvelope.objects.filter(makerspace=space).count() == before  # the trial envelope is gone
+
+
 # screens-07 r6 F2: nobody asked a connected guardian again after their consent had ended.
 def test_a_connected_guardian_is_asked_again_after_the_consent_ended(mails):
     from apps.integrations.models import NotificationEnvelope
     space, staff, _child, profile, _guardian = _connected("guardian-ask-again")
+    _inbox(space)
     url = _url("admin-minor-guardian-link", space, profile.pk)
     notices = NotificationEnvelope.objects.filter(makerspace=space, event="guardian_consent_requested")
     assert _staff(staff).post(url).status_code == 409  # the consent is on file

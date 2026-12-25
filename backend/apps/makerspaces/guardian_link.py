@@ -213,7 +213,7 @@ def _ask_again(actor, profile):
                                created_at__gt=timezone.now() - ASK_PAUSE).exists():
         raise CommunityError("guardian_asked_recently", gettext(
             "The guardian was asked a moment ago. Try again in two minutes."), 429)
-    if not can_be_asked(profile.guardian_user):  # not counted: nothing goes out
+    if not can_be_asked(profile):  # not counted: nothing goes out
         return False
     if _limit_reached(profile, asked):
         raise CommunityError("guardian_link_limit", gettext(

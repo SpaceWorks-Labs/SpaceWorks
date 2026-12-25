@@ -26,7 +26,7 @@ class _Profile(SimpleNamespace):
 
 
 def _account(pk=5, email="Pat@Example.org", verified=True):
-    return SimpleNamespace(pk=pk, email=email, email_verified_at=SAVED if verified else None, is_active=True, is_tenant_dump_stub=False)
+    return SimpleNamespace(pk=pk, email=email, email_verified_at=SAVED if verified else None)
 
 
 class _Rows(list):
@@ -368,6 +368,8 @@ def ended(world, monkeypatch):
     from apps.makerspaces import notifications_guardian as notices
     world.notices, world.terms, world.scheduled = [], SimpleNamespace(version="v1"), True
     monkeypatch.setattr("apps.accounts.principal_guards.is_anonymous_requester", lambda user: False)
+    world.can_be_asked = notices.can_be_asked  # the real one: `delivery` below
+    monkeypatch.setattr(notices, "can_be_asked", lambda profile: True)
     world.consents = [SimpleNamespace(pk=4)]
     world.profile.guardian_user = _account()
     monkeypatch.setattr(minors, "active_terms", lambda space: world.terms)
@@ -450,12 +452,6 @@ def test_nobody_was_asked_when_no_notice_was_scheduled(ended):
     assert _ask(ended) is False
 
 
-@pytest.mark.parametrize("why", ["is_tenant_dump_stub", "is_active"])
-def test_an_account_nobody_uses_yet_is_not_asked_and_not_counted(ended, why):
-    setattr(ended.profile.guardian_user, why, why == "is_tenant_dump_stub")
-    assert _ask(ended) is False and ended.audited == [] and ended.notices == []
-
-
 def test_accounts_without_an_address_do_not_share_the_limit(ended):
     ended.profile.guardian_user, ended.profile.guardian_email = _account(email=""), ""
     sibling = _Profile(pk=7, makerspace=SPACE, guardian_user=_account(8, ""), guardian_email="", cleared_at=None)
@@ -478,3 +474,67 @@ def test_not_me_holds_for_an_account_without_an_address(ended, merged):
     _not_asked(ended, "guardian_link_refused", 409)
     ended.profile.guardian_user = _account(11, "")  # somebody else
     assert _ask(ended) is True
+
+
+# screens-07 r8 F1: the real `resolve` and `eligible_owner` of the delivery decide; only their queries are stubbed.
+@pytest.fixture
+def delivery(ended, monkeypatch):
+    from apps.accounts.models_user import User
+    from apps.integrations import notification_resolution as rules, recipients_owners
+    from apps.integrations.models_contract import NotificationEnvelope
+    from apps.makerspaces import notifications_guardian as notices
+    from apps.makerspaces.models import Makerspace
+    ended.usable, ended.membership = True, SimpleNamespace(status="active", receives_notifications=True)
+    ended.on, ended.chosen, ended.tried, ended.undone = {"email", "in_app"}, None, [], []
+    guardian = User(pk=5, email="pat@example.org", email_verified_at=SAVED)
+    ended.profile.guardian_user = guardian
+
+    def emit(*, makerspace, recipient, revision, source_id, subject, dedup_key, **kw):
+        ended.tried.append((makerspace, recipient, source_id, revision, subject))
+        return NotificationEnvelope(makerspace=Makerspace(pk=1), recipient=recipient, source_id=str(source_id), revision=revision, **kw)
+
+    for model in (NotificationEnvelope, Makerspace, User):
+        monkeypatch.setattr(model, "refresh_from_db", lambda self, **kw: None)
+    monkeypatch.setattr(notices, "emit", emit)
+    monkeypatch.setattr(notices, "transaction", SimpleNamespace(atomic=nullcontext, set_rollback=ended.undone.append))
+    monkeypatch.setattr(notices, "can_be_asked", ended.can_be_asked)
+    monkeypatch.setattr(recipients_owners, "owner_accounts", lambda: SimpleNamespace(
+        filter=lambda pk: SimpleNamespace(exists=lambda: ended.usable)))
+    monkeypatch.setattr(recipients_owners, "owner_membership", lambda space, user_id: ended.membership)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
+    monkeypatch.setattr("apps.integrations.recipients.has_selection", lambda *args: ended.chosen is not None)
+    monkeypatch.setattr("apps.integrations.recipients.requester_selected", lambda *args: ended.chosen)
+    monkeypatch.setattr("apps.integrations.recipients.feature_available", lambda *args, **kw: True)
+    monkeypatch.setattr("apps.integrations.notification_direct_mail.reserved", lambda envelope: False)
+    monkeypatch.setattr("apps.integrations.notification_catalog.is_notification_enabled", lambda space, feature, channel: channel in ended.on)
+    for name, answer in (("source_eligible", True), ("preference_for", None), ("consented_channels", []), ("personal_enabled", True),
+                         ("module_enabled", True), ("feature_enabled", True), ("email_module_blocks", False), ("blocked_reason", ""),
+                         ("policy_rows", SimpleNamespace(filter=lambda **kw: _Rows()))):
+        monkeypatch.setattr(rules, name, lambda *args, _answer=answer, **kw: _answer)
+    monkeypatch.setattr(rules.rbac, "effective_actions", lambda user, space_id: set())
+    return ended
+
+
+@pytest.mark.parametrize("on", [{"email", "in_app"}, {"email"}, {"in_app"}], ids=["both", "e-mail", "inbox"])
+def test_a_guardian_the_delivery_reaches_is_asked(delivery, on):
+    delivery.on = on
+    assert _ask(delivery) is True and len(delivery.notices) == 1
+    assert delivery.audited == [(9, "membership.minor_guardian_asked_again")]
+    assert [row[1:3] for row in delivery.tried] == [(delivery.profile.guardian_user, 6)] and delivery.undone == [True]
+
+
+@pytest.mark.parametrize("change", [
+    {"usable": False}, {"membership": SimpleNamespace(status="revoked", receives_notifications=True)},
+    {"membership": SimpleNamespace(status="active", receives_notifications=False)}, {"on": set()}, {"chosen": False},
+], ids=["account-suspended", "membership-ended", "notices-off", "no-mail-and-no-inbox", "space-does-not-tell-the-person"])
+def test_nobody_is_said_to_be_asked_when_no_message_can_arrive(delivery, change):
+    vars(delivery).update(change)
+    assert _ask(delivery) is False and delivery.audited == [] and delivery.notices == []
+    assert delivery.undone == [True]  # the trial envelope never stays
+
+
+def test_a_fault_in_the_check_never_breaks_the_page(delivery, monkeypatch):
+    def broken(**kw):
+        raise RuntimeError("database")
+    monkeypatch.setattr("apps.makerspaces.notifications_guardian.emit", broken)
+    assert _ask(delivery) is False and delivery.audited == []

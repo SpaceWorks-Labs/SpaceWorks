@@ -7,13 +7,19 @@ Owner leg only,
 to the guardian: it never carries the minor's name, age or any detail (the guardian reads those after signing
 in), and the minor is never notified. Staff made the record and the audit row keeps it.
 """
+import logging
+
+from django.db import transaction
 from django.utils.translation import gettext
 
 from apps.accounts import rbac
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
 from apps.integrations.notification_links import local_link
+from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.operations.notifications_p2 import body, fanout as staff_fanout, safe_notification, staff_link
+
+logger = logging.getLogger(__name__)
 
 KIND = "members.guardian_consent"
 EVENT = "guardian_consent_requested"
@@ -41,10 +47,28 @@ def _version(profile):
     return revision(profile.pk, profile.guardian_user_id, terms.version if terms else "", *_asks(profile))
 
 
-def can_be_asked(user):
-    """A notice for anybody else reaches no one. Asked first, because a deferred fan-out always answers "scheduled"."""
+def can_be_asked(profile):
+    """Would the notice reach the connected guardian now? Answered by the delivery's own rules (screens-07 r8 F1).
+
+    They read a saved envelope, so one is written and taken back at once: nothing is queued. Asked before the notice
+    itself, because a deferred fan-out always answers "scheduled". A fault means no: the notice would meet it too.
+    """
     from apps.accounts.principal_guards import is_anonymous_requester
-    return user.is_active and not user.is_tenant_dump_stub and not is_anonymous_requester(user)
+    from apps.integrations.notification_resolution import resolve
+    guardian = profile.guardian_user
+    if is_anonymous_requester(guardian):
+        return False
+    try:
+        with transaction.atomic():
+            reached = bool(resolve(emit(
+                makerspace=profile.makerspace, recipient=guardian, feature="members", stream="membership", event=EVENT,
+                audience="requester", source_kind=KIND, source_id=profile.pk, revision=_version(profile), subject=profile,
+                dedup_key=f"{KIND}:{profile.pk}:reach")))
+            transaction.set_rollback(True)
+    except Exception as exc:
+        logger.warning("guardian_reach_check_failed", extra={"failure_type": type(exc).__name__})
+        return False
+    return reached
 
 
 @safe_adapter

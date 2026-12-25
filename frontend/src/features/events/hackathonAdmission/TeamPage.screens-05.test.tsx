@@ -76,6 +76,18 @@ describe('team page', () => {
     expect(screen.getByText('You have unsaved changes.')).toBeVisible();
   });
 
+  it('says before the save that someone else changed the same field (screens-04-r3 F5)', () => {
+    const queries = client(), view = render(tree(queries));
+    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Builders' } });
+    state.team = team({ version: 8, finder_intro: 'New words' });
+    view.rerender(tree(queries));
+    expect(screen.queryByText(/changed elsewhere/)).toBeNull();
+    state.team = team({ version: 9, name: 'Sailors' });
+    view.rerender(tree(queries));
+    expect(screen.getByText(/changed elsewhere/)).toBeVisible();
+    expect(screen.getByLabelText('Team name')).toHaveValue('Builders');
+  });
+
   it('follows the server while nothing is typed', () => {
     const queries = client(), view = render(tree(queries));
     state.team = team({ version: 8, finder_intro: 'New words' });

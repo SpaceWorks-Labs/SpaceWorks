@@ -9,13 +9,14 @@ import { LiveStatus } from "../../../components/ui/LiveStatus";
 const NOBODY: number[] = [];
 
 export function BillingContacts({ makerspaceId, invoice }: { makerspaceId: number; invoice: HostingInvoice }) {
-  const { value: selected, set: setSelected, reset, edited } = useServerDraft(invoice.billing_contact_ids ?? NOBODY);
+  const { value: selected, set: setSelected, saved, edited } = useServerDraft(invoice.billing_contact_ids ?? NOBODY);
   const client = useQueryClient();
   const save = useMutation({
     mutationFn: () => staffRequest(`/admin/makerspace/${makerspaceId}/hosting-invoices`, {
       method: "PATCH", body: JSON.stringify({ invoice_id: invoice.id, billing_contact_ids: selected }),
     }),
-    onSuccess: async () => { await client.invalidateQueries({ queryKey: ["space-hosting-invoices", makerspaceId] }); reset(); },
+    onMutate: () => selected,
+    onSuccess: async (_data, _next, sent) => { await client.invalidateQueries({ queryKey: ["space-hosting-invoices", makerspaceId] }); saved(sent); },
   });
   if (!invoice.billing_contact_options) return null;
   return <form aria-label={t`Billing contacts for ${ph({ invoiceNumber: invoice.number })}`} className="grid gap-2" onSubmit={event => {

@@ -1,7 +1,5 @@
-import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
-import { LiveStatus } from "../../components/ui/LiveStatus";
 import { keepTyped } from "../../lib/keepTyped";
 import { useUnsavedWork } from "../../lib/unsavedWork";
 
@@ -42,7 +40,4 @@ export function useServerDraft<V extends object>(server: V | undefined, version:
   return { values, setValues, changedElsewhere: conflict && Boolean(server) && !same(values, server), reseed };
 }
 
-/** Says that a typed field was also changed by someone else. Not shown while this form's own save is running. */
-export function ChangedElsewhereNote({ show }: { show: boolean }) {
-  return show ? <LiveStatus className="text-sm text-warn-ink">{t`This changed elsewhere while you were editing. Your text is kept, and saving replaces the other change.`}</LiveStatus> : null;
-}
+export { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";

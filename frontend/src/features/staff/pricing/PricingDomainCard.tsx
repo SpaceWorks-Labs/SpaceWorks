@@ -15,6 +15,7 @@ import { RentalTimingControl } from "./RentalTimingControl";
 import { REFUSALS, pricingApi, pricingError, pricingKeys, type PricingDefault, type PricingImpact } from "./pricingApi";
 import { flattenDraft, toDraft, toWrite, unflattenDraft, validateDraft, type DraftProblems, type FlatDraft, type PricingDraft } from "./pricingDraft";
 import { workedExample } from "./pricingMath";
+import { ChangedElsewhereNote } from "../../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { SpokenAfterPause } from "../../../components/ui/SpokenAfterPause";
@@ -26,7 +27,7 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
   const card = useQuery({ queryKey: key, queryFn: () => pricingApi.card(makerspaceId, domain) });
   // Changing the currency or the rental timing refetches this card: typed prices survive that, one input at a time.
   const stored = useMemo<PricingDraft | null>(() => card.data ? toDraft(card.data) : null, [card.data]);
-  const { value: flat, set: setFlat, reset: resetDraft } = useServerDraft<FlatDraft | null>(stored && flattenDraft(stored));
+  const { value: flat, set: setFlat, reset: resetDraft, changedElsewhere } = useServerDraft<FlatDraft | null>(stored && flattenDraft(stored));
   const draft = stored && flat && unflattenDraft(stored, flat);
   // Refused with 409 when a colleague saved after this card was read (screens-02b-r3 F1).
   const body = (data: PricingDefault) => ({ ...toWrite(data, draft!), expected_version: data.version });
@@ -93,6 +94,7 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
       <p className="text-xs text-muted">{t`Before tax and member discounts.`}</p>
     </aside> : null}
     {domain === "loans" ? <RentalTimingControl makerspaceId={makerspaceId} /> : null}
+    <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
     {data.editable && !readOnlyArea ? <div className="flex flex-wrap items-center gap-2">
       <SettingsEditorActions dirty={dirty} pending={preview.isPending || save.isPending} disabled={disabled}
         onSave={submit} onDiscard={() => { resetDraft(); setProblems({}); preview.reset(); save.reset(); }} />

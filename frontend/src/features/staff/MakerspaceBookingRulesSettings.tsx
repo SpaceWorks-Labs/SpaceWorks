@@ -11,10 +11,12 @@ import { useStaffGet } from "./StaffPanels";
 import type { Makerspace } from "./panels/shared";
 import { bookingKeys } from "./bookingsApi";
 import type { Paginated } from "./eventsApiTypes";
+import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { parseIntegerDraft } from "../../lib/integerDraft";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 type SpaceRules = {
@@ -97,7 +99,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
   const queryClient = useQueryClient();
   // r3 F4: a refetch (a colleague saving another rule) never replaces typed boxes; untouched ones follow the server.
   const server = useMemo(() => draftFromSpace(space), [space]);
-  const { value: draft, set: setDraft, reset, saved } = useServerDraft(server);
+  const { value: draft, loaded, set: setDraft, reset, saved, changedElsewhere } = useServerDraft(server);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [rowError, setRowError] = useState("");
 
@@ -105,10 +107,8 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
     mutationFn: (sent: RuleDraft) =>
       staffRequest<SpaceRules>(`/admin/spaces/${space.id}/booking-rules/`, {
         method: "PATCH",
-        body: JSON.stringify({
-          ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, Number(sent[key])])),
-          approval_mode: sent.approval_mode,
-        }),
+        // Only the changed rules: an old page never puts back what a colleague changed.
+        body: JSON.stringify(changedOnly(rulesOf(sent), rulesOf(loaded))),
       }),
     onMutate: () => {
       setFieldErrors({});
@@ -119,14 +119,16 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
       setFieldErrors(parsed.fieldErrors);
       setRowError(parsed.rowError);
     },
-    onSuccess: (_data, sent) => {
-      saved(sent);
+    onSuccess: (data, sent) => {
+      queryClient.setQueriesData<Paginated<SpaceRules>>({ queryKey: ["booking-rule-spaces", makerspaceId] },
+        old => old && { ...old, results: old.results.map(row => row.id === space.id ? { ...row, ...data } : row) });
+      saved(sent, draftFromSpace({ ...space, ...data }));
       queryClient.invalidateQueries({ queryKey: ["booking-rule-spaces", makerspaceId] });
       queryClient.invalidateQueries({ queryKey: bookingKeys.spaces(makerspaceId) });
       queryClient.invalidateQueries({ queryKey: bookingKeys.detail(space.id) });
     },
   });
-  const dirty = JSON.stringify(draft) !== JSON.stringify(server);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(loaded);
   // P7-F2: an emptied box is refused here, never sent as 0 (0 cutoff = "cancel any time").
   const fields = NUMBER_FIELDS();
   const localErrors: FieldErrors = Object.fromEntries(fields.map(({ key, min, max }) => [key, parseIntegerDraft(draft[key], min, max).error ?? undefined]));
@@ -185,12 +187,17 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
           ) : null}
         </label>
       </div>
+      <ChangedElsewhereNote show={changedElsewhere && !updateRules.isPending} />
       <div>
         <SettingsEditorActions dirty={dirty} onDiscard={() => { reset(); setFieldErrors({}); setRowError(""); }} pending={updateRules.isPending} disabled={updateRules.isPending || invalid} />
       </div>
       {rowError ? <ErrorText message={rowError} onRetry={isRetryable(updateRules.error) && dirty ? submit : undefined} /> : null}
     </form>
   );
+}
+
+function rulesOf(draft: RuleDraft) {
+  return { ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, Number(draft[key])])), approval_mode: draft.approval_mode };
 }
 
 function draftFromSpace(space: SpaceRules): RuleDraft {

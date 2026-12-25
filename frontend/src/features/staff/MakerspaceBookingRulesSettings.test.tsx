@@ -61,3 +61,37 @@ it("r3 F4: a colleague's save refreshing the room keeps the typed buffer and tak
   await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Maximum booking advance (days) for Studio" })).toHaveValue(30));
   expect(before).toHaveValue(15);
 });
+
+it("a second save sends only its own field while the reload is still out (screens-04-r3 F2)", async () => {
+  request.mockReset();
+  let loads = 0;
+  request.mockImplementation(async (_path: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") return { ...rules, buffer_before_minutes: 15, ...JSON.parse(String(init.body)) };
+    if (loads++) return new Promise(() => undefined);
+    return { count: 1, next: null, previous: null, results: [rules] };
+  });
+  mount();
+  const before = await screen.findByRole("spinbutton", { name: "Buffer before (minutes) for Studio" });
+  const after = screen.getByRole("spinbutton", { name: "Cleanup after (minutes) for Studio" });
+  fireEvent.change(before, { target: { value: "15" } });
+  fireEvent.submit(before.closest("form")!);
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  await waitFor(() => expect(before).toBeEnabled());
+  expect(before).toHaveValue(15);
+  fireEvent.change(after, { target: { value: "10" } });
+  fireEvent.submit(after.closest("form")!);
+  await waitFor(() => expect(patches()).toHaveLength(2));
+  expect(patches().map(([, init]) => JSON.parse(String(init.body)))).toEqual([{ buffer_before_minutes: 15 }, { buffer_after_minutes: 10 }]);
+});
+
+it("says that a colleague changed the same rule before the save (r4 F5)", async () => {
+  request.mockReset();
+  let served = rules;
+  request.mockImplementation(async () => ({ count: 1, next: null, previous: null, results: [served] }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MakerspaceBookingRulesSettings makerspace={{ id: 7 }} /></QueryClientProvider>);
+  fireEvent.change(await screen.findByRole("spinbutton", { name: "Buffer before (minutes) for Studio" }), { target: { value: "15" } });
+  served = { ...rules, buffer_before_minutes: 20 };
+  await act(() => client.invalidateQueries());
+  expect(await screen.findByText(/^This changed elsewhere while you were editing/)).toBeVisible();
+});

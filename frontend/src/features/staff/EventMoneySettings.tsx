@@ -7,6 +7,7 @@ import type { EventMoneySettingsRead, PatchedEventMoneySettingsInput } from "../
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 type Draft = { prize_tds_enabled: boolean; prize_tds_rate: string; prize_tds_threshold: string; payee_templates: string[] };
@@ -34,7 +35,7 @@ export function EventMoneySettings({ makerspaceId }: { makerspaceId: number }) {
   const key = ["event-money-settings", makerspaceId];
   const path = `/admin/makerspace/${makerspaceId}/event-money-settings`;
   const settings = useQuery({ queryKey: key, queryFn: () => staffRequest<EventMoneySettingsRead>(path), enabled: expanded });
-  const { value: draft, set: setDraft, saved, reset } = useServerDraft<Draft | null>(settings.data ? draftFrom(settings.data) : null);
+  const { value: draft, set: setDraft, saved, reset, changedElsewhere } = useServerDraft<Draft | null>(settings.data ? draftFrom(settings.data) : null);
   const save = useMutation({
     mutationFn: (body: PatchedEventMoneySettingsInput) => staffRequest<EventMoneySettingsRead>(path, { method: "PATCH", body: JSON.stringify(body) }),
     onMutate: () => draft,
@@ -70,6 +71,7 @@ export function EventMoneySettings({ makerspaceId }: { makerspaceId: number }) {
                 {pair[0]} · {methodLabels()[pair[1]] ?? pair[1]}</label>; })}
           </div> : <LiveStatus className="text-sm text-muted">{t`This deployment offers no payee options to choose from.`}</LiveStatus>}
         </fieldset>
+        <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
         <SettingsEditorActions dirty={dirty} onDiscard={reset} pending={save.isPending} disabled={save.isPending} />
         {save.isSuccess ? <LiveStatus>{t`Prize tax and payee settings saved.`}</LiveStatus> : null}
       </form> : null}

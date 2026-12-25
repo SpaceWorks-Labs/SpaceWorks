@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { Card } from '../../../components/ui'
 import type { Team } from './types'
+import { ChangedElsewhereNote } from '../../../components/ui/ChangedElsewhereNote'
 import { useServerDraft } from '../../../lib/useServerDraft'
 
 type Draft = { name: string; intro: string; skills: string; seeking: boolean }
@@ -8,7 +9,7 @@ type Draft = { name: string; intro: string; skills: string; seeking: boolean }
 export function TeamEditor({ team, pending, onSave }: { team?: Team; pending: boolean
   onSave: (body: Record<string, unknown>, onDone: () => void) => void }) {
   // screens-05 F7, r2 F5: a newer team never replaces what was typed here, and text typed while a save runs stays.
-  const { value: draft, set, saved, edited } = useServerDraft<Draft>({ name: team?.name ?? '', intro: team?.finder_intro ?? '',
+  const { value: draft, set, saved, edited, changedElsewhere } = useServerDraft<Draft>({ name: team?.name ?? '', intro: team?.finder_intro ?? '',
     skills: team?.skills.join(', ') ?? '', seeking: team?.seeking_members ?? false })
   const { name, intro, skills, seeking } = draft
   const change = (patch: Partial<Draft>) => set(current => ({ ...current, ...patch }))
@@ -21,6 +22,7 @@ export function TeamEditor({ team, pending, onSave }: { team?: Team; pending: bo
     <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={seeking} onChange={e => change({ seeking: e.target.checked })} />{t`Show this team in the team finder.`}</label>
     <p className="text-sm text-muted">{t`Your introduction and chosen skills are visible to eligible participants. Keep private contact details out of your introduction.`}</p>
     <p role="status" className={team && edited ? "text-sm text-ink" : "sr-only"}>{team && edited ? t`You have unsaved changes.` : ""}</p>
+    <ChangedElsewhereNote show={changedElsewhere && !pending} />
     <button className="desk-button-primary justify-self-start" disabled={pending} type="submit">{team ? t`Save team` : t`Create team`}</button>
   </form></Card>
 }

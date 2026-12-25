@@ -44,3 +44,44 @@ it("a field that was not typed follows a colleague's change, so a save cannot pu
   rerender({ server: { lead: 21, grace: 1 } });
   expect(result.current.value).toEqual({ lead: 21, grace: 6 });
 });
+
+it("shows what was saved until the reload arrives, also when it never does (screens-04-r3 F2)", () => {
+  const { result, rerender } = renderHook(({ server }) => useServerDraft(server), { initialProps: { server: { lat: "1", radius: "25" } } });
+  act(() => result.current.set(current => ({ ...current, lat: "2" })));
+  act(() => result.current.saved(result.current.value));
+  expect(result.current).toMatchObject({ value: { lat: "2", radius: "25" }, edited: false });
+  rerender({ server: { lat: "1", radius: "25" } });
+  act(() => result.current.set(current => ({ ...current, radius: "40" })));
+  expect(result.current.value).toEqual({ lat: "2", radius: "40" });
+  act(() => result.current.reset());
+  expect(result.current.value).toEqual({ lat: "2", radius: "25" });
+  rerender({ server: { lat: "3", radius: "25" } });
+  expect(result.current.value).toEqual({ lat: "3", radius: "25" });
+});
+
+it("follows a reload that arrived before the save was reported, with the server's own spelling", () => {
+  const { result, rerender } = renderHook(({ server }) => useServerDraft(server), { initialProps: { server: "a" } });
+  act(() => result.current.set(" b "));
+  const { saved } = result.current;
+  rerender({ server: "b" });
+  act(() => saved(" b "));
+  expect(result.current).toMatchObject({ value: "b", edited: false });
+});
+
+it("says when someone else changed a typed field, and not for its own save (screens-04-r3 F5)", () => {
+  const { result, rerender } = renderHook(({ server }) => useServerDraft(server), { initialProps: { server: { name: "a", note: "" } } });
+  act(() => result.current.set(current => ({ ...current, name: "mine" })));
+  rerender({ server: { name: "a", note: "theirs" } });
+  expect(result.current.changedElsewhere).toBe(false);
+  rerender({ server: { name: "theirs", note: "theirs" } });
+  expect(result.current).toMatchObject({ changedElsewhere: true, value: { name: "mine", note: "theirs" } });
+  act(() => result.current.set(current => ({ ...current, note: "mine" })));
+  expect(result.current.changedElsewhere).toBe(true);
+  act(() => result.current.set(current => ({ ...current, name: "theirs" })));
+  expect(result.current.changedElsewhere).toBe(false);
+  const sent = result.current.value;
+  act(() => result.current.set(current => ({ ...current, note: "later" })));
+  act(() => result.current.saved(sent));
+  rerender({ server: { name: "theirs", note: "Mine" } });
+  expect(result.current).toMatchObject({ changedElsewhere: false, value: { name: "theirs", note: "later" } });
+});

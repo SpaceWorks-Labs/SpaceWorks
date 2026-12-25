@@ -13,7 +13,11 @@ export function useTeams(context: ProgrammeContext, accountId: number) {
   const action = useMutation({ mutationFn: ({ suffix, body, method = 'POST' }: {
     suffix: string; body: Record<string, unknown>; method?: 'POST' | 'PATCH'
   }) => commands.current.send<Record<string, unknown>>(base + suffix, method, body),
-    onSuccess: async () => { await Promise.all([client.invalidateQueries({ queryKey: key }),
+    onSuccess: async (answer, { method }) => {
+      // The next save sends the version this one made, also when the reload fails (screens-04-r3 F2).
+      if (method === 'PATCH') client.setQueryData<Page<Team>>([...key, 'mine'], old => old && { ...old,
+        results: old.results.map(team => team.id === answer.id ? { ...team, ...answer } : team) })
+      await Promise.all([client.invalidateQueries({ queryKey: key }),
       client.invalidateQueries({ queryKey: ["team-comments"] }),
       client.invalidateQueries({ queryKey: ["event-admission", accountId] }),
       client.invalidateQueries({ queryKey: ["team-finder", accountId] }),

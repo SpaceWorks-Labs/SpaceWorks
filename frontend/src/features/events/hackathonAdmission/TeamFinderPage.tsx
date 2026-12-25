@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ListLayout } from '../../../components/layouts'
 import { Card, ErrorText } from '../../../components/ui'
+import { ChangedElsewhereNote } from '../../../components/ui/ChangedElsewhereNote'
 import { LiveStatus } from '../../../components/ui/LiveStatus'
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { memberRequest } from '../../../lib/api'
@@ -27,10 +28,13 @@ export function TeamFinderPage({ context, accountId }: { context: ProgrammeConte
   const own = useQuery({ queryKey: [...key, 'me'], queryFn: () => memberRequest<FinderProfile>(base.slice('/api/v1'.length) + '/team-finder/me/'),
     enabled: context.programme.finder_enabled, staleTime: 0, gcTime: 0, retry: false })
   // The form starts from the saved card, or "Show my finder card" would publish an empty one over it.
-  const { value: intro, set: setIntro, saved: savedIntro } = useServerDraft(own.data?.intro ?? '')
-  const { value: profileSkills, set: setProfileSkills, saved: savedSkills } = useServerDraft((own.data?.skills ?? []).join(', '))
+  const { value: intro, set: setIntro, saved: savedIntro, changedElsewhere: introChanged } = useServerDraft(own.data?.intro ?? '')
+  const { value: profileSkills, set: setProfileSkills, saved: savedSkills, changedElsewhere: skillsChanged } = useServerDraft((own.data?.skills ?? []).join(', '))
   const action = useMutation({ mutationFn: ({ suffix, body, method = 'POST' }: { suffix: string; body: Record<string, unknown>; method?: 'POST' | 'PATCH' }) =>
-    commands.current.send(base + suffix, method, body), onSuccess: () => client.invalidateQueries({ queryKey: key }) })
+    commands.current.send<Record<string, unknown>>(base + suffix, method, body), onSuccess: (answer, { method }) => {
+      if (method === 'PATCH') client.setQueryData<FinderProfile>([...key, 'me'], old => old && { ...old, ...answer })
+      return client.invalidateQueries({ queryKey: key })
+    } })
   return <><QueryErrors queries={[own]} />{<ListLayout header={{ title: t`Find your next teammate` }} state={cards.isLoading ? { status: 'loading' }
     : cards.error ? { status: 'error', error: cards.error.message, onRetry: isRetryable(cards.error) ? () => { void cards.refetch() } : undefined } : { status: 'ready' }}
     empty={{ message: t`No teams or participants match these skills.` }}
@@ -46,6 +50,7 @@ export function TeamFinderPage({ context, accountId }: { context: ProgrammeConte
           <label className="grid gap-1 text-sm text-ink">{t`Your public introduction`}<textarea className="desk-input" maxLength={500} value={intro} onChange={e => setIntro(e.target.value)} /></label>
           <label className="grid gap-1 text-sm text-ink">{t`Your chosen skills`}<input className="desk-input" maxLength={800} value={profileSkills} onChange={e => setProfileSkills(e.target.value)} /></label>
           <p className="text-sm text-muted">{t`Share chosen skills and a short introduction. Only a currently public member profile can be linked.`}</p>
+          <ChangedElsewhereNote show={(introChanged || skillsChanged) && !action.isPending} />
           <div className="flex flex-wrap gap-2"><button className="desk-button-primary" type="submit" disabled={action.isPending || own.isPending || Boolean(own.error)}>{t`Show my finder card`}</button>
             {own.data?.opted_in ? <button className="desk-button" type="button" disabled={action.isPending} onClick={() => action.mutate({ suffix: '/team-finder/me/', method: 'PATCH',
               body: { expected_version: own.data!.version, opted_in: false } })}>{t`Hide my card now`}</button> : null}</div>

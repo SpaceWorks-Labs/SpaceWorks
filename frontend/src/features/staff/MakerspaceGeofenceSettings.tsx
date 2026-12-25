@@ -1,44 +1,54 @@
 import { t } from "@lingui/core/macro";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { ErrorText, Field, SettingsRow } from "../../components/ui";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill as Badge } from "../../components/ui";
+import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 import { staffRequest } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import type { Makerspace } from "./StaffPanels";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 type Props = { makerspace: Makerspace; settings?: Makerspace; loading: boolean };
 
-export function MakerspaceGeofenceSettings({ makerspace, settings, loading }: Props) {
+/** Another space starts clean. */
+export function MakerspaceGeofenceSettings(props: Props) {
+  return <GeofenceForm key={props.makerspace.id} {...props} />;
+}
+
+const draftFrom = (space: Makerspace) => ({ enabled: space.geofence_enabled ?? false, latitude: String(space.geofence_latitude ?? ""),
+  longitude: String(space.geofence_longitude ?? ""), radius: String(space.geofence_radius_m ?? 25) });
+
+type Draft = ReturnType<typeof draftFrom>;
+const settingsOf = ({ enabled, radius }: Draft) => ({ geofence_enabled: enabled, geofence_radius_m: Number(radius) });
+const placeOf = ({ latitude, longitude }: Draft) => ({ geofence_latitude: latitude.trim() || null, geofence_longitude: longitude.trim() || null });
+
+function GeofenceForm({ makerspace, settings, loading }: Props) {
   const queryClient = useQueryClient();
   const current = settings ?? makerspace;
-  // r3 F4: a refetch never replaces what is typed; untouched fields follow the server. Another space starts clean.
-  const server = useMemo(() => ({ enabled: current.geofence_enabled ?? false, latitude: String(current.geofence_latitude ?? ""),
-    longitude: String(current.geofence_longitude ?? ""), radius: String(current.geofence_radius_m ?? 25) }),
-  [current.geofence_enabled, current.geofence_latitude, current.geofence_longitude, current.geofence_radius_m]);
-  const { value: draft, set, reset, saved } = useServerDraft(server);
-  useEffect(() => reset(), [makerspace.id, reset]);
+  // r3 F4: a refetch never replaces what is typed; untouched fields follow the server.
+  const server = useMemo(() => draftFrom(current), [current]);
+  const { value: draft, loaded, set, reset, saved, changedElsewhere } = useServerDraft(server);
   const { enabled, latitude, longitude, radius } = draft;
   const setField = <K extends keyof typeof server>(key: K, value: (typeof server)[K]) => set(now => ({ ...now, [key]: value }));
 
   const save = useMutation({
-    mutationFn: (sent: typeof server) => staffRequest<Makerspace>(`/admin/makerspaces/${makerspace.id}`, { method: "PATCH", body: JSON.stringify({
-      geofence_enabled: sent.enabled,
-      geofence_latitude: sent.latitude.trim() || null,
-      geofence_longitude: sent.longitude.trim() || null,
-      geofence_radius_m: Number(sent.radius),
-    }) }),
-    onSuccess: (_data, sent) => {
-      saved(sent);
+    // Only what was changed is sent, so an open page never puts back a colleague's value; a place is one value of two boxes.
+    mutationFn: (sent: Draft) => staffRequest<Makerspace>(`/admin/makerspaces/${makerspace.id}`, { method: "PATCH",
+      body: JSON.stringify({ ...changedOnly(settingsOf(sent), settingsOf(loaded)),
+        ...(sent.latitude !== loaded.latitude || sent.longitude !== loaded.longitude ? placeOf(sent) : {}) }) }),
+    onSuccess: (data, sent) => {
+      queryClient.setQueryData<Makerspace>(["makerspace-settings", makerspace.id], old => old && { ...old, ...data });
+      saved(sent, draftFrom({ ...current, ...data }));
       queryClient.invalidateQueries({ queryKey: ["makerspace-settings", makerspace.id] });
       queryClient.invalidateQueries({ queryKey: ["makerspaces"] });
       queryClient.invalidateQueries({ queryKey: ["tenant-bootstrap"] });
     },
   });
-  const changed = enabled !== (current.geofence_enabled ?? false) || latitude !== String(current.geofence_latitude ?? "") || longitude !== String(current.geofence_longitude ?? "") || radius !== String(current.geofence_radius_m ?? 25);
+  const changed = JSON.stringify(draft) !== JSON.stringify(loaded);
   const disabled = loading || save.isPending;
   const submit = () => { if (changed && !disabled) save.mutate(draft); };
   const errors = placeFieldErrors(save.error, ["geofence_enabled", "geofence_latitude", "geofence_longitude", "geofence_radius_m"]);
@@ -56,6 +66,7 @@ export function MakerspaceGeofenceSettings({ makerspace, settings, loading }: Pr
       <Field label={t`Radius (metres)`} error={errors.on("geofence_radius_m")}><input className="desk-input" type="number" min="1" required disabled={disabled} value={radius} onChange={(event) => setField("radius", event.target.value)} /></Field>
     </div>
     {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) && changed && !disabled ? submit : undefined} /> : null}
+    <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
     <SettingsEditorActions dirty={changed} onDiscard={reset} pending={save.isPending} disabled={disabled || !changed} />
   </form></div></SettingsRow>;
 }

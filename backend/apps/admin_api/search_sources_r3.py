@@ -72,7 +72,10 @@ def _to_buy(hits, actor, space, term, limit):
 
 def _donations(hits, actor, space, term, limit):
     from apps.payments.donations import gates
-    if not feature_enabled(space, gates.DONATIONS) or gates.read_action(actor, space.pk) is None:
+    from apps.makerspaces.member_unit_scope import holds_space_wide
+    # A gift belongs to no unit: whoever may not open the gift list finds no gift here either (decision 2242).
+    if not feature_enabled(space, gates.DONATIONS) or not holds_space_wide(
+            actor, space.pk, (rbac.Action.MANAGE_DONATIONS, rbac.Action.VIEW_FINANCE)):
         return
     from apps.payments.donations.models import Donation
     match = Q(campaign__name__icontains=term)

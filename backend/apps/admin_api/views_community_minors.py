@@ -33,6 +33,7 @@ from apps.makerspaces import community_policy, guardian_change, guardian_link, m
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_space_wide
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms
+from apps.makerspaces.person_by_email import person_by_email
 from apps.makerspaces.serializers_community import (
     CommunityPolicySerializer, ConsentHistorySerializer, ConsentSerializer, DeskConsentInputSerializer, GuardianTermsSerializer,
     MinorProfileSerializer, MinorRecordInputSerializer, MinorVersionInputSerializer, minors_queryset, user_name,
@@ -66,7 +67,7 @@ def _person(actor, space, user_id=None, email=None):
     users = _connected_to_space(User.objects.filter(
         account_kind="member", is_active=True, retired_at__isnull=True, merged_into__isnull=True), space)
     users = narrow_user_queryset(users, actor, space.pk, "pk", MEMBERS)  # out of scope answers like no such account
-    user = users.filter(pk=user_id).first() if user_id else users.filter(email__iexact=email).first()
+    user = users.filter(pk=user_id).first() if user_id else person_by_email(users, email, field="user_email")
     if user is None:
         raise NotFound(gettext("No account matches that person."))
     return user

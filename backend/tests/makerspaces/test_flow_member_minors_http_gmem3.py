@@ -54,6 +54,23 @@ def test_recording_a_minor_is_201_and_a_second_record_updates_the_same_profile_w
     assert MinorProfile.objects.filter(makerspace=space, user=child).count() == 1
 
 
+def test_an_address_shared_by_an_account_and_a_walk_in_asks_which_one_is_meant():
+    from apps.accounts.models import User
+
+    space, staff, child = _setup("gmem3-min-shared")
+    User.objects.filter(pk=child.pk).update(email="shared@example.test")
+    walk_in = User.objects.create_user(username="gmem3-desk", email="shared@example.test", is_walk_in=True)
+    body = {"user_email": "Shared@example.test", "date_of_birth": _born(12)}
+    _connect(space, walk_in)
+    alone = _staff(staff).post(_url("admin-minors", space), body, format="json")
+    assert alone.status_code == 201 and alone.data["user_id"] == walk_in.pk  # the only one this space knows
+    _connect(space, child)
+    refused = _staff(staff).post(_url("admin-minors", space), body, format="json")
+    assert refused.status_code == 400
+    assert str(child.pk) in refused.data["user_email"][0] and str(walk_in.pk) in refused.data["user_email"][0]
+    assert not MinorProfile.objects.filter(makerspace=space, user=child).exists()
+
+
 def test_recording_refuses_an_adult_birth_date_and_a_switched_off_capability_exactly():
     space, staff, child = _setup("gmem3-min-refuse")
     _connect(space, child)

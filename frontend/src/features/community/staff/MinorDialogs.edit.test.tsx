@@ -384,3 +384,23 @@ it("shows the corrected record before somebody is no longer treated as a minor",
   fireEvent.click(within(dialog).getByRole("button", { name: "No longer a minor" }));
   await waitFor(() => expect(bodies("/minors/6/clear")).toEqual([{ record_version: "0.old" }, { record_version: "0.new" }]));
 });
+
+// journeys-leads-r3 F6: an address that stands on several people is asked about, never guessed.
+it("shows on the field which account numbers an address may mean", async () => {
+  await openEdit();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  const list = vi.mocked(staffRequest).getMockImplementation()!;
+  const question = "Several people here have this address. Enter the account number instead: 31, 42 (added at the desk).";
+  vi.mocked(staffRequest).mockImplementation(async (path, options) => {
+    if (options?.method === "POST") throw new StructuredApiError(400, { user_email: [question] });
+    return list(path, options);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Record a minor" }));
+  const who = screen.getByLabelText("Their e-mail or account number");
+  fireEvent.change(who, { target: { value: "family@example.org" } });
+  fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "2012-03-01" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText(question)).toBeVisible();
+  expect(who).toHaveAttribute("aria-invalid", "true");
+  expect(who).toHaveValue("family@example.org");
+});

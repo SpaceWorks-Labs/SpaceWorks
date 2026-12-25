@@ -59,6 +59,10 @@ Run these on the server, from the install folder. They are for the platform admi
 
    The command removes the authenticator, any passkey and the old recovery codes, and signs the account out everywhere.
    Your password stays the same. It is written to the audit log, and every superadmin gets an email.
+   Until you set up a second step again, the console shows **Only your password protects this account** on every page.
+   You can also choose **Go on without it and hide this reminder**.
+
+   Does the command say that the account has no password? Stop there, do step 2 first, and run it again.
 2. **Forgot the password?** Set a new one. The command asks for it twice and shows nothing while you type:
 
    ```bash

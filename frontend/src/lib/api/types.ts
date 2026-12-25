@@ -87,6 +87,8 @@ export type StaffAuthUser = {
   /** #128 C-1: when an unenrolled staff person's 3-day two-step grace ends; null otherwise. */
   mfa_grace_ends_at?: string | null;
   mfa_enrolment_due?: boolean;
+  /** A superadmin recovered on the server who has no second step yet and has not hidden the reminder. */
+  mfa_recovery_reminder?: boolean;
   /** U-C: the person may hold a second account to link (the "Link your staff account" flow). */
   merge_suggested?: boolean;
   email?: string;

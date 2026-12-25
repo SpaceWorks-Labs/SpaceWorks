@@ -51,11 +51,11 @@ def test_late_fee_uses_the_cheaper_or_free_item_rate():
 
 
 def test_booking_price_drop_ignores_quotes_in_a_different_currency(monkeypatch):
-    booking = SimpleNamespace(pk=1)
+    booking = SimpleNamespace(pk=1, space=SimpleNamespace(name="Room"))
     queryset = Mock()
     queryset.select_related.return_value.order_by.return_value = [booking]
     monkeypatch.setattr(Booking.objects, "filter", lambda **kwargs: queryset)
-    monkeypatch.setattr(find_bookings, "settled_payments", lambda *args: {1: SimpleNamespace(currency="usd")})
+    monkeypatch.setattr(find_bookings, "settled_payments", lambda *args: {1: SimpleNamespace(currency="usd", amount=Decimal("10"))})
     monkeypatch.setattr(service_payments, "booking_quote", lambda row: SimpleNamespace(currency="EUR"))
 
     assert find_bookings.find_bookings(object()) == []
@@ -66,7 +66,7 @@ def test_job_price_drop_ignores_quotes_in_a_different_currency(monkeypatch):
     queryset = Mock()
     queryset.select_related.return_value.order_by.return_value = [job]
     monkeypatch.setattr(MachineServiceRequest.objects, "filter", lambda **kwargs: queryset)
-    monkeypatch.setattr(find_jobs, "settled_payments", lambda *args: {1: SimpleNamespace(currency="usd")})
+    monkeypatch.setattr(find_jobs, "settled_payments", lambda *args: {1: SimpleNamespace(currency="usd", amount=Decimal("10"))})
     monkeypatch.setattr(find_jobs, "requote", lambda row: SimpleNamespace(currency="EUR"))
 
     assert find_jobs.find_jobs(object()) == []
@@ -86,7 +86,8 @@ def test_price_drop_includes_a_paid_staff_opened_upcoming_term(monkeypatch):
     monkeypatch.setattr(MembershipTerm.objects, "filter", rows)
     monkeypatch.setattr(find_membership, "_paid", paid)
     monkeypatch.setattr(find_membership, "by_total",
-                        lambda payment, item, *, before, after, ratio: (before, (before - after) * ratio))
+                        lambda payment, item, *, before, after, charged_for:
+                        (before, (before - after) * payment.amount / charged_for))
 
     result, = find_membership.find_membership(plan)
     paid.assert_called_once_with(plan.makerspace, Payment.SubjectType.MEMBERSHIP_TERM_START, term.pk)

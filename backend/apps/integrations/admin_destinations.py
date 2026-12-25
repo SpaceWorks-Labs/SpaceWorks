@@ -11,6 +11,8 @@ from apps.integrations.models_destinations import (
     WEBHOOK_CHANNELS,
 )
 from apps.integrations.notification_enums import ChatNotificationChannel
+from apps.integrations.outbound_names import destination_carries_names, require_window
+from apps.integrations.outbound_names_admin import NamesWindowAdminMixin
 from apps.integrations.webhook_validation import (
     UnsafeWebhookUrl,
     resolve_webhook_target,
@@ -103,9 +105,10 @@ class DestinationCategoryScopeInline(TabularInline):
 
 
 @admin.register(NotificationDestination)
-class NotificationDestinationAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
-    quota_key = "webhook_endpoints"
+class NotificationDestinationAdmin(NamesWindowAdminMixin, CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     """A room a makerspace posts into. No scope links means space-wide."""
+
+    quota_key = "webhook_endpoints"
 
     form = NotificationDestinationAdminForm
     inlines = [
@@ -117,6 +120,13 @@ class NotificationDestinationAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, 
     list_filter = ("makerspace", "channel", "is_active")
     search_fields = ("label",)
     readonly_fields = ("signing_secret_set", "created_at", "updated_at")
+
+    def ask_names_window(self, user, form, cleaned):
+        """Every save that leaves a room receiving names; switching it off stays open."""
+        space = cleaned.get("makerspace")
+        version = cleaned.get("payload_version", form.instance.payload_version)
+        if space and cleaned.get("is_active") and destination_carries_names(cleaned.get("channel"), version):
+            require_window(user, space.pk)
 
     @admin.display(boolean=True, description=gettext_lazy("Signing secret set"))
     def signing_secret_set(self, obj):

@@ -14,6 +14,8 @@ from apps.apiclients.notifications import notify_api_key_request_resolved
 from apps.apiclients.scope_registry import LEGACY_SCOPE
 from apps.apiclients.services import sync_makerspace_origins
 from apps.audit import services as audit
+from apps.integrations.outbound_names import require_for_scopes, require_window, settings_redirect_names
+from apps.integrations.outbound_names_admin import NamesWindowAdminMixin
 from apps.makerspaces import limits
 from apps.makerspaces.admin_limits import CapacityAdminMixin
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -25,7 +27,8 @@ from django.utils.translation import gettext_lazy
 
 
 @admin.register(ApiClient)
-class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+class ApiClientAdmin(NamesWindowAdminMixin, RecentReauthenticationAdminMixin, CapacityAdminMixin,
+                     SuperuserOnlyModelAdmin, ModelAdmin):
     quota_key = "api_clients"
     form = ApiClientAdminForm
     search_fields = ("label", "client_id", "makerspace__name")
@@ -74,6 +77,17 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
         "created_at",
         "updated_at",
     )
+
+    def ask_names_window(self, user, form, cleaned):
+        """This form also saves the space's mail server and Telegram room, and switches the client on."""
+        space = cleaned.get("makerspace")
+        if space is None:
+            return
+        if settings_redirect_names(space, form.integration_changes(cleaned)):
+            require_window(user, space.pk)
+        opened = form.instance.pk is None or {"is_active", "makerspace"} & set(form.changed_data)
+        if opened and cleaned.get("is_active"):
+            require_for_scopes(user, space.pk, form.instance.scopes)
 
     # Generate + reveal the secret once at creation.
     @transaction.atomic

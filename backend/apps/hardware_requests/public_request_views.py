@@ -96,7 +96,8 @@ class RequestSubmitView(APIView):
         _require_module(makerspace, "request_workflow")
         if not contact:
             if module_enabled(makerspace, "membership"):
-                admit_borrower(makerspace, request.user)  # decision 223: a member, or a live guest pass that borrows
+                # Decision 2132: asking is planning, so no open check-in is needed; taking still needs one.
+                admit_borrower(makerspace, request.user, planning=True)  # decision 223: a member, or a live guest pass
             else:
                 # Waiver acceptance lives on MakerspaceMembership and cannot be recorded
                 # with membership off; staff acceptance is the proposal-time control.

@@ -40,7 +40,6 @@ import { findScanned } from "./offlineScanMatch";
 import { CheckInAgain, RefusedCheckIns, RosterStatus, UnsentWork } from "./OfflineCheckInParts";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-
 const SYNC_BATCH = 200;
 /** The server takes nothing more from this person: 404 is its answer to somebody without any staff role (unit-scope-wider-1-r3 F2). */
 const turnedAway = (cause: unknown): cause is StructuredApiError => cause instanceof StructuredApiError && [403, 404, 410].includes(cause.status);
@@ -86,6 +85,7 @@ export function OfflineCheckInOperator({
   const confirming = useRef(false);
   const resolvedRef = useRef<HTMLDivElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   // aud-a11y F7: the scroll is instant for someone who asked the OS for reduced motion.
   useEffect(() => { if (resolved) resolvedRef.current?.scrollIntoView?.({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" }); }, [resolved]);
   useEffect(() => { if (scanning) workbenchRef.current?.scrollIntoView?.({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" }); }, [scanning]);
@@ -266,12 +266,12 @@ export function OfflineCheckInOperator({
   if (switchedOff && !state && !others && !storageProblem) return null;
   return <section className="mt-3 rounded-lg border border-line bg-panel p-3" aria-labelledby={`${scope}-offline-title`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <div><h4 id={`${scope}-offline-title`} className="font-semibold text-ink">{t`Offline-ready check-in`}</h4><p className="text-xs text-muted">{online ? t`Online · attendee names are encrypted on this device.` : t`Offline · attendee names are encrypted on this device.`}</p></div>
+      <div><h4 ref={titleRef} tabIndex={-1} id={`${scope}-offline-title`} className="font-semibold text-ink">{t`Offline-ready check-in`}</h4><p className="text-xs text-muted">{online ? t`Online · attendee names are encrypted on this device.` : t`Offline · attendee names are encrypted on this device.`}</p></div>
       {switchedOff ? null : <ActionControl className={FOCUS} action={{ label: state && !sendOnly ? t`Refresh roster` : t`Download roster`, onClick: () => { void downloadNow(); }, disabled: busy || unsent > 0,
         disabledReason: !unsent || busy ? undefined : tooLate ? t`Remove the unsent check-ins from this device first.` : t`Synchronize first. Check-ins saved on this device have not been sent yet.` }} />}
     </div>
     {state ? <div className="mt-3 grid gap-2 text-sm">
-      <CheckInAgain state={state} onDone={tickOff} />
+      <CheckInAgain state={state} onDone={tickOff} panelHeading={titleRef} />
       {sendOnly ? <UnsentWork state={state} tooLate={tooLate} switchedOff={switchedOff} /> : <>
         <RosterStatus expiresAt={state.roster.expires_at} queued={state.operations.length} lastSyncedAt={state.lastSyncedAt} />
         <p className="text-xs text-muted">{t`Keep this page open while disconnected. Closing or reloading cannot reopen it offline in this release.`}</p></>}

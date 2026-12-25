@@ -1,6 +1,6 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 
 import { formatLocale } from "../../lib/format";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -29,12 +29,14 @@ export function UnsentWork({ state, tooLate, switchedOff }: { state: OfflineChec
 }
 
 /** What an earlier PIN sign-in did not send: staff check these guests in again and tick them off (decision 2341). */
-export function CheckInAgain({ state, onDone }: { state: OfflineCheckInState; onDone: (operationId: string) => Promise<void> }) {
+export function CheckInAgain({ state, onDone, panelHeading }: { state: OfflineCheckInState; onDone: (operationId: string) => Promise<void>;
+  /** Takes the focus after the last tick-off, when this list is gone. */
+  panelHeading: RefObject<HTMLElement | null> }) {
   const heading = useRef<HTMLParagraphElement>(null);
   const lost = state.lost ?? [];
   if (!lost.length) return null;
   return <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-2 text-warn-ink">
-    {/* Appears with its text after a sync: spoken through the announcer (2178); focus returns here after a tick-off. */}
+    {/* Appears with its text after a sync: spoken through the announcer (2178); focus returns here after a tick-off, while guests are left. */}
     <LiveStatus as="p" ref={heading} tabIndex={-1} className="font-semibold">{plural(ph({ lostRecords: lost.length }), {
       one: "# record from before the PIN was entered again can no longer be sent.", other: "# records from before the PIN was entered again can no longer be sent." })}</LiveStatus>
     <p>{t`Check these guests in again with their ticket, then tick them off here.`}</p>
@@ -46,7 +48,7 @@ export function CheckInAgain({ state, onDone }: { state: OfflineCheckInState; on
         <span className="min-w-0 break-words"><strong>{guest}</strong><br />{item.checkin_token ? t`Checked in ${ph({ recordedAt })}` : t`Badge printed ${ph({ recordedAt })}`}
           {listed || isSendOnly(state) ? null : <span className="block">{t`Not on the current list: already checked in, or cancelled.`}</span>}</span>
         <button type="button" className="desk-button" aria-label={t`Tick off ${ph({ guest })}, ${ph({ recordedAt })}`}
-          onClick={() => { void onDone(item.operation_id).then(() => heading.current?.focus()); }}>{t`Tick off`}</button>
+          onClick={() => { void onDone(item.operation_id).then(() => (lost.length > 1 && heading.current || panelHeading.current)?.focus()); }}>{t`Tick off`}</button>
       </li>; })}</ul>
   </div>;
 }

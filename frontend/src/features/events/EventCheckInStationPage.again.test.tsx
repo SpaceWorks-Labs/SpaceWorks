@@ -77,6 +77,8 @@ it("names the guests to check in again after a new PIN, stores nobody else, and 
 
   fireEvent.click(screen.getByRole("button", { name: /^Tick off Bo Lee, / }));
   await waitFor(() => expect(screen.queryByText(/before the PIN was entered again/)).toBeNull());
+  // The list is gone with its heading; the keyboard stays in the panel (journeys-leads-2-r4 F2).
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Offline-ready check-in" })).toHaveFocus());
   expect(await loadOfflineState(SCOPE)).toBeNull();
 });
 

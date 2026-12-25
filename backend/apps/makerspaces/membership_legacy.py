@@ -225,6 +225,8 @@ def _approve_request(actor, request, assigned_role, plan=None):
             raise AdmissionError("invitation_not_accepted", gettext("The invitee must accept the invitation first."))
         if not _approvable_user(request.user):
             raise ValidationError({"detail": gettext("The invited member needs an active account.")})
+        if request.user.access_status != "active":  # as the approval under saved joining rules asks
+            raise ValidationError({"detail": gettext("The applicant needs an unrestricted active account.")})
         if assigned_role.makerspace_id != makerspace.pk:
             raise ValidationError({"role_id": gettext("Role must belong to this makerspace.")})
         existing = MakerspaceMembership.objects.select_for_update().filter(

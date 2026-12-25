@@ -1,12 +1,15 @@
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShopPanel } from "./ShopPanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async () => ({ ...(await vi.importActual<object>("../../../lib/api")), staffRequest }));
+
+// The panel loads on first use. Loaded here, that first load does not eat the one second the test waits for a request.
+beforeAll(async () => { await import("../PaymentsPanel"); }, 60_000);
 
 beforeEach(() => {
   staffRequest.mockReset();

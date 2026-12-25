@@ -6,6 +6,7 @@ import { setDelightSpaceFeatures } from "../../components/delight/spaceDelight";
 import { Navigate, useLocation } from "react-router-dom";
 import { Cog } from "lucide-react";
 import { AppShell, JobTrayPill, type ShellWorkspace } from "../../components/shell";
+import { JobAnnouncer } from "../../components/ui/JobAnnouncer";
 import { staffRequest, type StaffAuthUser } from "../../lib/api";
 import { accountLanguageInit } from "../../lib/accountLanguage";
 import type { Makerspace } from "./panels/shared";
@@ -148,6 +149,8 @@ export function StaffShell(props: Props) {
       {/* Below lg the sidebar (and its job pill) lives in the drawer, so running jobs surface here.
           Both pills share the job-status query keys, so this adds no polling. */}
       {makerspaceTools ? <div className="mb-4 empty:hidden lg:hidden"><JobTrayPill makerspaceId={space.id} /></div> : null}
+      {/* Once per shell, not in the pill, which can be mounted twice (aud-a11y-r4 lead). */}
+      {makerspaceTools ? <JobAnnouncer makerspaceId={space.id} /> : null}
       <SuperadminSpaceGuard notice={props.isSuperadmin && space ? spaceNotice(notices.data, { id: space.id }) : undefined} />
       <PlatformNoticeBanners data={notices.data} space={space ? { id: space.id } : undefined} />
       <QueryErrors queries={[unreadQuery, hubQuery]} />

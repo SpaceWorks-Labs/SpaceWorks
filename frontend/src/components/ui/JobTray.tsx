@@ -36,7 +36,7 @@ function useJobStatus(job: TrayJob, poll = true) {
   useEffect(() => { if (query.data?.status) updateJob(job.key, query.data.status, job.session); }, [job.key, job.session, query.data?.status]);
   return query;
 }
-function jobStatusLabel(status: string) {
+export function jobStatusLabel(status: string) {
   return ({ pending: t`Pending`, queued: t`Queued`, running: t`Running`, building: t`Building`, promoting: t`Promoting`,
     succeeded: t`Done`, completed: t`Done`, ready: t`Ready`, available: t`Ready`, failed: t`Failed`, cancelled: t`Cancelled`,
     expired: t`Expired` } as Record<string, string>)[status]

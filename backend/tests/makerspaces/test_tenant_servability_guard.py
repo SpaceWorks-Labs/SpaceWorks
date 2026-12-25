@@ -103,6 +103,10 @@ EXEMPTIONS = {
     # 0.12.0: a CARD DESIGN's, ID PROGRAMME's, DAY-PASS PRODUCT's or SHOP VARIANT's own `archived_at` (a retired
     # catalogue row kept for issued cards, passes and past orders), never the makerspace's; each caller resolves
     # a servable space first.
+    # Deliberately stricter than the policy, which admits a paused space for the superadmin: the organisation's
+    # default card moves to and from spaces in use only, the same answer for every actor. Archived and
+    # non-active spaces are both out.
+    ("card_designs/org_default.py", "is_in_use"),
     ("card_designs/archive.py", "archive"),
     ("card_designs/archive.py", "unarchive"),
     # The admitted editor's design is locked again to check its own editability.
@@ -122,7 +126,6 @@ EXEMPTIONS = {
     ("makerspaces/guest_pass_day.py", "public_products"),
     ("makerspaces/guest_pass_day.py", "require_on_sale"),  # the product's own archived_at; both callers lock the space first
     ("makerspaces/guest_pass_day.py", "save_product"),
-    ("makerspaces/guest_pass_day.py", "sell_day_pass"),
     ("operations/reports_shop_products.py", "build_shop_stock_value"),
     ("shop/event_offers.py", "_variants"),
     # 0.12.0 (member units, title cards, public offers): a MEMBER UNIT's, CARD DESIGN's, MEMBERSHIP TITLE's,

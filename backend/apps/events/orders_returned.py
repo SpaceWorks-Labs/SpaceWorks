@@ -61,6 +61,9 @@ def case_parts(case, *, names, amends, cases, by_registration, seen=()):
     from .models import EventOrderDue
     parts = [(due.seat_id, due.amount, due.kind == EventOrderDue.Kind.TYPE_CHANGE)
              for due in case.event_order_dues.all() if due.seat_id is not None]
+    # The rest of a case a late refund paid in part: its dues stay on the closed case.
+    parts += [(seat_id, _money(amount), lowered) for seat_id, amount, lowered
+              in (case.policy_snapshot or {}).get("places", [])]
     failed = []
     for share in (case.policy_snapshot or {}).get("shares", []):
         kind, _, number = str(share.get("item") or "").partition(":")

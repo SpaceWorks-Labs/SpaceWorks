@@ -6,15 +6,19 @@ first, so the one-active-case and one-due-case rules are decided under that lock
 a booking cancellation can never hit an IntegrityError on them (R1).
 """
 
+from decimal import Decimal
+
 from django.utils.translation import gettext
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, RefundCase
-from apps.payments.refund_policy import area_for, assess, refundable_balance
+from apps.payments.refund_policy import area_for, assess, refundable_balance, round_down
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
@@ -146,26 +150,88 @@ def approved_cases_for_refund(refund_id):
         .filter(refund_id=refund_id, status=RefundCase.Status.APPROVED))
 
 
-def released_cases_for_refund(refund_id):
-    """Lock the case(s) that went back to staff because `refund_id` was released as never made."""
-    return list(RefundCase.objects.select_related("payment__makerspace").select_for_update(of=("self",))
-        .filter(refund_id=refund_id, status=RefundCase.Status.APPROVAL_FAILED))
+def release_rows(refund):
+    """`[(meta, when)]`: every time a case went back to staff because `refund` did not go through."""
+    payment = refund.payment
+    return list(AuditLog.objects.filter(
+        makerspace_id=payment.makerspace_id, target_type="payments.payment", target_id=str(payment.pk),
+        action="payment.refund_case_approval_failed", meta__refund_id=refund.pk,
+    ).order_by("created_at", "pk").values_list("meta", "created_at"))
+
+
+def released_cases_for_refund(refund):
+    """Lock the case(s) still waiting for staff that `refund` was released from, also when a later
+    failed refund has joined them since."""
+    released = {}
+    for meta, when in release_rows(refund):
+        released.setdefault(meta.get("case_id"), (meta, when))
+    cases = list(RefundCase.objects.select_related("payment__makerspace").select_for_update(of=("self",))
+        .filter(Q(refund_id=refund.pk) | Q(pk__in=[pk for pk in released if pk]), payment_id=refund.payment_id,
+                status=RefundCase.Status.APPROVAL_FAILED))
+    for case in cases:
+        case.released = released.get(case.pk)
+    return cases
+
+
+def _added_since_release(case, refund):
+    meta = getattr(case, "released", None) and case.released[0]
+    if not meta or meta.get("due_amount") is None:
+        return Decimal("0")
+    before = Decimal(meta["due_amount"])
+    if meta.get("kind") == RefundCase.Kind.REQUEST and case.kind == RefundCase.Kind.DUE:
+        before = max(before, refund.amount)  # a cancellation replaced the amount rather than adding to it
+    return max(case.due_amount - before, Decimal("0"))
 
 
 def approve_released_cases(cases, refund, *, actor):
-    """The provider made that refund after all: the case is paid, and must not be approved again."""
+    """The provider made that refund after all: the case is paid for that amount, and whatever was
+    added while it waited stays open as a case of its own."""
     for case in cases:
-        case.status = RefundCase.Status.APPROVED
-        case.save(update_fields=["status", "updated_at"])
+        added, later_refund = _added_since_release(case, refund), getattr(case, "refund_id", None)
+        case.status, case.refund = RefundCase.Status.APPROVED, refund
+        fields, shares = ["status", "refund", "updated_at"], []
+        if added:
+            count = case.released[0].get("shares", 0)
+            all_shares = list((case.policy_snapshot or {}).get("shares", []))
+            shares = all_shares[count:]
+            case.due_amount -= added
+            case.policy_snapshot = {**(case.policy_snapshot or {}), "shares": all_shares[:count]}
+            fields += ["due_amount", "policy_snapshot"]
+        case.save(update_fields=fields)
         record_case(actor, "payment.refund_case_approved", case, refund_id=refund.pk)
+        if added:
+            _open_rest(case, added, shares, later_refund if later_refund != refund.pk else None, actor=actor)
     return cases
+
+
+def _open_rest(closed, added, shares, later_refund, *, actor):
+    """The part of a released case the late refund did not pay. Order dues cannot move to another
+    case (append-only), so their places travel in the snapshot."""
+    owed = round_down(min(added, refundable_balance(closed.payment)), closed.payment.currency)
+    if owed <= 0:
+        return None
+    dues = getattr(closed, "event_order_dues", None)
+    places = [[due.seat_id, str(due.amount), due.kind == "type_change"] for due in (dues.all() if dues else ())
+              if due.seat_id and due.created_at > closed.released[1]]
+    has_due = RefundCase.objects.filter(payment=closed.payment, kind=RefundCase.Kind.DUE,
+                                        separate_capture=False).exists()
+    case = RefundCase.objects.create(
+        payment=closed.payment, kind=RefundCase.Kind.REQUEST if has_due else RefundCase.Kind.DUE,
+        area=closed.area, reason_code=(shares[-1].get("reason_code") if shares else None) or closed.reason_code,
+        due_amount=owed, refund_id=later_refund, policy_snapshot={"shares": shares, "places": places})
+    record_case(actor, "payment.refund_case_opened", case, due_amount=str(owed), reason_code=case.reason_code)
+    _notify(case, "refund_due_opened")
+    return case
 
 
 def mark_approval_failed(cases, refund, *, actor):
     for case in cases:
         case.status = RefundCase.Status.APPROVAL_FAILED
         case.save(update_fields=["status", "updated_at"])
-        record_case(actor, "payment.refund_case_approval_failed", case, refund_id=refund.pk)
+        # What the case owed now: a late success of this refund pays this much of it and no more.
+        record_case(actor, "payment.refund_case_approval_failed", case, refund_id=refund.pk,
+                    due_amount=str(case.due_amount),
+                    shares=len((case.policy_snapshot or {}).get("shares", [])))
         _notify(case, "refund_approval_failed")
 
 

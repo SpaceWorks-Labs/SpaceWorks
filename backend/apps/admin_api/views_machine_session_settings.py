@@ -6,6 +6,7 @@ the other per-type machine settings. 404 while `machines.sessions` is off.
 
 from django.db import transaction
 from django.db.models import Q
+from apps.accounts import rbac
 from apps.accounts.bare_lookup import get_or_bare_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
@@ -17,6 +18,7 @@ from apps.admin_api.views_machine_sessions import ERRORS, _space
 from apps.machines.job_policy import policy_for
 from apps.machines.models import MachineType
 from apps.machines.serializers_sessions import SessionSettingsSerializer
+from apps.makerspaces.member_unit_scope import require_space_wide
 
 SETTING_KEY = "sessions.max_minutes"
 
@@ -52,6 +54,8 @@ class MachineTypeSessionSettingsView(APIView):
         from apps.audit import services as audit
         from apps.makerspaces.settings_authority import assert_setting_write, record_change
         space, machine_type, policy = self.resolve(request, makerspace_id, type_id, write=True)
+        # The limit holds for the machines of every unit (decision 2296).
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MACHINES)
         payload = SessionSettingsSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         value, before = payload.validated_data["session_max_minutes"], policy.session_max_minutes

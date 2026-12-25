@@ -1,11 +1,12 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { StaffListContext } from "../StaffListContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ErrorBlock, Field, ListRow, StatusPill } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { placeFieldErrors } from "../../../lib/api/errors";
-import { formatDateTime } from "../../../lib/format";
+import { formatZonedDateTime, knownZone, wallTimeToIso } from "../../../lib/format";
 import { listPlans, membershipPlanKeys } from "../membershipPlansApi";
 import { lifecycleApi, lifecycleKeys, type InviteLink } from "../membershipLifecycleApi";
 import { Panel } from "../panels/shared";
@@ -28,6 +29,8 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
   const [planId, setPlanId] = useState("");
   const [maxUses, setMaxUses] = useState("25");
   const [expiresAt, setExpiresAt] = useState("");
+  // A link stops at a time of the space, typed and shown on its clock (decision 2306, space-clock-r3 F2).
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   useUnsavedWork([label, expiresAt].some(Boolean));
   const clip = useCopyText(t`Couldn't copy. Select the link above and copy it yourself.`);
   const [unitId, setUnitId] = useState<number | null>(null);
@@ -39,7 +42,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
   const refresh = () => client.invalidateQueries({ queryKey: lifecycleKeys.invites(makerspaceId) });
   const create = useMutation({
     mutationFn: () => lifecycleApi.createInvite(makerspaceId, { label: label.trim(), plan_id: planId ? Number(planId) : null,
-      max_uses: Number(maxUses), expires_at: expiresAt ? new Date(expiresAt).toISOString() : null, ...(unitsOn && unitId !== null ? { unit_id: unitId } : {}),
+      max_uses: Number(maxUses), expires_at: expiresAt ? wallTimeToIso(expiresAt, spaceZone) ?? null : null, ...(unitsOn && unitId !== null ? { unit_id: unitId } : {}),
       ...(groupingsOn && Object.keys(presets).length ? { grouping_values: presets } : {}) }),
     onSuccess: (link) => { setCreated(link); setLabel(""); setExpiresAt(""); setPresets({}); void refresh(); },
   });
@@ -59,7 +62,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
     {links.isError ? <ErrorBlock error={links.error} resource={t`invite links`} onRetry={() => { void links.refetch(); }} /> : null}
     {links.isSuccess && !links.data.length ? <EmptyState message={t`No invite links yet.`} /> : null}
     {links.data?.map((link) => <ListRow key={link.id} title={link.label || t`Link #${ph({ linkId: link.id })}`} identity={{ kind: "icon", icon: "Mail", tone: "accent" }}
-      meta={<>{link.plan_name || t`Default plan`}{groupingsOn && link.grouping_values && Object.keys(link.grouping_values).length ? ` · ${plural(ph({ count: Object.keys(link.grouping_values).length }), { one: "# preset grouping", other: "# preset groupings" })}` : ""}{unitsOn && link.unit ? ` · ${unitName(link.unit) ?? t`Unit #${ph({ unit: link.unit })}`}` : ""} · {t`${ph({ uses: link.uses })}/${ph({ maxUses: link.max_uses })} used`}{link.expires_at ? ` · ${t`Stops working on ${ph({ expiry: formatDateTime(link.expires_at) })}`}` : ""}</>}
+      meta={<>{link.plan_name || t`Default plan`}{groupingsOn && link.grouping_values && Object.keys(link.grouping_values).length ? ` · ${plural(ph({ count: Object.keys(link.grouping_values).length }), { one: "# preset grouping", other: "# preset groupings" })}` : ""}{unitsOn && link.unit ? ` · ${unitName(link.unit) ?? t`Unit #${ph({ unit: link.unit })}`}` : ""} · {t`${ph({ uses: link.uses })}/${ph({ maxUses: link.max_uses })} used`}{link.expires_at ? ` · ${t`Stops working on ${ph({ expiry: formatZonedDateTime(link.expires_at, spaceZone) })}`}` : ""}</>}
       right={<div className="flex flex-wrap items-center gap-2">
         <StatusPill tone={link.live ? "success" : "neutral"} label={link.live ? t`Live` : link.revoked_at ? t`Revoked` : t`Used up or expired`} />
         {link.live ? <button className="desk-button" type="button" disabled={revoke.isPending} onClick={() => setRevoking(link)}>{t`Revoke…`}</button> : null}
@@ -71,7 +74,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
         {(plans.data ?? []).filter((plan) => plan.is_active).map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select></Field>
       {unitsOn ? <UnitPicker makerspaceId={makerspaceId} value={unitId} onChange={setUnitId} label={t`Unit`} noneLabel={t`Joiner chooses`} /> : null}
       <Field label={t`Uses`} error={placed.on("max_uses")}><input className="desk-input" inputMode="numeric" value={maxUses} onChange={(event) => setMaxUses(event.target.value)} /></Field>
-      <Field label={t`Stops working on (optional)`} error={placed.on("expires_at")}><input className="desk-input" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></Field>
+      <Field label={spaceZone ? t`Stops working on (optional; space time, ${ph({ spaceZone })})` : t`Stops working on (optional)`} error={placed.on("expires_at")}><input className="desk-input" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></Field>
       {groupingsOn ? <InviteGroupingPresets makerspaceId={makerspaceId} value={presets} onChange={setPresets} /> : null}
       <div className="flex items-end"><button className="desk-button-primary" type="submit"
         disabled={create.isPending || !/^[1-9]\d{0,4}$/.test(maxUses)}>{t`Create link`}</button></div>

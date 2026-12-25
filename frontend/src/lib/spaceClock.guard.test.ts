@@ -20,7 +20,6 @@ const CLASSIFIED: Record<string, string> = {
   "features/staff/sponsors/GiftActions.tsx": "history (gift received)",
   // Not a space's clock.
   "features/finance/eventPayouts/PayoutHolds.tsx": "labelled UTC (payout review)",
-  "features/staff/membershipLifecycle/InviteLinksManager.tsx": "admin expiry timestamp",
   "features/staff/platformParity/IpRuleForm.tsx": "platform",
   "features/staff/platformSpaces/AnnouncementForm.tsx": "platform",
   "features/staff/platformSpaces/ScheduleDialog.tsx": "platform",

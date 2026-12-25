@@ -32,9 +32,14 @@ def cancel_import_for(row):
 
 
 def current_period_start(plan, space, starts_at, now):
-    """A rolling plan imported with an old start and no end date is in a later period by now: start that one."""
-    from apps.makerspaces.membership_plan_types import PlanType, interval_end
-    if (getattr(plan, "plan_type", None) or PlanType.ROLLING) != PlanType.ROLLING:
+    """An old start with no end date is in a later period by now: start that one (rolling: the current
+    interval; financial year: the current year). Lifetime and fixed-end plans keep the file's start."""
+    from apps.makerspaces.membership_plan_types import PlanType, interval_end, term_end
+    kind = getattr(plan, "plan_type", None) or PlanType.ROLLING
+    if kind == PlanType.FINANCIAL_YEAR and term_end(plan, starts_at) <= now:
+        from apps.makerspaces.financial_year import fy_bounds
+        return local_day_bounds(space, fy_bounds(space, now)[0])[0]
+    if kind != PlanType.ROLLING:
         return starts_at
     start = to_local(space, starts_at)
     while (end := interval_end(plan, start)) <= now and end > start:
@@ -42,19 +47,32 @@ def current_period_start(plan, space, starts_at, now):
     return start
 
 
+def import_term(plan, space, starts_on, ends_on, now):
+    """The term accepting an import opens: (start, end or None for the plan's own end), or None when the
+    file's end (or a fixed-end plan's date) has passed. The preview shows these dates, so both read this."""
+    starts_at = local_day_bounds(space, starts_on)[0] if starts_on else now
+    ends_at = local_day_bounds(space, ends_on)[1] if ends_on else None
+    if ends_at is not None and ends_at <= now:
+        return None
+    if ends_at is not None and ends_at <= starts_at:
+        starts_at = ends_at - timedelta(days=1)
+    if ends_at is None and starts_on:
+        starts_at = current_period_start(plan, space, starts_at, now)
+    from apps.makerspaces.membership_plan_types import term_end
+    if ends_at is None and term_end(plan, starts_at) <= starts_at:
+        return None  # a fixed date already passed: the person still joins, with no term
+    return starts_at, ends_at
+
+
 def _open_term(actor, membership, imported, space):
     from apps.makerspaces.membership_plan_services import create_term
     plan, now = imported.plan, timezone.now()
     if plan is None or not plan.is_active or plan.archived_at is not None:
         return None
-    starts_at = local_day_bounds(space, imported.starts_on)[0] if imported.starts_on else now
-    ends_at = local_day_bounds(space, imported.ends_on)[1] if imported.ends_on else None
-    if ends_at is not None and ends_at <= now:
+    dates = import_term(plan, space, imported.starts_on, imported.ends_on, now)
+    if dates is None:
         return None
-    if ends_at is not None and ends_at <= starts_at:
-        starts_at = ends_at - timedelta(days=1)
-    if ends_at is None and imported.starts_on:
-        starts_at = current_period_start(plan, space, starts_at, now)
+    starts_at, ends_at = dates
     term = create_term(actor, membership, plan, starts_at=starts_at, ends_at=ends_at,
                        kind=MembershipTerm.Kind.NEW)
     # What the member paid before the import was never stored here (X6: price unknown).

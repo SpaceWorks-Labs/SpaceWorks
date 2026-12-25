@@ -20,6 +20,7 @@ from apps.accounts import rbac
 from apps.admin_api import bulk_import_members as planner
 from apps.admin_api import import_sources
 from apps.admin_api.bulk_import_members_apply import apply_members
+from apps.admin_api.bulk_import_members_terms import add_terms
 from apps.admin_api.bulk_import_members_units import in_scope_imports, resolve_import_unit
 from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.admin_api.bulk_import_parsers import (
@@ -32,6 +33,7 @@ from apps.admin_api.serializers_membership_l4 import (
 from apps.admin_api.views_membership_l4_common import scoped_row, staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import membership_erasure
+from apps.makerspaces.erasure_origins import recorded_origins
 from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup
 from apps.makerspaces.models import ImportedMember, MembershipErasureRequest
 
@@ -40,6 +42,7 @@ _PREVIEW = inline_serializer("MemberImportPreview", {
     "headers": serializers.ListField(child=serializers.CharField()), "mapping": serializers.DictField(),
     "suggested_mapping": serializers.DictField(), "counts": serializers.DictField(),
     "rows": serializers.ListField(child=serializers.DictField()), "total_rows": serializers.IntegerField(),
+    "clears": serializers.ListField(child=serializers.DictField()),
     "source": serializers.CharField(required=False), "sheet_sha256": serializers.CharField(required=False)})
 _RESULT = inline_serializer("MemberImportResult", {
     "batch_id": serializers.IntegerField(), "counts": serializers.DictField(),
@@ -94,6 +97,8 @@ class MemberImportPreviewView(APIView):
                                "be created, updated or skipped and why. Writes nothing. CSV, TSV or .xlsx, "
                                "parsed on the server, or a public Google Sheet (`source=google_sheet`, `url`; "
                                "the response then carries `source` and `sheet_sha256`). "
+                               "`clears` names every stored value an empty cell would erase; a column the file lacks keeps "
+                               "its value. `rows[].term` holds the dates accepting will open. "
                                "Unsupported file encodings return 400 `invalid_file_encoding`.",
                    request={"multipart/form-data": MemberImportUploadSerializer},
                    responses={200: _PREVIEW, **ERRORS, **import_sources.SHEET_ERRORS})
@@ -102,7 +107,9 @@ class MemberImportPreviewView(APIView):
         _upload, rows, headers, mapping, data, sheet = _read(request, space)
         # The same unit rule as apply, so a limited importer is told before reading a whole dry run.
         resolve_import_unit(request.user, space, data.get("unit_id"), bool(data.get("verify")))
-        planned = planner.plan_rows(space, rows, mapping, existing=planner.existing_state(space, request.user))
+        existing = planner.existing_state(space, request.user)
+        planned = planner.plan_rows(space, rows, mapping, existing=existing)
+        add_terms(space, planned, rows, mapping, existing)
         return Response({**planner.preview_payload(headers, mapping, planned),
                          **(sheet.response_fields() if sheet else {})})
 
@@ -165,7 +172,8 @@ class ErasureQueueView(APIView):
                              "-created_at", "-pk")
         return paginated_response(request, self, rows, lambda page: StaffErasureSerializer(
             page, many=True, context={"request": request,
-                                  "blockers": membership_erasure.blockers_for(page, space.pk)}).data)
+                                  "blockers": membership_erasure.blockers_for(page, space.pk),
+                                  "origins": recorded_origins(page, space.pk)}).data)
 
 
 class ErasureDecisionView(APIView):

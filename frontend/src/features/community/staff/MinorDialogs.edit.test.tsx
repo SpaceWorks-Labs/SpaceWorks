@@ -311,6 +311,26 @@ it("offers no link to an address whose owner is not the guardian", async () => {
   expect(screen.queryByRole("button", { name: "Send link again", hidden: true })).toBeNull();
 });
 
+// screens-07 r6 F3: a link was promised although a desk signature was still valid, and nothing said so afterwards.
+it("promises a link only when no consent is on file, and says why none was sent", async () => {
+  const dialog = await openEdit(connected);
+  const list = vi.mocked(staffRequest).getMockImplementation()!;
+  vi.mocked(staffRequest).mockImplementation(async (path, options) => options?.method === "POST"
+    ? { ...minor, guardian_email: "pat.l@example.org", guardian_link_sent: false } : list(path, options));
+  email(dialog, "pat.l@example.org");
+  fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
+  expect(within(dialog).getByText("Any consent that account signed ends. We send a link to the new address when no consent is on file.")).toBeVisible();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("Sam Young is saved. No link was sent, because a consent is on file.")).toBeVisible();
+});
+
+it("says that a typed birth date replaces the recorded one", async () => {
+  const dialog = await openEdit();
+  expect(within(dialog).queryByText(/This replaces the recorded date/)).toBeNull();
+  fireEvent.change(within(dialog).getByLabelText("Date of birth"), { target: { value: "2012-03-01" } });
+  expect(within(dialog).getByText(/This replaces the recorded date/)).toBeVisible();
+});
+
 it("says nothing about a link after a save that had none to send", async () => {
   const dialog = await openEdit({ consent_state: "none", current_consent_id: null });
   const list = vi.mocked(staffRequest).getMockImplementation()!;
@@ -337,6 +357,8 @@ async function recordAgain(current: object, typed: Record<string, string>) {
 it("goes on as an edit of the current record when the person is already recorded", async () => {
   const dialog = await recordAgain({}, { "Date of birth": "2012-03-01", "Guardian's e-mail": "lee@example.org" });
   expect(within(dialog).getByText("Sam Young is already recorded. This is the current record.")).toBeVisible();
+  expect(within(dialog).getByText(/The record now says: Age 14 · Guardian: Pat Young · pat@example.org · 555 0100\./)).toBeVisible();
+  expect(within(dialog).getByText("This replaces the recorded date. Only the age is shown afterwards.")).toBeVisible();
   expect(within(dialog).getByLabelText("Guardian's name")).toHaveValue("Pat Young");
   expect(within(dialog).getByLabelText("Guardian's e-mail")).toHaveValue("lee@example.org");
   expect(within(dialog).getByText("Is this the same guardian?")).toBeVisible();
@@ -367,6 +389,7 @@ it("records somebody marked as no longer a minor again, and says what comes back
   const dialog = await recordAgain({ cleared_at: "2026-12-03T00:00:00Z", declared_under_age: true, age: null }, { "Date of birth": "2012-03-01" });
   expect(within(dialog).getByText("Sam Young was recorded before and is marked as no longer a minor. This is that record.")).toBeVisible();
   expect(within(dialog).getByText(/the consent on file counts again/)).toBeVisible();
+  expect(within(dialog).getByText(/The record says: Declared under age · Guardian: Pat Young/)).toBeVisible();
   expect(within(dialog).queryByRole("button", { name: "Remove guardian" })).toBeNull();
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(bodies("/minors")).toHaveLength(2));

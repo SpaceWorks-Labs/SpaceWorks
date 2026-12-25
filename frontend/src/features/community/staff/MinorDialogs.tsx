@@ -62,7 +62,7 @@ function GuardianChangeQuestion({ minor, disconnects, value, onChange }: {
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="radio" name="guardian-change" className="h-5 w-5 accent-accent" checked={value === "another_person"} onChange={() => onChange("another_person")} />
       {t`No, this is another person`}</label>
     {value === "correction" && disconnects ? <Callout size="inline" tone="warn" lead={minor.guardian_account_email ? t`The account of ${ph({ name: account })} will be disconnected.` : t`The connected account is disconnected if this is not its address.`}
-      body={t`Any consent that account signed ends, and we send a link to the new address.`} /> : null}
+      body={t`Any consent that account signed ends. We send a link to the new address when no consent is on file.`} /> : null}
     {value === "another_person" ? <Callout size="inline" tone="warn" lead={t`Saving ends any consent on file.`}
       body={t`The new guardian has to sign again. Fill in their name and phone.`} /> : null}
   </fieldset>;
@@ -141,13 +141,13 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
       {changed && minor ? <ChangedMinorNotice minor={minor} already={changed === "already"} /> : null}
       {minor ? null : <Field label={t`Their e-mail or account number`} error={errors.on("user_email") ?? errors.on("user_id")}><input className="desk-input" autoComplete="off" value={person} onChange={(event) => setPerson(event.target.value)} /></Field>}
       <Field label={t`Date of birth`} error={errors.on("date_of_birth")}
-        hint={minor && !minor.cleared_at && !minor.declared_under_age ? t`Leave this blank to keep the recorded date. Only the age is shown afterwards.` : t`Only the age is shown afterwards.`}>
+        hint={minor && !minor.declared_under_age && (birth || declared) ? t`This replaces the recorded date. Only the age is shown afterwards.` : minor && !minor.cleared_at && !minor.declared_under_age ? t`Leave this blank to keep the recorded date. Only the age is shown afterwards.` : t`Only the age is shown afterwards.`}>
         <input className="desk-input" type="date" disabled={declared} value={birth} onChange={(event) => setBirth(event.target.value)} /></Field>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={declared} onChange={(event) => setDeclared(event.target.checked)} />
         {t`Record "under age" without a birth date`}</label>
       <fieldset className="grid gap-3"><legend className="text-sm font-semibold text-ink">{t`Guardian`}</legend>
         <Field label={t`Guardian's name`} error={nameCleared ? t`Type a name, or use "Remove guardian" to take the guardian off this record.` : errors.on("guardian_name")}><input className="desk-input" value={guardian.guardian_name} onChange={(event) => edit("guardian_name", event.target.value)} /></Field>
-        <Field label={t`Guardian's e-mail`} error={errors.on("guardian_email")} hint={minor?.guardian_user_id ? t`This guardian signs with the account of ${ph({ name: minor.guardian_account_name || minor.guardian_account_email || "" })}.` : t`We send a link to this address. After signing in with it they can sign the consent online.`}>
+        <Field label={t`Guardian's e-mail`} error={errors.on("guardian_email")} hint={minor?.guardian_user_id ? t`This guardian signs with the account of ${ph({ name: minor.guardian_account_name || minor.guardian_account_email || "" })}.` : t`We send a link to a new address when no consent is on file. After signing in with it they can sign online.`}>
           <input className="desk-input" type="email" value={guardian.guardian_email} onChange={(event) => edit("guardian_email", event.target.value)} /></Field>
         <Field label={t`Guardian's phone`} error={errors.on("guardian_phone")}><input className="desk-input" type="tel" value={guardian.guardian_phone} onChange={(event) => edit("guardian_phone", event.target.value)} /></Field>
         {minor && asksChange ? <GuardianChangeQuestion minor={minor} disconnects={differs.email && minor.guardian_user_id !== null} value={change} onChange={answerChange} /> : null}

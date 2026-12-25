@@ -9,19 +9,12 @@ import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
 import { communityKeys, communityStaffApi, type Consent, type MinorProfile } from "../api";
-import { ChangedMinorNotice, changedMinor } from "./ChangedMinorNotice";
+import { ChangedMinorNotice, changedMinor, minorSummaryText } from "./ChangedMinorNotice";
 import { DeskConsentDialog, RecordMinorDialog } from "./MinorDialogs";
 import { GuardianTermsPanel } from "./GuardianTermsPanel";
 import { MinorConsentHistory } from "./MinorConsentHistory";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
-
-/** Age and guardian as one message with named parts, never a `t` glued into a template (line-web-02-r2 F7, P2-F21). */
-function minorSummaryText({ age, guardian_name, guardian_account_name, guardian_email }: MinorProfile) {
-  const guardian = guardian_name || guardian_account_name || guardian_email;
-  if (age !== null) return guardian ? t`Age ${age} · Guardian: ${guardian}` : t`Age ${age} · No guardian recorded`;
-  return guardian ? t`Declared under age · Guardian: ${guardian}` : t`Declared under age · No guardian recorded`;
-}
 
 /** The connected account signs, not the typed name: said whenever the two are not the same person's details (decision 2291). */
 function connectedAccountText({ guardian_user_id, guardian_account_name: name, guardian_account_email: email }: MinorProfile) {
@@ -33,7 +26,8 @@ function connectedAccountText({ guardian_user_id, guardian_account_name: name, g
 function guardianNextStep({ guardian_link_sent, guardian_asked, guardian_user_id, guardian_email, consent_state, guardian_refused, user_name: name }: MinorProfile) {
   if (guardian_asked !== undefined) return guardian_asked ? t`We asked the guardian of ${name} to sign the consent again.`
     : t`The guardian of ${name} could not be asked. Record their signature at the desk.`;
-  if (guardian_link_sent === undefined || guardian_user_id !== null || !guardian_email || consent_state === "valid") return null;
+  if (guardian_link_sent === undefined || guardian_user_id !== null || !guardian_email) return null;
+  if (consent_state === "valid") return t`${name} is saved. No link was sent, because a consent is on file.`;
   if (guardian_refused) return t`${name} is saved. No link was sent, because the owner of ${guardian_email} said they are not the guardian.`;
   return guardian_link_sent ? t`${name} is saved. We sent ${guardian_email} a link to sign the consent online.`
     : t`${name} is saved, but no link could be sent to ${guardian_email}. Record the guardian's signature at the desk.`;
@@ -78,7 +72,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
         <p className="max-w-prose text-sm text-muted">{t`People under the adult age need a current guardian consent. Staff see an age or an "under age" declaration, never a birth date.`}</p>
         {minors.isSuccess ? <button type="button" className="desk-button-primary min-h-11" onClick={() => setRecording(true)}>{t`Record a minor`}</button> : null}
       </div>
-      {nextStep ? <LiveStatus className={`text-sm [overflow-wrap:anywhere] ${recorded?.guardian_link_sent || recorded?.guardian_asked ? "text-success-ink" : "text-warn-ink"}`}>{nextStep}</LiveStatus> : null}
+      {nextStep ? <LiveStatus className={`text-sm [overflow-wrap:anywhere] ${recorded?.guardian_link_sent || recorded?.guardian_asked || recorded?.consent_state === "valid" ? "text-success-ink" : "text-warn-ink"}`}>{nextStep}</LiveStatus> : null}
       {only && onShowAll ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted">{t`Showing one record.`}</p>
         <button type="button" className="desk-button-ghost min-h-11" onClick={onShowAll}>{t`Show all minors`}</button></div> : null}
       {minors.isLoading ? <LogoLoader label={t`Loading minors…`} size={48} className="min-h-16 py-3" /> : null}

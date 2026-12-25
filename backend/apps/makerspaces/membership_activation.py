@@ -59,7 +59,7 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
         membership = MakerspaceMembership.objects.select_for_update().filter(
             makerspace=makerspace, user=user
         ).first() if source != "claim" else None
-        rejoin_after_revocation = source == "referral" and was_revoked_by_staff(membership)
+        rejoin_after_revocation = source in ("referral", "import") and was_revoked_by_staff(membership)
         if source == "claim" or rejoin_after_revocation:
             # A legacy claim consumes the invitation exactly as the configured-admission claim does: the row becomes
             # the member's request, so it can no longer be offered or claimed twice and staff can tell it from an
@@ -134,11 +134,12 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
                 reason=source, fresh_lifecycle=True,
             )
 
-        # An e-mail claims only a row no account owns yet: a blank address matches nobody (walk-ins often have
-        # none), and a row linked to another account stays theirs even if the address has since moved.
+        # An e-mail claims only a row no account owns yet, and only when this person confirmed the address: one
+        # typed at the desk must not use up its owner's invitation. A row linked to another account stays theirs
+        # even if the address has since moved.
         theirs = Q(user=user)
         email = (user.email or "").strip().lower()
-        if email:
+        if email and user.email_verified_at and not user.is_walk_in:
             theirs |= Q(user__isnull=True, invite_email=email)
         open_requests = list(MembershipRequest.objects.select_for_update().filter(
             makerspace=makerspace,

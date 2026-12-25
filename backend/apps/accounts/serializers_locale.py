@@ -1,5 +1,6 @@
 """Request body for the account's own language preference (phase 8 i18n)."""
 
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from config.locale_registry import django_languages
@@ -12,7 +13,7 @@ class MfaReminderDismissSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if set(self.initial_data) != {"dismiss_mfa_reminder"} or not attrs["dismiss_mfa_reminder"]:
-            raise serializers.ValidationError("Send only dismiss_mfa_reminder, set to true.")
+            raise serializers.ValidationError(gettext("Send only dismiss_mfa_reminder, set to true."))
         return attrs
 
 

@@ -31701,3 +31701,6 @@ msgstr ""
 
 msgid "Waiting to be sent"
 msgstr ""
+
+msgid "Send only dismiss_mfa_reminder, set to true."
+msgstr ""

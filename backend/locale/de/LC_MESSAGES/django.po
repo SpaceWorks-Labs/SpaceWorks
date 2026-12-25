@@ -28874,3 +28874,6 @@ msgstr "Angabe des Mitglieds"
 
 msgid "Waiting to be sent"
 msgstr "Wartet auf den Versand"
+
+msgid "Send only dismiss_mfa_reminder, set to true."
+msgstr "Sende nur dismiss_mfa_reminder mit dem Wert true."

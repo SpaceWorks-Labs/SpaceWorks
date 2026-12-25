@@ -31,16 +31,33 @@ const same = (one = "", other = "") => one.trim().toLowerCase() === other.trim()
 /** The digits of a number: "+1 555-0100" and "001 5550100" are one phone. */
 const dialled = (phone: string) => phone.replace(/\D/g, "").replace(/^00/, "");
 
-/** A new address, or a new number or name next to only a phone: the same guardian, or another person? (decision 2291) */
-function GuardianChangeQuestion({ minor, byPhone, value, onChange }: {
-  minor: MinorProfile; byPhone: boolean; value: GuardianChange | null; onChange: (value: GuardianChange) => void;
+const NOBODY: GuardianDraft = { guardian_name: "", guardian_email: "", guardian_phone: "" };
+
+/** Which recorded details staff are replacing. The connected account's own name and address change nobody. */
+function guardianDiffers(draft: GuardianDraft, saved: GuardianDraft, minor?: MinorProfile) {
+  if (!minor) return { email: false, any: false };
+  const linked = minor.guardian_user_id !== null;
+  const typed = (name: keyof GuardianDraft) => Boolean(draft[name].trim());
+  const name = Boolean(saved.guardian_name) && typed("guardian_name") && !same(draft.guardian_name, saved.guardian_name)
+    && !(linked && same(draft.guardian_name, minor.guardian_account_name));
+  const email = (Boolean(saved.guardian_email) || linked) && typed("guardian_email") && !same(draft.guardian_email, saved.guardian_email)
+    && !(minor.guardian_account_email && same(draft.guardian_email, minor.guardian_account_email));
+  const phone = Boolean(saved.guardian_phone) && typed("guardian_phone") && dialled(draft.guardian_phone) !== dialled(saved.guardian_phone);
+  // Who signed without a name is known by the e-mail, else the phone, and a family shares that (screens-07 r4 F4).
+  const named = minor.current_consent_id !== null && !linked && !saved.guardian_name && typed("guardian_name")
+    && (saved.guardian_email ? !typed("guardian_email") : Boolean(saved.guardian_phone));
+  return { email, any: name || email || phone || named };
+}
+
+/** Any changed name or contact: the same guardian, or another person? (decision 2324) */
+function GuardianChangeQuestion({ minor, disconnects, value, onChange }: {
+  minor: MinorProfile; disconnects: boolean; value: GuardianChange | null; onChange: (value: GuardianChange) => void;
 }) {
   const account = minor.guardian_account_name || minor.guardian_account_email || "";
-  const disconnects = minor.guardian_user_id !== null;
   return <fieldset className="grid gap-2 rounded-2xl border border-line p-3">
     <legend className="px-1 text-sm font-semibold text-ink">{t`Is this the same guardian?`}</legend>
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="radio" name="guardian-change" className="h-5 w-5 accent-accent" checked={value === "correction"} onChange={() => onChange("correction")} />
-      {byPhone ? t`Yes, this is the same person` : t`Yes, I'm correcting the address`}</label>
+      {t`Yes, this is the same person`}</label>
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="radio" name="guardian-change" className="h-5 w-5 accent-accent" checked={value === "another_person"} onChange={() => onChange("another_person")} />
       {t`No, this is another person`}</label>
     {value === "correction" && disconnects ? <Callout size="inline" tone="warn" lead={minor.guardian_account_email ? t`The account of ${ph({ name: account })} will be disconnected.` : t`The connected account is disconnected if this is not its address.`}
@@ -63,33 +80,31 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
   const [guardian, setGuardian] = useState(saved);
   const [change, setChange] = useState<GuardianChange | null>(null);
   const [removing, setRemoving] = useState(false);
-  // The contact below still belongs to the person named before, with or without a consent on file (screens-07 r2 F3).
-  const otherGuardian = change !== "another_person" && Boolean(saved.guardian_name && guardian.guardian_name.trim() && !same(guardian.guardian_name, saved.guardian_name)
-    && !(minor?.guardian_account_name && same(guardian.guardian_name, minor.guardian_account_name)));
-  const matchesAccount = Boolean(minor?.guardian_account_email) && same(guardian.guardian_email, minor?.guardian_account_email);
-  // Only a phone says who signed, and a family shares it: a new number or a name may be somebody else (screens-07 r4 F4).
-  const byPhone = Boolean(minor?.current_consent_id && minor.guardian_user_id === null && saved.guardian_phone && !saved.guardian_name && !saved.guardian_email
-    && (guardian.guardian_name.trim() || (guardian.guardian_phone.trim() && dialled(guardian.guardian_phone) !== dialled(saved.guardian_phone))));
-  const asksChange = byPhone || Boolean(minor && guardian.guardian_email.trim() && !same(guardian.guardian_email, saved.guardian_email)
-    && (saved.guardian_email || minor.guardian_user_id !== null) && !otherGuardian && !matchesAccount);
+  const differs = guardianDiffers(guardian, saved, minor);
+  const asksChange = Boolean(minor) && (differs.any || change === "another_person");
   const answer = asksChange ? change : null;
   const guardianInput: Partial<MinorInput> = answer === "another_person"
     ? { guardian_change: answer, ...Object.fromEntries(GUARDIAN_FIELDS.map((name) => [name, guardian[name].trim()])) }
     : { ...guardianChanges(guardian, saved, minor?.guardian_user_id ?? null), ...(answer ? { guardian_change: answer } : {}) };
-  // Another person starts without the previous guardian's name and phone; going back restores them.
-  const answerChange = (next: GuardianChange | null, email = guardian.guardian_email) => {
-    const blank = { guardian_name: "", guardian_phone: "" };
-    const [from, to] = next === "another_person" ? [saved, blank] : [blank, saved];
-    const swap = (name: "guardian_name" | "guardian_phone") => next !== change && (next === "another_person" || change === "another_person") && guardian[name] === from[name] ? to[name] : guardian[name];
-    setGuardian({ guardian_name: swap("guardian_name"), guardian_email: email, guardian_phone: swap("guardian_phone") });
+  // Another person starts without the previous guardian's details; going back restores them.
+  const answerChange = (next: GuardianChange | null, draft = guardian) => {
+    const from = change === "another_person" ? NOBODY : saved;
+    const to = next === "another_person" ? NOBODY : saved;
+    setGuardian(Object.fromEntries(GUARDIAN_FIELDS.map((name) => [name, draft[name] === from[name] ? to[name] : draft[name]])) as GuardianDraft);
     setChange(next);
+  };
+  // Typing the recorded detail back takes the answer back with it.
+  const edit = (name: keyof GuardianDraft, value: string) => {
+    const draft = { ...guardian, [name]: value };
+    if (change && value.trim() && same(value, saved[name]) && !guardianDiffers(draft, saved, minor).any) answerChange(null, draft);
+    else setGuardian(draft);
   };
   // Someone else saved first, or this person already has a record: go on from the current one and keep every field staff
   // typed (screens-07 r4 F1, r5 F1). A bare "under age" tick does not take the place of a recorded birth date.
   const adopt = (error: unknown) => {
     const current = changedMinor(error);
     if (!current) return;
-    const shown = change === "another_person" ? { ...saved, guardian_name: "", guardian_phone: "" } : saved;
+    const shown = change === "another_person" ? NOBODY : saved;
     const next = guardianOf(current);
     setGuardian(Object.fromEntries(GUARDIAN_FIELDS.map((name) => [name, guardian[name] === shown[name] ? next[name] : guardian[name]])) as GuardianDraft);
     if (minor ? declared === minor.declared_under_age : declared && !current.cleared_at) setDeclared(current.declared_under_age);
@@ -109,16 +124,14 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
   });
   const remove = useMutation({ mutationFn: (of: MinorProfile) => communityStaffApi.recordMinor(makerspaceId, { user_id: of.user_id, record_version: of.record_version, remove_guardian: true }),
     onMutate: () => setChanged(null), onSuccess: onSaved, onError: adopt });
-  // Without a recorded name the e-mail, else the phone, says who the guardian is (screens-07 r3 F2). A new one asks above.
-  const contactGone = saved.guardian_email ? !guardian.guardian_email.trim()
-    : saved.guardian_phone ? !guardian.guardian_phone.trim() : Boolean(guardian.guardian_name.trim());
-  const endsConsent = Boolean(minor?.current_consent_id) && !asksChange && (otherGuardian || (!saved.guardian_name && minor?.guardian_user_id === null && contactGone));
+  // Nobody was on record, so whoever signed at the desk was not this guardian (screens-07 r3 F2).
+  const endsConsent = Boolean(minor?.current_consent_id && minor.guardian_user_id === null && guardian.guardian_name.trim()) && GUARDIAN_FIELDS.every((name) => !saved[name]);
   // A guardian on record always keeps a name to go by; taking them off is the separate action below.
   const nameCleared = answer !== "another_person" && !guardian.guardian_name.trim() && (Boolean(saved.guardian_name)
     || GUARDIAN_FIELDS.some((name) => saved[name] && !guardian[name].trim()));
-  const ready = !nameCleared && !(asksChange && !answer) && (minor && !minor.cleared_at ? Boolean(Object.keys(guardianInput).length || birth || declared !== minor.declared_under_age) && !(minor.declared_under_age && !declared && !birth)
+  const named = GUARDIAN_FIELDS.some((name) => guardian[name].trim());
+  const ready = !nameCleared && !(asksChange && !answer) && (answer !== "another_person" || named) && (minor && !minor.cleared_at ? Boolean(Object.keys(guardianInput).length || birth || declared !== minor.declared_under_age) && !(minor.declared_under_age && !declared && !birth)
     : Boolean((minor || person.trim()) && (declared || birth)));
-  const question = (of: MinorProfile) => <GuardianChangeQuestion minor={of} byPhone={byPhone} value={change} onChange={answerChange} />;
   const errors = placeFieldErrors(save.error, ["user_id", "user_email", "date_of_birth", ...GUARDIAN_FIELDS],
     save.error ? guestErrorText(save.error) : "");
   return <><Modal open title={minor ? t`Edit the record of ${ph({ userName: minor.user_name })}` : t`Record a minor`} busy={save.isPending} onClose={onClose} footer={<div className="flex flex-wrap justify-end gap-2">
@@ -134,14 +147,13 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={declared} onChange={(event) => setDeclared(event.target.checked)} />
         {t`Record "under age" without a birth date`}</label>
       <fieldset className="grid gap-3"><legend className="text-sm font-semibold text-ink">{t`Guardian`}</legend>
-        <Field label={t`Guardian's name`} error={nameCleared ? t`Type a name, or use "Remove guardian" to take the guardian off this record.` : errors.on("guardian_name")}><input className="desk-input" value={guardian.guardian_name} onChange={(event) => setGuardian({ ...guardian, guardian_name: event.target.value })} /></Field>
-        {otherGuardian || endsConsent ? <Callout size="inline" tone="warn" lead={endsConsent ? t`Saving ends the consent on file.` : t`Is this a different person?`}
-          body={endsConsent ? t`A new guardian has to sign again. Check the e-mail and phone below too.` : t`The e-mail and phone below belong to the guardian recorded before. Change or clear them.`} /> : null}
+        <Field label={t`Guardian's name`} error={nameCleared ? t`Type a name, or use "Remove guardian" to take the guardian off this record.` : errors.on("guardian_name")}><input className="desk-input" value={guardian.guardian_name} onChange={(event) => edit("guardian_name", event.target.value)} /></Field>
+        {endsConsent ? <Callout size="inline" tone="warn" lead={t`Saving ends the consent on file.`}
+          body={t`A new guardian has to sign again. Check the e-mail and phone below too.`} /> : null}
         <Field label={t`Guardian's e-mail`} error={errors.on("guardian_email")} hint={minor?.guardian_user_id ? t`This guardian signs with the account of ${ph({ name: minor.guardian_account_name || minor.guardian_account_email || "" })}.` : t`We send a link to this address. After signing in with it they can sign the consent online.`}>
-          <input className="desk-input" type="email" value={guardian.guardian_email} onChange={(event) => answerChange(same(event.target.value, saved.guardian_email) ? null : change, event.target.value)} /></Field>
-        {minor && asksChange && !byPhone ? question(minor) : null}
-        <Field label={t`Guardian's phone`} error={errors.on("guardian_phone")}><input className="desk-input" type="tel" value={guardian.guardian_phone} onChange={(event) => setGuardian({ ...guardian, guardian_phone: event.target.value })} /></Field>
-        {minor && byPhone ? question(minor) : null}
+          <input className="desk-input" type="email" value={guardian.guardian_email} onChange={(event) => edit("guardian_email", event.target.value)} /></Field>
+        <Field label={t`Guardian's phone`} error={errors.on("guardian_phone")}><input className="desk-input" type="tel" value={guardian.guardian_phone} onChange={(event) => edit("guardian_phone", event.target.value)} /></Field>
+        {minor && asksChange ? <GuardianChangeQuestion minor={minor} disconnects={differs.email && minor.guardian_user_id !== null} value={change} onChange={answerChange} /> : null}
         {minor && !minor.cleared_at && (minor.guardian_user_id !== null || GUARDIAN_FIELDS.some((name) => saved[name])) ? <button type="button" className="desk-button-danger-outline min-h-11 justify-self-start" disabled={save.isPending}
           onClick={() => { remove.reset(); setRemoving(true); }}>{t`Remove guardian`}</button> : null}
       </fieldset>

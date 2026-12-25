@@ -12,6 +12,7 @@ ENTRIES = (
     P("membership.minor_recorded", gettext_noop("Minor recorded")),  # metadata is denied: the emitter spreads a conditional key into meta
     P("membership.minor_cleared", gettext_noop("Minor record cleared")),
     P("membership.minor_guardian_removed", gettext_noop("Minor's guardian removed"), ("consents_revoked",)),
+    P("membership.minor_guardian_corrected", gettext_noop("Minor's guardian corrected"), ("changed", "kinds_before", "kinds_after")),
     P("membership.minor_guardian_linked", gettext_noop("Guardian connected their account")),
     P("membership.minor_guardian_link_sent", gettext_noop("Guardian link sent")),
     P("membership.minor_guardian_link_resent", gettext_noop("Guardian link sent again")),

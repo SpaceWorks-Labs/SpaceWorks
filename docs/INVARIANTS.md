@@ -10292,9 +10292,11 @@ articles. A text with no German translation shows in English. The contributor ho
   row is never deleted by a request path; only a purge removes it.
 - **An edit never drops the guardian** (decision 2206). A blank or unsent guardian field keeps the stored guardian and the live consent;
   removing one takes the explicit `remove_guardian` (audited as `membership.minor_guardian_removed`), and naming a different guardian
-  revokes the consents the previous one signed. A guardian recorded without a name is identified by the e-mail, else the phone: adding the name
-  while the e-mail stays completes the record and keeps the consent, changing the contact is another guardian unless staff say it is a correction. A
-  family shares a phone, so next to only a phone a new name is asked about too; numbers are compared by their digits.
+  revokes the consents the previous one signed. Every replaced name, e-mail or phone needs the answer `guardian_change` (decision 2324): `correction` is
+  the same person, keeps the consents and the connected account and is audited as `membership.minor_guardian_corrected` (which details, never their
+  values); `another_person`, or no answer from an API caller, ends every consent. Filling in an empty detail, the connected account's own name or
+  address, and a number with the same digits replace nothing. Without a recorded name the e-mail, else the phone, says who the guardian is; a family
+  shares a phone, so next to only a phone a new name is asked about too. `tests/makerspaces/test_minor_change_table_unit.py` is the full table.
 - **A guardian known only by e-mail signs through a single-use link** (`makerspaces/guardian_link.py`). Saving the record mails it; the
   answer to staff says only that a link went out, never whether an account exists. The link names the audited sending and the address it went to, so a
   newer sending, using it, a disconnected or removed guardian, another address or clearing the record ends it, and it connects only an account whose VERIFIED e-mail is the recorded one and which is not a minor here. It

@@ -35,7 +35,7 @@ def _profile(**changes):
 @pytest.fixture
 def world(monkeypatch):
     """`record_minor` over one stored profile; `revoked` and `audited` collect the side effects."""
-    state = SimpleNamespace(profile=_profile(), revoked=[], audited=[], signed=[])
+    state = SimpleNamespace(profile=_profile(), revoked=[], audited=[], signed=[], metas=[])
     rows = SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: state.profile))
     monkeypatch.setattr(minors, "MinorProfile", SimpleNamespace(
         objects=SimpleNamespace(select_for_update=lambda: rows)))
@@ -47,7 +47,7 @@ def world(monkeypatch):
     monkeypatch.setattr(minors, "_write_gate", lambda *args: None)
     monkeypatch.setattr(minors, "policy_for", lambda space: SimpleNamespace(adult_age=18))
     monkeypatch.setattr(minors, "_local_today", lambda space: minors.date(2026, 12, 23))
-    monkeypatch.setattr(minors.audit, "record", lambda actor, action, **kw: state.audited.append(action))
+    monkeypatch.setattr(minors.audit, "record", lambda actor, action, **kw: state.audited.append(action) or state.metas.append(kw.get("meta")))
     monkeypatch.setattr(notifications_guardian, "notify_requested", lambda profile: None)
     state.mailed = []
     monkeypatch.setattr(minors, "due_after_save", lambda actor, profile: not state.mailed.append(profile.guardian_email))
@@ -77,7 +77,7 @@ def test_a_linked_guardian_account_survives_an_edit(world, sent):
 
 
 def test_a_guardian_edit_keeps_the_birth_date(world):
-    world.save(guardian_email="new@example.org")
+    world.save(guardian_email="new@example.org", guardian_change="correction")
     assert world.profile.date_of_birth == "2015-03-01"
     assert world.guardian() == (None, "Pat Young", "new@example.org", "+1 555 0100") and world.revoked == []
 

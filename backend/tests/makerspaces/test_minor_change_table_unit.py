@@ -1,0 +1,89 @@
+"""screens-07 r5 (decision 2324), database-free: who changes what about a minor's guardian, with which answer, and what
+happens to the consent, the connected account and the mail. Consent: "stays", "online ends" (only what the account
+signed; a desk signature stays) or "ends" (every live one). Account: "none", "stays" or "leaves"."""
+import pytest
+from rest_framework.exceptions import ValidationError
+
+from apps.makerspaces import guardian_change
+from tests.makerspaces.test_minor_edit_keeps_guardian_unit import LINKED, SAVED, _account, _profile, world  # noqa: F401
+
+NAMED = {"guardian_name": "Pat Yong"}
+MAIL_ONLY = {"guardian_name": "", "guardian_phone": ""}
+PHONE_ONLY = {"guardian_name": "", "guardian_email": ""}
+NOBODY = {"guardian_name": "", "guardian_email": "", "guardian_phone": ""}
+NAME, MAIL, PHONE = {"guardian_name": "Pat Young"}, {"guardian_email": "pat.l@example.org"}, {"guardian_phone": "+1 555 0199"}
+SAME, OTHER = "correction", "another_person"
+
+TABLE = [
+    # who is on record, what staff change, their answer: consent, account, was the new address asked, written down
+    ("name corrected", NAMED, NAME, SAME, "stays", "none", False, ["name"]),
+    ("name, another person", NAMED, NAME, OTHER, "ends", "none", False, None),
+    ("name, no answer", NAMED, NAME, None, "ends", "none", False, None),
+    ("e-mail corrected", NAMED, MAIL, SAME, "stays", "none", True, ["email"]),
+    ("e-mail, another person", NAMED, MAIL, OTHER, "ends", "none", True, None),
+    ("e-mail, no answer", NAMED, MAIL, None, "ends", "none", True, None),
+    ("phone corrected", NAMED, PHONE, SAME, "stays", "none", False, ["phone"]),
+    ("phone, another person", NAMED, PHONE, OTHER, "ends", "none", False, None),
+    ("phone, no answer", NAMED, PHONE, None, "ends", "none", False, None),
+    ("everything corrected at once", NAMED, {**NAME, **MAIL, **PHONE}, SAME, "stays", "none", True, ["name", "email", "phone"]),
+    ("the same details written otherwise", NAMED, {"guardian_name": "pat yong", "guardian_phone": "001 (555) 01-00"}, None, "stays", "none", False, None),
+    # with a connected account
+    ("connected: name corrected", {**LINKED, **NAMED}, NAME, SAME, "stays", "stays", False, ["name"]),
+    ("connected: name, no answer", {**LINKED, **NAMED}, NAME, None, "ends", "leaves", False, None),
+    ("connected: name, another person", {**LINKED, **NAMED}, NAME, OTHER, "ends", "leaves", False, None),
+    ("connected: phone corrected", LINKED, PHONE, SAME, "stays", "stays", False, ["phone"]),
+    ("connected: phone, no answer", LINKED, PHONE, None, "ends", "stays", False, None),
+    ("connected: e-mail corrected", LINKED, MAIL, SAME, "online ends", "leaves", True, ["email"]),
+    ("connected: name and e-mail corrected", {**LINKED, **NAMED}, {**NAME, **MAIL}, SAME, "online ends", "leaves", True, ["name", "email"]),
+    ("connected: e-mail, another person", LINKED, MAIL, OTHER, "ends", "leaves", True, None),
+    ("connected: e-mail, no answer", LINKED, MAIL, None, "refused", "stays", False, None),
+    ("connected: the account's own address", {**LINKED, "guardian_email": "old@example.org"}, {"guardian_email": "pat@example.org"}, None, "stays", "stays", True, None),
+    ("connected: the account's own name", LINKED, {"guardian_name": "Ada Account"}, None, "stays", "stays", False, None),
+    # a guardian recorded without a name, or nobody
+    ("only an e-mail: a name is added", MAIL_ONLY, NAME, None, "stays", "none", False, None),
+    ("only an e-mail: corrected", MAIL_ONLY, MAIL, SAME, "stays", "none", True, ["email"]),
+    ("only an e-mail: replaced, no answer", MAIL_ONLY, MAIL, None, "ends", "none", True, None),
+    ("only a phone: a name is added, same person", PHONE_ONLY, NAME, SAME, "stays", "none", False, ["name"]),
+    ("only a phone: a name is added, no answer", PHONE_ONLY, NAME, None, "ends", "none", False, None),
+    ("nobody: a name is added", NOBODY, NAME, None, "ends", "none", False, None),
+    ("a phone is filled in", {**NAMED, "guardian_phone": ""}, PHONE, None, "stays", "none", False, None),
+    ("only the birth date", NAMED, {"date_of_birth": "2014-03-01"}, None, "stays", "none", False, None),
+]
+
+
+@pytest.mark.parametrize("again", [False, True], ids=["recorded", "no-longer-a-minor"])
+@pytest.mark.parametrize("on_record, changed, answer, consent, account, mailed, written", [row[1:] for row in TABLE],
+                         ids=[row[0] for row in TABLE])
+def test_who_changes_what(world, on_record, changed, answer, consent, account, mailed, written, again):  # noqa: F811
+    world.profile = _profile(**on_record, cleared_at=SAVED if again else None)
+    save = {**changed, **({"date_of_birth": "2014-03-01"} if again else {}), "guardian_change": answer,
+            "record_version": guardian_change.record_version(world.profile)}
+    if consent == "refused":
+        with pytest.raises(ValidationError):
+            world.save(**save)
+        assert world.audited == [] and world.profile.guardian_user_id == 5
+        return
+    world.save(**save)
+    scope = [row.get("method") for row in world.signed]
+    assert {"stays": [], "ends": [None], "online ends": ["guardian_account"]}[consent] == scope
+    assert world.profile.guardian_user_id == (5 if account == "stays" else None)
+    if not again:  # recording somebody again mails the address anew, like a new record
+        assert world.mailed == ([world.profile.guardian_email] if mailed else [])
+    notes = [meta for action, meta in zip(world.audited, world.metas) if action == "membership.minor_guardian_corrected"]
+    assert [note["changed"] for note in notes] == ([written] if written else [])
+    typed = [value for value in changed.values()]
+    assert not [value for value in typed if value in str(notes)]  # kinds only, never a name or an address
+
+
+def test_the_note_says_which_details_there_were_before_and_after(world):  # noqa: F811
+    world.profile = _profile(**PHONE_ONLY)
+    world.save(guardian_name="Pat Young", guardian_change=SAME)
+    note = world.metas[world.audited.index("membership.minor_guardian_corrected")]
+    assert note == {"changed": ["name"], "kinds_before": ["phone"], "kinds_after": ["name", "phone"]}
+
+
+def test_another_account_is_another_person_whatever_the_answer(world):  # noqa: F811
+    world.profile = _profile(**LINKED)
+    world.save(guardian_user=_account(8, "Lee Other", "lee@example.org"), guardian_change=SAME)
+    assert world.profile.guardian_user_id == 8 and world.revoked == [1]
+    assert "membership.minor_guardian_corrected" not in world.audited

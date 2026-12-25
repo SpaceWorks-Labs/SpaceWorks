@@ -234,3 +234,15 @@ def test_recording_somebody_again_changes_nothing_and_shows_the_record(mails, cl
     named = client.post(url, {"user_id": child.pk, "date_of_birth": _born(10),
                               "record_version": refused.data["current"]["record_version"]}, format="json")
     assert named.status_code == 201 and named.data["cleared_at"] is None and named.data["consent_state"] == "valid"
+
+
+# screens-07 r5 F2 (decision 2324)
+@pytest.mark.parametrize("answer, kept", [("correction", True), (None, False)])
+def test_a_corrected_name_keeps_the_account_and_its_consent(mails, answer, kept):
+    space, staff, child, profile, stranger = _connected(f"guardian-name-{kept}")
+    saved = _change(_staff(staff), _url("admin-minors", space), child, guardian_name="Pat Young",
+                    **({"guardian_change": answer} if answer else {}))
+    assert saved.status_code == 201 and saved.data["guardian_name"] == "Pat Young" and mails == []
+    assert (saved.data["guardian_user_id"], saved.data["consent_state"]) == ((stranger.pk, "valid") if kept else (None, "none"))
+    noted = AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_corrected")
+    assert [row.meta["changed"] for row in noted] == ([["name"]] if kept else [])

@@ -19,7 +19,8 @@ from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_rel
 from apps.audit import services as audit
 from apps.makerspaces.community_policy import CommunityError, policy_for
 from apps.makerspaces.guardian_change import (
-    ANOTHER_PERSON, disconnect, guardian_after_edit, is_correction, require_current, same_guardian,
+    ANOTHER_PERSON, CORRECTION, audit_correction, disconnect, guardian_after_edit, only_disconnects, require_current,
+    same_guardian,
 )
 from apps.makerspaces.guardian_link import address_key, due_after_save
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
@@ -123,7 +124,7 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
     """Staff (`manage_members`, checked by the view) mark an account as a minor, or update the record.
 
     On an update everything not sent stays as it is, the birth date or declaration included; see `guardian_after_edit`.
-    `guardian_change` answers whether a new address is a "correction" or "another_person" (decision 2291).
+    `guardian_change` answers whether a changed name or contact is a "correction" or "another_person" (decision 2324).
     `record_version` is what the caller read: an older record is refused with a 409. `only_new` refuses any record.
     """
     policy = policy_for(makerspace)
@@ -149,7 +150,9 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         address = "" if profile.cleared_at is not None else address_key(profile.guardian_email)
         guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone,
                                        guardian_change)
-        if is_correction(profile, guardian, guardian_change):
+        if not created and guardian_change == CORRECTION and same_guardian(profile, guardian, guardian_change):
+            audit_correction(actor, profile, guardian)
+        if only_disconnects(profile, guardian, guardian_change):
             disconnect(actor, profile, "address_corrected")
             revoked = 0
         else:

@@ -38,11 +38,12 @@ it("corrects a birth date without touching the guardian", async () => {
   expect(await posted()).toEqual({ user_id: 40, date_of_birth: "2012-03-01" });
 });
 
-it("warns that a different guardian ends the consent on file", async () => {
-  const dialog = await openEdit();
+it("warns that a guardian named where nobody was on record ends the consent on file", async () => {
+  const dialog = await openEdit({ guardian_name: "", guardian_email: "", guardian_phone: "" });
   expect(within(dialog).queryByText("Saving ends the consent on file.")).toBeNull();
   fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Lee Other" } });
   expect(within(dialog).getByText("Saving ends the consent on file.")).toBeVisible();
+  expect(within(dialog).queryByText("Is this the same guardian?")).toBeNull();
 });
 
 it("keeps the linked guardian account when only the phone is cleared", async () => {
@@ -64,12 +65,49 @@ it("removes a guardian only through its own confirmed action", async () => {
 });
 
 // screens-07 r2 F3: the old contact stayed under the new name without a word when no consent was on file.
-it("asks about the old contact when another guardian is named and no consent is on file", async () => {
+it("takes the old contact away when another guardian is named, with or without a consent on file", async () => {
   const dialog = await openEdit({ consent_state: "none", current_consent_id: null });
-  expect(within(dialog).queryByText("Is this a different person?")).toBeNull();
   fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Lee Other" } });
-  expect(within(dialog).getByText("Is this a different person?")).toBeVisible();
-  expect(within(dialog).queryByText("Saving ends the consent on file.")).toBeNull();
+  fireEvent.click(within(dialog).getByLabelText("No, this is another person"));
+  expect(within(dialog).getByLabelText("Guardian's e-mail")).toHaveValue("");
+  expect(within(dialog).getByLabelText("Guardian's phone")).toHaveValue("");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(await posted()).toEqual({ user_id: 40, guardian_change: "another_person", guardian_name: "Lee Other", guardian_email: "", guardian_phone: "" });
+});
+
+// screens-07 r5 F2 (decision 2324): a corrected spelling ended the consent and disconnected the account.
+it.each([
+  ["Guardian's name", "Pat Yong", {}, { guardian_name: "Pat Yong" }],
+  ["Guardian's name", "Pat Yong", { guardian_user_id: 5, guardian_account_name: "Ada Account", guardian_account_email: "pat@example.org" }, { guardian_name: "Pat Yong" }],
+  ["Guardian's phone", "555 0199", {}, { guardian_phone: "555 0199", guardian_name: "Pat Young" }],
+  ["Guardian's e-mail", "pat.l@example.org", {}, { guardian_email: "pat.l@example.org", guardian_name: "Pat Young" }],
+])("asks whether a changed detail is still the same person's (%s, %s)", async (label, value, changes, sent) => {
+  const dialog = await openEdit(changes);
+  fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
+  expect(within(dialog).queryByText(/disconnected|Saving ends/)).toBeNull();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(await posted()).toEqual({ user_id: 40, guardian_change: "correction", ...sent });
+});
+
+it("does not ask when a missing detail is filled in or the name is the connected account's own", async () => {
+  const dialog = await openEdit({ guardian_user_id: 5, guardian_account_name: "Ada Account", guardian_account_email: "pat@example.org", guardian_phone: "" });
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
+  fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Ada Account" } });
+  expect(within(dialog).queryByText("Is this the same guardian?")).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+it("needs somebody to be named as the other person", async () => {
+  const dialog = await openEdit();
+  email(dialog, "lee@example.org");
+  fireEvent.click(within(dialog).getByLabelText("No, this is another person"));
+  email(dialog, "");
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
+  expect(within(dialog).getByLabelText("Guardian's name")).toHaveValue("");
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
 // screens-07 r2 F1: the dialog promised online signing and nothing ever happened.
@@ -80,7 +118,7 @@ it.each([[true, /We sent new@example.org a link to sign the consent online/], [f
     vi.mocked(staffRequest).mockImplementation(async (path, options) => options?.method === "POST"
       ? { ...minor, consent_state: "none", guardian_email: "new@example.org", guardian_link_sent: sent } : list(path, options));
     fireEvent.change(within(dialog).getByLabelText("Guardian's e-mail"), { target: { value: "new@example.org" } });
-    fireEvent.click(within(dialog).getByLabelText("Yes, I'm correcting the address"));
+    fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText(text)).toBeVisible();
   });
@@ -100,7 +138,7 @@ it("asks whether a new address is a correction and warns that the wrong account 
   email(dialog, "pat.l@example.org");
   const save = within(dialog).getByRole("button", { name: "Save" });
   expect(save).toBeDisabled();
-  fireEvent.click(within(dialog).getByLabelText("Yes, I'm correcting the address"));
+  fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
   expect(within(dialog).getByText("The account of Ada Account will be disconnected.")).toBeVisible();
   fireEvent.click(save);
   expect(await posted()).toEqual({ user_id: 40, guardian_email: "pat.l@example.org", guardian_user_id: 5, guardian_change: "correction" });
@@ -216,15 +254,17 @@ it("keeps what was typed and goes on from the current record after someone else 
   const dialog = await openEdit({ ...connected, record_version: "5.old" });
   refuse({ record_version: "0.new", guardian_email: "pat.l@example.org" });
   fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
+  fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   expect(await within(dialog).findByText("Someone else changed this record, so nothing was saved.")).toBeVisible();
   expect(within(dialog).getByLabelText("Guardian's phone")).toHaveValue("555 0199");
   expect(within(dialog).getByLabelText("Guardian's e-mail")).toHaveValue("pat.l@example.org");
+  fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(bodies("/minors")).toHaveLength(2));
   expect(bodies("/minors")).toEqual([
-    { user_id: 40, record_version: "5.old", guardian_phone: "555 0199", guardian_user_id: 5 },
-    { user_id: 40, record_version: "0.new", guardian_phone: "555 0199", guardian_name: "Pat Young" }]);
+    { user_id: 40, record_version: "5.old", guardian_phone: "555 0199", guardian_user_id: 5, guardian_change: "correction" },
+    { user_id: 40, record_version: "0.new", guardian_phone: "555 0199", guardian_name: "Pat Young", guardian_change: "correction" }]);
 });
 
 it("asks again before a desk signature is recorded for a guardian who was replaced meanwhile", async () => {
@@ -252,6 +292,7 @@ it("says nothing about a link after a save that had none to send", async () => {
   const list = vi.mocked(staffRequest).getMockImplementation()!;
   vi.mocked(staffRequest).mockImplementation(async (path, options) => options?.method === "POST" ? { ...minor, consent_state: "none" } : list(path, options));
   fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
+  fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.queryByText(/no link could be sent/)).toBeNull();

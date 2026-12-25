@@ -1,7 +1,8 @@
-"""Who a minor's guardian is after an edit, and how a wrongly connected account leaves (decision 2291).
+"""Who a minor's guardian is after an edit, and how a wrongly connected account leaves (decisions 2291, 2324).
 
 A guardian's e-mail typed wrongly can connect a stranger's account to a child. So a new address is never saved
-silently over a connected account: staff say whether it corrects the address or names another person. A
+silently over a connected account: staff say whether it corrects the address or names another person. The same
+answer decides about any changed name, e-mail or phone; without it the change is another person's. A
 correction to an address that is not the account's disconnects the account and ends the consents IT signed; a
 signature taken at the desk came from the guardian and stays. The connected person can also leave by themselves.
 """
@@ -66,15 +67,15 @@ def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phon
 
     None is "not sent". Neither an unsent nor a blank value ever takes the guardian away: that is
     `remove_guardian`. A blank e-mail or phone clears that contact only when the same save also says who the
-    guardian is, so somebody is always left on the record. A different account, a different name than the
-    linked account's, or `another_person` is a different guardian and replaces the link and the old details.
+    guardian is, so somebody is always left on the record. A different account or `another_person` replaces the
+    link and the old details; a different name without the answer `correction` takes the link away.
     """
     sent_name, sent_email, sent_phone = (name or "").strip(), (email or "").strip().lower(), (phone or "").strip()
     if change == ANOTHER_PERSON or (guardian_user is not None and guardian_user.pk != profile.guardian_user_id):
         return guardian_user, sent_name, sent_email, sent_phone  # the old name and contact were the previous guardian's
     named = bool(sent_name) or guardian_user is not None
     linked = profile.guardian_user
-    if linked is not None and guardian_user is None and sent_name:
+    if linked is not None and guardian_user is None and sent_name and change != CORRECTION:
         from .serializers_community import user_name
         known = {_folded(profile.guardian_name), _folded(user_name(linked))}
         linked = linked if _folded(sent_name) in known else None
@@ -89,32 +90,59 @@ def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phon
             sent_phone if sent_phone or (named and phone is not None) else profile.guardian_phone)
 
 
-def same_guardian(profile, guardian, change=None):
-    """Is the guardian after this save the person on record, whose consents then stay? (screens-07 r3 F2)
+def _replaced(profile, guardian):
+    """Did a recorded name, e-mail or phone make way for another one? Filling in an empty one is no change of person,
+    and neither are the connected account's own name and address (decision 2324)."""
+    from .serializers_community import user_name
+    account, name, email, phone = guardian
+    linked = profile.guardian_user
+    on_record = _folded(profile.guardian_name) or _folded(user_name(linked) if linked else "")
+    own_name, own_email = (_folded(user_name(account)), _folded(account.email)) if account is not None else ("", "")
+    return bool(
+        (on_record and name and _folded(name) not in {on_record, own_name})
+        or (profile.guardian_email and email and _folded(email) not in {_folded(profile.guardian_email), own_email})
+        or (profile.guardian_phone and phone and _dialled(phone) != _dialled(profile.guardian_phone)))
 
-    A connected account is the guardian. Without one it is the recorded name, else the e-mail, else the phone. Adding
-    a name while the e-mail stays completes the record; a phone is often a family's, so a name next to only a phone may
-    be the other parent's (r4 F4). Changing the contact, or naming a phone, is somebody else unless staff say `correction`.
+
+def same_guardian(profile, guardian, change=None):
+    """Is the guardian after this save the person on record, whose consents then stay? (decision 2324)
+
+    Staff say so with `correction`; it covers every detail of the save. Without an answer a replaced name, e-mail or
+    phone is somebody else, and so is another account. Who had no name is known by the e-mail, else the phone: adding a
+    name while the e-mail stays completes the record, but a phone is often a family's (screens-07 r4 F4).
     """
     account, name, email, phone = guardian
-    if account is not None or profile.guardian_user_id is not None:
-        return account is not None and account.pk == profile.guardian_user_id
-    if profile.guardian_name:
-        return _folded(name) == _folded(profile.guardian_name)
+    if account is not None and account.pk != profile.guardian_user_id:
+        return False
     if change == CORRECTION:
         return True
+    if (account is None and profile.guardian_user_id is not None) or _replaced(profile, guardian):
+        return False
+    if account is not None or profile.guardian_name:
+        return True
     if profile.guardian_email:
-        return _folded(email) == _folded(profile.guardian_email)
+        return bool(email)
     if profile.guardian_phone:
-        return _dialled(phone) == _dialled(profile.guardian_phone) and not name
+        return bool(phone) and not name
     return not name  # nobody was on record: contact details alone name no one new
 
 
-def is_correction(profile, guardian, change):
-    """Did this save only disconnect a wrong account, with the guardian staying the same person?"""
-    account, name, _email, _phone = guardian
-    return (change == CORRECTION and profile.guardian_user_id is not None and account is None
-            and _folded(name) == _folded(profile.guardian_name))
+def only_disconnects(profile, guardian, change):
+    """Does a corrected address only take a wrong account off, with the guardian staying the same person?"""
+    return change == CORRECTION and profile.guardian_user_id is not None and guardian[0] is None
+
+
+def audit_correction(actor, profile, guardian):
+    """Staff said a changed guardian is the same person: write down which details, never what they were."""
+    def kinds(name, email, phone):
+        return [kind for kind, value in (("name", name), ("email", email), ("phone", phone)) if value]
+    _account, name, email, phone = guardian
+    changed = kinds(_folded(name) != _folded(profile.guardian_name), _folded(email) != _folded(profile.guardian_email),
+                    _dialled(phone) != _dialled(profile.guardian_phone))
+    if changed:
+        audit.record(actor, "membership.minor_guardian_corrected", makerspace=profile.makerspace, target=profile, meta={
+            "changed": changed, "kinds_after": kinds(name, email, phone),
+            "kinds_before": kinds(profile.guardian_name, profile.guardian_email, profile.guardian_phone)})
 
 
 def disconnect(actor, profile, reason):

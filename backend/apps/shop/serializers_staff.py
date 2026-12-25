@@ -9,7 +9,9 @@ from rest_framework import serializers
 from apps.core.input_bounds import MaxItemsValidator
 from apps.payments.money_fields import MoneyField
 
+from apps.accounts import rbac
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.makerspaces.colleague_names import namer
 
 from .models import ShopOrder, ShopProduct, ShopSettings, ShopStockMovement, ShopVariant
 from .serializers_public import ShopLineInputSerializer, ShopOrderLineSerializer
@@ -93,7 +95,12 @@ class ShopMovementSerializer(serializers.ModelSerializer):
         fields = ("id", "variant", "kind", "quantity", "balance_after", "reason", "order", "actor_name", "created_at")
 
     def get_actor_name(self, row) -> str:
-        return getattr(row.actor, "username", "") if row.actor_id else ""
+        if not row.actor_id:
+            return ""
+        if "_name_for" not in self.context:
+            actor = getattr(self.context.get("request"), "user", None)
+            self.context["_name_for"] = namer(actor, row.makerspace_id, rbac.Action.VIEW_SHOP)
+        return self.context["_name_for"](row.actor, row.actor.username)
 
 
 class ShopReturnRowSerializer(serializers.Serializer):
@@ -127,6 +134,9 @@ class ShopStaffOrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSeria
     pickup_requires_staff_confirmation = serializers.SerializerMethodField()
     space_timezone = serializers.CharField(source="makerspace.timezone", read_only=True,
                                            help_text="The space's IANA zone: the order's times read on its clock.")
+    buyer_outside_unit = serializers.SerializerMethodField(
+        help_text="True for staff limited to one unit when the buyer is not of it: no cancelling, returning or "
+                  "sending the receipt to a typed address.")
     pii_account_fields = ("buyer_name", "buyer_email")
 
     class Meta:
@@ -136,7 +146,12 @@ class ShopStaffOrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSeria
                   "pickup_requires_staff_confirmation",
                   "subtotal", "discount_total", "total", "tax_total", "amount_due", "created_at", "expires_at",
                   "paid_at", "ready_at", "collected_at", "closed_at", "close_reason", "cash_session", "lines",
-                  "returns", "payment_status", "space_timezone")
+                  "returns", "payment_status", "buyer_outside_unit", "space_timezone")
+
+    def get_buyer_outside_unit(self, order) -> bool:
+        from .unit_scope import buyer_outside_unit
+        actor = getattr(self.context.get("request"), "user", None)
+        return actor is not None and buyer_outside_unit(actor, order, self.context.setdefault("_unit_people", {}))
 
     def get_buyer_name(self, order) -> str:
         if order.buyer_id:
@@ -254,12 +269,16 @@ class ShopReceiptSerializer(serializers.Serializer):
 
 class ShopReceiptEmailSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
+    confirm_other_address = serializers.BooleanField(
+        required=False, default=False, help_text="Needed to send to an address that is not the order's own.")
 
 
 class ShopReceiptDeliverySerializer(serializers.Serializer):
     sent = serializers.BooleanField()
     reason = serializers.ChoiceField(
-        choices=["email_off", "address_blocked", "limit_reached", "opted_out", "failed"], allow_blank=True)
+        choices=["email_off", "address_blocked", "limit_reached", "opted_out", "failed", "already_sent"],
+        allow_blank=True)
+    sent_at = serializers.DateTimeField(required=False, help_text="With already_sent: when it went.")
 
 
 class ShopSaleSerializer(ShopStaffOrderSerializer):

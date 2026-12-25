@@ -49,7 +49,7 @@ def receipt_for_sale(order, address, actor):
                                         target_id=str(order.pk)).order_by("pk").first()
         if first is not None and "sent" in first.meta:
             return {"sent": first.meta["sent"], "reason": first.meta.get("reason", "")}
-        return email_receipt(order, address, actor=actor)
+        return email_receipt(order, address, actor=actor, confirm_other=True)  # typing it at the till confirms it
     except Exception:
         logger.exception("shop_sale_receipt_failed", extra={"order_id": order.pk})
         return {"sent": False, "reason": "failed"}

@@ -100,7 +100,8 @@ def test_shop_order_routes_by_state():
 
     # receipt mail: a resend marker per status, so the same call is allowed in a live AND a cancelled order.
     for order in (paid, cancellable):
-        sent = _post(seller, f"{base}/{order.pk}/receipt/", {"email": "buyer-fm@example.test"})
+        sent = _post(seller, f"{base}/{order.pk}/receipt/", {"email": "buyer-fm@example.test",
+                                                           "confirm_other_address": True})
         assert sent.status_code in (200, 204), (order.status, sent.content)
 
 

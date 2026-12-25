@@ -11,6 +11,7 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_sche
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.integrations.mail_throttles import MailResendThrottle
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.admin_api.permissions import IsActiveStaff
@@ -25,6 +26,7 @@ from .serializers_staff import (
     ShopReceiptEmailSerializer, ShopReceiptSerializer,
     ShopReturnSerializer, ShopStaffOrderPageSerializer, ShopStaffOrderSerializer,
 )
+from .unit_scope import require_order_in_unit
 from .views_staff_catalogue import PAGE, page
 from django.utils.translation import gettext
 
@@ -146,28 +148,35 @@ class ShopOrderTakePaymentView(APIView):
 
     @extend_schema(tags=TAGS, request=ShopDeskPaymentSerializer, responses={200: ShopStaffOrderSerializer, **ERRORS,
                        409: OpenApiResponse(ShopErrorSerializer, description="Payment conflict, including `cash_session_currency_mismatch`.")},
-                   summary="Take payment at the desk for a pay-at-desk order (cash, UPI or card)")
+                   summary="Take payment at the desk for a pay-at-desk order (cash, UPI or card)",
+                   description="Contact details are left empty when `buyer_outside_unit` is true.")
     def post(self, request, pk):
         from .services_pos import collect_payment
         body = ShopDeskPaymentSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        return _out(request, collect_payment(order_for(request, pk, SELL), actor=request.user,
-                                             **body.validated_data))
+        order = collect_payment(order_for(request, pk, SELL), actor=request.user, **body.validated_data)
+        response = _out(request, order)
+        if response.data["buyer_outside_unit"]:  # taking money needs no way to reach the buyer (2304)
+            response.data.update(buyer_email="", guest_email="")
+        return response
 
 
 class ShopOrderCancelView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, request=ShopCancelSerializer, responses={200: ShopStaffOrderSerializer, **ERRORS},
-                   summary="Cancel an unpaid order, or (shop managers) a paid order never collected")
+                   summary="Cancel an unpaid order, or (shop managers) a paid order never collected",
+                   description="404 for staff limited to one unit when `buyer_outside_unit` is true.")
     def post(self, request, pk):
         from .services_orders import cancel_uncollected, cancel_unpaid
         body = ShopCancelSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         order = order_for(request, pk, SELL)
         if order.status in ShopOrder.OPEN_STATUSES:
+            require_order_in_unit(request.user, order, SELL)
             return _out(request, cancel_unpaid(order, actor=request.user, reason="staff"))
         order = order_for(request, pk, MANAGE)
+        require_order_in_unit(request.user, order, MANAGE)
         return _out(request, cancel_uncollected(order, actor=request.user, reason=body.validated_data["reason"]))
 
 
@@ -176,10 +185,12 @@ class ShopOrderReturnView(APIView):
 
     @extend_schema(tags=TAGS, request=ShopReturnSerializer,
                    parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)], responses={200: ShopStaffOrderSerializer, **ERRORS},
-                   summary="Take items back (restock or write off) and open the refund case")
+                   summary="Take items back (restock or write off) and open the refund case",
+                   description="404 for staff limited to one unit when `buyer_outside_unit` is true.")
     def post(self, request, pk):
         from .services_returns import record_return
         order = order_for(request, pk, MANAGE)
+        require_order_in_unit(request.user, order, MANAGE)
         require_feature(order.makerspace, "shop.returns")
         body = ShopReturnSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -190,6 +201,10 @@ class ShopOrderReturnView(APIView):
 
 class ShopOrderReceiptView(APIView):
     permission_classes = [IsActiveStaff]
+
+    def get_throttles(self):
+        extra = [MailResendThrottle()] if self.request.method == "POST" else []  # printing is not limited
+        return [*super().get_throttles(), *extra]
 
     @extend_schema(tags=TAGS, responses={200: ShopReceiptSerializer, **ERRORS},
                    summary="The receipt or tax invoice, itemised for 80 mm and A4 printing")
@@ -204,11 +219,17 @@ class ShopOrderReceiptView(APIView):
 
     @extend_schema(tags=TAGS, request=ShopReceiptEmailSerializer,
                    responses={200: ShopReceiptDeliverySerializer, **ERRORS},
-                   summary="Email the receipt to the buyer and say whether it was sent")
+                   summary="Email the receipt to the buyer and say whether it was sent",
+                   description="A typed address is 404 for staff limited to one unit when `buyer_outside_unit` is true.")
     def post(self, request, pk):
         from .receipts import email_receipt
         order = order_for(request, pk, SELL)
         require_feature(order.makerspace, "shop.receipts")
         body = ShopReceiptEmailSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        return Response(email_receipt(order, body.validated_data.get("email", ""), actor=request.user))
+        typed = body.validated_data.get("email", "").strip().casefold()
+        own = (order.buyer.email if order.buyer_id else order.guest_email) or ""
+        if typed and typed != own.strip().casefold():  # a typed address carries the buyer's receipt elsewhere (2304)
+            require_order_in_unit(request.user, order, SELL)
+        return Response(email_receipt(order, body.validated_data.get("email", ""), actor=request.user,
+                                      confirm_other=body.validated_data["confirm_other_address"]))

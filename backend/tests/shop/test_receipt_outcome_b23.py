@@ -1,6 +1,7 @@
 """"Receipt sent" only when it was, and each reason otherwise (backend-B23 r2 F2, decision 2224)."""
 import pytest
 
+from apps.integrations.mail_throttles import MailResendThrottle
 from apps.integrations.email_preferences import address_hash
 from apps.integrations.models import EmailLog
 from apps.integrations.models_suppression import EmailSuppression
@@ -22,7 +23,7 @@ def _sale(slug, **extra):
 
 def _send(actor, order, email=""):
     path = f"/api/v1/admin/shop/orders/{order.pk}/receipt/"
-    response = client(actor).post(path, {"email": email} if email else {}, format="json")
+    response = client(actor).post(path, {"email": email, "confirm_other_address": True} if email else {}, format="json")
     assert response.status_code == 200, response.content
     return response.json()
 
@@ -77,3 +78,30 @@ def test_an_unpaid_order_is_not_called_paid(mailoutbox):
     Payment.objects.filter(pk=payment_for(order).pk).update(status="pending")
     assert _send(actor, order, "a@example.test")["sent"]
     assert "not paid yet" in mailoutbox[-1].body
+
+
+def test_another_address_needs_a_confirmation_and_the_same_one_waits(mailoutbox):
+    space = shop_space("b23-other", "shop.receipts")
+    actor = manager(space)
+    buyer = member(space)
+    _, variant = product(space, actor, stock=5, price="100")
+    order = pos_sale(space, actor=actor, lines=[line(variant)], member=buyer, method="upi", reference="R")
+    path = f"/api/v1/admin/shop/orders/{order.pk}/receipt/"
+    mailoutbox.clear()
+    refused = client(actor).post(path, {"email": "other@example.test"}, format="json")
+    assert (refused.status_code, refused.json()["code"]) == (409, "confirm_other_address") and not mailoutbox
+    assert _send(actor, order, "other@example.test") == {"sent": True, "reason": ""}
+    again = _send(actor, order, "OTHER@example.test")
+    assert again["reason"] == "already_sent" and again["sent_at"]
+    assert _send(actor, order) == {"sent": True, "reason": ""}  # their own address goes at once
+    assert len(mailoutbox) == 2
+
+
+def test_the_resend_route_is_throttled_but_printing_is_not(monkeypatch):
+    space, actor, order, _ = _sale("b23-throttle")
+    monkeypatch.setattr(MailResendThrottle, "rate", "1/hour", raising=False)
+    path = f"/api/v1/admin/shop/orders/{order.pk}/receipt/"
+    assert client(actor).post(path, {"email": "a@example.test"}, format="json").status_code == 200
+    assert client(actor).post(path, {"email": "a@example.test"}, format="json").status_code == 429
+    assert client(actor).get(path).status_code == 200
+

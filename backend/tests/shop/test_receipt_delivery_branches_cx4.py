@@ -2,6 +2,7 @@
 from unittest.mock import Mock
 
 import pytest
+from django.core.cache import cache
 from django.test import TestCase
 
 from apps.audit.models import AuditLog
@@ -64,13 +65,15 @@ def test_email_receipt_saves_a_guest_address_once_and_audits_no_address(monkeypa
     typed = Mock(return_value=sent)
     monkeypatch.setattr("apps.shop.receipt_mail.send_receipt", typed)
     assert email_receipt(order, "guest@example.test", actor=actor) == sent
-    assert email_receipt(order, "replacement@example.test", actor=actor) == sent
+    assert email_receipt(order, "guest@example.test", actor=actor)["reason"] == "already_sent"
+    assert email_receipt(order, "replacement@example.test", actor=actor, confirm_other=True) == sent
     order.refresh_from_db()
     assert order.guest_email == "guest@example.test"
     assert list(AuditLog.objects.filter(makerspace=space, action="shop.receipt_emailed").order_by("pk")
-                .values_list("meta", flat=True)) == [{"guest_email_saved": True, **sent},
-                                                     {"guest_email_saved": False, **sent}]
-    # each typed address is mailed for that send
+                .values_list("meta", flat=True)) == [
+        {"guest_email_saved": True, **sent}, {"guest_email_saved": False, "sent": False, "reason": "already_sent"},
+        {"guest_email_saved": False, "other_address": True, **sent}]
+    # a corrected address goes at once; the same one waits
     assert [call.args[1] for call in typed.call_args_list] == ["guest@example.test", "replacement@example.test"]
     assert receipt_payload(order)["method"] == "upi"
     assert receipt_payload(order)["paid"] is True
@@ -80,12 +83,13 @@ def _receipt_mails(space):
     return EmailLog.objects.filter(makerspace=space, event="shop_order_receipt")
 
 
-def test_each_resend_is_a_new_mail_and_no_address_is_a_400():
+def test_each_resend_after_the_pause_is_a_new_mail_and_no_address_is_a_400():
     space, actor, order = sale("cx4-shop-resend")
     path = f"/api/v1/admin/shop/orders/{order.pk}/receipt/"
     empty = client(actor).post(path, {}, format="json")
     assert (empty.status_code, empty.json()["code"]) == (400, "receipt_no_address")
     for _ in range(2):
+        cache.clear()  # past the two-minute pause
         with TestCase.captureOnCommitCallbacks(execute=True):
             assert client(actor).post(path, {"email": "walkin@example.test"}, format="json").json() == {"sent": True, "reason": ""}
     assert _receipt_mails(space).count() == 2

@@ -73,11 +73,14 @@ def receipt_payload(order):
     }
 
 
-def email_receipt(order, address="", *, actor=None):
+def email_receipt(order, address="", *, actor=None, confirm_other=False):
     """Email the receipt to the typed ``address`` for this send, else to the buyer's own.
 
-    Returns ``{"sent", "reason"}``. Every call is a new send. The mail goes after the order's
+    Returns ``{"sent", "reason"}``. An address other than the order's own needs ``confirm_other`` and is
+    audited; the same order and address wait two minutes (``already_sent``). The mail goes after the order's
     own change is committed, and the audit entry records what happened, never the address."""
+    from apps.integrations.mail_outcome import send_once
+
     from .receipt_mail import send_receipt
 
     with transaction.atomic():
@@ -86,16 +89,22 @@ def email_receipt(order, address="", *, actor=None):
             pk=order.pk, makerspace_id=order.makerspace_id)
         to = (address or "").strip()[:254]
         saved = bool(to and not order.buyer_id and not order.guest_email)
+        own = (order.buyer.email if order.buyer_id else order.guest_email) or ""
+        other = bool(to) and not saved and to.casefold() != own.casefold()
+        if other and not confirm_other:
+            raise ShopRefused("confirm_other_address", gettext(
+                "This is not the address on the order. Confirm that you want to send the receipt there."))
         if saved:
             order.guest_email = to  # scoped PII: saved through the encrypting model, never .update()
             order.save(update_fields=["guest_email"])
-        to = to or (order.buyer.email if order.buyer_id else order.guest_email) or ""
+        to = to or own
         if not to:
             raise ShopRefused("receipt_no_address", gettext("Enter an email address to send the receipt to."))
-    outcome = send_receipt(order, to)
+    outcome = send_once(f"shop-receipt:{order.pk}", to, lambda: send_receipt(order, to))
     from apps.audit import services as audit
 
     with transaction.atomic():
         audit.record(actor, "shop.receipt_emailed", makerspace=order.makerspace, target=order,
-                     meta={"guest_email_saved": saved, **outcome})
+                     meta={"guest_email_saved": saved, **({"other_address": True} if other else {}),
+                           "sent": outcome["sent"], "reason": outcome["reason"]})
     return outcome

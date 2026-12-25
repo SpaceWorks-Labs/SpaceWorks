@@ -6,7 +6,12 @@ from tests.fix839_shapes import assert_shape
 CASES = [
     ('apps/makerspaces/member_card_admin_views_l3.py', 'MemberCardSettingsView.put', ('select_for_update()', 'transaction.atomic()')),
     ('apps/makerspaces/public_profile_validation.py', 'apply_publication', ('touched', 'update_fields=[*touched')),
-    ('apps/makerspaces/member_card_views.py', 'MemberCardPhotoView.delete', ('photo_object_key=removed_key', '.update(')),
+    # The space row is locked first and the card is read again under that lock; an upload takes the same lock.
+    ('apps/makerspaces/member_card_views.py', 'MemberCardPhotoView.delete', (
+        'require_module_locked(self.card(request, makerspace_id).makerspace_id, "membership")\n'
+        '        card = self.card(request, makerspace_id)',)),
+    ('apps/makerspaces/member_card_storage.py', 'finalize_photo', (
+        'lock_makerspace(card.makerspace_id, role="write", no_key=True)', 'objects.select_for_update()')),
     ('apps/makerspaces/membership_erasure.py', 'anonymise', ('update_fields=["application_answers", "updated_at"]',)),
 ]
 

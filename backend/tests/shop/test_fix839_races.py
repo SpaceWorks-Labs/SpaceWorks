@@ -6,7 +6,9 @@ from tests.fix839_shapes import assert_shape
 CASES = [
     ('apps/shop/services_catalogue.py', '_save_variant', ('select_for_update()', 'save(update_fields=touched)')),
     ('apps/shop/services_catalogue.py', 'save_product', ('select_for_update()', 'update_fields=[*touched')),
-    ('apps/shop/reorder.py', 'stock_fell', ('select_for_update(',)),
+    # lock_audited_rows selects the variant FOR UPDATE.
+    ('apps/shop/reorder.py', 'stock_fell', ('lock_audited_rows(rows, role="write", of=("self",))',)),
+    ('apps/core/lock_order.py', 'lock_audited_rows', ('.select_for_update(',)),
 ]
 
 

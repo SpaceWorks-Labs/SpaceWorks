@@ -5,8 +5,12 @@ from tests.fix839_shapes import assert_shape
 
 CASES = [
     ('apps/managed_hosting/plans.py', 'save_plan', ('select_for_update()', 'update_fields=[*fields')),
-    ('apps/managed_hosting/online.py', 'start_checkout', ('select_for_update()', 'invoice_not_open', 'transaction.atomic()', '_claim(')),
-    ('apps/managed_hosting/limit_thresholds.py', 'sweep_space', ('Makerspace.objects.select_for_update()',)),
+    # The invoice lock sits in `_claim` (lock_audited_rows selects FOR UPDATE), and the provider is called outside it.
+    ('apps/managed_hosting/online.py', 'start_checkout', ('_claim(',)),
+    ('apps/managed_hosting/online.py', '_claim', ('transaction.atomic()', 'lock_audited_rows(', 'invoice_not_open')),
+    ('apps/core/lock_order.py', 'lock_audited_rows', ('.select_for_update(',)),
+    ('apps/managed_hosting/limit_thresholds.py', 'sweep_space', ('lock_makerspace(space.pk, role="write")',)),
+    ('apps/core/lock_order.py', 'lock_makerspace_rows', ('spaces.select_for_update(',)),
 ]
 
 

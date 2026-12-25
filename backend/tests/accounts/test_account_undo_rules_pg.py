@@ -9,12 +9,16 @@ from django.utils import timezone
 
 from apps.accounts import account_deletion
 from apps.accounts.account_merge_shell import shell
+from apps.accounts.mfa_crypto import totp
 from apps.accounts.models import SecurityAlert, StaffInvitation, User
 from apps.audit.models import AuditLog
 from apps.makerspaces.secrets import encrypt_value
 from tests.accounts.account_factories import grant_staff_role
 from tests.accounts.login_risk_helpers import mail, person  # noqa: F401
-from tests.accounts.merge_helpers import converted, keys_and_clean_cache  # noqa: F401
+from tests.accounts.merge_helpers import PASSWORD as MERGE_PASSWORD
+from tests.accounts.merge_helpers import (  # noqa: F401
+    client_for, converted, keys_and_clean_cache, outbox, start, url,
+)
 from tests.accounts.mfa_helpers import enrolled
 from tests.accounts.test_email_change_2263 import _change, _not_me, _token
 from tests.accounts.test_email_change_undo_2307 import _notices, _undo_preview
@@ -107,6 +111,26 @@ def test_a_factor_added_since_an_open_alert_moves_no_staff_authority(mail):  # n
     assert withheld(intent, source) is True
     SecurityAlert.objects.filter(user=source).update(used_at=timezone.now())
     assert withheld(intent, source) is False
+
+
+@pytest.mark.parametrize("newer, status", [(True, 400), (False, 200)])
+def test_a_password_proof_needs_a_factor_older_than_every_open_alert(outbox, newer, status):  # noqa: F811
+    from apps.accounts.models import UserMFA
+
+    survivor, source = person("rules-proof"), converted("rules-proof-source")
+    _row, secret = enrolled(source)
+    now = timezone.now()
+    SecurityAlert.objects.create(user=source, kind="mfa_changed", nonce_digest="n" * 64,
+                                 sent_at=now, expires_at=now + timedelta(days=14))
+    if not newer:
+        UserMFA.objects.filter(user=source).update(enabled_at=now - timedelta(days=30))
+    client = client_for(survivor)
+    intent = start(client, source.username, "credentials").data["intent_id"]
+    proved = client.post(url(intent, "prove"), {"password": MERGE_PASSWORD, "otp": totp(secret, int(now.timestamp() // 30))},
+                         format="json")
+    assert proved.status_code == status, proved.data
+    if newer:
+        assert proved.data["code"] == "proof_failed"
 
 
 def test_the_link_of_a_linked_account_changes_nothing_and_says_so(mail, django_capture_on_commit_callbacks):  # noqa: F811

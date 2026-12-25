@@ -633,7 +633,7 @@ def test_account_merge_recomputes_reviewed_preview_after_locking_both_accounts(m
     monkeypatch.setattr(account_merge, "_lock_spaces", Mock())
     monkeypatch.setattr(account_merge, "source_refusal", Mock(return_value=None))
     monkeypatch.setattr(account_merge, "require_survivor", Mock())
-    monkeypatch.setattr("apps.accounts.account_merge_authority._new_factor", lambda source: False)
+    monkeypatch.setattr("apps.accounts.account_merge_authority.new_factor", lambda source: False)
     lock = Mock(return_value=source)
     revoke = Mock()
     monkeypatch.setattr(credential_locks, "lock_credentials", lock)
@@ -648,4 +648,11 @@ def test_account_merge_recomputes_reviewed_preview_after_locking_both_accounts(m
     with pytest.raises(account_merge.MergeRefused) as refused:
         account_merge._merge.__wrapped__(8, 1, "original", None)
     assert (refused.value.status_code, refused.value.detail["code"]) == (409, "preview_stale")
+    # A factor that turned out to be newer than an open alert ends it before the preview is even built.
+    monkeypatch.setattr(User.objects, "get", Mock(side_effect=[before, after]))
+    monkeypatch.setattr("apps.accounts.account_merge_authority.new_factor", lambda source: True)
+    monkeypatch.setattr(account_merge_preview, "build", lambda *a, **k: pytest.fail("built"))
+    with pytest.raises(account_merge.MergeRefused) as refused:
+        account_merge._merge.__wrapped__(8, 1, "original", None)
+    assert refused.value.detail["code"] == "merge_not_allowed"
     revoke.assert_not_called()

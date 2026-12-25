@@ -118,6 +118,8 @@ def _merge(survivor_id, intent_id, preview_sha256, key):
     survivor = User.objects.get(pk=survivor.pk)  # the shared credential lock already holds both rows
     require_survivor(survivor)
     _refuse(source_refusal(source, survivor))
+    if intent.method == Intent.Method.CREDENTIALS and authority.new_factor(source):
+        _refuse(MERGE_NOT_ALLOWED)  # an alert arrived since the proof
     if set(_spaces(survivor.pk, source.pk)) != set(spaces):
         raise MergeRefused(PREVIEW_STALE, gettext("The accounts changed. Review the preview again."))
     # Rebuild the approved preview under both account locks. Credential revocation

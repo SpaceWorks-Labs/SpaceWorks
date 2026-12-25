@@ -105,11 +105,40 @@ def test_such_an_account_is_no_source_at_the_start_the_proof_and_the_end(queries
         assert failure == account_merge_proofs.PROOF_FAILED
 
 
-def _check_arguments(intent):
-    import inspect
+def _check_arguments(intent, data=None):
+    return intent, data or {}, NOW
 
-    names = list(inspect.signature(account_merge_proofs._check).parameters)
-    return [intent if name == "intent" else {} for name in names]
+
+@pytest.mark.parametrize("new", [True, False])
+@pytest.mark.parametrize("data", [{"password": "p", "otp": "1"}, {"password": "p", "passkey": {"id": "x"}}])
+def test_a_password_proof_with_a_new_factor_is_an_ordinary_refusal(monkeypatch, data, new):
+    asked = []
+    monkeypatch.setattr(account_merge_proofs, "source_refusal", lambda source, survivor: None)
+    monkeypatch.setattr(account_merge_proofs, "guesses_spent", lambda source: False)
+    monkeypatch.setattr(account_merge_proofs, "_check_credentials", lambda *a: asked.append("code"))
+    monkeypatch.setattr("apps.accounts.account_merge_passkey.check_passkey", lambda *a: asked.append("passkey"))
+    monkeypatch.setattr(account_merge_proofs, "new_factor", lambda source: new)
+    intent = AccountMergeIntent(source=User(pk=7), survivor=User(pk=8), method="credentials")
+    failure = account_merge_proofs._check(*_check_arguments(intent, data))
+    assert asked == ["passkey" if "passkey" in data else "code"]
+    assert failure == ((account_merge_proofs.PROOF_FAILED, "The account details are wrong.") if new else None)
+
+
+def test_emailed_codes_do_not_ask_how_new_a_factor_is(monkeypatch):
+    monkeypatch.setattr(account_merge_proofs, "source_refusal", lambda source, survivor: None)
+    monkeypatch.setattr(account_merge_proofs, "guesses_spent", lambda source: False)
+    monkeypatch.setattr(account_merge_proofs, "new_factor", lambda source: pytest.fail("asked"))
+    monkeypatch.setattr(account_merge_proofs.login_codes, "verify", lambda *a: True)
+    intent = AccountMergeIntent(source=User(pk=7), survivor=User(pk=8), method="email_codes")
+    assert account_merge_proofs._check(*_check_arguments(intent)) is None
+
+
+@pytest.mark.parametrize("label", ["accounts.UserMFA", "accounts.WebAuthnCredential", "audit.AuditLog"])
+def test_an_authenticator_a_passkey_and_recovery_codes_each_count_as_new(queries, monkeypatch, label):
+    monkeypatch.setattr(security_not_me_methods, "open_since", lambda user_id: NOW)
+    assert account_merge_authority.new_factor(User(pk=7)) is False
+    queries.rows = {label: True}
+    assert account_merge_authority.new_factor(User(pk=7)) is True
 
 
 @pytest.mark.parametrize("since, factor, held", [(NOW, True, True), (NOW, False, False), (None, True, False)])

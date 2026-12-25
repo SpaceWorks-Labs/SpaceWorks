@@ -5,7 +5,7 @@ Nothing merges on email alone. The survivor (the signed-in person) proves the so
 - ``credentials``: the source's password AND its authenticator (TOTP or a recovery code) or,
   instead of the code, one of its passkeys (``account_merge_passkey``; #65, GAP2 M6); a source
   with no factor cannot use this method (``factor_enrolment_required``, said only after the
-  password matched);
+  password matched), and a factor newer than an open security alert is refused (``new_factor``);
 - ``email_codes``: two fresh 6-digit codes, one to the survivor's email and one to the
   source's current or held email; both are required, even when both go to the same mailbox.
 
@@ -28,6 +28,7 @@ from apps.accounts.account_merge_eligibility import (
     FACTOR_ENROLMENT_REQUIRED, PROOF_EXPIRED, PROOF_FAILED, MergeRefused, identifier_digest,
     require_survivor, resolve_source, source_email, source_refusal,
 )
+from apps.accounts.account_merge_authority import new_factor
 from apps.audit import services as audit
 from apps.accounts.models_account_merge import AccountMergeIntent as Intent
 from apps.accounts.secret_guess import MERGE_PROOF_FAILED
@@ -163,8 +164,13 @@ def _check(intent, data, now, request=None):
     if intent.method == Intent.Method.CREDENTIALS:
         if data.get("passkey"):
             from apps.accounts.account_merge_passkey import check_passkey
-            return check_passkey(request, intent.source, data.get("password") or "", data["passkey"])
-        return _check_credentials(intent.source, data.get("password") or "", data.get("otp") or "")
+            failure = check_passkey(request, intent.source, data.get("password") or "", data["passkey"])
+        else:
+            failure = _check_credentials(intent.source, data.get("password") or "", data.get("otp") or "")
+        # Asked last, so the same answer tells a guesser nothing.
+        if failure is None and new_factor(intent.source):
+            return PROOF_FAILED, _WRONG[intent.method]
+        return failure
     survivor_ok = login_codes.verify(intent.survivor_code_digest, data.get("survivor_code"), SURVIVOR, intent.pk)
     source_ok = intent.source is not None and login_codes.verify(
         intent.source_code_digest, data.get("source_code"), SOURCE, intent.pk)

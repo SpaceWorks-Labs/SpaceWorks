@@ -29,7 +29,8 @@ def test_every_authority_reference_is_a_real_classified_column():
 @pytest.mark.parametrize("method,factor,expected", [
     ("email_codes", True, True), ("email_codes", False, False), ("credentials", True, False)])
 def test_only_unproven_second_factors_withhold_authority(method, factor, expected):
-    with mock.patch("apps.accounts.account_merge_preview.has_factor", return_value=factor):
+    with (mock.patch("apps.accounts.account_merge_preview.has_factor", return_value=factor),
+          mock.patch.object(authority, "new_factor", return_value=False)):
         assert authority.withheld(SimpleNamespace(method=method), SimpleNamespace(pk=1)) is expected
 
 

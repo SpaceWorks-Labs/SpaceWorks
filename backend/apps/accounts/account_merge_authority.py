@@ -31,17 +31,24 @@ def withheld(intent, source):
     """True when this proof may not move staff authority. Read it before the source's credentials are revoked."""
     from apps.accounts.account_merge_preview import has_factor
 
-    return (intent.method != Intent.Method.CREDENTIALS and has_factor(source)) or _new_factor(source)
+    return (intent.method != Intent.Method.CREDENTIALS and has_factor(source)) or new_factor(source)
 
 
-def _new_factor(source):
-    """Whether a second factor is younger than an alert its owner may not have read: it may not be the owner's."""
+def new_factor(source):
+    """Whether a second factor is younger than an alert its owner may not have read: it may not be the owner's.
+
+    New recovery codes count, because they stand in for the authenticator and need only the password. The
+    ``credentials`` proof is refused then (``account_merge_proofs``); emailed codes still go to the owner's mailbox.
+    """
     from apps.accounts.models import UserMFA, WebAuthnCredential
+    from apps.audit.models import AuditLog
     from apps.accounts.security_not_me_methods import open_since
 
     since = open_since(source.pk)
     return since is not None and (UserMFA.objects.filter(user=source, enabled_at__gte=since).exists()
-                                  or WebAuthnCredential.objects.filter(user=source, created_at__gte=since).exists())
+                                  or WebAuthnCredential.objects.filter(user=source, created_at__gte=since).exists()
+                                  or AuditLog.objects.filter(actor=source, action="auth.mfa_recovery_regenerated",
+                                                             created_at__gte=since).exists())
 
 
 def movable_rows(source_id):

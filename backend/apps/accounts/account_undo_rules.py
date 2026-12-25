@@ -40,10 +40,11 @@ ACTIONS = {
     "auth-account-restore-social-complete": (NOTHING, "Ends no alert."),
     "auth-account-merge-start": (GUARDED, "An account whose address just moved is no source "
                                           "(``account_merge_eligibility.source_refusal``)."),
-    "auth-account-merge-prove": (GUARDED, "Refused as at the start."),
+    "auth-account-merge-prove": (GUARDED, "Refused as at the start, and by password while a factor or recovery codes "
+                                          "are newer than an open alert (``account_merge_authority.new_factor``)."),
     "auth-account-merge-passkey-options": (NOTHING, "Asks for a passkey."),
     "auth-account-merge-resend": (NOTHING, "Mails the codes again."),
-    "auth-account-merge-confirm": (GUARDED, "Refused again under the locks."),
+    "auth-account-merge-confirm": (GUARDED, "Both refused again under the locks."),
     "auth-account-merge-cancel": (NOTHING, "Ends the merge."),
     # The alerts.
     "auth-security-alerts-not-me": (GUARDED, "Another alert never ends the link of an earlier address "

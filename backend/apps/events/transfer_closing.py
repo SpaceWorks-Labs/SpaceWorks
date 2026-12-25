@@ -2,6 +2,7 @@
 from django.utils import timezone
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_audited_rows
 
 from .models_transfers import EventTicketTransfer
 
@@ -13,7 +14,8 @@ def close_waiting_offer(registration, *, actor):
     ends, and `attendance_confirmation.clear_for_new_place` when an ended place is taken again: the row and its holder
     are the same then, so an old link would hand over the new place (screens-05-r3 F1).
     """
-    transfer = EventTicketTransfer.objects.select_for_update().filter(registration=registration, status="pending").first()
+    transfer = lock_audited_rows(EventTicketTransfer.objects.filter(registration=registration, status="pending"),
+                                 role="lock_only").first()
     if transfer is None:
         return None
     transfer.status, transfer.decided_at = EventTicketTransfer.Status.CANCELLED, timezone.now()

@@ -1,10 +1,11 @@
 """screens-05-r2 F3, F4 without a database: the real cancel and link functions over stubbed queries."""
+from contextlib import nullcontext
 from inspect import unwrap
 from types import SimpleNamespace
 
 import pytest
 
-from apps.events import attendance_confirmation, orders_claims, transfer_closing, transfers
+from apps.events import attendance_confirmation, orders_claims, orders_seating, transfer_closing, transfers
 from apps.events.credentials import workflow as credentials
 from apps.events.models import EventOrderSeat, EventRegistration, EventTicketTransfer
 from apps.events.orders_attendees import token_digest
@@ -26,8 +27,12 @@ class Rows:
     def select_related(self, *_):
         return self
 
-    def exclude(self, **_):
-        return self
+    def exclude(self, **unwanted):
+        rows = self.rows
+        for key, value in unwanted.items():
+            if key.endswith("__in"):  # the other excludes here never matter for these rows
+                rows = [row for row in rows if self._read(row, key.removesuffix("__in")) not in value]
+        return Rows(*rows)
 
     def __iter__(self):
         return iter(self.rows)
@@ -54,7 +59,7 @@ class Rows:
 
 def _transfer(status, member=HOLDER, accepted_by=None, saved=None):
     space = SimpleNamespace(pk=3)
-    ticket = SimpleNamespace(pk=5, member_id=member.pk, member=member, event=SimpleNamespace(makerspace=space))
+    ticket = SimpleNamespace(pk=5, status="registered", member_id=member.pk, member=member, event=SimpleNamespace(makerspace=space))
     return SimpleNamespace(pk=9, status=status, registration=ticket, token_digest=token_digest("link"), decided_at=None,
                            accepted_by=accepted_by, save=lambda update_fields: saved.append(update_fields))
 
@@ -62,6 +67,7 @@ def _transfer(status, member=HOLDER, accepted_by=None, saved=None):
 def _serve(monkeypatch, transfer):
     monkeypatch.setattr(EventTicketTransfer, "objects", Rows(transfer))
     monkeypatch.setattr(EventRegistration, "objects", Rows(transfer.registration))
+    monkeypatch.setattr(transfer_closing, "lock_audited_rows", lambda rows, **_: rows)
     logs = []
     monkeypatch.setattr(transfer_closing, "record", lambda actor, action, **values: logs.append((actor, action, values["meta"])))
     return logs
@@ -108,6 +114,16 @@ def test_an_accepted_link_answers_only_the_person_who_still_holds_the_ticket(mon
         return
     with pytest.raises(OrderRefused):
         transfers.open_offer("link", asks)
+
+
+@pytest.mark.parametrize("ended", ["cancelled", "rejected"])
+def test_an_accepted_link_does_not_answer_for_a_place_that_ended(monkeypatch, ended):
+    """screens-05-r3 F5: "the ticket is yours" would be wrong after the place was given up."""
+    taken = _transfer("accepted", accepted_by=HOLDER)
+    taken.registration.status = ended
+    _serve(monkeypatch, taken)
+    with pytest.raises(OrderRefused):
+        transfers.open_offer("link", HOLDER)
 
 
 def test_a_claimed_seat_answers_only_its_taker(monkeypatch):
@@ -157,3 +173,57 @@ def test_a_new_code_or_a_lost_card_keeps_the_offer(monkeypatch):
     for reason in ("rotated", "expired", "lost_card"):
         credentials.revoke_locked(waiting.registration, actor=HOLDER, reason=reason)
     assert waiting.status == "pending"
+
+
+def _refuses_after(change):
+    """The locked step of the slower of two equal requests: the other one has just finished, so it refuses."""
+    def locked_step(*_, **__):
+        change()
+        raise OrderRefused("claim_invalid", "This link is no longer open.")
+    return locked_step
+
+
+@pytest.mark.parametrize("winner", [HOLDER, OTHER], ids=["the same person", "somebody else"])
+def test_two_equal_accepts_both_answer_with_the_ticket(monkeypatch, winner):
+    """screens-05-r3 F3: a double press or a retry in flight; only the person who holds the ticket gets the answer."""
+    waiting = _transfer("pending", member=OTHER)
+    waiting.registration.event.registration_audience = "anyone"
+    _serve(monkeypatch, waiting)
+    monkeypatch.setattr(transfers, "prepared_answers", lambda *_: nullcontext())
+
+    def won():
+        waiting.status, waiting.accepted_by, waiting.registration.member = "accepted", winner, winner
+    monkeypatch.setattr(transfers, "_accept", _refuses_after(won))
+    if winner is HOLDER:
+        assert transfers.accept("link", user=HOLDER) is waiting.registration
+        return
+    with pytest.raises(OrderRefused):
+        transfers.accept("link", user=HOLDER)
+
+
+def test_a_refusal_with_the_offer_still_open_stays_a_refusal(monkeypatch):
+    waiting = _transfer("pending", member=OTHER)
+    waiting.registration.event.registration_audience = "anyone"
+    _serve(monkeypatch, waiting)
+    monkeypatch.setattr(transfers, "prepared_answers", lambda *_: nullcontext())
+    monkeypatch.setattr(transfers, "_accept", _refuses_after(lambda: None))
+    with pytest.raises(OrderRefused):
+        transfers.accept("link", user=HOLDER)
+
+
+@pytest.mark.parametrize("winner", [HOLDER, OTHER], ids=["the same person", "somebody else"])
+def test_two_equal_claims_both_answer_with_the_place(monkeypatch, winner):
+    seat = SimpleNamespace(pk=4, status="unclaimed", claim_token_digest=token_digest("link"), attendee_email="a@example.test",
+                           order=SimpleNamespace(status="paid"), event=None, registration=SimpleNamespace(member=None))
+    monkeypatch.setattr(EventOrderSeat, "objects", Rows(seat))
+    monkeypatch.setattr(orders_seating, "noting_problem", lambda *_: nullcontext())
+    monkeypatch.setattr(orders_claims, "prepared_answers", lambda *_: nullcontext())
+
+    def won():
+        seat.status, seat.registration.member = "claimed", winner
+    monkeypatch.setattr(orders_claims, "_claim", _refuses_after(won))
+    if winner is HOLDER:
+        assert orders_claims.claim("link", user=HOLDER) is seat.registration
+        return
+    with pytest.raises(OrderRefused):
+        orders_claims.claim("link", user=HOLDER)

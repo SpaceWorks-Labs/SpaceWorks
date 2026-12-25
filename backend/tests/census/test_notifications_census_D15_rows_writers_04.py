@@ -162,7 +162,7 @@ WRITERS = (
     ('apps/events/ticketing_edit.py::delete_category', 'c61c122a9ad95819a88bff4036ad717a2509ec8802e903b1c04b76c655280e03'),
     ('apps/events/ticketing_edit.py::delete_ticket', 'f0c30dd1d5e2d688f5f3a47d155050ea3e53785ca0b9fe547b75163a623e094b'),
     ('apps/events/ticketing_edit.py::update_category', 'e65ef295c3b1083918cbbc991d06fc3445342290d32dde65b98cb3f81890de5f'),
-    ('apps/events/transfer_closing.py::close_waiting_offer', 'b00e9c28999d458b62ac8fed8cbb8335f968fc93ac8fd66f2f48dd515794b32d'),
+    ('apps/events/transfer_closing.py::close_waiting_offer', 'b143fce950020376a5b1f659a997dad1112c0fc7a907a06a303deacc93a447b0'),
     ('apps/events/transfers.py::_accept', 'a8f4eda5fefbf0cf518a2d1e432e8f0b9112697c224af7443718a16c5610f2cc'),
     ('apps/events/transfers.py::offer_transfer', '4aeaf7ef9db01019d826269dba49810dd7ccb47bd7879f48984672ddaa52b029'),
     ('apps/events/transfers.py::rotate_credentials', '72c7a7e4bc2f8c477a5a7161c034aa0038268ea356259e6519ad3c4748655d4d'),

@@ -8343,7 +8343,7 @@ PORTABLE/Lane D path.
   named and its sales are left out. Each case is listed in the preview and the report; those lists are stored in plain
   text, so they never hold a sealed value.
 - **Nobody gets the money and the thing back** (`space_restore_refunds`). A registration, day pass, booking, membership,
-  application, uncollected loan, project or event that was ended live comes back ended, with the live end, when its
+  application, loan (uncollected; a returned one as cancelled), project or event that was ended live comes back ended, with the live end, when its
   charge has a refund or an open or approved refund case; a refund alone is named as "comes back as paid". Every
   `Payment.SubjectType` has its row in `AFTER_REFUND`, and a new one without a decision fails the build.
 - **A new SQL function goes into `managed/function_catalog*.py` in the same commit**, or a managed deployment cannot

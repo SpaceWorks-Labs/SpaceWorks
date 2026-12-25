@@ -47,3 +47,6 @@ SHARED_ROUTES = frozenset({"platform-notices"})
 
 # r2-parity-followups (#190): a Space Manager's own chat templates, MANAGE_MAKERSPACE like the chat rooms.
 DELEGABLE_ROUTES = frozenset({"admin-chat-templates", "admin-chat-template"})
+# persona-fx-borrowers F7 (decision 2136): staff send a walk-in their account link, by manage_members or
+# issue_direct_loan in that space, like admin-walk-in-member-create.
+DELEGABLE_ROUTES |= {"admin-walk-in-account-link"}

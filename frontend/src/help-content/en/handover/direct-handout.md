@@ -24,6 +24,8 @@ actions: issue_direct_loan
 
 **Add a walk-in** makes a record for someone without an account. The email you type is kept as an unconfirmed contact: nobody signs in with it, and the real owner can still use that address for an account. If the person already has an account, ask the members team to invite them instead.
 
+**Send account link** (in **Members**, on a walk-in with an email) gives the person their own account: the link works once, for 72 hours, they choose a password, and their loans stay with them. Signing up with the same address makes a separate account instead.
+
 **Claim codes** lists codes borrowers can use to link a handout to their account later.
 
 > **Who can do this:** staff who can make direct handouts (Handover, Inventory Manager, Space Manager). A handout needs a photo and an eligible tool; a return needs a photo and notes.

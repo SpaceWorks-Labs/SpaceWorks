@@ -30,6 +30,7 @@ from apps.admin_api.views_roles import (
     RoleListCreateView,
 )
 from apps.admin_api.views_walk_in import WalkInMemberCreateView
+from apps.admin_api.views_walk_in_account_link import WalkInAccountLinkView
 from apps.admin_api.views_walk_in_files import WalkInFileCompleteView, WalkInFilePresignView
 from apps.makerspaces.member_card_admin_views import (
     MemberCardIssueView,
@@ -73,6 +74,8 @@ management_urlpatterns = [
         WalkInMemberCreateView.as_view(),
         name="admin-walk-in-member-create",
     ),
+    path("makerspaces/<int:makerspace_id>/walk-in-members/<int:user_id>/account-link", WalkInAccountLinkView.as_view(),
+         name="admin-walk-in-account-link"),
     path("makerspaces/<int:makerspace_id>/walk-in-files", WalkInFilePresignView.as_view(), name="admin-walk-in-file-presign"),
     path("makerspaces/<int:makerspace_id>/walk-in-files/complete", WalkInFileCompleteView.as_view(), name="admin-walk-in-file-complete"),
     path("makerspaces/<int:makerspace_id>/member-cards", MemberCardListView.as_view(), name="admin-member-cards"),

@@ -6,6 +6,7 @@ import type { AdminMembership, PatchedMembershipCapabilities } from "../../gener
 import type { AdmissionVouch } from "../members/membershipAdmissionApi";
 import { MembershipVouchers } from "./MembershipAdmissionReview";
 import { PaymentReconcileActions } from "./PaymentReconcileActions";
+import { WalkInAccountLink } from "./WalkInAccountLink";
 import { MemberRolesControl } from "./panels/MemberRolesControl";
 import { MemberEventsSection } from "./MemberEventsSection";
 import { MemberMachineAccessSection } from "../machine-access/MemberMachineAccessSection";
@@ -76,6 +77,7 @@ export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManag
           <SettingsRow label={t`Membership terms`}><button className="desk-button" onClick={() => { setOpen(false); onTerms(); }}>{t`Terms`}</button></SettingsRow>
         </> : null}
         <SettingsRow label={t`Waiver`}><span>{member.waiver_required ? member.waiver_current ? t`Current` : t`Acceptance needed` : t`Not required`}</span></SettingsRow>
+        {active && member.user.is_walk_in && member.user.email ? <WalkInAccountLink makerspaceId={makerspaceId} userId={member.user.id} email={member.user.email} /> : null}
         <MembershipVouchers vouches={(member as AdminMembership & { vouches?: AdmissionVouch[] }).vouches} />
         {canViewFinance && member.payment?.status !== "pending" ? <PaymentReconcileActions makerspaceId={makerspaceId} payment={member.payment} canRecordPayment={canRecordPayment || canManageMakerspace} canWaive={canManageMakerspace} invalidateKeys={[["members", makerspaceId]]} /> : null}
         {/* Mounted only while the drawer is open, so the roster never fetches one history per row. */}

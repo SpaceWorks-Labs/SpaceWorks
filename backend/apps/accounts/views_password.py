@@ -28,6 +28,7 @@ from apps.accounts.password_reset_context import recovery_origin
 from apps.accounts.secret_guess import SecretGuessThrottle, step_up_failed
 from apps.accounts.staff_identity import is_person, person_q
 from apps.accounts.serializers_password_reset import (
+    AccountLinkPasswordConfirmSerializer,
     ChangePasswordResponseSerializer,
     ChangePasswordSerializer,
     ForgotPasswordRequestSerializer,
@@ -67,6 +68,7 @@ CONFIRM_REQUEST_SCHEMA = PolymorphicProxySerializer(
     serializers=[
         OtpResetPasswordConfirmSerializer,
         LegacyResetPasswordConfirmSerializer,
+        AccountLinkPasswordConfirmSerializer,
     ],
     resource_type_field_name=None,
 )
@@ -198,6 +200,8 @@ class ResetPasswordConfirmView(APIView):
     @extend_schema(
         tags=["Auth"],
         summary="Confirm a context-bound OTP (legacy UID/token links are member-only)",
+        description="`account_link` + `new_password`: a walk-in's link from the desk (decision 2136) sets the first "
+                    "password and makes the person record an account; 400 `account_link_invalid` when used, replaced or expired.",
         auth=[],
         request=CONFIRM_REQUEST_SCHEMA,
         responses={
@@ -210,7 +214,10 @@ class ResetPasswordConfirmView(APIView):
         serializer = ResetPasswordConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        if data["method"] == "otp":
+        if data["method"] == "account_link":
+            from apps.accounts.walk_in_account_link import redeem
+            redeem(data["account_link"], data["new_password"])  # decision 2136: a walk-in's link from the desk
+        elif data["method"] == "otp":
             confirm_password_reset(
                 data["email"], data["code"], data["new_password"],
                 context=data["context"], origin=recovery_origin(request)

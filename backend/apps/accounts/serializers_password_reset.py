@@ -46,6 +46,14 @@ class LegacyResetPasswordConfirmSerializer(serializers.Serializer):
     )
 
 
+class AccountLinkPasswordConfirmSerializer(serializers.Serializer):
+    """A walk-in's account link from the desk (decision 2136): choosing the password makes the account."""
+    account_link = serializers.CharField(write_only=True, max_length=512)
+    new_password = serializers.CharField(
+        write_only=True, allow_blank=True, trim_whitespace=False, max_length=4096
+    )
+
+
 class ResetPasswordConfirmSerializer(RecoveryContextSerializer):
     """Accept exactly one coexistence payload and annotate the selected method."""
 
@@ -53,12 +61,18 @@ class ResetPasswordConfirmSerializer(RecoveryContextSerializer):
     code = serializers.RegexField(r"^\d{6}$", required=False, write_only=True)
     uid = serializers.CharField(required=False, max_length=64)
     token = serializers.CharField(required=False, write_only=True, max_length=512)
+    account_link = serializers.CharField(required=False, write_only=True, max_length=512)
     new_password = serializers.CharField(
         write_only=True, allow_blank=True, trim_whitespace=False, max_length=4096
     )
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
+        if "account_link" in attrs:
+            if {"email", "code", "uid", "token"} & set(attrs) or attrs["context"] != "member":
+                raise serializers.ValidationError({"detail": gettext("Submit either email and code, or uid and token.")})
+            attrs["method"] = "account_link"
+            return attrs
         otp_complete = "email" in attrs and "code" in attrs
         link_complete = "uid" in attrs and "token" in attrs
         otp_present = "email" in attrs or "code" in attrs

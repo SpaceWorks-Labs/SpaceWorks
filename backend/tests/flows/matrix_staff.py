@@ -132,6 +132,7 @@ _D = "tests/admin_api/test_flow_staff_desk_1_0_0.py::"
 _CREATE = _D + "test_membership_create_by_membership_state_role_families_and_tenancy"
 _WALK = _D + "test_walk_in_create_role_families_and_tenancy"
 _CLAIM = _D + "test_claim_code_routes_by_code_state_role_families_and_tenancy"
+_LINK = "tests/admin_api/test_walk_in_account_link_f7.py::"
 _ASSIGN = _U + "test_unit_assignment_and_scope_routes_by_unit_state_role_families_and_tenancy"
 _ORG = "tests/organizations/test_self_governance.py::"
 EDIT_FLOW_MATRIX.update({
@@ -141,6 +142,11 @@ EDIT_FLOW_MATRIX.update({
         "generic", na={"live": "Creates a new person record; there is no earlier object state.",
                        "closed_or_archived": "Creates a new person record; there is no earlier object state."},
         roles=[_WALK], tenancy=[_WALK]),
+    ("admin-walk-in-account-link", "POST"): E(
+        "generic", states={"live": [_LINK + "test_a_walk_in_gets_a_link_redeems_it_once_and_keeps_their_record"],
+                           "closed_or_archived": [_LINK + "test_refusals_roles_tenancy_and_the_daily_limit"]},
+        roles=[_LINK + "test_refusals_roles_tenancy_and_the_daily_limit"],
+        tenancy=[_LINK + "test_refusals_roles_tenancy_and_the_daily_limit"]),
     ("admin-member-claim-code-list-create", "POST"): E(
         "ClaimCode", states={"active": [_CLAIM]},
         na={"revoked": "Issuing never reads a revoked code; it mints a new row (a prior active code is retired)."},

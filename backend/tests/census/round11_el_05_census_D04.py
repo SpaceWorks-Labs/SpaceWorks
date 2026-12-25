@@ -6,6 +6,7 @@ local wall time (the minute before local midnight reads 23:59, the instant itsel
 """
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace as NS
+from zoneinfo import ZoneInfo
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_el_02_census_D04 import NY, edges, stamp
@@ -56,8 +57,10 @@ def due_changed(case, invoke, patch):
 def order_notice(case, invoke, patch):
     for at, day in day_edges(case):
         order = NS(series_id=None, event=NS(title="Workshop"), currency="usd", total=5, pk=1, makerspace=case.space())
-        _, text = invoke(order, "pass_occurrence_cancelled", {"event": NS(starts_at=at), "due": None})
-        assert f"The {day:%d %b %Y} session" in text, at
+        _, text = invoke(order, "pass_occurrence_cancelled",
+                         {"event": NS(starts_at=at, timezone_name="America/Los_Angeles"), "due": None})
+        there = at.astimezone(ZoneInfo("America/Los_Angeles"))
+        assert f"The {there:%d %b %Y %H:%M %Z} session" in text, at
 
 
 def cancelled_ticket_offer(case, invoke, patch):

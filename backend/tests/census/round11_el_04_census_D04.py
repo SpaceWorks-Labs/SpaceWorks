@@ -7,6 +7,7 @@ are replaced by literals with ``swap``; the comparison/formatting under test is 
 """
 from datetime import timedelta
 from types import SimpleNamespace as NS
+from zoneinfo import ZoneInfo
 
 from apps.integrations.delivery_lease import LeaseLost
 from tests.census.adapters.d04_callables import callable_case
@@ -66,10 +67,14 @@ def badge_issue_date(case, invoke, patch):
         registration = NS(pk=7, name="Census attendee", member_id=None)
         qr = NS(registration=registration, registration_id=7, credential_generation=1, pk=3)
         job = NS(resources=NS(filter=lambda **kw: _Rows([qr] if kw.get("kind") == "qr" else [])),
-                 event=NS(title="Census", starts_at=at, makerspace=named_space(case)), event_id=1, created_at=at,
+                 event=NS(title="Census", starts_at=at, makerspace=named_space(case),
+                          timezone_name="America/Los_Angeles"), event_id=1, created_at=at,
                  expires_at=at + DAY, template_revision_id=5, stock="a4")
         (snapshot,) = invoke(job)
-        assert dict(snapshot.authorized_fields)["issueDate"] == f"{day:%d %B %Y}", at
+        printed = dict(snapshot.authorized_fields)
+        assert printed["issueDate"] == f"{day:%d %B %Y}", at
+        # The event's own day: these instants are still the evening before in Los Angeles.
+        assert printed["eventDate"] == f"{at.astimezone(ZoneInfo('America/Los_Angeles')):%d %B %Y}", at
 
 
 def event_local(case, invoke, patch):

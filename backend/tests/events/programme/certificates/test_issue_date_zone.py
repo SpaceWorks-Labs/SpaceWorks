@@ -63,8 +63,10 @@ def test_print_job_sheet_prints_the_space_local_day(monkeypatch):
                          registration=NS(pk=1, member_id=2, name="Ada"))]) if kwargs.get("kind") == "qr" else Rows()
 
     monkeypatch.setattr("apps.events.contributions.crew_reads.crew_labels", lambda event, ids: {})
-    event = NS(title="Hack", starts_at=LATE_EVENING_NY, makerspace=NS(name="Space", timezone="America/New_York"))
+    event = NS(title="Hack", starts_at=LATE_EVENING_NY, makerspace=NS(name="Space", timezone="America/New_York"),
+               timezone_name="Europe/London")
     job = NS(resources=Resources(), event=event, event_id=1, created_at=LATE_EVENING_NY, expires_at=LATE_EVENING_NY,
              template_revision_id=1, stock="s")
     (snapshot,) = print_workflow.snapshots(job)
     assert dict(snapshot.authorized_fields)["issueDate"] == "19 October 2026"
+    assert dict(snapshot.authorized_fields)["eventDate"] == "20 October 2026"  # the event's own clock

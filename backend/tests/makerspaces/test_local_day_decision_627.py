@@ -66,5 +66,5 @@ def test_cancelled_session_notice_names_the_local_date(space):
     from apps.events.notices_r2_l6 import _copy
 
     order = NS(series_id=None, event=NS(title="Census"), currency="usd", total=1, pk=7, makerspace=space)
-    _subject, text = _copy(order, "pass_occurrence_cancelled", {"event": NS(starts_at=INSTANT)})
-    assert text.startswith("The 10 Mar 2024 session of Census was cancelled.")
+    _subject, text = _copy(order, "pass_occurrence_cancelled", {"event": NS(starts_at=INSTANT, timezone_name="America/Los_Angeles")})
+    assert text.startswith("The 10 Mar 2024 20:30 PDT session of Census was cancelled.")

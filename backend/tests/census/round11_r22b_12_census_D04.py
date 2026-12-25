@@ -13,6 +13,8 @@ from importlib import import_module
 from types import SimpleNamespace as NS
 from zoneinfo import ZoneInfo
 
+from django.utils.formats import date_format
+
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_r22b_world_census_D04 import freeze
 from tests.census.scenarios_census_D04 import EDGE, key
@@ -84,8 +86,9 @@ def _recipient(module_path):
             patch.setattr(broadcasts, "bookings", lambda campaign, row=_booking(at): _Rows(row))
             campaign = NS(subject="s", body="b", makerspace=NS(timezone="America/New_York"), space=NS(name="Census room"))
             invoke(campaign, account)
-            assert seen["context"]["booking_start"] == at.astimezone(NY).isoformat(), (case.name, at)
-            assert seen["context"]["booking_end"] == (at + HOUR).astimezone(NY).isoformat(), (case.name, at)
+            start, end = at.astimezone(NY), (at + HOUR).astimezone(NY)
+            assert seen["context"]["booking_start"] == f"{date_format(start, 'DATETIME_FORMAT')} {start:%Z}", (case.name, at)
+            assert seen["context"]["booking_end"] == f"{date_format(end, 'DATETIME_FORMAT')} {end:%Z}", (case.name, at)
     return exercise
 
 

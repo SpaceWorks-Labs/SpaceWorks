@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
+from django.utils.formats import date_format
+
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_mm_world_census_D04 import (
     access_grant, cert_grant, cert_type, clock, edges3, machines_world, new_machine, new_member)
@@ -123,7 +125,8 @@ def build(case, invoke, patch):
     w = machines_world(case, "bld")
     cert = cert_type(w, "Build")
     grant = cert_grant(cert, w.membership, granted_at=w.start, expires_at=w.end)
-    local_text = w.end.astimezone(NY).isoformat()
+    there = w.end.astimezone(NY)
+    local_text = f"{date_format(there, 'DATETIME_FORMAT')} {there:%Z}"
 
     def reminder(kind, due, offset=0):
         return SimpleNamespace(kind=kind, offset_seconds=offset, subject=str(grant.pk), due_at=due)

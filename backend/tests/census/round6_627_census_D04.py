@@ -18,9 +18,9 @@ from tests.census.adapters.d04_points import Probe, point_adapter
 from tests.census.adapters.d04_world import seed_world
 from tests.census.scenarios_census_D04 import EDGE, SCENARIOS, key
 
-# The space-local label of the scenario clock (case.now is 23:30 local on the scenario day).
-LOCAL_PAY_BY = {"spring": "10 Mar 2024 23:30", "fall": "03 Nov 2024 23:30", "month_end": "31 Jan 2024 23:30",
-                "leap_end": "29 Feb 2024 23:30", "year_end": "31 Dec 2024 23:30"}
+# The EVENT's label of the scenario clock: case.now is 23:30 in the space (New York), 22:30 at a Chicago event.
+LOCAL_PAY_BY = {"spring": "10 Mar 2024 22:30 CDT", "fall": "03 Nov 2024 22:30 CST", "month_end": "31 Jan 2024 22:30 CST",
+                "leap_end": "29 Feb 2024 22:30 CST", "year_end": "31 Dec 2024 22:30 CST"}
 
 
 def telemetry_day(case, patch):
@@ -48,7 +48,7 @@ def telemetry_window(case, patch):
 
 
 def pay_window_copy(case, patch):
-    event = NS(title="Census event", makerspace=case.space())
+    event = NS(title="Census event", makerspace=case.space(), timezone_name="America/Chicago")
     registration = NS(event=event, pay_by=case.now)
     until = LOCAL_PAY_BY[case.name]
     yield Probe({"registration": registration, "event_name": "pay_window_opened"},

@@ -121,7 +121,7 @@ it("keeps a visitor waiver edit during an outage and updates the shared policy c
   expect(gate).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(client.getQueryData(guestKeys.policy(3))).toEqual(saved));
-  const request = [guestPath, { method: "PATCH", body: JSON.stringify({ waiver_gate_without_passes: true }) }];
+  const request = [guestPath, { method: "PATCH", body: JSON.stringify({ waiver_required_on_site: true, waiver_gate_without_passes: true }) }];
   expect(writes()).toEqual([request, request]);
 });
 
@@ -149,10 +149,13 @@ it("patches the selected day-pass product and refreshes guest-pass queries", asy
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
     if (path === productsPath && !options) return [saved ? edited : product];
     if (path === productsPath + "/4" && options?.method === "PATCH") { saved = true; return edited; }
+    if (path === "/admin/makerspace/3/profile") return { default_currency: "usd" }; // a blank currency is the space's (line-web-04b r5 F4)
     throw new Error("Unexpected request: " + path);
   });
   const { invalidate } = mount(<DayPassProductsSettings makerspaceId={3} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const edit = await screen.findByRole("button", { name: "Edit" });
+  await waitFor(() => expect(edit).toBeEnabled()); // a blank currency waits for the space's (line-web-04b r5 F4)
+  fireEvent.click(edit);
   const dialog = within(screen.getByRole("dialog", { name: "Edit day pass" }));
   fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Studio day" } });
   fireEvent.click(dialog.getByRole("button", { name: "Save day pass" }));
@@ -168,10 +171,13 @@ it("puts a refused daily cap on the day-pass product field", async () => {
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
     if (path === productsPath && !options) return [product];
     if (path === productsPath + "/4" && options?.method === "PATCH") throw new StructuredApiError(400, { daily_cap: [detail] });
+    if (path === "/admin/makerspace/3/profile") return { default_currency: "usd" }; // a blank currency is the space's (line-web-04b r5 F4)
     throw new Error("Unexpected request: " + path);
   });
   const { invalidate } = mount(<DayPassProductsSettings makerspaceId={3} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const edit = await screen.findByRole("button", { name: "Edit" });
+  await waitFor(() => expect(edit).toBeEnabled()); // a blank currency waits for the space's (line-web-04b r5 F4)
+  fireEvent.click(edit);
   const dialog = within(screen.getByRole("dialog", { name: "Edit day pass" }));
   const cap = dialog.getByLabelText("Passes per day");
   // The editor is a real form now: a cap below its minimum is stopped in the browser and nothing is sent.

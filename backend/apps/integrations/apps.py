@@ -36,3 +36,5 @@ class IntegrationsConfig(AppConfig):
         # FEAT-MESSAGING: live-revalidated sources for the three reminder nudges.
         from .reminder_nudges import register as register_reminder_nudges
         register_reminder_nudges()
+        from .sender_change_notice import connect as watch_platform_senders  # decision 2355
+        watch_platform_senders()

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import { getAccessToken, refreshAccessToken } from "../../lib/api";
+import { getAccessToken } from "../../lib/api";
+import { checkSession } from "../auth/sessionCheck";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { publicPageChrome } from "../inventory/PublicPageChrome";
@@ -9,19 +10,18 @@ import { formatSlug } from "../inventory/PublicInventoryParts";
 import { publicErrorState } from "../inventory/publicErrorState";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
 
-export type MemberSession = "restoring" | "authenticated" | "anonymous";
+/** "unknown": an outage kept us from asking; setting "restoring" asks again. Never treat it as signed out. */
+export type MemberSession = "restoring" | "authenticated" | "anonymous" | "unknown";
 
 /** Restores a member session once so checkout knows whether to ask a guest for an email code. */
 export function useMemberSession() {
   const [session, setSession] = useState<MemberSession>(() => getAccessToken() ? "authenticated" : "restoring");
   useEffect(() => {
+    if (session !== "restoring") return;
     let active = true;
-    if (!getAccessToken()) {
-      void refreshAccessToken().then(restored => { if (active) setSession(restored ? "authenticated" : "anonymous"); })
-        .catch(() => { if (active) setSession("anonymous"); });
-    }
+    void checkSession().then(answer => { if (active) setSession(answer === "in" ? "authenticated" : answer === "out" ? "anonymous" : "unknown"); });
     return () => { active = false; };
-  }, []);
+  }, [session]);
   return [session, setSession] as const;
 }
 

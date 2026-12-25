@@ -124,3 +124,13 @@ it("lets an account-less visitor borrow once the switch is on", async () => {
   expect(await screen.findByRole("radio", { name: "Borrow" })).toBeVisible();
   expect(screen.getByText("issue photo")).toBeVisible();
 });
+
+// screens-08-r2 F1: an outage of the session check is not "signed out".
+it("offers another try, not a sign-in, when the session could not be checked", async () => {
+  state.refresh.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(true);
+  show();
+  expect(await screen.findByText(/couldn't check your sign-in/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("issue photo")).toBeVisible();
+});

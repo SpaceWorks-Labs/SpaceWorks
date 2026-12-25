@@ -1,9 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
 import { LiveStatus } from "../../components/ui/LiveStatus";
-import { clearAccessToken, refreshAccessToken } from "../../lib/api";
+import { clearAccessToken } from "../../lib/api";
+import { sessionUnknownState, useSessionCheck } from "./sessionCheck";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { accountEmail, accountEmailKey, confirmEmailChange } from "./emailChangeApi";
 import { OldAddressWarning } from "./OldAddressWarning";
@@ -26,14 +27,9 @@ function takeToken() {
 export function ConfirmEmailPage() {
   useNoReferrer();
   const [token] = useState(takeToken);
-  const [signedIn, setSignedIn] = useState<boolean>();
-  useEffect(() => {
-    let active = true;
-    refreshAccessToken("person").then(ok => { if (active) setSignedIn(Boolean(ok)); }, () => { if (active) setSignedIn(false); });
-    return () => { active = false; };
-  }, []);
+  const [session, setSession] = useSessionCheck("person");
   const confirm = useMutation({ mutationFn: () => confirmEmailChange(token), onSuccess: () => { held = ""; clearAccessToken(); } });
-  const profile = useQuery({ queryKey: accountEmailKey, queryFn: accountEmail, retry: false, enabled: signedIn === true && !confirm.data });
+  const profile = useQuery({ queryKey: accountEmailKey, queryFn: accountEmail, retry: false, enabled: session === "in" && !confirm.data });
   const signIn = { label: t`Sign in`, href: "/member" };
   const title = t`Confirm your new e-mail address`;
   if (!token) return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "warn" }} title={t`This link is incomplete`}
@@ -42,8 +38,9 @@ export function ConfirmEmailPage() {
   if (confirm.data) return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Check", tone: "success" }} title={t`Your e-mail address is changed`}
     body={<LiveStatus as="div" className="grid gap-3 break-words"><p>{t`Your account now uses ${ph({ email: confirm.data.email })}.`}</p>
       <p>{t`We signed you out everywhere. Sign in again with the new address.`}</p></LiveStatus>} primary={signIn} />;
-  if (signedIn === undefined) return <CenteredCardLayout title={title} state={{ status: "loading" }} body={null} primary={signIn} />;
-  if (!signedIn) return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "accent" }} title={title}
+  if (session === "checking" || session === "unknown") return <CenteredCardLayout title={title}
+    state={session === "checking" ? { status: "loading" } : sessionUnknownState(() => setSession("checking"))} body={null} primary={signIn} />;
+  if (session === "out") return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "accent" }} title={title}
     body={t`Sign in to the account that asked for this change, in this browser. Then open the link in the e-mail again.`} primary={signIn} />;
   return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "accent" }} title={title}
     body={<div className="grid gap-3"><p>{t`Your account will use this address to sign in. We then sign you out everywhere and tell your old address.`}</p>

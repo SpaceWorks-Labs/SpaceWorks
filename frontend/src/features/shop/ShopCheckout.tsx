@@ -3,7 +3,9 @@ import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { ErrorText } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
+import { sessionUnknownMessage } from "../../lib/api/errors";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { forgetAttempt, nextAttempt, type Attempt } from "./checkoutAttempt";
 import { emptyGuest, GuestIdentityFields, guestReady, type GuestIdentity } from "./GuestIdentityFields";
@@ -20,6 +22,7 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { safeExternalUrl } from "../../lib/urlSafety";
 import { forgetAccountlessCheckouts, rememberShopCheckout } from "../../lib/checkoutReturn";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { agreeToLeave } from "../../lib/unsavedWork";
 
 /** Review and place: policy first, the server's quote, who is buying, then pay online or at the desk. No effects here. */
 export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, onRemoveUnavailable, path }: {
@@ -72,7 +75,7 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       onPlaced();
       const checkoutUrl = safeExternalUrl(result.checkout_url);
       // persona-fx-public r3 F1: a guest returns to /pay/complete; it must not show a pay link left earlier in the tab.
-      if (checkoutUrl) { if (signedIn) forgetAccountlessCheckouts(); else rememberShopCheckout({ slug }); window.location.assign(checkoutUrl); }
+      if (checkoutUrl) { if (signedIn) forgetAccountlessCheckouts(); else rememberShopCheckout({ slug }); agreeToLeave(); window.location.assign(checkoutUrl); }
       // Online payment was expected but no usable address came back: the order keeps the short online hold, so the
       // page must say the payment did not open, not "pay at the desk" as if settled (line-web-04a-r2 F10).
       else setPlaced({ ...result, signedIn, paymentNotOpened: shop.pay_online && isUnpaid(result.order.status) && Number(result.order.amount_due) > 0 });
@@ -92,7 +95,10 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
   if (placed) return <ShopOrderPlaced placed={placed} path={path} />;
   if (!lines.length) return null;
   if (session === "restoring") return <LogoLoader label={t`Checking your sign-in…`} />;
-  const needsAccount = !signedIn && (!shop.guest_checkout || signIn);
+  // An outage is not "signed out": say so. A shop with guest orders still takes one, any other shop waits for the answer.
+  const unknown = session === "unknown" && !signIn;
+  const waits = unknown && !shop.guest_checkout;
+  const needsAccount = !signedIn && !waits && (!shop.guest_checkout || signIn);
   const unavailable = [...new Set([...unavailableShopVariants(quoteQuery.error), ...unavailableShopVariants(place.error)])]
     .filter(id => lines.some(line => line.variantId === id));
   const ready = Boolean(quote) && !quoteQuery.error && !unavailable.length && !quoteQuery.isFetching && (signedIn || guestReady(guest));
@@ -117,13 +123,14 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
     {changed ? <p role="alert" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">
       {t`Prices changed since you looked. This is the new total; confirm to place the order at this price.`}</p> : null}
     {quote ? <ShopQuoteSummary quote={quote} /> : null}
+    {unknown ? <ErrorText message={sessionUnknownMessage()} onRetry={() => onSession("restoring")} /> : null}
     {needsAccount ? <MemberAuthPanel embedded makerspaceSlug={slug}
       context={<p className="text-sm text-muted">{shop.guest_checkout ? t`Sign in to order with your account.` : t`Sign in to order from this shop.`}</p>}
       onAuthenticated={() => { setSignIn(false); setChanged(null); onSession("authenticated"); }} />
-      : !signedIn ? <GuestIdentityFields slug={slug} value={guest} onChange={setGuest} onSignIn={() => setSignIn(true)} /> : null}
+      : !signedIn && !waits ? <GuestIdentityFields slug={slug} value={guest} onChange={setGuest} onSignIn={() => setSignIn(true)} /> : null}
     {earlier ? <p role="alert" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">{earlier}</p> : null}
     {place.error && !changed ? <p role="alert" className="text-sm text-danger">{shopErrorMessage(place.error, labelFor)}</p> : null}
-    {!needsAccount ? <button type="button" className="desk-button-brand min-h-11 w-full" disabled={!ready || place.isPending}
+    {!needsAccount && !waits ? <button type="button" className="desk-button-brand min-h-11 w-full" disabled={!ready || place.isPending}
       onClick={() => { if (inFlight.current) return; inFlight.current = true; setEarlier(""); place.mutate(); }}>
       {place.isPending ? <><BoxArt size={16} mono />{t`Placing your order…`}</> : changed ? t`Confirm the new total` : payOnline ? t`Continue to payment` : due ? t`Place order, pay at the desk` : t`Place order`}
     </button> : null}

@@ -11,6 +11,8 @@ import { PhotoPicker } from "../../../components/photo-crop/PhotoPicker";
 import { ErrorText } from "../../../components/ui";
 import { getAccessToken, memberRequest, publicV1Request, refreshAccessToken, StructuredApiError } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
+import { refreshUnreachable } from "../../../lib/api/sessionTokens";
+import { restoreSession, sessionUnknownState } from "../../auth/sessionCheck";
 import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { useUsernameAccount } from "../../profile/username/usernameApi";
@@ -53,6 +55,7 @@ export function JoinPage() {
   const base = `/public/organizations/${encodeURIComponent(organizationSlug)}/id-programmes/${encodeURIComponent(programmeSlug)}`;
   const programme = useQuery({ queryKey: ["id-programme-join", organizationSlug, programmeSlug], enabled: !restoring, retry: false,
     queryFn: () => publicV1Request<PublicProgramme>(base) });
+  const recheck = useMutation({ mutationFn: async () => { if (await restoreSession("person")) await programme.refetch(); } });
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [filled, setFilled] = useState<number | null>(null);
@@ -96,6 +99,9 @@ export function JoinPage() {
     : <CenteredCardLayout state={{ status: "ready" }} title={t`Programme sign-up`} body={failed.message} primary={{ label: t`Home`, href: "/" }} />;
   if (restoring || programme.isError || !data) return <CenteredCardLayout state={restoring || programme.isLoading ? { status: "loading" } : { status: "ready" }}
     title={t`We can't find this programme`} body={t`The link may be wrong, or the programme has closed.`} primary={{ label: t`Home`, href: "/" }} />;
+  // Without a session the public read answers "signed out"; after an outage of the refresh nobody knows that yet.
+  if (data.state === "signed_out" && (recheck.isPending || refreshUnreachable("person"))) return <CenteredCardLayout eyebrow={data.organization_name} title={data.name} body={null}
+    state={recheck.isPending ? { status: "loading" } : sessionUnknownState(() => recheck.mutate())} primary={{ label: t`Home`, href: "/" }} />;
   if (data.state === "signed_out") return <MemberAuthPanel eyebrow={data.organization_name}
     context={<div className="grid gap-1 text-sm text-muted"><p className="font-semibold text-ink">{data.name}</p>
       {data.description ? <p className="whitespace-pre-line">{data.description}</p> : null}

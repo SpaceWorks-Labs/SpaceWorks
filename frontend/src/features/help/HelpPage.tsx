@@ -31,7 +31,7 @@ export function HelpPage() {
   const single = tenant.mode === "single";
   const bootstrapQuery = useTenantBootstrap(routeSlug, !single && Boolean(routeSlug));
   const bootstrap = single ? tenant.bootstrap : routeSlug ? bootstrapQuery.data : null;
-  const { reader, loading: readerLoading } = useHelpReader(platform);
+  const { reader, loading: readerLoading, retry: retryReader } = useHelpReader(platform);
   const spaceLoading = single ? tenant.loading : Boolean(routeSlug) && bootstrapQuery.isLoading;
 
   const where: HelpLocation = { slug: single ? null : routeSlug || null, platform };
@@ -42,7 +42,7 @@ export function HelpPage() {
   const chrome = {
     makerspace: { name: spaceName, slug: bootstrap?.makerspace.slug ?? routeSlug, homeHref, logo: bootstrap?.branding.logo_url || undefined },
     nav: [{ label: t`Help`, href: helpHref("", where) }, ...(bootstrap ? [{ label: spaceName, href: homeHref }] : [])],
-    headerAction: reader.signedIn ? { label: t`Your account`, href: memberHref } : { label: t`Sign in`, href: memberHref },
+    headerAction: reader.signedIn || retryReader ? { label: t`Your account`, href: memberHref } : { label: t`Sign in`, href: memberHref },
     liveStatus: <ThemeToggle variant="icon" />,
     width: "narrow" as const,
     footer: { credit: t`Space Works help centre`, links: [{ label: t`About Space Works`, href: "/about" }] },
@@ -73,13 +73,13 @@ export function HelpPage() {
     return <>
       <PageMetadata title={article?.title ? t`${ph({ articleTitle: article.title })} · ${spaceName} help` : t`Help · ${spaceName} help`} description={article?.summary ?? ""} path={hrefFor(id)} />
       <HelpArticleView chrome={chrome} article={article} section={section} visible={Boolean(visibleArticle)}
-        loading={readerLoading} signedIn={reader.signedIn} memberHref={memberHref}
+        loading={readerLoading} signedIn={reader.signedIn} onRetryReader={retryReader} memberHref={memberHref}
         siblings={articles.filter(item => item.section === sectionId && item.id !== id)} hrefFor={hrefFor} />
     </>;
   }
   return <>
     <PageMetadata title={t`${spaceName} help`} description={t`Guides for members, staff and operators.`} path={hrefFor(sectionId)} />
-    <HelpIndex chrome={chrome} articles={articles} sectionId={sectionId} loading={readerLoading} signedIn={reader.signedIn}
+    <HelpIndex chrome={chrome} articles={articles} sectionId={sectionId} loading={readerLoading} signedIn={reader.signedIn} onRetryReader={retryReader}
       memberHref={memberHref} hrefFor={hrefFor} spaceName={bootstrap ? spaceName : null} />
   </>;
 }

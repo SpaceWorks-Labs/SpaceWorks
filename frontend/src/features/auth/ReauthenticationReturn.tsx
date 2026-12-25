@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
 import { ErrorText } from "../../components/ui";
 import { confirmEnrollmentEmail } from "./reauthenticationApi";
-import { refreshAccessToken } from "../../lib/api";
+import { restoreSession } from "./sessionCheck";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
 
 export function ReauthenticationReturn({ confirmation }: { confirmation: boolean }) {
@@ -15,7 +15,7 @@ export function ReauthenticationReturn({ confirmation }: { confirmation: boolean
     return raw;
   });
   const confirm = useMutation({ mutationFn: async () => {
-    if (!await refreshAccessToken()) throw new Error(t`Open this link in the same signed-in browser session that requested it.`);
+    if (!await restoreSession()) throw new Error(t`Open this link in the same signed-in browser session that requested it.`);
     return confirmEnrollmentEmail(token);
   } });
   // The provider return is the verification popup; the window that opened it reads the result and closes it.

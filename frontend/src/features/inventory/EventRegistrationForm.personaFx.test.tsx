@@ -6,10 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // persona-fx-public F1/F2/F5: the account notice comes before Register, sign-in lands back on Register
 // with a spoken cue, and a paid place says "Pay for your place" rather than "See you there".
+const outage = vi.hoisted(() => ({ value: false }));
 const { request, signedIn, selfServe } = vi.hoisted(() => ({ request: vi.fn(), signedIn: { value: false }, selfServe: { value: true } }));
 vi.mock("../auth/usePublicSignInConfig", () => ({ usePublicSignInConfig: () => ({ selfServeAccounts: selfServe.value, passwordLogin: true, passkeysEnabled: false, phoneLogin: false }) }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual("../../lib/api"), tenantPublicRequest: request, tenantMemberRequest: request,
-  getAccessToken: () => signedIn.value ? "token" : null, refreshAccessToken: () => Promise.resolve(false) }));
+  getAccessToken: () => signedIn.value ? "token" : null, refreshAccessToken: () => outage.value ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(false) }));
 vi.mock("../../lib/tenant", async (importOriginal) => ({ ...await importOriginal<typeof import("../../lib/tenant")>(),
   useTenant: () => ({ mode: "single", bootstrap: { charges_tracked: { events: true } } }) }));
 vi.mock("../payments/PricePreview", () => ({ PricePreview: () => null }));
@@ -82,4 +83,14 @@ describe("EventRegistrationForm account notice", () => {
     expect(await screen.findByText("Pay for your place")).toBeVisible();
     expect(screen.queryByText("See you there")).toBeNull();
   });
+});
+
+// screens-08-r2 F1
+it("does not ask for an account when the session could not be checked", async () => {
+  outage.value = true;
+  signedIn.value = false;
+  view();
+  expect(await screen.findByText(/couldn't check your sign-in/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  outage.value = false;
 });

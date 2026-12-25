@@ -96,3 +96,13 @@ describe("event feedback survey", () => {
     expect(screen.getByRole("link", { name: "Open your event history" })).toHaveAttribute("href", expect.stringMatching(/member\/events\/history$/));
   });
 });
+
+// screens-08-r2 F1: an outage of the session check is not "signed out".
+it("offers another try, not a sign-in, when the session could not be checked", async () => {
+  refreshAccessToken.mockRejectedValue(new TypeError("Failed to fetch"));
+  serve(form({ mode: "identified", requires_auth: true }));
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  expect(await screen.findByText(/couldn't check your sign-in/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Member sign in" })).toBeNull();
+});

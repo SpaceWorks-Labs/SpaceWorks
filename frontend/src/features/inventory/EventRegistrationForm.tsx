@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { Icon, TicketCard } from "../../components/ui";
+import { ErrorText, Icon, TicketCard } from "../../components/ui";
 import { useUnsavedWork } from "../../lib/unsavedWork";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { EventContactFallback } from "../events/EventContactFallback";
 import { EventTicketPicker } from "../events/EventTicketPicker";
 import type { EventTicket } from "../events/eventTicketTypes";
 import { StructuredApiError, tenantMemberRequest } from "../../lib/api";
+import { sessionUnknownMessage } from "../../lib/api/errors";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { useChargesOn } from "../../lib/charges";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
@@ -147,7 +148,8 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
   const signIn = apiError?.status === 401 || authMode ? <AccountPanelSection focus={Boolean(authMode)}><MemberAuthPanel embedded makerspaceSlug={makerspaceSlug} key={authMode ?? "login"} initialMode={authMode ?? "login"}
     context={<p className="text-sm text-muted">{t`Sign in to register for this event. Your answers stay on this page.`}</p>}
     onAuthenticated={() => { registration.reset(); setAuthMode(null); setSession("authenticated"); setSignedInHere(true); }} /></AccountPanelSection> : null;
-  const accountNotice = session === "anonymous" && !signIn ? <AccountNotice action="register" onOpen={setAuthMode} /> : null;
+  const accountNotice = session === "anonymous" && !signIn ? <AccountNotice action="register" onOpen={setAuthMode} />
+    : session === "unknown" && !signIn ? <ErrorText message={sessionUnknownMessage()} onRetry={() => setSession("restoring")} /> : null;
 
   return <><form className="grid gap-3 rounded-lg border border-line bg-bg p-4" onSubmit={submit} noValidate>
     <h3 className="title-section">{approvalRequired ? t`Apply` : waitlist ? t`Join the waitlist` : t`Register`}</h3>

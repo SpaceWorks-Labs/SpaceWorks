@@ -1,19 +1,22 @@
 import { t } from "@lingui/core/macro";
 import { PublicLayout, CenteredCardLayout } from "../../components/layouts";
 import { publicPageChrome } from "./PublicPageChrome";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
-import { Card } from "../../components/ui";
-import { getAccessToken, refreshAccessToken, StructuredApiError, tenantPublicRequest } from "../../lib/api";
+import { Card, ErrorText } from "../../components/ui";
+import { LogoLoader } from "../../components/LogoLoader";
+import { useSessionCheck } from "../auth/sessionCheck";
+import { StructuredApiError, tenantPublicRequest } from "../../lib/api";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { useTenantBootstrap } from "./usePublicInventory";
 import { EventFeedbackFields } from "../events/programme/EventFeedbackFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers, type CustomFormQuestion } from "../forms/customFormTypes";
 import { BoxArt } from "../../components/BoxSpinner";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, sessionUnknownMessage } from "../../lib/api/errors";
+import { anyFilled, useUnsavedWork } from "../../lib/unsavedWork";
 
 /** persona-fx-public (decided class): typed, translated copy for a refused submission, never the raw request text. */
 function submitErrorText(error: unknown): string {
@@ -50,15 +53,13 @@ export function PublicEventFeedbackPage() {
   const path = feedbackPath(makerspaceSlug, publicToken);
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [email, setEmail] = useState("");
+  useUnsavedWork(email !== "" || anyFilled(answers));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [restored, setRestored] = useState(Boolean(getAccessToken()));
   const form = useQuery({
     queryKey: ["public-event-feedback", makerspaceSlug, publicToken],
     queryFn: () => tenantPublicRequest<FeedbackForm>(makerspaceSlug, path),
   });
-  useEffect(() => {
-    if (form.data?.requires_auth && !restored) void refreshAccessToken().then(setRestored, () => setRestored(false));
-  }, [form.data?.requires_auth, restored]);
+  const [session, setSession] = useSessionCheck(undefined, { enabled: Boolean(form.data?.requires_auth), keepToken: true });
   const submit = useMutation({
     mutationFn: () => tenantPublicRequest<{ thank_you_text: string; certificate: FeedbackForm["certificate"] }>(makerspaceSlug, path, {
       method: "POST", body: JSON.stringify({ answers, ...(form.data?.mode === "certificate" ? { email } : {}) }),
@@ -81,11 +82,13 @@ export function PublicEventFeedbackPage() {
     header={{ eyebrow: data?.event.title, title: data?.survey.title ?? t`Event feedback`, subtitle: data?.mode === "anonymous" ? t`We don't store who sent this.` : data?.mode === "identified" ? t`Sign in so the organisers know this came from an attendee.` : t`Certificates go to people marked as attended.` }}
     state={form.isLoading ? { status: "loading" } : { status: "ready" }}>
     {data ? <>
-      {data.requires_auth && !restored ? <Card><p>{data.mode === "certificate" ? t`Sign in to get your certificate.` : t`Sign in to share your feedback.`}</p><Link className="desk-button-brand mt-3" to={tenantPath("member")}>{t`Member sign in`}</Link></Card> : null}
+      {data.requires_auth && session === "checking" ? <LogoLoader label={t`Checking your sign-in…`} />
+        : data.requires_auth && session === "unknown" ? <ErrorText message={sessionUnknownMessage()} onRetry={() => setSession("checking")} />
+        : data.requires_auth && session === "out" ? <Card><p>{data.mode === "certificate" ? t`Sign in to get your certificate.` : t`Sign in to share your feedback.`}</p><Link className="desk-button-brand mt-3" to={tenantPath("member")}>{t`Member sign in`}</Link></Card> : null}
       <form className="desk-panel mt-5 grid gap-5 p-5" onSubmit={event => { event.preventDefault(); const next = validateCustomAnswers(data.survey.questions, answers); setErrors(next); if (!Object.keys(next).length) submit.mutate(); }}>
         <EventFeedbackFields schema={data.survey.questions} answers={answers} onChange={setAnswers} errors={{ ...errors, ...customAnswerErrors(apiErrors) }} yesNoAsCheckbox />
         {data.mode === "certificate" ? <label className="grid gap-1"><span className="text-sm font-semibold text-ink">{t`Registration email`}</span><input className="desk-input" type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label> : null}
-        <button className="desk-button-brand" type="submit" disabled={submit.isPending || (data.requires_auth && !restored)}>{submit.isPending ? <><BoxArt size={16} mono />{t`Submitting…`}</> : t`Submit feedback`}</button>
+        <button className="desk-button-brand" type="submit" disabled={submit.isPending || (data.requires_auth && session !== "in")}>{submit.isPending ? <><BoxArt size={16} mono />{t`Submitting…`}</> : t`Submit feedback`}</button>
         {submit.error ? <p className="text-sm text-danger" role="alert">{submitErrorText(submit.error)}</p> : null}
       </form>
     </> : null}

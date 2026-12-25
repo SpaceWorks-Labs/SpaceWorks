@@ -59,3 +59,12 @@ describe("People's choice (#181)", () => {
     expect(wallTimeToIso(isoToWallTime(iso))).toBe(iso);
   });
 });
+
+// screens-08-r2 F1
+it('offers another try, not a sign-in, when the session could not be checked', () => {
+  const setSession = vi.fn();
+  render(<PeoplesChoiceBanner voting={{ pub: open, session: 'unknown', setSession, ballot: undefined, ballotError: null, vote: { error: null } } as unknown as PeoplesChoiceVoting} slug="forge" />);
+  expect(screen.queryByRole('button', { name: 'Sign in to vote' })).toBeNull();
+  screen.getByRole('button', { name: 'Retry' }).click();
+  expect(setSession).toHaveBeenCalledWith('restoring');
+});

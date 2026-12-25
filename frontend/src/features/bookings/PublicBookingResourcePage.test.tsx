@@ -70,7 +70,7 @@ describe("direct public resource bookings", () => {
     fireEvent.change(await screen.findByLabelText("Starts"), { target: { value: "2099-01-01T10:00" } });
     fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "2099-01-01T11:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Book this slot" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("A space manager has not given you access to this machine yet. Ask space staff to give you access, then try again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("You have not been given access to this machine yet. Ask the machine's manager to give you access, then try again.");
     expect(screen.queryByText("Space booked")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Starts")).toHaveValue("2099-01-01T10:00");
   });
@@ -99,11 +99,15 @@ describe("direct public resource bookings", () => {
     expect(screen.getByRole("heading", { name: "Workshop" })).toBeVisible();
   });
 
-  it("offers sign-in after a refresh network failure", async () => {
+  it("offers another try, not a sign-in, after a refresh network failure (screens-08-r2 F1)", async () => {
     refresh = async () => { throw new Error("Offline"); };
     show();
-    expect(await screen.findByRole("button", { name: "Sign in to lab" })).toBeVisible();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(screen.queryByRole("button", { name: "Sign in to lab" })).toBeNull();
     expect(screen.queryByLabelText("Starts")).not.toBeInTheDocument();
+    refresh = async () => json({ detail: "No refresh cookie.", code: "token_not_valid" }, 401);
+    fireEvent.click(retry);
+    expect(await screen.findByRole("button", { name: "Sign in to lab" })).toBeVisible();
   });
 
   it("keeps an existing access session without attempting a refresh", async () => {
@@ -114,4 +118,15 @@ describe("direct public resource bookings", () => {
     await submit();
     expect(bookingHeaders?.get("Authorization")).toBe("Bearer existing-member");
   });
+});
+
+// screens-08-r2 F1
+it("offers another try, not a sign-in, when the session could not be checked", async () => {
+  refresh = async () => json({ detail: "down" }, 503);
+  show();
+  expect(await screen.findByText(/couldn't check your sign-in/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Sign in to lab" })).toBeNull();
+  refresh = async () => json({ access: "restored-member" });
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByLabelText("Starts")).toBeVisible();
 });

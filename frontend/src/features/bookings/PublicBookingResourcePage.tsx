@@ -6,6 +6,8 @@ import type { QueryState } from "../../components/ui";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { useMemberSession } from "../shop/useShopSpace";
+import { ErrorText } from "../../components/ui";
+import { sessionUnknownMessage } from "../../lib/api/errors";
 import { publicPageChrome } from "../inventory/PublicPageChrome";
 import { formatSlug } from "../inventory/PublicInventoryParts";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
@@ -71,6 +73,7 @@ export function PublicBookingResourcePage() {
             {showPrice && Number(resource.payment_amount) > 0 ? <dl><dt className="eyebrow">{t`Price per booking`}</dt><dd className="font-semibold tabular-nums text-ink">{formatMoney(resource.payment_amount, resource.currency)}</dd></dl> : null}
           </div> : null,
           form: !resource ? null : session === "restoring" ? <LogoLoader label={t`Restoring your session...`} size={48} className="min-h-16 py-3" />
+            : session === "unknown" ? <ErrorText message={sessionUnknownMessage()} onRetry={() => setSession("restoring")} />
             : session === "anonymous" ? <MemberAuthPanel embedded context={<p className="text-sm text-muted">{t`Sign in to submit a booking.`}</p>}
               makerspaceSlug={tenantSlug} onAuthenticated={() => setSession("authenticated")} />
             : <PublicBookingForm key={resourceToken} makerspaceSlug={tenantSlug} space={resource} showCalendar={false} timeZone={bootstrap?.makerspace.timezone} />,

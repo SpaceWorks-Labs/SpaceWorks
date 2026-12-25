@@ -1,10 +1,10 @@
 import { freezeBeforeAuthMutation } from "./authFreeze";
-import { guardNetwork } from "./errors";
+import { guardNetwork, sessionUnknownError } from "./errors";
 import { browserSessionIdentity, requestReauthentication } from "./reauthentication";
 import { configuredApiUrl } from "../runtimeConfig";
 import { currentSessionContext, type SessionContext } from "./sessionContext";
 import { notifyMfaEnrollmentRequired, requiresMfaEnrollment } from "./mfaEnrollment";
-import { authHeaders, getAccessToken, getSessionGeneration, hasSessionIdentity, refreshAccessToken, expireStaffAuthSession } from "./sessionTokens";
+import { authHeaders, getAccessToken, getSessionGeneration, hasSessionIdentity, refreshAccessToken, refreshUnreachable, expireStaffAuthSession } from "./sessionTokens";
 export { authHeaders, getAccessToken, setAccessToken, clearAccessToken, cleanupLegacyAccessToken,
   refreshAccessToken, logout, addAuthExpiredListener, expireStaffAuthSession } from "./sessionTokens";
 
@@ -94,7 +94,10 @@ export async function staffFetch(
   let response = await makeRequest();
 
   if (response.status === 401 && await canRefreshAfterUnauthorized(path, response)) {
-    const refreshed = generation === getSessionGeneration(context) && await refreshAccessToken(context);
+    const sameSession = generation === getSessionGeneration(context);
+    const refreshed = sameSession && await refreshAccessToken(context);
+    // An outage of the refresh is no refusal: keep the session and let the caller offer another try, never a sign-in form.
+    if (sameSession && !refreshed && refreshUnreachable(context)) throw sessionUnknownError();
     if (refreshed) {
       response = await makeRequest();
       if (response.status === 401 && await canRefreshAfterUnauthorized(path, response)) {

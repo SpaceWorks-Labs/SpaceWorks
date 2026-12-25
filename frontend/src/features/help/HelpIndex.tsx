@@ -2,7 +2,8 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useId, useMemo, useState } from "react";
 import { PublicLayout, type PublicLayoutProps } from "../../components/layouts";
-import { EmptyState, ListRow } from "../../components/ui";
+import { EmptyState, ErrorText, ListRow } from "../../components/ui";
+import { sessionUnknownMessage } from "../../lib/api/errors";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { HELP_SECTIONS, SECTION_BY_ID } from "./helpSections";
 import { indexHelp, searchIndexedHelp } from "./helpSearch";
@@ -20,10 +21,12 @@ function SignInNote({ memberHref }: { memberHref: string }) {
 }
 
 type Props = { chrome: HelpChrome; articles: HelpArticle[]; sectionId: string; loading: boolean; signedIn: boolean;
+  /** Set when an outage kept us from learning who is reading. */
+  onRetryReader?: () => void;
   memberHref: string; hrefFor: (target: string) => string; spaceName: string | null };
 
 /** The guide's front page (sections and search) or one section's article list. */
-export function HelpIndex({ chrome, articles, sectionId, loading, signedIn, memberHref, hrefFor, spaceName }: Props) {
+export function HelpIndex({ chrome, articles, sectionId, loading, signedIn, onRetryReader, memberHref, hrefFor, spaceName }: Props) {
   const [query, setQuery] = useState("");
   const searchId = useId();
   const index = useMemo(() => indexHelp(articles), [articles]);
@@ -72,7 +75,8 @@ export function HelpIndex({ chrome, articles, sectionId, loading, signedIn, memb
           </section>;
         })}
       </div>}
-      {!signedIn && !loading ? <SignInNote memberHref={memberHref} /> : null}
+      {onRetryReader ? <ErrorText message={sessionUnknownMessage()} onRetry={onRetryReader} />
+        : !signedIn && !loading ? <SignInNote memberHref={memberHref} /> : null}
     </div>
   </PublicLayout>;
 }

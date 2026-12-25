@@ -3,7 +3,8 @@ import { SiteFooter } from "../../components/SiteFooter";
 import { MakerspaceBrand } from "../../components/MakerspaceBrand";
 import { FlowLayout } from "../../components/layouts";
 import { KitChecklistCapture, useKitChecklist, toolChecklistRequest, type KitPreview } from "./KitChecklist";
-import { getAccessToken, refreshAccessToken, tenantPublicRequest } from "../../lib/api";
+import { tenantPublicRequest } from "../../lib/api";
+import { sessionUnknownState, useSessionCheck } from "../auth/sessionCheck";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -74,13 +75,7 @@ export function PublicSelfCheckoutPage() {
   // With member accounts every handover needs a signed-in account: restore it once, and
   // ask a signed-out visitor to sign in before they photograph anything.
   const accountAccess = Boolean(bootstrap) && !contactAccess;
-  const [session, setSession] = useState<"restoring" | "in" | "out">(() => getAccessToken() ? "in" : "restoring");
-  useEffect(() => {
-    if (!accountAccess || session !== "restoring") return;
-    let live = true;
-    void refreshAccessToken().then(ok => { if (live) setSession(ok ? "in" : "out"); }).catch(() => { if (live) setSession("out"); });
-    return () => { live = false; };
-  }, [accountAccess, session]);
+  const [session, setSession] = useSessionCheck(undefined, { enabled: accountAccess, keepToken: true });
   const signedOut = accountAccess && session === "out";
   const lookupOutstanding = !enabled && accountAccess && session === "in";
   const outstanding = useOutstandingSelfCheckout(bootstrap?.makerspace.id, getSessionOwner("person"), lookupOutstanding);
@@ -154,12 +149,13 @@ export function PublicSelfCheckoutPage() {
   const kitFailed = Boolean(scannedPayload && kits.error);
   const phase = !canScan ? "photo" : scannedPayload && kits.components.length ? "kit" : "scan";
   const accessFailure = bootstrapQuery.isError ? bootstrapQuery : lookupOutstanding && outstanding.isError ? outstanding : null;
-  const state = bootstrapQuery.isLoading || (lookupOutstanding && outstanding.isLoading) || (accountAccess && session === "restoring")
+  const state = bootstrapQuery.isLoading || (lookupOutstanding && outstanding.isLoading) || (accountAccess && session === "checking")
     ? { status: "loading" as const }
     : accessFailure
       ? { status: "error" as const, error: isRetryable(accessFailure.error) ? t`Couldn't load checkout access. Try again.`
         : accessFailure.error instanceof Error ? accessFailure.error.message : t`This content is no longer available for your access.`,
         onRetry: isRetryable(accessFailure.error) ? () => { void accessFailure.refetch(); } : undefined }
+      : accountAccess && session === "unknown" ? sessionUnknownState(() => setSession("checking"))
       : { status: "ready" as const };
   return <div style={brandStyle}>
     <FlowLayout title={t`Borrow or return a tool`} subject={displayName} state={state} compact

@@ -1,7 +1,7 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
 import { safeExternalUrl } from "../../../lib/urlSafety";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, sessionUnknownMessage } from "../../../lib/api/errors";
 import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -17,6 +17,7 @@ import {
 } from "./ticketingApi";
 import { useLeavingPage } from "./useLeavingPage";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const MESSAGES: Record<string, string> = {
   sold_out: t`Not enough places are left for that choice.`,
@@ -51,6 +52,7 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
   const [codes, setCodes] = useState("");
   const [promo, setPromo] = useState("");
   const [others, setOthers] = useState("");
+  useUnsavedWork(others !== "" || Object.values(basket.tickets).some(Boolean));
   const [buyerAttends, setBuyerAttends] = useState(true);
   const [quote, setQuote] = useState<OrderQuote | null>(null);
   const [checkOptions, setCheckOptions] = useState(false);
@@ -120,7 +122,8 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
       context={<p className="text-sm text-muted">{t`Sign in to buy tickets. Your choices stay on this page.`}</p>}
       onAuthenticated={() => { review.reset(); pay.reset(); setAuthMode(null); setSession("authenticated"); }} /></AccountPanelSection>
       : review.error || pay.error ? <ErrorText message={shopError(pay.error ?? review.error)} />
-      : session === "anonymous" ? <AccountNotice action="order" onOpen={setAuthMode} /> : null}
+      : session === "anonymous" ? <AccountNotice action="order" onOpen={setAuthMode} />
+      : session === "unknown" ? <ErrorText message={sessionUnknownMessage()} onRetry={() => setSession("restoring")} /> : null}
     {quote ? <button type="button" className="desk-button-brand w-full" disabled={placing} onClick={submit}>
       {placing ? <><BoxArt size={16} mono />{t`Placing order…`}</> : Number(quote.quote.total) > 0 ? t`Continue to payment` : t`Confirm order`}</button>
       : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={reviewBasket}>

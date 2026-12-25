@@ -113,3 +113,11 @@ describe("persona-fx-public r2 F6", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Sign in or create an account" })).toHaveFocus());
   });
 });
+
+// screens-08-r2 F1
+it("does not tell a buyer to open an account when the session could not be checked", async () => {
+  refresh.value = Promise.reject(new TypeError("Failed to fetch")) as unknown as boolean;
+  show();
+  expect(await screen.findByText(/couldn't check your sign-in/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+});

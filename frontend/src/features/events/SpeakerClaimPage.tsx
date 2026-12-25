@@ -7,7 +7,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { CenteredCardLayout } from "../../components/layouts";
 import { ErrorBlock } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
-import { memberRequest, refreshAccessToken, StructuredApiError } from "../../lib/api";
+import { memberRequest, StructuredApiError } from "../../lib/api";
+import { restoreSession } from "../auth/sessionCheck";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -51,7 +52,7 @@ export function SpeakerClaimPage() {
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     // Let a returning OIDC sign-in finish inside the auth panel before claiming anything.
     if (oidcCallback) { setRestoring(false); return; }
-    refreshAccessToken().then((refreshed) => refreshed ? memberRequest<{ username?: string }>("/auth/me") : null)
+    restoreSession().then((restored) => restored ? memberRequest<{ username?: string }>("/auth/me") : null)
       .then((current) => { if (active) setAccount(current); })
       .catch((error) => { if (active) setAccountError(isRetryable(error) ? error : null); })
       .finally(() => { if (active) setRestoring(false); });

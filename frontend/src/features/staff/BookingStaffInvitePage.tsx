@@ -5,7 +5,8 @@ import { useNavigate } from "react-router-dom";
 
 import { CenteredCardLayout } from "../../components/layouts";
 import { ErrorText } from "../../components/ui";
-import { fetchMe, refreshAccessToken, staffRequest, type StaffAuthUser } from "../../lib/api";
+import { fetchMe, staffRequest, type StaffAuthUser } from "../../lib/api";
+import { restoreSession } from "../auth/sessionCheck";
 import { isRetryable } from "../../lib/api/errors";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { bookingStaffGrantKeys, type BookingStaffGrant } from "./bookingStaffGrantsApi";
@@ -28,6 +29,8 @@ export function BookingStaffInvitePage() {
   const [user, setUser] = useState<StaffAuthUser | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [authError, setAuthError] = useState("");
+  // An outage is not "signed out": the invitation stays on screen with Retry, without a sign-in form.
+  const [outage, setOutage] = useState<Error | null>(null);
   const client = useQueryClient();
   const navigate = useNavigate();
   const cancel = () => {
@@ -52,18 +55,19 @@ export function BookingStaffInvitePage() {
     // Mount MemberAuthPanel even if a prior cookie could restore a session: the
     // returned OIDC code must finish before showing invitation acceptance.
     if (oidcCallback) { setRestoring(false); return; }
-    refreshAccessToken().then((refreshed) => refreshed ? fetchMe() : null)
-      .then((current) => { if (active) setUser(current); })
-      .catch(() => {})
+    if (!restoring) return;
+    restoreSession().then((restored) => restored ? fetchMe() : null)
+      .then((current) => { if (active) { setUser(current); setOutage(null); } })
+      .catch((error: Error) => { if (active) setOutage(isRetryable(error) ? error : null); })
       .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
-  }, [oidcCallback, token]);
+  }, [oidcCallback, token, restoring]);
   const authenticated = async () => {
     try { setUser(await fetchMe()); setAuthError(""); }
     catch (error) { setAuthError(eventErrorText(error)); }
   };
   // The member sign-in screen is this page while signing in; the invitation names itself in its eyebrow.
-  if (!restoring && !user && (token || oidcCallback)) return <MemberAuthPanel eyebrow={t`Booking resource staff invitation`}
+  if (!restoring && !user && !outage && (token || oidcCallback)) return <MemberAuthPanel eyebrow={t`Booking resource staff invitation`}
     context={<div className="grid gap-2"><p className="text-sm text-muted">{t`Sign in with the invited account to continue.`}</p>
       {authError ? <p className="text-sm text-danger" role="alert">{authError}</p> : null}</div>}
     footer={<button className="desk-button w-full" type="button" onClick={cancel}>{t`Cancel invitation`}</button>}
@@ -77,6 +81,7 @@ export function BookingStaffInvitePage() {
     content={<div className="grid gap-3 empty:hidden">
       {!token ? <p className="text-sm text-danger" role="alert">{t`The invitation link is missing its token. Open the original invitation link again.`}</p> : null}
       {user && !redeem.isSuccess ? <p className="text-sm text-ink">{t`Signed in as ${ph({ userUsername: user.username })}.`}</p> : null}
+      {outage && !user && !restoring ? <ErrorText message={eventErrorText(outage)} onRetry={() => setRestoring(true)} /> : null}
       {redeem.error ? <ErrorText message={eventErrorText(redeem.error)} onRetry={isRetryable(redeem.error) ? accept : undefined} /> : null}
     </div>}
     primary={redeem.isSuccess ? { label: t`Open helper workspace`, onClick: openStaff }

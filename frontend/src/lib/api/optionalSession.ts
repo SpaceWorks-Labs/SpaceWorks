@@ -1,5 +1,5 @@
 import { getAccessToken } from "./client";
-import { StructuredApiError } from "./errors";
+import { SESSION_UNKNOWN, StructuredApiError } from "./errors";
 
 /** Identity may personalize public reads, but cannot make them depend on a live session.
  * Shared with profiles, tenant reads/polls and public binary downloads. The authenticated
@@ -10,7 +10,7 @@ export async function withOptionalSession<T>(authenticated: () => Promise<T>, an
   try {
     return await authenticated();
   } catch (error) {
-    if (!(error instanceof StructuredApiError) || ![401, 403].includes(error.status)) throw error;
+    if (!(error instanceof StructuredApiError) || ![401, 403].includes(error.status) && error.code !== SESSION_UNKNOWN) throw error;
   }
   return anonymous();
 }

@@ -1,21 +1,19 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
 import { SettingsLayout } from "../../components/layouts";
-import { refreshAccessToken } from "../../lib/api";
+import { sessionUnknownState, useSessionCheck } from "../auth/sessionCheck";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { GlobalProfileEditor } from "./edit/GlobalProfileEditor";
 import { useOwnProfile } from "./edit/profileEditApi";
 
 /** /member/profile: the account-level profile editor, reachable without picking a makerspace first. */
 export function MemberProfilePage() {
-  const [signedIn, setSignedIn] = useState<boolean>();
-  useEffect(() => { void refreshAccessToken("person").then(setSignedIn).catch(() => setSignedIn(false)); }, []);
-  if (signedIn === false) return <MemberAuthPanel eyebrow={t`Your profile`} onAuthenticated={() => setSignedIn(true)}
+  const [session, setSession] = useSessionCheck("person");
+  if (session === "out") return <MemberAuthPanel eyebrow={t`Your profile`} onAuthenticated={() => setSession("in")}
     context={<p className="text-sm text-muted">{t`Sign in to edit your profile.`}</p>} />;
-  return <SettingsLayout state={{ status: signedIn === undefined ? "loading" : "ready" }}
+  return <SettingsLayout state={session === "unknown" ? sessionUnknownState(() => setSession("checking")) : { status: session === "checking" ? "loading" : "ready" }}
     header={{ title: t`Your profile`, eyebrow: t`Member area`, subtitle: t`One profile for your whole account, shown across every space you belong to.`,
       secondary: { label: t`Back to member area`, href: "/member" } }}
-    sections={[{ id: "profile", rows: signedIn ? <><GlobalProfileEditor /><ProfileLinkHint /></> : null }]} />;
+    sections={[{ id: "profile", rows: session === "in" ? <><GlobalProfileEditor /><ProfileLinkHint /></> : null }]} />;
 }
 
 function ProfileLinkHint() {

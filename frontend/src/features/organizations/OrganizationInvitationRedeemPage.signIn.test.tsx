@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({ staffRequest: vi.fn(), refreshAccessToken: vi.fn
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"), ...api }));
 vi.mock("../auth/SocialSignInButtons", () => ({ SocialSignInButtons: () => null }));
 
+import { StructuredApiError } from "../../lib/api";
 import { OrganizationInvitationRedeemPage } from "./OrganizationInvitationRedeemPage";
 
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
@@ -43,14 +44,26 @@ it("signs a signed-out visitor in with the shared panel, then redeems once", asy
   expect(api.staffRequest).toHaveBeenCalledWith("/auth/organization-invitations/redeem/", expect.objectContaining({ method: "POST" }));
 });
 
-it("offers sign-in if the restored session cannot fetch the account", async () => {
+it("offers sign-in if the restored session is refused the account", async () => {
   api.refreshAccessToken.mockResolvedValue(true);
-  api.fetchMe.mockRejectedValueOnce(new Error("Profile lookup failed"));
+  api.fetchMe.mockRejectedValueOnce(new StructuredApiError(401, { detail: "Not signed in.", code: "token_not_valid" }));
   mount();
 
   expect(await screen.findByText(/Sign in to bind this single-use invitation/)).toBeVisible();
   expect(api.fetchMe).toHaveBeenCalledTimes(1);
   expect(api.staffRequest).not.toHaveBeenCalled();
+});
+
+// screens-08-r2 F1
+it("offers another try, not a sign-in, when the account could not be fetched", async () => {
+  api.refreshAccessToken.mockResolvedValue(true);
+  api.fetchMe.mockRejectedValueOnce(new Error("Profile lookup failed"));
+  mount();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/auth/organization-invitations/redeem/", expect.anything()));
+  expect(api.fetchMe).toHaveBeenCalledTimes(2);
+  expect(screen.queryByLabelText("Password")).toBeNull();
 });
 
 it("continues to the two-step sign-in step instead of doing nothing", async () => {

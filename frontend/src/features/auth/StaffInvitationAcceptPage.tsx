@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
-import { logout, memberRequest, refreshAccessToken } from "../../lib/api";
+import { logout, memberRequest } from "../../lib/api";
+import { sessionUnknownState, useSessionCheck } from "./sessionCheck";
 import { StructuredApiError } from "../../lib/api/errors";
 import { useOptionalTenant } from "../../lib/tenant";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
@@ -28,9 +29,8 @@ export function StaffInvitationAcceptPage() {
   const tenant = useOptionalTenant();
   const client = useQueryClient();
   const [link] = useState(() => new URLSearchParams(window.location.hash.slice(1)));
-  const [signedIn, setSignedIn] = useState<boolean>();
+  const [session, setSession] = useSessionCheck("person");
   const [code, setCode] = useState("");
-  useEffect(() => { void refreshAccessToken("person").then(setSignedIn).catch(() => setSignedIn(false)); }, []);
   const body = { token: link.get("token"), makerspace_slug: link.get("space") };
   const send = useMutation({ mutationFn: () => memberRequest<AcceptResult>("/auth/staff-invitations/accept", {
     method: "POST", body: JSON.stringify(body) }) });
@@ -40,10 +40,10 @@ export function StaffInvitationAcceptPage() {
       void client.invalidateQueries({ queryKey: ["staff", "me"] }); } });
   const space = confirm.data?.makerspace?.slug ?? link.get("space");
   const consoleHref = tenant?.mode !== "single" && space ? `/m/${encodeURIComponent(space)}/admin` : "/admin";
-  if (signedIn === false) {
+  if (session === "out") {
     return <MemberAuthPanel eyebrow={t`Staff invitation`} makerspaceSlug={link.get("space") ?? ""}
       context={<p className="text-sm text-muted">{t`Sign in with the account that uses the invited email address, or create one with it. Then we'll email you a code to confirm.`}</p>}
-      onAuthenticated={() => setSignedIn(true)} />;
+      onAuthenticated={() => setSession("in")} />;
   }
   const done = confirm.data && !confirm.data.challenge_required;
   // Name the space from the structured field, never by splicing the server's English `detail` into a sentence.
@@ -52,8 +52,8 @@ export function StaffInvitationAcceptPage() {
   const mismatch = error instanceof StructuredApiError && error.code === "invite_email_mismatch";
   const proofFailed = error instanceof StructuredApiError && error.code === "proof_failed";
   const codeReady = !send.isPending && !confirm.isPending && /^\d{6}$/.test(code);
-  const signOut = () => { void logout("person").catch(() => undefined).finally(() => { client.clear(); setSignedIn(false); send.reset(); }); };
-  return <CenteredCardLayout width={480} state={{ status: signedIn === undefined ? "loading" : "ready" }}
+  const signOut = () => { void logout("person").catch(() => undefined).finally(() => { client.clear(); setSession("out"); send.reset(); }); };
+  return <CenteredCardLayout width={480} state={session === "unknown" ? sessionUnknownState(() => setSession("checking")) : { status: session === "checking" ? "loading" : "ready" }}
     media={{ avatars: [{ kind: "icon", icon: "Building2", tone: "accent" }, { kind: "icon", icon: "ShieldCheck", tone: "info" }] }}
     title={done ? t`You're on the team` : t`Accept your staff invitation`}
     body={done ? <LiveStatus>{spaceName ? t`You now have a staff role at ${spaceName}. Set up two-step sign-in for staff screens.`

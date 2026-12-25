@@ -1,26 +1,22 @@
 import { formatEventDateTime } from "../formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Heart } from 'lucide-react';
-import { ErrorBlock } from '../../../components/ui';
+import { ErrorBlock, ErrorText } from '../../../components/ui';
 import { MemberAuthPanel } from '../../members/MemberAuthPanel';
-import { getAccessToken, refreshAccessToken } from '../../../lib/api';
+import { sessionUnknownMessage } from '../../../lib/api/errors';
+import { useSessionCheck } from '../../auth/sessionCheck';
 import { PeoplesChoiceAward } from './PeoplesChoiceAward';
 import { REFUSAL_COPY, useBallot, usePublicPeoplesChoice } from './api';
 
 export type PeoplesChoiceSpace = { makerspaceId: number };
 
+const VOTER_SESSION = { checking: 'restoring', in: 'authenticated', out: 'anonymous', unknown: 'unknown' } as const;
 /** Restores a member session once, and only where People's choice is on (no refresh call otherwise). */
 function useVoterSession(enabled: boolean) {
-  const [session, setSession] = useState<'restoring' | 'authenticated' | 'anonymous'>(() => getAccessToken() ? 'authenticated' : 'restoring');
-  useEffect(() => {
-    if (!enabled || getAccessToken()) return;
-    let active = true;
-    void refreshAccessToken().then(restored => { if (active) setSession(restored ? 'authenticated' : 'anonymous'); })
-      .catch(() => { if (active) setSession('anonymous'); });
-    return () => { active = false; };
-  }, [enabled]);
-  return [session, setSession] as const;
+  const [answer, setAnswer] = useSessionCheck(undefined, { enabled, keepToken: true });
+  const session = VOTER_SESSION[answer];
+  return [session, (next: 'restoring' | 'authenticated') => setAnswer(next === 'restoring' ? 'checking' : 'in')] as const;
 }
 
 /** Everything the gallery needs for People's choice (#181): the public state, the member's ballot and the vote. */
@@ -54,6 +50,7 @@ export function PeoplesChoiceBanner({ voting, slug, projectHref }: { voting: Peo
       <h2 className="title-section">{t`People’s choice`}</h2>
       <p className="text-sm">{timing} {pub.state !== 'closed' ? t`${audience} each get one vote for their favourite project, and can change it until voting closes.` : ''}</p>
       <p className="text-sm text-muted">{t`No counts are shown until the organisers publish the result. Judging is separate.`}</p></div></div>
+    {pub.state === 'open' && voting.session === 'unknown' ? <ErrorText message={sessionUnknownMessage()} onRetry={() => voting.setSession('restoring')} /> : null}
     {pub.state === 'open' && voting.session === 'anonymous' ? (signIn
       ? <MemberAuthPanel embedded makerspaceSlug={slug} context={<p className="text-sm text-muted">{t`Sign in to vote.`}</p>}
         onAuthenticated={() => { setSignIn(false); voting.setSession('authenticated'); }} />

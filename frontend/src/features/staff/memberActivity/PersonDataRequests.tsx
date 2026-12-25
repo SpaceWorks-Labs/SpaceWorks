@@ -34,7 +34,7 @@ export function PersonDataRequests({ makerspaceId, userId }: { makerspaceId: num
   const [asking, setAsking] = useState<Ask | null>(null);
   const [reason, setReason] = useState("");
   const send = useMutation({
-    mutationFn: (kind: Ask) => staffRequest(`${base}/${kind === "export" ? "data-export" : "erasure-request"}`,
+    mutationFn: (kind: Ask) => staffRequest<void>(`${base}/${kind === "export" ? "data-export" : "erasure-request"}`,
       { method: "POST", body: JSON.stringify({ reason: reason.trim() }) }),
     onSuccess: () => {
       setAsking(null);

@@ -33,7 +33,7 @@ export function AccountLinkForm({ token, signInHref = "/member" }: { token: stri
     setError("");
     setPasswordError("");
     try {
-      await publicV1Request("/auth/reset-password", { method: "POST", body: JSON.stringify({ account_link: token, new_password: newPassword }) });
+      await publicV1Request<void>("/auth/reset-password", { method: "POST", body: JSON.stringify({ account_link: token, new_password: newPassword }) });
       setDone(true);
     } catch (caught) {
       const refused = failure(caught);

@@ -19,7 +19,7 @@ export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: str
     setConfirming(false); setPending(true); setError("");
     const context = currentSessionContext();
     try {
-      await staffRequest("/auth/logout-all", { method: "POST", credentials: "include" }, context);
+      await staffRequest<void>("/auth/logout-all", { method: "POST", credentials: "include" }, context);
       const owner = await clearAccountSessions(context);
       // Also clear providers supplied outside SessionBoundary (including embeds).
       client.clear();

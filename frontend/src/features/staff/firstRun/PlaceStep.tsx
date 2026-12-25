@@ -24,7 +24,7 @@ export function PlaceStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
   const save = useMutation({
     mutationFn: async (confirmed: boolean) => {
       if (values.location.trim() !== stored.location) {
-        await staffRequest(`/admin/makerspaces/${makerspace.id}`, { method: "PATCH", body: JSON.stringify({ location: values.location.trim() }) });
+        await staffRequest<void>(`/admin/makerspaces/${makerspace.id}`, { method: "PATCH", body: JSON.stringify({ location: values.location.trim() }) });
       }
       const body = Object.fromEntries((["timezone", "default_currency", "support_email"] as const)
         .filter(key => values[key].trim() !== stored[key]).map(key => [key, values[key].trim()]));

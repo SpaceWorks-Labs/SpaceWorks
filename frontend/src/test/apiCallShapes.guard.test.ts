@@ -16,7 +16,7 @@ import { listApiCalls, type ApiCall } from "./apiCallShapes";
  * A call to an address or method no route has fails too: that is a typing error, a doubled `/api/v1` or a removed
  * route. `apiCallShapes.baseline.json` holds what cannot be compared yet, and may only shrink:
  * - `noRoute`: "METHOD path" and why (mostly routes newer than the committed snapshot; empty those when it is regenerated);
- * - `unreadable`: calls whose address is only known at run time;
+ * - `unreadable`: calls whose address, or the part that picks the route, is only known at run time;
  * - `untyped`: how many calls promise no type (`any`, `unknown`, a raw response).
  */
 const REVIEWED: Record<string, string> = {
@@ -32,7 +32,7 @@ const REVIEWED: Record<string, string> = {
  */
 const AWAITING_SNAPSHOT = new Set([
   "/admin/card-designs/*/asset-library", "/admin/card-designs/*/holders", "/admin/events/*/judge-assignments/",
-  "/admin/events/*/eligible-members/", "/admin/makerspaces/*/smart-groups/questions",
+  "/admin/events/*/eligible-members/",
   "/admin/id-programmes/*/cards", "/admin/makerspace/*/consumables", "/admin/makerspace/*/hosting-invoices",
   "/admin/makerspace/*/kiosk-stations/", "/admin/makerspace/*/payments/area-queue",
   "/admin/makerspaces/*/card-templates", "/admin/makerspaces/*/erasure-requests",
@@ -54,7 +54,7 @@ beforeAll(() => {
 
 it("finds the calls, so an empty list can never pass for a clean one", () => {
   expect(calls.length).toBeGreaterThan(1500);
-  const readable = calls.filter(call => !unreadable(call));
+  const readable = calls.filter(call => !unreadable(call, answersFor));
   expect(readable.length / calls.length).toBeGreaterThan(0.85);
   expect(readable.filter(call => answersFor(call).length).length / readable.length).toBeGreaterThan(0.9);
 });
@@ -69,7 +69,7 @@ it("calls only addresses and methods the API has", () => {
 });
 
 it("lists the calls it cannot check, and the list only shrinks", () => {
-  const found = sorted(calls.filter(unreadable).map(call => `${call.file} ${call.method} ${call.path}`));
+  const found = sorted(calls.filter(call => unreadable(call, answersFor)).map(call => `${call.file} ${call.method} ${call.path}`));
   expect(found.filter(key => !baseline.unreadable.includes(key)), "write the address so that it can be read, e.g. a template in the call").toEqual([]);
   expect(baseline.unreadable.filter(key => !found.includes(key)), "readable now: remove from unreadable").toEqual([]);
   expect(calls.filter(call => call.kinds.includes("any")).length, "give the new call the type of its answer").toBeLessThanOrEqual(baseline.untyped);
@@ -77,7 +77,7 @@ it("lists the calls it cannot check, and the list only shrinks", () => {
 
 it("expects from every endpoint the kind of answer it gives", () => {
   const wrong = calls.flatMap(call => {
-    const found = (unreadable(call) ? [] : answersFor(call)).map(operation => mismatch(call, operation.kinds));
+    const found = (unreadable(call, answersFor) ? [] : answersFor(call)).map(operation => mismatch(call, operation.kinds));
     return found.length && found.every(Boolean) ? [{ call, key: `${call.file} ${call.method} ${call.path}`, why: found[0] }] : [];
   });
   const open = wrong.filter(({ call, key }) => !REVIEWED[key] && !AWAITING_SNAPSHOT.has(call.path));
@@ -108,9 +108,9 @@ describe("the reader, on a small project with one call per case", () => {
   let root = "";
   let found: ApiCall[] = [];
   const answers = describeAnswers({ components: { schemas: {} }, paths: Object.fromEntries([
-    ["/api/v1/loans", ["get"]], ["/api/v1/assets/{id}", ["patch"]], ["/api/v1/rooms/{id}/book/", ["post"]],
+    ["/api/v1/loans", ["get"]], ["/api/v1/assets/{id}", ["patch"]], ["/api/v1/rooms/{id}/book/", ["post"]], ["/api/v1/lists/{kind}", ["get"]],
   ].map(([path, methods]) => [path, Object.fromEntries((methods as string[]).map(method => [method, { responses: { 200: { content: { "application/json": { schema: { type: "object" } } } } } }]))])) } as ApiDescription);
-  const lines = (list: ApiCall[]) => list.map(call => `${call.line} ${call.method} ${call.path}`);
+  const lines = (list: ApiCall[]) => [...list].sort((a, b) => a.line - b.line).map(call => `${call.line} ${call.method} ${call.path}`);
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "api-calls-"));
     mkdirSync(join(root, "src"));
@@ -130,23 +130,30 @@ export const template = (id: number) => staffRequest<Loan>(fill(BOOK, { id }), {
 export const unknownPath = (path: string) => staffRequest<Loan>(path);
 export const untyped = () => staffRequest("/loans");
 export const raw = async () => (await staffFetch("/loans")).json();
-export const label = (id: number) => id.toString() + id.toLocaleString();`);
+export const label = (id: number) => id.toString() + id.toLocaleString();
+export const wordForId = () => staffRequest<Loan>("/assets/typo", { method: "PATCH" });
+export const noSlash = (id: number) => staffRequest<Loan>(\`/rooms/\${id}/book\`, { method: "POST" });
+export const extraSlash = () => staffRequest<Loan>("/loans/");
+export const anyAction = (id: number, action: string) => staffRequest<Loan>(\`/rooms/\${id}/\${action}/\`, { method: "POST" });
+export const anyEnd = (id: number, end: string) => staffRequest<Loan>(\`/rooms/\${id}/\${end}\`, { method: "POST" });
+export const wordForKind = () => staffRequest<Loan>("/lists/open");`);
     found = listApiCalls(root);
   }, 60_000);
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  it("refuses a missing route, a doubled prefix, a wrong method and a wrong address behind a renamed import", () => {
-    expect(lines(withoutRoute(found, answers))).toEqual(["6 GET /loanz", "7 GET /api/v1/loans", "8 GET /assets/*", "9 GET /renamed-typo"]);
+  it("refuses a missing route, a doubled prefix, a wrong method, a renamed import, a word for an id and a wrong slash at the end", () => {
+    expect(lines(withoutRoute(found, answers))).toEqual(["6 GET /loanz", "7 GET /api/v1/loans", "8 GET /assets/*", "9 GET /renamed-typo",
+      "15 PATCH /assets/typo", "16 POST /rooms/*/book", "17 GET /loans/"]);
   });
   it("reads a route template that is filled in", () => {
     expect(lines(found)).toContain("10 POST /rooms/*/book/");
   });
   it("lists the address it cannot know and the answers without a type", () => {
-    expect(lines(found.filter(unreadable))).toEqual(["11 GET *"]);
+    expect(lines(found.filter(call => unreadable(call, answers)))).toEqual(["11 GET *", "18 POST /rooms/*/*/", "19 POST /rooms/*/*"]);
     expect(found.filter(call => call.kinds.includes("any")).map(call => call.line)).toEqual([12, 13]);
   });
   it("does not take toString for a call", () => {
     expect(found.map(call => call.line)).not.toContain(14);
-    expect(found).toHaveLength(9);
+    expect(found).toHaveLength(15);
   });
 });

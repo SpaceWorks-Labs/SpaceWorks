@@ -28,6 +28,8 @@ function answers(operation: Operation, api: ApiDescription): Kind[] {
 }
 
 const segments = (path: string) => path.split("/").filter(Boolean);
+/** `{id}`, `{pk}` and `{event_id}` are numbers or keys; a word written there is a typing error. `{slug}` or `{kind}` takes a word. */
+const isId = (parameter: string) => /^\{(.+_)?(id|pk)\}$/.test(parameter);
 /** `*` in a client path is a value the source does not spell out. */
 function score(client: string[], server: string[]): number {
   if (client.length !== server.length) return -1;
@@ -37,22 +39,43 @@ function score(client: string[], server: string[]): number {
     if (part.includes("**")) return -1;
     if (known === part) total += 3;
     // A value the source builds (`${id}`) means the parameter, not a literal route that happens to sit beside it.
-    else if (known.startsWith("{")) total += part.includes("*") ? 2 : 0;
+    else if (known.startsWith("{")) {
+      if (!part.includes("*") && isId(known) && !/^\d+$/.test(part)) return -1;
+      total += part.includes("*") ? 2 : 0;
+    }
     else if (part.includes("*") && new RegExp(`^${part.split("*").map(text => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`).test(known)) total += 1;
     else return -1;
   }
   return total;
 }
 
+/** `guessed`: a value known only at run time stands where this route has a written word, so any such route would fit. */
+type Answer = { path: string; kinds: Kind[]; guessed: boolean };
+
 export function describeAnswers(api: ApiDescription) {
   const routes = Object.entries(api.paths).filter(([path]) => path.startsWith("/api/v1/"))
     .map(([path, item]) => ({ path, parts: segments(path.slice("/api/v1".length)), item }));
-  /** Every operation a call may reach, best match first; empty when the description has none. */
-  return (call: ApiCall): { path: string; kinds: Kind[] }[] => {
-    const wanted = segments(call.path);
-    const ranked = routes.map(route => ({ route, rank: route.item[call.method.toLowerCase()] ? score(wanted, route.parts) : -1 })).filter(row => row.rank >= 0);
-    const best = Math.max(...ranked.map(row => row.rank));
-    return ranked.filter(row => row.rank === best).map(({ route }) => ({ path: route.path, kinds: answers(route.item[call.method.toLowerCase()], api) }));
+  const known = new Map<string, Answer[]>();
+  /**
+   * Every operation a call may reach, best match first; empty when the description has none. The slash at the end counts:
+   * Django answers a POST without it with a redirect, which the browser follows as a GET, so the write is lost.
+   */
+  return (call: ApiCall): Answer[] => {
+    const key = `${call.method} ${call.path}`;
+    if (known.has(key)) return known.get(key)!;
+    const wanted = segments(call.path), method = call.method.toLowerCase();
+    const fitting = (sameEnd: boolean): Answer[] => {
+      const ranked = routes.filter(route => route.item[method] && (route.path.endsWith("/") === call.path.endsWith("/")) === sameEnd)
+        .map(route => ({ route, rank: score(wanted, route.parts) })).filter(row => row.rank >= 0);
+      const best = Math.max(...ranked.map(row => row.rank));
+      return ranked.filter(row => row.rank === best).map(({ route }) => ({ path: route.path, kinds: answers(route.item[method], api),
+        guessed: wanted.some((part, index) => part.includes("*") && !route.parts[index].startsWith("{")) }));
+    };
+    let found = fitting(true);
+    // `base + suffix`: the unknown end may bring its own slash. A number at the end (`/rooms/${id}`) cannot.
+    if (!found.length && call.path.endsWith("/*")) found = fitting(false).filter(answer => answer.guessed);
+    known.set(key, found);
+    return found;
   };
 }
 
@@ -67,7 +90,8 @@ export function mismatch(call: ApiCall, server: Kind[]): string | null {
 
 const at = (call: ApiCall) => `${call.file}:${call.line}`;
 /** The reader could not tell which address or method this is, so nothing about the call is checked. */
-export const unreadable = (call: ApiCall) => call.method === "*" || call.path.includes("**") || !segments(call.path).length || segments(call.path)[0].includes("*");
+export const unreadable = (call: ApiCall, answersFor: ReturnType<typeof describeAnswers>) => call.method === "*" || call.path.includes("**")
+  || !segments(call.path).length || segments(call.path)[0].includes("*") || answersFor(call).some(answer => answer.guessed);
 
 /**
  * Calls to an address or a method no route has. One place in the source can stand for several addresses and methods
@@ -75,7 +99,7 @@ export const unreadable = (call: ApiCall) => call.method === "*" || call.path.in
  */
 export function withoutRoute(calls: ApiCall[], answersFor: ReturnType<typeof describeAnswers>): ApiCall[] {
   const sites = new Map<string, { call: ApiCall; found: boolean }[]>();
-  for (const call of calls) if (!unreadable(call)) sites.set(at(call), [...(sites.get(at(call)) ?? []), { call, found: answersFor(call).length > 0 }]);
+  for (const call of calls) if (!unreadable(call, answersFor)) sites.set(at(call), [...(sites.get(at(call)) ?? []), { call, found: answersFor(call).length > 0 }]);
   return [...sites.values()].flatMap(rows => rows.filter(({ call, found }) => !found
     && (!rows.some(row => row.found && row.call.path === call.path) || !rows.some(row => row.found && row.call.method === call.method))).map(({ call }) => call));
 }

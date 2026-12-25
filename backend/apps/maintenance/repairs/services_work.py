@@ -83,12 +83,18 @@ def _to_buy(actor, issue, name, quantity):
 
 
 @transaction.atomic
-def record_part(actor, issue, *, kind, quantity, product_id=None, name=""):
+def record_part(actor, issue, *, kind, quantity, product_id=None, name="", idempotency_key=""):
+    from apps.audit.command_retry import mutation_retry, repeated
     from apps.inventory import availability
     from apps.maintenance.models import RepairPart
     issue = history.lock(issue)
     _require_worker(actor, issue)
     areas.require(issue.makerspace, areas.REPAIRS[issue.area])
+    prior, retry = mutation_retry(
+        issue, actor=actor, key=idempotency_key, area="repair-part", actions=("repair.parts_used", "repair.parts_needed"),
+        payload=[kind, quantity, product_id, name])
+    if prior is not None:
+        return repeated(RepairPart.objects.get(issue=issue, pk=prior.meta["part_id"]), prior.created_at)
     _expect(issue, *OPEN)
     if type(quantity) is not int or quantity < 1:
         raise ValidationError({"quantity": gettext("Give a whole number of parts.")})
@@ -110,9 +116,11 @@ def record_part(actor, issue, *, kind, quantity, product_id=None, name=""):
         raise ValidationError({"kind": gettext("A part is used or needed.")})
     part = RepairPart.objects.create(issue=issue, kind=kind, product=product, name=name, quantity=quantity,
                                      to_buy_item=item)
-    history.step(issue, f"parts_{kind}", actor, f"repair.parts_{kind}", note=f"{quantity} x {name}",
+    history.step(issue, f"parts_{kind}", actor, "repair.parts_used" if kind == "used" else "repair.parts_needed",
+                 note=f"{quantity} x {name}",
                  meta={"part_id": part.pk, "product_id": getattr(product, "pk", None), "quantity": quantity,
-                       "to_buy_item_id": getattr(item, "pk", None)})
+                       "to_buy_item_id": getattr(item, "pk", None),
+                       "retry_key": retry.get("retry_key"), "retry_digest": retry.get("retry_digest")})
     return part
 
 

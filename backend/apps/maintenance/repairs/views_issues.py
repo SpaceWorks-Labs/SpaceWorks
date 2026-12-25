@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import KEYED, mark_repeat, sent_key
 from apps.core.ascii_int import ascii_int
 
 from . import areas, authority, dispatch as dispatching, photos, services_issues as svc, services_work as work
@@ -102,14 +103,14 @@ class _StepView(APIView):
             serializer = self.body(data=request.data)
             serializer.is_valid(raise_exception=True)
             data = dict(serializer.validated_data)
-        type(self).act(request, issue, data)
-        return Response(detail(request, issue))
+        done = type(self).act(request, issue, data)
+        return mark_repeat(Response(detail(request, issue)), done)
 
 
-def step_view(name, body, summary, act):
+def step_view(name, body, summary, act, parameters=None):
     view = type(name, (_StepView,), {"body": body, "act": staticmethod(act)})
     return extend_schema_view(post=extend_schema(
-        tags=TAGS, summary=summary, request=body, responses={200: IssueReportDetailSerializer, **ERRORS}))(view)
+        tags=TAGS, summary=summary, request=body, parameters=parameters, responses={200: IssueReportDetailSerializer, **ERRORS}))(view)
 
 
 def _owner(request):
@@ -134,7 +135,7 @@ IssueWorkLogView = step_view(
     lambda r, i, d: work.log_work(r.user, i, kind=d["kind"], note=d["note"], occurred_on=d["occurred_on"],
                                   contact_id=d["contact_id"], photo_tokens=d["photos"], owner=_owner(r)))
 IssuePartsView = step_view("IssuePartsView", RepairPartWriteSerializer, "Record a part used or needed",
-                           lambda r, i, d: work.record_part(r.user, i, **d))
+                           lambda r, i, d: work.record_part(r.user, i, **d, idempotency_key=sent_key(r)), KEYED)
 IssueQuoteView = step_view("IssueQuoteView", RepairQuoteSerializer, "Record a technician's quote",
                            lambda r, i, d: work.quote(r.user, i, **d))
 IssueApproveView = step_view("IssueApproveView", RepairQuoteDecisionSerializer, "Approve or decline the quote",

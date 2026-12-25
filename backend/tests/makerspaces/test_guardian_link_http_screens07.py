@@ -270,3 +270,19 @@ def test_not_me_blocks_the_address_the_link_went_to(mails, how):
     minors.clear_minor(staff, profile)
     again = _change(client, url, child, date_of_birth=_born(12))
     assert again.data["guardian_link_sent"] is False and len(mails) == 1
+
+
+# screens-07 r5 F4
+def test_a_signature_on_an_older_text_is_refused_online_and_at_the_desk(mails):
+    space, staff, child, profile, stranger = _connected("guardian-terms-late")
+    before = profile.consents.count()
+    minors.publish_terms(staff, space, "I consent, and I will be there.", "v2")
+    body = {"signed_name": "Pat", "accepted": True, "terms_version": "v1"}
+    routes = [(stranger, _url("member-guardian-consent-sign", space, profile.pk)),
+              (staff, _url("admin-minor-consent-record", space, profile.pk))]
+    for account, url in routes:
+        late = _staff(account).post(url, body, format="json")
+        assert (late.status_code, str(late.data["code"])) == (409, "guardian_terms_changed")
+    assert profile.consents.count() == before and minors.current_consent(profile) is None
+    for account, url in routes:
+        assert _staff(account).post(url, {**body, "terms_version": "v2"}, format="json").data["terms_version"] == "v2"

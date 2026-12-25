@@ -1,11 +1,12 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Callout, ConfirmDialog, ErrorText, Field, Modal } from "../../../components/ui";
-import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors, StructuredApiError } from "../../../lib/api/errors";
 import { guestErrorText, operationId } from "../../guestPasses/api";
-import { communityStaffApi, type Consent, type MinorInput, type MinorProfile } from "../api";
+import { communityKeys, communityStaffApi, type Consent, type MinorInput, type MinorProfile } from "../api";
+import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { alreadyRecorded, ChangedMinorNotice, changedMinor } from "./ChangedMinorNotice";
 
@@ -172,28 +173,39 @@ export function DeskConsentDialog({ makerspaceId, minor: opened, onClose, onSave
 }) {
   const [minor, setMinor] = useState(opened);
   const [name, setName] = useState(minor.guardian_name);
-  const [accepted, setAccepted] = useState(false);
-  const [key] = useState(operationId);
-  const save = useMutation({ mutationFn: () => communityStaffApi.recordConsent(makerspaceId, minor.id, { signed_name: name.trim(), accepted, operation_id: key, record_version: minor.record_version }), onSuccess: onSaved,
+  const [key, setKey] = useState(operationId);
+  // The signature counts for the text shown here, so a newer one asks again (screens-07 r5 F4).
+  const terms = useQuery({ queryKey: communityKeys.terms(makerspaceId), queryFn: () => communityStaffApi.terms(makerspaceId) });
+  const version = terms.data?.find((text) => text.is_active)?.version;
+  const [acceptedVersion, setAcceptedVersion] = useState<string | null>(null);
+  const accepted = acceptedVersion === (version ?? "");
+  const save = useMutation({ mutationFn: () => communityStaffApi.recordConsent(makerspaceId, minor.id, { signed_name: name.trim(), accepted, operation_id: key, record_version: minor.record_version, terms_version: version }), onSuccess: onSaved,
     // Another guardian may be on record now, so whose signature it is has to be confirmed again (screens-07 r4 F1).
     onError: (error) => {
+      if (error instanceof StructuredApiError && error.code === "guardian_terms_changed") {
+        setAcceptedVersion(null);
+        setKey(operationId());
+        void terms.refetch();
+      }
       const current = changedMinor(error);
       if (!current) return;
       if (name === minor.guardian_name) setName(current.guardian_name);
-      setAccepted(false);
+      setAcceptedVersion(null);
       setMinor(current);
     } });
   const changed = Boolean(changedMinor(save.error));
   const errors = placeFieldErrors(save.error, ["signed_name"], save.error ? guestErrorText(save.error) : "");
   return <Modal open title={t`Desk signature for ${ph({ userName: minor.user_name })}`} busy={save.isPending} onClose={onClose} footer={<div className="flex flex-wrap justify-end gap-2">
     <button type="button" className="desk-button" disabled={save.isPending} onClick={onClose}>{t`Cancel`}</button>
-    <button type="button" className="desk-button-primary" disabled={!name.trim() || !accepted || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record signature`}</button>
+    <button type="button" className="desk-button-primary" disabled={!name.trim() || !accepted || !terms.isSuccess || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record signature`}</button>
   </div>}>
     <div className="grid gap-4">
       {changed ? <ChangedMinorNotice minor={minor} /> : null}
       <p className="text-sm text-muted">{t`Use this when the guardian signed the current consent text on paper or in front of you.`}</p>
+      {version ? <p className="text-sm font-semibold text-ink">{t`The current text is version ${version}. A signature on another version doesn't count.`}</p> : null}
+      <QueryErrors queries={[terms]} />
       <Field label={t`Guardian's full name as signed`} error={errors.on("signed_name")}><input className="desk-input" value={name} onChange={(event) => setName(event.target.value)} /></Field>
-      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={accepted} disabled={!terms.isSuccess} onChange={(event) => setAcceptedVersion(event.target.checked ? version ?? "" : null)} />
         {t`The guardian read and accepted the current consent text`}</label>
       {errors.general && !changed ? <ErrorText message={errors.general}
         onRetry={save.error && isRetryable(save.error) ? () => save.mutate() : undefined} /> : null}

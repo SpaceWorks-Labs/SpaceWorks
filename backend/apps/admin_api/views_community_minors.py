@@ -231,7 +231,7 @@ class MinorConsentRecordView(MinorChangeView):
 
     @extend_schema(tags=[TAG], summary="Record a guardian's signature taken at the desk",
                    description="Paper or in person, on the CURRENT consent text. 409 `guardian_terms_missing` "
-                               "when no text is published; operation_id_reused when an operation ID is replayed with "
+                               "when no text is published; `guardian_terms_changed` when `terms_version` is not the current one; operation_id_reused when an operation ID is replayed with "
                                "different consent details, actor or terms. "
                                "An older `record_version` is refused with 409 `stale_minor_version` and the `current` record. Valid for consent_valid_days. Audited.",
                    request=DeskConsentInputSerializer, responses={201: ConsentSerializer, **ERRORS})
@@ -243,7 +243,7 @@ class MinorConsentRecordView(MinorChangeView):
         consent = minors.sign_consent(
             request.user, _profile(request.user, space, profile_id), values["signed_name"], accepted=values["accepted"],
             method=GuardianConsent.Method.STAFF_RECORDED, operation_id=values.get("operation_id") or None,
-            record_version=values.get("record_version"))
+            record_version=values.get("record_version"), terms_version=values.get("terms_version"))
         return Response(ConsentSerializer(consent).data, status=status.HTTP_201_CREATED)
 
 

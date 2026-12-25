@@ -88,6 +88,9 @@ class MinorRecordInputSerializer(serializers.Serializer):
 class ConsentInputSerializer(serializers.Serializer):
     signed_name = serializers.CharField(max_length=200)
     accepted = serializers.BooleanField()
+    terms_version = serializers.CharField(
+        required=False, max_length=64, help_text="`version` of the text the guardian read. When a newer one is published, "
+                                                 "nothing is signed: 409 `guardian_terms_changed`.")
     operation_id = serializers.CharField(required=False, allow_blank=True, max_length=64)
 
 

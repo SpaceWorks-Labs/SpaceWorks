@@ -10318,6 +10318,8 @@ articles. A text with no German translation shows in English. The contributor ho
   refused with 409 `stale_minor_version` plus the `current` record, changing nothing. A save without a version may only create (decision 2324): a
   person who has a record, cleared or not, gets 409 `minor_already_recorded` with `current`, checked under the lock, and the dialog goes on as
   "Edit record". That is also the way back for somebody marked "No longer a minor". The guardian's own "I'm not the guardian" needs no version: it counts only while that account is connected.
+- **Nobody signs a consent text they were not shown.** The guardian's page and the desk dialog send `terms_version`; when a newer text is
+  published, `sign_consent` signs nothing and answers 409 `guardian_terms_changed`, and the box is only ever ticked for the version it stands under.
 - **Self check-in.** When `guardian_must_be_present` is set a minor never checks themselves in: the staff desk check-in is the attestation.
 - **Volunteer credit is a recorded reduction.** `volunteer_credit.reduce_charge` runs inside the two
   membership charge seams (`membership_term_charges`, `membership_renewal_charges`) before the debt is

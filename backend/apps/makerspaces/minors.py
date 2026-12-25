@@ -233,8 +233,9 @@ def publish_terms(actor, makerspace, body, version):
     return terms
 
 
-def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=None, now=None, record_version=None):
-    """Record a guardian's e-signature on the current terms.
+def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=None, now=None, record_version=None,
+                 terms_version=None):
+    """Record a guardian's e-signature on the current terms. `terms_version` is the text the signer was shown.
 
     `method="guardian_account"`: the actor IS the profile's guardian account. `method="staff_recorded"`: staff
     (the view checks `manage_members`) record a signature taken on paper or at the desk.
@@ -253,6 +254,9 @@ def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=
             raise CommunityError("guardian_terms_missing", gettext("This space has not published guardian consent terms yet."), 409)
         if method == GuardianConsent.Method.GUARDIAN_ACCOUNT and row.guardian_user_id != actor.pk:
             raise CommunityError("not_the_guardian", gettext("Only the named guardian can sign in their own account."))
+        if terms_version and terms_version != terms.version:  # nobody signs a text they have not read (screens-07 r5 F4)
+            raise CommunityError("guardian_terms_changed", gettext(
+                "The consent text has changed, so nothing was signed. Read the new text, then accept it again."), 409)
         if operation_id:
             replay = GuardianConsent.objects.filter(makerspace=makerspace, operation_id=operation_id).first()
             if replay is not None:

@@ -90,7 +90,8 @@ class GuardianConsentSignView(APIView):
                            "Ownership is resolved before membership module/capability checks, which return "
                            "module_disabled or feature_disabled for the owner while switched off."),
                        409: OpenApiResponse(response=ERRORS[404], description="guardian_terms_missing: "
-                           "no current guardian-consent text is published; operation_id_reused: "
+                           "no current guardian-consent text is published; guardian_terms_changed: a newer text than "
+                           "`terms_version` is published; operation_id_reused: "
                            "the operation ID was used with different consent details, actor or terms.")})
     def post(self, request, makerspace_id, profile_id):
         space = _space(request.user, makerspace_id)
@@ -101,7 +102,8 @@ class GuardianConsentSignView(APIView):
         values = data.validated_data
         consent = minors.sign_consent(
             request.user, profile, values["signed_name"], accepted=values["accepted"],
-            method=GuardianConsent.Method.GUARDIAN_ACCOUNT, operation_id=values.get("operation_id") or None)
+            method=GuardianConsent.Method.GUARDIAN_ACCOUNT, operation_id=values.get("operation_id") or None,
+            terms_version=values.get("terms_version"))
         return Response(ConsentSerializer(consent).data, status=status.HTTP_201_CREATED)
 
 

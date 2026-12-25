@@ -251,17 +251,18 @@ it("preserves the minor record inputs and places a refused birth date on its fie
 
 it("requires the desk attestation and explains why missing guardian terms prevent signing", async () => {
   const error = new StructuredApiError(409, { code: "guardian_terms_missing" });
-  vi.mocked(staffRequest).mockRejectedValue(error);
+  vi.mocked(staffRequest).mockImplementation(async (path) => { if (path === terms) return []; throw error; });
   const saved = vi.fn();
   mount(<DeskConsentDialog makerspaceId={3} minor={minor} onClose={vi.fn()} onSaved={saved} />);
   expect(screen.getByRole("button", { name: "Record signature" })).toBeDisabled();
-  expect(staffRequest).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByLabelText("The guardian read and accepted the current consent text")).toBeEnabled());
+  expect(staffRequest).toHaveBeenCalledExactlyOnceWith(terms);
   fireEvent.click(screen.getByLabelText("The guardian read and accepted the current consent text"));
   fireEvent.click(screen.getByRole("button", { name: "Record signature" }));
   expect(await screen.findByText("The space hasn't published its guardian consent text yet. A Space Manager must publish it first.")).toBeVisible();
   expect(error).toMatchObject({ status: 409, code: "guardian_terms_missing" });
-  expect(staffRequest).toHaveBeenCalledTimes(1);
-  const [path, options] = vi.mocked(staffRequest).mock.calls[0]!;
+  expect(staffRequest).toHaveBeenCalledTimes(2);
+  const [path, options] = vi.mocked(staffRequest).mock.calls[1]!;
   expect(path).toBe(history);
   expect(options?.method).toBe("POST");
   expect(JSON.parse(String(options?.body))).toEqual({ signed_name: "Pat Young", accepted: true, operation_id: expect.any(String) });
@@ -283,6 +284,7 @@ it("records a desk signature, then confirms undo against that exact consent ID",
   expect(await screen.findByText("Consent needed")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Record desk signature" }));
   const signing = within(screen.getByRole("dialog"));
+  await waitFor(() => expect(signing.getByRole("checkbox")).toBeEnabled());
   fireEvent.click(signing.getByLabelText("The guardian read and accepted the current consent text"));
   fireEvent.click(signing.getByRole("button", { name: "Record signature" }));
   const undo = await screen.findByRole("button", { name: "Undo: revoke this consent" });

@@ -45,6 +45,7 @@ describe("MinorsDesk", () => {
     expect(await screen.findByText("I consent.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Record desk signature" }));
     const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByLabelText(/read and accepted/)).toBeEnabled());
     fireEvent.click(within(dialog).getByLabelText(/read and accepted/));
     fireEvent.click(within(dialog).getByRole("button", { name: "Record signature" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/minors/6/consents", expect.objectContaining({ method: "POST" })));

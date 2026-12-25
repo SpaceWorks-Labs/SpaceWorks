@@ -39,6 +39,7 @@ export function guestRefusalMessage(code: string | undefined): string | null {
     case "minor_not_admitted": return t`This space doesn't admit people under the age of majority.`;
     case "minor_below_minimum_age": return t`This person is below the space's minimum age.`;
     case "guardian_terms_missing": return t`The space hasn't published its guardian consent text yet. A Space Manager must publish it first.`;
+    case "guardian_terms_changed": return t`The consent text has changed, so nothing was signed. Read the new text, then accept it again.`;
     case "guardian_consent_required": return t`A parent or guardian must sign the consent form first.`;
     case "guardian_consent_expired": return t`The guardian consent has expired. A parent or guardian must sign it again.`;
     case "guardian_presence_required": return t`A parent or guardian must be checked in at the space too.`;

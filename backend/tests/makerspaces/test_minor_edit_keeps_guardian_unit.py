@@ -270,3 +270,28 @@ def test_the_notice_says_when_a_desk_signature_still_counts(monkeypatch, desk):
     profile = _profile(pk=6, makerspace=SimpleNamespace(pk=1, name="Rivera Lab"))
     getattr(notifications_guardian.notify_declined, "__wrapped__", notifications_guardian.notify_declined)(profile)
     assert ("A signature taken at the desk still counts." in told[0]) is desk
+
+
+# screens-07 r5 F4: the signature went onto whatever text was active, read or not.
+def test_nobody_signs_a_text_they_were_not_shown(world, monkeypatch):
+    created = []
+    terms = SimpleNamespace(pk=2, version="v2")
+    monkeypatch.setattr(minors, "active_terms", lambda space: terms)
+    monkeypatch.setattr(minors, "policy_for", lambda space: SimpleNamespace(consent_valid_days=365))
+    monkeypatch.setattr(minors, "MinorProfile", SimpleNamespace(objects=SimpleNamespace(
+        select_for_update=lambda: SimpleNamespace(get=lambda **kw: world.profile))))
+    monkeypatch.setattr(minors, "GuardianConsent", SimpleNamespace(
+        Method=minors.GuardianConsent.Method if hasattr(minors.GuardianConsent, "Method") else guardian_change.GuardianConsent.Method,
+        objects=SimpleNamespace(create=lambda **kw: created.append(kw) or SimpleNamespace(pk=1))))
+    world.profile.pk = 6
+
+    def sign(**shown):
+        return minors.sign_consent(STAFF, world.profile, "Pat Young", accepted=True, method="staff_recorded", **shown)
+
+    with pytest.raises(guardian_change.CommunityError) as refused:
+        sign(terms_version="v1")
+    assert (refused.value.status_code, refused.value.error_code) == (409, "guardian_terms_changed")
+    assert created == [] and world.audited == []
+    sign(terms_version="v2")
+    sign()  # an API caller that does not say what was shown
+    assert [row["terms_version"] for row in created] == ["v2", "v2"]

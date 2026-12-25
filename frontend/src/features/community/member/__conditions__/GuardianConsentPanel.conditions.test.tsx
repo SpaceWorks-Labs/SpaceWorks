@@ -105,7 +105,7 @@ it("retries an outage with the same signature and refreshes guardian standing", 
   expect(calls[0]).toEqual(calls[1]);
   const [, options] = calls[0]!;
   expect(options?.method).toBe("POST");
-  expect(JSON.parse(String(options?.body))).toEqual({ signed_name: "Pat Young", accepted: true, operation_id: expect.any(String) });
+  expect(JSON.parse(String(options?.body))).toEqual({ signed_name: "Pat Young", accepted: true, operation_id: expect.any(String), terms_version: "v2" });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: communityKeys.guardian(3) });
 });
 
@@ -129,4 +129,42 @@ it("cancels guardian withdrawal before a write and refreshes the dependent after
   expect(await screen.findByText("Consent needed")).toBeVisible();
   expect(vi.mocked(memberRequest).mock.calls.filter(([path]) => path === revoke)).toEqual([[revoke, { method: "POST", body: "{}" }]]);
   expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: communityKeys.guardian(3) });
+});
+
+// screens-07 r5 F4: a page open since version 2 signed version 3, which the guardian never saw.
+it("shows a newer text and asks again before it is signed", async () => {
+  let active = terms;
+  vi.mocked(memberRequest).mockImplementation(async (path, options) => {
+    if (path === page && !options) return { terms: active, dependents: [minor] };
+    if (path === sign && JSON.parse(String(options?.body)).terms_version !== active.version) throw new StructuredApiError(409, { code: "guardian_terms_changed" });
+    if (path === sign) return {};
+    throw new Error("Unexpected request: " + path);
+  });
+  mount();
+  const name = await openSign();
+  active = { id: 2, version: "v3", body: "I agree to be there every time." };
+  fireEvent.click(screen.getByRole("button", { name: "Sign consent" }));
+  expect(await screen.findByText("I agree to be there every time.")).toBeVisible();
+  expect(screen.getByText("The consent text has changed, so nothing was signed. Read the new text, then accept it again.")).toBeVisible();
+  expect(name).toHaveValue(" Pat Young ");
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "Sign consent" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Sign consent" }));
+  await waitFor(() => expect(vi.mocked(memberRequest).mock.calls.filter(([path]) => path === sign)).toHaveLength(2));
+  const [first, second] = vi.mocked(memberRequest).mock.calls.filter(([path]) => path === sign).map(([, options]) => JSON.parse(String(options?.body)));
+  expect([first.terms_version, second.terms_version]).toEqual(["v2", "v3"]);
+  expect(second.operation_id).not.toBe(first.operation_id);
+});
+
+it("takes the tick away when a newer text arrives by itself", async () => {
+  let active = terms;
+  vi.mocked(memberRequest).mockImplementation(async () => ({ terms: active, dependents: [minor] }));
+  const { client } = mount();
+  await openSign();
+  expect(screen.getByRole("checkbox")).toBeChecked();
+  active = { id: 2, version: "v3", body: "I agree to be there every time." };
+  await client.invalidateQueries({ queryKey: communityKeys.guardian(3) });
+  expect(await screen.findByText("I agree to be there every time.")).toBeVisible();
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
 });

@@ -272,6 +272,7 @@ it("asks again before a desk signature is recorded for a guardian who was replac
   fireEvent.click(screen.getByRole("button", { name: "Record desk signature", hidden: true }));
   const desk = await screen.findByRole("dialog", { name: "Desk signature for Sam Young" });
   refuse({ record_version: "0.new", guardian_name: "Lee Other" }, "/minors/6/consents");
+  await waitFor(() => expect(within(desk).getByRole("checkbox")).toBeEnabled());
   fireEvent.click(within(desk).getByRole("checkbox"));
   fireEvent.click(within(desk).getByRole("button", { name: "Record signature" }));
   expect(await within(desk).findByText("Someone else changed this record, so nothing was saved.")).toBeVisible();
@@ -347,4 +348,26 @@ it("records somebody marked as no longer a minor again, and says what comes back
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(bodies("/minors")).toHaveLength(2));
   expect(bodies("/minors")[1]).toEqual({ user_id: 40, record_version: "0.now", date_of_birth: "2012-03-01" });
+});
+
+// screens-07 r5 F4: a paper signed on version 1 was recorded on version 2.
+it("names the text a desk signature is for and asks again when a newer one is published", async () => {
+  await openEdit();
+  const list = vi.mocked(staffRequest).getMockImplementation()!;
+  let active = "v1";
+  vi.mocked(staffRequest).mockImplementation(async (path, options) => {
+    if (String(path).endsWith("/guardian-terms")) return [{ id: 1, version: active, body: "Text", is_active: true, created_at: "2026-10-01T00:00:00Z", superseded_at: null }];
+    if (String(path).endsWith("/consents") && JSON.parse(options!.body as string).terms_version !== active) throw new StructuredApiError(409, { code: "guardian_terms_changed" });
+    return list(path, options);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Record desk signature", hidden: true }));
+  const desk = await screen.findByRole("dialog", { name: "Desk signature for Sam Young" });
+  expect(await within(desk).findByText(/The current text is version v1/)).toBeVisible();
+  fireEvent.click(within(desk).getByRole("checkbox"));
+  active = "v2";
+  fireEvent.click(within(desk).getByRole("button", { name: "Record signature" }));
+  expect(await within(desk).findByText(/The current text is version v2/)).toBeVisible();
+  expect(within(desk).getByText(/The consent text has changed/)).toBeVisible();
+  expect(within(desk).getByRole("checkbox")).not.toBeChecked();
+  expect(within(desk).getByRole("button", { name: "Record signature" })).toBeDisabled();
 });

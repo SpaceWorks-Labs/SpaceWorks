@@ -50,15 +50,24 @@ function DependentCard({ makerspaceId, dependent, terms }: { makerspaceId: numbe
   const client = useQueryClient();
   const [signing, setSigning] = useState(false);
   const [name, setName] = useState("");
-  const [accepted, setAccepted] = useState(false);
+  // The box belongs to the text it stands under: a newer text on the page is a new question (screens-07 r5 F4).
+  const [acceptedVersion, setAcceptedVersion] = useState<string | null>(null);
+  const accepted = terms !== null && acceptedVersion === terms.version;
   const [key, setKey] = useState(operationId);
   const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.guardian(makerspaceId) });
   const sign = useMutation({
-    mutationFn: () => communityMemberApi.sign(makerspaceId, dependent.profile_id, { signed_name: name.trim(), accepted: true, operation_id: key }),
-    onSuccess: () => { setSigning(false); setName(""); setAccepted(false); setKey(operationId()); return refresh(); },
+    mutationFn: () => communityMemberApi.sign(makerspaceId, dependent.profile_id, { signed_name: name.trim(), accepted: true, operation_id: key, terms_version: terms?.version }),
+    onSuccess: () => { setSigning(false); setName(""); setAcceptedVersion(null); setKey(operationId()); return refresh(); },
+    onError: (error) => {
+      if (!(error instanceof StructuredApiError && error.code === "guardian_terms_changed")) return undefined;
+      setAcceptedVersion(null);
+      setKey(operationId());
+      return refresh();
+    },
   });
+  const termsChanged = sign.error instanceof StructuredApiError && sign.error.code === "guardian_terms_changed";
   const revoke = useMutation({
     mutationFn: () => communityMemberApi.revoke(makerspaceId, dependent.profile_id),
     onSuccess: () => { setConfirmWithdrawal(false); setKey(operationId()); return refresh(); },
@@ -85,7 +94,7 @@ function DependentCard({ makerspaceId, dependent, terms }: { makerspaceId: numbe
     {signing && terms ? <form className="grid gap-3" aria-label={t`Sign consent for ${ph({ dependentName: dependent.dependent_name })}`} onSubmit={(event) => { event.preventDefault(); if (accepted && name.trim() && !pending) sign.mutate(); }}>
       <p className="text-xs font-semibold uppercase text-muted">{t`Consent text, version ${ph({ version: terms.version })}`}</p>
       <div className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words rounded-control border border-line p-3 text-sm text-ink" tabIndex={0}>{terms.body}</div>
-      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={accepted} onChange={(event) => { if (termsChanged) sign.reset(); setAcceptedVersion(event.target.checked ? terms.version : null); }} />
         {t`I have read this and give my consent as ${ph({ dependentName: dependent.dependent_name })}'s parent or guardian`}</label>
       <Field label={t`Type your full name to sign`} error={errors.on("signed_name")}><input className="desk-input" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></Field>
       <div><button type="submit" className="desk-button-brand min-h-11" disabled={!accepted || !name.trim() || pending}>{sign.isPending ? t`Signing…` : t`Sign consent`}</button></div>

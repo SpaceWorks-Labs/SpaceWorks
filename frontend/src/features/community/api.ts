@@ -79,7 +79,7 @@ export const communityStaffApi = {
   clearMinor: (id: number, profileId: number) => staffRequest<MinorProfile>(`${admin(id)}/minors/${profileId}/clear`, json("POST")),
   sendGuardianLink: (id: number, minor: MinorProfile) => staffRequest<MinorProfile>(`${admin(id)}/minors/${minor.id}/guardian-link`, json("POST", { record_version: minor.record_version })),
   consents: (id: number, profileId: number) => staffRequest<ConsentHistoryRow[]>(`${admin(id)}/minors/${profileId}/consents`),
-  recordConsent: (id: number, profileId: number, input: { signed_name: string; accepted: boolean; operation_id?: string; record_version?: string }) =>
+  recordConsent: (id: number, profileId: number, input: { signed_name: string; accepted: boolean; operation_id?: string; record_version?: string; terms_version?: string }) =>
     staffRequest<Consent>(`${admin(id)}/minors/${profileId}/consents`, json("POST", input)),
   revokeConsent: (id: number, consentId: number) => staffRequest<Consent>(`${admin(id)}/guardian-consents/${consentId}/revoke`, json("POST")),
   terms: (id: number) => staffRequest<GuardianTerms[]>(`${admin(id)}/guardian-terms`),
@@ -108,7 +108,7 @@ export const communityMemberApi = {
   ownConsent: (id: number) => memberRequest<OwnConsentStatus>(`${member(id)}/my-guardian-consent`),
   guardian: (id: number) => memberRequest<GuardianPage>(`${member(id)}/guardian-consents`),
   claimGuardian: (id: number, token: string) => memberRequest<GuardianPage>(`${member(id)}/guardian-consents`, json("POST", { token })),
-  sign: (id: number, profileId: number, input: { signed_name: string; accepted: true; operation_id: string }) =>
+  sign: (id: number, profileId: number, input: { signed_name: string; accepted: true; operation_id: string; terms_version?: string }) =>
     memberRequest<Consent>(`${member(id)}/guardian-consents/${profileId}/sign`, json("POST", input)),
   leaveGuardian: (id: number, profileId: number) => memberRequest<GuardianPage>(`${member(id)}/guardian-consents/${profileId}/leave`, json("POST")),
   revoke: (id: number, profileId: number) => memberRequest<Consent[]>(`${member(id)}/guardian-consents/${profileId}/revoke`, json("POST")),

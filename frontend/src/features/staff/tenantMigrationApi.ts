@@ -46,7 +46,7 @@ export type Pairing = GeneratedPairing & {
 };
 
 export type VerificationReport = GeneratedVerificationReport & {
-  /** Rows of the old space that named a record deleted there before the move; absent on older imports. */
+  /** Rows that named a record the archive does not hold; absent on older imports. */
   deleted_record_references?: { record: string; deleted_record: string; count: number }[];
 };
 

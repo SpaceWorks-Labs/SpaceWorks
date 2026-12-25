@@ -298,9 +298,10 @@ describe("TenantMigrationPanel cutover", () => {
   });
 
   it.each([
-    ["counts references to records the old space had deleted", [{ record: "boxes.QrCode", deleted_record: "makerspaces.MemberCard", count: 2 },
-      { record: "payments.EventFinanceBudget", deleted_record: "events.Event", count: 1 }], true],
-    ["says nothing about deleted records when there were none", [], false],
+    ["counts references to records the archive does not hold", [{ record: "boxes.QrCode", deleted_record: "makerspaces.MemberCard", count: 2 },
+      { record: "payments.EventFinanceBudget", deleted_record: "events.Event", count: 1 },
+      { record: "makerspaces.ShowcaseHide", deleted_record: "makerspaces.AccountProject", count: 2 }], true],
+    ["says nothing about them when there were none", [], false],
   ])("%s (backend-B07-r4)", async (_name, references, shown) => {
     installApi({ imports: [completed], pairings: [pairing] });
     const respond = staffRequest.getMockImplementation()!;
@@ -312,9 +313,10 @@ describe("TenantMigrationPanel cutover", () => {
     await goToStep(5);
     await screen.findByText("imported");
     const report = screen.getByRole("region", { name: "Import verification report" });
-    const sentence = "3 references in the old space named records already deleted there, so they lead nowhere here either; nothing the old space still had is missing.";
-    if (shown) expect(report).toHaveTextContent(sentence);
-    else expect(report).not.toHaveTextContent("already deleted there");
+    if (shown) {
+      expect(report).toHaveTextContent("5 references named records that were not in the archive, so they lead nowhere here.");
+      expect(report).not.toHaveTextContent(/hid(e|den)|deleted/i);
+    } else expect(report).not.toHaveTextContent("not in the archive");
   });
 
   it("shows ABORTED distinctly and exposes the target abort receipt", async () => {

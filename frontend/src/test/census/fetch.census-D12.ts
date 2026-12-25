@@ -9,7 +9,7 @@ import type { ProgrammeContext } from "../../features/events/contracts/types";
 import { admissionResponse, emptyResponse, operationFor } from "./schema.census-D12";
 import { checkActionRequest } from "./actions.census-D12";
 import { requestAttempt } from "./attempts.census-D12";
-import { REGISTRATION_QUOTE } from "./protocols.census-D12";
+import { NOT_ME_PREVIEW, REGISTRATION_QUOTE } from "./protocols.census-D12";
 
 export type Phase = "loading" | "empty" | "error" | "permission" | "module";
 export const PHASES: Phase[] = ["loading", "empty", "error", "permission", "module"];
@@ -148,6 +148,17 @@ export function installFetch(phase: Phase, platform = false, row?: RouteCase, ta
       const quote = registrationQuote();
       exchanges.push({ path, target, operation, attempt, method, support: true, status: 200, body: quote });
       return json(quote);
+    }
+    // NotMePage's preview only reads what the link would remove; any other body on this route is the button's command
+    // and still has to match its protocol exactly (checkActionRequest below).
+    if (row?.screen === "NotMePage" && method === "POST" && path === NOT_ME_PREVIEW.path) {
+      const body = init?.body ?? (input instanceof Request ? await input.clone().text() : undefined);
+      if (typeof body === "string" && isDeepStrictEqual(JSON.parse(body), NOT_ME_PREVIEW.body)) {
+        operationFor(path, method);
+        const preview = { preview: true };
+        exchanges.push({ path, target, operation, attempt, method, support: true, status: 200, body: preview });
+        return json(preview);
+      }
     }
     const fixture = support(path, platform, row);
     const exchange: Exchange = { path, target, operation, attempt, method, support: fixture !== undefined, status: null, body: null };

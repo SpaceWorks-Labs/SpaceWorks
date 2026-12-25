@@ -13,6 +13,9 @@ export const REGISTRATION_QUOTE = {
   body: { domain: "events", event_token: "11111111-2222-4333-8444-555555555555", ticket_type_id: 8 },
   digest: "a".repeat(64),
 };
+// NotMePage asks what the link would remove before anything happens (journeys-leads-r3/r4): a read sent as a POST,
+// on the same route as the button's command, and the only body it may carry.
+export const NOT_ME_PREVIEW = { path: "/auth/security-alerts/not-me", body: { token: PROOF, preview: true } };
 export function effectFor(row: RouteCase) {
   if (row.screen === "HostingInvitePage") return { path: "/public/hosting/invitations/resolve", body: { token: PROOF }, fragment: `#token=${PROOF}` };
   if (row.screen === "HostingRequestStatusPage") return { path: "/public/hosting/requests/open", body: { token: PROOF }, fragment: `#token=${PROOF}` };
@@ -82,6 +85,11 @@ export function protocolFor(row: RouteCase): BrowserCommand | undefined {
   if (row.screen === "InviteAcceptPage") return {
     path: "/member/id-programme-invites/accept", body: { card: 1, invite: PROOF }, fragment: "", search: { card: "1", invite: PROOF },
     button: "Accept the invite", idle: "This links the card to the account you're signed in with. Use the account whose email received the invite.",
+  };
+  // The link sent to a new e-mail address (decision 2263d): opening it changes nothing; the button confirms.
+  if (row.screen === "ConfirmEmailPage") return {
+    path: "/auth/email-change/confirm", body: { token: PROOF }, fragment: `#token=${PROOF}`, button: "Use this address",
+    idle: "Your account will use this address to sign in. We then sign you out everywhere and tell your old address.",
   };
   if (row.screen === "NotMePage") return {
     path: "/auth/security-alerts/not-me", body: { token: PROOF }, fragment: `#token=${PROOF}`, button: "Secure my account",

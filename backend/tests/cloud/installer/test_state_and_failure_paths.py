@@ -269,7 +269,17 @@ def test_the_next_locked_run_removes_copies_of_the_settings_a_stopped_one_left(t
     (tmp_path / ".env").write_text("SECRET_KEY=keep\n")
     for name in (".env.new.a1B2c3", ".env.new.0123456789abcdef", ".env.building.Z9y8X7", ".env.control-plane.q1W2e3"):
         (tmp_path / name).write_text("SECRET_KEY=copy\n")
-    (tmp_path / ".env.pre-restore-1").write_text("SECRET_KEY=other\n")
+    # Names that a person gives: a word, a word with a capital, a date.
+    kept = [".env.building.before", ".env.control-plane.Backup", ".env.new.251225", ".env.new.backup", ".env.new.before-new-mail",
+            ".env.pre-restore-1"]
+    for name in kept:
+        (tmp_path / name).write_text("SECRET_KEY=other\n")
+    for path in tmp_path.glob(".env*"):
+        path.chmod(0o600)
+    if os.name != "nt":
+        kept.append(".env.new.d4E5f6")  # everybody may read it: not one of ours
+        (tmp_path / kept[-1]).write_text("SECRET_KEY=other\n")
+        (tmp_path / kept[-1]).chmod(0o644)
     if os.name == "nt":  # Git Bash makes the folder but reports a failed mode.
         take = 'mkdir() { command mkdir -- "${@: -1}"; }; ' + take
     # The settings are locked by the folder in ROOT; the host-wide lock is not part of this.
@@ -278,7 +288,7 @@ def test_the_next_locked_run_removes_copies_of_the_settings_a_stopped_one_left(t
         **os.environ, "ROOT": tmp_path.as_posix(), "HELPERS": (ROOT / "scripts").as_posix(), "OPS_DIR": (tmp_path / "ops").as_posix(),
         "LOCK_DIR": (tmp_path / ".spaceworks-update.lock").as_posix(), "SPACEWORKS_LEGACY_LOCK_ONLY": "1"})
     assert result.returncode == 0, result.stderr
-    assert sorted(path.name for path in tmp_path.glob(".env*")) == [".env", ".env.pre-restore-1"]
+    assert sorted(path.name for path in tmp_path.glob(".env*")) == sorted([".env", *kept])
     assert (tmp_path / ".env").read_text() == "SECRET_KEY=keep\n"
 
 
@@ -292,9 +302,10 @@ def test_the_next_update_removes_what_a_killed_one_left_but_not_a_download_in_us
         (stage / "update.sh").write_text("")
     (tmp_path / ".spaceworks-rollback-active").write_text(rollback.name + "\n")
     leftovers = [tmp_path / name for name in (
-        ".deploy-bundle.aaaaaa", ".deploy-recover.bbbbbb", "scripts/installer/.deploy-bundle.cccccc",
-        "backups/.rollback-state.dddddd", "backups/.rollback-backup.eeeeee")]
-    kept = [tmp_path / name for name in ("backups/pre-update-20261225T000000Z-1.dump", "scripts/installer/state.py")]
+        ".deploy-bundle.a1aaaa", ".deploy-recover.b2bbbb", "scripts/installer/.deploy-bundle.c3cccc",
+        "backups/.rollback-state.d4dddd", "backups/.rollback-backup.e5eeee")]
+    kept = [tmp_path / name for name in ("backups/pre-update-20261225T000000Z-1.dump", "scripts/installer/state.py",
+        ".deploy-bundle.backup", ".deploy-notes.f6ffff", "backups/.rollback-state.before", ".spaceworks-update.backup/mine")]
     for path in (*leftovers, *kept):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("x")

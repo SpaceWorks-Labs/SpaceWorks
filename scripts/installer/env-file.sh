@@ -184,7 +184,6 @@ env_setting() {
 build_settings_file() {
   local builder="$1" line at=0 SETTINGS_FILE STATIC_ENV SETTINGS_LINES=()
   [[ ! -e .env && ! -L .env ]] || die 'A settings file is already here; it was not replaced.'
-  rm -f -- .env.building.*
   SETTINGS_FILE="$(umask 077; mktemp "$PWD/.env.building.XXXXXX")" || die 'The settings file could not be written.'
   STATIC_ENV="$SETTINGS_FILE"
   eval "set -- $(trap -p EXIT)"

@@ -10,6 +10,7 @@ import { useDeleteAccount, useDeletionPreview, type DeletionBlocker, type Deleti
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { ConfirmWordInput } from "../../components/ui/ConfirmWordInput";
 
 export function AccountDeletionReceipt({ result }: { result: DeletionResult }) {
   return <section aria-labelledby="deletion-result-heading" className="grid gap-3">
@@ -49,7 +50,7 @@ export function MemberAccountDeletion({ slug, onDeleted }: { slug: string; onDel
       <LiveStatus className="text-sm text-muted">{preview.data.restorable ? t`Recovery during the archive window: ${ph({ restoreReason: preview.data.restore_reason })}` : t`This account cannot be restored: ${ph({ restoreReason: preview.data.restore_reason })}`}</LiveStatus>
       {needsReauth ? <AccountDeletionReauthentication methods={preview.data.reauth.methods} onVerified={() => { void preview.refetch(); }} /> : <LiveStatus>{t`Your recent sign-in is confirmed.`}</LiveStatus>}
       <form className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
-        <Field label={t`Type DELETE to confirm`} hint={t`This affects your whole account and all makerspace memberships.`}><input className="desk-input" value={confirmation} autoComplete="off" spellCheck={false} onChange={event => setConfirmation(event.target.value)} /></Field>
+        <Field label={t`Type DELETE to confirm`} hint={t`This affects your whole account and all makerspace memberships.`}><ConfirmWordInput value={confirmation} onChange={event => setConfirmation(event.target.value)} /></Field>
         <button className="desk-button-danger" disabled={!canDelete}>{deletion.isPending ? <><BoxArt size={16} mono />{t`Deleting account…`}</> : t`Delete account permanently`}</button>
       </form>
     </> : null}

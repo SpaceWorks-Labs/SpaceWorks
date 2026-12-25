@@ -10,6 +10,7 @@ import { SharedDesignsKept, SpaceRestorePreview } from "./SpaceRestorePreview";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { ConfirmWordInput } from "../../components/ui/ConfirmWordInput";
 
 const STEP: Record<SpaceRestore["stage"], string> = {
   requested: "preview", staging: "preview", preview_ready: "confirm", applying: "progress",
@@ -92,6 +93,6 @@ function RestoreWork({ op, slug, onSlug }: { op: SpaceRestore; slug: string; onS
     <p>{t`Payment records kept and marked “after the restore point”: ${ph({ moneyAfterRestorePointCount: preview.money_after_restore_point?.length ?? 0 })}. Newer handover photos kept without their request: ${ph({ evidenceAfterRestorePoint: preview.evidence_after_restore_point ?? 0 })}. The activity history is kept.`}</p>
     <p>{t`Accounts are never changed. Records whose person no longer exists, shown as anonymous: ${ph({ reattributed: preview.accounts?.reattributed ?? 0 })}. Deleted accounts that stay deleted: ${ph({ erasedSince: preview.accounts?.erased_since ?? 0 })}. Records in other spaces linked again to restored ones: ${ph({ inboundRelinked: preview.inbound_relinked ?? 0 })}.`}</p>
     <SpaceRestorePreview op={op} />
-    <label className="grid gap-2"><span><Trans>Type <code>{ph({ spaceSlug: op.makerspace_slug })}</code> to confirm</Trans></span><input className="desk-input" autoComplete="off" value={slug} onChange={event => onSlug(event.target.value)} /></label>
+    <label className="grid gap-2"><span><Trans>Type <code>{ph({ spaceSlug: op.makerspace_slug })}</code> to confirm</Trans></span><ConfirmWordInput value={slug} onChange={event => onSlug(event.target.value)} /></label>
   </div>;
 }

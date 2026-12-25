@@ -39,7 +39,6 @@
   "features/machine-jobs/JobChangesPanel.tsx",
   "features/members/AccountDeletionReauthentication.tsx",
   "features/members/InvitationRequestForm.tsx",
-  "features/members/MemberAccountDeletion.tsx",
   "features/members/MemberAdmission.tsx",
   "features/members/MemberAuthPanel.tsx",
   "features/members/MemberCalendarActions.tsx",

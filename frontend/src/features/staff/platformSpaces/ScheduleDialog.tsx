@@ -4,6 +4,7 @@ import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "./ActionDialog";
 import { useSpaceAction, type HealthCard, type ScheduleBody } from "./spacesApi";
+import { ConfirmWordInput } from "../../../components/ui/ConfirmWordInput";
 
 /**
  * An active space is archived on a chosen date and purged `grace` days later. An archived space
@@ -38,7 +39,7 @@ export function ScheduleDialog({ card, onClose }: { card: HealthCard; onClose: (
       <textarea className="desk-input min-h-20" maxLength={500} value={note} onChange={event => setNote(event.target.value)} />
     </Field>
     <Field label={t`Type ${ph({ cardSlug: card.slug })} to confirm`}>
-      <input className="desk-input" autoComplete="off" autoCapitalize="none" spellCheck={false} value={slug} onChange={event => setSlug(event.target.value)} />
+      <ConfirmWordInput value={slug} onChange={event => setSlug(event.target.value)} />
     </Field>
   </ActionDialog>;
 }

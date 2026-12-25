@@ -5,6 +5,7 @@ import { FlowLayout } from "../../components/layouts";
 import { ErrorText } from "../../components/ui";
 import { BackupReleaseNote } from "./BackupArchiveRows";
 import type { BackupArchive, RestoreOperation } from "./backupApi";
+import { ConfirmWordInput } from "../../components/ui/ConfirmWordInput";
 
 export function BackupRestoreDialog({ archives, pending, error, onCancel, onRestore }: {
   archives: BackupArchive[]; pending: boolean; error: Error | null; onCancel: () => void;
@@ -24,7 +25,7 @@ export function BackupRestoreDialog({ archives, pending, error, onCancel, onRest
       <label className="grid gap-2 text-sm">{t`Backup archive`}<select className="desk-input max-w-full" value={archiveId} onChange={event => setArchiveId(event.target.value)}>{archives.map(archive => <option key={archive.id} value={archive.id}>{new Date(archive.created_at).toLocaleString(formatLocale())} … {archive.id}</option>)}</select></label>
       {chosen ? <div role="status"><BackupReleaseNote archive={chosen} /></div> : null}
       <label className="grid gap-2 text-sm">{t`Recovery kind`}<select className="desk-input max-w-full" value={kind} onChange={event => setKind(event.target.value as RestoreOperation["kind"])}><option value="rollback_in_place">{t`Roll back in place`}</option><option value="disaster">{t`Disaster recovery`}</option></select></label>
-      <label className="grid gap-2 text-sm">{t`Type ${ph({ word })} to confirm`}<input className="desk-input" autoComplete="off" value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label>
+      <label className="grid gap-2 text-sm">{t`Type ${ph({ word })} to confirm`}<ConfirmWordInput value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label>
       <p className="text-sm text-danger">{t`All users may lose access while the restore runs. Review the all-table report before the final decision.`}</p>
       {error ? <ErrorText message={error.message} /> : null}
     </div>}

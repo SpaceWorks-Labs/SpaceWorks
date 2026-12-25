@@ -597,7 +597,11 @@ class InstallerShellTests(unittest.TestCase):
         self.copy("scripts/installer/env-file.sh")
         for name in ("setup-question-input", "setup-write-environment"):
             self.stub(f"scripts/{name}.sh", ":")
-        self.stub("scripts/compose-deployment.sh", "source scripts/installer/env-file.sh")
+        for name in ("update-lock", "installer/setup-lock"):
+            self.copy(f"scripts/{name}.sh")
+        (self.root / "ops").mkdir(exist_ok=True)
+        self.stub("scripts/installer/host-paths.sh", 'resolve_host_paths() { OPS_DIR="$ROOT/ops"; }')
+        self.stub("scripts/compose-deployment.sh", "source scripts/installer/env-file.sh; refuse_unfinished_update() { :; }")
         self.stub("scripts/install-owner.sh", "require_install_owner() { return 0; }")
         self.stub("scripts/installer/outside-checks.sh", 'run_outside_checks() { [[ "$TEST_FAIL" != probe ]]; }')
         (self.root / ".env").write_text("EMAIL_HOST_PASSWORD=retired-fixture\n", encoding="utf-8")
@@ -634,8 +638,8 @@ class InstallerShellTests(unittest.TestCase):
             backup = self.root / ".env.before-services"
             if failure:
                 self.assertEqual(result.returncode, 1, result.stderr)
-                self.assertIn("your previous .env is back", result.stderr)
-                self.assertIn("retired-fixture", backup.read_text(encoding="utf-8"))
+                self.assertIn("Your previous settings are back", result.stderr)
+                self.assertFalse(backup.exists())
                 self.assertIn("retired-fixture", (self.root / ".env").read_text(encoding="utf-8"))
             else:
                 self.assertEqual(result.returncode, 0, result.stderr)

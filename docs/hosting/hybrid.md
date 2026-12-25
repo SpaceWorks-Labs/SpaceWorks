@@ -77,6 +77,7 @@ If a check fails, nothing was started.
 | `bash scripts/switch-services.sh redis` | Switch Redis between this server and an outside URL after you confirm waiting jobs are dropped. |
 | `bash scripts/switch-services.sh email` | Switch between control-panel email and an SMTP server. |
 | `bash scripts/switch-services.sh storage --files-copied` | Point at another S3-compatible service, after you have copied both buckets. |
+| `bash scripts/switch-services.sh undo` | Put the settings from before a switch back, after that switch was broken off by a power cut. |
 | `bash scripts/switch-services.sh database` | Refuses and prints the steps. The database is never switched in place. |
 
 To move the database, take a backup and run setup in a new folder choosing the new database. Import and restore

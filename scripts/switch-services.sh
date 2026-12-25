@@ -3,6 +3,7 @@
 # Redis can also be switched to none (cron mode: no Redis, no worker, scheduled jobs from a scheduler loop).
 #   bash scripts/switch-services.sh status
 #   bash scripts/switch-services.sh redis | email | storage [--files-copied] | database
+#   bash scripts/switch-services.sh undo      (put the settings from before an unfinished switch back)
 #   bash scripts/switch-services.sh menu      (the installer's "Change outside services" choice)
 # Nothing that holds data moves silently: a database switch is refused with the exact data-move
 # steps, and a storage switch needs --files-copied once you have copied the objects yourself.
@@ -46,6 +47,7 @@ fi
 SETUP_NON_INTERACTIVE=0
 open_question_terminal() {
   { exec 3</dev/tty; } 2>/dev/null || refuse 'This service switch requires an interactive terminal.'
+  offer_undo
 }
 
 show_status() {
@@ -75,32 +77,106 @@ MESSAGE
   exit 64
 }
 
-# Replace the named keys in .env (one atomic rename), keeping the previous file as .env.before-services.
+# The previous settings (and the storage description beside them) wait here until the switch has succeeded.
+BEFORE="$ROOT/.env.before-services"
+STORAGE_FACTS="$ROOT/storage-config/capabilities.json"
+SWITCH_PENDING=0
+
+# Put the previous settings back. Only for the holder of the update lock.
+restore_previous_services() {
+  local temporary
+  if [[ -f "$STORAGE_FACTS.before-services" ]]; then mv -fT -- "$STORAGE_FACTS.before-services" "$STORAGE_FACTS" || return; fi
+  temporary="$(umask 077; mktemp "$ROOT/.env.new.XXXXXX")" || return
+  if ! cp -p -- "$BEFORE" "$temporary" || ! env_file_publish "$temporary" "$ROOT/.env"; then
+    rm -f -- "$temporary"
+    return 1
+  fi
+  SWITCH_PENDING=0
+  rm -f -- "$BEFORE"
+}
+
+# Runs however the switch ends: a refusal, Ctrl-C, a closed connection. Until the new settings are applied,
+# nothing may be left that tells the next command to start a service nobody has tested.
+finish_switch() {
+  local status=$?
+  trap '' INT TERM HUP
+  trap - EXIT
+  set +e
+  if [[ "$SWITCH_PENDING" == 1 ]]; then
+    # apply-settings.sh took the lock over. The subshell keeps a refusal from ending this one.
+    if [[ "${UPDATE_LOCK_HELD:-0}" != 1 ]] && ( acquire_update_lock ) >/dev/null 2>&1; then UPDATE_LOCK_HELD=1; fi
+    if [[ "${UPDATE_LOCK_HELD:-0}" == 1 ]] && restore_previous_services; then
+      say 'The switch did not finish. Your previous settings are back.' >&2
+    else
+      printf '[Space Works services] ERROR: The previous settings could not be put back. Run: bash %q undo\n' "$SWITCH_DIR/switch-services.sh" >&2
+    fi
+  fi
+  release_update_lock
+  exit "$status"
+}
+
+lock_services() {
+  source "$SWITCH_DIR/installer/host-paths.sh"
+  resolve_host_paths || exit $?
+  LOCK_DIR="$ROOT/.spaceworks-update.lock"
+  source "$SWITCH_DIR/update-lock.sh"
+  trap finish_switch EXIT
+  acquire_update_lock
+  refuse_unfinished_update
+}
+
+# A switch that lost its power keeps the previous settings beside the new, untested ones.
+unfinished_switch() { [[ -f "$BEFORE" && ! -L "$BEFORE" ]] && ! cmp -s -- "$BEFORE" "$ROOT/.env"; }
+
+undo_switch() {
+  unfinished_switch || { say 'No unfinished switch; nothing to put back.'; return 0; }
+  lock_services
+  restore_previous_services || die 'The previous settings could not be put back. Nothing else was changed.'
+  say "Your previous settings are back. If a command says that the settings changed, run: bash $(printf %q "$SWITCH_DIR/apply-settings.sh")"
+}
+
+offer_undo() {
+  local answer
+  unfinished_switch || return 0
+  echo "An earlier switch did not finish. Settings that differ: $(env_file_changed_names "$BEFORE" "$ROOT/.env" | paste -sd ' ' -)"
+  question answer 'Put the settings from before that switch back?' Y choices:Y,y,yes,YES,N,n,no,NO || die 'Cancelled.'
+  if [[ "$answer" =~ ^[Yy] ]]; then
+    undo_switch
+    say 'Start the switch again when you are ready.'
+    exit 0
+  fi
+  rm -f -- "$BEFORE" "$STORAGE_FACTS.before-services"
+}
+
+# Remove the named keys from .env, keeping the previous file until the switch has succeeded.
 # The running app is looked up first: Compose refuses once the settings differ from their record, and
 # only apply-settings.sh makes the new one.
 rewrite_env() {
   local container
+  lock_services
   container="$("$ROOT/scripts/spaceworks-compose.sh" bundled ps -q backend)" && [[ -n "$container" ]] \
     && HOST_CONFIG_IMAGE="$(docker inspect --format '{{.Image}}' "${container%%$'\n'*}")" \
     && [[ -n "$HOST_CONFIG_IMAGE" ]] || die 'Could not inspect the backend service. Nothing was changed.'
   export HOST_CONFIG_IMAGE
-  cp -p -- "$ROOT/.env" "$ROOT/.env.before-services"
+  rm -f -- "$STORAGE_FACTS.before-services"
+  [[ ! -f "$STORAGE_FACTS" ]] || cp -p -- "$STORAGE_FACTS" "$STORAGE_FACTS.before-services"
+  cp -p -- "$ROOT/.env" "$BEFORE.new" && env_file_flush "$BEFORE.new" && mv -fT -- "$BEFORE.new" "$BEFORE" \
+    || die 'Could not keep the previous settings. Nothing was changed.'
+  SWITCH_PENDING=1
   env_file_update "$ROOT/.env" "${@/#/-}"
   chmod 600 "$ROOT/.env"
 }
 
 # Test the new settings, then apply them with the control-plane applier (refreshes the topology
-# record, restarts, probes). A failure puts the previous .env back.
+# record, restarts, probes). It takes the lock itself. finish_switch puts the previous .env back on a failure.
 apply_services() {
-  if ! run_outside_checks; then
-    cp -p -- "$ROOT/.env.before-services" "$ROOT/.env"
-    die 'The new service failed its test, so nothing changed (your previous .env is back in place).'
-  fi
-  if ! bash "$SWITCH_DIR/apply-settings.sh"; then
-    cp -p -- "$ROOT/.env.before-services" "$ROOT/.env"
-    die 'Applying failed; your previous .env is back. Run: bash scripts/apply-settings.sh'
-  fi
-  rm -f -- "$ROOT/.env.before-services" \
+  run_outside_checks || die 'The new service failed its test, so nothing was switched.'
+  release_update_lock
+  { exec 8>&-; } 2>/dev/null || true
+  SPACEWORKS_SERVICE_SWITCH=1 bash "$SWITCH_DIR/apply-settings.sh" \
+    || die "Applying failed. When your previous settings are back, run: bash $(printf %q "$SWITCH_DIR/apply-settings.sh")"
+  SWITCH_PENDING=0
+  rm -f -- "$BEFORE" "$STORAGE_FACTS.before-services" \
     || die 'The switch succeeded. Remove .env.before-services, which still holds the previous credentials.'
   say 'Done. Check the site, then run the install-and-update guide checks (docs/install-and-update.md, Hybrid setup).'
 }
@@ -173,9 +249,10 @@ MESSAGE
 
 case "$COMPONENT" in
   status) show_status ;;
+  undo) undo_switch ;;
   database) refuse_database_switch ;;
   redis) switch_redis ;;
   email) switch_email ;;
   storage) switch_storage ;;
-  *) refuse 'Usage: bash scripts/switch-services.sh status | menu | redis | email | storage [--files-copied] | database' ;;
+  *) refuse 'Usage: bash scripts/switch-services.sh status | menu | redis | email | storage [--files-copied] | undo | database' ;;
 esac

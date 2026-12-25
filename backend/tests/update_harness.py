@@ -209,6 +209,17 @@ class Server:
         return self.bash(posix(self.stage / "scripts/update.sh"), "--no-module-changes", *options,
                          **{"SPACEWORKS_SELECTED_BUNDLE_VERSION": NEW, **changes})
 
+    def switch_mail(self, during_the_test, **changes):
+        """The real service switch to another mail server, without its questions. The outside test is replaced."""
+        text = (self.root / "scripts/switch-services.sh").read_text(encoding="utf-8")
+        script(self.root / "scripts/switch-test.sh", text.rsplit('case "$COMPONENT" in', 1)[0] + f"""
+run_outside_checks() {{ {during_the_test}; }}
+rewrite_env EMAIL_HOST
+env_setting EMAIL_HOST untested.example.org
+apply_services
+""")
+        return self.bash("scripts/switch-test.sh", **changes)
+
     def compose_log(self):
         path = self.root / "compose.log"
         return path.read_text(encoding="utf-8") if path.exists() else ""

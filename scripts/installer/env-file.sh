@@ -65,6 +65,15 @@ env_file_value() {
   env_value_decode "$1" "${lines##*$'\n'}"
 }
 
+# The names whose value differs between two settings files, never a value.
+env_file_changed_names() {
+  local name
+  sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}\([A-Za-z_][A-Za-z0-9_]*\)[[:space:]]*=.*/\2/p' "$1" "$2" | LC_ALL=C sort -u \
+    | while IFS= read -r name; do
+      [[ "$(env_file_raw "$name" "$1")" == "$(env_file_raw "$name" "$2")" ]] || printf '%s\n' "$name"
+    done
+}
+
 env_file_has() {
   grep -q "^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$1[[:space:]]*=" "$2"
 }

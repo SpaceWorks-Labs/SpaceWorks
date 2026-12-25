@@ -11,7 +11,7 @@ lock_owner_alive() {
 clear_settings_leftovers() {
   # .env.new.* has 6 random characters from env-file.sh and 16 from root-files.py.
   rm -f -- "$ROOT"/.env.new.?????? "$ROOT"/.env.new.???????????????? "$ROOT"/.env.building.?????? \
-    "$ROOT"/.env.control-plane.?????? 2>/dev/null || true
+    "$ROOT"/.env.control-plane.?????? "$ROOT/.env.before-services.new" 2>/dev/null || true
 }
 
 # A killed update or rollback also leaves its downloaded release, half-copied files (one can be a copy of the

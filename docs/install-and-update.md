@@ -489,6 +489,7 @@ The bundled-database path is unchanged.
 | `bash scripts/switch-services.sh redis` | Switches Redis between this server and an outside URL, after you confirm that waiting jobs are dropped. Tests the new Redis first and restores the previous `.env` if anything fails |
 | `bash scripts/switch-services.sh email` | Switches between control-panel email and an SMTP server |
 | `bash scripts/switch-services.sh storage --files-copied` | Points at another S3-compatible service. Objects are never copied for you: copy both buckets first (`mc mirror`), then run it. Moving files back onto this server is a reinstall-time choice |
+| `bash scripts/switch-services.sh undo` | Puts the previous settings back after a switch that a power cut broke off. A switch that you stop, or that fails, does this by itself |
 | `bash scripts/switch-services.sh database` | Refuses, and prints the steps. The database holds every record, so it is never switched in place or silently |
 
 To move the database in either direction, take a backup (Settings, Backups). Run `setup.sh` in a new folder

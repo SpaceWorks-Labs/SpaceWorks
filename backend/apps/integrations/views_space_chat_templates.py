@@ -10,9 +10,11 @@ the console surface rule, like every other space setting.
 
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework.permissions import SAFE_METHODS
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
@@ -29,6 +31,8 @@ TAGS = ["Makerspaces"]
 class _SpaceScoped:
     def _space(self, request, makerspace_id):
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id)
+        if request.method not in SAFE_METHODS:  # these texts go to every unit (decision 2252)
+            require_space_wide(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         return get_object_or_404(servable_queryset(), pk=makerspace_id)
 
 

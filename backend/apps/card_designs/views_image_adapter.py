@@ -19,6 +19,7 @@ from apps.accounts.reauthentication_permissions import RecentReauthenticationMix
 from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
 from apps.makerspaces.guards import require_feature
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 from apps.outbound_throttles import IMAGE_ADAPTER_TEST_THROTTLES
@@ -88,6 +89,7 @@ class SpaceImageAdapterTestView(APIView):
 
     def post(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # as saving it (decision 2252)
         row = provider.space_row(space)
         if row is None:
             from rest_framework.exceptions import ValidationError

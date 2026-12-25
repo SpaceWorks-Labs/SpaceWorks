@@ -18,6 +18,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import kiosk_station_services as services
 from apps.makerspaces.guards import require_feature
 from apps.makerspaces.kiosk_station_throttles import KioskStationRevealThrottle
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.models_stations import Station, StationCredential
 from apps.makerspaces.servability import servable_queryset
@@ -86,15 +87,18 @@ def _managed_makerspace(user, makerspace_id):
     return makerspace
 
 
-def _managed_station(user, pk):
+def _managed_station(user, pk, *, write=True):
     # 1169: a station of a space the caller has no staff standing in is the same 404 as a missing one (it used to be a
     # 403, an id-existence oracle); staff of the space without the action get the exact 403, after the feature gate.
+    # A station and its PIN serve every unit: staff limited to one only read the list (decision 2252).
     station = gate_local_action(
         user, rbac.Action.MANAGE_MAKERSPACE,
         Station.objects.select_related("makerspace").filter(kind__in=services.KIOSK_KINDS), pk=pk,
         before=lambda space_id: require_feature(Makerspace.objects.get(pk=space_id), services.KIOSK_FEATURE),
     )
     require_feature(station.makerspace, services.KIOSK_FEATURE)
+    if write:
+        require_space_wide(user, station.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
     return station
 
 
@@ -119,6 +123,7 @@ class KioskStationListCreateView(APIView):
                    responses={201: KioskStationSecretSerializer, **ERRORS})
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = _managed_makerspace(request.user, makerspace_id)
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
         serializer = KioskStationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         station, credential, pin = services.create_station(
@@ -134,7 +139,7 @@ class KioskStationDetailView(APIView):
     @extend_schema(tags=TAGS, summary="Read one kiosk Station without its PIN",
                    request=None, responses={200: KioskStationSerializer, **ERRORS})
     def get(self, request, pk, *args, **kwargs):
-        station = _managed_station(request.user, pk)
+        station = _managed_station(request.user, pk, write=False)
         return _no_store(Response(KioskStationSerializer(_payload(station)).data))
 
     @extend_schema(tags=TAGS, summary="Disable a kiosk Station and revoke its leases",

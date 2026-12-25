@@ -136,7 +136,6 @@ describe("leaving a screen while the pointer is on (screens-02b L3)", () => {
     stopWorks = false;
     const view = render(controls(["control"]));
     await click("Pause");
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pause" }));
     await screen.findByText("The stop did not get through. The machine may still be on.");
     const before = stops().length;
     view.rerender(screenOf(<p>Another page</p>));

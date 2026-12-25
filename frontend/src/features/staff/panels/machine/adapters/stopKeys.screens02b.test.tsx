@@ -15,7 +15,7 @@ const press = async (name: string, calls: number) => {
   const button = screen.getByRole("button", { name });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+  if (name !== "Pause") fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name })); // decision 2352
   await waitFor(() => expect(staffRequest).toHaveBeenCalledTimes(calls));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 };

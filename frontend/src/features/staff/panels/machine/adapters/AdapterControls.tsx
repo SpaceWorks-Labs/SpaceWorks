@@ -19,7 +19,8 @@ const UNLOCK_SECONDS = [5, 10, 30, 60];
 
 type FailedStop = { action: Pending; error?: unknown };
 
-/** Pause, resume, cancel and power for a `control` target, and unlock for a door. Each asks first; the server audits it with the staff actor. */
+/** Pause, resume, cancel and power for a `control` target, and unlock for a door. Each asks first, except Pause: it only
+ *  makes the machine safer and can be undone (decision 2352). The server audits it with the staff actor. */
 export function AdapterControls({ makerspaceId, adapterId, binding, name, disabled }: {
   makerspaceId: number; adapterId: string; binding: Binding; name: string; disabled: boolean;
 }) {
@@ -71,7 +72,7 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   return <div className="grid gap-2 border-t border-line pt-3">
     <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t`Controls for ${name}`}>
       {choices.map(choice => <button key={choice.label} type="button" className="desk-button" disabled={disabled || (!stops(choice) && run.isPending)}
-        onClick={() => { setSent(""); setPending(choice); }}>{choice.label}</button>)}
+        onClick={() => { setSent(""); if (choice.command === "pause") confirm(choice); else setPending(choice); }}>{choice.label}</button>)}
       {door ? <>
         <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Unlock for`}</span>
           <select className="desk-input min-h-11" value={seconds} onChange={event => setSeconds(Number(event.target.value))}>

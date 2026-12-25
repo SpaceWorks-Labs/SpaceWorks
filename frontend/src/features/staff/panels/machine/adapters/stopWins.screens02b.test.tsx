@@ -31,7 +31,7 @@ const deferred = () => { let resolve!: () => void; const promise = new Promise<o
 const press = async (name: string) => { fireEvent.click(await screen.findByRole("button", { name })); await act(async () => undefined); };
 const confirm = async (name: string, group: string) => {
   fireEvent.click(within(screen.getByRole("group", { name: `Controls for ${group}` })).getByRole("button", { name }));
-  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
+  if (name !== "Pause") fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
   await act(async () => undefined);
 };
 const controls = (id: string, name: string) => <AdapterControls key={id} makerspaceId={1} adapterId="a1" binding={machine(id)} name={name} disabled={false} />;

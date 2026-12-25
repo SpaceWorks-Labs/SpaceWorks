@@ -159,7 +159,6 @@ describe("AdapterControls states", () => {
     respond({ "POST /admin/adapter-bindings/b1/commands": new StructuredApiError(409, { detail: "x", code: "adapter_unavailable" }) });
     controls(binding());
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pause" }));
     expect(await screen.findByText("The adapter is offline right now, so the command was not sent.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });

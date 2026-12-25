@@ -74,7 +74,7 @@ describe("device adapters console", () => {
     expect(screen.getByText(/It won’t be shown again/)).toBeVisible();
   });
 
-  it("shows status with progress, temperature and errors, and confirms a control before sending it", async () => {
+  it("shows status with progress, temperature and errors, and pauses on the first press", async () => {
     show("/staff/machines?view=adapters&adapter=a1");
     expect(await screen.findByText("Prusa MK4")).toBeVisible();
     expect(screen.getByText("Running")).toBeVisible();
@@ -84,9 +84,7 @@ describe("device adapters console", () => {
     expect(screen.getByText("Enclosure open")).toBeVisible();
     expect(screen.getByText("215°C")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(calls("POST", "/admin/adapter-bindings/b1/commands")).toHaveLength(0);
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Pause" }));
+    expect(screen.queryByRole("dialog")).toBeNull(); // decision 2352
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/adapter-bindings/b1/commands",
       { method: "POST", headers: { "Idempotency-Key": expect.any(String) }, body: JSON.stringify({ capability: "control", command: "pause", params: {} }) }));
   });

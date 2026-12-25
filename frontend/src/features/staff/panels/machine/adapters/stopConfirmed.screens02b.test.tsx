@@ -174,6 +174,24 @@ describe("F4: a bridge that does not know a move or the stop", () => {
 describe("F3: a stop of a machine", () => {
   const controls = () => show(<AdapterControls makerspaceId={1} adapterId="a1" binding={binding({ target_type: "machine", machine_id: 3, capabilities: ["control"] })} name="Laser" disabled={false} />);
 
+  it("Pause acts on the first press; cancelling and cutting the power ask, and the question never waits (decision 2352)", async () => {
+    await controls();
+    await press("Pause");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(rows).toHaveLength(1);
+    expect(screen.getByText("Pause sent to Laser.")).toBeVisible();
+    staffRequest.mockImplementation(() => new Promise(() => undefined)); // no answer to anything from here on
+    for (const name of ["Cancel job", "Power off"]) {
+      const before = staffRequest.mock.calls.length;
+      await press(name);
+      expect(staffRequest.mock.calls).toHaveLength(before);
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+      await wait(0);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(staffRequest.mock.calls).toHaveLength(before + 1);
+    }
+  });
+
   it("says who confirmed what", async () => {
     await controls();
     await confirm("Power off");

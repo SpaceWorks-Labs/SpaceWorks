@@ -77,7 +77,7 @@ describe("a stop that failed is never hidden (screens-02b-r2 F5)", () => {
     staffRequest.mockRejectedValue(down());
     show(<AdapterControls makerspaceId={1} adapterId="a1" binding={binding({ capabilities: ["control"] })} name="Laser" disabled={false} />);
     fireEvent.click(screen.getByRole("button", { name }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+    if (name !== "Pause") fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/The machine may still be on\..*use its own stop button or power switch/);
   });
 

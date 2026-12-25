@@ -82,6 +82,18 @@ def authorise_batch(actor, batch):
     return space, event
 
 
+def visible_items(items, batch, actor, reached):
+    """The batch's files `actor` may see now. A file matched to people outside their unit shows a stranger's photo and
+    often a name, also when the batch was started before the role was limited (decision 2312). `reached`: holder ids."""
+    from apps.accounts import rbac
+    from apps.makerspaces.member_unit_scope import is_narrowed
+    items = list(items)
+    if batch.kind != "event_card" or not is_narrowed(actor, batch.makerspace_id, rbac.Action.MANAGE_EVENTS):
+        return items
+    return [item for item in items if (item.holder_id is None or item.holder_id in reached)
+            and (not item.candidates or reached.intersection(item.candidates))]
+
+
 def _event_rows(event, actor):
     from apps.events import unit_scope
     from apps.events.models import EventIdCard

@@ -133,3 +133,42 @@ def test_id_programmes_refuse_a_limited_lead_only():
     assert len(boss.get(listing).json()) == 1 and boss.get(one).status_code == 200
     unlimit()
     assert lead.get(one).status_code == 200
+
+
+def test_a_batch_shows_only_files_matched_to_the_people_in_reach(limits):
+    """r2 F4, decision 2312."""
+    from apps.card_designs import photo_batch_holders as roster
+    near, far = NS(holder_id=1, candidates=[1]), NS(holder_id=2, candidates=[2])
+    both, strangers = NS(holder_id=None, candidates=[1, 2]), NS(holder_id=None, candidates=[2, 3])
+    unmatched = NS(holder_id=None, candidates=[])
+    rows = [near, far, both, strangers, unmatched]
+    batch = NS(kind="event_card", makerspace_id=7)
+    assert roster.visible_items(rows, batch, ACTOR, {1}) == rows
+    limits.narrow = {A.MANAGE_EVENTS}
+    assert roster.visible_items(rows, batch, ACTOR, {1}) == [near, both, unmatched]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_batch_from_before_the_limit_hides_the_other_units_photos():
+    from apps.card_designs.models_cutout import CardPhotoBatch, CardPhotoBatchItem
+    world, lead, _boss, unlimit = three("us3-batch", "events.id_cards", modules=("events",))
+    event, cards = _event_with_two_cards(world)
+    batch = CardPhotoBatch.objects.create(makerspace=world.space, kind="event_card", event_id=event.pk,
+                                          created_by=world.lead, holders_consented=True, file_count=2,
+                                          expires_at=timezone.now() + timezone.timedelta(days=1))
+    items = {key: CardPhotoBatchItem.objects.create(batch=batch, position=place, filename=f"{key}.png",
+                                                    file_key=f"card-photo-batches/{key}.png", match_kind="name",
+                                                    holder_id=card.pk, candidates=[card.pk])
+             for place, (key, card) in enumerate(cards.items(), start=1)}
+    url = world.url("admin-card-photo-batch", batch_id=batch.pk)
+
+    def names():
+        return {row["filename"] for row in lead.get(url).json()["items"]}
+
+    def choose(key):
+        return lead.patch(world.url("admin-card-photo-batch-item", batch_id=batch.pk, item_id=items[key].pk),
+                          {"decision": "skip"}, format="json").status_code
+    assert names() == {"near.png"} and "far.png" not in lead.get(url).content.decode()
+    assert choose("far") == 404 and choose("near") == 200
+    unlimit()
+    assert names() == {"near.png", "far.png"} and choose("far") == 200

@@ -170,12 +170,11 @@ def _status(item):
 def review(batch, space, event, actor=None):
     people = roster.holders(batch, space, event, actor)
     by_id = {person["id"]: person for person in people}
-    expired = batch.expires_at <= timezone.now()
     short = lambda p: {"id": p["id"], "name": p["name"], "number": p["number"]}  # noqa: E731
     items = []
-    for item in batch.items.all():
+    for item in roster.visible_items(batch.items.all(), batch, actor or batch.created_by, set(by_id)):
         try:
-            url = signed_url(item.file_key) if item.file_key and not expired else ""
+            url = signed_url(item.file_key) if item.file_key and batch.expires_at > timezone.now() else ""
         except Exception:
             url = ""
         holder = by_id.get(item.holder_id)
@@ -201,13 +200,14 @@ def choose(batch, space, event, item_id, *, holder_id=None, decision=None, set_h
         if batch.state != CardPhotoBatch.State.DRAFT or batch.expires_at <= timezone.now():
             raise ValidationError({"detail": gettext("This batch is no longer open.")})
         item = CardPhotoBatchItem.objects.select_for_update().filter(batch=batch, pk=item_id).first()
-        if item is None:
+        people = roster.holders(batch, space, event, actor)
+        if item is None or not roster.visible_items([item], batch, actor or batch.created_by, {p["id"] for p in people}):
             raise NotFound()
         if set_holder:
             if holder_id is None:
                 item.holder_id, item.has_photo, item.decision = None, False, "skip"
             else:
-                person = next((p for p in roster.holders(batch, space, event, actor) if p["id"] == holder_id), None)
+                person = next((p for p in people if p["id"] == holder_id), None)
                 if person is None:
                     raise ValidationError({"holder_id": gettext("That person is not part of this batch's cards.")})
                 if batch.items.exclude(pk=item.pk).filter(holder_id=holder_id).exists():

@@ -108,6 +108,7 @@ WRITERS = (
     ('apps/operations/management/commands/backfill_report_rollups.py::Command.handle', '341d46bb06b8f14e7f39b1ddb397332efd6c183c16f0ae9845c5a5c37c1cf895'),
     ('apps/operations/management/commands/resume_cloud_storage.py::Command.handle', 'c59005ee0885175db5dbc3f1af5b2a384581daba45dce6ac38e81999baad9032'),
     ('apps/operations/management/commands/seed_e2e.py::Command._seed', '2744f18232d011c057c70375be932cca5599beea6b50390e5ebb080d95777cfa'),
+    ('apps/operations/problem_digest.py::_send', 'a51e32b43d5252d025198a42cdd83853d8e20ef32afe27227a815703f3f7ef8a'),
     ('apps/operations/reminder_services.py::claim_reminders', 'ffd96ea32678a91c776736cbd80709c144b82097a60553aae0540d67a3af0384'),
     ('apps/operations/reminder_services.py::complete_reminder', '2d9c8bfef33edb203f0e6511087136c5e31fa2703f0da945a478b5ff17b8528e'),
     ('apps/operations/report_delivery_retention.py::_finish_cleanup', 'c51a7795b606b243756fbf6aef18087082eb6bfb0d7dfa1813660e2eb4b97039'),

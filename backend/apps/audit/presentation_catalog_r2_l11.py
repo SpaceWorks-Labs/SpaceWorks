@@ -16,7 +16,7 @@ ENTRIES = (
     P("backup.reencrypt_cancelled", gettext_noop("Background re-encryption stopped")),
     P("backup.drill_completed", gettext_noop("Restore drill passed"), ("rows", "objects_verified")),
     P("backup.drill_failed", gettext_noop("Restore drill failed"), ("rows", "error_code")),
-    P("backup.operator_notice_sent", gettext_noop("Archive-ready notice sent"), ("notice", "scope", "recipients")),
+    P("backup.operator_notice_sent", gettext_noop("Notice mailed to the superadmins"), ("notice", "scope", "recipients")),
     P("station_credentials.revoked_on_restore", gettext_noop("Station credentials revoked after a restore"),
       ("scope", "revoked")),
     P("selfhost_move.requested", gettext_noop("Move to own server requested"), ("status",)),

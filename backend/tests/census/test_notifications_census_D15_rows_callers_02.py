@@ -109,6 +109,7 @@ CALLERS = (
     ('apps/operations/notifications_p2_alerts.py::notify_email_failure', 'ff739fa618f6c4a0b98a932a4e66e214cf2b9a157444ce8b36023c1c326e1f28'),
     ('apps/operations/notifications_p2_alerts.py::notify_stocktake', '72923a9fe8fb19cead1d1adfa089e7d95419c19de964bf11eaf603299173c981'),
     ('apps/operations/notifications_p2_reports.py::notify_report', 'ab8fe308704cde3d4ac8bf07e3db6920b4b4d898d1029681ffbcb4375d7b57c7'),
+    ('apps/operations/problem_digest.py::_mail', 'd374051b3928543234ff021b2d6e9e6dc6527c553321a2deaa547a343b5762a0'),
     ('apps/operations/reminder_sweeper.py::run_reminder_sweep', '2ee538cb17cc8e8ba51d0a2f7639c1500e73580f303fcc1b9c91da314e9ff187'),
     ('apps/operations/report_schedule_services.py::_build_and_deliver', '2900ec42601875161365de9f9abc3450318a608fbefc037626539dafe9bc6d4e'),
     ('apps/operations/reports_communications_ledgers.py::ledger_rows', 'ee5a1e0d43115b990f53682e6d1c76aab28a4934be7d0c7d8cfb406c13582952'),

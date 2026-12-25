@@ -118,8 +118,9 @@ def test_domain_verification(domain_state, expected):
 def test_registry_is_explicit_and_unique():
     assert {check.key for check in checks.PROBLEM_CHECKS} == {
         "backup", "offsite", "scheduler", "email", "telegram", "storage", "domain",
+        "disk_space", "platform_email",
     }
-    assert len(checks.PROBLEM_CHECKS) == 7
+    assert len(checks.PROBLEM_CHECKS) == 9
 
 
 def test_inactive_telegram_destinations_suppress_legacy_configuration():

@@ -37,6 +37,9 @@ schemas. They introduce no module keys or new feature switches.
   latest deployment destination probe contributes its safe audited result.
 - Scheduler: no execution or age over 3 cadences warns; latest execution failure
   errors. Cadences come from the existing cron registry.
+- Disk space: under 15 % free warns, under 5 % errors. It looks at the operations folder and the disk where Docker keeps
+  its data. A cloud deployment has no server disk and is not checked.
+- Mail server: warns when platform email is not set up.
 - Email/Telegram: disabled modules are informational; missing configuration or
   unknown/stalled health warns; failed delivery errors. Existing destination and
   legacy-channel health are both considered. These checks perform no network probes.
@@ -57,7 +60,12 @@ expiry checks are intentionally omitted until an authoritative signal exists.
 explicitly declares read-only monitoring and disposable deployment cache writes.
 The cache retains only a timestamp and aggregate status; APIs always recompute
 tenant-scoped results so hiding a tenant takes effect immediately. No new model or
-migration is needed. This task does not send alerts or change tenant state.
+migration is needed. This task changes no tenant state.
+
+It mails the superadmins at most once a day about what it found. An error is mailed at once, and again each day it lasts.
+A warning is mailed once, after it has lasted six hours. Each mail is in the audit log. The mail is not sent for a failed
+or overdue backup or for a stopped scheduler, because those have their own mails. A superadmin stops all of them with
+"Deployment backup failed" under **My notification channels**.
 
 Celery terminal task signals now write the same `PeriodicTaskRun` journal as cron.
 Re-exported tasks resolve by registered Celery name. Telemetry failure does not

@@ -33,8 +33,9 @@ Use the web superadmin console for day-to-day platform operations. The Django co
 
 ## Monitor and investigate
 
-- Check `GET /api/v1/health/` (alive) and `GET /api/v1/health/readiness/` (ready) after every update or restore. The superadmin **Platform dashboard** runs the deeper checks every 15 minutes: backups, off-site copies, scheduler, updates, email, storage and domain. [Platform monitoring](platform-monitoring.md) · [Monitoring and analytics](monitoring-and-analytics.md)
+- Check `GET /api/v1/health/` (alive) and `GET /api/v1/health/readiness/` (ready) after every update or restore. The superadmin **Platform dashboard** runs the deeper checks every 15 minutes: backups, off-site copies, scheduler, disk space, email, storage and domain. Once a day it mails the superadmins about what is wrong. [Platform monitoring](platform-monitoring.md) · [Monitoring and analytics](monitoring-and-analytics.md)
 - Trace a failed request with its `X-Request-ID` through the API and worker logs, and read recorded actions in the audit log. [Logging and audit](logging-and-audit.md) · [Audit action reference](audit-action-reference.md)
+- Your server does not look for new releases. On [the releases page](https://github.com/SpaceWorks-Labs/SpaceWorks/releases) choose **Watch**, **Custom**, **Releases** to be told by GitHub. The version that runs now is in the staff console under **Platform settings**, **Version & deployment**. [Upgrades](hosting/upgrades.md)
 
 ## When something breaks
 

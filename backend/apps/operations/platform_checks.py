@@ -6,6 +6,7 @@ from datetime import timedelta
 from django.utils.translation import gettext
 
 PLATFORM_DATA_URL = "/admin/platform-data"
+MAIL_SETTINGS_URL = "/admin/platform?section=email"
 
 
 def result(key, status, message, link, makerspace_id=None):
@@ -64,6 +65,22 @@ def scheduler_check(data, now):
     }
     return [result("scheduler", row["status"], messages[row["status"]].format(name=row["name"]),
                    "/admin/platform-dashboard#scheduler") for row in data]
+
+
+def disk_check(data, now):
+    if data is None:
+        return []  # no server disk of our own
+    free = int(data["free_percent"])
+    status = "error" if data["free_percent"] < 5 else "warn" if data["free_percent"] < 15 else "ok"
+    message = gettext("The disk of the server has {percent} % free space.").format(percent=free)
+    return [result("disk_space", status, message, "/admin/platform-dashboard")]
+
+
+def platform_email_check(data, now):
+    if data["configured"]:
+        return [result("platform_email", "ok", gettext("A mail server is set up."), MAIL_SETTINGS_URL)]
+    return [result("platform_email", "warn", gettext("No mail server is set up, so this server sends no e-mail."),
+                   MAIL_SETTINGS_URL)]
 
 
 def _tenant_result(data, key, status, message, tab="settings/health"):
@@ -155,6 +172,8 @@ PROBLEM_CHECKS = (
     PlatformProblemCheck("backup", "platform", backup_check),
     PlatformProblemCheck("offsite", "platform", offsite_check),
     PlatformProblemCheck("scheduler", "platform", scheduler_check),
+    PlatformProblemCheck("disk_space", "platform", disk_check),
+    PlatformProblemCheck("platform_email", "platform", platform_email_check),
     PlatformProblemCheck("email", "tenant", email_check),
     PlatformProblemCheck("telegram", "tenant", telegram_check),
     PlatformProblemCheck("storage", "tenant", storage_check),

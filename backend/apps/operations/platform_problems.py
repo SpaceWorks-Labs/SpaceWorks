@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.platform_checks import PROBLEM_CHECKS, result
 from apps.operations.platform_dashboard import platform_spaces, tenant_check_context
+from apps.operations.platform_host_signals import disk_snapshot, mail_snapshot
 from apps.operations.platform_signals import (
     backup_snapshot, offsite_snapshot, scheduler_snapshot,
 )
@@ -26,6 +27,8 @@ def run_problem_checks():
         "backup": backup_snapshot,
         "offsite": lambda: offsite_snapshot([space.pk for space in (spaces[:bounded.limit(100)] if bounded.active() else spaces)]),
         "scheduler": lambda: scheduler_snapshot(now),
+        "disk_space": disk_snapshot,
+        "platform_email": mail_snapshot,
     }
     results = []
     for check in PROBLEM_CHECKS:

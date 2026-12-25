@@ -2,9 +2,9 @@
 
 * "Archive ready" is OPTIONAL and off by default (``archive_ready_notice_enabled``). It
   is sent for a whole-platform archive and for an on-demand "Back up now" archive, never
-  for nightly one-space, safety or extracted restore points. It carries a SIGNED
-  /control/ link that only opens the archive's page for a signed-in superadmin: never
-  the file, never an attachment, never a download bearer. Spaces get no backup email.
+  for nightly one-space, safety or extracted restore points. It carries a link that only
+  opens a page for a signed-in superadmin: never the file, never an attachment, never a
+  download bearer. Spaces get no backup email.
 * A failed restore drill and a new self-host move request always notify.
 
 Platform mail goes through the platform connection on the governance stream; a delivery
@@ -32,11 +32,14 @@ def superadmin_emails():
     ).exclude(email="").values_list("email", flat=True) if email.strip()]
 
 
-def notify_superadmins(subject, text, *, event, wait=0):
-    """Mail each superadmin; count only what a mail server took. ``wait`` gives a worker that many seconds."""
+def notify_superadmins(subject, text, *, event, wait=0, emails=None):
+    """Mail each superadmin, or only ``emails``; count only what a mail server took.
+
+    ``wait`` gives a worker that many seconds.
+    """
     from apps.integrations.dispatch import dispatch_email
     logs = []
-    for email in superadmin_emails():
+    for email in superadmin_emails() if emails is None else emails:
         try:
             logs.append(dispatch_email(to_email=email, subject=subject, text_body=text, makerspace=None,
                            connection="platform", stream="governance", event=event, audience="superadmin",
@@ -60,7 +63,19 @@ def _base_url():
     return (getattr(settings, "PUBLIC_APP_BASE_URL", "") or "").rstrip("/")
 
 
+def console_url(path):
+    return _base_url() + path
+
+
+def _console_link(section):
+    """The web console's page when /control/ is closed, which is how a server is installed (decision 2119)."""
+    from django.conf import settings
+    return "" if settings.CONTROL_PLANE_PROXY else console_url(f"/admin/platform-data?section={section}")
+
+
 def archive_link(archive):
+    if link := _console_link("backups"):
+        return link
     token = signing.dumps({"archive": str(archive.pk)}, salt=SALT)
     return _base_url() + reverse("admin:backup_backuparchive_notice", args=[token])
 
@@ -89,8 +104,8 @@ def _archive_ready(archive):
         return 0
     where = archive.makerspace.name if archive.makerspace_id else "the whole platform"
     text = (f"A backup of {where} is ready. It is encrypted to the platform key and stays on the server.\n\n"
-            f"Open it in the control plane (you will be asked to sign in): {archive_link(archive)}\n\n"
-            "This link opens the archive's page only; it never downloads the file.")
+            f"Open it here (you will be asked to sign in): {archive_link(archive)}\n\n"
+            "This link opens a page only; it never downloads the file.")
     sent = notify_superadmins("Backup archive ready", text, event="backup_archive_ready")
     audit.record(None, "backup.operator_notice_sent", makerspace=archive.makerspace, target=archive,
                  meta={"notice": "archive_ready", "scope": archive.scope, "recipients": sent})
@@ -98,7 +113,8 @@ def _archive_ready(archive):
 
 
 def notify_drill_failed(report):
-    path = reverse("admin:backup_restoredrillreport_change", args=[report.pk])
+    link = _console_link("restore-drills") or (
+        _base_url() + reverse("admin:backup_restoredrillreport_change", args=[report.pk]))
     text = (f"A scheduled restore drill failed ({report.error_code}). The live server was not touched.\n\n"
-            f"Review the drill report: {_base_url()}{path}")
+            f"Review the drill report: {link}")
     transaction.on_commit(lambda: notify_superadmins("Restore drill failed", text, event="backup_drill_failed"))

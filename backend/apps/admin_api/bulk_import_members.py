@@ -177,6 +177,10 @@ def existing_state(makerspace, actor=None):
     member_emails = {(email or "").strip().lower() for email in members.values_list("user__email", flat=True)}
     pending, numbers, blocked, visible, stale = {}, {}, set(), None, []
     holders, held, released = {}, {}, []
+    named = True
+    if actor is not None:  # a platform admin without a personal-data window is not told whose a number is
+        from apps.accounts.pii_presentation import pii_visible
+        named = pii_visible(actor, makerspace.pk)
     joined = {}  # the import address of everybody who accepted and is still a member
     if actor is not None:
         from apps.admin_api.bulk_import_members_units import in_scope_imports
@@ -200,7 +204,7 @@ def existing_state(makerspace, actor=None):
         if row.external_number:
             numbers[row.external_number] = (row.email or "").lower()
             shown = visible is None or row.pk in visible
-            if shown:
+            if shown and named:
                 holders[row.external_number] = row.name or row.email
             if row.status == ImportedMember.Status.ACCEPTED:
                 if row.membership is not None and row.membership.status != "revoked":

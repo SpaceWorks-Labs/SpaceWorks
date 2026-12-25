@@ -10,6 +10,8 @@ import ast
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
+
 import apps.makerspaces
 
 
@@ -247,6 +249,17 @@ EXEMPTIONS = {
     # A MEMBER UNIT's own `archived_at`: no new notice for a retired unit. `notices.post` has locked a servable
     # space and checked the actor's authority there first.
     ("notifications/notice_units.py", "for_post"),
+    # A card design's, a saved group's or a membership plan's own `archived_at`, never the makerspace's.
+    ("card_designs/org_default.py", "unprinted_shared_design_organization"),
+    ("groupings/models.py", "SmartGroup.Meta"),
+    ("payments/pricing/public_quote.py", "_quotable_plans"),
+    # The superadmin's space list, where archived spaces are one of the filters.
+    ("space_controls/health.py", "state_filter"),
+    # The opposite question: only a space archived here, whose wallet passes must be told that they are void. A
+    # paused, moved or aborted one is not. `_due_passes` picks every other pass through `servable_q`.
+    ("card_designs/wallet/content.py", "space_closed"),
+    ("card_designs/wallet/content.py", "closed_space_q"),
+    ("card_designs/wallet/service.py", "_sweep_pass"),
 }
 
 
@@ -269,7 +282,7 @@ def _archive_style(node, parents):
             and "archived_at" in node.arg
             and isinstance(parent, ast.Call)
             and _call_name(parent)
-            in {"exclude", "filter", "get", "get_object_or_404", "update"}
+            in {"Q", "exclude", "filter", "get", "get_object_or_404", "update"}
         )
     if isinstance(node, ast.Attribute):
         return node.attr == "archived_at"
@@ -316,6 +329,16 @@ def _consults_servability(function):
         isinstance(node, ast.Call) and _call_name(node) in SERVABILITY_CALLS
         for node in ast.walk(function)
     )
+
+
+@pytest.mark.parametrize("source, seen", [
+    ("rows.filter(makerspace__archived_at__isnull=True)", True),
+    ("Q(makerspace__archived_at__isnull=True) | other", True),
+    ("Row(archived_at=None)", False)])
+def test_the_guard_reads_conditions_wherever_they_are_written(source, seen):
+    tree = ast.parse(source)
+    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    assert any(_archive_style(node, parents) for node in ast.walk(tree)) is seen
 
 
 def test_every_archived_style_site_participates_in_tenant_servability():

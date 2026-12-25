@@ -26,7 +26,7 @@ from apps.presence.guard import MemberPresenceRequired
 from . import storage
 from .models import DataExportJob
 from .serializers import DataExportDownloadUrlSerializer
-from .subject_services import SUBJECT_EXPORT_DAILY_ATTEMPTS, create_subject_export, own_jobs, signed_download
+from .subject_services import SUBJECT_EXPORT_DAILY_ATTEMPTS, create_subject_export, own_jobs, signed_download, visible_own_jobs
 from .subject_tasks import run_subject_export_task
 
 logger = logging.getLogger(__name__)
@@ -77,17 +77,27 @@ class SubjectExportThrottle(SimpleRateThrottle):
         super().throttle_success()
 
 
+def enqueue(job):
+    try:
+        dispatch(run_subject_export_task, str(job.pk))
+    except Exception:
+        # The subject export sweep recovers pending jobs when the broker is down.
+        logger.warning("subject_export_enqueue_failed", extra={"job_id": str(job.pk)})
+
+
 class SubjectExportBaseView(APIView):
     permission_classes = (IsAuthenticated,)
 
-    def makerspace(self, request, makerspace_id):
+    def makerspace(self, request, makerspace_id, *, creating=False):
         space = get_object_or_404(
             rbac.scope_by_makerspace(request.user, Makerspace.objects.all(), "id"),
             pk=makerspace_id,
         )
         require_module(space, "membership")
         require_module(space, "member_accounts")
-        require_feature(space, "membership.self_export")
+        # Decision 2125: an export staff prepared stays open to its owner where the space keeps the member's switch off.
+        if creating or not own_jobs(request.user, makerspace_id).filter(prepared_by_staff=True).exists():
+            require_feature(space, "membership.self_export")
         if active_membership(request.user, makerspace_id) is None:
             raise MemberPresenceRequired()
         return space
@@ -98,16 +108,16 @@ class SubjectExportListView(SubjectExportBaseView):
                    request=None, parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="Page number (24 rows per page).")],
                    responses={200: SubjectExportListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
-        self.makerspace(request, makerspace_id)
+        space = self.makerspace(request, makerspace_id)
         paginator = PageNumberPagination()
-        page = paginator.paginate_queryset(own_jobs(request.user, makerspace_id), request, view=self)
+        page = paginator.paginate_queryset(visible_own_jobs(request.user, space), request, view=self)
         return paginator.get_paginated_response(SubjectExportSerializer(page, many=True).data)
 
     @extend_schema(tags=["Member account"], summary="Request a personal ZIP/JSON data export",
                    request=SubjectExportCreateSerializer,
                    responses={202: SubjectExportSerializer, **ERRORS})
     def post(self, request, makerspace_id):
-        space = self.makerspace(request, makerspace_id)
+        space = self.makerspace(request, makerspace_id, creating=True)
         serializer = SubjectExportCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # Run this after authentication, tenant gates and payload validation. Custom
@@ -118,11 +128,7 @@ class SubjectExportListView(SubjectExportBaseView):
             self.throttled(request, throttle.wait())
         job = create_subject_export(request.user, space)
         throttle.record_creation()
-        try:
-            dispatch(run_subject_export_task, str(job.pk))
-        except Exception:
-            # The subject export sweep recovers pending jobs when the broker is down.
-            logger.warning("subject_export_enqueue_failed", extra={"job_id": str(job.pk)})
+        enqueue(job)
         return Response(SubjectExportSerializer(job).data, status=202)
 
 
@@ -130,8 +136,8 @@ class SubjectExportDetailView(SubjectExportBaseView):
     @extend_schema(tags=["Member account"], summary="Poll the caller's personal export",
                    request=None, responses={200: SubjectExportSerializer, **ERRORS})
     def get(self, request, makerspace_id, job_id):
-        self.makerspace(request, makerspace_id)
-        job = get_object_or_404(own_jobs(request.user, makerspace_id), pk=job_id)
+        space = self.makerspace(request, makerspace_id)
+        job = get_object_or_404(visible_own_jobs(request.user, space), pk=job_id)
         return Response(SubjectExportSerializer(job).data)
 
 
@@ -140,8 +146,8 @@ class SubjectExportDownloadView(SubjectExportBaseView):
                    request=None, responses={200: DataExportDownloadUrlSerializer,
                    503: OpenApiResponse(ErrorSerializer, description="Object storage unavailable."), **ERRORS})
     def post(self, request, makerspace_id, job_id):
-        self.makerspace(request, makerspace_id)
-        job = get_object_or_404(own_jobs(request.user, makerspace_id), pk=job_id)
+        space = self.makerspace(request, makerspace_id)
+        job = get_object_or_404(visible_own_jobs(request.user, space), pk=job_id)
         try:
             payload = signed_download(job, request.user)
         except storage.ExportStorageError:

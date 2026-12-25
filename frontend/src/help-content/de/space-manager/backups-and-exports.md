@@ -2,7 +2,7 @@
 title: Deinen Space sichern, wiederherstellen und exportieren
 summary: Erstelle eine Sicherung, stelle einen früheren Stand wieder her, lade einen lesbaren Export herunter und kopiere Einstellungen mit Space-Paketen.
 order: 110
-keywords: Sicherung, Backup, Wiederherstellung, Export, Datenexport, Download, Space-Paket, Konfiguration, Server umziehen, Selbsthosting, backup, restore, export, data export, download, space pack, configuration, move server, self-host
+keywords: DSGVO, Löschantrag, Auskunft, Sicherung, Backup, Wiederherstellung, Export, Datenexport, Download, Space-Paket, Konfiguration, Server umziehen, Selbsthosting, backup, restore, export, data export, download, space pack, configuration, move server, self-host
 ---
 ## Sichern und wiederherstellen
 
@@ -21,6 +21,13 @@ Jede Wiederherstellung zeigt zuerst eine Vorschau, bevor sie etwas ändert, und 
 2. Drücke **Export anfordern**, warte auf **Bereit** und dann auf **Herunterladen**.
 
 Es läuft immer nur ein Export gleichzeitig.
+
+## Wenn jemand per E-Mail nach seinen Daten fragt
+
+1. Öffne die Person unter **Mitglieder** und suche unter ihrer Aktivität den Bereich mit den Datenanfragen.
+2. Bereite ihren Datenexport vor oder erfasse einen Löschantrag und schreib dazu, wie und wann sie gefragt hat. Der Grund bleibt im Audit-Protokoll.
+
+Ein Mitglied bekommt eine Nachricht, sobald die Datei fertig ist, und lädt sie im eigenen Konto herunter; das Team kann sie nicht öffnen. Laufkundschaft hat keine Anmeldung, deshalb lädst du diese Datei herunter und gibst sie weiter. Ein erfasster Löschantrag steht bei deinen anderen Löschanträgen, und nichts wird gelöscht, bevor du ihn dort genehmigst.
 
 ## Space-Pakete
 

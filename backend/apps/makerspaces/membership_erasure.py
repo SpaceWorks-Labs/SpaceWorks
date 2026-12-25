@@ -1,6 +1,6 @@
 """Per-space erasure requests (X29): a member asks ONE space to anonymise their data.
 
-Behind `membership.erasure`. The member asks (with an optional note) and may withdraw an
+Behind `membership.erasure`. The member asks (or staff record a request made by e-mail) (with an optional note) and may withdraw an
 open request; staff with `manage_members` approve or reject with a note. The decision is
 sent to the member.
 
@@ -67,6 +67,21 @@ def request_erasure(member, membership, note=""):
                 makerspace=space, membership=membership, member_note=(note or "").strip()[:1000])
             audit.record(member, "membership.erasure_requested", makerspace=space, target=row,
                          meta={"membership_id": membership.pk, "request_id": row.pk})
+    except IntegrityError as exc:
+        raise ValidationError({"detail": gettext("An erasure request is already open.")}) from exc
+    return row
+
+
+def record_erasure(actor, membership, reason):
+    """Staff enter a request the person made outside the product (decision 2125). The decision flow is unchanged."""
+    try:
+        with transaction.atomic():
+            space = _lock(membership.makerspace_id)
+            membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)
+            row = MembershipErasureRequest.objects.create(
+                makerspace=space, membership=membership, member_note=reason)
+            audit.record(actor, "membership.erasure_recorded", makerspace=space, target=row,
+                         meta={"membership_id": membership.pk, "request_id": row.pk, "reason": reason})
     except IntegrityError as exc:
         raise ValidationError({"detail": gettext("An erasure request is already open.")}) from exc
     return row

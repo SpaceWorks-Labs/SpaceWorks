@@ -2,7 +2,7 @@
 title: Back up, restore and export your space
 summary: Take a backup, restore to an earlier point, download a readable export, and copy settings with space packs.
 order: 110
-keywords: backup, restore, export, data export, download, space pack, configuration, move server, self-host
+keywords: backup, restore, export, gdpr, erasure, subject access, data export, download, space pack, configuration, move server, self-host
 ---
 ## Back up and restore
 
@@ -21,6 +21,13 @@ Every restore shows a preview before it changes anything, and a safety backup is
 2. Press **Request export**, wait for **Ready**, then **Download**.
 
 Only one export runs at a time.
+
+## When someone asks for their data by email
+
+1. Open the person in **Members** and find Data requests under their activity.
+2. Choose to prepare their data export, or to record an erasure request, and write how and when they asked. The reason is kept in the audit log.
+
+A member gets a message when the file is ready and downloads it from their own account; staff can't open it. A walk-in has no sign-in, so you download their file and hand it over. A recorded erasure request joins your other erasure requests, and nothing is erased until you approve it there.
 
 ## Space packs
 

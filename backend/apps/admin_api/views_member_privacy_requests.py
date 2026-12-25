@@ -1,0 +1,143 @@
+"""Decision 2125: staff serve a data request that reached them by e-mail or at the desk.
+
+Two audited actions for `manage_members`, each with a required reason: prepare the person's own data export,
+and record an erasure request into the queue the member's own requests use. A member's file is never served
+here: it lands in their own Your data. Only a walk-in, who cannot sign in, is handed theirs by staff.
+"""
+from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import serializers
+from rest_framework.exceptions import NotFound
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts import rbac
+from apps.accounts.models import User
+from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.views_member_memberships import _makerspace
+from apps.admin_api.views_membership_l4_common import staff_space
+from apps.constants import PRIVATE_NO_STORE
+from apps.data_export import storage
+from apps.data_export.models import DataExportJob
+from apps.data_export.serializers import DataExportDownloadUrlSerializer
+from apps.data_export.subject_services import create_subject_export, signed_download, subject_jobs
+from apps.data_export.subject_views import enqueue
+from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces import membership_erasure
+from apps.makerspaces.member_unit_scope import require_user_in_scope
+from apps.makerspaces.models import GuestPass, MakerspaceMembership, MembershipErasureRequest
+from apps.makerspaces.platform import feature_enabled
+
+MANAGE = rbac.Action.MANAGE_MEMBERS
+TAGS = ["Admin members"]
+ERRORS = {400: OpenApiResponse(ErrorSerializer), 401: OpenApiResponse(ErrorSerializer),
+          403: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer)}
+
+
+class PrivacyRequestReasonSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=500, help_text="How and when the request arrived. Kept in the audit log.")
+
+
+class StaffDataExportSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DataExportJob
+        fields = ("id", "status", "failure_code", "created_at", "expires_at")
+        read_only_fields = fields
+
+
+class StaffDataExportStateSerializer(serializers.Serializer):
+    can_download = serializers.BooleanField(help_text="True only for a walk-in, who has no account to open the file in.")
+    latest = StaffDataExportSerializer(allow_null=True)
+    can_record_erasure = serializers.BooleanField(
+        help_text="Erasure requests are on here, the person has a membership and no request is waiting.")
+
+
+class RecordedErasureSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    status = serializers.CharField()
+
+
+def _person(actor, space, user_id):
+    """A member of this space in the actor's units, or a walk-in this space recorded; else 404."""
+    require_user_in_scope(actor, space.pk, user_id, MANAGE)
+    known = MakerspaceMembership.objects.filter(makerspace=space, user_id=user_id).exists() or (
+        GuestPass.objects.filter(makerspace=space, holder_id=user_id, holder__is_walk_in=True).exists())
+    user = User.objects.filter(pk=user_id).first() if known else None
+    if user is None:
+        raise NotFound()
+    return user
+
+
+def _state(actor, space, user):
+    memberships = MakerspaceMembership.objects.filter(makerspace=space, user=user)
+    return {"can_record_erasure": feature_enabled(space, "membership.erasure") and memberships.exists()
+            and not MembershipErasureRequest.objects.filter(membership__in=memberships, status="requested").exists(),
+            "can_download": user.is_walk_in,
+            "latest": subject_jobs(actor, user, space.pk).filter(prepared_by_staff=True).first()}
+
+
+class MemberDataExportView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=TAGS, summary="Data requests staff can serve for one person",
+                   description="Status only. The file itself is in the person's own account.",
+                   responses={200: StaffDataExportStateSerializer, **ERRORS})
+    def get(self, request, makerspace_id, user_id):
+        space = _makerspace(request.user, makerspace_id, MANAGE)
+        user = _person(request.user, space, user_id)
+        return Response(StaffDataExportStateSerializer(_state(request.user, space, user)).data)
+
+    @extend_schema(tags=TAGS, summary="Prepare one person's data export",
+                   description="For a request that arrived by e-mail or at the desk. Works where members cannot request "
+                               "an export themselves. The person is notified and finds the file in their own Your data. "
+                               "Audited with the reason.",
+                   request=PrivacyRequestReasonSerializer,
+                   responses={202: StaffDataExportStateSerializer, **ERRORS,
+                              429: OpenApiResponse(ErrorSerializer, description="Already prepared in the last day.")})
+    def post(self, request, makerspace_id, user_id):
+        space = _makerspace(request.user, makerspace_id, MANAGE)
+        user = _person(request.user, space, user_id)
+        data = PrivacyRequestReasonSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        enqueue(create_subject_export(user, space, prepared_by=request.user, reason=data.validated_data["reason"]))
+        return Response(StaffDataExportStateSerializer(_state(request.user, space, user)).data, status=202)
+
+
+class MemberDataExportDownloadView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=TAGS, summary="Open a walk-in's data export to hand it over",
+                   description="Only for a walk-in, who has no sign-in. A member's file answers 403. Audited.",
+                   request=None,
+                   responses={200: DataExportDownloadUrlSerializer, **ERRORS,
+                              503: OpenApiResponse(ErrorSerializer, description="Object storage unavailable.")})
+    def post(self, request, makerspace_id, user_id, job_id):
+        space = _makerspace(request.user, makerspace_id, MANAGE)
+        user = _person(request.user, space, user_id)
+        job = get_object_or_404(subject_jobs(request.user, user, space.pk), pk=job_id)
+        try:
+            payload = signed_download(job, user, handed_over_by=request.user)
+        except storage.ExportStorageError:
+            return Response({"detail": gettext("Export storage is temporarily unavailable."),
+                             "code": "storage_unavailable"}, status=503)
+        response = Response(DataExportDownloadUrlSerializer(payload).data)
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
+
+
+class MemberErasureRecordView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=TAGS, summary="Record an erasure request a member made outside the product",
+                   description="Creates the same request the member would, with the reason as its note. The queue, its "
+                               "blockers and the decision are unchanged. Audited.",
+                   request=PrivacyRequestReasonSerializer, responses={201: RecordedErasureSerializer, **ERRORS})
+    def post(self, request, makerspace_id, user_id):
+        space = staff_space(request.user, makerspace_id, "erasure")
+        user = _person(request.user, space, user_id)
+        membership = get_object_or_404(MakerspaceMembership.objects.all(), makerspace=space, user=user)
+        data = PrivacyRequestReasonSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        row = membership_erasure.record_erasure(request.user, membership, data.validated_data["reason"])
+        return Response(RecordedErasureSerializer(row).data, status=201)

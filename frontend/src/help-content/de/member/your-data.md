@@ -11,7 +11,7 @@ modules: membership
 2. Tippe auf **Datenexport anfordern**.
 3. Wenn er als verfügbar angezeigt wird, tippe auf **Download-Link vorbereiten**, dann auf **ZIP herunterladen**.
 
-Du kannst einmal am Tag danach fragen. Der Download enthält deine Datensätze als JSON; Fotos und hochgeladene Dateien sind ausgenommen, und der Link läuft ab.
+Du kannst einmal am Tag danach fragen. Der Download enthält deine Datensätze als JSON; Fotos und hochgeladene Dateien sind ausgenommen, und der Link läuft ab. Hat der Space das ausgeschaltet, frag das Team: Es kann die Datei vorbereiten, und sie erscheint dann hier.
 
 ## Einwilligungen
 

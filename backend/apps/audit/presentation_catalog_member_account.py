@@ -5,6 +5,8 @@ from .presentation_catalog_types import P
 
 ENTRIES = (
     P("subject_export.requested", gettext_noop("Personal data export requested")),
+    P("subject_export.prepared_by_staff", gettext_noop("Personal data export prepared by staff"), ("reason",)),
+    P("subject_export.handed_over", gettext_noop("Walk-in's data export opened by staff"), ("expires_in_seconds",)),
     P("subject_export.started", gettext_noop("Personal data export started")),
     P("membership.grace_promised", gettext_noop("Membership grace boundary recorded")),
     P("membership.renewal_checkout_attempted", gettext_noop("Membership renewal checkout attempted"), ("attempt",)),

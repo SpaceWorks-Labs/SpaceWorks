@@ -11,7 +11,7 @@ modules: membership
 2. Press **Request data export**.
 3. When it shows as available, press **Prepare download link**, then **Download ZIP**.
 
-You can ask once a day. The download holds your records as JSON; photos and uploaded files are left out, and the link expires.
+You can ask once a day. The download holds your records as JSON; photos and uploaded files are left out, and the link expires. If the space keeps this switched off, ask its staff: they can prepare the file, and it appears here.
 
 ## Consents
 

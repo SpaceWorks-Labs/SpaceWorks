@@ -113,6 +113,7 @@ EVENT_SOURCES = {
     **_many(_MB, ("guardian_consent_requested", "guardian_declined"), "membership.minors"),
     (_MB, "details_needed"): "membership.member_answers",
     (_MB, "profile_opened"): "membership",
+    (_MB, "data_export_ready"): "membership",
     (_MB, "programme_card_decided"): "membership.id_programmes",
     (_MB, "event_card_issued"): "events.id_cards",
     # Money: the ledger is core; the optional money features are not.

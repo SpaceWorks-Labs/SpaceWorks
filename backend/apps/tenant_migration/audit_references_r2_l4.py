@@ -18,7 +18,7 @@ def _remap(model, *edges):
 _MEMBER_ACTIONS = (
     "membership.term_status_changed", "membership.extended", "membership.renewal_reminder_sent",
     "membership.record_updated", "membership.title_assigned", "membership.title_unassigned",
-    "membership.consent_given", "membership.consent_withdrawn", "membership.erasure_requested",
+    "membership.consent_given", "membership.consent_withdrawn", "membership.erasure_requested", "membership.erasure_recorded",
     "membership.erasure_withdrawn", "membership.erasure_approved", "membership.erasure_rejected",
     "membership.import_accepted",
 )
@@ -27,7 +27,7 @@ _TERM_ACTIONS = ("membership.term_status_changed", "membership.extended", "membe
                  "payment.refund_case_term_end_completed", "payment.refund_case_term_end_deferred")
 _TITLE_ACTIONS = ("membership.title_created", "membership.title_updated", "membership.title_archived",
                   "membership.title_restored", "membership.title_assigned", "membership.title_unassigned")
-_ERASURE_ACTIONS = ("membership.erasure_requested", "membership.erasure_withdrawn", "membership.erasure_approved",
+_ERASURE_ACTIONS = ("membership.erasure_requested", "membership.erasure_recorded", "membership.erasure_withdrawn", "membership.erasure_approved",
                     "membership.erasure_rejected")
 
 EDGES = {

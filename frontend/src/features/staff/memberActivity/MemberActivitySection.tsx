@@ -12,6 +12,7 @@ import {
 } from "./memberActivityApi";
 import { StaffIncludedHours } from "./StaffIncludedHours";
 import { MemberPersonHeader } from "./MemberPersonHeader";
+import { PersonDataRequests } from "./PersonDataRequests";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
@@ -43,6 +44,8 @@ export function MemberActivitySection({ makerspaceId, userId, showPerson = true 
       {areas.length ? <ul className="grid min-w-0 gap-3">
         {areas.map(block => <AreaBlock key={block.area} block={block} userId={userId} />)}
       </ul> : <p className="text-sm text-muted">{t`No activity in this space yet.`}</p>}
+      {/* The server sends the e-mail only to a viewer who manages members: the people who may serve a data request. */}
+      {activity.data.person?.email !== undefined ? <PersonDataRequests makerspaceId={makerspaceId} userId={userId} /> : null}
     </> : null}
   </section>;
 }

@@ -55,6 +55,9 @@ class DataExportJob(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="data_export_jobs"
     )
     fidelity = models.CharField(max_length=16, default="REDACTED")
+    # A personal export staff prepared for the subject (decision 2125). The person can open it even where the
+    # space keeps the member's own export switch off. Who prepared it, and why, is in the audit log.
+    prepared_by_staff = models.BooleanField(default=False)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.PENDING
     )

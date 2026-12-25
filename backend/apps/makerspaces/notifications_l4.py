@@ -8,17 +8,22 @@ eligibility at send time, like every Phase-2 adapter:
   manual reminder a day however many times staff click.
 * `membership.erasure` / `erasure_approved` | `erasure_rejected` -- the decision on a
   member's per-space erasure request, to that member only.
+* `membership.data_export` / `data_export_ready` -- the export staff prepared for this member
+  is in their own Your data (decision 2125).
 """
+from django.utils import timezone
+
 from apps.integrations.email_templates_registry_helpers import bag
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.operations.notifications_p2 import fanout, revision, safe_notification, scoped, template
 
-from .models import MembershipErasureRequest, MembershipTerm
+from .models import MakerspaceMembership, MembershipErasureRequest, MembershipTerm
 from .platform import feature_enabled
 
 REMINDER_SOURCE = "membership.renewal_desk"
 ERASURE_SOURCE = "membership.erasure"
+DATA_EXPORT_SOURCE = "membership.data_export"
 ERASURE_EVENTS = {"erasure_approved", "erasure_rejected"}
 
 
@@ -86,8 +91,42 @@ def notify_erasure_decision(row):
                   owner_context={"subject": bag(id=row.pk, status=row.status)})
 
 
+def _data_export_body(membership):
+    space = membership.makerspace
+    return template(space, "membership", "requester", "data_export_ready",
+                    {"makerspace": bag(name=space.name), "event_name": "data_export_ready",
+                     "subject": bag(id=membership.pk, status=membership.status)},
+                    link=f"{local_link(space, 'member')}/account?section=data")
+
+
+def _load_membership(envelope):
+    return scoped(MakerspaceMembership, envelope.makerspace_id).select_related("makerspace", "user").filter(
+        pk=envelope.source_id).first()
+
+
+def _data_export_eligible(envelope):
+    from apps.data_export.models import DataExportJob
+    membership = _load_membership(envelope)
+    if (membership is None or envelope.event != "data_export_ready" or membership.status != "active"
+            or membership.user_id != envelope.recipient_id):
+        return False
+    ready = scoped(DataExportJob, envelope.makerspace_id).filter(
+        requested_by_id=membership.user_id, prepared_by_staff=True, status="available", expires_at__gt=timezone.now())
+    return any(envelope.revision == revision(membership.pk, str(pk)) for pk in ready.values_list("pk", flat=True))
+
+
+@safe_notification
+def notify_data_export_ready(membership, job_id):
+    return fanout(row=membership, space=membership.makerspace, feature="members", stream="membership",
+                  event="data_export_ready", source_kind=DATA_EXPORT_SOURCE, revision=revision(membership.pk, job_id),
+                  owner=membership.user, owner_body=_data_export_body(membership), staff=False,
+                  owner_context={"subject": bag(id=membership.pk, status=membership.status)})
+
+
 def register():
     register_source(REMINDER_SOURCE, NotificationSource(_reminder_eligible,
                                                         lambda envelope: _term_body(_load_term(envelope))))
     register_source(ERASURE_SOURCE, NotificationSource(
         _erasure_eligible, lambda envelope: _erasure_body(_load_erasure(envelope), envelope.event)))
+    register_source(DATA_EXPORT_SOURCE, NotificationSource(
+        _data_export_eligible, lambda envelope: _data_export_body(_load_membership(envelope))))

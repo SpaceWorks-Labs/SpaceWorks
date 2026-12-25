@@ -74,8 +74,8 @@ export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, 
         return <div key={addon.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line p-3">
           <span className="grid gap-0.5"><span className="font-semibold text-ink">{addon.name}</span>
             <span className="text-sm text-muted">{free ? t`Free` : money(addon.amount, currency)}{addon.description ? ` · ${addon.description}` : ""}</span></span>
-          {addon.sold_out ? <span className="text-sm font-semibold text-muted">{t`Sold out`}</span> : <div className="flex items-center gap-2">
-            {addon.variants.length ? <label className="text-sm">{t`Option`}<select className="desk-input ml-2" value={current.variantId ?? ""}
+          {addon.sold_out ? <span className="text-sm font-semibold text-muted">{t`Sold out`}</span> : <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+            {addon.variants.length ? <label className="flex min-w-0 max-w-full items-center gap-2 text-sm">{t`Option`}<select className="desk-input min-w-0 max-w-full" value={current.variantId ?? ""}
                 aria-invalid={missing || undefined} aria-describedby={missing ? errorId : undefined} onChange={event => setAddon(addon.id, { variantId: event.target.value ? Number(event.target.value) : null })}>
                 <option value="">{t`Choose`}</option>
                 {addon.variants.map(variant => <option key={variant.id} value={variant.id} disabled={variant.sold_out}>{variant.label}{variant.sold_out ? ` ${t`(sold out)`}` : ""}</option>)}

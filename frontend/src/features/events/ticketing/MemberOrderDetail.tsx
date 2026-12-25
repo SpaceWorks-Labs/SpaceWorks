@@ -31,7 +31,7 @@ function SeatRow({ seat, order, onAssign, onClaim, busy }: {
       ? t`This place was paid but could not be given. The event team has its refund to review. You do not need to pay again.` : "";
   return <li className="grid gap-2 rounded-card border border-line p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-sm font-semibold text-ink">{seat.attendee_email || t`No one named yet`}</span>
+      <span className="min-w-0 break-all text-sm font-semibold text-ink">{seat.attendee_email || t`No one named yet`}</span>
       <StatusPill label={seat.status === "claimed" ? t`Claimed` : seat.status === "void" ? t`Cancelled` : seat.invited_at ? t`Invited` : t`Unclaimed`}
         tone={seat.status === "claimed" ? "success" : seat.status === "void" ? "neutral" : "warn"} />
     </div>

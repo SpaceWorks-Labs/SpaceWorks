@@ -1,4 +1,6 @@
 """backend-B09-r9: the audit mask finds addresses and phone numbers inside text, and leaves ids alone."""
+import time
+
 import pytest
 
 from apps.audit.services import _sanitize_meta
@@ -32,3 +34,13 @@ def test_a_number_under_a_phone_key_needs_no_plus():
 ])
 def test_ids_dates_and_amounts_are_left_alone(text):
     assert _sanitize_meta({"reference": text}) == {"reference": text}
+
+
+@pytest.mark.parametrize("text", [
+    "a" * 200_000, "a@" + "a." * 100_000 + "1", "a" * 100_000 + "@" + "a" * 100_000, "a@" * 100_000,
+    "@" + "a." * 100_000, "+" * 200_000, "+1" * 100_000, "+1 ( " * 40_000, " +1" * 66_000,
+], ids=range(9))
+def test_long_text_of_the_worst_kind_is_masked_quickly(text):
+    started = time.perf_counter()
+    _sanitize_meta({"note": text})
+    assert time.perf_counter() - started < 1

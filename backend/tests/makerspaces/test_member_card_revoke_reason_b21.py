@@ -116,6 +116,8 @@ class _Rows:
 @pytest.fixture
 def upgrade(monkeypatch, settings):
     """The real migration functions with real encryption; only the tables are lists. No space is ever loaded."""
+    from apps.encryption.cache import dek_cache
+    dek_cache.clear()  # an earlier test may have used the same space and key number
     settings.PII_ENCRYPTION_ENABLED, settings.PII_KEY_BROKER = True, "local"
     tables = {"MakerspaceEncryptionKey": [], "MemberCard": [], "AuditLog": []}
     written = []
@@ -248,6 +250,25 @@ def test_the_command_finishes_the_kept_reasons(monkeypatch):
     out = StringIO()
     call_command("finish_card_reasons", stdout=out)
     assert "No typed reason is left" in out.getvalue()
+
+
+def test_the_command_finds_nothing_to_do_the_second_time(upgrade, monkeypatch):
+    from apps.encryption import services
+    works = services.configured_broker
+
+    def down():
+        raise ImproperlyConfigured("no key")
+
+    upgrade.add(1, "Took tools home", space=9)
+    monkeypatch.setattr(services, "configured_broker", down)
+    with pytest.raises(CommandError, match="1 card"):
+        call_command("finish_card_reasons")
+    monkeypatch.setattr(services, "configured_broker", works)
+    call_command("finish_card_reasons", stdout=StringIO())
+    once = dict(upgrade.cards[0])
+    assert once["revoked_reason"] == "other" and upgrade.read(once) == "Took tools home"
+    call_command("finish_card_reasons", stdout=StringIO())
+    assert upgrade.cards == [once]
 
 
 def test_the_next_key_number_skips_tables_that_do_not_exist_yet(monkeypatch):

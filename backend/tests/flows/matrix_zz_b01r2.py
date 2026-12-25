@@ -172,6 +172,9 @@ EDIT_FLOW_MATRIX = {
     ("command", "erase_purged_card_details"): _cmd(
         "tests/card_designs/test_card_erasure_backfill.py::test_the_upgrade_step_erases_once_and_reports_counts_only",
         "tests/card_designs/test_card_erasure_backfill.py::test_the_upgrade_step_erases_once_and_reports_counts_only"),
+    ("command", "finish_card_reasons"): _cmd(
+        "tests/makerspaces/test_member_card_revoke_reason_b21.py::test_the_command_finishes_the_kept_reasons",
+        "tests/makerspaces/test_member_card_revoke_reason_b21.py::test_the_command_finds_nothing_to_do_the_second_time"),
     ("command", "rewrap_pii_keys"): _cmd(
         "tests/encryption/test_rewrap_pii_keys_b22.py::test_dry_run_changes_nothing_then_the_run_moves_every_key_and_a_rerun_is_a_no_op",
         "tests/encryption/test_rewrap_pii_keys_b22.py::test_dry_run_changes_nothing_then_the_run_moves_every_key_and_a_rerun_is_a_no_op"),

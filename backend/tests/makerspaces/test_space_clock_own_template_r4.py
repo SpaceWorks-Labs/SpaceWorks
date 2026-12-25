@@ -28,3 +28,14 @@ def test_a_value_already_on_a_zone_keeps_it():
 def test_a_date_or_time_filter_stays_as_written():
     assert _render('{{ request.return_due_at|date:"H:i" }}') == "18:00"
     assert _render('{% with due=request.return_due_at %}{{ due|time:"H:i" }}{% endwith %}') == "18:00"
+
+
+def test_a_zone_the_template_prints_itself_is_not_written_twice():
+    for zone in ('date:"T"', 'time:"e"'):
+        text = _render("Return by: {{ request.return_due_at }} {{ request.return_due_at|%s }}" % zone)
+        assert text.count("IST") == 1 and "6 p.m." in text
+
+
+def test_a_filter_without_a_zone_leaves_the_bare_time_named():
+    for filtered in ('date:"H:i"', 'date:"DATETIME_FORMAT"', r'date:"H\\T"'):
+        assert "6 p.m. IST" in _render("{{ request.return_due_at }} {{ request.return_due_at|%s }}" % filtered)

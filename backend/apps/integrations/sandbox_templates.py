@@ -68,6 +68,7 @@ class _Budget:
     def __init__(self):
         self.steps = self.output = self.filtered = 0
         self.exceeded = False
+        self.zone_written = False  # the source prints a zone itself, so bare times do not add one
         self.deadline = clock.monotonic() + MAX_SECONDS
 
     def charge(self, *, steps=0, output=0, filtered=0):
@@ -163,11 +164,22 @@ class _PrintedExpression(_ChargedExpression):
 
     def resolve(self, context, ignore_failures=False):
         value = super().resolve(context, ignore_failures)
-        if isinstance(value, datetime):
+        if isinstance(value, datetime) and not _budget.get().zone_written:
             value = template_localtime(value, context.use_tz)
             if value.tzinfo is not None:
                 return clock_text(value.tzinfo, value)
         return value
+
+
+_ZONE_LETTER = re.compile(r"(?<!\\)[TeO]")
+
+
+def _writes_a_zone(filters):
+    """A ``date``/``time`` filter whose own format prints the zone; a named ``*_FORMAT`` does not count."""
+    return any(
+        function.__name__ in ("date", "time") and not lookup and not str(argument).endswith("_FORMAT")
+        and _ZONE_LETTER.search(str(argument))
+        for function, arguments in filters for lookup, argument in arguments)
 
 
 class _SandboxParser(Parser):
@@ -180,6 +192,8 @@ class _SandboxParser(Parser):
                         for lookup, argument in arguments])
             for function, arguments in expression.filters
         ]
+        if _writes_a_zone(expression.filters):
+            _budget.get().zone_written = True
         return expression
 
     def extend_nodelist(self, nodelist, node, token):

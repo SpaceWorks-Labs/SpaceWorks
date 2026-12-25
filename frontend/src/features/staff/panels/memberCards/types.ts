@@ -29,6 +29,8 @@ export type MemberCard = {
   last_emailed_at: string | null;
   revoked_at: string | null;
   revoked_reason: string;
+  /** Staff only: why the card was revoked, in their own words. Never sent to the holder. */
+  revoked_note?: string;
   created_at: string;
   updated_at: string;
 };

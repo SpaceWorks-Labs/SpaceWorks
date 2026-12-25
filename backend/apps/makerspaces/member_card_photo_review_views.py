@@ -30,7 +30,9 @@ from apps.makerspaces import member_card_storage
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.limits import check_upload_headroom
 from apps.makerspaces.member_card_admin_views import _card_for
-from apps.makerspaces.member_card_serializers import MemberCardSerializer, PhotoConsentRecordSerializer
+from apps.makerspaces.member_card_serializers import (
+    MemberCardAdminSerializer, MemberCardSerializer, PhotoConsentRecordSerializer,
+)
 from apps.makerspaces.member_card_views import OwnMemberCardMixin
 from apps.makerspaces.throttles import MemberImagePresignThrottle
 from apps.openapi_errors import errors
@@ -71,13 +73,13 @@ class MemberCardPhotoReviewView(APIView):
         return response
 
     @extend_schema(tags=["Admin memberships"], summary="Approve or reject a member-supplied card photo",
-                   request=PhotoReviewSerializer, responses={200: MemberCardSerializer, **errors(400, 401, 403, 404)})
+                   request=PhotoReviewSerializer, responses={200: MemberCardAdminSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, pk):
         card = self._card(request, pk)
         data = PhotoReviewSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         card = review.decide(request.user, card, data.validated_data["decision"], data.validated_data.get("note", ""))
-        return Response(MemberCardSerializer(card, context={"request": request}).data)
+        return Response(MemberCardAdminSerializer(card, context={"request": request}).data)
 
 
 class MemberCardPhotoFromProfileView(OwnMemberCardMixin):

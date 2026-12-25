@@ -43,6 +43,7 @@ REVIEWED = {
     'apps.integrations.notification_api_serializers.EndpointSerializer': _OWN,
     'apps.machines.serializers_machines.MachineUsageEntrySerializer': _STAFF,
     'apps.makerspaces.member_card_serializers.MemberCardSerializer': _STAFF,
+    'apps.makerspaces.member_card_serializers.MemberCardAdminSerializer': _STAFF,
     'apps.makerspaces.member_card_own_serializer.OwnMemberCardSerializer': _OWN,
     'apps.makerspaces.serializers_admission.AdmissionRequestSerializer': _STAFF,
     'apps.makerspaces.serializers_admission.AdmissionVouchOutcomeSerializer': _STAFF,

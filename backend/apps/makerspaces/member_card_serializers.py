@@ -1,11 +1,13 @@
 from django.utils.translation import gettext_lazy
 from rest_framework import serializers
 
+from apps.accounts import rbac
 from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.makerspaces.member_card_storage import PHOTO_CONSENT_VERSION, PHOTO_CONSENT_VERSIONS
 from config.locale_registry import django_languages
 from apps.makerspaces.member_card_services import REISSUE_REASONS
 from apps.makerspaces.models import MemberCard
+from apps.makerspaces.models_member_cards import MEMBER_REVOKE_REASONS
 
 
 class MemberCardSerializer(serializers.ModelSerializer):
@@ -62,6 +64,29 @@ class MemberCardSerializer(serializers.ModelSerializer):
         return CardPhotoRequest.objects.filter(member_card=obj, resolved_at__isnull=True).exists()
 
 
+class MemberCardAdminSerializer(MemberCardSerializer):
+    """The staff list and staff actions. The holder's own endpoints use the parent, which has no staff note."""
+    revoked_note = serializers.CharField(read_only=True, help_text=(
+        "Why staff revoked the card, in their own words. Hidden from staff who may not manage member cards."))
+
+    class Meta(MemberCardSerializer.Meta):
+        fields = MemberCardSerializer.Meta.fields + ("revoked_note",)
+        read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        viewer = getattr(self.context.get("request"), "user", None)
+        if not (pii_visible(viewer, instance.makerspace_id) and self._manages(viewer, instance.makerspace_id)):
+            mask_data(data, ("revoked_note",))
+        return data
+
+    def _manages(self, viewer, makerspace_id):
+        known = self.context.setdefault("manages_member_cards", {})
+        if makerspace_id not in known:
+            known[makerspace_id] = viewer is not None and rbac.can(viewer, rbac.Action.MANAGE_MEMBER_CARDS, makerspace_id)
+        return known[makerspace_id]
+
+
 class MemberCardIssueSerializer(serializers.Serializer):
     printed_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
@@ -71,8 +96,8 @@ class MemberCardReissueSerializer(serializers.Serializer):
 
 
 class MemberCardRevokeSerializer(serializers.Serializer):
-    # A code of `MEMBER_REVOKE_REASONS`; the service stores anything else as "other".
-    reason = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    reason = serializers.CharField(max_length=32, required=False, allow_blank=True, help_text=(
+        f"One of: {', '.join(MEMBER_REVOKE_REASONS)}. Any other value is stored as \"other\"; write your own words in `note`."))
     # Release 2 L3: staff must say why (stored encrypted on the card, never in audit meta).
     note = serializers.CharField(max_length=500, min_length=3)
 

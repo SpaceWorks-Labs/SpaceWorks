@@ -76,6 +76,12 @@ describe("member cards (screens-02b)", () => {
     expect(screen.getByText("Membership ended")).toBeVisible();
   });
 
+  it("backend-B21 r4 F2: staff read why a card was revoked, in their own words", () => {
+    table([card({ is_active: false, revoked_reason: "other", revoked_note: "Took tools home" })], "revoked");
+    expect(screen.getByText("Other reason")).toBeVisible();
+    expect(screen.getByText("Took tools home")).toBeVisible();
+  });
+
   it("F22: the reissue dialog is one translated sentence with worded reasons", () => {
     const locale = i18n.locale;
     i18n.loadAndActivate({ locale: "de", messages: {

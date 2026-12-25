@@ -58,6 +58,9 @@ export function CardsTable({
             {card.revoked_reason ? (
               <span className="text-xs text-muted">{revokeReasonLabel(card.revoked_reason)}</span>
             ) : null}
+            {card.revoked_note ? (
+              <span className="w-full whitespace-pre-line break-words text-xs text-muted">{card.revoked_note}</span>
+            ) : null}
           </span>
         ),
     },

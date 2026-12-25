@@ -23,13 +23,13 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import member_card_services, member_card_templates
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_card_serializers import (
+    MemberCardAdminSerializer,
     MemberCardIssueSerializer,
     MemberCardPrintSerializer,
     MemberCardReissueSerializer,
     MemberCardResolveResultSerializer,
     MemberCardResolveSerializer,
     MemberCardRevokeSerializer,
-    MemberCardSerializer,
     MemberCardTemplateSerializer,
 )
 from apps.makerspaces.member_unit_scope import (
@@ -87,7 +87,7 @@ class MemberCardListView(APIView):
     @extend_schema(operation_id="api_v1_admin_makerspaces_member_cards_list",
                    tags=[TAG], summary="List member cards", request=None,
                    parameters=[OpenApiParameter("status", str, OpenApiParameter.QUERY, description="active | revoked")],
-                   responses={200: page_schema("MemberCardPage", MemberCardSerializer), **ERRORS})
+                   responses={200: page_schema("MemberCardPage", MemberCardAdminSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         makerspace = _makerspace_for(request.user, rbac.Action.SCAN_MEMBER_CARDS, makerspace_id)
         queryset = MemberCard.objects.filter(makerspace=makerspace).select_related("membership__user")
@@ -100,14 +100,14 @@ class MemberCardListView(APIView):
             queryset = queryset.filter(revoked_at__isnull=False)
         paginator = _Pagination()
         page = paginator.paginate_queryset(queryset.order_by("card_number"), request, view=self)
-        return paginator.get_paginated_response(MemberCardSerializer(page, many=True, context={"request": request}).data)
+        return paginator.get_paginated_response(MemberCardAdminSerializer(page, many=True, context={"request": request}).data)
 
 
 class MemberCardIssueView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=[TAG], summary="Issue a card to a membership", request=MemberCardIssueSerializer,
-                   responses={201: MemberCardSerializer, **ERRORS})
+                   responses={201: MemberCardAdminSerializer, **ERRORS})
     def post(self, request, makerspace_id, membership_id):
         makerspace = _makerspace_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, makerspace_id)
         membership = get_object_or_404(MakerspaceMembership, pk=membership_id, makerspace=makerspace)
@@ -117,34 +117,34 @@ class MemberCardIssueView(APIView):
         card = member_card_services.issue_card(
             request.user, membership, printed_name=serializer.validated_data.get("printed_name", "")
         )
-        return Response(MemberCardSerializer(card, context={"request": request}).data, status=status.HTTP_201_CREATED)
+        return Response(MemberCardAdminSerializer(card, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class MemberCardReissueView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=[TAG], summary="Reissue (rotate the QR of) a card", request=MemberCardReissueSerializer,
-                   responses={200: MemberCardSerializer, **ERRORS})
+                   responses={200: MemberCardAdminSerializer, **ERRORS})
     def post(self, request, pk):
         card = _card_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, pk)
         serializer = MemberCardReissueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         card = member_card_services.reissue_card(request.user, card, reason=serializer.validated_data["reason"])
-        return Response(MemberCardSerializer(card, context={"request": request}).data)
+        return Response(MemberCardAdminSerializer(card, context={"request": request}).data)
 
 
 class MemberCardRevokeView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=[TAG], summary="Revoke a card (redacts name and photo)", request=MemberCardRevokeSerializer,
-                   responses={200: MemberCardSerializer, **ERRORS})
+                   responses={200: MemberCardAdminSerializer, **ERRORS})
     def post(self, request, pk):
         card = _card_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, pk)
         serializer = MemberCardRevokeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         card = member_card_services.revoke_card(request.user, card, reason=serializer.validated_data.get("reason") or "revoked",
                                                 note=serializer.validated_data["note"])
-        return Response(MemberCardSerializer(card, context={"request": request}).data)
+        return Response(MemberCardAdminSerializer(card, context={"request": request}).data)
 
 
 def _pdf_response(pdf, filename):

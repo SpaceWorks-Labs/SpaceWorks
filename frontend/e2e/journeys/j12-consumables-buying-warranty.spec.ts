@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { API_URL, EVIDENCE_FIXTURE } from "../helpers";
+import { API_URL, EVIDENCE_FIXTURE, alerts, ownText } from "../helpers";
 import { StaffApi, isoIn, rowsOf, staffConsole, unique } from "../r2";
 import {
-  DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, expectStock, fromMenu, newContainer, newMachine, newPerson,
+  DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, expectStock, fromMenu, newContainer, newMachine, newMachineManager, newPerson,
   newProduct, newStaff, newUnits, space, withFeaturesOff,
 } from "./support-a";
 
@@ -19,7 +19,7 @@ async function fillWarranty(page: Page, vendor: string) {
   const section = page.getByRole("dialog").last();
   await expect(section.getByRole("heading", { name: "Warranty", exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(section.getByRole("group", { name: "Purchased" }).getByRole("textbox").or(section.getByRole("group", { name: "Purchased" }).locator("input"))).toBeEnabled({ timeout: 15_000 });
-  await expect(section.getByRole("alert"), "a tool without a warranty is not an error").toHaveCount(0);
+  await expect(alerts(section), "a tool without a warranty is not an error").toHaveCount(0);
   const field = (name: string) => section.getByRole("group", { name, exact: true }).locator("input");
   await field("Purchased").fill(day(-24 * 30));
   await field("Expires").fill(day(24 * 400));
@@ -27,7 +27,7 @@ async function fillWarranty(page: Page, vendor: string) {
   await section.getByRole("button", { name: "Save changes" }).click();
   await expect(section.getByRole("button", { name: "Save changes" })).toHaveCount(0, { timeout: 15_000 });
   await section.getByLabel("Add warranty documents").setInputFiles(EVIDENCE_FIXTURE);
-  await expect(section.getByText("evidence.jpg")).toBeVisible({ timeout: 20_000 });
+  await expect(ownText(section, "evidence.jpg")).toBeVisible({ timeout: 20_000 });
 }
 
 test("a consumable is logged as used until it is low, and never below nothing", async ({ browser, request }) => {
@@ -122,7 +122,7 @@ test("a purchase goes from the list to the shelf, once", async ({ browser, reque
     await expect(page.getByText(/1 receipt/).first()).toBeVisible();
     await page.getByRole("button", { name: "Move to inventory", exact: true }).click();
     const move = page.getByRole("dialog", { name: "Move to inventory" });
-    await move.getByText("Top up", { exact: true }).click();
+    await ownText(move, "Top up", { exact: true }).click();
     await move.getByRole("combobox", { name: "Existing product" }).fill(item.name);
     await page.getByRole("option", { name: new RegExp(item.name) }).first().click();
     await move.getByRole("button", { name: "Move", exact: true }).click();
@@ -146,10 +146,10 @@ test("a tool and a machine without a warranty get one, with a private document",
   await staff.installModules("containers", "asset_units", "machines");
   await staff.enableFeatures("inventory.warranty", "machines.warranty");
   const keeper = await newStaff(request, staff, "Papers", "inventory_manager");
-  const mechanic = await newStaff(request, staff, "Mechanic", "machine_manager");
   const box = await newContainer(staff, "Warranty box");
   const { units: [unit] } = await newUnits(staff, "Journey scope", 1, { box: box.id });
   const machine = await newMachine(staff, "Journey lathe");
+  const mechanic = await newMachineManager(request, staff, "Mechanic", machine.typeId);
   const page = await newPerson(browser, DESK);
   const workshop = await newPerson(browser, DESK);
   try {
@@ -163,7 +163,7 @@ test("a tool and a machine without a warranty get one, with a private document",
     await drawer.getByRole("tab", { name: "Contents" }).or(drawer.getByRole("button", { name: "Contents" })).first().click();
     await openPapers();
     await expect(drawer.getByRole("group", { name: "Vendor", exact: true }).locator("input")).toHaveValue("Journey Optics", { timeout: 15_000 });
-    await expect(drawer.getByText("evidence.jpg")).toBeVisible();
+    await expect(ownText(drawer, "evidence.jpg")).toBeVisible();
     await expect(drawer.getByText("Active", { exact: true }).first()).toBeVisible();
     const kept = await staff.get<Warranty>(`/admin/assets/${unit.id}/warranty`);
     expect(kept).toMatchObject({ vendor_name: "Journey Optics", warranty_expires_on: day(24 * 400) });

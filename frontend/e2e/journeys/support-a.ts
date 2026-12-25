@@ -87,10 +87,19 @@ export type StaffSlug = "space_manager" | "inventory_manager" | "machine_manager
 
 /** A fresh person holding built-in staff roles, still inside the three-day two-step grace. */
 export async function newStaff(request: APIRequestContext, staff: StaffApi, label: string, ...roles: StaffSlug[]): Promise<Person> {
+  return grantStaff(request, staff, label, roles, []);
+}
+
+/** A machine manager for these machine types; without a type (or a machine) the role reaches no machine at all. */
+export async function newMachineManager(request: APIRequestContext, staff: StaffApi, label: string, ...typeIds: number[]): Promise<Person> {
+  return grantStaff(request, staff, label, ["machine_manager"], typeIds);
+}
+
+async function grantStaff(request: APIRequestContext, staff: StaffApi, label: string, roles: StaffSlug[], typeIds: number[]): Promise<Person> {
   const person = await newMember(staff, label);
   const platform = await platformApi(request);
   const granted = await platform.post<{ kind: string }>(`/admin/makerspaces/${staff.makerspaceId}/staff-roles/`, {
-    user_id: person.userId, roles, machine_type_ids: [], machine_ids: [],
+    user_id: person.userId, roles, machine_type_ids: typeIds, machine_ids: [],
   });
   expect(granted.kind).toBe("granted");
   return person;

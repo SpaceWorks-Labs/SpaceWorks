@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { ownText } from "../helpers";
 import { StaffApi, escapeRegExp, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, expectStock, issuedRequest,
@@ -77,7 +78,7 @@ test("a container is counted on a phone, one item is short, and only that item c
     await desk.getByRole("button", { name: "Approve", exact: true }).click();
     await desk.getByRole("button", { name: /^Apply adjustments/ }).first().click();
     const confirm = applyDialog(desk);
-    await expect(confirm.getByText(/This can't be undone here/)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(confirm, /This can't be undone here/)).toBeVisible({ timeout: 15_000 });
     await expectStock(staff, short.id, { available_quantity: 4 });
     await confirm.getByRole("button", { name: "Apply adjustments" }).click();
     await expect.poll(async () => (await session(staff, id)).status).toBe("applied");

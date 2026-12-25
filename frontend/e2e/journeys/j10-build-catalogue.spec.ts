@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { API_URL, EVIDENCE_FIXTURE, SEED } from "../helpers";
+import { API_URL, EVIDENCE_FIXTURE, SEED, ownText } from "../helpers";
 import { StaffApi, escapeRegExp, staffConsole, unique } from "../r2";
 import {
-  DESK, PHONE, allRows, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, expectStock, newContainer,
+  DESK, PHONE, allRows, auditRows, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, expectStock, newContainer,
   newPerson, newProduct, newStaff, newUnits, platformConsole, product, secondSpace, space, withModuleOff, type Container, type Product,
 } from "./support-a";
 
@@ -75,7 +75,7 @@ test("an item goes public with a photo and a count, the count is hidden again, a
     await expect(drawer.getByRole("button", { name: "Save changes" })).toHaveCount(0, { timeout: 15_000 });
     await visitor.reload();
     await expect(visitor.getByRole("heading", { name }).first()).toBeVisible({ timeout: 15_000 });
-    await expect(visitor.getByText("5 available")).toHaveCount(0);
+    await expect(ownText(visitor, "5 available")).toHaveCount(0);
     const hidden = await (await publicItem(visitor, item.id)).json() as PublicItem;
     expect(hidden.availability, "the count does not leave the server").toBeNull();
     expect(Object.keys(hidden)).not.toContain("available_quantity");
@@ -91,6 +91,7 @@ test("an item goes public with a photo and a count, the count is hidden again, a
     expect(await inventory(staff, name)).toHaveLength(0);
     expect(await inventory(staff, name, "true"), "the record is kept").toHaveLength(1);
     await expectAudit(staff, "inventory.created", item.id);
+    expect((await auditRows(staff, "inventory.updated", item.id)).length, "hiding the count and archiving are both recorded").toBeGreaterThanOrEqual(2);
   } finally {
     await page.context().close();
     await visitor.context().close();
@@ -162,8 +163,12 @@ test("containers, printed labels, and a label that stops working once it is revo
     await page.getByRole("radio", { name: "Units", exact: true }).click();
     await page.getByRole("combobox", { name: "Inventory item" }).fill(item.name);
     await page.getByRole("option", { name: new RegExp(escapeRegExp(item.name)) }).first().click();
+    // The box says 50 for a new batch: labels for units that do not exist would add 48 units to the stock.
+    await page.getByLabel("Unit count", { exact: true }).fill("2");
     await page.getByRole("button", { name: "Generate missing/new unit QRs" }).click();
-    await expect(page.getByText("2 QR labels in this batch")).toBeVisible({ timeout: 20_000 });
+    await expect(ownText(page, "2 QR labels in this batch")).toBeVisible({ timeout: 20_000 });
+    const batchPage = page.url();
+    await expectStock(staff, item.id, { total_quantity: 2, available_quantity: 2 });
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download all (ZIP)" }).click();
     expect((await download).suggestedFilename()).toMatch(/\.zip$/i);
@@ -181,8 +186,7 @@ test("containers, printed labels, and a label that stops working once it is revo
     await expectPlainWords(page.getByRole("main").getByRole("alert").first());
 
     // The batch that held the revoked label still opens and still prints the other one.
-    await page.goto(space("admin/qr"));
-    await page.getByText(title).first().click();
+    await page.goto(batchPage);
     await expect(page.getByRole("heading", { name: title })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(units[1].asset_tag).first()).toBeVisible();
     await page.setViewportSize(PHONE);
@@ -219,6 +223,8 @@ test("stock moves between containers and to another space without changing the t
     expect([await inside(shelf), await inside(trolley)]).toEqual([6, 4]);
 
     // An inventory manager of one space has no say in another: the form does not offer it and the server refuses it.
+    await tooMany.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(tooMany.getByLabel("Destination container")).toBeVisible();
     await expect(tooMany.getByLabel("Destination makerspace")).toHaveCount(0);
     const keeperApi = await StaffApi.open(request, keeper.account);
     const [source] = await inventory(staff, item.name).then((rows) => rows.filter((row) => row.id === item.id));

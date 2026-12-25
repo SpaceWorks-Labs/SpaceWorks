@@ -471,7 +471,7 @@ export const registry: AreaRegistry = {
     } },
     "features/staff/eventCredentials/CertificatePublicationControls.tsx": { flow: "Certificate public-verification policy", states: {
       "apply with version": ["features/staff/__conditions__/EventStaffControls.conditions.test.tsx > is locked until the policy has loaded, then applies the checked policy with the event version"],
-      "invalid certificate IDs": ["features/staff/__conditions__/EventStaffControls.conditions.test.tsx > certificate IDs must be unique positive numbers: otherwise it says so and cannot send"],
+      "certificates chosen by name, no id box": ["features/staff/__conditions__/EventStaffControls.conditions.test.tsx > offers issued certificates by the recipient's name, never a box for numbers"],
       "stale version": ["features/staff/__conditions__/EventStaffControls.conditions.test.tsx > a stale event version shows the version-conflict sentence and keeps the choice"],
       "double submit": ["features/staff/__conditions__/EventStaffControls.conditions.test.tsx > sends the policy once while it is in flight"],
     } },

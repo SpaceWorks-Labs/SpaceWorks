@@ -29,5 +29,17 @@ export const registry: AreaRegistry = {
     "features/staff/RefundReceiptAmendDialog.tsx",
   ],
   pendingCeiling: 0,
-  flows: { ...part1Flows, ...part2Flows },
+  flows: {
+    "features/staff/refunds/PriceDropOpenItems.tsx": {
+      flow: "Settle money no refund case could carry",
+      states: {
+        "confirmed settle": ["features/staff/refunds/PriceDropOpenItems.test.tsx > lists money no refund case could carry and settles it after a confirmation"],
+      },
+    },
+    "features/staff/refunds/RefundBulkMatching.tsx": {
+      flow: "Decide all matching refunds at once",
+      states: {
+        "totals before approval": ["features/staff/refunds/RefundQueue.test.tsx > shows counts and totals per currency before approving a bulk refund"],
+      },
+    }, ...part1Flows, ...part2Flows },
 };

@@ -17,7 +17,7 @@ export const flows: Record<string, EditFlow> = {
     states: {
       "provider choice": ["features/staff/analytics/GrafanaSettings.test.tsx > saves the dashboard tool choice through the Grafana connection"],
       "write-only token and confirmed removal": ["features/staff/analytics/GrafanaSettings.test.tsx > never prefills the token, replaces it write-only and confirms removal"],
-      "dashboard and connection fields": ["features/staff/analytics/GrafanaSettings.test.tsx > saves the URL, organization and dashboards"],
+      "dashboard and connection fields": ["features/staff/analytics/GrafanaSettings.test.tsx > saves the changed dashboards"],
       "connection checks": ["features/staff/analytics/GrafanaSettings.test.tsx > shows each connection check and downloads the bundle as a zip"],
       "view-only authority": ["features/staff/analytics/GrafanaSettings.test.tsx > gives a viewer no settings"],
       "cancel token removal": ["features/staff/analytics/__conditions__/GrafanaWrites.conditions.test.tsx > cancels Grafana token removal without sending a write"],

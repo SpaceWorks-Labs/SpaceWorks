@@ -24,6 +24,54 @@ export const registry: AreaRegistry = {
   ],
   pendingCeiling: 0,
   flows: {
+    "features/staff/panels/machine/adapters/useSaveTypeProfile.ts": {
+      "flow": "Set safety defaults per machine type",
+      "states": {
+        "saved": [
+          "features/staff/panels/machine/adapters/AdapterExtras.test.tsx > edits a machine type's safety defaults"
+        ],
+        "no machine types": [
+          "features/staff/panels/machine/adapters/AdapterAccess.states.test.tsx > says there are no machine types yet"
+        ],
+        "out of range": [
+          "features/staff/panels/machine/adapters/AdapterAccess.states.test.tsx > rejects a minutes value out of range and sends nothing"
+        ],
+        "refused": [
+          "features/staff/panels/machine/adapters/AdapterAccess.states.test.tsx > shows a refused save in the form"
+        ],
+        "no device adapters": [
+          "features/staff/panels/machine/typeWizard/wizardSteps.states.test.tsx > shows the template safety values as notes when device adapters are unavailable"
+        ],
+        "adapters available: template start / bad number / refused": [
+          "features/staff/panels/machine/typeWizard/wizardSteps.states.test.tsx > starts the safety form from the template when nothing is saved, refuses a bad number and shows a refused save"
+        ]
+      }
+    },
+    "features/staff/panels/machine/adapters/useSaveBindingConfig.ts": {
+      "flow": "Save a target's safety settings and laser caps",
+      "states": {
+        "follows the type / overrides": [
+          "features/staff/panels/machine/adapters/AdapterBindings.states.test.tsx > starts a value on the machine type's setting and sends nothing for a key left inheriting, keeping the pointer caps",
+          "features/staff/panels/machine/adapters/AdapterExtras.test.tsx > shows which safety values follow the type and which are overridden, and saves only the overrides"
+        ],
+        "out of range": [
+          "features/staff/panels/machine/adapters/AdapterBindings.states.test.tsx > rejects a value outside 1 to 1440 and does not send it"
+        ],
+        "refused / revoked adapter": [
+          "features/staff/panels/machine/adapters/AdapterBindings.states.test.tsx > shows a refused save in the form and disables saving on a revoked adapter"
+        ],
+        "out of range / refused / keeps other overrides": [
+          "features/staff/panels/machine/adapters/AdapterWatch.states.test.tsx > rejects out-of-range laser limits, keeps the other overrides when saving and shows a refusal"
+        ]
+      }
+    },
+    "features/staff/panels/machine/ServiceQueueDialog.tsx": {
+      flow: "Fail or cancel a service job from the queue",
+      states: {
+        "cancel with material used": ["features/staff/panels/machine/ServiceConsoleCancel.test.tsx > pre-fills the material used so far and sends the confirmed amount"],
+        "fail with fault": ["features/staff/panels/machine/MachineServiceConsole.test.tsx > fails a job with what went wrong and whose fault, so a space fault re-queues it (decision 2138)"],
+      },
+    },
     "features/incidents/api.ts": {
       "flow": "Record, triage and follow up incidents (staff) and report one (member)",
       "states": {
@@ -275,7 +323,7 @@ export const registry: AreaRegistry = {
       "flow": "Hand a finished job to the member at the pickup desk",
       "states": {
         "ready to collect": [
-          "features/staff/panels/machine/HandoverConsole.test.tsx > searches loaded requesters, shows unpaid money, and hands over through the collect dialog (MC3)"
+          "features/staff/panels/machine/HandoverConsole.test.tsx > searches requesters on the server, shows unpaid money, and hands over through the collect dialog (MC3)"
         ],
         "payment due": [
           "features/staff/panels/machine/HandoverConsole.test.tsx > says the charge is due when pay-before-pickup refuses, and offers no cash button without authority"
@@ -289,7 +337,7 @@ export const registry: AreaRegistry = {
       "flow": "Hand a finished machine job to its requester",
       "states": {
         "ready, paid": [
-          "features/staff/panels/machine/HandoverConsole.test.tsx > searches loaded requesters, shows unpaid money, and hands over through the collect dialog (MC3)"
+          "features/staff/panels/machine/HandoverConsole.test.tsx > searches requesters on the server, shows unpaid money, and hands over through the collect dialog (MC3)"
         ],
         "ready, payment due": [
           "features/staff/panels/machine/HandoverConsole.test.tsx > says the charge is due when pay-before-pickup refuses, and offers no cash button without authority",
@@ -364,8 +412,8 @@ export const registry: AreaRegistry = {
         "materials switch off": [
           "features/staff/panels/machine/MachinePanels.states.test.tsx > offers no add form and reads no materials while the materials switch is off"
         ],
-        "intake schema: invalid JSON / not custom": [
-          "features/staff/panels/machine/MachinePanels.states.test.tsx > refuses invalid intake JSON before sending, and offers the schema only for a custom type with intake on"
+        "member questions: custom type with intake on": [
+          "features/staff/panels/machine/MachinePanels.states.test.tsx > offers the member questions only for a custom type with intake on"
         ],
         "refused": [
           "features/staff/panels/machine/MachinePanels.states.test.tsx > shows a refused material"
@@ -490,21 +538,6 @@ export const registry: AreaRegistry = {
         ]
       }
     },
-    "features/staff/panels/machine/adapters/AdapterConfig.tsx": {
-      "flow": "Override a target's safety settings, or follow the machine type",
-      "states": {
-        "follows the type / overrides": [
-          "features/staff/panels/machine/adapters/AdapterBindings.states.test.tsx > starts a value on the machine type's setting and sends nothing for a key left inheriting, keeping the pointer caps",
-          "features/staff/panels/machine/adapters/AdapterExtras.test.tsx > shows which safety values follow the type and which are overridden, and saves only the overrides"
-        ],
-        "out of range": [
-          "features/staff/panels/machine/adapters/AdapterBindings.states.test.tsx > rejects a value outside 1 to 1440 and does not send it"
-        ],
-        "refused / revoked adapter": [
-          "features/staff/panels/machine/adapters/AdapterBindings.states.test.tsx > shows a refused save in the form and disables saving on a revoked adapter"
-        ]
-      }
-    },
     "features/staff/panels/machine/adapters/AdapterControls.tsx": {
       "flow": "Pause, resume, cancel, power or unlock a bound target",
       "states": {
@@ -617,23 +650,6 @@ export const registry: AreaRegistry = {
         ]
       }
     },
-    "features/staff/panels/machine/adapters/AdapterTypeProfiles.tsx": {
-      "flow": "Set safety defaults per machine type",
-      "states": {
-        "saved": [
-          "features/staff/panels/machine/adapters/AdapterExtras.test.tsx > edits a machine type's safety defaults"
-        ],
-        "no machine types": [
-          "features/staff/panels/machine/adapters/AdapterAccess.states.test.tsx > says there are no machine types yet"
-        ],
-        "out of range": [
-          "features/staff/panels/machine/adapters/AdapterAccess.states.test.tsx > rejects a minutes value out of range and sends nothing"
-        ],
-        "refused": [
-          "features/staff/panels/machine/adapters/AdapterAccess.states.test.tsx > shows a refused save in the form"
-        ]
-      }
-    },
     "features/staff/panels/machine/adapters/AdapterWatch.tsx": {
       "flow": "Open, snapshot and stop a camera watch",
       "states": {
@@ -703,14 +719,6 @@ export const registry: AreaRegistry = {
         ],
         "jog refused / clear position": [
           "features/staff/panels/machine/adapters/AdapterWatch.states.test.tsx > asks before clearing a saved position and shows a refused jog"
-        ]
-      }
-    },
-    "features/staff/panels/machine/adapters/ShelfPointerLimits.tsx": {
-      "flow": "Set the laser power and on-time caps of a shelf pointer",
-      "states": {
-        "out of range / refused / keeps other overrides": [
-          "features/staff/panels/machine/adapters/AdapterWatch.states.test.tsx > rejects out-of-range laser limits, keeps the other overrides when saving and shows a refusal"
         ]
       }
     },
@@ -941,17 +949,6 @@ export const registry: AreaRegistry = {
         ],
         "refused": [
           "features/staff/panels/machine/typeWizard/wizardSteps.states.test.tsx > shows a refused pricing save"
-        ]
-      }
-    },
-    "features/staff/panels/machine/typeWizard/StepSafety.tsx": {
-      "flow": "Set a machine type's adapter safety defaults",
-      "states": {
-        "no device adapters": [
-          "features/staff/panels/machine/typeWizard/wizardSteps.states.test.tsx > shows the template safety values as notes when device adapters are unavailable"
-        ],
-        "adapters available: template start / bad number / refused": [
-          "features/staff/panels/machine/typeWizard/wizardSteps.states.test.tsx > starts the safety form from the template when nothing is saved, refuses a bad number and shows a refused save"
         ]
       }
     },

@@ -37,5 +37,19 @@ export const registry: AreaRegistry = {
     "features/staff/TenantMigrationUpload.tsx",
   ],
   pendingCeiling: 0,
-  flows: { ...part1Flows, ...part2Flows },
+  flows: {
+    "features/staff/platformConsole/KeyCopyReminder.tsx": {
+      flow: "Confirm that the recovery keys were copied",
+      states: {
+        "confirmed": ["features/staff/platformConsole/KeyCopyReminder.test.tsx > names each file and goes away only after the operator confirms"],
+        "save failed": ["features/staff/platformConsole/KeyCopyReminder.test.tsx > keeps the reminder and says why when saving fails"],
+      },
+    },
+    "features/staff/platformConsole/MovedSpacesSection.tsx": {
+      flow: "Recover a moved space",
+      states: {
+        "recover": ["features/staff/platformConsole/MovedSpacesSection.test.tsx > recovers an archived source with the target's abort receipt"],
+        "load failed": ["features/staff/platformConsole/MovedSpacesSection.test.tsx > a failed load offers Retry instead of claiming nothing moved"],
+      },
+    }, ...part1Flows, ...part2Flows },
 };

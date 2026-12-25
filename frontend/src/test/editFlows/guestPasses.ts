@@ -6,6 +6,19 @@ export const registry: AreaRegistry = {
   owns: ["features/guestPasses/"],
   pendingCeiling: 0,
   flows: {
+    "features/guestPasses/member/GuestInvitations.tsx": {
+      flow: "Accept an offered guest pass",
+      states: {
+        "price changed": ["features/guestPasses/member/GuestInvitations.offerChanged.test.tsx > sends the price shown, shows the new one when it changed and accepts that one next"],
+      },
+    },
+    "features/guestPasses/staff/StaffInvitations.tsx": {
+      flow: "Invite a guest and take open invitations back",
+      states: {
+        "unknown address": ["features/guestPasses/staff/StaffInvitations.test.tsx > tells staff that an unknown address is invited and keeps the dialog open to say so"],
+        "open invitations": ["features/guestPasses/staff/StaffInvitations.test.tsx > lists open invitations with a way to take one back, and marks a walk-in's address as not confirmed"],
+      },
+    },
     "features/guestPasses/member/BringAGuest.tsx": {
       flow: "Invite a guest for today or withdraw one of your sponsored passes",
       states: {

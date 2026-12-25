@@ -63,6 +63,14 @@ export const registry: AreaRegistry = {
   ],
   pendingCeiling: 0,
   flows: {
+    "features/staff/memberActivity/PersonDataRequests.tsx": {
+      flow: "Record a person's data export or erasure request",
+      states: {
+        "export": ["features/staff/memberActivity/PersonDataRequests.test.tsx > asks how the request arrived before it prepares a member's export, and never offers the file"],
+        "erasure": ["features/staff/memberActivity/PersonDataRequests.test.tsx > records an erasure request with its reason"],
+        "walk-in": ["features/staff/memberActivity/PersonDataRequests.test.tsx > opens a walk-in's file to hand it over, and hides erasure where it cannot be recorded"],
+      },
+    },
     ...part1Flows, ...part2Flows,
     "features/staff/modules/ModulePurgeDrawer.tsx": {
       flow: "Preview records before authorizing module purge",

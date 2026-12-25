@@ -113,7 +113,7 @@ export const flows: AreaRegistry["flows"] = {
       "low stock filter": ["features/staff/shop/ShopDrillDown.test.tsx > shows only items that need reordering on request"],
     } },
     "features/staff/sponsors/CampaignsEditor.tsx": { flow: "Campaigns and funds", states: {
-      "new campaign": ["features/staff/sponsors/__conditions__/GiftsPledgesCampaigns.conditions.test.tsx > creates a campaign with a slug made from the name"],
+      "new campaign": ["features/staff/sponsors/__conditions__/GiftsPledgesCampaigns.conditions.test.tsx > creates a campaign from its name and leaves the link name to the server"],
       "field refused (400)": ["features/staff/sponsors/__conditions__/GiftsPledgesCampaigns.conditions.test.tsx > a refused name sits on the Name field and the typed values stay"],
       "viewer cannot record": ["features/staff/sponsors/__conditions__/GiftsPledgesCampaigns.conditions.test.tsx > a viewer who cannot record sees the campaigns with no New or Edit button"],
     } },

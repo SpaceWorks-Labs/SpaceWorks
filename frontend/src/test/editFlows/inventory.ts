@@ -227,7 +227,7 @@ export const registry: AreaRegistry = {
           "features/inventory/WaitlistJoin.test.tsx > shows the server's 'request it instead' refusal"
         ],
         "signed out / off / available": [
-          "features/inventory/WaitlistJoin.test.tsx > stays hidden when signed out, switched off or the item is available"
+          "features/inventory/WaitlistJoin.test.tsx > stays hidden when switched off or the item is available", "features/inventory/WaitlistJoin.test.tsx > offers sign-in to someone signed out, only where the space has member accounts (screens-09 F18)"
         ]
       }
     },

@@ -144,7 +144,7 @@ export const flows: AreaRegistry["flows"] = {
       "prices changed": ["features/shop/ShopCheckout.test.tsx > shows the new total when prices changed and places the order on the new digest once confirmed"],
       "lost response, retried": ["features/shop/ShopCheckout.test.tsx > sends the same Idempotency-Key when the order is submitted again after a lost response"],
       "double submit": ["features/shop/ShopCheckout.test.tsx > does not place a second order while the first is still being placed"],
-      "refused": ["features/shop/__conditions__/GuestShopEdits.conditions.test.tsx > a refused order says what happened in plain words, nothing is cleared, and a retry uses a fresh key"],
+      "refused": ["features/shop/__conditions__/GuestShopEdits.conditions.test.tsx > a refused order says what happened in plain words, nothing is cleared, and a retry keeps its key"],
       "event pickup": ["features/shop/ShopCheckout.eventPickup.test.tsx > starts at the space when no event was chosen", "features/shop/ShopCheckout.eventPickup.test.tsx > preselects the event an event page linked from, then forgets it once the order is placed"],
     } },
     "features/shop/ShopGuestPayOnline.tsx": { flow: "A guest pays an order online again", states: {

@@ -6,6 +6,15 @@ export const registry: AreaRegistry = {
   owns: ["features/community/"],
   pendingCeiling: 0,
   flows: {
+    "features/community/member/GuardianLinkCard.tsx": {
+      flow: "Connect as a guardian from the e-mailed link",
+      states: {
+        "connect and consent": ["features/community/member/GuardianLink.test.tsx > connects the guardian from the e-mailed link and then offers the consent to sign (screens-07 r2 F1)"],
+        "signed out": ["features/community/member/GuardianLink.test.tsx > asks a signed-out guardian to sign in first and keeps the link for afterwards"],
+        "wrong account": ["features/community/member/GuardianLink.test.tsx > says why another account cannot use the link and keeps it for the right one"],
+        "not the guardian": ["features/community/member/GuardianLink.test.tsx > lets the connected account say it is not the guardian"],
+      },
+    },
     "features/community/lostFound/LostFoundDesk.tsx": {
       flow: "Log found property and resolve claims or disposal",
       states: {
@@ -170,7 +179,7 @@ export const registry: AreaRegistry = {
     "features/community/settings/GuestWaiverSettings.tsx": {
       flow: "Change whether the visitor waiver applies with or without guest passes",
       states: {
-        "guest passes off and exactly the waiver switches sent": ["features/community/settings/CommunitySettings.test.tsx > turns the gate on with passes off and sends only the two waiver switches"],
+        "guest passes off and exactly the waiver switches sent": ["features/community/settings/CommunitySettings.test.tsx > turns the gate on with passes off and sends the two waiver switches together"],
         "initial loading": ["features/guestPasses/settings/SettingsLoadStates.test.tsx > shows a polite loading status while %s load, with no form controls"],
         "outage recovery": ["features/community/settings/CommunitySettings.test.tsx > shows a load error with a retry"],
         "role denied": ["features/guestPasses/settings/__conditions__/PolicySettings.conditions.test.tsx > shows a 403 for %s without editable controls or Retry"],

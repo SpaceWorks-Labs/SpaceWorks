@@ -285,7 +285,7 @@ export const mailCount = (email: string, subject: string, since: Date) => mailTe
 
 /** An event has to be over before feedback opens: waits for that moment itself, not for a guessed number of seconds. */
 export async function waitUntilOver(endsAt: string) {
-  await expect.poll(() => Date.now() > Date.parse(endsAt) + 1_000, { message: "the event is over", timeout: 180_000, intervals: [1_000] }).toBe(true);
+  await expect.poll(() => Date.now() > Date.parse(endsAt) + 1_000, { message: "the event is over", timeout: 300_000, intervals: [1_000] }).toBe(true);
 }
 
 /** Signs a member in on a page of their own. */

@@ -1,13 +1,17 @@
 import { t } from "@lingui/core/macro";
+import { lazy } from "react";
 
 import { ListLayout } from "../../../components/layouts";
 import { featureEnabled } from "../../../lib/features";
-import { ProgrammesTab } from "../../organizations/idProgrammes/ProgrammesTab";
 import { useOpsTabs } from "../opsPresentation";
 import { MembersUnitsTab } from "../units/MembersUnitsTab";
 import { useUnitLimited } from "../units/unitLimit";
-import { DesignTab } from "./memberCards/DesignTab";
 import type { Makerspace } from "./shared";
+
+// This module is part of the console's first download (the tab router renders it on every tab), so the two
+// card pages, which carry the card designer, load only when one of them is opened.
+const ProgrammesTab = lazy(() => import("../../organizations/idProgrammes/ProgrammesTab").then((m) => ({ default: m.ProgrammesTab })));
+const DesignTab = lazy(() => import("./memberCards/DesignTab").then((m) => ({ default: m.DesignTab })));
 
 // UI-FIX-ROLES M2. A custom role may hold only a unit, ID-programme or card-design-approval action. These
 // pages reuse the sections that already exist (Members › Units, Cards › ID programmes, Cards › Card design),

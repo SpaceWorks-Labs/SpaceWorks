@@ -59,3 +59,34 @@ def test_f7_the_issue_page_offers_the_spaces_own_currency(monkeypatch):
     monkeypatch.setattr("apps.maintenance.ledger.clean_currency", lambda space, value: f"{space.slug}-eur")
     assert "space_currency" in IssueReportDetailSerializer.Meta.fields
     assert IssueReportDetailSerializer().get_space_currency(issue()) == "lab-eur"
+
+
+@pytest.mark.parametrize(("source", "reporter", "email", "loan", "told"), [
+    ("machine_job", 7, "", None, "reporter"),
+    ("booking", None, "guest@example.org", None, "reporter"),
+    ("loan", None, "", NS(requester_id=8, requester=User(pk=8), requester_contact_email=""), "borrower"),
+    ("loan", None, "", NS(requester_id=None, requester=None, requester_contact_email="b@example.org"), "borrower"),
+    ("loan", None, "", NS(requester_id=None, requester=None, requester_contact_email=""), ""),
+    ("staff", None, "", None, ""),
+])
+def test_r2_f1_the_form_knows_who_will_be_told(monkeypatch, source, reporter, email, loan, told):
+    from apps.maintenance.repairs.serializers_issues import IssueReportDetailSerializer
+    monkeypatch.setattr(loan_borrower_notices, "_loan", lambda _issue: loan)
+    monkeypatch.setattr("apps.accounts.principal_guards.is_anonymous_requester", lambda _user: False)
+    row = issue(source=source, reporter=User(pk=reporter) if reporter else None, reporter_email=email)
+    assert "told_on_close" in IssueReportDetailSerializer.Meta.fields
+    assert IssueReportDetailSerializer().get_told_on_close(row) == told
+    # The promise and the notice agree: a reporter's notice goes out exactly when the form says so.
+    sent = capture(monkeypatch, closed)
+    monkeypatch.setattr(closed, "direct_mail_unless_routed", lambda **_given: None)
+    monkeypatch.setattr("apps.maintenance.repairs.notify.subject_label", lambda _row: "Laser A")
+    closed.notify_reporter.__wrapped__(row, "rejected")
+    assert bool(sent) is (told == "reporter")
+
+
+def test_r2_f1_the_whole_reason_arrives_and_the_borrower_never_reads_it(monkeypatch):
+    monkeypatch.setattr("apps.maintenance.repairs.notify.subject_label", lambda _row: "Laser A")
+    reason = "a" * 1999 + "z"
+    row = issue(resolution=reason)
+    assert reason in closed.copy(row, "rejected")[1]
+    assert reason not in loan_borrower_notices.copy(row, NS(pk=3), "rejected")[1]

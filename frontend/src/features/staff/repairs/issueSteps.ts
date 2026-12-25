@@ -28,7 +28,8 @@ export function stepSpecs(issue: IssueDetail, technicians: Technician[], items: 
       note: t`With repairs on, triage opens a work order for this subject.` },
     reject: { step: "reject", title: t`Reject this issue`, submit: t`Reject`, fields: [
       { name: "reason", label: t`Why`, kind: "textarea", required: true }],
-      note: issue.source === "staff" ? undefined : t`The person who reported it is sent this reason.` },
+      note: issue.told_on_close === "reporter" ? t`The person who reported it is sent this reason.`
+        : issue.told_on_close === "borrower" ? t`The borrower is told it was closed without a repair, but not this reason.` : undefined },
     visit: { step: "work-log", title: t`Log a visit`, submit: t`Log visit`, fields: [
       { name: "occurred_on", label: t`Visit date`, kind: "date", required: true, initial: today },
       { name: "contact_id", label: t`Who came`, kind: "select", options: people },
@@ -67,7 +68,8 @@ export function stepSpecs(issue: IssueDetail, technicians: Technician[], items: 
     fix: { step: "fix", title: t`Mark fixed`, submit: t`Mark fixed`, fields: [
       { name: "resolution", label: t`What was fixed`, kind: "textarea", required: true },
       { name: "photos", label: t`Photos (optional)`, kind: "photos" }],
-      note: issue.source === "staff" ? undefined : t`The person who reported it is told it is fixed.` },
+      note: issue.told_on_close === "reporter" ? t`The person who reported it is told it is fixed.`
+        : issue.told_on_close === "borrower" ? t`The borrower is told it is fixed.` : undefined },
     approve: { step: "approve", title: t`Approve the quote`, submit: t`Approve`, fields: [{ name: "note", label: t`Note (optional)`, kind: "textarea" }],
       map: body => ({ ...body, approve: true }), note: issue.quote_amount ? formatMoney(issue.quote_amount, issue.quote_currency) : undefined },
     decline: { step: "approve", title: t`Decline the quote`, submit: t`Decline`, fields: [{ name: "note", label: t`Why (optional)`, kind: "textarea" }],

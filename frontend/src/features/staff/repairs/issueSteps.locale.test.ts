@@ -28,6 +28,16 @@ describe("repair step forms (UX-B P2)", () => {
     expect(option(stepSpecs({ ...euro, space_currency: undefined }, []).quote, "currency")?.initial).toBe("");
   });
 
+  // persona-fx-workshop-r2 F1: the form promises a reader only when somebody will read it.
+  it.each([
+    ["reporter", "The person who reported it is sent this reason.", "The person who reported it is told it is fixed."],
+    ["borrower", "The borrower is told it was closed without a repair, but not this reason.", "The borrower is told it is fixed."],
+    ["", undefined, undefined],
+  ] as const)("says who will read the reason (%s)", (told_on_close, reject, fix) => {
+    const specs = stepSpecs({ ...issue, source: "loan", told_on_close } as IssueDetail, []);
+    expect([specs.reject.note, specs.fix.note]).toEqual([reject, fix]);
+  });
+
   it("shows the quote to approve as money", () => {
     // formatMoney instead of the old "1500.00 INR".
     expect(stepSpecs(issue, []).approve.note).toBe("₹1,500.00");

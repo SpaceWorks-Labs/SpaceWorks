@@ -151,12 +151,14 @@ class IssueReportDetailSerializer(IssueReportListSerializer):
     viewer_role = serializers.SerializerMethodField()
     default_contact_ids = serializers.SerializerMethodField()
     space_currency = serializers.SerializerMethodField(help_text="The space's default payment currency; a new quote starts in it.")
+    told_on_close = serializers.SerializerMethodField(
+        help_text="Who is told when this is fixed or rejected: reporter, borrower or empty.")
 
     class Meta(IssueReportListSerializer.Meta):
         fields = [*IssueReportListSerializer.Meta.fields, "description", "resolution", "reporter_email", "quote_amount",
                   "quote_currency", "quote_note", "quote_contact_id", "payout_entry_id", "loan_id", "booking_id",
                   "machine_job_id", "reporter_notified_at", "events", "photos", "dispatches", "parts",
-                  "viewer_role", "default_contact_ids", "space_currency"]
+                  "viewer_role", "default_contact_ids", "space_currency", "told_on_close"]
 
     def get_reporter_email(self, row) -> str:
         return row.reporter_email if _manager(self.context, row) else ""
@@ -167,6 +169,10 @@ class IssueReportDetailSerializer(IssueReportListSerializer):
     def get_space_currency(self, row) -> str:
         from apps.maintenance.ledger import clean_currency
         return clean_currency(row.makerspace, None)
+
+    def get_told_on_close(self, row) -> str:
+        from .loan_borrower_notices import told_on_close
+        return told_on_close(row)
 
     def get_default_contact_ids(self, row) -> list[int]:
         if not _manager(self.context, row):

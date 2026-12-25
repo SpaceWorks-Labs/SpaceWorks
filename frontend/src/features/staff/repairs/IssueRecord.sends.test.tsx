@@ -42,3 +42,17 @@ it.each([
   render(<MemoryRouter><IssueRecord issue={issue} /></MemoryRouter>);
   expect(screen.getByText(text)).toBeVisible();
 });
+
+it.each([
+  ["reporter", "2026-12-02T10:00:00Z", / · reporter told$/],
+  ["borrower", "2026-12-02T10:00:00Z", / · borrower told$/],
+  ["reporter", null, /2026$|\d$|[AP]M$/i],
+])("shows who heard of a rejection (%s, %s) (persona-fx-workshop-r2 F1)", (told_on_close, reporter_notified_at, text) => {
+  const issue = { id: 9, area: "machines", subject_type: "machine", subject_id: 2, subject_label: "Laser A", title: "Lens", resolution: "Normal wear.",
+    state: "rejected", viewer_role: "manager", assignees: [], events: [], photos: [], parts: [], dispatches: [], created_at: "2026-12-01T10:00:00Z",
+    closed_at: "2026-12-02T10:00:00Z", reporter_notified_at, told_on_close } as unknown as IssueDetail;
+  render(<MemoryRouter><IssueRecord issue={issue} /></MemoryRouter>);
+  const value = screen.getByText("Rejected").parentElement!;
+  expect(value.textContent).toMatch(text);
+  if (!reporter_notified_at) expect(value.textContent).not.toMatch(/told/);
+});

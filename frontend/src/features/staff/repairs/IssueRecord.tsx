@@ -15,6 +15,12 @@ const eventLabels = (): Record<string, string> => ({
   payout: t`Payout recorded`, fixed: t`Fixed`, closed: t`Closed`, service_state: t`Service state`,
 });
 
+/** The moment the repair ended, and who heard of it. */
+function toldAt(issue: IssueDetail, at: string) {
+  if (!issue.reporter_notified_at) return when(at);
+  return issue.told_on_close === "borrower" ? t`${ph({ when: when(at) })} · borrower told` : t`${ph({ when: when(at) })} · reporter told`;
+}
+
 const STUCK_MS = 3_600_000;
 
 /** What staff should do about a message that is not settled (decision 2257). */
@@ -82,11 +88,12 @@ export function IssueRecord({ issue }: { issue: IssueDetail }) {
       ...(issue.quote_amount ? [{ label: t`Quote`, value: `${formatMoney(issue.quote_amount, issue.quote_currency)}${issue.quote_note ? ` · ${issue.quote_note}` : ""}` }] : []),
       ...(issue.payout_entry_id ? [{ label: t`Payout`, value: t`Ledger entry #${ph({ entryId: issue.payout_entry_id })}` }] : []),
       ...(issue.resolution ? [{ label: issue.state === "rejected" ? t`Reason` : t`Fix`, value: issue.resolution }] : []),
+      ...(issue.state === "rejected" && issue.closed_at ? [{ label: t`Rejected`, value: toldAt(issue, issue.closed_at) }] : []),
       ...(machineHref ? [{ label: t`Machine`, value: <a className="text-accent-ink underline underline-offset-4" href={machineHref}>{issue.subject_label}</a> }] : []),
       ...(issue.work_order_id ? [{ label: t`Work order`, value: orderHref
         ? <a className="text-accent-ink underline underline-offset-4" href={orderHref}>{t`Open work order ${ph({ workOrderId: issue.work_order_id })}`}</a> : t`Work order ${ph({ workOrderId: issue.work_order_id })}` }] : []),
       { label: t`Reported`, value: when(issue.created_at) },
-      ...(issue.fixed_at ? [{ label: t`Fixed`, value: issue.reporter_notified_at ? t`${ph({ when: when(issue.fixed_at) })} · reporter told` : when(issue.fixed_at) }] : []),
+      ...(issue.fixed_at ? [{ label: t`Fixed`, value: toldAt(issue, issue.fixed_at) }] : []),
     ]} />
     {issue.parts.length ? <section aria-label={t`Parts`} className="grid gap-1">
       <h2 className="title-section">{t`Parts`}</h2>

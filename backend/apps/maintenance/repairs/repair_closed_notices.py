@@ -4,8 +4,9 @@ An account reporter hears through their own channels (an envelope under the repa
 family: machines `maintenance`, items `hardware_requests`, rooms `bookings`) with their
 preferences and quiet hours; an account-less reporter keeps the one direct email to the
 address they gave. The copy names the subject and the issue title only -- never staff
-notes, costs or a contractor; a rejection adds the reason staff gave (the form says the reporter reads it). At send the issue must still be fixed or closed (or rejected) with the same
-reporter, and the area's reporting or repairs switch must still be on.
+notes, costs or a contractor; a rejection adds the reason staff gave, whole (the form says the
+reporter reads it, `told_on_close`). At send the issue must still be fixed or closed (or
+rejected) with the same reporter, and the area's reporting or repairs switch must still be on.
 """
 
 from django.utils.translation import gettext
@@ -20,7 +21,6 @@ SOURCE = "maintenance.repair_closed"
 EVENT = "repair_closed"
 DONE = ("fixed", "closed")
 OUTCOMES = {"fixed": DONE, "rejected": ("rejected",)}
-REASON_CHARS = 1000
 
 
 def _family(issue):
@@ -42,10 +42,15 @@ def copy(issue, outcome="fixed"):
                     gettext("Thanks for reporting a problem with {name} at {space}.\n\n"
                             "Issue #{id} ({title}) was closed without a repair. Reason: {reason}").format(
                         name=subject_label(issue), space=issue.makerspace.name, id=issue.pk, title=issue.title,
-                        reason=issue.resolution[:REASON_CHARS]))
+                        reason=issue.resolution))
     return (f"Fixed: {issue.title}"[:200],
             f"Thanks for reporting a problem with {subject_label(issue)} at {issue.makerspace.name}.\n\n"
             f"It has been fixed. Issue #{issue.pk}: {issue.title}.")
+
+
+def has_reporter(issue):
+    """Whether somebody reported this who can be told: never for a job staff opened, nor for a loan handoff."""
+    return issue.source != "staff" and bool(issue.reporter_id or issue.reporter_email)
 
 
 @safe_notification
@@ -55,7 +60,7 @@ def notify_reporter(issue, outcome="fixed"):
     Returns the outbox result, or None for a staff-filed issue or a reporter with no address
     and no account. An account-less reporter keeps the one direct email to the address given.
     """
-    if issue.source == "staff" or not (issue.reporter_id or issue.reporter_email):
+    if not has_reporter(issue):
         return None
     feature, stream = _family(issue)
     space, (subject, text) = issue.makerspace, copy(issue, outcome)

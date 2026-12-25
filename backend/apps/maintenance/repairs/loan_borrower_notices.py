@@ -10,7 +10,7 @@ the reporter's own `repair_closed` notice already covers them, so nothing is sen
 from apps.integrations.notification_links import local_link
 from apps.operations.notifications_p2 import body, direct_mail_unless_routed, fanout, revision, safe_notification
 
-from .repair_closed_notices import EVENT
+from .repair_closed_notices import EVENT, has_reporter
 
 SOURCE = "maintenance.repair_borrower"
 OUTCOMES = ("fixed", "rejected")
@@ -36,15 +36,29 @@ def _loan(issue):
         "requester").first()
 
 
+def _addressee(loan):
+    """(account, address) of the borrower; either may be empty."""
+    from apps.accounts.principal_guards import is_anonymous_requester
+    owner = loan.requester if loan.requester_id and not is_anonymous_requester(loan.requester) else None
+    return owner, (owner.email if owner else "") or loan.requester_contact_email
+
+
+def told_on_close(issue):
+    """Who hears that the repair is over: `reporter` (who also reads a rejection's reason), `borrower`
+    (told the outcome, never the staff text) or "". The staff form says so before anybody writes."""
+    if has_reporter(issue):
+        return "reporter"
+    loan = _loan(issue)
+    return "borrower" if loan is not None and any(_addressee(loan)) else ""
+
+
 @safe_notification
 def notify_borrower(issue, outcome):
     """Queue the borrower's notice. Returns the outbox result, or None when nobody is told."""
     loan = _loan(issue)
     if loan is None or outcome not in OUTCOMES:
         return None
-    from apps.accounts.principal_guards import is_anonymous_requester
-    owner = loan.requester if loan.requester_id and not is_anonymous_requester(loan.requester) else None
-    address = (owner.email if owner else "") or loan.requester_contact_email
+    owner, address = _addressee(loan)
     if issue.source != "staff":
         if (owner and issue.reporter_id == owner.pk) or (address and address == issue.reporter_email):
             return None  # the reporter's own notice already reaches this person

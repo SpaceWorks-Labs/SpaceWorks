@@ -21,6 +21,8 @@ export type IssueEvent = { id: number; kind: string; actor_name: string; contact
   occurred_on: string | null; amount: string | null; currency: string; created_at: string };
 export type IssueDetail = Issue & {
   description: string; resolution: string; reporter_email: string; quote_amount: string | null; quote_currency: string; space_currency?: string;
+  /** Who hears that the repair is over; "" when nobody does. */
+  told_on_close?: "reporter" | "borrower" | "";
   quote_note: string; quote_contact_id: number | null; payout_entry_id: number | null; reporter_notified_at: string | null;
   events: IssueEvent[]; photos: { id: number; stage: string; url: string; created_at: string }[];
   dispatches: { id: number; contact_id: number; contact_name: string; channel: string; status: "queued" | "sending" | "delivered" | "failed";

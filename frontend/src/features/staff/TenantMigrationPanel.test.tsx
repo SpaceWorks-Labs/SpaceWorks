@@ -319,6 +319,22 @@ describe("TenantMigrationPanel cutover", () => {
     } else expect(report).not.toHaveTextContent("not in the archive");
   });
 
+  // backend-B07-r6/r7: a person imported without their address left a staff role behind; the report says which.
+  it("lists the staff roles that were left out", async () => {
+    installApi({ imports: [completed], pairings: [pairing] });
+    const respond = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      const answer = await respond(path, options);
+      return path.endsWith("/verification") ? { ...answer, staff_roles_left_out: [{ source_user_id: "12", target_user_id: 88, role: "space_manager" }] } : answer;
+    });
+    renderPanel();
+    await goToStep(5);
+    await screen.findByText("imported");
+    const report = screen.getByRole("region", { name: "Import verification report" });
+    expect(report).toHaveTextContent("Staff roles left out");
+    expect(report).toHaveTextContent("Person 12, account 88 here: space_manager");
+  });
+
   it("shows ABORTED distinctly and exposes the target abort receipt", async () => {
     const aborted = { ...completed };
     installApi({ imports: [aborted], pairings: [pairing], post: (path) => {

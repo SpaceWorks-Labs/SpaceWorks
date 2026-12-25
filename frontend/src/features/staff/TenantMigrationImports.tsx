@@ -223,9 +223,24 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
           one: "# reference named a record that was not in the archive, so it leads nowhere here.",
           other: "# references named records that were not in the archive, so they lead nowhere here.",
         })}</p> : null}
+        <StaffRolesLeftOut report={report} />
       </> : null}
     </section>
   );
+}
+
+/** backend-B07 r6: people imported without their address, whose staff role did not come along. Read before api.ts has it. */
+function StaffRolesLeftOut({ report }: { report: object }) {
+  const value: unknown = Reflect.get(report, "staff_roles_left_out");
+  const rows = (Array.isArray(value) ? value : []).filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object")
+    .map(row => ({ person: String(row.source_user_id ?? ""), account: String(row.target_user_id ?? ""), role: String(row.role ?? "") }));
+  if (!rows.length) return null;
+  return <div className="mt-2 grid gap-1 rounded border border-warn bg-warn-soft p-2 text-sm text-warn-ink">
+    <p className="font-semibold">{t`Staff roles left out`}</p>
+    <p>{t`These people came in without their address, so their staff roles did not come along. Give them again under Staff if they still need them.`}</p>
+    <ul className="grid gap-1">{rows.map(row => <li key={`${row.person}-${row.role}`} className="break-words">
+      {t`Person ${ph({ person: row.person })}, account ${ph({ account: row.account })} here: ${ph({ role: row.role })}`}</li>)}</ul>
+  </div>;
 }
 
 function importRunning(job: ImportJob) {

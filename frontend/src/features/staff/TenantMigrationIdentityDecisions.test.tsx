@@ -71,3 +71,55 @@ it("drops the choice when the person is linked to the account here instead", asy
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(screen.getByText("An account here already uses this person's address. Link that account, or add them without it.")).toBeVisible();
 });
+
+// backend-B07-r7 F2: a link to an account with another address is confirmed for that person alone.
+it("asks to confirm a linked account with another address for that person only, unticked, and sends other_address", async () => {
+  const differs = new StructuredApiError(400, { detail: "The account chosen for 1 person(s) below has another address.", code: "address_differs", address_differs: ["12"] });
+  let posts = 0;
+  staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.includes("/platform/accounts?")) return [{ id: 42, username: "ada.here", account_kind: "human", is_active: true, access_status: "active", mfa_enabled: true, staff_role_count: 0 }];
+    if (init?.method !== "POST") return [person(12, "Ada"), person(13, "Bo")];
+    posts += 1;
+    if (posts === 1) throw differs;
+    return { ...job, status: "ready" };
+  });
+  mount();
+  fireEvent.change(await screen.findByLabelText("Identity resolution for Ada"), { target: { value: "link_existing" } });
+  fireEvent.change(screen.getByLabelText("User name of the account here for Ada"), { target: { value: "ada.here" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Link to ada.here (account 42)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit all identity decisions" }));
+  const confirm = await screen.findByRole("checkbox", { name: "Account 42 is Ada" });
+  expect(confirm).not.toBeChecked();
+  expect(confirm).toHaveAccessibleDescription("Whoever signs in to that account gets Ada's history, memberships and payments from the old server.");
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  // No address is shown: the refusal names numbers only.
+  expect(screen.getByText(/has another address than on the old server/)).not.toHaveTextContent("@");
+  fireEvent.click(confirm);
+  fireEvent.click(screen.getByRole("button", { name: "Submit all identity decisions" }));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()[1]).toEqual([
+    expect.objectContaining({ source_user_id: "12", identity_resolution: "link_existing", target_user_id: 42, other_address: true }),
+    expect.not.objectContaining({ other_address: true }),
+  ]);
+});
+
+it("clears the confirmation when another account is chosen", async () => {
+  staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.includes("/platform/accounts?")) return [{ id: 42, username: "ada.here", account_kind: "human", is_active: true, access_status: "active", mfa_enabled: true, staff_role_count: 0 }];
+    if (init?.method !== "POST") return [person(12, "Ada"), person(13, "Bo")];
+    throw new StructuredApiError(400, { detail: "Check each one.", code: "address_differs", address_differs: ["12"] });
+  });
+  mount();
+  fireEvent.change(await screen.findByLabelText("Identity resolution for Ada"), { target: { value: "link_existing" } });
+  fireEvent.change(screen.getByLabelText("User name of the account here for Ada"), { target: { value: "ada.here" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Link to ada.here (account 42)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit all identity decisions" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Account 42 is Ada" }));
+  fireEvent.change(screen.getByLabelText("User name of the account here for Ada"), { target: { value: "someone.else" } });
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Link to ada.here (account 42)" }));
+  expect(screen.getByRole("checkbox", { name: "Account 42 is Ada" })).not.toBeChecked();
+});

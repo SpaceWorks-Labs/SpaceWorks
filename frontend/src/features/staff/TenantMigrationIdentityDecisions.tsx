@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  addressDiffersIds,
   addressHeldIds,
   listImportIdentities,
   submitIdentityDecisions,
@@ -28,6 +29,8 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
   const [drafts, setDrafts] = useState<Record<string, DraftDecision>>({});
   // import-without-address: the people the server refused because an account here already uses their address.
   const [heldIds, setHeldIds] = useState<string[]>([]);
+  // backend-B07-r7 F2: linked people whose account here has another address; each is confirmed on its own.
+  const [differIds, setDifferIds] = useState<string[]>([]);
   const identities = useQuery({
     queryKey: tenantMigrationKeys.identities(job.id),
     queryFn: () => listImportIdentities(job.id),
@@ -43,6 +46,8 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
     onError: (error) => {
       const ids = addressHeldIds(error);
       if (ids.length) setHeldIds(ids);
+      const differing = addressDiffersIds(error);
+      if (differing.length) setDifferIds(differing);
     },
     onSuccess: (next) => {
       client.setQueryData(tenantMigrationKeys.import(job.id), next);
@@ -80,6 +85,7 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
                       identity_resolution: event.target.value as DraftDecision["identity_resolution"],
                       target_user_id: event.target.value === "link_existing" ? decision.target_user_id : null,
                       without_address: event.target.value === "link_existing" ? undefined : decision.without_address,
+                      other_address: undefined,
                     })}
                   >
                     <option value="create_walk_in">{t`Create walk-in`}</option>
@@ -88,7 +94,7 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
                 </label>
                 {decision.identity_resolution === "link_existing" ? (
                   <TargetAccountPicker personName={identity.display_name || identity.username} targetId={decision.target_user_id ?? null}
-                    onChange={(id) => update(identity.id, { target_user_id: id })} />
+                    onChange={(id) => update(identity.id, { target_user_id: id, other_address: undefined })} />
                 ) : null}
                 <label className="text-sm text-ink">
                   {t`Membership`}<select
@@ -105,6 +111,10 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
               {choicesAvailable && heldIds.includes(String(identity.id)) ? (
                 <AddressHeldChoice id={`${job.id}-${identity.id}`} decision={decision}
                   onChange={(withoutAddress) => update(identity.id, { without_address: withoutAddress })} />
+              ) : null}
+              {choicesAvailable && differIds.includes(String(identity.id)) && decision.identity_resolution === "link_existing" && decision.target_user_id ? (
+                <OtherAddressChoice id={`${job.id}-${identity.id}`} personName={identity.display_name || identity.username} decision={decision}
+                  onChange={(confirmed) => update(identity.id, { other_address: confirmed || undefined })} />
               ) : null}
             </article>
           );
@@ -144,6 +154,24 @@ function AddressHeldChoice({ id, decision, onChange }: { id: string; decision: D
         </label>
         <p id={hint} className="text-sm text-muted">{t`They arrive as a walk-in without sign-in or staff role.`}</p>
       </> : null}
+    </div>
+  );
+}
+
+/** The chosen account here has another address than the old server had, or none: confirmed per person, never for all. */
+function OtherAddressChoice({ id, personName, decision, onChange }: {
+  id: string; personName: string; decision: DraftDecision; onChange: (confirmed: boolean) => void;
+}) {
+  const hint = `other-address-${id}`;
+  return (
+    <div className="mt-3 grid gap-1 rounded-md border border-warn bg-warn-soft p-3">
+      <p className="text-sm text-warn-ink">{t`The account chosen for ${ph({ personName })} has another address than on the old server, or one of them has none. Check that it is the same person.`}</p>
+      <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-ink">
+        <input type="checkbox" className="h-5 w-5 shrink-0" aria-describedby={hint} checked={Boolean(decision.other_address)}
+          onChange={(event) => onChange(event.target.checked)} />
+        {t`Account ${ph({ accountId: decision.target_user_id ?? "" })} is ${ph({ personName })}`}
+      </label>
+      <p id={hint} className="text-sm text-muted">{t`Whoever signs in to that account gets ${ph({ personName })}'s history, memberships and payments from the old server.`}</p>
     </div>
   );
 }

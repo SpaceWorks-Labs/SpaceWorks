@@ -120,14 +120,18 @@ export const completeImportUpload = (jobId: string) =>
   staffRequest<ImportJob>(`${platformBase}/imports/${jobId}/archive/complete`, { method: "POST" });
 export const listImportIdentities = (jobId: string) =>
   staffRequest<ClosureIdentity[]>(`${platformBase}/imports/${jobId}/identity-decisions`);
-/** `without_address` (backend-B07 r5): the server takes it before the generated types are regenerated. */
-export type IdentityDecisionInput = ImportIdentityDecision & { without_address?: boolean };
-/** The archived ids a submit was refused for because an account here already uses their address (400 `address_held_here`). */
-export function addressHeldIds(error: unknown): string[] {
-  if (!(error instanceof StructuredApiError) || error.code !== "address_held_here") return [];
-  const ids = error.body.address_held;
+/** `without_address` (backend-B07 r5) and `other_address` (r6): the server takes them before the generated types are regenerated. */
+export type IdentityDecisionInput = ImportIdentityDecision & { without_address?: boolean; other_address?: boolean };
+/** The archived ids a 400 refusal with `code` lists under `key`; empty for any other error. */
+function refusedIds(error: unknown, code: string, key: string): string[] {
+  if (!(error instanceof StructuredApiError) || error.code !== code) return [];
+  const ids = error.body[key];
   return Array.isArray(ids) ? ids.map(String) : [];
 }
+/** People refused because an account here already uses their address (400 `address_held_here`). */
+export const addressHeldIds = (error: unknown) => refusedIds(error, "address_held_here", "address_held");
+/** Linked people whose account here has another address, or none, until confirmed (400 `address_differs`, backend-B07 r6). */
+export const addressDiffersIds = (error: unknown) => refusedIds(error, "address_differs", "address_differs");
 export const submitIdentityDecisions = (jobId: string, payload: Omit<ImportDecisionList, "decisions"> & { decisions: IdentityDecisionInput[] }) =>
   staffRequest<ImportJob>(`${platformBase}/imports/${jobId}/identity-decisions`, {
     method: "POST", body: JSON.stringify(payload),

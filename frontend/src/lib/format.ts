@@ -101,7 +101,8 @@ export function isoToWallTime(iso: string | null | undefined, timeZone?: string)
  * zone), as a UTC ISO string. Without a zone, or with an unknown one, the browser's zone is used.
  * Decision 627: a member booking from another zone picks the space's 09:30, not their own.
  * The clock-change night follows the server (`makerspaces/local_time.py` `_wall_bound`, decision 2339): a time that
- * comes twice means the first, and a time that does not exist moves forward to the next one that does.
+ * comes twice means the first, and a time that does not exist moves forward by the length of the gap, so 02:30 in a
+ * one-hour spring gap is 03:30 (decision 2346).
  */
 export function wallTimeToIso(value: string, timeZone?: string): string | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);

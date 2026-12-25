@@ -1,5 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
-import { useRef, useState, type ReactNode } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
+import { knownZone, wallTimeToIso } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
 
 import { Modal } from "../../../components/ui";
 import { uploadIssuePhoto } from "./repairsApi";
@@ -40,6 +42,8 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
   const missing = fields.some(field => field.required && field.kind !== "photos" && !held(field).trim());
   const set = (name: string, value: string) => setValues(current => ({ ...current, [name]: value }));
   const busy = pending || uploading;
+  // A step's time is a time of the space (decision 2306, space-clock-r3 F6).
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   async function upload(file: File) {
     const kept = stored.current.get(file);
     if (kept && Date.now() - kept.at < REUSE_MS) return kept.token;
@@ -54,7 +58,7 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
       if (field.kind === "photos") continue;
       if (field.kind === "checkbox") body[field.name] = value === "true";
       else if (field.kind === "number") body[field.name] = value === "" ? null : Number(value);
-      else if (field.kind === "datetime") body[field.name] = value ? new Date(value).toISOString() : null;
+      else if (field.kind === "datetime") body[field.name] = value ? wallTimeToIso(value, spaceZone) ?? null : null;
       else if (field.kind === "date") body[field.name] = value || null;
       else body[field.name] = value.trim();
     }

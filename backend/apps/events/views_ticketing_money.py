@@ -73,7 +73,8 @@ class EventRefundPolicyView(APIView):
 
     @extend_schema(tags=["Admin events"], summary="Set this event's own refund policy",
                    description="After the first sale the policy may only become more generous; anything else "
-                               "answers 409 `policy_less_generous`. A field that is left out keeps its stored value.",
+                               "answers 409 `policy_less_generous`. A field that is left out keeps its stored value, but "
+                               "switching the policy on needs all four terms (400 names the missing ones).",
                    request=EventRefundPolicyInputSerializer, responses={200: EventRefundPolicySerializer, **ERRORS})
     def post(self, request, pk):
         from .cancellation_policy import OVERRIDE_FIELDS, set_override

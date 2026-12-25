@@ -53,3 +53,15 @@ def test_organiser_without_manage_events_cannot_override():
     outsider = verified("outsider")
     assert _set(outsider, event).status_code in (403, 404)
     assert timezone.now() < event.starts_at
+
+
+def test_the_first_policy_needs_every_term():
+    from apps.events.models import EventSalesSettings
+    _space, event, staff, _ticket = ticketed_event(amount=20)
+    url = reverse("admin-event-refund-policy", kwargs={"pk": event.pk})
+    refused = client_for(staff).post(url, {"enabled": True}, format="json")
+    assert refused.status_code == 400 and set(refused.data) >= {
+        "full_before_minutes", "partial_before_minutes", "partial_percent", "cancellation_fee"}
+    assert not EventSalesSettings.objects.filter(event=event, refund_override=True).exists()
+    assert _set(staff, event).status_code == 200
+    assert client_for(staff).post(url, {"partial_percent": 60}, format="json").status_code == 200

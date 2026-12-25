@@ -113,7 +113,8 @@ def current_terms(event, row):
 
 @transaction.atomic
 def set_override(event, *, actor, values, enabled=None, policy_text=None):
-    """Write the override; refuse a less generous one after the first sale. What is left out keeps its stored value."""
+    """Write the override; refuse a less generous one after the first sale. What is left out keeps its stored value, except
+    when the policy is switched on: then every term is needed."""
     from apps.audit.services import record
     from rest_framework.exceptions import ValidationError
     from apps.makerspaces.guards import require_module_locked
@@ -124,8 +125,13 @@ def set_override(event, *, actor, values, enabled=None, policy_text=None):
     require_feature(event, "events.refund_override")
     row, _ = EventSalesSettings.objects.select_for_update().get_or_create(
         event=event, defaults={"makerspace": event.makerspace})
-    values = {field: values.get(field, getattr(row, field)) for field in OVERRIDE_FIELDS}
     enabled = row.refund_override if enabled is None else enabled
+    missing = [field for field in OVERRIDE_FIELDS if field not in values]
+    if enabled and not row.refund_override and missing:
+        # The stored terms are not in use yet (0% refunded on a new row), so nobody chose them (screens-04-r4 F4).
+        raise ValidationError({field: gettext("Send this term too: an event's own refund policy starts with all of its terms.")
+                               for field in missing})
+    values = {field: values.get(field, getattr(row, field)) for field in OVERRIDE_FIELDS}
     if values["full_before_minutes"] < values["partial_before_minutes"]:
         raise ValidationError({"partial_before_minutes": gettext("The partial window must end before the full window.")})
     if has_sales(event):

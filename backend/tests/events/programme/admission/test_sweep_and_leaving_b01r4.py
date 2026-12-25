@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.events.hackathons import admission_rsvp, admission_transactions
 from apps.events.hackathons.admission_models import HackathonApplication
+from apps.events.models import Event
 from apps.events.tasks_programme import sweep_admission_deadlines_task
 from apps.makerspaces.platform import feature_enabled
 from tests.events.programme.admission.test_support import cmd, submitted, world  # noqa: F401
@@ -40,7 +41,11 @@ def test_an_applications_only_space_ends_the_offer_and_promotes(world, monkeypat
     assert (lapsed.state, waiter.state) == ("expired", "offered")
 
 
-def test_an_offer_nobody_swept_gets_48_hours_once_with_its_notice(world, monkeypatch):
+@pytest.mark.parametrize("days_to_start", [1, 7])
+def test_an_offer_nobody_swept_is_renewed_once_with_its_notice(world, monkeypatch, days_to_start):
+    """48 hours, or the event's start when that comes first."""
+    start = timezone.now() + timedelta(days=days_to_start)
+    Event.objects.filter(pk=world.event.pk).update(starts_at=start, ends_at=start + timedelta(hours=2))
     _applications_only(world, monkeypatch)
     missed = submitted(world, state="offered")
     _due(missed, timedelta(days=3))
@@ -53,7 +58,10 @@ def test_an_offer_nobody_swept_gets_48_hours_once_with_its_notice(world, monkeyp
     missed.refresh_from_db()
 
     assert missed.state == "offered" and (missed.rsvp_due_at, missed.version) == renewed
-    assert timedelta(hours=47) < missed.rsvp_due_at - before < timedelta(hours=49)
+    if days_to_start == 1:
+        assert missed.rsvp_due_at == start
+    else:
+        assert timedelta(hours=47) < missed.rsvp_due_at - before < timedelta(hours=49)
     assert [n["kind"] for n in world.notices] == ["rsvp_extended"]
 
 

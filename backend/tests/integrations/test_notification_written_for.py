@@ -1,31 +1,31 @@
 """backend-B21 r3 F1: the row says who its text was written for, not only who may be reached."""
-import re
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from django.conf import settings
 
 from apps.integrations.notification_sources import SOURCES
 from apps.integrations.notification_written_for import (
-    MIXED_FEATURES, STAFF_TEXT, own_inbox_text, written_for,
+    MIXED_FEATURES, OWN_TEXT, STAFF_ONLY, STAFF_TEXT, own_inbox_text, written_for,
 )
+from tests.integrations.notice_kinds import sent_kinds
 
-GRANT = re.compile(r'^GRANT_SOURCE\s*=\s*"([^"]+)"', re.MULTILINE)
 
-
-def test_every_grant_source_is_staff_text():
-    found = {kind for path in (Path(settings.BASE_DIR) / "apps").rglob("*.py")
-             for kind in GRANT.findall(path.read_text(encoding="utf-8"))}
-    assert {"events.grant_staff", "bookings.grant_alert"} <= found
-    assert {(kind, "member") for kind in found} <= STAFF_TEXT
-    assert {kind for kind, _audience in STAFF_TEXT} <= set(SOURCES)
+def test_every_kind_any_code_sends_says_who_its_text_is_for():
+    sent, staff_text = sent_kinds(), {kind for kind, _audience in STAFF_TEXT}
+    own = {kind for kind, reaches_the_person in sent if reaches_the_person}
+    # The reader finds kinds under any constant name, through a wrapper, and as plain text in the call.
+    assert {"events.grant_staff", "operations.attention", "events.approval_digest", "events.reminder"} <= own
+    assert not own - OWN_TEXT - staff_text
+    assert not (set(SOURCES) | {kind for kind, _own in sent}) - OWN_TEXT - staff_text - STAFF_ONLY
+    assert not STAFF_ONLY & (OWN_TEXT | staff_text | own)
+    assert (OWN_TEXT | STAFF_ONLY | staff_text) - {"notification.digest"} <= set(SOURCES)
 
 
 @pytest.mark.parametrize(("audience", "kind", "expected"), [
     ("member", "events.grant_staff", "staff"), ("member", "membership.lifecycle", "recipient"),
     ("requester", "bookings.lifecycle", "recipient"), ("staff", "bookings.lifecycle", "staff"),
-    ("requester", "maintenance.work_order", "staff")])
+    ("requester", "maintenance.work_order", "staff"),
+    ("member", "new.kind", "staff"), ("requester", "new.kind", "staff"), ("member", "notification.digest", "staff")])
 def test_the_stored_answer_follows_the_text(audience, kind, expected):
     assert written_for(audience, kind) == expected
 

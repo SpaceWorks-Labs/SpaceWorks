@@ -17,6 +17,7 @@ from apps.accounts.account_purge_aliases import purge_alias_globals, shred_accou
 from apps.accounts.account_purge_scrub import scrub_email_logs, scrub_tenant
 from apps.accounts.address_ownership import OwnAddresses, confirmed_address
 from apps.accounts.audit_events import fingerprint
+from apps.accounts.late_returns import clear_late_returns
 from apps.accounts.models import User
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress, AppleRevocation
 from apps.accounts.repeating_ends import end_for_deleted_accounts, end_repeating
@@ -210,4 +211,9 @@ def purge_deleted_accounts():
         except Exception as exc:
             counts["failed"] += 1
             logger.warning("account_purge_failed", extra={"user_id": pk, "error_type": type(exc).__name__})
+    try:
+        clear_late_returns(counts)
+    except Exception as exc:
+        counts["failed"] += 1
+        logger.warning("account_late_returns_failed", extra={"error_type": type(exc).__name__})
     return counts

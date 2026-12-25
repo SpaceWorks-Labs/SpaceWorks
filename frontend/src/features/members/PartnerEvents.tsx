@@ -1,7 +1,7 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
-import { formatLocale } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { ErrorText, Field, ListRow, Modal, StatusBadge } from "../../components/ui";
 import { useEffect, useId, useState } from "react";
@@ -29,6 +29,8 @@ type CollaborativeEventWithPolicy = CollaborativeEvent & {
   registration_open: boolean;
   my_registration_status?: string | null;
   series: { public_token: string; title: string } | null;
+  /** The host event's own zone (hand-typed until the client is regenerated). */
+  timezone_name?: string;
 };
 
 /** Events hosted by makerspaces that have accepted a collaboration with this one.
@@ -188,7 +190,7 @@ export function PartnerEvents({
           );
           return (
             <li key={event.id} className={`border-l-2 ${EVENT_TONES[event.id % EVENT_TONES.length]} py-2 pl-3`}>
-              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at }} meta={t`Hosted by ${ph({ hostName: event.host_name })}`}
+              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at, timeZone: event.timezone_name || undefined }} meta={t`Hosted by ${ph({ hostName: event.host_name })}`}
                 right={registrationStatus ? <StatusBadge status={registrationStatus} label={registrationStatusLabel(registrationStatus)} /> : open ? undefined : registrationButton} />
               {open ? <Modal open title={t`Register for ${ph({ title: event.title })}`} onClose={() => { setOpenId(null); setAcceptedWaiver(null); }} footer={registrationButton}>
               <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />
@@ -210,7 +212,7 @@ export function PartnerEvents({
                   <input className="desk-input" autoCapitalize="characters" spellCheck={false} value={promoCode} onChange={e => setPromoCode(e.target.value)} />
                 </Field> : null}
               </div> : null}
-              {!event.registration_open && event.effective_registration_cutoff_at ? <p className="mt-2 text-xs text-muted">{t`Closed at ${ph({ effectiveRegistrationCutoffAt: new Date(event.effective_registration_cutoff_at).toLocaleString(formatLocale()) })}`}</p> : null}
+              {!event.registration_open && event.effective_registration_cutoff_at ? <p className="mt-2 text-xs text-muted">{t`Closed at ${ph({ effectiveRegistrationCutoffAt: formatEventDateTime(event.effective_registration_cutoff_at, event.timezone_name || undefined) })}`}</p> : null}
               {/* Unmounted when closed rather than hidden, so keyboard users cannot tab
                   into fields for an event they are not registering for. */}
               {open && waiver ? (

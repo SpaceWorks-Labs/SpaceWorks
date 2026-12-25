@@ -61,7 +61,9 @@ class Rows:
             rows.sort(key=lambda row, key=name.lstrip("-"): getattr(row, key), reverse=name.startswith("-"))
         return Rows(rows, self.store)
 
-    def values_list(self, *names):
+    def values_list(self, *names, flat=False):
+        if flat:
+            return [getattr(row, names[0]) for row in self.rows]
         return [tuple(getattr(row, name) for name in names) for row in self.rows]
 
     def update(self, **values):

@@ -24,6 +24,7 @@ from apps.devices.services_adapter_locate_safety import indicate_params
 Action = rbac.Action
 SHOW_ACTIONS = (Action.EDIT_INVENTORY, Action.ISSUE_REQUEST, Action.ISSUE_DIRECT_LOAN, Action.MANAGE_DEVICES)
 COMMAND_TTL_SECONDS = 120
+MAX_LIGHT_SECONDS = 600  # the longest a light may be asked for (IndicateSerializer, max_on_seconds)
 MAX_COVERAGE_TARGETS = 200
 TARGET_TYPES = ("storage_location", "item", "box")
 
@@ -118,17 +119,34 @@ def show(actor, makerspace_id, target_type, target_id, *, mode="point", duration
     return point_at(makerspace, row, actor=actor, duration_seconds=duration_seconds, mode=mode, color=color)
 
 
+def _pointers(makerspace_id):
+    return AdapterBinding.objects.select_related("device").filter(
+        makerspace_id=makerspace_id, enabled=True, device__status="active",
+        capabilities__contains=["locate.indicate"])
+
+
+def _lit_by(actor, makerspace_id):
+    """The pointers this person's own requests may still have on: sent in the last twelve minutes, however they ended."""
+    since = timezone.now() - timedelta(seconds=MAX_LIGHT_SECONDS + COMMAND_TTL_SECONDS)
+    lit = set(AdapterCommand.objects.filter(
+        makerspace_id=makerspace_id, created_by=actor, capability="locate.indicate", created_at__gte=since,
+        params__mode__in=("point", "light")).values_list("binding_id", flat=True))
+    return [binding for binding in _pointers(makerspace_id) if binding.pk in lit]
+
+
 def clear(actor, makerspace_id, target_type="", target_id=""):
-    """Switch off: the pointer covering the target, or every active pointer in the space. Always allowed."""
+    """Switch off: the pointer covering the target, or every active pointer in the space. Always allowed.
+
+    A saved position can be deleted or moved to another pointer while the light is on. So the pointers this person
+    lit are switched off too, and every pointer of the space when nothing covers the target any more.
+    """
     authorize(actor, makerspace_id)
     from apps.makerspaces.models import Makerspace
     makerspace = Makerspace.objects.filter(pk=makerspace_id).first()
-    if target_type:
-        row = _resolve(makerspace_id, [(target_type, str(target_id))])[(target_type, str(target_id))]
-        bindings = [row.binding] if row else []
+    row = _resolve(makerspace_id, [(target_type, str(target_id))])[(target_type, str(target_id))] if target_type else None
+    if row is None:
+        bindings = list(_pointers(makerspace_id))
     else:
-        bindings = list(AdapterBinding.objects.select_related("device").filter(
-            makerspace_id=makerspace_id, enabled=True, device__status="active",
-            capabilities__contains=["locate.indicate"]))
+        bindings = [row.binding, *(b for b in _lit_by(actor, makerspace_id) if b.pk != row.binding.pk)]
     return [_queue(makerspace, b, indicate_params(b, None, "clear", 0), actor, "devices.adapter_shelf_cleared", {})
             for b in bindings]

@@ -99,8 +99,12 @@ def _deposit_priced(request):
     from apps.hardware_requests.loan_charges_common import fee_exempt, loans_enabled
     from apps.hardware_requests.loan_charges_issue import deposit_quote
 
-    if fee_exempt(request) or not loans_enabled(request.makerspace):
-        priced = None  # no account to bill, or deposits are not recorded in this space
+    if fee_exempt(request):  # persona-fx-borrowers F2: say why, rather than "no deposit set"
+        raise GuestPassError("guest_pass_deposit_required", gettext(
+            "Walk-ins are not charged, so this pass type cannot be used for them; choose on-site use or make them a member."),
+            status_code=403)
+    if not loans_enabled(request.makerspace):
+        priced = None  # deposits are not recorded in this space
     else:
         priced = deposit_quote(request)
     if priced is None or priced.total <= 0:

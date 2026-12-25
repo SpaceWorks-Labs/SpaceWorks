@@ -61,7 +61,7 @@ def _space(request, makerspace_id, *, superadmin_only):
     if is_platform_superadmin(request.user):
         return space
     if superadmin_only or security_settings.editor_via(request.user, space) is None:
-        raise PermissionDenied(gettext("Only a platform superadmin or this space's Space Manager can see PII access."))
+        raise PermissionDenied(gettext("Only a platform superadmin or this space's Space Manager can see who opened personal data access."))
     return space
 
 

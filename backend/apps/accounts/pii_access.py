@@ -32,7 +32,7 @@ SPACE, PERSON = "space", "person"
 class PiiAccessAlreadyOpen(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = "pii_access_already_open"
-    default_detail = "A PII access window is already open here. Close it before opening another."
+    default_detail = "Personal data access is already open here. Close it before you open it again."
 
 
 def clean_reason(reason):
@@ -105,7 +105,7 @@ def _record_closed(actor, grant, spaces):
 
 def _require_superadmin(actor):
     if not is_platform_superadmin(actor):
-        raise PermissionDenied(gettext("Only a platform superadmin opens a PII access window."))
+        raise PermissionDenied(gettext("Only a platform superadmin can open personal data access."))
 
 
 def _expiring_scopes(actor, now):

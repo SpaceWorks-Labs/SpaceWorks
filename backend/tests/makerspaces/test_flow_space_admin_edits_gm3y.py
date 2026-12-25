@@ -170,7 +170,7 @@ def test_the_control_security_page_sets_locks_and_unlocks_once_each_and_refuses_
     bad_action = client.post(url, {"action": "explode"}, follow=True)
     assert "Check the form and try again." in _messages(bad_action)
     no_window = client.post(url, {"action": "close_pii"}, follow=True)
-    assert "No PII access window is open here." in _messages(no_window)
+    assert "Personal data access is not open here." in _messages(no_window)
     assert _audits(lab, "makerspace.security_setting_changed") == changed and not PlatformPiiAccessGrant.objects.exists()
     Makerspace.objects.filter(pk=lab.pk).update(archived_at=timezone.now())
     closed = client.post(url, {"action": "open_pii", "reason": "Investigating a disputed loan"}, follow=True)

@@ -95,7 +95,7 @@ class MakerspaceSecurityAdminMixin:
             return "Save this makerspace first."
         rows = format_html_join("", "<li>{}</li>", ((_describe(row),) for row in security_settings.effective(obj)))
         url = reverse("admin:makerspaces_makerspace_security", args=[obj.pk])
-        return format_html('<ul>{}</ul><a href="{}">Manage security and PII access</a>', rows, url)
+        return format_html('<ul>{}</ul><a href="{}">Manage security and personal data access</a>', rows, url)
 
     def security_view(self, request, object_id):
         space = self.get_object(request, str(object_id))
@@ -142,5 +142,5 @@ class MakerspaceSecurityAdminMixin:
         else:
             grant = pii_access.active_grants(actor).filter(makerspace=space).first()
             if grant is None:
-                raise ValidationError(gettext("No PII access window is open here."))
+                raise ValidationError(gettext("Personal data access is not open here."))
             pii_access.close_grant(actor, grant)

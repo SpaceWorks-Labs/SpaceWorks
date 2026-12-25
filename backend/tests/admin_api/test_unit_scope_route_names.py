@@ -21,7 +21,8 @@ FILES = (
 )
 #: What the f-strings in those files are filled with.
 FILLED = {"kind": ("booking", "event", "series"), "rows": ("booking", "event"),
-          "name": ("list", "approve")}
+          "name": ("list", "approve"),
+          "page": ("volunteer-postings-list", "volunteer-postings-detail", "shifts-list")}
 
 
 def _names(node):

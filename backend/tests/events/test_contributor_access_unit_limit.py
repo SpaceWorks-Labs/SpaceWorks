@@ -160,6 +160,109 @@ def test_a_limited_organiser_puts_no_access_in_a_posting(limits, monkeypatch, fi
     assert saved
 
 
+BOSS = NS(pk=8)
+
+
+def _saved(monkeypatch, command, **row):
+    """Run `command` on a stored row: `call(payload)` saves as ACTOR and returns the row, `saved` counts the writes."""
+    saved = []
+
+    class Row(NS):
+        kind, version, state, closes_at, requirements = "volunteer", 1, "open", None, {}
+        starts_at, ends_at, capacity = 1, 2, 5
+        signups = bookings = NS(exists=lambda: False, filter=lambda **kwargs: NS(count=lambda: 0, exists=lambda: False))
+
+        def save(self):
+            saved.append(self)
+
+        @property
+        def permission_issuer_id(self):
+            return self.permission_issuer.pk
+    stored = {"row": Row(**row)}
+    postings = {1: NS(permission_preset=["check_in"]), 2: NS(permission_preset=["check_in"])}
+    event = NS(pk=5, makerspace_id=SPACE.pk, makerspace=SPACE, starts_at=0, ends_at=9)
+
+    def found(model, *args, pk=None, **kwargs):
+        shift = command is management_workflow.save_shift
+        return postings[pk] if shift and model is management_workflow.EventRolePosting else stored["row"]
+    monkeypatch.setattr(management_workflow, "get_object_or_404", found)
+    for name in ("EventRolePosting", "EventShift", "EventRoleAssignment"):
+        rows = NS(select_for_update=lambda: None, filter=lambda **kwargs: NS(values_list=lambda *args, **kwargs: []))
+        model = type(name, (), {"objects": rows, "__new__": lambda cls, **kwargs: Row(
+            posting_id=None, permission_preset=[], approval_required=True)})
+        monkeypatch.setattr(management_workflow, name, model)
+    monkeypatch.setattr(management_workflow, "check_version", lambda *args: None)
+    monkeypatch.setattr(management_workflow, "requirements", lambda value: value)
+    monkeypatch.setattr(management_workflow, "require_capacity_edit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(management_workflow, "_valid", lambda row: None)
+    monkeypatch.setattr(shift_workflow, "promote_locked", lambda **kwargs: None)
+    monkeypatch.setattr(shift_workflow, "transition_scope", lambda **kwargs: ((), ()))
+    monkeypatch.setattr(management_workflow.commands, "run", lambda **kwargs: kwargs["mutate"](event, LOCKS))
+
+    def call(fields, **ids):
+        stored["row"] = Row(**row)
+        return command(actor=ACTOR, event_id=5, payload={"operation_id": "x", "expected_version": 0, **fields}, **ids)
+    return call, saved
+
+
+CREW = {"role": "volunteer", "permission_preset": ["check_in"], "approval_required": True}
+
+
+@pytest.mark.parametrize("stored,fields,allowed", [
+    (CREW, {"approval_required": False}, False),
+    ({**CREW, "role": "mentor", "permission_preset": []}, {"approval_required": False}, False),
+    ({**CREW, "permission_preset": []}, {"permission_preset": ["check_in"]}, False),
+    (CREW, {"permission_preset": ["check_in"], "approval_required": False}, False),
+    (CREW, {"title": "New"}, True),
+    (CREW, {"title": "New", "permission_preset": ["check_in"], "approval_required": True}, True),
+    ({**CREW, "approval_required": False}, {"approval_required": True}, True),
+    ({**CREW, "approval_required": False}, {"title": "New", "approval_required": False}, True),
+    ({**CREW, "permission_preset": []}, {"approval_required": False}, True),
+])
+def test_a_limited_organiser_opens_no_access_on_a_colleagues_posting(
+        limits, monkeypatch, stored, fields, allowed):  # noqa: F811
+    call, saved = _saved(monkeypatch, management_workflow.save_posting, permission_issuer=BOSS, **stored)
+    limits.narrow = {Action.MANAGE_EVENTS}
+    if allowed:
+        assert call(fields, posting_id=1).permission_issuer is BOSS and len(saved) == 1
+        return
+    with pytest.raises(ProgrammeError) as caught:
+        call(fields, posting_id=1)
+    assert caught.value.detail["code"] == "unit_scope_forbids" and not saved
+    limits.narrow = set()
+    call(fields, posting_id=1)
+    assert len(saved) == 1
+
+
+SHIFT = {"posting_id": 1, "permission_preset": ["check_in"], "approval_required": True}
+NEW = {"posting_id": 1, "starts_at": 1, "ends_at": 2, "signup_deadline": 1, "task": "Door"}
+
+
+@pytest.mark.parametrize("stored,fields,allowed", [
+    (None, {**NEW, "permission_preset": ["check_in"], "approval_required": False}, False),
+    (None, {**NEW, "permission_preset": ["check_in"]}, False),
+    (None, {**NEW, "approval_required": False}, True),
+    (SHIFT, {"approval_required": False}, False),
+    (SHIFT, {"posting_id": 2}, False),
+    ({**SHIFT, "permission_preset": []}, {"permission_preset": ["check_in"]}, False),
+    (SHIFT, {"task": "Desk", "capacity": 9, "permission_preset": ["check_in"], "approval_required": True}, True),
+    ({**SHIFT, "approval_required": False}, {"approval_required": True}, True),
+    (SHIFT, {"state": "closed"}, True),
+    (SHIFT, {"permission_preset": []}, True),
+])
+def test_a_limited_organiser_opens_no_access_with_a_shift(limits, monkeypatch, stored, fields, allowed):  # noqa: F811
+    call, saved = _saved(monkeypatch, management_workflow.save_shift, **(stored or {}))
+    ids = {"shift_id": 1} if stored else {}
+    limits.narrow = {Action.MANAGE_EVENTS}
+    if not allowed:
+        with pytest.raises(ProgrammeError) as caught:
+            call(fields, **ids)
+        assert caught.value.detail["code"] == "unit_scope_forbids" and not saved
+        limits.narrow = set()
+    call(fields, **ids)
+    assert len(saved) == 1
+
+
 def test_the_limit_is_asked_for_the_right_to_run_events(monkeypatch):
     asked = []
     monkeypatch.setattr(member_unit_scope, "_is_narrowed", lambda actor, space, action=None: asked.append((space, action)))
@@ -202,3 +305,55 @@ def test_approving_a_role_through_the_route_gives_no_access_beyond_the_unit(monk
     assert EventGrantEntitlement.objects.get(role_assignment_id=row["id"]).permissions == ["check_in"]
     plain = proposed(world.member("w4b-role-plain", world.inside), [])
     assert send(lead, "approve", plain["version"], {}, assignment_id=plain["id"]).status_code == 200
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_colleagues_posting_gives_no_access_that_a_limited_organiser_opened(monkeypatch, settings):
+    """wider-4-r3 F1, inputs 1 and 2, as the screens send them."""
+    from datetime import timedelta
+    from django.urls import reverse
+    from apps.events.contributions import ports as contributor_ports
+    from apps.events.contributions.models_roles import EventGrantEntitlement, EventRolePosting
+    from apps.events.contributions.models_shifts import EventShift
+    from apps.events.contributions.runtime import ContributorPorts
+    from tests.admin_api.unit_scope_3_support import three
+    from tests.events.ticketing_helpers import open_event
+    settings.PII_ENCRYPTION_ENABLED = False
+    monkeypatch.setattr(contributor_ports, "_adapter", ContributorPorts())
+    world, lead, boss, _unlimit = three("w4r3-posting", "events.volunteering", modules=("events",))
+    event = open_event(world.space)
+
+    def send(client, method, page, version, body, **kwargs):
+        operation = str(uuid4())
+        return getattr(client, method)(
+            reverse(f"events-programme-admin-{page}", kwargs={"pk": event.pk, **kwargs}),
+            {"operation_id": operation, "expected_version": version, **body}, format="json",
+            HTTP_IDEMPOTENCY_KEY=operation)
+
+    def refused(answer):
+        return answer.status_code == 403 and answer.json()["code"] == "unit_scope_forbids"
+    start = event.starts_at
+    made = send(boss, "post", "volunteer-postings-list", 0, {
+        "role": "volunteer", "title": "Crew", "opens_at": (start - timedelta(days=2)).isoformat(),
+        "closes_at": start.isoformat(), "permission_preset": ["check_in"], "approval_required": True})
+    assert made.status_code == 201, made.content
+    posting = EventRolePosting.objects.get(event=event)
+
+    def patch(client, body):
+        posting.refresh_from_db()
+        return send(client, "patch", "volunteer-postings-detail", posting.version, body, posting_id=posting.pk)
+    shift = {"posting_id": posting.pk, "task": "Door", "starts_at": start.isoformat(),
+             "ends_at": (start + timedelta(minutes=30)).isoformat(), "signup_deadline": start.isoformat(),
+             "approval_required": False}
+    assert refused(patch(lead, {"approval_required": False}))
+    assert refused(send(lead, "post", "shifts-list", 0, {**shift, "permission_preset": ["check_in"]}))
+    posting.refresh_from_db()
+    assert posting.approval_required and not EventShift.objects.exists() and not EventGrantEntitlement.objects.exists()
+    renamed = patch(lead, {"title": "Helpers", "permission_preset": ["check_in"], "approval_required": True})
+    assert renamed.status_code == 200, renamed.content
+    posting.refresh_from_db()
+    assert (posting.title, posting.permission_issuer_id) == ("Helpers", world.boss.pk)
+    plain = send(lead, "post", "shifts-list", 0, {**shift, "permission_preset": []})
+    assert plain.status_code == 201, plain.content
+    assert patch(boss, {"approval_required": False}).status_code == 200
+    assert send(boss, "post", "shifts-list", 0, {**shift, "permission_preset": ["check_in"]}).status_code == 201

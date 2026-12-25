@@ -13,7 +13,7 @@ from .models_roles import EventRoleAssignment, EventRolePosting, EventSponsor
 from .models_shifts import EventShift
 from .ports import ports
 from .serializers_management import requirements
-from .sources import ROLE_PERMISSIONS, require_whole_space_issuer
+from .sources import ROLE_PERMISSIONS, require_whole_space_issuer, unit_limited
 from .subjects import subject_for
 
 
@@ -22,6 +22,12 @@ def _valid(row):
         row.full_clean(validate_unique=False)
     except ModelValidationError as exc:
         raise ValidationError(getattr(exc, "message_dict", exc.messages)) from exc
+
+
+def _opens(before, row):
+    """Does this save let more access out than before: a new row, more permissions, or no approval any more?"""
+    return before is None or bool(set(row.permission_preset) - set(before[0])) or (
+        before[1] and not row.approval_required)
 
 
 def save_posting(*, actor, event_id, payload, posting_id=None):
@@ -36,6 +42,7 @@ def save_posting(*, actor, event_id, payload, posting_id=None):
             EventRolePosting(event=event, makerspace_id=event.makerspace_id))
         check_version(row, payload["expected_version"]) if posting_id else _zero(payload)
         original_role = row.role
+        before = (row.permission_preset, row.approval_required) if posting_id else None
         for key, value in payload.items():
             if key not in ("operation_id", "expected_version", "form_schema"):
                 setattr(row, key, value)
@@ -43,16 +50,18 @@ def save_posting(*, actor, event_id, payload, posting_id=None):
             raise ValidationError({"role": gettext("A posting's role cannot change.")})
         if schema is not None:
             row.form_schema = schema
-        if not posting_id or "permission_preset" in payload:
-            row.permission_issuer = actor
+        if not posting_id or "permission_preset" in payload and (
+                set(row.permission_preset) != set(before[0]) or not unit_limited(actor, event.makerspace_id)):
+            row.permission_issuer = actor  # the screen sends every field: unchanged permissions keep their issuer
         row.requirements = requirements(row.requirements)
         if not set(row.permission_preset) <= HELPER_PERMISSIONS.get(row.role, set()) or not all(
                 event_authority.can(actor, event, p) for p in row.permission_preset):
             raise ProgrammeError("permission_subset", gettext("The posting exceeds your helper permissions."), status=403)
-        if (not posting_id or {"permission_preset", "approval_required"} & set(payload)) and (
-                row.permission_preset or not row.approval_required and ROLE_PERMISSIONS.get(row.role)
-        ) and row.permission_issuer_id == actor.pk:
-            require_whole_space_issuer(actor, event.makerspace_id)  # this person's name would give the access
+        gives = row.permission_preset or not row.approval_required and ROLE_PERMISSIONS.get(row.role)
+        # Asked about the person who saves: they open the access, also when a colleague's name gives it (2301).
+        if gives and (_opens(before, row) or row.permission_issuer_id == actor.pk
+                      and {"permission_preset", "approval_required"} & set(payload)):
+            require_whole_space_issuer(actor, event.makerspace_id)
         if row.closes_at and row.closes_at > event.ends_at:
             raise ValidationError({"closes_at": gettext("The posting must close before the event ends.")})
         if posting_id:
@@ -114,6 +123,7 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
                     cancel_locked(actor=actor, event=event, booking_id=booking.pk, locks=locks, reason_code="slot_changed")
         if shift_id and "kind" in payload and payload["kind"] != row.kind and (row.signups.exists() or row.bookings.exists()):
             raise ValidationError({"kind": gettext("A slot with participation history cannot change kind.")})
+        before, old_posting = ((row.permission_preset, row.approval_required) if shift_id else None), row.posting_id
         for key, value in payload.items():
             if key not in ("operation_id", "expected_version", "cancel_bookings", "reason"):
                 setattr(row, key, value)
@@ -121,6 +131,8 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
         row.requirements = requirements(row.requirements)
         if not set(row.permission_preset) <= set(row.posting.permission_preset):
             raise ProgrammeError("permission_subset", gettext("Shift permissions exceed the posting preset."), status=403)
+        if row.permission_preset and (_opens(before, row) or row.posting_id != old_posting):
+            require_whole_space_issuer(actor, event.makerspace_id)  # the posting's issuer gives it, this person opens it
         if row.kind == "office_hours":
             get_object_or_404(EventRoleAssignment, pk=row.mentor_assignment_id, event=event,
                               role="mentor", state="approved", imported_inert=False)

@@ -48,6 +48,7 @@ def prepare(log):
     from apps.integrations.delivery_content import render
 
     from .report_delivery_storage import signed_download_url
+    from .report_schedule_reach import reach_matches
     from .report_schedule_rules import recipient_emails
     from .report_schedule_services import _skip_reason
     delivery = ReportDelivery.objects.select_related("schedule__makerspace", "schedule__created_by").filter(
@@ -57,6 +58,8 @@ def prepare(log):
     schedule = delivery.schedule
     definition = REPORT_REGISTRY.get(schedule.report_key)
     if not schedule.is_active or _skip_reason(schedule, definition):
+        return False
+    if not reach_matches(schedule.created_by, delivery, definition):  # the file was built with their reach
         return False
     if log.to_email.strip().casefold() not in {
             email.strip().casefold() for email in recipient_emails(schedule, definition)}:

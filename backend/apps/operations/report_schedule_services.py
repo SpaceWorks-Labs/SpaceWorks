@@ -20,7 +20,7 @@ from apps.operations import reports
 from apps.operations.models_report_schedules import ReportDelivery, ReportSchedule, advance_next_run
 from apps.operations.report_delivery_mail import INTERRUPTED, SOURCE, settle, stored_mail
 from apps.operations.report_delivery_retention import queue_report_file, sweep_report_files
-from apps.operations.report_schedule_reach import member_reach
+from apps.operations.report_schedule_reach import file_reach
 from apps.operations.report_delivery_storage import (
     delete_report_object,
     report_object_key,
@@ -194,7 +194,7 @@ def _build_and_deliver(schedule, definition, now, actor):
                 date_range=date_range, report_filters=report_filters, grain=schedule.grain,
             ),
         )
-        creator_reach = lambda: member_reach(schedule.created_by, makerspace.id, definition.required_action)
+        creator_reach = lambda: file_reach(schedule.created_by, makerspace.id, definition)
         before = creator_reach()
         rows = reports.report_rows(
             definition.key, makerspace.id, date_range=date_range,

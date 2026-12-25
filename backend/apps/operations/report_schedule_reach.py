@@ -73,14 +73,67 @@ def member_reach(user, makerspace_id, action):
     return hashlib.sha256(json.dumps([units, groups], sort_keys=True).encode()).hexdigest()
 
 
+def _role_reach(user, makerspace_id):
+    """Every way a role narrows report rows: actions (they open the audit areas), machine types, coverage.
+
+    A limit of a shape this does not know raises, so the file is refused rather than served.
+    """
+    from django.apps import apps
+
+    from apps.machines import role_scope
+
+    machines = []
+    for scope in (role_scope.manage_scope_for(user, makerspace_id), role_scope.link_scope_for(user, makerspace_id)):
+        if scope is role_scope.EXEMPT:
+            machines.append("all")
+        elif isinstance(scope, tuple) and all(isinstance(part, (set, frozenset, list, tuple)) for part in scope):
+            machines.append([sorted(part) for part in scope])
+        else:
+            raise ValueError("unknown machine reach")
+    coverage = []
+    if apps.is_installed("apps.maintenance"):
+        from apps.maintenance.repairs.authority import contact_for
+        from apps.maintenance.repairs.models_contacts import TechnicianCoverage
+
+        contact = contact_for(user, makerspace_id)
+        for row in contact.coverage.all() if contact is not None else ():
+            if row.kind not in TechnicianCoverage.Kind.values:
+                raise ValueError("unknown coverage kind")
+            coverage.append([row.kind, row.machine_type_id or row.room_id or 0])
+    return [sorted(rbac.effective_actions(user, makerspace_id)), machines, sorted(coverage)]
+
+
+def file_reach(user, makerspace_id, definition):
+    """What a delivery records, and what a reader must still have: "" is unknown and matches nothing."""
+    members = member_reach(user, makerspace_id, definition.required_action)
+    strict, narrowed = _key_sets()
+    if definition.key not in strict | narrowed:
+        return members
+    try:
+        parts = [members, _role_reach(user, makerspace_id)]
+        return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+    except (TypeError, ValueError):
+        return ""
+
+
 def reach_matches(user, delivery, definition):
     """A limited reader gets only a file built with the reach they have now.
 
     A file with no recorded reach (built before it was recorded) is withheld from them and can be built again.
+    A Space Manager with no unit or grouping limit reads every file of the space.
     """
     action = definition.required_action if definition else rbac.Action.MANAGE_MAKERSPACE
-    own = member_reach(user, delivery.schedule.makerspace_id, action)
-    return own == "all" or delivery.reach == own
+    space_id = delivery.schedule.makerspace_id
+    if member_reach(user, space_id, action) == "all":
+        strict, narrowed = _key_sets()
+        if definition is None or definition.key not in strict | narrowed:
+            return True
+        if rbac.can(user, rbac.Action.MANAGE_MAKERSPACE, space_id):
+            return True
+    if definition is None:
+        return delivery.reach == member_reach(user, space_id, action)
+    own = file_reach(user, space_id, definition)
+    return bool(own) and delivery.reach == own
 
 
 def _machine_reach_covers(user, creator, makerspace_id):

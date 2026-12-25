@@ -3,6 +3,7 @@ import { Trans } from "@lingui/react/macro";
 import { useRef } from "react";
 
 import { formatLocale } from "../../lib/format";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 import { offlineSyncOutcomeLabel } from "./checkInLabels";
 import type { SyncOutcome } from "./eventCheckInOfflineApi";
 import { unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineStore";
@@ -39,8 +40,9 @@ export function CheckInAgain({ state, onDone }: { state: OfflineCheckInState; on
   const lost = state.lost ?? [];
   if (!lost.length) return null;
   return <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-2 text-warn-ink">
-    <p ref={heading} tabIndex={-1} role="status" className="font-semibold">{plural(ph({ lostRecords: lost.length }), {
-      one: "# record from before the PIN was entered again can no longer be sent.", other: "# records from before the PIN was entered again can no longer be sent." })}</p>
+    {/* Appears with its text after a sync: spoken through the announcer (2178); focus returns here after a tick-off. */}
+    <LiveStatus as="p" ref={heading} tabIndex={-1} className="font-semibold">{plural(ph({ lostRecords: lost.length }), {
+      one: "# record from before the PIN was entered again can no longer be sent.", other: "# records from before the PIN was entered again can no longer be sent." })}</LiveStatus>
     <p>{t`Check these guests in again with their ticket, then tick them off here.`}</p>
     <ul className="grid gap-2">{lost.map(item => {
       const guest = names(item) || t`Name no longer on this device`;

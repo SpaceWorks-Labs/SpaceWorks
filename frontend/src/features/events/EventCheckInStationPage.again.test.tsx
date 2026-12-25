@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api/errors";
+import { IGNORE_ANNOUNCER } from "../../test/announcer";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
 import { downloadStationRoster, resumeStationSession, startStationSession, syncStationRoster, type OfflineRoster } from "../staff/eventCheckInOfflineApi";
 import { loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, saveOfflineRoster } from "../staff/eventCheckInOfflineStore";
@@ -57,7 +58,7 @@ async function signedOutThenPin() {
   expect(screen.getByText(/2 check-ins on this device were not sent/)).toBeVisible();
   expect(screen.queryByText("Asha Rao")).toBeNull();
   await enterPin();
-  await screen.findByText("2 records from before the PIN was entered again can no longer be sent.");
+  await screen.findByText("2 records from before the PIN was entered again can no longer be sent.", { ignore: IGNORE_ANNOUNCER });
 }
 
 it("names the guests to check in again after a new PIN, stores nobody else, and staff tick them off", async () => {
@@ -69,7 +70,7 @@ it("names the guests to check in again after a new PIN, stores nobody else, and 
   expect(await stored()).not.toContain("Cleo Unrelated");
 
   fireEvent.click(screen.getByRole("button", { name: /^Tick off Asha Rao, / }));
-  const heading = await screen.findByText("1 record from before the PIN was entered again can no longer be sent.");
+  const heading = await screen.findByText("1 record from before the PIN was entered again can no longer be sent.", { ignore: IGNORE_ANNOUNCER });
   await waitFor(() => expect(heading).toHaveFocus());
   expect(await stored()).not.toContain("Asha Rao");
   expect(await stored()).toContain("Bo Lee");
@@ -85,7 +86,7 @@ it("downloads a new list at once, so the guests can be scanned while the names s
   vi.mocked(resumeStationSession).mockReset().mockRejectedValue(refused);
   render(<MemoryRouter initialEntries={["/event-check-in/token"]}><Routes><Route path="/event-check-in/:stationToken" element={<EventCheckInStationPage />} /></Routes></MemoryRouter>);
   await enterPin();
-  await screen.findByText("3 records from before the PIN was entered again can no longer be sent.");
+  await screen.findByText("3 records from before the PIN was entered again can no longer be sent.", { ignore: IGNORE_ANNOUNCER });
   expect(await screen.findByRole("button", { name: "Scan offline" })).toBeEnabled();
   expect(downloadStationRoster).toHaveBeenCalledTimes(1);
   const rows = screen.getAllByRole("listitem").filter(row => within(row).queryByRole("button", { name: /^Tick off/ }));

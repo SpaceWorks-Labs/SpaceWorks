@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatZonedDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { EventPrice } from "../events/EventPrice";
@@ -18,7 +18,7 @@ export function PublicSpaceCards({ rows }: { rows: SpaceCard[] }) {
 export function PublicEventCards({ rows, past = false, showPrice = true }: { rows: PublicEventCard[]; past?: boolean; showPrice?: boolean }) {
   return rows.length ? <ul className="grid gap-3">{rows.map((row, index) => <li key={`${row.starts_at}-${index}`} className="grid gap-2 rounded-xl border border-line bg-panel p-4">
     <h3 className="title-section">{!past && safePublicLink(row.event_url) ? <RouteLink className="inline-flex min-h-11 items-center text-brand-ink underline" href={row.event_url!}>{row.title}</RouteLink> : row.title}</h3>
-    <p className="text-sm text-muted"><time dateTime={row.starts_at}>{new Date(row.starts_at).toLocaleString(formatLocale(), { timeZone: "timezone" in row ? row.timezone : undefined })}</time> – <time dateTime={row.ends_at}>{new Date(row.ends_at).toLocaleString(formatLocale(), { timeZone: "timezone" in row ? row.timezone : undefined })}</time></p>
+    <p className="text-sm text-muted"><time dateTime={row.starts_at}>{formatZonedDateTime(row.starts_at, "timezone" in row ? row.timezone : undefined)}</time> – <time dateTime={row.ends_at}>{formatZonedDateTime(row.ends_at, "timezone" in row ? row.timezone : undefined)}</time></p>
     {"description" in row && row.description ? <p className="whitespace-pre-wrap text-sm">{row.description.slice(0, 300)}</p> : null}
     {!past && showPrice && "payment_amount" in row && row.payment_amount !== undefined && row.currency ? <dl className="text-sm"><EventPrice amount={row.payment_amount} currency={row.currency} /></dl> : null}
     {!past && "availability" in row && row.availability ? <p className="text-sm text-muted">{row.availability}</p> : null}

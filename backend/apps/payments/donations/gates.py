@@ -6,7 +6,8 @@ Staff surfaces are the finance ledger's `donations` domain (#100): holders of `v
 cancelling or opening a refund case needs `manage_donations` or `record_payment`. No area
 manager holds either, so donation money never reaches an area's views.
 Gifts, pledges, donors, receipts and sponsor charges belong to no unit, so a role limited to
-one unit is refused them (403 `unit_scope_forbids`, decision 2242); sponsors, tiers and perks stay open.
+one unit is refused them (403 `unit_scope_forbids`, decision 2242). Sponsors, tiers and perks stay readable to that
+role, but they serve the whole space, so only whole-space staff change them (decisions 2252, 2301).
 """
 
 from contextlib import contextmanager
@@ -146,7 +147,7 @@ def staff_space(actor, makerspace_id, key, *, record=False):
     if record and not may_record(actor, makerspace_id):
         raise PermissionDenied({"detail": gettext("Recording money needs manage_donations or record_payment."),
                                 "code": "record_payment_required"})
-    if key in (DONATIONS, PLEDGES):
+    if record or key in (DONATIONS, PLEDGES):
         require_whole_space(actor, makerspace_id, record=record)
     return space
 

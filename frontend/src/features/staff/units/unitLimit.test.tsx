@@ -102,6 +102,8 @@ describe("a role limited to one unit", () => {
     expect(await screen.findByText(WHY)).toBeVisible();
     expect(screen.queryByRole("tab", { name: "Donors" })).toBeNull();
     expect(screen.getAllByRole("tab", { name: "Sponsors" }).length).toBeGreaterThan(0);
+    expect(await screen.findByText("No sponsors yet.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Add a sponsor" })).toBeNull();
   });
 
   it("is told why a sponsor's payments are missing", async () => {

@@ -26,7 +26,7 @@ it("shows a loan's due day in the Requests hub on the space's calendar", () => {
     created_at: "2026-11-18T10:00:00Z", due_at: "2026-12-19T12:30:00Z", overdue: false, requester: null, assignee: null,
     link: { tab: "requests", filters: { id: "12" } }, quick_actions: [] };
   render(inSpace(<RequestsHubRow row={row} makerspaceId={2} routing={{ slug: "lab", guestOnly: false, singleTenantLocked: false }} onOnlyRequester={vi.fn()} />));
-  expect(screen.getByText(/Due Dec 20, 2026/)).toBeVisible();
+  expect(screen.getByText(/Due Dec 20, 2026, GMT\+13:45/)).toBeVisible(); // named: space-clock-r2 F5
 });
 
 it("shows when a planned shortage is needed on the space's clock", async () => {

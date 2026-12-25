@@ -27,5 +27,5 @@ it("shows the scanned loan's due day on the space's calendar", () => {
     <StaffListContext.Provider value={{ ownerName: "", canShare: false, makerspace: { id: 2, timezone: zone } }}>
       <ScannerActiveLoan loan={{ request_id: 41, borrower_display: "Ada", due_at: "2026-12-19T12:30:00Z" }} />
     </StaffListContext.Provider></MemoryRouter>);
-  expect(screen.getByText("Request #41 · due Dec 20, 2026")).toBeVisible();
+  expect(screen.getByText("Request #41 · due Dec 20, 2026, GMT+13:45")).toBeVisible(); // named: space-clock-r2 F5
 });

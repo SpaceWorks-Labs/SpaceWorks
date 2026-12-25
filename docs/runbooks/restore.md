@@ -203,15 +203,16 @@ install 0.9.x either. Make a new backup right after you update to 1.0.0.
 - **You updated and want to go back to before the update.** Do not use the whole-server backup. Use the folder
   `spaceworks-before-1.0.0` from the [upgrade guide](../upgrade-to-1.0.0.md#before-updating), or the copy the installer
   saved in `/opt/spaceworks/backups`. See [A failed upgrade](failed-upgrade.md).
-- **The 0.9.x server is gone and this backup is all you have.** The last 0.9.x release whose images still exist is
-  `0.9.3-main.29.c1f9518a5eed`. A backup made on exactly that release can come back this way. **We have not tried these
-  steps**, so work on an empty spare server, keep the backup file safe, and ask for help if a step looks different:
+- **The 0.9.x server is gone and this backup is all you have.** Two 0.9.x releases still have their images:
+  `0.9.3-main.29.c1f9518a5eed` and `0.9.2-main.27.913df57c490a`. A backup made on exactly one of them can come back this
+  way. Your copy of `.spaceworks-version` names the release. **We have not tried these steps**, so work on an empty spare
+  server, keep the backup file safe, and ask for help if a step looks different:
 
-  1. Get that release and set it up:
+  1. Get that release and set it up. The example is for 0.9.3: for the other one, put its name in both places:
 
      ```bash
-     git clone --branch v0.9.3-main.29.c1f9518a5eed https://github.com/SpaceWorks-Labs/SpaceWorks.git spaceworks-0.9.3
-     cd spaceworks-0.9.3
+     git clone --branch v0.9.3-main.29.c1f9518a5eed https://github.com/SpaceWorks-Labs/SpaceWorks.git spaceworks-old
+     cd spaceworks-old
      MAKERSPACE_IMAGE_TAG=0.9.3-main.29.c1f9518a5eed bash setup.sh
      ```
 

@@ -103,6 +103,7 @@ def test_a_0_9_backup_is_never_promised_on_1_0():
     """superadmin-recovery-r2 F2, F4, F6: which backup fits, how to find its release, and a fork's own images."""
     page = " ".join(section(RESTORE, "A backup from 0.9.x").split())
     assert "cannot be restored on 1.0.0 or newer" in page and "have not tried" in page
+    assert "0.9.2-main.27.913df57c490a" in page  # superadmin-recovery-r3 F2
     assert "0.9.3-main.29.c1f9518a5eed" in page and "spaceworks-before-1.0.0" in page
     upgrade = " ".join(read("docs/upgrade-to-1.0.0.md").split())
     assert "Make a new backup right after the update" in upgrade and "runbooks/restore.md#a-backup-from-09x" in upgrade

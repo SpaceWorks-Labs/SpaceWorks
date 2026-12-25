@@ -22,12 +22,12 @@ function shows(error: StructuredApiError) {
 describe("public booking eligibility refusals", () => {
   it("explains missing machine access (decision 319)", () => {
     expect(shows(new StructuredApiError(403, { code: "no_machine_access" })))
-      .toHaveTextContent("A space manager has not given you access to this machine yet. Ask space staff to give you access, then try again.");
+      .toHaveTextContent("You have not been given access to this machine yet. Ask the machine's manager to give you access, then try again.");
   });
 
   it("explains expired machine access", () => {
     expect(shows(new StructuredApiError(403, { code: "machine_access_expired" })))
-      .toHaveTextContent("Your access to this machine has ended. Ask space staff to renew it, then try again.");
+      .toHaveTextContent("Your access to this machine has ended. Ask the machine's manager to renew it, then try again.");
   });
 
   it("tells a non-member how to qualify", () => {

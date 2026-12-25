@@ -44,9 +44,9 @@ describe("eligibility copy", () => {
 
   it("explains machine access refusals in words, with no training wording (decision 319)", () => {
     expect(eligibilityMessage(refusal(403, { code: "no_machine_access" })))
-      .toBe("A space manager has not given you access to this machine yet. Ask space staff to give you access, then try again.");
+      .toBe("You have not been given access to this machine yet. Ask the machine's manager to give you access, then try again.");
     expect(eligibilityMessage(refusal(403, { code: "machine_access_expired" })))
-      .toBe("Your access to this machine has ended. Ask space staff to renew it, then try again.");
+      .toBe("Your access to this machine has ended. Ask the machine's manager to renew it, then try again.");
     expect(eligibilityMessage(refusal(403, { code: "certification_required" }))).toBeNull();
   });
 

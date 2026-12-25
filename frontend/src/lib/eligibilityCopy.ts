@@ -66,9 +66,9 @@ export function eligibilityMessage(error: unknown): string | null {
       return t`This item is a consumable. Ask the front desk how to get one.`;
     // Machine access (decision 319): a space manager's grant, never a certification.
     case "no_machine_access":
-      return t`A space manager has not given you access to this machine yet. Ask space staff to give you access, then try again.`;
+      return t`You have not been given access to this machine yet. Ask the machine's manager to give you access, then try again.`;
     case "machine_access_expired":
-      return t`Your access to this machine has ended. Ask space staff to renew it, then try again.`;
+      return t`Your access to this machine has ended. Ask the machine's manager to renew it, then try again.`;
     case "machine_quiz_required":
       return t`Pass the required test in your membership dashboard before using this machine.`;
     // Event-only lending (decision 221b): request intake, self-checkout and direct handout refuse it.

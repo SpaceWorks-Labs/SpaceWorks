@@ -46,7 +46,7 @@ describe("ConsumablePoolList", () => {
   it("offers the consumable pool price override only while charges.pricing is on", async () => {
     const path = "/admin/makerspace/1/pricing/overrides/consumable_pool/4";
     staffRequest.mockResolvedValue({ currency: "inr", editable: false, components: [
-      { component: "material", label: "Material fee", mode: "inherit", effective_amount: "2.00", effective_source: "default", unit: "material_unit" },
+      { component: "material", label: "Material fee", mode: "inherit", amount: null, cap: null, has_cap: false, default_amount: "2.00", effective_amount: "2.00", effective_source: "default", unit: "material_unit" },
     ] });
     const showPricing = (on: boolean) => {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -100,6 +100,32 @@ describe("ConsumablePoolList", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ quantity_delta: "-12.5", reason: "Manual correction" }) }),
     ));
   });
+});
+
+it("stock-once L2: a correction whose answer was lost keeps its key when it is entered again", async () => {
+  staffRequest.mockRejectedValue(new TypeError("Failed to fetch"));
+  const enter = async (value: string, count: number) => {
+    fireEvent.click(screen.getByRole("button", { name: "Adjust stock" }));
+    fireEvent.change(screen.getByLabelText("Adjustment (grams, + or −)"), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+    await waitFor(() => expect(posts()).toHaveLength(count));
+  };
+  const posts = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => init.headers["Idempotency-Key"]);
+  const view = renderList([pool(41, "Private PLA", "50", "10", false)]);
+  await enter("-12.5", 1);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await enter("-12.5", 2);
+  view.unmount();
+  staffRequest.mockResolvedValue({});
+  renderList([pool(41, "Private PLA", "50", "10", false)]);
+  await enter("-12.5", 3);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Save adjustment" })).toBeNull());
+  await enter("-12.5", 4);
+  const [first, second, third, fourth] = posts();
+  expect(first).toMatch(/^[0-9a-f-]{36}$/);
+  expect([second, third]).toEqual([first, first]);
+  expect(fourth).not.toBe(first);
 });
 
 it("r2 F8: the stock correction reason is stored as the fixed English value whatever language staff use", async () => {

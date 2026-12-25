@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Badge, CollapsibleSection, ErrorBlock } from "../../../../components/ui";
 import type { PrinterPool } from "../../../../generated/api";
 import { staffRequest } from "../../../../lib/api";
+import { sendOnce } from "../../eventProgramme/useOperationId";
 import { blankPool, ConsumablePoolCreateForm } from "./ConsumablePoolCreateForm";
 import { poolLabel, poolQueryKey } from "./servicePools";
 import { PriceOverrideCard } from "../../pricing/PriceOverrideCard";
@@ -74,15 +75,16 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, canEdi
   const setQuantityDelta = (value: string) => changeDraft(current => ({ ...current, quantityDelta: value }));
   const refresh = () => queryClient.invalidateQueries({ queryKey: poolQueryKey(makerspaceId) });
   const adjustPool = useMutation({
-    mutationFn: ({ id, quantity_delta }: { id: number; quantity_delta: string }) => staffRequest(`/admin/machine-service/consumable-pools/${id}/adjustments`, {
+    mutationFn: ({ id, quantity_delta }: { id: number; quantity_delta: string }) => sendOnce(`consumable-pool:${id}`, Number(quantity_delta), key => staffRequest(`/admin/machine-service/consumable-pools/${id}/adjustments`, {
       method: "POST",
       body: JSON.stringify({ quantity_delta, reason: MANUAL_CORRECTION_REASON }),
-    }),
-    onSuccess: async () => {
+      headers: { "Idempotency-Key": key }, // stock-once L2: the same correction after a lost answer is booked once
+    })),
+    onSuccess: () => {
       setAdjustingId(null);
       setQuantityDelta("");
-      await refresh();
     },
+    onSettled: () => refresh(),
   });
   const visibility = useMutation({
     mutationFn: ({ id, isPublic }: { id: number; isPublic: boolean }) => staffRequest<PrinterPool>(`/admin/machine-service/consumable-pools/${id}`, {

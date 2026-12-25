@@ -17,6 +17,7 @@ import {
   type ConsumableMeasurement,
   type MachineConsumable,
 } from "../../machinesApi";
+import { sendOnce } from "../../eventProgramme/useOperationId";
 import { invalidateInventoryViews } from "../../queryInvalidation";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { useUnsavedWork } from "../../../../lib/unsavedWork";
@@ -166,8 +167,11 @@ function ConsumableRow({ item, machineId, canOperate, canEdit, removing, onRemov
   const isLow = threshold !== null && balance !== null && Number(balance) <= threshold;
   const unavailable = item.can_log === false;
   const log = useMutation({
-    mutationFn: () => logMachineConsumption(machineId, item.id, quantity),
+    // stock-once L2: the same amount after a lost answer keeps its key, so it is booked once.
+    mutationFn: (used: string) => sendOnce(`machine-consumption:${machineId}:${item.id}`, Number(used), key => logMachineConsumption(machineId, item.id, used, key)),
     onSuccess: async () => { setQuantity(""); await onLogged(); },
+    // A lost answer may have been saved, so the balance is loaded again.
+    onError: () => onLogged(),
   });
 
   return (
@@ -178,7 +182,7 @@ function ConsumableRow({ item, machineId, canOperate, canEdit, removing, onRemov
         {item.note ? <span className="block">{item.note}</span> : null}</>}
         right={<div className="flex flex-wrap gap-2">{unavailable ? <StatusPill label={t`Unavailable`} tone="warn" /> : isLow ? <StatusPill label={t`Low`} tone="warn" /> : null}{canEdit ? <OverflowMenu actions={[{ label: t`Unlink`, tone: "danger", confirms: true, disabled: removing, disabledReason: t`Wait for the current change to finish.`, onClick: onRemove }]} /> : null}</div>} />
       {canOperate && !unavailable ? (
-        <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); log.mutate(); }}>
+        <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); log.mutate(quantity); }}>
           <label className="eyebrow grid gap-1">{item.measurement === "count" ? t`Use (pieces)` : t`Use (grams)`}<input className="desk-input w-32" type="number" min={item.measurement === "count" ? "1" : "0.01"}
               step={item.measurement === "count" ? "1" : "0.01"} value={quantity}
               onChange={(event) => setQuantity(event.target.value)} required />

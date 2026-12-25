@@ -114,11 +114,40 @@ describe("machine consumables tab", () => {
     const inputs = screen.getAllByLabelText("Use (grams)");
     fireEvent.change(inputs[0], { target: { value: "20" } });
     fireEvent.click(within(inputs[0].closest("form") as HTMLElement).getByRole("button", { name: "Log consumption" }));
-    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/machines/3/consumables/12/log", { method: "POST", body: JSON.stringify({ quantity: "20" }) }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/machines/3/consumables/12/log", { method: "POST", body: JSON.stringify({ quantity: "20" }), headers: { "Idempotency-Key": expect.any(String) } }));
     // The merged list (another screen's query) now shows the new balance, not the stale 120.50.
     await waitFor(() => expect(request.mock.calls.filter(([path]) => String(path).includes("/makerspace/7/consumables")).length).toBeGreaterThan(1));
     await waitFor(() => expect(screen.queryAllByText(/120\.50/)).toHaveLength(0));
     expect(screen.getAllByText(/100\.50/)).toHaveLength(2);
+  });
+
+  it("stock-once L2: a use whose answer was lost keeps its key, and the next use gets a new one", async () => {
+    routes();
+    const answer = request.getMockImplementation()!;
+    let lost = true;
+    request.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (lost && path.endsWith("/log")) throw new TypeError("Failed to fetch");
+      return answer(path, init);
+    });
+    setup();
+    const input = (await screen.findByLabelText("Use (grams)")) as HTMLInputElement;
+    const keys = () => request.mock.calls.filter(([path]) => String(path).endsWith("/log")).map(([, init]) => init.headers["Idempotency-Key"]);
+    const log = async (count: number) => {
+      fireEvent.change(input, { target: { value: "20" } });
+      const button = within(input.closest("form") as HTMLElement).getByRole("button", { name: "Log consumption" });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      await waitFor(() => expect(keys()).toHaveLength(count));
+    };
+    await log(1);
+    await screen.findByRole("alert");
+    expect(input).toHaveValue(20);
+    lost = false;
+    await log(2);
+    await waitFor(() => expect(input).toHaveValue(null));
+    await log(3);
+    expect(keys()[1]).toBe(keys()[0]);
+    expect(keys()[2]).not.toBe(keys()[0]);
   });
 
   it("r4 F4: an empty starting weight is refused, never sent as 0 g; a typed 0 is sent", async () => {

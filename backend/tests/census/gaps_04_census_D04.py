@@ -212,7 +212,7 @@ GAPS = {
     'apps/events/orders_checkout.py::_schedule_checkout': ('6fb5fa90b92bf256ec1f14aa13c3eaa9da8391dad3b7b52bf6e237b9de8c8c71', 'CENSUS-D04-PROOF-941', 'No executable DST/month/year boundary adapter; signals: name.'),
     # 1290 sweep: adds scoped idempotency receipts; time rule unchanged, proof CENSUS-D04-PROOF-942 new paid seats still get a 30-minute hold at tests/census/round11_r28_07_census_D04.py:26
     'apps/events/orders_checkout.py::place_order': ('b735640a3c69a16cc4ceeb7c5ff39eeba1604719f4611ba5f17c8d2acbc2b065', 'CENSUS-D04-PROOF-942', 'No executable DST/month/year boundary adapter; signals: call:now, call:timedelta.'),
-    'apps/events/orders_claims.py::fill_seat': ('db1d4da31963c1007bdcf68b8fc033f5cf75a4df6fb3904a3de2c6811a7bfc8e', 'CENSUS-D04-PROOF-943', 'No executable DST/month/year boundary adapter; signals: call:now.'),
+    'apps/events/orders_claims.py::fill_seat': ('b53bb904220f0492bec4d7d712e172f9894b1fcab7227526a1ef6992bf6285ba', 'CENSUS-D04-PROOF-943', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/events/orders_codes.py::_live': ('a04cea9cb1a146f09f510d6f93ce5233505b68153ae9bf7f3c80daa0e1393725', 'CENSUS-D04-PROOF-944', 'No executable DST/month/year boundary adapter; signals: call:now, temporal-comparison.'),
     'apps/events/orders_refunds.py::open_order_due': ('936342bb65bd07d8b4c40a9b0f1134770780e4ea5d9820259d2ca291f837b375', 'CENSUS-D04-PROOF-945', 'No executable DST/month/year boundary adapter; signals: name.'),
     'apps/events/orders_refunds.py::seat_cancelled': ('c5c7f31ff80afb636643487e587f8ceadfad25d553902882ff43629fb87f4639', 'CENSUS-D04-PROOF-946', 'No executable DST/month/year boundary adapter; signals: call:now.'),

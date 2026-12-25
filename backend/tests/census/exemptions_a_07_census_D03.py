@@ -7,7 +7,7 @@ EXEMPTIONS = {
         '0a2beb345cffe52c05db6dd8cdd642c88de89e6c9d65845545cc99448f2cccd8',
         'FIX-840: the UPDATE is filtered state=FAILED (compare-and-set in the database) and only a caller whose update matched queues the weight, so a row a concurrent fetch moved to PENDING or READY is never overwritten'),
     # 1290 sweep: translated box assignment errors; reviewed guard still holds at apps/hardware_requests/handover_workflow.py:39 (makerspace row lock)
-    'apps/hardware_requests/handover_workflow.py::assign_box::create#1': ('c1c5a6c83204f6280c04b15189977278a06c639f8489d75b406e08ba1d3f50a7', 'The makerspace and request locks serialize the box assignment and its append-only scan.'),
+    'apps/hardware_requests/handover_workflow.py::assign_box::create#1': ('4c4bbf88d46470ec8bea8d68802bf6db9d4253424204ad7f3d4ffdcafbd9c7d2', 'The makerspace and request locks serialize the box assignment and its append-only scan.'),
     'apps/hardware_requests/notification_loan_lifecycle.py::notify::save#1': (
         'a92b04cb59f0ba9f3a4a1bbbf84ae43122368a36c322060e77623adbdbdf2b68',
         'the function takes select_for_update (row = rbac.scope_notification_policy(HardwareRequest.objects.select_for_update(),) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

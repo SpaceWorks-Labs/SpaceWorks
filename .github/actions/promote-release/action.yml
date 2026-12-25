@@ -116,6 +116,10 @@ runs:
           echo "::warning::The release list is empty or incomplete (${release_count}); no container version is deleted."
           exit 0
         fi
+        if ! grep -Fxq -- "$CURRENT_TAG" <<< "$release_tags"; then
+          echo "::warning::${CURRENT_TAG} is not in the release list yet; no container version is deleted."
+          exit 0
+        fi
         # RELEASE HISTORY IS PERMANENT (owner decision 2026-09-03). Every published
         # GitHub Release and its Git tag is kept forever -- this step deletes neither,
         # and must not be "restored" to doing so. Its container images are kept too

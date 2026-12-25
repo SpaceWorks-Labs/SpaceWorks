@@ -105,6 +105,7 @@ def test_child_discovery_failure_skips_every_deletion_for_package(
         "spaceworks-labs",
         "spaceworks-backend",
         protected,
+        version="1.4.0-main.42.abc123",
         runner=runner,
         sleeper=lambda _seconds: None,
     )
@@ -169,6 +170,8 @@ def test_the_workflow_never_prunes_without_every_published_release(retention):
     # Unknown, empty or cut-off list: stop before anything is deleted.
     guard = run.index("release_count == 0 || release_count >= list_limit")
     assert run.index("Could not list releases") < guard < run.index("exit 0", guard) < run.index("python3 scripts/ghcr-retention.py")
+    current = run.index('grep -Fxq -- "$CURRENT_TAG"')
+    assert guard < current < run.index("exit 0", current) < run.index("python3 scripts/ghcr-retention.py")
     # No other step or workflow deletes a container version, a release or a tag of this product.
     for path in (ROOT / ".github").rglob("*.yml"):
         text = path.read_text(encoding="utf-8").replace("for package in osmm-backend osmm-frontend; do", "")
@@ -212,6 +215,7 @@ def test_clean_package_deletes_only_the_stale_version_id(retention, protected):
         "spaceworks-labs",
         "spaceworks-backend",
         protected,
+        version="1.4.0-main.42.abc123",
         runner=runner,
         sleeper=lambda _seconds: None,
     )
@@ -223,6 +227,29 @@ def test_clean_package_deletes_only_the_stale_version_id(retention, protected):
     assert not any(
         endpoint.endswith(("/versions/22", "/versions/33")) for endpoint in deleted
     )
+
+
+def test_a_list_without_the_release_just_pushed_deletes_nothing(retention, protected, capsys):
+    """superadmin-recovery-r3 F1: its platform images are untagged, so without the index they look stale."""
+    deleted = []
+
+    def clean(listing):
+        def runner(command):
+            if command[:3] == ("gh", "api", "--paginate"):
+                return listing
+            if "DELETE" in command:
+                deleted.append(command[-1])
+                return ""
+            return '{"manifests": []}'
+        return retention.clean_package("o", "spaceworks-backend", protected, version="1.4.0-main.42.abc123",
+                                       published=["1.4.0-main.42.abc123", "0.9.0-main.22.99622294f5bf"],
+                                       runner=runner, sleeper=lambda _seconds: None)
+
+    assert clean("22\tsha256:platform\t\n33\tsha256:attestation\t\n") is False
+    assert deleted == [] and "nothing is deleted" in capsys.readouterr().out
+    # An old release that is already gone is named, and does not stop the cleanup.
+    assert clean("11\tsha256:root\t1.4.0-main.42.abc123\n") is True
+    assert "without an image: 0.9.0-main.22.99622294f5bf" in capsys.readouterr().out
 
 
 def test_inspect_children_reads_an_index_and_tolerates_a_plain_manifest(retention):

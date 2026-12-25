@@ -206,6 +206,8 @@ def clean_package(
     package: str,
     protected_tags: frozenset[str],
     *,
+    version: str,
+    published: Iterable[str] = (),
     runner: CommandRunner = run_command,
     sleeper: Sleeper = time.sleep,
 ) -> bool:
@@ -216,6 +218,15 @@ def clean_package(
     except CommandError as error:
         print(f"::warning::Could not list {package} versions after retries: {error}")
         return False
+
+    listed_tags = {tag for listed in versions for tag in listed.tags}
+    if version not in listed_tags:
+        # It was pushed minutes ago, so the list is incomplete and untagged children may only look stale.
+        print(f"::warning::{package} {version} is not in the package list; nothing is deleted.")
+        return False
+    without_image = sorted(set(published) - listed_tags)
+    if without_image:
+        print(f"::warning::{package}: published releases without an image: {', '.join(without_image)}")
 
     image = f"ghcr.io/{owner}/{package}"
     children_by_root: dict[str, frozenset[str]] = {}
@@ -234,21 +245,21 @@ def clean_package(
             return False
 
     stale_digests = digests_to_delete(versions, protected_tags, children_by_root)
-    for version in versions:
-        if version.digest not in stale_digests:
+    for stale in versions:
+        if stale.digest not in stale_digests:
             continue
         try:
             delete_package_version(
                 owner,
                 package,
-                version.version_id,
+                stale.version_id,
                 runner=runner,
                 sleeper=sleeper,
             )
         except CommandError as error:
             print(
                 f"::warning::Could not remove {package} version "
-                f"{version.version_id} after retries: {error}"
+                f"{stale.version_id} after retries: {error}"
             )
     return True
 
@@ -274,7 +285,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.version, args.sha_tag, args.series, args.previous_version, args.published
     )
     for package in args.packages:
-        clean_package(args.owner, package, protected_tags)
+        clean_package(args.owner, package, protected_tags, version=args.version, published=args.published)
     return 0
 
 

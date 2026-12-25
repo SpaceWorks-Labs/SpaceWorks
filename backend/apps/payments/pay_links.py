@@ -67,6 +67,17 @@ def checkout_return_url(url, outcome):
     return f"{url}{'&' if '?' in url else '?'}checkout={outcome}"
 
 
+def payer_has_no_account(member_id, walk_in_ids):
+    """persona-fx-borrowers F6: a walk-in is a person record with no way to sign in, so their charge takes a pay link too."""
+    return member_id is None or member_id in walk_in_ids
+
+
+def walk_in_ids(member_ids):
+    from apps.accounts.models import User
+    member_ids = {pk for pk in member_ids if pk is not None}
+    return set(User.objects.filter(pk__in=member_ids, is_walk_in=True).values_list("pk", flat=True)) if member_ids else set()
+
+
 def _raised_by_staff(payment):
     """The charge's creator holds staff authority here (any action beyond the Member role)."""
     from apps.makerspaces.roles import MEMBER_ROLE_DEFINITION
@@ -91,7 +102,7 @@ def create_link(*, actor, makerspace_id, payment_id, days=DEFAULT_DAYS, email=""
     _require_record_authority(actor, [payment])
     if payment.status != Payment.Status.PENDING:
         raise PayLinkRefused(gettext("Only a pending charge can be paid by link."), "payment_terminal")
-    if payment.member_id is not None:
+    if not payer_has_no_account(payment.member_id, walk_in_ids([payment.member_id])):
         raise PayLinkRefused(gettext("This charge belongs to an account; the payer signs in to pay it."), "pay_link_has_account")
     if not _raised_by_staff(payment):
         raise PayLinkRefused(gettext("Pay links are only for charges staff raised."), "pay_link_not_staff_raised")

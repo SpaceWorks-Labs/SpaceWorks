@@ -25,15 +25,19 @@ def staff_row_context(rows):
 
     spaces = {row.makerspace_id for row in rows}
     links = set(feature_enabled_servable_ids(spaces, "billing.pay_links")) if spaces else set()
-    return {"awaiting": awaiting, "claims": claims, "flags": flags, "disputed": disputed, "pay_links": links}
+    from apps.payments.pay_links import walk_in_ids
+    return {"awaiting": awaiting, "claims": claims, "flags": flags, "disputed": disputed, "pay_links": links,
+            "walk_ins": walk_in_ids(row.member_id for row in rows)}
 
 
 def staff_flags(payment, context=None):
+    from apps.payments.pay_links import payer_has_no_account
     context = context if context is not None else staff_row_context([payment])
     return {"method_label": payment.method_label, "awaiting_confirmation_id": context["awaiting"].get(payment.pk),
             "open_claim_id": context["claims"].get(payment.pk), "open_flags": context["flags"].get(payment.pk, 0),
             "disputed": payment.pk in context["disputed"], "taxed": bool(payment.tax_snapshot),
-            "pay_link_available": (payment.member_id is None and payment.status == "pending"
+            "pay_link_available": (payer_has_no_account(payment.member_id, context.get("walk_ins", set()))
+                                   and payment.status == "pending"
                                    and payment.makerspace_id in context["pay_links"])}
 
 

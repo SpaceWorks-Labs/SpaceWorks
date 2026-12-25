@@ -79,7 +79,7 @@ export function DefinitionEditor({ scope, pairwiseEnabled = false, timezone = 'U
         {pairwiseEnabled || mode === 'pairwise' ? <option value="pairwise" disabled={!pairwiseEnabled}>{t`Pairwise comparison`}</option> : null}</select></Field>
       {mode === 'pairwise' ? <p className="text-sm text-muted">{t`Judges see one project at a time and say whether it beat the one before. The ranking is calculated from every valid comparison; no rubric is used.`}</p> : null}
       <Field label={t`Required nonconflicted reviews per project`}><NumberInput className="desk-input min-h-11" min={3} max={20} value={draft.views} onChange={next => set({ views: next })} /></Field>
-      <RoundSettingsFields value={draft.settings} onChange={settings => set({ settings })} judges={rounds.data?.judges ?? []} />
+      <RoundSettingsFields value={draft.settings} onChange={settings => set({ settings })} judges={rounds.data?.judges ?? []} roundId={id} />
       <RoundStageField eventId={scope.eventId} value={draft.stageId} onChange={stageId => set({ stageId })} locked={Boolean(id) && draft.roundState !== 'draft'} />
       <EventTimeInput key={`opens-${kind}-${id}`} label={t`Opens at (optional)`} value={draft.opensAt} timeZone={timezone} onChange={opensAt => set({ opensAt })} />
       <EventTimeInput key={`closes-${kind}-${id}`} label={t`Closes at (optional)`} value={draft.closesAt} timeZone={timezone} onChange={closesAt => set({ closesAt })} />

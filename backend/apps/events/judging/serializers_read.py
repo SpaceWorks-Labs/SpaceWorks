@@ -80,6 +80,10 @@ class JudgeChoice(ClosedSerializer):
     name = serializers.CharField(allow_blank=True, help_text="Empty when the viewer may not be shown this person.")
     active = serializers.BooleanField(help_text="Whether this judge can be given projects now.")
     track_ids = serializers.ListField(child=serializers.IntegerField(), help_text="Empty means every track.")
+    selectable = serializers.BooleanField(help_text="False when the judge is outside a unit-limited viewer's unit: only "
+                                                    "the rounds in `seated_round_ids` accept them from this viewer.")
+    seated_round_ids = serializers.ListField(child=serializers.IntegerField(), help_text="Rounds that already seat this "
+                                             "judge; always empty for viewers who are not limited to a unit.")
 
 
 class JudgingRoundPage(serializers.Serializer):
@@ -93,6 +97,8 @@ class JudgingRoundPage(serializers.Serializer):
 class AssignmentRead(ResultEnvelope):
     round_id = serializers.IntegerField()
     round_key = serializers.CharField(required=False, help_text="The round's name.")
+    closes_at = serializers.DateTimeField(required=False, allow_null=True,
+                                          help_text="When scoring closes; null when the round has no closing time.")
     snapshot_id = serializers.IntegerField()
     title = serializers.CharField()
     description = serializers.CharField()

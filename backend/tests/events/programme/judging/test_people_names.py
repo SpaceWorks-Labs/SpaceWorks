@@ -70,6 +70,31 @@ def test_the_rounds_page_names_every_judge_and_marks_who_can_judge_now(lookups, 
     monkeypatch.setattr(EventRoleAssignment, "objects", SimpleNamespace(filter=lambda **_kw: roles))
     rows = JudgeChoice(judge_choices(SimpleNamespace(pk=1, makerspace_id=3), actor=object()), many=True).data
     assert [dict(row) for row in rows] == [
-        {"judge_role_assignment_id": 71, "name": "Asha Rao", "active": True, "track_ids": [5]},
-        {"judge_role_assignment_id": 72, "name": "binu", "active": False, "track_ids": []}]
+        {"judge_role_assignment_id": 71, "name": "Asha Rao", "active": True, "track_ids": [5],
+         "selectable": True, "seated_round_ids": []},
+        {"judge_role_assignment_id": 72, "name": "binu", "active": False, "track_ids": [],
+         "selectable": True, "seated_round_ids": []}]
     assert "judges" in JudgingRoundPage().fields
+
+
+def test_a_limited_organiser_may_select_only_their_units_judges(lookups, monkeypatch):
+    """unit-scope-wider-1-r2 F1: the picker offers what `require_unit_judges` accepts."""
+    from apps.events.contributions.models_roles import EventRoleAssignment
+    from apps.events.judging import provider_values
+    from apps.events.judging.models_definitions import JudgingPanelSeat
+    from apps.events.judging.models_scoring import JudgeAssignment
+    from apps.events.judging.people_names import judge_choices
+
+    def pairs(*rows):
+        found = SimpleNamespace(values_list=lambda *_f: SimpleNamespace(distinct=lambda: list(rows)))
+        return SimpleNamespace(filter=lambda **_kw: found)
+    monkeypatch.setattr(provider_values, "active_entitlements", lambda **_kw: SimpleNamespace(filter=lambda **_k: []))
+    roles = SimpleNamespace(order_by=lambda *_a: SimpleNamespace(
+        values_list=lambda *_f: [(71, 11), (72, 12), (73, 13), (74, 14)]))
+    monkeypatch.setattr(EventRoleAssignment, "objects", SimpleNamespace(filter=lambda **_kw: roles))
+    monkeypatch.setattr(JudgingPanelSeat, "objects", pairs((73, 5)))
+    monkeypatch.setattr(JudgeAssignment, "objects", pairs((73, 6), (73, 5)))
+    monkeypatch.setattr("apps.events.unit_scope.allowed_ids", lambda *_args: {11})
+    rows = judge_choices(SimpleNamespace(pk=1, makerspace_id=3), actor=SimpleNamespace(pk=14))
+    assert [(row["judge_role_assignment_id"], row["selectable"], row["seated_round_ids"]) for row in rows] == [
+        (71, True, []), (72, False, []), (73, False, [5, 6]), (74, True, [])]

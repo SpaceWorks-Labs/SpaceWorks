@@ -27,18 +27,37 @@ def with_people(rows, *, actor, event, fields):
     return rows
 
 
+def _seated_rounds(event):
+    """Judge role id -> the rounds that already hold them, on the panel or with an assignment."""
+    from .models_definitions import JudgingPanelSeat
+    from .models_scoring import JudgeAssignment
+    seated = {}
+    for rows in (JudgingPanelSeat.objects.filter(round__event=event), JudgeAssignment.objects.filter(event=event)):
+        for judge_id, round_id in rows.values_list("judge_role_assignment_id", "round_id").distinct():
+            seated.setdefault(judge_id, set()).add(round_id)
+    return seated
+
+
 def judge_choices(event, *, actor):
-    """Every judge of the event for the assignment plan; `active` ones can be given projects now."""
+    """Every judge of the event for the assignment plan; `active` ones can be given projects now.
+
+    An organiser limited to one unit adds only their unit's judges (`round_settings.require_unit_judges`): the others
+    are not `selectable`, except in the rounds that already seat them (`seated_round_ids`)."""
+    from apps.events import unit_scope
     from apps.events.contributions.models_roles import EventRoleAssignment
     from .provider_values import active_entitlements
     sources = {}
     for source in active_entitlements(event_id=event.pk).filter(source_kind="role", role_assignment__role="judge",
                                                                permissions__contains=["judge"], event_id=event.pk):
         sources.setdefault(source.role_assignment_id, source)
+    allowed = unit_scope.allowed_ids(actor, event.makerspace_id)
+    seated = {} if allowed is None else _seated_rounds(event)
     rows = []
     for pk, member_id in EventRoleAssignment.objects.filter(event=event, role="judge").order_by("pk").values_list(
             "pk", "member_id"):
         source = sources.get(pk)
         rows.append({"judge_role_assignment_id": pk, "member_id": member_id, "active": source is not None,
-                     "track_ids": list(source.track_ids or ()) if source else []})
+                     "track_ids": list(source.track_ids or ()) if source else [],
+                     "selectable": allowed is None or member_id in allowed or member_id == actor.pk,
+                     "seated_round_ids": sorted(seated.get(pk, ()))})
     return with_people(rows, actor=actor, event=event, fields={"member_id": "name"})

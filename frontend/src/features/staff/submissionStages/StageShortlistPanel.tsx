@@ -2,8 +2,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorText, Field } from "../../../components/ui";
-import { staffRequest } from "../../../lib/api";
-import type { Page } from "../../events/hackathonGallery/types";
+import { eventOptions } from "../eventTicketingApi";
 import { useProgrammeOptions } from "../hackathonJudging/l21bApi";
 import { stagesKey, useStageCommands, useStageShortlist } from "./api";
 import { PromoteNext } from "./PromoteNext";
@@ -29,12 +28,12 @@ export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage
   const scope = { eventId, makerspaceId: 0, actorId: 0, context: "person" };
   const options = useProgrammeOptions(scope);
   const rounds = useQuery({ queryKey: [...stagesKey(eventId), "rounds"], retry: false,
-    queryFn: () => staffRequest<Page<RoundRow>>(`/admin/events/${eventId}/judging-rounds/?page=1`) });
+    queryFn: () => eventOptions<RoundRow>(`/admin/events/${eventId}/judging-rounds/`) });
   const [selection, setSelection] = useState<"top_n" | "manual">("manual"); const [topN, setTopN] = useState(10);
   const [round, setRound] = useState(""); const [picked, setPicked] = useState<number[]>([]); const [confirm, setConfirm] = useState(false);
   const plan: ShortlistPlan | undefined = preview.data; const data = query.data;
   const eligible = (data?.stage_entries ?? []).filter(row => row.triage === "eligible");
-  const finalized = (rounds.data?.results ?? []).filter(row => row.state === "finalized" && row.submission_stage_id === stage.id);
+  const finalized = (rounds.data ?? []).filter(row => row.state === "finalized" && row.submission_stage_id === stage.id);
   const body = { selection, ...(selection === "top_n" ? { top_n: topN } : { submission_ids: picked }), source_round_id: round ? Number(round) : null };
   // A preview counts one exact choice: another choice needs another preview (F13).
   const choice = JSON.stringify(body), previewed = useRef(choice);

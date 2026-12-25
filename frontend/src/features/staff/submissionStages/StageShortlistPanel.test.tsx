@@ -72,6 +72,15 @@ describe("stage shortlist (S11)", () => {
     expect(await screen.findByText(/moved on without paying it: Robot arm/)).toBeTruthy();
   });
 
+  it("offers a finished judging round from the second page of rounds (screens-03-r2b F3)", async () => {
+    const round = (id: number, key: string) => ({ id, key, state: "finalized", submission_stage_id: 7 });
+    mountWith(path => path.endsWith("/judging-rounds/?page=2") ? { count: 25, next: null, previous: null, results: [round(25, "Final round")] }
+      : path.includes("/judging-rounds/") ? { count: 25, next: "more", previous: null, results: [round(1, "First round")] }
+        : path.includes("/shortlist/") ? shortlist : undefined);
+    expect(await screen.findByRole("option", { name: "Final round" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "First round" })).toBeTruthy();
+  });
+
   const mountWith = (answer: (path: string, init?: RequestInit) => unknown) => {
     vi.mocked(staffRequest).mockReset().mockImplementation(async (path, init) => {
       const own = answer(String(path), init); if (own !== undefined) return own as never;

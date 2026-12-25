@@ -12,7 +12,7 @@ from decimal import Decimal
 from apps.makerspaces.local_time import to_local
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_finance_sources import finance_window
-from apps.operations.reports_shop import _spaces, paid_orders
+from apps.operations.reports_shop import _spaces, paid_orders, taken
 
 SALES_FIELDS = ("month", "product", "currency", "units", "sales")
 STOCK_FIELDS = ("product", "variant", "currency", "on_hand", "held", "unit_price", "stock_value")
@@ -28,7 +28,7 @@ def build_shop_product_sales(makerspace_id, *, limit=None, date_range=None, acto
             for line in order.lines.all():
                 group = groups[(month, line.label, order.currency)]
                 group[0] += line.quantity
-                group[1] += line.line_total
+                group[1] += line.line_total if taken(order) else ZERO  # a waived order took nothing (r6 F2)
         records += [{"month": month, "product": label, "currency": currency, "units": units, "sales": sales}
                     for (month, label, currency), (units, sales) in sorted(groups.items())]
     return ReportResult(SALES_FIELDS, records if limit is None else records[:limit], {

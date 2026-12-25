@@ -84,6 +84,8 @@ def apply_areas(actor, space, answers):
     areas, settings, mode, without, configuring = validate_answers(answers)
     enable_area_features = answers.get("enable_area_features", False)
     require_action(actor, rbac.Action.MANAGE_MAKERSPACE, space.pk)
+    from apps.makerspaces.member_unit_scope import require_space_wide
+    require_space_wide(actor, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # setup writes whole-space settings
     assert_write_allowed(space.pk)
     from apps.payments.models import MakerspacePaymentSettings
     enter_pii_fence((space.pk,))

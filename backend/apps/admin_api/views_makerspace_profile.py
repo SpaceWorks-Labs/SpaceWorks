@@ -16,6 +16,7 @@ from apps.admin_api.serializers_makerspace_profile import (
     MakerspaceProfileSerializer, ProfileErrorSerializer, ProfileGateErrorSerializer,
     profile_payload,
 )
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.profile_settings import write_profile
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
@@ -93,7 +94,8 @@ class MakerspaceProfileView(APIView):
 
     @extend_schema(
         tags=["Admin makerspaces"], summary="Update location and opening hours",
-        description=("Requires manage_makerspace. Empty hours mean always open. "
+        description=("Requires manage_makerspace for the whole space (a role limited to one unit gets 403 "
+                     "`unit_scope_forbids`). Empty hours mean always open. "
                      "Dated exceptions replace weekly hours. Currency updates the existing "
                      "payment default, never currencies on existing charges."),
         request=MakerspaceProfileSerializer,
@@ -108,6 +110,7 @@ class MakerspaceProfileView(APIView):
         # Check scope before validation, then validate before creating any rows.
         self._gate(request, makerspace_id)
         get_object_or_404(self._queryset(request), pk=makerspace_id)
+        require_space_wide(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         serializer = MakerspaceProfileSerializer(data=request.data, partial=True)
         if not serializer.is_valid():
             return Response({"code": "invalid_profile", "detail": gettext("Check the profile fields."),

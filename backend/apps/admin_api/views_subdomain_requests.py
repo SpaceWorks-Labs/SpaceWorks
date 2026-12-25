@@ -10,6 +10,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit import services as audit
 from apps.makerspaces import domain_verification, provisioning
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace, SubdomainRequest
 from apps.makerspaces.servability import servable_queryset
 
@@ -60,6 +61,8 @@ class SubdomainRequestListCreateView(generics.ListCreateAPIView):
     @extend_schema(
         tags=["Admin hosting"],
         summary="Request a platform subdomain for a makerspace",
+        description="Requires manage_makerspace for the whole space (a role limited to one unit gets 403 "
+                    "`unit_scope_forbids`).",
         request=SubdomainRequestSerializer,
         responses={
             201: SubdomainRequestSerializer,
@@ -77,6 +80,7 @@ class SubdomainRequestListCreateView(generics.ListCreateAPIView):
             request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(),
             field="id", pk=makerspace_id,
         )
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
 
         if domain_verification.is_self_host():
             raise ValidationError(gettext("Subdomains are only available on managed hosting."))

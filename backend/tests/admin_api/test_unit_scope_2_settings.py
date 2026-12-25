@@ -19,6 +19,8 @@ WRITES = [
     ("admin-makerspace-logo", "post", {}),
     ("admin-makerspace-cover", "post", {}),
     ("makerspace-verify-domain", "post", {}),
+    ("admin-makerspace-profile", "patch", {"default_currency": "USD", "confirm_reprice": True}),
+    ("admin-makerspace-subdomain-request", "post", {"requested_label": "us2-taken"}),
 ]
 
 
@@ -36,6 +38,27 @@ def test_a_limited_manager_changes_no_whole_space_setting(monkeypatch):
     assert refused_boss == []
     unlimit()
     assert not forbids(_call(lead, world, "admin-notification-rules", "patch", {"changes": []}))
+
+
+def test_currency_time_zone_and_address_stay_when_a_limited_manager_tries():
+    from apps.audit.models import AuditLog
+    from apps.makerspaces.models import SubdomainRequest
+    from apps.makerspaces.setup_area_application import apply_areas
+    from rest_framework.exceptions import PermissionDenied
+    world, lead, boss, _unlimit = three("us2-profile")
+    body = {"default_currency": "USD", "timezone": "Europe/Berlin", "confirm_reprice": True}
+    before = world.space.timezone
+    assert forbids(_call(lead, world, "admin-makerspace-profile", "patch", body))
+    assert forbids(_call(lead, world, "admin-makerspace-subdomain-request", "post", {"requested_label": "taken"}))
+    with pytest.raises(PermissionDenied) as refused:
+        apply_areas(world.lead, world.space, {"areas": ["membership"], "configure_areas": []})
+    assert refused.value.detail["code"] == "unit_scope_forbids"
+    world.space.refresh_from_db()
+    assert world.space.timezone == before and not SubdomainRequest.objects.filter(makerspace=world.space).exists()
+    assert not AuditLog.objects.filter(makerspace=world.space, actor=world.lead).exists()
+    assert lead.get(world.url("admin-makerspace-profile")).status_code == 200
+    saved = _call(boss, world, "admin-makerspace-profile", "patch", body)
+    assert (saved.status_code, saved.json()["timezone"]) == (200, "Europe/Berlin")
 
 
 def test_a_destination_is_neither_added_changed_nor_rotated():

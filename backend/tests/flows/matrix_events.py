@@ -33,6 +33,10 @@ EDIT_FLOW_MATRIX = {
     ("admin-event-audience-organizations", "PUT"): E(
         "generic", roles=[_SR % ("staff_route", "admin-event-audience-organizations-PUT")], tenancy=[_ST % "admin-event-audience-organizations-PUT"],
     ),
+    ("admin-event-badge-desk", "POST"): E(
+        "generic", states={"live": ["tests/events/test_unit_scope_wider_1_badges.py::test_the_persons_own_code_prints_one_badge_with_the_printed_parts_only"]},
+        roles=["tests/events/test_unit_scope_wider_1_badges.py::test_the_persons_own_code_prints_one_badge_with_the_printed_parts_only"],
+    ),
     ("admin-event-badge-print-receipts", "POST"): E(
         "generic",
         states={"live": ["tests/events/test_badge_receipt_admission_r36_cx11a.py::test_desk_receipt_refuses_active_downgrade_or_either_badge_switch_at_shared_admission", "tests/parity_0120/e_b2/test_prints.py::test_another_events_registration_is_never_recorded", "tests/parity_0120/e_b2/test_prints.py::test_receipts_are_idempotent_by_operation_id_and_audited_without_names"], "closed_or_archived": ["tests/parity_0120/e_b2/test_prints.py::test_a_receipt_row_cannot_be_changed_or_deleted"]},

@@ -53,6 +53,7 @@ def test_it_needs_a_recent_sign_in(mail):  # noqa: F811
     assert refused.status_code == 403 and refused.data["code"] == "recent_reauth_required"
     assert not [m for m in mail if m["event"] == "security_email_change"]
     assert APIClient().post(ASK, {"email": NEW}, format="json").status_code == 401
+    assert APIClient().post(CONFIRM, {"token": "x"}, format="json").status_code == 401
 
 
 def test_the_address_moves_on_confirmation_and_every_session_ends(mail, django_capture_on_commit_callbacks):  # noqa: F811

@@ -105,7 +105,7 @@ def _store_one(binding, item, now, observed):
     if current is not None and now - current.received_at < timedelta(seconds=MIN_INTERVAL_SECONDS):
         return "throttled"
     payload = {key: value for key, value in item.items() if key not in ("binding_id", "observed_at", "state")}
-    idle_since = track_idle(current, item["state"], observed)  # server-kept: when the idle stretch began
+    idle_since = track_idle(current, item["state"], observed, item.get("power"))  # server-kept: when the idle stretch began
     if idle_since is not None:
         payload["idle_since"] = idle_since
     if current is not None and "area_clear" not in payload and "area_clear" in current.payload:

@@ -7,7 +7,7 @@ A sweep problem in one binding never stops the others.
 """
 import logging
 import math
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.db import transaction
 from django.utils import timezone
@@ -72,11 +72,15 @@ def clear_area_marker(binding):
         status.save(update_fields=["payload"])
 
 
-def track_idle(previous, state, observed):
-    """The ``idle_since`` stamp the status store keeps: when the current unbroken idle stretch began (else None)."""
+def track_idle(previous, state, observed, power=None):
+    """The ``idle_since`` stamp the status store keeps: when the current unbroken idle stretch began (else None).
+
+    Switching the machine on, also with its own button, begins a new stretch: somebody has just come to use it.
+    """
     if state != "idle":
         return None
-    if previous is not None and previous.state == "idle" and previous.payload.get("idle_since"):
+    switched_on = previous is not None and previous.payload.get("power") == "off" and power == "on"
+    if previous is not None and previous.state == "idle" and previous.payload.get("idle_since") and not switched_on:
         return previous.payload["idle_since"]
     return int(observed.timestamp())
 
@@ -89,10 +93,34 @@ def effective_max_seconds(binding, machine):
     return min(policy, own * 60) if own else policy
 
 
-def _already_off(binding, now):
-    return AdapterCommand.objects.filter(
-        binding=binding, capability="control", command="power", created_at__gte=now - timedelta(seconds=OFF_COOLDOWN_SECONDS),
-        params__on=False).exists()
+def _lock(binding):
+    """Tenant before device, like every lease and ack: a power off also closes waiting starts and jobs."""
+    lock_tenant(binding.makerspace_id)
+    Device.objects.select_for_update().get(pk=binding.device_id)
+
+
+def _power_commands(binding):
+    return AdapterCommand.objects.filter(binding=binding, capability="control", command="power")
+
+
+def _last_power(binding):
+    return _power_commands(binding).order_by("-created_at", "-id").first()
+
+
+def _already_off(binding, now, since=None):
+    """Whether the machine's last power command is a recent power off that is on its way or was done.
+
+    A power on that came later, a power off that failed or expired, and one from before ``since`` (the start of this
+    session or idle stretch) do not count: the machine may be on (screens-02b-r5 F5).
+    """
+    last = _last_power(binding)
+    if (last is None or last.params.get("on") is not False or last.created_at < now - timedelta(seconds=OFF_COOLDOWN_SECONDS)
+            or last.status in (AdapterCommand.Status.FAILED, AdapterCommand.Status.EXPIRED)
+            or (since is not None and last.created_at < since)):
+        return False
+    status = getattr(binding, "status", None)
+    return not (status is not None and last.completed_at is not None and status.payload.get("power") == "on"
+                and status.observed_at > last.completed_at)  # switched on again with its own button
 
 
 def _member_present(binding):
@@ -109,17 +137,25 @@ def power_off_if_idle(binding, now):
     since = binding.status.payload.get("idle_since")
     if since is None or now.timestamp() - since < minutes * 60 or binding.status.payload.get("power") == "off":
         return False
-    if _already_off(binding, now) or _member_present(binding):
+    _lock(binding)  # nobody can start a session between the check and the power off
+    last = _last_power(binding)
+    if last is not None and last.params.get("on") is not False:  # who switched it on gets the full time to begin
+        since = max(since, (last.completed_at or last.created_at).timestamp())
+    if now.timestamp() - since < minutes * 60 or _member_present(binding):
         return False
-    return queue_power_off(binding, now, reason="idle", idle_minutes=int((now.timestamp() - since) // 60))
+    began = datetime.fromtimestamp(since, dt_timezone.utc)
+    offs = _power_commands(binding).filter(params__on=False, created_at__gte=began)
+    if offs.filter(created_at__gte=now - timedelta(seconds=OFF_COOLDOWN_SECONDS)).exists():
+        return False  # tried in this idle stretch; one that failed is tried again after the cooldown
+    if offs.filter(status=AdapterCommand.Status.SUCCEEDED, completed_at__gt=binding.status.received_at).exists():
+        return False  # done, and the bridge has reported nothing since
+    return queue_power_off(binding, now, reason="idle", since=began, idle_minutes=int((now.timestamp() - since) // 60))
 
 
-def queue_power_off(binding, now, *, reason, **meta):
+def queue_power_off(binding, now, *, reason, since=None, **meta):
     """Queue ``control power off`` on the binding's own queue (system action, no staff actor) and audit it."""
-    # Tenant before device, like every lease and ack: the stop below also closes waiting starts and jobs.
-    lock_tenant(binding.makerspace_id)
-    Device.objects.select_for_update().get(pk=binding.device_id)
-    if "control" not in binding.capabilities or _already_off(binding, now):
+    _lock(binding)
+    if "control" not in binding.capabilities or _already_off(binding, now, since):
         return False
     row = AdapterCommand.objects.create(
         makerspace_id=binding.makerspace_id, device=binding.device, binding=binding,
@@ -161,7 +197,7 @@ def enforce_session_limits(binding, now):
                 continue
             ended += 1
             _safety_step(binding, "max_session_power_off", queue_power_off, binding, now,
-                         reason="max_session", session_id=session.pk)
+                         reason="max_session", since=session.started_at, session_id=session.pk)
         elif remaining <= timedelta(seconds=ENDING_SOON_SECONDS):
             notified += bool(notify_session_ending(binding, session, math.ceil(remaining.total_seconds() / 60)))
     return ended, notified

@@ -153,7 +153,7 @@ class Bridge:
 
     def power_off(self, monkeypatch):
         monkeypatch.setattr(safety, "lock_tenant", lambda pk: self.space)
-        monkeypatch.setattr(safety, "_already_off", lambda binding, now: False)
+        monkeypatch.setattr(safety, "_already_off", lambda binding, now, since=None: False)
         assert safety.queue_power_off(self.binding, self._tick(), reason="idle") is True
         self.commands[-1].created_at = self.now
         return self.commands[-1]

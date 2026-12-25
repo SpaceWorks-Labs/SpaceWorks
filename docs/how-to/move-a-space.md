@@ -134,8 +134,9 @@ space. Commands run on the new server, in `/opt/spaceworks`.
    | `target_user_id` | Only with `link_existing`: the number from step 2. |
    | `grant_staff_roles` | Only with `link_existing`. `true` for staff and Space Managers who keep their roles, `false` for everybody else. |
 
-   **Two entries with the same address?** Link only one of them: an account can be used once. The other may be a visitor
-   whom staff typed in at the desk, and stays as it is.
+   **Two entries with the same address?** Step 1 names them, and says which one signs in if only one does. Link at most
+   one of them: an account can be linked only once. The other may be a visitor whom staff typed in at the desk; step 4
+   fills it in.
 
 4. **Fill in everybody else.** This gives each person who still has an empty choice a new account and keeps them as a
    member:

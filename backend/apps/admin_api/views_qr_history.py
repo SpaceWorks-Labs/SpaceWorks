@@ -6,7 +6,8 @@ from django.shortcuts import get_object_or_404
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
-from apps.boxes.models import QrCode, QrScanEvent
+from apps.boxes.models import QrCode
+from apps.boxes.scan_history import qr_history
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.makerspaces.guards import require_module
 from apps.openapi_errors import errors
@@ -53,7 +54,8 @@ class ProductQrHistoryView(APIView):
         return Response(
             {
                 "product": product.id,
-                "scans": _history_rows(
+                "scans": qr_history(
+                    request.user,
                     product.makerspace_id,
                     QrCode.TargetType.PRODUCT,
                     product.id,
@@ -86,31 +88,11 @@ class AssetQrHistoryView(APIView):
         return Response(
             {
                 "asset": asset.id,
-                "scans": _history_rows(
+                "scans": qr_history(
+                    request.user,
                     asset.makerspace_id,
                     QrCode.TargetType.ASSET,
                     asset.id,
                 ),
             }
         )
-
-
-def _history_rows(makerspace_id, target_type, target_id):
-    events = (
-        QrScanEvent.objects.filter(
-            makerspace_id=makerspace_id,
-            qr_code__target_type=target_type,
-            qr_code__target_id=target_id,
-        )
-        .order_by("-created_at", "-pk")[:500]
-    )
-    return [
-        {
-            "id": f"qr-{event.id}",
-            "source": "qr_scan",
-            "context": event.context,
-            "actor": event.actor_id,
-            "created_at": event.created_at,
-        }
-        for event in events
-    ]

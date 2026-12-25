@@ -21,7 +21,8 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit import services as audit
 from apps.boxes.exceptions import Conflict
-from apps.boxes.models import Box, BoxScan, QrCode, QrScanEvent
+from apps.boxes.models import Box, QrCode
+from apps.boxes.scan_history import box_history
 from apps.boxes.serializers import BoxSerializer, validate_label_in_makerspace
 from apps.inventory.models import InventoryAsset
 from apps.managed_hosting.extra_quotas import check_extra_quota
@@ -229,36 +230,4 @@ class ContainerHistoryView(APIView):
                           before=lambda sid: require_module(sid, "containers"))
         box = get_object_or_404(rbac.scope_by_action(request.user, rbac.Action.VIEW_INVENTORY, Box.objects.all()), pk=pk)
         require_module(box.makerspace, "containers")
-        qr_scans = [
-            {
-                "id": f"qr:{scan.id}",
-                "source": "qr_scan_event",
-                "context": scan.context,
-                "actor": scan.actor_id,
-                "created_at": scan.created_at,
-            }
-            for scan in QrScanEvent.objects.filter(
-                makerspace=box.makerspace,
-                qr_code__target_type=QrCode.TargetType.BOX,
-                qr_code__target_id=box.id,
-            ).order_by("-created_at")[:100]
-        ]
-        box_scans = [
-            {
-                "id": f"box:{scan.id}",
-                "source": "box_scan",
-                "context": scan.context,
-                "actor": scan.actor_id,
-                "created_at": scan.created_at,
-            }
-            for scan in BoxScan.objects.filter(
-                makerspace=box.makerspace,
-                box=box,
-            ).order_by("-created_at")[:100]
-        ]
-        scans = sorted(
-            [*qr_scans, *box_scans],
-            key=lambda scan: scan["created_at"],
-            reverse=True,
-        )[:100]
-        return Response({"container": box.id, "scans": scans})
+        return Response({"container": box.id, "scans": box_history(request.user, box)})

@@ -52,6 +52,23 @@ def test_a_staged_copy_is_kept_with_its_final_file(named):
     assert purge_object_references.held_objects(kept | gone) == kept
 
 
+@pytest.fixture(autouse=True)
+def locked(monkeypatch):
+    """The SQL of the one deployment-wide lock, instead of a database."""
+    sent = []
+    cursor = SimpleNamespace(execute=lambda sql, params: sent.append((sql, params)))
+    monkeypatch.setattr(purge_object_receipts, "connection", SimpleNamespace(cursor=lambda: nullcontext(cursor)))
+    return sent
+
+
+def test_the_lock_is_taken_before_the_question(monkeypatch, receipts, locked):
+    """servability-r3 F3: a question before the lock would still see the rows that the other purge is deleting."""
+    monkeypatch.setattr(purge_object_references, "named_query", lambda *_args: [] if locked else pytest.fail("too early"))
+    assert purge_object_receipts.record_purge_object_receipts(7, [], [KEY]) == 2
+    (sql, params), = locked
+    assert "pg_advisory_xact_lock(" in sql and "7" not in str(params)  # one lock for the whole server
+
+
 def test_no_receipt_is_written_for_a_file_somebody_else_names(named, monkeypatch):
     named.add(("public_image", KEY))
     written = []

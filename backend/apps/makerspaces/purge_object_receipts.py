@@ -4,7 +4,7 @@ from datetime import timedelta
 import logging
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.backup.models import DeploymentRecoveryState
@@ -18,11 +18,19 @@ from .models_storage_reservations import StorageQuotaReservation
 logger = logging.getLogger(__name__)
 
 
+def _one_purge_at_a_time():
+    """Two purges of spaces that share a file would each still see the other's row, and nobody would delete the file.
+    The second waits here for the commit of the first, so it is the last to name the file."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ["tenant-purge-object-receipts"])
+
+
 def record_purge_object_receipts(makerspace_id, private_keys, public_keys):
     """Call it when the space's own rows are gone: a file that a row still names is somebody else's.
 
     `ObjectUseUnknown` undoes the purge: without the answer it could neither delete nor keep the files rightly.
     """
+    _one_purge_at_a_time()
     endpoint = settings.AWS_S3_ENDPOINT_URL or ""
     locators = {(endpoint, settings.AWS_STORAGE_BUCKET_NAME, key) for key in private_keys}
     for key in public_keys:

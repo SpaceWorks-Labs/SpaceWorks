@@ -30,7 +30,8 @@ class ChargeMoney:
     settled: Decimal = ZERO
     #: Recorded as an open item and not yet settled: still owed, not returned.
     open: Decimal = ZERO
-    #: Price-drop money offered and declined: nothing went back, but it was decided.
+    #: Offered for this place (price drop, cheaper ticket) and refused: declined, or cut from an
+    #: approval. Nothing went back, and it must not be offered again.
     declined: Decimal = ZERO
     #: Refunds on a group's one charge that nobody tied to a place.
     unknown: Decimal = ZERO
@@ -41,17 +42,40 @@ class ChargeMoney:
 
     @property
     def left(self):
+        """The most a cancellation may still give back."""
         return max(self.paid - self.returned, ZERO)
 
+    @property
+    def offerable(self):
+        """The most a price drop or a cheaper ticket may still offer."""
+        return max(self.left - self.declined, ZERO)
 
-def _declined(payment, item):
+
+def _declined(payment, registration, seat):
     from apps.payments.models import RefundCase
     from apps.payments.price_drop import SOURCES
+    from apps.payments.refund_case_dues import case_dues
 
-    return sum((Decimal(str(share.get("share") or 0))
-                for case in payment.refund_cases.all() if case.status == RefundCase.Status.DECLINED
-                for share in (case.policy_snapshot or {}).get("shares", [])
-                if share.get("item") == item and share.get("source") in SOURCES), ZERO)
+    item = f"registration:{registration.pk}" if registration is not None else None
+    total = ZERO
+    for case in payment.refund_cases.all():
+        if case.status not in (RefundCase.Status.DECLINED, RefundCase.Status.APPROVED):
+            continue
+        shares = (case.policy_snapshot or {}).get("shares", [])
+        offered = sum((Decimal(str(share.get("share") or 0)) for share in shares
+                       if item and share.get("item") == item and share.get("source") in SOURCES), ZERO)
+        if seat is not None:
+            offered += sum((due.amount for due in case_dues(case)
+                            if due.kind == "type_change" and due.seat_id == seat.pk), ZERO)
+        else:
+            offered += sum((Decimal(str(share.get("share") or 0)) for share in shares
+                            if share.get("reason_code") == "ticket_type_changed"
+                            and share.get("registration_id") == registration.pk), ZERO)
+        if case.status == RefundCase.Status.DECLINED:
+            total += offered
+        elif case.approved_amount is not None:  # staff approved less than was due
+            total += min(max(case.due_amount - case.approved_amount, ZERO), offered)
+    return total
 
 
 def _own_charge(payment):
@@ -79,7 +103,6 @@ def place_money(registration=None, *, seat=None):
 
     seat = seat or getattr(registration, "order_seat", None)
     registration = registration or seat.registration
-    item = f"registration:{registration.pk}" if registration is not None else ""
     charges = []
     if seat is not None:
         charges.append((order_payment(seat.order), None, seat.order.seats.count() == 1))
@@ -109,5 +132,5 @@ def place_money(registration=None, *, seat=None):
         result.append(ChargeMoney(
             payment=payment, payer_id=payment.member_id, paid=part, case=case, hand=hand, provider=provider,
             settled=kept["settled"], open=max(kept["recorded"] - kept["settled"] - since, ZERO),
-            declined=_declined(payment, item), unknown=unknown))
+            declined=_declined(payment, registration, seat if index == 0 else None), unknown=unknown))
     return result

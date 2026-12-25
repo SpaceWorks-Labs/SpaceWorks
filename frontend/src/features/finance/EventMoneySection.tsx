@@ -22,9 +22,12 @@ function budgetText(budget: string | null, budgetLeft: string | null, currency: 
 }
 
 /** One event's money: income less refunds and what was spent on it, against its budget (X55). */
-export function EventMoneySection({ makerspaceId, access }: { makerspaceId: number; access: FinanceAccess }) {
+export function EventMoneySection({ makerspaceId, access, timeZone }: {
+  makerspaceId: number; access: FinanceAccess; timeZone?: string;
+}) {
   const client = useQueryClient();
   const [eventId, setEventId] = useState("");
+  const [eventTitle, setEventTitle] = useState("");
   const [adding, setAdding] = useState(false);
   const [budget, setBudget] = useState<{ currency?: string; amount: string }>({ amount: "" });
   const id = Number(eventId);
@@ -42,7 +45,7 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
   const unitLimited = useUnitLimited(makerspaceId);
   const canBudget = access.record_everything || access.record_domains.includes("events");
   return <div className="grid min-w-0 gap-4">
-    <FinanceEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} />
+    <FinanceEventPicker makerspaceId={makerspaceId} value={eventId} onChange={(next, title) => { setEventId(next); setEventTitle(title ?? ""); }} />
     {money.isLoading ? <LiveStatus className="text-sm text-muted">{t`Loading event finances…`}</LiveStatus> : null}
     {download.error ? <p role="alert" className="text-sm text-danger">{t`The money report could not be downloaded.`}</p> : null}
     {money.error ? <p role="alert" className="text-sm text-danger">{financeError(money.error)}</p> : null}
@@ -59,7 +62,8 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
       {t`Download money CSV`}</button> : null}
     {money.data && canBudget && !unitLimited ? <button type="button" className="desk-button-ghost justify-self-start"
       onClick={() => setAdding(true)}>{t({ id: "finance.event.addExpense", message: "Add an expense for this event" })}</button> : null}
-    {adding ? <LedgerEntryForm makerspaceId={makerspaceId} access={access} forEventId={id}
+    {adding ? <LedgerEntryForm makerspaceId={makerspaceId} access={access} forEventId={id} timeZone={timeZone}
+      forEventName={eventTitle || money.data?.[0]?.event || t`Event ${ph({ eventId: id })}`}
       onClose={() => { setAdding(false); void client.invalidateQueries({ queryKey: ["finance-event", makerspaceId, id] }); }} /> : null}
     {money.data && canBudget && unitLimited ? <UnitLimitNote /> : null}
     {money.data && canBudget && !unitLimited ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>

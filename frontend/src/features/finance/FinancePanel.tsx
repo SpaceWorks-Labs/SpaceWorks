@@ -80,7 +80,7 @@ export function FinancePanel({ makerspace, canViewFinance, canRecordPayment }: {
     {active === "entries" && access.data ? <LedgerEntriesSection makerspaceId={makerspace.id} timeZone={makerspace.timezone} access={access.data} /> : null}
     {active === "opening" && access.data ? <OpeningBalances makerspaceId={makerspace.id} access={access.data} timeZone={makerspace.timezone} /> : null}
     {active === "accounting" && access.data?.everything ? <AccountingExport makerspaceId={makerspace.id} timeZone={makerspace.timezone} /> : null}
-    {active === "events" && access.data ? <EventMoneySection makerspaceId={makerspace.id} access={access.data} /> : null}
+    {active === "events" && access.data ? <EventMoneySection makerspaceId={makerspace.id} access={access.data} timeZone={makerspace.timezone} /> : null}
     {active === "queues" ? <MoneyQueues makerspaceId={makerspace.id}
       claimsOn={capabilityOn(makerspace, "billing.offline_claims")} /> : null}
     {active === "flags" ? <FlagsSection makerspaceId={makerspace.id} /> : null}

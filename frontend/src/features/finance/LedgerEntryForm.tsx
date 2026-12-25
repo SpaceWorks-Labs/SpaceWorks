@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -13,10 +13,12 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { FinanceEventPicker } from "./FinanceEventPicker";
 
 /** Record an expense or another receipt in an area the caller may record in. Append-only. */
-export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone, forEventId }: {
+export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone, forEventId, forEventName }: {
   makerspaceId: number; access: FinanceAccess; timeZone?: string; onClose: () => void;
   /** Opened from an event's money: the entry starts as that event's expense. */
   forEventId?: number;
+  /** That event's name, shown instead of a picker: the picker only loads the latest events. */
+  forEventName?: string;
 }) {
   const client = useQueryClient();
   const domains = access.record_everything ? Object.keys(DOMAIN_LABELS) : access.record_domains;
@@ -47,7 +49,9 @@ export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone, forEv
       </fieldset>
       <Field label={t`Area`}><select className="desk-input" value={form.domain} onChange={set("domain")}>
         {domains.map(domain => <option key={domain} value={domain}>{DOMAIN_LABELS[domain] ?? domain}</option>)}</select></Field>
-      {form.domain === "events" ? <FinanceEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} /> : null}
+      {form.domain !== "events" ? null : forEventId ? <p className="text-sm">{t({ id: "finance.event.forEvent",
+        message: `For the event: ${ph({ eventName: forEventName ?? String(forEventId) })}` })}</p>
+        : <FinanceEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} />}
       <Field label={t`Category`}><select className="desk-input" value={form.category} onChange={set("category")}>
         {categories.map(category => <option key={category} value={category}>{words(category)}</option>)}</select></Field>
       <div className="grid gap-3 sm:grid-cols-2">

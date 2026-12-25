@@ -54,3 +54,27 @@ def test_each_space_gets_one_notice_without_the_credential():
     assert [call.kwargs["makerspace"] for call in create.call_args_list] == spaces[:2]
     text = str([call.kwargs["body"] for call in create.call_args_list])
     assert "hunter2" not in text and "mail.secret" not in text
+
+
+@pytest.mark.parametrize("enabled,told", [(True, 1), (False, 0)])
+def test_a_space_with_the_organization_sender_off_is_not_told(enabled, told):
+    spaces = SimpleNamespace(order_by=lambda *_: [SimpleNamespace(pk=1)])
+    with patch("apps.makerspaces.platform.feature_enabled", return_value=enabled), \
+            patch("apps.tenant_migration.gate_runtime.fanout_tenant_write", side_effect=_boundary), \
+            patch.object(notice.transaction, "atomic", nullcontext), \
+            patch("config.locale_resolution.override_for", return_value=nullcontext()), \
+            patch("apps.notifications.models.Notification.objects.create") as create:
+        notice.tell_spaces("organization_email", OrganizationEmailSender(sender_name="Guild"), spaces=spaces)
+    assert create.call_count == told
+
+
+@pytest.mark.parametrize("name,told", [("Guild", 1), ("", 0)])
+def test_removing_an_organization_sender_tells_those_who_used_it(name, told):
+    from django.db.models.signals import pre_delete
+
+    assert notice._announce_removal in pre_delete._live_receivers(OrganizationEmailSender)[0]
+    with patch.object(notice, "affected_spaces") as affected, patch.object(notice, "open_spaces"), \
+            patch.object(notice.transaction, "on_commit") as later:
+        affected.return_value.values_list.return_value = [1]
+        notice._announce_removal(OrganizationEmailSender, OrganizationEmailSender(sender_name=name))
+    assert later.call_count == told

@@ -8,6 +8,7 @@ import { staffRequest } from "../../../lib/api";
 import { eventErrorText } from "../eventUi";
 import { CustomAnswersView } from "../../forms/CustomAnswersView";
 import type { CustomAnswerSnapshot, CustomAnswerSnapshotV2 } from "../../forms/customFormTypes";
+import { PrivateAnswers } from "../eventRoster/PrivateAnswers";
 import { sessionScope, useClearDeniedQuery } from "./sessionScope";
 import { EventPanelPager } from "../EventPanelPager";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -39,7 +40,7 @@ export function SeriesGuestList({ seriesId }: { seriesId: number }) {
       <label className="grid gap-1 text-sm">{t`Session date`}<select className="desk-input" value={event} onChange={e => { setEvent(e.target.value); setPage(1); }}><option value="">{t`All dates`}</option>{dated.map(row => <option key={row.id} value={String(row.id)}>{when.get(row.id)}</option>)}</select></label></div>
     {query.isLoading ? <LogoLoader label={t`Loading series guests…`} size={48} className="min-h-16 py-3" /> : null}{query.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(query.error)}</p> : null}
     <ul className="grid gap-3">{query.data?.results.map((guest, index) => <li key={`${guest.member_id}-${guest.registration_id}-${index}`} className="grid gap-2 rounded-2xl border border-line bg-panel p-4"><h4 className="font-semibold">{guest.name ?? guest.occurrences[0]?.name ?? t`Guest ${ph({ number: index + 1 + (page - 1) * 24 })}`}</h4><ul className="grid gap-1 text-sm text-muted">{guest.occurrences.map(occurrence => <li key={occurrence.registration_id} className="grid gap-2">{t`${ph({ sessionDate: sessionDate(occurrence.event_id) })} · ${ph({ registrationStatusLabel: registrationStatusLabel(occurrence.status) })}`}{occurrence.attended_at ? t` · checked in ${ph({ attendedAt: formatDateTime(occurrence.attended_at) })}` : ""}
-      {occurrence.email !== undefined || occurrence.phone !== undefined || occurrence.custom_answers !== undefined ? <details><summary className="min-h-11 cursor-pointer text-ink">{t`Authorized registration details`}</summary><div className="grid gap-2 py-2">{occurrence.email ? <p>{t`Email: ${ph({ occurrenceEmail: occurrence.email })}`}</p> : null}{occurrence.phone ? <p>{t`Phone: ${ph({ phone: occurrence.phone })}`}</p> : null}{occurrence.custom_answers ? <CustomAnswersView snapshot={occurrence.custom_answers} /> : null}</div></details> : null}
+      {occurrence.email !== undefined || occurrence.phone !== undefined || occurrence.custom_answers !== undefined ? <details><summary className="min-h-11 cursor-pointer text-ink">{t`Authorized registration details`}</summary><div className="grid gap-2 py-2">{occurrence.email ? <p>{t`Email: ${ph({ occurrenceEmail: occurrence.email })}`}</p> : null}{occurrence.phone ? <p>{t`Phone: ${ph({ phone: occurrence.phone })}`}</p> : null}{occurrence.custom_answers ? <CustomAnswersView snapshot={occurrence.custom_answers} /> : null}<PrivateAnswers row={occurrence} name={occurrence.name ?? ""} /></div></details> : null}
     </li>)}</ul></li>)}</ul>
     {query.data?.count === 0 ? <p className="text-sm text-muted">{t`No guests match these filters.`}</p> : null}
     <EventPanelPager page={page} setPage={setPage} count={query.data?.count} next={query.data?.next} />

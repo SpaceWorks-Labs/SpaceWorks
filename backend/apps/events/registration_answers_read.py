@@ -10,7 +10,8 @@ from rest_framework.exceptions import NotFound
 from apps.forms_schema.questions import form_questions
 
 from .hackathons.api_context import form_descriptor
-from .programme.answer_merge import carried_answers, snapshot_rows, stored_ages
+from .answer_disclosure import withheld_ids
+from .programme.answer_merge import carried_answers, stored_ages
 
 
 def editable_answers(registration, *, for_staff, can_edit=True):
@@ -19,7 +20,7 @@ def editable_answers(registration, *, for_staff, can_edit=True):
     answers = carried_answers(form, registration.custom_answers)
     stored = set(stored_ages(form, registration.custom_answers))
     if for_staff:
-        private = {row.get("id") for row in snapshot_rows(registration.custom_answers) if row.get("sensitive")}
+        private = withheld_ids(event, registration.custom_answers)
         private |= {question["id"] for question in form_questions(form) if question.get("sensitive")}
         stored |= private & set(answers)
         answers = {key: value for key, value in answers.items() if key not in private}

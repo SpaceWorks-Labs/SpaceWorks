@@ -36,6 +36,7 @@ import { invalidateRegistrationViews, type RegistrationFilters } from "./eventsR
 import { RegistrationFiltersBar, TicketedFiltersBar } from "./eventRoster/RegistrationFilters";
 import { PayByNotice } from "../events/PayByNotice";
 import { RequoteRegistration } from "./eventRoster/RequoteRegistration";
+import { PrivateAnswers } from "./eventRoster/PrivateAnswers";
 import { GuestCsvButton } from "./eventRoster/GuestCsvButton";
 import { BulkDecisionBar } from "./bulk/BulkDecisionBar";
 import { EventPanelPager } from "./EventPanelPager";
@@ -130,6 +131,7 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
             {access.registrations ? <ReacceptButton eventId={event.id} row={row} onDone={() => void rows.refetch()} /> : null}
             {!hasAction ? "—" : null}
             {access.registrations ? <EventRegistrationAnswers row={row} schema={event.custom_form} makerspaceId={makerspaceId} eventId={event.id} /> : null}
+            {access.registrations ? <PrivateAnswers row={row} name={row.name} /> : null}
             {access.registrations && ["registered", "attended"].includes(row.status) ? <StaffEquipmentProposal tenant={makerspaceId} domain="event" resourceId={event.id} targetId={row.id} pendingOwner={intakeOwner(`event:${event.id}:${row.id}`)} /> : null}
           </div>{access.checkIn && checkable && ["registered", "attended"].includes(row.status)
             ? <EventDisclosure title={t`Lost or shared QR`}><div className="flex flex-wrap items-center gap-2"><CredentialLostCardActions eventId={event.id} registrationId={row.id}

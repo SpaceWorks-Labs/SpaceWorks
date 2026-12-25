@@ -7,16 +7,14 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 
-from apps.accounts import rbac
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.events.event_permissions import MANAGE_REGISTRATIONS
 from apps.events.quote_currency import space_currency
 from apps.events.serializers_admin import EventRegistrationAdminSerializer
+from apps.events.serializers_registration_admin import registration_context
 from apps.events.services_requote import requote_registration
 from apps.events.views_admin_events import _manageable_registration
 from apps.events.views_admin_registrations import _RegistrationActionView
 from apps.events.registration_view_errors import REGISTRATION_ACTION_ERRORS
-from apps.payments.models import Payment
 from apps.payments.money import quantize_money
 
 
@@ -38,6 +36,5 @@ class EventRegistrationRequoteView(_RegistrationActionView):
             raise serializers.ValidationError(
                 {"amount": gettext("Enter an amount that can be paid exactly in this currency.")})
         registration = requote_registration(registration, actor=request.user, amount=amount)
-        context = scoped_payment_context(
-            request.user, rbac.Action.MANAGE_EVENTS, Payment.SubjectType.EVENT_REGISTRATION, [registration.pk])
+        context = registration_context(request.user, registration.event, [registration])
         return Response(EventRegistrationAdminSerializer(registration, context=context).data)

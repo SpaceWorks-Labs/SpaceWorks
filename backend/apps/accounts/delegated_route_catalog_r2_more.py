@@ -57,3 +57,6 @@ admin-quiz-version-diff admin-quiz-results admin-quiz-attempts admin-quiz-attemp
 MEMBERSHIP_ROUTES |= frozenset({"admin-member-register-bulk", "admin-membership-request-changes"})
 # Decision 975: hold / resume a join request re-check manage_members, the unit scope and (hold) its own switch.
 MEMBERSHIP_ROUTES |= frozenset({"admin-membership-request-hold", "admin-membership-request-unhold"})
+# Decision 2329: the sensitive answers of one registration re-check view_finance, the unit scope and the personal-data
+# window, and audit each look; not delegable.
+MEMBERSHIP_ROUTES |= {"admin-event-registration-private-answers"}

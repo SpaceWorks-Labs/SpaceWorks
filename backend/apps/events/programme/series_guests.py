@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events import event_authority, unit_scope
+from apps.events.answer_disclosure import listed_answers, private_answers_state
 from apps.events.event_permissions import CHECK_IN, MANAGE_REGISTRATIONS, VIEW
 from apps.events.models import Event, EventRegistration
 
@@ -42,6 +43,7 @@ class GuestOccurrenceSerializer(serializers.Serializer):
     phone = serializers.CharField(required=False)
     custom_answers = serializers.JSONField(required=False, allow_null=True)
     custom_answers_unavailable_reason = serializers.CharField(required=False)
+    private_answers = serializers.ChoiceField(choices=("none", "stored", "readable"), required=False)
 
 
 class SeriesGuestSerializer(serializers.Serializer):
@@ -85,6 +87,7 @@ def project_guests(rows, identities, *, actor):
     details = rows.filter(selected).select_related("event__makerspace", "event__series").annotate(
         latest_attended_at=Subquery(latest_checkin.order_by("-attended_at", "-pk").values("attended_at")[:1]),
     ).order_by("event__starts_at", "pk")
+    forms = {}  # each form is read once for the page
     grouped = {(row["member_id"], row["registration_id"]): {**row, "occurrences": []} for row in identities}
     for row in details:
         key = (row.member_id, None if row.member_id is not None else row.pk)
@@ -97,6 +100,9 @@ def project_guests(rows, identities, *, actor):
         if manages and rbac.can(actor, rbac.Action.VIEW_AUDIT, row.event.makerspace_id):
             value.update(email=row.email, phone=row.phone)
             answers = row.custom_answers
+            value["private_answers"] = private_answers_state(
+                listed_answers(row.event, answers, forms),
+                can_read=rbac.can(actor, rbac.Action.VIEW_FINANCE, row.event.makerspace_id))
             if isinstance(answers, dict) and answers.get("version") == 2:
                 projector = answer_projector()
                 if projector is None:

@@ -27,11 +27,13 @@ def build_registrations(makerspace_id, *, subject_kind, subject_id, limit=None, 
             rows = rows.filter(created_at__lt=end)
     if limit is not None:
         rows = rows[:limit]
+    from apps.events.answer_disclosure import listed_answers
+    forms = {}  # each form is read once; decision 2329: a private answer is named here, never quoted
     return ReportResult(REGISTRATION_FIELDS, [{
         "crew": "yes" if row.is_crew else "", "attendance_reply": _reply(row),
         "registration_id": row.pk, "name": row.name, "email": row.email, "phone": row.phone,
         "status": row.status, "created_at": row.created_at,
-        "answers": json.dumps(row.custom_answers, ensure_ascii=False),
+        "answers": json.dumps(listed_answers(row.event, row.custom_answers, forms), ensure_ascii=False),
     } for row in rows])
 
 

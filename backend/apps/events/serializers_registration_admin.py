@@ -7,6 +7,16 @@ from drf_spectacular.utils import extend_schema_field
 from apps.operations.cancellation_restore import restore_deadline
 
 
+def registration_context(actor, event, rows):
+    """What the caller may read beside each row: payment summaries, and whether the private answers open for them."""
+    from apps.accounts import rbac
+    from apps.admin_api.serializers_payment_summary import scoped_payment_context
+    from apps.payments.models import Payment
+    return {**scoped_payment_context(actor, rbac.Action.MANAGE_EVENTS, Payment.SubjectType.EVENT_REGISTRATION,
+                                     [row.pk for row in rows]),
+            "reads_private_answers": rbac.can(actor, rbac.Action.VIEW_FINANCE, event.makerspace_id)}
+
+
 class AttendanceReplySummarySerializer(serializers.Serializer):
     answer = serializers.CharField(allow_null=True)
     note = serializers.CharField()
@@ -15,7 +25,10 @@ class AttendanceReplySummarySerializer(serializers.Serializer):
 
 
 class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSerializer):
-    custom_answers = serializers.JSONField(read_only=True, allow_null=True)
+    custom_answers = serializers.SerializerMethodField(
+        help_text="Decision 2329: a private answer keeps its question and says `withheld`, without its text.")
+    private_answers = serializers.SerializerMethodField(
+        help_text="`stored`: a sensitive answer exists; `readable`: this caller may read it, one registration at a time.")
     event_id = serializers.IntegerField(read_only=True)
     ticket_type_id = serializers.IntegerField(read_only=True, allow_null=True)
     ticket_type_name = serializers.SerializerMethodField(help_text="Decision 248: the ticket's name, so the list shows it without a second call.")
@@ -33,6 +46,7 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
         model = EventRegistration
         fields = (
             'no_longer_eligible', 'id', 'event_id', 'member_id', 'name', 'email', 'phone', 'custom_answers',
+            'private_answers',
             'status', 'created_at', 'payment', 'ticket_type_id', 'ticket_type_name', 'quoted_amount', 'discount_amount',
             'quoted_currency', 'quote_outdated',
             'cancelled_at', 'status_before_cancel', 'restore_until', 'is_crew', 'attendance_reply',
@@ -40,6 +54,23 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
             'pay_by',  # Parity E-B5/E-F3: the end of an open pay window, shown beside the guest.
         )
         read_only_fields = fields
+
+    def _listed(self, obj):
+        """One form read for a whole list, and one projection for both fields of a row."""
+        from .answer_disclosure import listed_answers
+        seen = self.context.setdefault("listed_answers", {}) if self.context is not None else {}
+        if seen.get("row") is not obj:
+            seen.update(row=obj, listed=listed_answers(obj.event, obj.custom_answers, seen.setdefault("forms", {})))
+        return seen["listed"]
+
+    @extend_schema_field(serializers.JSONField(allow_null=True))
+    def get_custom_answers(self, obj):
+        return self._listed(obj)
+
+    @extend_schema_field(serializers.ChoiceField(choices=("none", "stored", "readable")))
+    def get_private_answers(self, obj):
+        from .answer_disclosure import private_answers_state
+        return private_answers_state(self._listed(obj), can_read=self.context.get("reads_private_answers", False))
 
     @extend_schema_field(serializers.BooleanField())
     def get_quote_outdated(self, obj):

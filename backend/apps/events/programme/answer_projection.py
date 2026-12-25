@@ -19,7 +19,7 @@ def organizer_answers(*, event, actor, subject, schema, snapshot):
     answers = []
     for row in snapshot.get("answers", []):
         question = questions.get(row["id"])
-        if question is None or question.get("disclosure", {}).get("organizer") is not True:
+        if question is None or question.get("disclosure", {}).get("organizer") is not True or row.get("sensitive"):
             continue
         if row.get("type") == "age_at_event":
             answers.append(project_organizer(actor_id=actor.pk, subject=subject,
@@ -37,4 +37,9 @@ def registration_answers(*, event, actor, registration, snapshot):
     app = HackathonApplication.objects.filter(registration=registration).first()
     subject = binding_for(app, SubjectKind.APPLICATION) if app else binding_for(registration, SubjectKind.REGISTRATION)
     schema = app.event.hackathon_config.application_form if app else event.custom_form
-    return organizer_answers(event=event, actor=actor, subject=subject, schema=schema, snapshot=snapshot)
+    shown = organizer_answers(event=event, actor=actor, subject=subject, schema=schema, snapshot=snapshot)
+    # Decision 2329: a private answer is named, never quoted.
+    from apps.events.answer_disclosure import listed_answers
+    given = {row["id"]: row for row in shown["answers"]}
+    listed = listed_answers(event, snapshot)["answers"]
+    return {**shown, "answers": [given.get(row["id"], row) for row in listed if row["id"] in given or row.get("withheld")]}

@@ -22,6 +22,9 @@ function displayValue(value: CustomAnswerValue) {
   return String(value);
 }
 
+/** A list names a private answer without its words (decision 2329). */
+const isWithheld = (answer: object) => "withheld" in answer && answer.withheld === true;
+
 export function CustomAnswersView({ snapshot, viewer, renderFiles }: {
   snapshot: CustomAnswerSnapshot | CustomAnswerSnapshotV2 | null | undefined;
   viewer?: "owner" | "finance" | "reviewer";
@@ -33,10 +36,10 @@ export function CustomAnswersView({ snapshot, viewer, renderFiles }: {
 
   return (
     <dl className="grid gap-3">
-      {snapshot.answers.filter(answer => !("sensitive" in answer && answer.sensitive) || viewer === "owner" || viewer === "finance" || (viewer === "reviewer" && answer.type === "file")).map((answer) => (
+      {snapshot.answers.filter(answer => isWithheld(answer) || !("sensitive" in answer && answer.sensitive) || viewer === "owner" || viewer === "finance" || (viewer === "reviewer" && answer.type === "file")).map((answer) => (
         <div key={answer.id} className={`rounded-lg border ${answerTone(answer.id)} p-3`}>
           <dt className="eyebrow">{answer.label}</dt>
-          <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">{snapshot.version === 2 && answer.type === "file" && renderFiles ? renderFiles(answer as CustomAnswerSnapshotV2["answers"][number]) : snapshot.version === 2 ? displayV2(answer) : displayValue(answer.value as CustomAnswerValue)}</dd>
+          <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">{isWithheld(answer) ? t`An answer is stored. It is private.` : snapshot.version === 2 && answer.type === "file" && renderFiles ? renderFiles(answer as CustomAnswerSnapshotV2["answers"][number]) : snapshot.version === 2 ? displayV2(answer) : displayValue(answer.value as CustomAnswerValue)}</dd>
         </div>
       ))}
     </dl>

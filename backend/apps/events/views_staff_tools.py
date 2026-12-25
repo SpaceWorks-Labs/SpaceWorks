@@ -14,6 +14,7 @@ from apps.events.views_admin_events import _manageable_event, _manageable_regist
 from apps.events.views_admin_registrations import _RegistrationActionView
 from apps.events.registration_answers_read import RegistrationAnswersReadSerializer, editable_answers
 from apps.events.registration_view_errors import REGISTRATION_ACTION_ERRORS
+from apps.accounts import rbac
 from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff
 from rest_framework.views import APIView
@@ -53,11 +54,13 @@ class EventRegistrationAnswersView(APIView):
                    responses={200: EventRegistrationAdminSerializer, **REGISTRATION_ACTION_ERRORS})
     def patch(self, request, pk):
         registration = _manageable_registration(request.user, pk, MANAGE_REGISTRATIONS)
+        require_pii_access(request.user, registration.event.makerspace_id)
         serializer = RegistrationAnswersSerializer(data=request.data, context={"event": registration.event})
         serializer.is_valid(raise_exception=True)
         edited = edit_registration_answers(registration, actor=request.user, **serializer.validated_data)
-        # This edit carries no finance authority or payment summary.
-        return Response(EventRegistrationAdminSerializer(edited).data)
+        # No payment summary; a private answer is named in the reply, never quoted (decision 2329).
+        return Response(EventRegistrationAdminSerializer(edited, context={"reads_private_answers": rbac.can(
+            request.user, rbac.Action.VIEW_FINANCE, edited.event.makerspace_id)}).data)
 
 
 class EventRegistrationRestoreView(_RegistrationActionView):

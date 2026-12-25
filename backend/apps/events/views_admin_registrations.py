@@ -10,7 +10,6 @@ from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.events import services
 from apps.events import event_authority, person_admission
 from apps.events.views_checkin_lists import masked
@@ -18,6 +17,7 @@ from apps.events.models import EventRegistration
 from apps.events.exceptions import DuplicateRegistration
 from apps.events.event_permissions import MANAGE_REGISTRATIONS, CHECK_IN
 from apps.events.services_registration_tools import annotate_registration_restore_history
+from apps.events.serializers_registration_admin import registration_context
 from apps.events.serializers_checkin import EventCheckInResultSerializer
 from apps.events.serializers_admin import (
     EventAttendanceMarkSerializer,
@@ -37,7 +37,6 @@ from apps.events.views_admin_events import (
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.models import MakerspaceMembership
-from apps.payments.models import Payment
 
 
 from .registration_view_errors import REGISTRATION_ACTION_ERRORS
@@ -89,12 +88,7 @@ class EventRegistrationListView(APIView):
         page = paginator.paginate_queryset(queryset, request, view=self)
         from .organization_audience import annotate_roster_eligibility
         annotate_roster_eligibility(event, page)
-        context = scoped_payment_context(
-            request.user,
-            rbac.Action.MANAGE_EVENTS,
-            Payment.SubjectType.EVENT_REGISTRATION,
-            [registration.pk for registration in page],
-        )
+        context = registration_context(request.user, event, page)
         return _paginated_response(
             paginator,
             page,
@@ -170,12 +164,7 @@ class EventRegistrationListView(APIView):
                 {"detail": gettext("A registration already exists for this email."), "code": "duplicate_registration"},
                 status=status.HTTP_409_CONFLICT,
             )
-        context = scoped_payment_context(
-            request.user,
-            rbac.Action.MANAGE_EVENTS,
-            Payment.SubjectType.EVENT_REGISTRATION,
-            [registration.pk],
-        )
+        context = registration_context(request.user, registration.event, [registration])
         return Response(
             EventRegistrationAdminSerializer(registration, context=context).data,
             status=status.HTTP_201_CREATED,
@@ -211,12 +200,7 @@ class EventRegistrationMarkAttendedView(APIView):
                 or not event_authority.can(request.user, registration.event, MANAGE_REGISTRATIONS)):
             # only the result (2237); the name is masked for a superadmin with no personal-data window
             return Response(masked(request, registration.event, dict(EventCheckInResultSerializer(registration).data)))
-        context = scoped_payment_context(
-            request.user,
-            rbac.Action.MANAGE_EVENTS,
-            Payment.SubjectType.EVENT_REGISTRATION,
-            [registration.pk],
-        )
+        context = registration_context(request.user, registration.event, [registration])
         return Response(
             EventRegistrationAdminSerializer(
                 registration,
@@ -233,12 +217,7 @@ class _RegistrationActionView(APIView):
         registration = _manageable_registration(request.user, pk, MANAGE_REGISTRATIONS)
         _validate_empty_action(request)
         registration = self.operation(registration, actor=request.user)
-        context = scoped_payment_context(
-            request.user,
-            rbac.Action.MANAGE_EVENTS,
-            Payment.SubjectType.EVENT_REGISTRATION,
-            [registration.pk],
-        )
+        context = registration_context(request.user, registration.event, [registration])
         return Response(
             EventRegistrationAdminSerializer(registration, context=context).data
         )

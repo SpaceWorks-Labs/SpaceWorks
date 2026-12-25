@@ -12,6 +12,7 @@ ENTRIES = (
     P("event.deleted", gettext_noop("Draft event deleted")),
     P("event.series_invite.created", gettext_noop("Series invite list entries added")),
     P("event.series_invite.revoked", gettext_noop("Series invite list entry removed")),
+    P("event.registration.private_answers_viewed", gettext_noop("Private registration answers viewed")),
     P("event.registration.pay_window_opened", gettext_noop("Payment window opened for a place")),
     P("event.registration.pay_window_expired", gettext_noop("Payment window ran out and the place was released")),
     P("event.registration.pay_window_cleared", gettext_noop("Payment window cleared")),

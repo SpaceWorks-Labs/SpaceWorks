@@ -16,6 +16,7 @@ EDGES = {
              ("event.series_invite.revoked", "series_id")),
     **_remap("events.EventInvite", ("event.series_invite.revoked", "invite_id")),
     **_remap("events.Event", ("event.checkin_list.reordered", "event_id"),
+             ("event.registration.private_answers_viewed", "event_id"),
              *((action, "event_id") for action in _LISTS)),
     **_remap("events.EventCheckInList", *((action, "list_id") for action in _LISTS)),
     **_remap("events.EventRegistration", ("event.registration.pay_window_opened", "registration_id"),

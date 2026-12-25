@@ -45,11 +45,11 @@ export function MentorWorkspace({ scope, manager, roundsEnabled, ownAssignmentId
     <MentorDeskPage scope={scope} categories={categories.data ?? memberCategories.data?.results ?? []}
       rounds={roundsEnabled ? <div className="grid gap-5">
         <Field label={t`Mentor check-in round`}><select className="desk-input" value={roundId} onChange={event => { setRoundId(Number(event.target.value)); setCreated('') }}>
-          <option value={0}>{manager ? t`New round` : t`Choose a round`}</option>{rounds.data?.map(row => <option value={row.id} key={row.id}>{t`${ph({ round: row.label })} (${ph({ state: roundStateLabel(row.state) })})`}</option>)}</select></Field>
-        {created ? <LiveStatus className="text-sm text-success-ink">{t`${ph({ round: created })} is saved as a draft. Open it when mentors should start visiting.`}</LiveStatus> : null}
-        {manager && (round || !roundId) ? <MentorRoundSetup key={roundId} scope={scope} initial={round} categories={categories.data} renderFormBuilder={renderContributorBuilder}
+          <option value={0}>{manager ? t`New round` : t`Choose a round`}</option>{rounds.data?.map(row => <option value={row.id} key={row.id}>{t`${ph({ roundName: row.label })} (${ph({ state: roundStateLabel(row.state) })})`}</option>)}</select></Field>
+        {created ? <LiveStatus className="text-sm text-success-ink">{t`${ph({ roundName: created })} is saved as a draft. Open it when mentors should start visiting.`}</LiveStatus> : null}
+        {manager && (round || !roundId) ? <MentorRoundSetup key={`setup-${roundId}`} scope={scope} initial={round} categories={categories.data} renderFormBuilder={renderContributorBuilder}
           onCreated={made => { setRoundId(made.id); setCreated(made.label) }} /> : null}
-        {roundId ? <MentorRoundsPanel key={roundId} scope={scope} roundId={roundId} sessionId={JSON.stringify(sessionScope())}
+        {roundId ? <MentorRoundsPanel key={`visits-${roundId}`} scope={scope} roundId={roundId} sessionId={JSON.stringify(sessionScope())}
           renderForm={props => <RoundAnswerFields {...props} />} /> : null}
       </div> : undefined}
       assignmentTools={manager && readiness.data ? <MentorAssignmentsPanel scope={scope} eventVersion={readiness.data.version} teams={teams} mentors={mentors} completionReady /> : undefined}

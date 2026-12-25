@@ -56,6 +56,17 @@ describe('mentor check-in rounds (screens-03-r2 F1)', () => {
     expect(sent()[0]).toMatchObject({ path: expect.stringMatching(/\/mentor-rounds\/6\/$/), method: 'PATCH', body: { label: 'First check', expected_version: 3 } })
     expect(sent()[0].body).not.toHaveProperty('opens_at')
   })
+  it('gives the round setup and the visits beside it their own keys (screens-01a-r3 L2)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      await chooseRound()
+      expect(await screen.findByLabelText('Round label')).toHaveValue('Progress')
+      fireEvent.change(screen.getByLabelText('Mentor check-in round'), { target: { value: '0' } })
+      expect(screen.getAllByLabelText('Round label')).toHaveLength(1)
+      expect(screen.getByLabelText('Round label')).toHaveValue('')
+      expect(errors.mock.calls.filter(call => String(call[0]).includes('same key'))).toEqual([])
+    } finally { errors.mockRestore() }
+  })
   it('only offers Close for an open round', async () => {
     rounds = [{ ...draft, state: 'live' }]
     mount(<MentorWorkspace scope={scope} manager roundsEnabled />)

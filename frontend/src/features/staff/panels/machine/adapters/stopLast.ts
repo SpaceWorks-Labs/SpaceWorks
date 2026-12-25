@@ -17,7 +17,7 @@ export async function stopLast<T>(stop: () => Promise<T>, starts: Iterable<Promi
   last.catch(() => { if (answered) failedLater(); });
   let row = await first;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = await Promise.race([last.then(again => { row = again ?? row; return false; }), new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(true), WAIT_MS); })]).finally(() => clearTimeout(timer));
+  const slow = await Promise.race([last.then(again => { if (again !== undefined) row = again; return false; }), new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(true), WAIT_MS); })]).finally(() => clearTimeout(timer));
   answered = true;
   if (slow && stillWanted()) row = await stop();
   return row;

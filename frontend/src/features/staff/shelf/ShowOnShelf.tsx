@@ -34,8 +34,8 @@ export function ShowOnShelf({ makerspaceId, targetType, targetId, label, name, c
   const light = usePointerLight(`${makerspaceId}:${targetType}:${targetId}`, name);
   const off = (keepalive?: boolean) => shelfApi.clear(makerspaceId, target, keepalive);
   // "always": offline, a command must fail now, not wait and move the light when the connection returns.
-  const show = useMutation({ networkMode: "always", mutationFn: () => light.turnOn(() => shelfApi.show(makerspaceId, target), off, SHOW_SECONDS), onSuccess: () => clear.reset() });
-  const clear = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off), onSuccess: () => show.reset() });
+  const show = useMutation({ networkMode: "always", mutationFn: () => light.turnOn(() => shelfApi.show(makerspaceId, target), off, SHOW_SECONDS), onSuccess: () => { clear.reset(); } });
+  const clear = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off), onSuccess: () => { show.reset(); } });
   if (!(covered ?? lookedUp)) return null;
   return <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label ?? t`Shelf pointer`}>
     <button type="button" className="desk-button" disabled={show.isPending} onClick={() => show.mutate()}>

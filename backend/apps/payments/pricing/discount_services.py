@@ -18,7 +18,7 @@ from apps.audit import services as audit
 from apps.payments.models_pricing import PricingDomain
 from apps.payments.models_pricing_rules import PriceDiscount
 from apps.payments.pricing.components import component
-from apps.payments.pricing.errors import DiscountInvalid
+from apps.payments.pricing.errors import DiscountDomainUnsupported, DiscountInvalid
 
 SETTING = ("charges", "pricing.discounts")
 FIELDS = ("name", "audience", "plan", "member", "domains", "components", "percent_bps", "amount_off",
@@ -38,6 +38,8 @@ def _validate(rule):
     unknown = [domain for domain in rule.domains if domain not in PricingDomain.values]
     if unknown:
         raise DiscountInvalid(gettext("Unknown pricing areas."), domains=unknown)
+    if "membership" in rule.domains:  # decision 2121: no membership charge applies a discount
+        raise DiscountDomainUnsupported(gettext("Discounts are not applied to membership fees."))
     domains = rule.domains or PricingDomain.values
     bad = [key for key in rule.components if not any(component(domain, key) for domain in domains)]
     if bad:

@@ -75,6 +75,11 @@ class DiscountInvalid(PricingError):
     message = "The discount is not valid."
 
 
+class DiscountDomainUnsupported(PricingError):
+    code = "discount_domain_unsupported"
+    message = "Discounts are not applied to that area."
+
+
 class ReturnPhotoRequired(PricingError):
     status_code = status.HTTP_409_CONFLICT
     code = "return_photo_required"

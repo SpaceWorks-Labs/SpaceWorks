@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../components/ui";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type Provider = "stripe" | "razorpay";
 const credentials = {
@@ -74,6 +75,6 @@ function WebhookUrl({ label, url }: { label: string; url?: string }) {
       try { await navigator.clipboard.writeText(url!); setResult("Copied"); }
       catch { setResult("Copy failed. Select and copy the URL above."); }
     }}>{t`Copy ${label}`}</button>
-    <span role="status" className="ml-2 text-sm text-muted">{result}</span>
+    <LiveStatus as="span" className="ml-2 text-sm text-muted">{result}</LiveStatus>
   </div>;
 }

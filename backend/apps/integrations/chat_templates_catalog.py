@@ -127,7 +127,7 @@ RELEASE_2_PERSONAL_EVENTS = frozenset({
     # L21b, #178-#181: judging-source member notices and the winner's payout notice.
     *(("events", event) for event in (
         "finalists_announced", "prize_payout_recorded", "prize_split_proposed", "prize_claim_verified",
-        "prize_forfeited", "prize_recovery_opened", "prize_claim_reopened", "prize_fulfilled", "feedback_survey_opened", "peoples_choice_open", "stage_deadline_reminder",
+        "prize_forfeited", "prize_recovery_opened", "prize_recovery_closed", "prize_claim_reopened", "prize_fulfilled", "feedback_survey_opened", "peoples_choice_open", "stage_deadline_reminder",
         "stage_shortlisted", "stage_not_shortlisted", "stage_promoted", "judge_reminder")),
     # L18: the giver's receipt and pledge reminder (fanout staff=False, or a guest's direct email).
     ("payments", "donation_received"), ("payments", "pledge_due"),

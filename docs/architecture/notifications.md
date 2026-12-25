@@ -303,6 +303,8 @@ under several families is a separate preference cell in each.
 | `prize_claim_verified` | `events.prize_payouts` |
 | `prize_forfeited` | `events.prize_payouts` |
 | `prize_recovery_opened` | `events.prize_payouts` |
+| `prize_recovery_closed` | `events.prize_payouts` |
+| `prize_claim_reopened` | `events.prize_payouts` |
 | `prize_fulfilled` | `events.prize_payouts` |
 | `feedback_survey_opened` | - |
 | `peoples_choice_open` | `events.peoples_choice` |

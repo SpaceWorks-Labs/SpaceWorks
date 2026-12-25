@@ -122,6 +122,7 @@ PRODUCERS = (
     (('events', 'prize_forfeited'), ('apps/events/judging/prize_notices.py::send_prize_step.send',)),
     (('events', 'prize_recovery_opened'), ('apps/events/judging/prize_notices.py::send_prize_step.send',)),
     (('events', 'prize_claim_reopened'), ('apps/events/judging/prize_notices.py::send_prize_step.send',)),
+    (('events', 'prize_recovery_closed'), ('apps/events/judging/prize_notices.py::send_prize_step.send',)),
     (('events', 'prize_fulfilled'), ('apps/events/judging/prize_notices.py::send_prize_step.send',)),
     (('events', 'feedback_survey_opened'), ('apps/events/feedback_notices.py::send_survey_open.send',)),
     (('events', 'peoples_choice_open'), ('apps/events/judging/provider_notices.py::deliver',)),

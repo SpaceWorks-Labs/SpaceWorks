@@ -315,3 +315,32 @@ def test_a_winner_whose_payment_did_not_stand_claims_again_after_the_window_clos
         prize_claims.submit(world.event.pk, award.pk, actor=user(members[1]), data=command(0, **payee()))
     assert closed.value.detail["code"] == "claim_window_closed"
     assert forfeit(HackathonPrizeShare.objects.get(award=award, member_id=members[1]).pk)["kind"] == "forfeited"
+
+
+def test_reinstating_settles_what_was_owed_back_and_a_later_disqualification_asks_for_it_again(paid, monkeypatch):
+    """screens-03-r4 F2, with the real disqualify and reinstate actions."""
+    from apps.operations.reports_prizes_owed import build_prizes_owed
+    world, award, members, row = paid
+    sent = []
+    monkeypatch.setattr("apps.events.judging.prize_notices.emit", lambda **kw: sent.append((kw["event"], kw["recipient"].pk)))
+    project = with_stage(world, award)
+    still_open = HackathonPrizeOutcome.objects.filter(kind="recovery_opened", resolution__isnull=True)
+
+    def listed():
+        return next(item for item in payouts.listing(world.event.pk, actor=world.manager)[0] if item["id"] == row["id"])
+
+    moderate(world, project, "triage", triage="ineligible")
+    assert still_open.count() == 1 and listed()["state"] == "recovery_open"
+    moderate(world, project, "reinstate")
+    closed = HackathonPrizeOutcome.objects.get(kind="reinstated")
+    assert closed.resolves.payout_id == row["id"] and not still_open.exists()
+    assert (listed()["state"], listed()["allowed_actions"]) == ("paid", ["reverse"])
+    assert not [item for item in build_prizes_owed(world.space.pk).records if item["event_id"] == world.event.pk]
+    assert ("prize_recovery_closed", members[0]) in sent
+
+    moderate(world, project, "triage", triage="ineligible")
+    assert still_open.count() == 1  # the debt is real again
+    prize_outcomes.resolve_recovery(world.event.pk, still_open.get().pk, actor=world.manager, data=command(
+        0, outcome="waived", note="Agreed with the team", happened_on="2026-11-06"))
+    correct_and_publish(world, award, next(pk for pk in world.snapshots if pk != award.submission_snapshot_id))
+    assert not still_open.exists()  # staff waived it while the team was out: it is not asked for again

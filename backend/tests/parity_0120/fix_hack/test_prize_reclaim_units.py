@@ -189,6 +189,23 @@ def test_reinstating_stores_the_moment_only_for_money_that_came_back(monkeypatch
         assert audit.call_args.args[1] == "event.prize.reinstated"
 
 
+def test_reinstating_closes_the_money_still_owed_back_and_tells_the_winner(monkeypatch):
+    """screens-03-r4 F2, also for a People's choice payout, which has no award."""
+    payout = SimpleNamespace(pk=4, prize_id=5, award_id=None, award=None, recipient_id=WINNER, amount=100, currency="inr",
+                             peoples_choice_standing_id=6)
+    opened, row, told, audit = SimpleNamespace(pk=20), Mock(return_value=SimpleNamespace(pk=30)), Mock(), Mock()
+    monkeypatch.setattr(prize_outcomes, "project_payouts", lambda event, project: Payouts([payout]))
+    monkeypatch.setattr(prize_outcomes, "_row", row)
+    monkeypatch.setattr("apps.events.judging.prize_lineage.recovery_of", lambda payout: "open")
+    monkeypatch.setattr(prize_reclaim, "HackathonPrizeOutcome", SimpleNamespace(objects=Payouts([opened])))
+    monkeypatch.setattr("apps.events.judging.prize_notices.prize_step_notice", told)
+    monkeypatch.setattr(prize_reclaim, "record", audit)
+    prize_reclaim.on_team_reinstated_locked(event=EVENT, project=object(), actor=object())
+    assert row.call_args.args[2] == "reinstated" and row.call_args.kwargs["resolves"] is opened
+    assert audit.call_count == 1
+    told.assert_called_once_with(EVENT, WINNER, "prize_recovery_closed", 30)
+
+
 def test_only_what_the_payment_left_behind_is_offered_again():
     from apps.events.judging.prize_claim_projection import kept_payee
     kept = kept_payee(SimpleNamespace(country="IN", method="upi", pan="ABCDE1234F", cleared_at=NOW, details=""))

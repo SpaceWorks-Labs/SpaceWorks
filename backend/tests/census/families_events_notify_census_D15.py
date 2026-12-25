@@ -23,7 +23,7 @@ ROWS = (
      ("stage_promoted",), ("tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events", "stage_promoted")),
     ("events-prize-step-notices", r"^apps/events/judging/(prize_claims\.py::verify\.run|prize_shares\.py::propose\.run|prize_outcomes\.py::(forfeit|fulfil)(\.run)?)$",
      "decision 626/628: each prize step tells the winner through prize_notices.prize_step_notice (verified / split proposed / forfeited / fulfilled)",
-     ("prize_claim_verified", "prize_split_proposed", "prize_forfeited", "prize_claim_reopened", "prize_fulfilled"), (P + "test_notice_proofs_d15_prize_steps.py::test_each_prize_step_tells_the_winner_once_and_a_replay_or_unknown_step_none", '"prize_forfeited"', "KINDS")),
+     ("prize_claim_verified", "prize_split_proposed", "prize_forfeited", "prize_recovery_closed", "prize_claim_reopened", "prize_fulfilled"), (P + "test_notice_proofs_d15_prize_steps.py::test_each_prize_step_tells_the_winner_once_and_a_replay_or_unknown_step_none", '"prize_forfeited"', "KINDS")),
     ("events-prize-payout-notice", r"^apps/events/judging/(payouts\.py::record_payout\.run|peoples_choice_payouts\.py::record_payout\.run)$",
      "decision 626: recording a prize payout tells the recipient through payout_notices.payout_recorded_notice (prize_payout_recorded)",
      ("prize_payout_recorded",), ("tests/parity_0120/fix_hack/test_notice_proofs_d15_prize_flow.py::test_verifying_a_claim_and_recording_the_payout_tell_the_winner_once_and_a_refused_payout_none", '"prize_payout_recorded"', "claim_not_verified")),

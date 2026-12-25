@@ -8201,6 +8201,8 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
 - **Forfeit and recovery (G4, G16).** A forfeit needs the claim window to have closed and has no ledger
   effect. A disqualification after a payout opens `recovery_opened` in the disqualifying transaction; it
   never charges the member. Only `recovery_repaid` writes a ledger receipt (category `prize_recovery`).
+  Reinstating the team closes an open recovery (`reinstated`, naming it in `resolves`), so a later disqualification
+  or correction opens a new one; a recovery that staff waived is never opened again.
 - **Payee templates (G13).** The deployment keeps the ceiling: the operator's per-host
   `EVENT_PAYOUT_TENANT_POLICIES`, else `EVENT_PAYOUT_TEMPLATE_CEILING` (unset = every supported pair). The
   Space Manager's selection only narrows it; an empty selection changes nothing.

@@ -68,3 +68,14 @@ def test_disqualifying_a_paid_winner_opens_a_recovery_on_its_payout(world):
     assert HackathonPrizeOutcome.objects.filter(kind="recovery_opened", payout_id=row["id"]).count() == 1
     report = peoples_choice_money.report_rows(world.event, "inr", lambda: None)
     assert [(item["status"], item["open_recoveries"]) for item in report] == [("paid", 1)]
+
+
+def test_reinstating_a_paid_winner_closes_its_recovery(world):
+    """screens-03-r4 F2: also for People's choice prize money."""
+    from apps.events.judging.prize_reclaim import on_team_reinstated_locked
+    _winner, row = _pay(world)
+    project = SubmissionSnapshot.objects.get(pk=world.entries[1].snapshot_id).submission
+    prize_outcomes.open_recoveries_locked(event=world.event, project=project, actor=world.manager)
+    on_team_reinstated_locked(event=world.event, project=project, actor=world.manager)
+    assert HackathonPrizeOutcome.objects.get(kind="reinstated").resolves.payout_id == row["id"]
+    assert peoples_choice_money.report_rows(world.event, "inr", lambda: None) == []

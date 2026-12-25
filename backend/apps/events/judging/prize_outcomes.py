@@ -8,7 +8,7 @@
 - G16 `recovery_opened` / `recovery_repaid` / `recovery_waived`: a winner disqualified AFTER a
   payout owes the money back. Opening never charges anyone; when staff record that it was repaid,
   a ledger RECEIPT (domain events, category prize_recovery) is written in the same transaction.
-- `reinstated`: the team may win again (`prize_reclaim`).
+- `reinstated`: the team may win again, which closes an open recovery (`prize_reclaim`).
 
 Who records: RECORD_PAYMENT holders or the Event Manager (C-38), behind `events.prize_payouts`.
 """
@@ -152,9 +152,10 @@ def project_payouts(event, project):
 def open_recoveries_locked(*, event, project, actor, reason="disqualified"):
     """G16, inside the disqualifying transaction: every standing payout to this project's winning
     snapshots opens one recovery (amount owed back). It never charges the member."""
+    from .prize_lineage import may_open_recovery
     opened = []
     for payout in project_payouts(event, project).filter(reversal__isnull=True).order_by("pk"):
-        if HackathonPrizeOutcome.objects.filter(payout=payout, kind="recovery_opened").exists():
+        if not may_open_recovery(payout):
             continue
         note = gettext("Withdrawn after payout") if reason == "withdrawn" else gettext("Disqualified after payout")
         opened.append(open_recovery_row(event=event, payout=payout, actor=actor, note=note, reason=reason))

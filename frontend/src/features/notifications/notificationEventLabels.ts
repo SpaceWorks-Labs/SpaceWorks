@@ -89,6 +89,7 @@ export function notificationEventLabel(key: string): string {
     team_join_declined: t`Team join request declined`, team_leadership_transferred: t`Team leadership transferred`,
     team_member_removed: t`Team member removed`, team_membership_updated: t`Team membership updated`,
     team_reopened: t`Team reopened`,
+    prize_claim_reopened: t`Prize can be claimed again`, prize_recovery_closed: t`Prize no longer owed back`,
     prize_claim_verified: t`Prize claim verified`, prize_forfeited: t`Prize forfeited`,
     prize_fulfilled: t`Prize handed over`, prize_payout_recorded: t`Prize payout recorded`,
     prize_recovery_opened: t`Prize recovery opened`, prize_split_proposed: t`Prize split proposed`,

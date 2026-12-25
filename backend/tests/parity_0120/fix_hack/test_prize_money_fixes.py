@@ -57,7 +57,7 @@ def test_correction_opens_a_recovery_only_for_a_paid_team_that_lost_the_prize(mo
 
     monkeypatch.setattr(prize_lineage.HackathonPrizePayout, "objects", _Payouts())
     monkeypatch.setattr(prize_lineage.HackathonPrizeOutcome, "objects",
-                        SimpleNamespace(filter=lambda **kw: SimpleNamespace(exists=lambda: False)))
+                        _Outcomes())
     opened = []
     monkeypatch.setattr("apps.events.judging.prize_outcomes.open_recovery_row",
                         lambda **kw: opened.append(kw["payout"].pk) or kw["payout"])
@@ -159,7 +159,7 @@ def test_prize_step_notices_are_in_the_catalogue_and_gated_by_the_payout_capabil
     from apps.integrations.notification_catalog_sources import EVENT_SOURCES
     from apps.integrations.notification_enums import NotificationFeature as F
     for name in ("prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened", "prize_fulfilled",
-                 "prize_claim_reopened"):
+                 "prize_recovery_closed", "prize_claim_reopened"):
         assert name in FEATURE_EVENTS[F.EVENTS]
         assert EVENT_SOURCES[(F.EVENTS, name)] == "events.prize_payouts"
 
@@ -196,6 +196,7 @@ class _Outcomes:
 
     def __init__(self, *kinds): self.kinds = kinds
     def filter(self, **kw): return self
+    def order_by(self, *a): return self
     def values_list(self, *a, **kw): return list(self.kinds)
     def exists(self): return self.kinds == ("recovery_opened",)
 
@@ -250,6 +251,23 @@ def test_a_waived_recovery_leaves_the_payout_as_it_was(monkeypatch):
     payouts = _reversals(monkeypatch, _payout_row(), "recovery_opened", "recovery_waived")
     shown = payouts.projection(_payout_row())
     assert (shown["state"], shown["allowed_actions"]) == ("paid", ["reverse"])
+
+
+@pytest.mark.parametrize("kinds, state, opens_again", [
+    ((), None, True),
+    (("recovery_opened",), "open", False),
+    (("recovery_opened", "reinstated"), "reinstated", True),
+    (("recovery_opened", "reinstated", "recovery_opened"), "open", False),
+    (("recovery_opened", "reinstated", "recovery_opened", "recovery_waived"), "waived", False),
+    (("recovery_opened", "recovery_repaid", "reinstated"), "repaid", False),
+])
+def test_a_payout_is_recovered_again_only_after_the_team_was_reinstated(monkeypatch, kinds, state, opens_again):
+    """screens-03-r4 F2: a debt closed by reinstating does not hide the next one; one that staff waived stays closed."""
+    payouts = _reversals(monkeypatch, _payout_row(), *kinds)
+    assert prize_lineage.recovery_of(_payout_row()) == state
+    assert prize_lineage.may_open_recovery(_payout_row()) is opens_again
+    assert payouts.projection(_payout_row())["allowed_actions"] == (
+        [] if state in ("open", "repaid") else ["reverse"])
 
 
 def test_a_second_payout_names_the_one_it_replaces(monkeypatch):

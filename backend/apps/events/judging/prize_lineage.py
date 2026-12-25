@@ -72,13 +72,25 @@ def last_repaid(payouts):
 
 
 def recovery_of(payout):
-    """None, "open", "repaid" or "waived". A payout has at most one recovery."""
-    kinds = set(HackathonPrizeOutcome.objects.filter(payout=payout).values_list("kind", flat=True))
+    """None, "open", "repaid", "waived" or "reinstated": how the payout's last recovery stands.
+
+    Reinstating the team closes a recovery, and a later disqualification may open the next one; the last one
+    counts. Money that was paid back stays paid back."""
+    kinds = list(HackathonPrizeOutcome.objects.filter(payout=payout).order_by("pk").values_list("kind", flat=True))
     if "recovery_repaid" in kinds:
         return "repaid"
-    if "recovery_waived" in kinds:
-        return "waived"
-    return "open" if "recovery_opened" in kinds else None
+    state = None
+    for kind in kinds:
+        if kind == "recovery_opened":
+            state = "open"
+        elif state == "open" and kind in ("recovery_waived", "reinstated"):
+            state = kind.removeprefix("recovery_")
+    return state
+
+
+def may_open_recovery(payout):
+    """Staff who waived a recovery decided about this payout for good; reinstating the team only undid the reason."""
+    return recovery_of(payout) in (None, "reinstated")
 
 
 def recoveries_for_correction_locked(*, event, actor, new_awards):
@@ -91,7 +103,7 @@ def recoveries_for_correction_locked(*, event, actor, new_awards):
     for payout in payouts.order_by("pk"):
         if (payout.prize_id, _team(payout.award)) in kept:
             continue
-        if HackathonPrizeOutcome.objects.filter(payout=payout, kind="recovery_opened").exists():
+        if not may_open_recovery(payout):
             continue
         opened.append(open_recovery_row(event=event, payout=payout, actor=actor, note="Result corrected after payout",
                                         reason="result_corrected"))

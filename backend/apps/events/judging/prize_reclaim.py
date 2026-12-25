@@ -129,18 +129,26 @@ def tell_paid_again(event, payout, ref, *, reinstated=False):
 
 
 def on_team_reinstated_locked(*, event, project, actor):
-    """Inside the reinstating transaction: the claim window of a winner whose money came back starts again."""
+    """Inside the reinstating transaction. Money the winner still owed back is theirs again, so that recovery
+    closes; a winner whose money came back is owed it again, so their claim window starts again."""
     from .prize_lineage import recovery_of
+    from .prize_notices import prize_step_notice
     from .prize_outcomes import _row, project_payouts
     latest = {}
     for payout in project_payouts(event, project).order_by("pk"):  # an earlier payout was replaced by the next one
         latest[(payout.prize_id, payout.recipient_id, payout.peoples_choice_standing_id)] = payout
     for payout in latest.values():
-        undone = HackathonPrizePayout.objects.filter(reverses=payout).exists() or recovery_of(payout) == "repaid"
-        if payout.award_id is None or not undone:
+        recovery, opened = recovery_of(payout), None
+        if recovery == "open":  # a People's choice payout (#181) is recovered, so it is settled here too
+            opened = HackathonPrizeOutcome.objects.filter(payout=payout, kind="recovery_opened").order_by("-pk").first()
+        elif payout.award_id is None or not (
+                recovery == "repaid" or HackathonPrizePayout.objects.filter(reverses=payout).exists()):
             continue
-        row = _row(event, payout.award, "reinstated", actor, payout=payout, amount=payout.amount,
+        row = _row(event, payout.award, "reinstated", actor, payout=payout, resolves=opened, amount=payout.amount,
                    currency=payout.currency, note=gettext("Team reinstated"))
         record(actor, "event.prize.reinstated", makerspace=event.makerspace, target=row,
                meta={"event_id": event.pk, "award_id": payout.award_id, "payout_id": payout.pk, "outcome_id": row.pk})
-        tell_paid_again(event, payout, f"outcome:{row.pk}", reinstated=True)
+        if opened is not None:
+            prize_step_notice(event, payout.recipient_id, "prize_recovery_closed", row.pk)
+        else:
+            tell_paid_again(event, payout, f"outcome:{row.pk}", reinstated=True)

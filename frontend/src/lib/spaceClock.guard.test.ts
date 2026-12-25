@@ -32,9 +32,6 @@ const CLASSIFIED: Record<string, string> = {
   // Event times: screens-01a's area (leads in space-clock-r2.response.md).
   "features/events/stagedForms/formPayload.ts": "event clock (screens-01a)",
   "features/forms/ItineraryInput.tsx": "event clock, names the zone (screens-01a)",
-  "features/staff/mentorDesk/MentorSettingsPanel.tsx": "event contributor desk (screens-01a lead)",
-  "features/staff/mentorDesk/PostingEditor.tsx": "event contributor desk (screens-01a lead)",
-  "features/staff/mentorDesk/ShiftEditor.tsx": "event contributor desk (screens-01a lead)",
 };
 
 const ROOT = join(__dirname, "..");

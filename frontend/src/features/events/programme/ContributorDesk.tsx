@@ -9,6 +9,7 @@ import { JudgingWorkspace } from '../../staff/eventProgramme/JudgingWorkspace'
 import type { EventScope, RoleApplication } from '../contributions/types'
 import type { ProgrammeContext } from '../contracts/types'
 import { useProgrammeList, useProgrammeDetail } from '../contributions/api'
+import { EventTimeZone } from '../EventTimeInput'
 import { ShiftBrowser } from '../contributions/ShiftBrowser'
 import { isRetryable } from "../../../lib/api/errors";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
@@ -24,7 +25,8 @@ export function ContributorDesk({ scope, context, kind }: { scope: EventScope; c
   const own = (assignmentId ? detail.data ? [detail.data] : [] : roles.data?.results ?? []).find(row => row.role === kind && row.state === 'approved' && row.entitlement_active
     && (kind !== 'mentor' || row.id === Number(assignmentId)))
   if (!own) return <div className="grid gap-3"><p>{t`No active assignment is available on this page for your account.`}</p>{!assignmentId ? <Pagination page={page} count={roles.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((roles.data?.count ?? 0) / 24)} onChange={setPage} /> : null}</div>
-  if (kind === 'mentor') return <MentorWorkspace scope={scope} manager={false} roundsEnabled={context.programme.capabilities['events.mentor_rounds']} ownAssignmentId={own.id} />
+  if (kind === 'mentor') return <EventTimeZone.Provider value={context.event.timezone_name || undefined}>
+    <MentorWorkspace scope={scope} manager={false} roundsEnabled={context.programme.capabilities['events.mentor_rounds']} ownAssignmentId={own.id} /></EventTimeZone.Provider>
   return <JudgingWorkspace scope={{ ...scope, actorId: scope.accountId, context: currentSessionContext() }} timezone={context.event.timezone_name}
     manager={false} judge={kind === 'judge'} sponsor={kind === 'sponsor_rep'} galleryEnabled={false}
     sponsorIds={sponsorId && Number.isSafeInteger(Number(sponsorId)) && Number(sponsorId) > 0 ? [Number(sponsorId)] : []} />

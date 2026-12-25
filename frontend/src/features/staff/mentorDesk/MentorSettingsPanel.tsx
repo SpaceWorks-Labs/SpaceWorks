@@ -4,7 +4,7 @@ import { DetailLayout } from '../../../components/layouts'
 import { Card, Field } from '../../../components/ui'
 import type { Aggregate, EventScope } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand, useProgrammeDetail } from '../../events/contributions/api'
-import { SetupText, tags, iso, localDate, edited, useStartingRow } from './setupFields'
+import { SetupText, SetupTime, tags, iso, localDate, edited, useStartingRow } from './setupFields'
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -27,8 +27,8 @@ function ProfileEditor({ scope, row: latest }: { scope: EventScope; row: Profile
     <SetupText label={t`Maximum active teams (1–100)`} type="number" value={capacity} onChange={setCapacity} />
     <fieldset className="grid gap-3"><legend className="mb-2 font-semibold">{t`Availability windows`}</legend>
       {windows.map((window, index) => <div key={index} className="grid gap-2 sm:grid-cols-3">
-        <SetupText label={t`Window ${ph({ number: index + 1 })} starts`} type="datetime-local" value={window.starts_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, starts_at: value } : item))} required />
-        <SetupText label={t`Window ${ph({ number: index + 1 })} ends`} type="datetime-local" value={window.ends_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, ends_at: value } : item))} required />
+        <SetupTime label={t`Window ${ph({ number: index + 1 })} starts`} value={window.starts_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, starts_at: value } : item))} required />
+        <SetupTime label={t`Window ${ph({ number: index + 1 })} ends`} value={window.ends_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, ends_at: value } : item))} required />
         <button type="button" className="desk-button min-h-11" onClick={() => setWindows(windows.filter((_, i) => i !== index))}>{t`Remove window ${ph({ number: index + 1 })}`}</button>
       </div>)}
       <button type="button" className="desk-button min-h-11" disabled={windows.length >= 50} onClick={() => setWindows([...windows, { starts_at: '', ends_at: '' }])}>{t`Add availability window`}</button>

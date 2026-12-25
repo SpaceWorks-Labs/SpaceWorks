@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Card, ErrorBlock, Field } from '../../../components/ui'
 import { errorText, useProgrammeCommand } from '../../events/contributions/api'
 import type { Aggregate, EventScope, Shift } from '../../events/contributions/types'
-import { SetupText, Toggle, ids, iso, localDate, tags, edited, useStartingRow } from './setupFields'
+import { SetupText, SetupTime, Toggle, ids, iso, localDate, tags, edited, useStartingRow } from './setupFields'
 import { mentorTitle } from './mentorNames'
 import { useWholeList } from './useWholeList'
 import { BoxArt } from '../../../components/BoxSpinner'
@@ -72,9 +72,9 @@ export function ShiftEditor({ scope, initial: latest, onSaved }: { scope: EventS
       {kind === 'office_hours' ? <Choice label={t`Mentor`} empty={mentors.isLoading ? t`Loading mentors…` : t`Choose a mentor`} value={mentor} onChange={setMentor}
         choices={mentorChoices} kept={t`Mentor ${ph({ mentorAssignmentId: mentor })}`} /> : null}
       <SetupText label={t`Task`} value={task} onChange={setTask} required /><SetupText label={t`Zone`} value={zone} onChange={setZone} />
-      <SetupText label={t`Shift starts`} type="datetime-local" value={start} onChange={setStart} required />
-      <SetupText label={t`Shift ends`} type="datetime-local" value={end} onChange={setEnd} required />
-      <SetupText label={t`Signup deadline`} type="datetime-local" value={deadline} onChange={setDeadline} required />
+      <SetupTime label={t`Shift starts`} value={start} onChange={setStart} required />
+      <SetupTime label={t`Shift ends`} value={end} onChange={setEnd} required />
+      <SetupTime label={t`Signup deadline`} value={deadline} onChange={setDeadline} required />
       <SetupText label={t`Capacity (0 is unlimited)`} type="number" value={capacity} onChange={setCapacity} />
       <SetupText label={t`Grace minutes (0–60)`} type="number" value={grace} onChange={setGrace} />
       <Toggle checked={waitlist} onChange={setWaitlist}>{t`Enable waitlist`}</Toggle><Toggle checked={approval} onChange={setApproval}>{t`Approve signups individually`}</Toggle>

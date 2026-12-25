@@ -6,9 +6,13 @@ import { Field } from '../../../components/ui'
 export function SetupText({ label, value, onChange, type = 'text', required = false }: {
   label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean
 }) {
-  if (type === 'datetime-local') return <EventTimeInput label={label} required={required} value={value || null} onChange={next => onChange(next ?? '')} />
+  if (type === 'datetime-local') return <SetupTime label={label} value={value} onChange={onChange} required={required} />
   return <Field label={label}><input className="desk-input min-h-11" type={type} required={required}
     value={value} onChange={event => onChange(event.target.value)} /></Field>
+}
+/** A time typed on the event's clock; the value going in and out is the instant, so an untouched one stays as saved. */
+export function SetupTime({ label, value, onChange, required = false }: { label: string; value: string; onChange: (value: string) => void; required?: boolean }) {
+  return <EventTimeInput label={label} required={required} value={value || null} onChange={next => onChange(next ?? '')} />
 }
 export function Toggle({ children, checked, onChange }: { children: ReactNode; checked: boolean; onChange: (value: boolean) => void }) {
   return <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} />{children}</label>

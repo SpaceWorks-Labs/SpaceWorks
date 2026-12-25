@@ -19,9 +19,16 @@ import { AdapterTypeProfiles } from "../panels/machine/adapters/AdapterTypeProfi
 import type { AdapterSummary, AdapterSwitches } from "../panels/machine/adapters/adaptersApi";
 import { PrinterBindingsSection } from "../panels/machine/integrations/PrinterBindingsSection";
 import { TypeIntegrationSection } from "../panels/machine/integrations/TypeIntegrationSection";
-import type { Machine } from "../machinesApi";
+import type { Machine, MachineType } from "../machinesApi";
 import { markBoughtError } from "../panels/MarkBoughtDialog";
 import { ProcurementRow, type ToBuyItem } from "../panels/ProcurementPanelRows";
+import { MachineRequiredQuiz } from "../../machine-access/MachineRequiredQuiz";
+import { OpenToAllToggle } from "../../machine-access/OpenToAllToggle";
+import { PublicPrinterQueueSetup } from "../panels/machine/PublicPrinterQueueSetup";
+import { MachineTypesPanel } from "../panels/MachineTypesPanel";
+import { PoolColourSelector } from "../panels/machine/PoolColourSelector";
+import { ShelfPointer } from "../panels/machine/adapters/ShelfPointer";
+import { SessionSettingsEditor } from "../panels/machine/sessions/SessionSettingsEditor";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>() }));
 vi.mock("../../../lib/api", async original => ({ ...await original<object>(), staffRequest: request }));
@@ -38,13 +45,23 @@ const travel = (budget: object) => ({ id: 3, uuid: "u", version: 1, state: "requ
   currency: "INR", estimated_total_minor: 5000, category_estimates: [], submitted_at: null, reason_code: "", budget, award: null,
   allowed_actions: ["decide"], tiers: [] });
 
+const CNC = { id: 9, slug: "cnc", name: "CNC", icon: "", is_builtin: false, makerspace: 7, capability_config: { metering_unit: "count", requires_booking: false } } as MachineType;
+const pointer = { id: "d", name: "Bridge", status: "active", capabilities: [], bindings: [{ id: "b1", target_type: "space", machine_id: null, target_id: "", external_ref: "wall",
+  capabilities: ["locate.calibrate"], enabled: true, status: null }] } as unknown as AdapterSummary;
+
 function serve(scoped: boolean) {
   request.mockImplementation(async path => {
     if (path.includes("/member-units")) return { levels: [], templates: [], limit: null, used: 1, scoped, limited_staff: null, units: [] };
     if (path.endsWith("/adapters/d")) return { ...bridge, bindings: [] };
     if (path.endsWith("/webhook")) return { url: "https://hooks.example.com/a", enabled: true, include_data: false, secret_version: 1 };
     if (path.endsWith("/webhook/deliveries")) return { results: [] };
-    if (path.endsWith("/machine-types")) return [{ id: 8, name: "Laser" }];
+    if (path.endsWith("/machine-types")) return [{ id: 8, name: "Laser" }, CNC];
+    if (path.includes("pricing")) return page([]);
+    if (path.endsWith("/public-printer-queue")) return { id: 1, enabled: true };
+    if (path.includes("/required-quiz")) return { ...page([{ id: 4, title: "Laser safety" }]), required_quiz: { id: 4, title: "Laser safety" }, quizzes_enabled: true };
+    if (path.endsWith("/session-settings")) return { session_max_minutes: 240 };
+    if (path.endsWith("/auth/me")) return { makerspaces: [{ id: 7, can_configure_machine_types: true }] };
+    if (path.endsWith("/poses")) return [{ id: "s1", target_type: "storage_location", target_id: "Shelf A", pose: { pan: 1 }, note: "", updated_at: "2026-11-01T09:00:00Z" }];
     if (path.endsWith("/adapter-profile")) return { machine_type_id: 8, config: {}, updated_at: null };
     if (path.endsWith("/integrations")) return [{ id: "i1", kind: "printer_agent", enabled: false }];
     if (path.includes("/device-printer-bindings")) return page([{ id: "p1", device: "d2", machine: 21, enabled: true, auto_apply_terminal: false }]);
@@ -208,4 +225,58 @@ it.each([true, false])("an item another unit added cannot be marked received (ou
   wrap(<ProcurementRow item={item({ status: "ordered", outside_own_unit: outside })} makerspaceSlug="forge" updatePending={false} deletePending={false}
     onSave={vi.fn()} onDelete={vi.fn()} onMove={vi.fn()} onReceiptsChanged={vi.fn()} />);
   expect((screen.getByRole("button", { name: "Mark received" }) as HTMLButtonElement).disabled).toBe(outside);
+});
+
+describe.each([true, false])("what every unit's machines and shelves share (round 3, limited: %s)", limited => {
+  beforeEach(() => serve(limited));
+  const why = () => limited ? screen.findAllByText(WHY) : waitFor(() => expect(request.mock.calls.some(([path]) => path.includes("/member-units"))).toBe(true));
+
+  it("the longest session of a type", async () => {
+    wrap(<SessionSettingsEditor makerspaceId={7} machineTypeId={8} />);
+    const minutes = await screen.findByLabelText("Longest session (minutes)");
+    await why();
+    expect((minutes as HTMLInputElement).value).toBe("240");
+    expect((minutes as HTMLInputElement).disabled).toBe(limited);
+    expect(screen.queryByRole("button", { name: "Save" }) === null).toBe(limited);
+  });
+
+  it("adding and changing a machine type", async () => {
+    wrap(<MachineTypesPanel makerspaceId={7} canConfigureMachineTypes />);
+    const name = await screen.findByDisplayValue("CNC");
+    await why();
+    expect((name as HTMLInputElement).disabled).toBe(limited);
+    for (const button of ["Create type", "Save type"]) expect(screen.queryAllByRole("button", { name: button, hidden: true }).length === 0).toBe(limited);
+  });
+
+  it("a new colour of a machine type", async () => {
+    wrap(<PoolColourSelector makerspaceId={7} machineType={CNC} existingPools={[]} value="" valueHex="" onSelect={vi.fn()} />);
+    if (!limited) expect(await screen.findByRole("button", { name: "Add a custom colour" })).toBeEnabled();
+    await why();
+    expect(screen.queryByRole("button", { name: "Add a custom colour" }) === null).toBe(limited);
+  });
+
+  it("the saved positions and laser limits of a shelf pointer", async () => {
+    wrap(<ShelfPointer makerspaceId={7} adapter={pointer} />);
+    expect(await screen.findByText(/pan 1/)).toBeVisible();
+    await why();
+    for (const name of ["Save position", "Re-calibrate", /^Clear /]) expect(screen.queryByRole("button", { name }) === null).toBe(limited);
+    expect(screen.getByRole("button", { name: "Jog up" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Laser limits" }));
+    expect((screen.getByRole("button", { name: "Save laser limits" }) as HTMLButtonElement).matches(":disabled")).toBe(limited);
+  });
+
+  it("the public print queue (unit-scope-wider-6 F1)", async () => {
+    wrap(<PublicPrinterQueueSetup makerspaceId={7} />);
+    const toggle = await screen.findByRole("switch", { name: "Accept public print requests" });
+    await why();
+    expect((toggle as HTMLInputElement).disabled).toBe(limited);
+  });
+
+  it("open access and the required test of a machine another unit uses (2343)", async () => {
+    wrap(<><OpenToAllToggle machineId={3} makerspaceId={7} value={false} canEdit unitLocked={limited} /><MachineRequiredQuiz machineId={3} unitLocked={limited} /></>);
+    expect(await screen.findByText(/Members must pass Laser safety/)).toBeVisible();
+    expect(screen.queryAllByText(WHY)).toHaveLength(limited ? 2 : 0);
+    expect((screen.getByRole("checkbox", { name: "Open to all members" }) as HTMLInputElement).disabled).toBe(limited);
+    for (const name of ["Require test", "Remove test requirement"]) expect(screen.queryByRole("button", { name }) === null).toBe(limited);
+  });
 });

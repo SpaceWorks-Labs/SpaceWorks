@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PrinterPool } from "../../../../generated/api";
 import { staffRequest, type StaffAuthUser } from "../../../../lib/api";
 import { machineKeys, updateMachineType, type MachineType } from "../../machinesApi";
+import { UnitLimitNote, useUnitLimited } from "../../units/unitLimit";
 import { PoolColourSwatchControl } from "./PoolColourSwatchControl";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
@@ -82,6 +83,7 @@ export function PoolColourSelector({ makerspaceId, machineType, existingPools, v
     currentUser.data?.is_superuser ||
     currentUser.data?.makerspaces?.find(({ id }) => id === makerspaceId)?.can_configure_machine_types,
   );
+  const limited = useUnitLimited(makerspaceId, canConfigure); // a new colour is added to the type that every unit uses
   const appendColour = useMutation({
     mutationFn: ({ name }: { name: string; hex: string }) => {
       if (!machineType) throw new Error(t`A machine type is required.`);
@@ -165,7 +167,7 @@ export function PoolColourSelector({ makerspaceId, machineType, existingPools, v
       ) : null}
 
       {canConfigure && machineType ? (
-        addingCustom ? (
+        limited ? <UnitLimitNote /> : addingCustom ? (
           <fieldset className="grid gap-3 rounded-xl border border-line bg-surface p-3">
             <legend className="eyebrow px-1">{t`Add custom colour`}</legend>
             <label className="eyebrow grid gap-1">

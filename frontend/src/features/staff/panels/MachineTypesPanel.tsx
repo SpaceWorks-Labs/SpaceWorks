@@ -20,7 +20,7 @@ import {
 import { CapabilityPresetListEditor } from "./machine/CapabilityPresetListEditor";
 import { storeTypePricing } from "./machine/storeTypePricing";
 import { usePriceDropCheck } from "../priceDrop/usePriceDropCheck";
-import { WholeSpaceFieldset } from "../units/unitLimit";
+import { UnitLimitNote, WholeSpaceFieldset, useUnitLimited } from "../units/unitLimit";
 import { useStaffChargesOn } from "../useStaffChargesOn";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -129,8 +129,8 @@ function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draf
   </div></WholeSpaceFieldset>;
 }
 
-function CustomTypeRow({ makerspaceId, machineType, canConfigure, currency, draft, onDraftChange, pricingDraft, onPricingChange }: {
-  makerspaceId: number; machineType: MachineType; canConfigure: boolean; currency: string; draft: TypeDraft; onDraftChange: (value: TypeDraft) => void; pricingDraft: PricingDraft; onPricingChange: (value: PricingDraft) => void;
+function CustomTypeRow({ makerspaceId, machineType, canConfigure, canEdit, currency, draft, onDraftChange, pricingDraft, onPricingChange }: {
+  makerspaceId: number; machineType: MachineType; canConfigure: boolean; canEdit: boolean; currency: string; draft: TypeDraft; onDraftChange: (value: TypeDraft) => void; pricingDraft: PricingDraft; onPricingChange: (value: PricingDraft) => void;
 }) {
   const queryClient = useQueryClient();
   const { name, icon, config } = draft;
@@ -143,12 +143,12 @@ function CustomTypeRow({ makerspaceId, machineType, canConfigure, currency, draf
   });
   return <div className="border-t border-line p-3 first:border-t-0">
     <form className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end" onSubmit={(event) => { event.preventDefault(); rename.mutate(); }}>
-      <label className="eyebrow grid gap-1">{t`Name`}<input className="desk-input" value={name} disabled={!canConfigure} onChange={(event) => setName(event.target.value)} required /></label>
-      <label className="eyebrow grid gap-1">{t`Icon`}<input className="desk-input" value={icon} disabled={!canConfigure} onChange={(event) => setIcon(event.target.value)} placeholder={t`Optional icon`} /></label>
-      <label className="eyebrow grid gap-1">{t`Metering unit`}<select className="desk-input" value={config.metering_unit} disabled={!canConfigure} onChange={(event) => setConfig({ ...config, metering_unit: event.target.value as MeteringUnit })}>{meteringUnits().map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
-      {canConfigure ? <button className="desk-button-primary" type="submit" disabled={rename.isPending || !name.trim()}>{rename.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save type`}</button> : null}
-      <label className="eyebrow flex items-center gap-2 md:col-span-4"><input type="checkbox" checked={config.requires_booking} disabled={!canConfigure} onChange={(event) => setConfig({ ...config, requires_booking: event.target.checked })} />{t`Requires booking`}</label>
-      <div className="md:col-span-4"><CapabilityPresetEditors config={config} disabled={!canConfigure} onChange={setConfig} /></div>
+      <label className="eyebrow grid gap-1">{t`Name`}<input className="desk-input" value={name} disabled={!canEdit} onChange={(event) => setName(event.target.value)} required /></label>
+      <label className="eyebrow grid gap-1">{t`Icon`}<input className="desk-input" value={icon} disabled={!canEdit} onChange={(event) => setIcon(event.target.value)} placeholder={t`Optional icon`} /></label>
+      <label className="eyebrow grid gap-1">{t`Metering unit`}<select className="desk-input" value={config.metering_unit} disabled={!canEdit} onChange={(event) => setConfig({ ...config, metering_unit: event.target.value as MeteringUnit })}>{meteringUnits().map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
+      {canEdit ? <button className="desk-button-primary" type="submit" disabled={rename.isPending || !name.trim()}>{rename.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save type`}</button> : null}
+      <label className="eyebrow flex items-center gap-2 md:col-span-4"><input type="checkbox" checked={config.requires_booking} disabled={!canEdit} onChange={(event) => setConfig({ ...config, requires_booking: event.target.checked })} />{t`Requires booking`}</label>
+      <div className="md:col-span-4"><CapabilityPresetEditors config={config} disabled={!canEdit} onChange={setConfig} /></div>
       <p className="text-xs text-muted md:col-span-4">{t`Slug: ${ph({ machineTypeSlug: machineType.slug })} (fixed)`}</p>
       {rename.error instanceof Error ? <p className="text-sm text-danger md:col-span-4">{rename.error.message}</p> : null}
     </form>
@@ -180,6 +180,8 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
   const placed = placeFieldErrors(create.error, ["slug", "name", "icon"]);
   const wire = wireFieldErrors(placed.on, useId());
 
+  // Every unit's machines use these types, so a role limited to one unit reads them (decision 2296).
+  const limited = useUnitLimited(makerspaceId, visible && canConfigureMachineTypes);
   if (!visible) return null;
   return <details id="machine-type-settings" className="mb-4 overflow-hidden rounded-xl border border-line bg-panel">
     <summary className="min-h-11 cursor-pointer bg-surface px-4 py-3 text-sm font-semibold text-ink">{t`Machine types and pricing`}</summary>
@@ -187,7 +189,7 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
       <p className="text-sm text-muted">{t`Structural configuration is fixed for built-in types.`}{chargesOn ? t` Prices are makerspace-specific and use the default currency shown beside each amount.` : ""}</p>
       {chargesOn ? null : <p className="text-sm text-muted">{t`Machine charges are off in this space, so machine use is free.`}</p>}
       <p className="text-sm text-muted">{t`When machine time booking is on, a member must have a booking to start a session on a type that requires one. While it is off, the setting is saved but has no effect. Service requests never need a booking.`}</p>
-      {canConfigureMachineTypes ? <form className="grid gap-2 rounded-xl border border-line bg-bg p-3 md:grid-cols-4 md:items-end" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
+      {limited ? <UnitLimitNote /> : canConfigureMachineTypes ? <form className="grid gap-2 rounded-xl border border-line bg-bg p-3 md:grid-cols-4 md:items-end" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
         <label className="eyebrow grid gap-1">{t`Slug`}<input className="desk-input" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="laser-cutter" required {...wire("slug").control} />{wire("slug").message}</label>
         <label className="eyebrow grid gap-1">{t`Name`}<input className="desk-input" value={name} onChange={(event) => setName(event.target.value)} placeholder={t`Laser cutter`} required {...wire("name").control} />{wire("name").message}</label>
         <label className="eyebrow grid gap-1">{t`Icon`}<input className="desk-input" value={icon} onChange={(event) => setIcon(event.target.value)} placeholder={t`Optional icon`} {...wire("icon").control} />{wire("icon").message}</label>
@@ -199,7 +201,7 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
       </form> : <p className="text-sm text-muted">{t`You have read-only access to machine types and pricing.`}</p>}
       {machineTypes.isLoading ? <LogoLoader size={48} className="min-h-20 py-3" /> : null}
       {machineTypes.error instanceof Error ? <p className="text-sm text-danger">{machineTypes.error.message}</p> : null}
-      {types.length ? <div className="overflow-hidden rounded-xl border border-line">{types.map((machineType) => machineType.is_builtin || machineType.makerspace === null ? <div key={machineType.id} className="grid gap-2 border-t border-line p-3 first:border-t-0"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong className="block text-sm text-ink">{machineType.name}</strong><span className="text-xs text-muted">{machineType.icon || t`No icon`} · {machineType.slug} · {configFor(machineType).metering_unit} · {configFor(machineType).requires_booking ? t`requires booking` : t`no booking needed`}</span></span><Badge tone="neutral">{t`Built-in · structural config read-only`}</Badge></div><PricingEditor makerspaceId={makerspaceId} machineType={machineType} currency={currency} canConfigure={canConfigureMachineTypes} draft={priceFor(machineType.id)} onDraftChange={value => changePrice(machineType.id, value)} /></div> : <CustomTypeRow key={machineType.id} makerspaceId={makerspaceId} machineType={machineType} canConfigure={canConfigureMachineTypes} currency={currency} draft={typeDrafts[machineType.id] ?? { name: machineType.name, icon: machineType.icon, config: configFor(machineType) }} onDraftChange={value => setTypeDrafts(current => ({ ...current, [machineType.id]: value }))} pricingDraft={priceFor(machineType.id)} onPricingChange={value => changePrice(machineType.id, value)} />)}</div> : null}
+      {types.length ? <div className="overflow-hidden rounded-xl border border-line">{types.map((machineType) => machineType.is_builtin || machineType.makerspace === null ? <div key={machineType.id} className="grid gap-2 border-t border-line p-3 first:border-t-0"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong className="block text-sm text-ink">{machineType.name}</strong><span className="text-xs text-muted">{machineType.icon || t`No icon`} · {machineType.slug} · {configFor(machineType).metering_unit} · {configFor(machineType).requires_booking ? t`requires booking` : t`no booking needed`}</span></span><Badge tone="neutral">{t`Built-in · structural config read-only`}</Badge></div><PricingEditor makerspaceId={makerspaceId} machineType={machineType} currency={currency} canConfigure={canConfigureMachineTypes} draft={priceFor(machineType.id)} onDraftChange={value => changePrice(machineType.id, value)} /></div> : <CustomTypeRow key={machineType.id} makerspaceId={makerspaceId} machineType={machineType} canConfigure={canConfigureMachineTypes} canEdit={canConfigureMachineTypes && !limited} currency={currency} draft={typeDrafts[machineType.id] ?? { name: machineType.name, icon: machineType.icon, config: configFor(machineType) }} onDraftChange={value => setTypeDrafts(current => ({ ...current, [machineType.id]: value }))} pricingDraft={priceFor(machineType.id)} onPricingChange={value => changePrice(machineType.id, value)} />)}</div> : null}
     </div>
   </details>;
 }

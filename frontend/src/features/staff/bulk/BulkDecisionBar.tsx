@@ -57,9 +57,10 @@ export function BulkDecisionBar(props: BarProps) {
 function BulkDecisionPanel({ title, rows, decisions, path, onDone, onRefused }: BarProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [picked, setSelected] = useState<number[]>([]);
+  // The version that was on screen when a row was ticked: a list that loads again must not change what was read (api-contract-r5 F3).
+  const [picked, setPicked] = useState<ReadonlyMap<number, number | undefined>>(new Map());
   // Only rows still on screen are sent: a row decided elsewhere drops out of the list and the batch.
-  const selected = picked.filter(value => rows.some(row => row.id === value));
+  const selected = [...picked.keys()].filter(value => rows.some(row => row.id === value));
   const [reason, setReason] = useState("");
   // UX-8.7: a danger decision (reject, decline) for many people asks first, naming the count.
   const [confirming, setConfirming] = useState<BulkDecision | null>(null);
@@ -70,7 +71,7 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone, onRefused }: 
   const chooseMembership = confirming?.confirmMembership?.(selected) === true;
   const decide = useMutation({
     mutationFn: ({ path, ...body }: Batch) => staffRequest<Result>(path, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: () => { setSelected([]); setReason(""); onDone(); },
+    onSuccess: () => { setPicked(new Map()); setReason(""); onDone(); },
     onError: error => { if (!isRetryable(error)) onRefused?.(); },
     onSettled: () => { sending.current = false; setConfirming(null); },
   });
@@ -84,12 +85,15 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone, onRefused }: 
     const membership = decision.confirmMembership?.(selected) === true;
     if (membership && keepMembership === null) return;
     send({ path: path(decision.key), ids: selected, reason: reason.trim(),
-      ...(decision.sendVersions ? { versions: Object.fromEntries(rows.flatMap(row => selected.includes(row.id) && row.version ? [[row.id, row.version]] : [])) } : {}),
+      ...(decision.sendVersions ? { versions: Object.fromEntries(selected.flatMap(rowId => { const read = picked.get(rowId); return read ? [[rowId, read]] : []; })) } : {}),
       ...(membership ? { keep_membership: keepMembership! } : {}) });
   };
   const visible = rows;
-  const toggle = (rowId: number) => setSelected(current => current.includes(rowId) ? current.filter(value => value !== rowId)
-    : current.length >= BULK_LIMIT ? current : [...current, rowId]);
+  const toggle = (row: BulkRow) => {
+    const next = new Map(selected.map(rowId => [rowId, picked.get(rowId)]));
+    if (!next.delete(row.id) && next.size < BULK_LIMIT) next.set(row.id, row.version);
+    setPicked(next);
+  };
   const allPicked = visible.length > 0 && visible.slice(0, BULK_LIMIT).every(row => selected.includes(row.id));
   const needsReason = decisions.some(decision => decision.needsReason);
   const errors = placeFieldErrors(decide.error, needsReason ? ["reason"] : [], decide.error ? bulkErrorText(decide.error, rows) : "");
@@ -106,11 +110,11 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone, onRefused }: 
       <p className="text-sm text-muted">{t`Pick up to ${BULK_LIMIT}. If any one can't be decided, nothing changes and we tell you which one.`}</p>
       <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
         <input type="checkbox" className="h-4 w-4" checked={allPicked}
-          onChange={() => setSelected(allPicked ? [] : visible.slice(0, BULK_LIMIT).map(row => row.id))} />
+          onChange={() => setPicked(new Map(allPicked ? [] : visible.slice(0, BULK_LIMIT).map(row => [row.id, row.version])))} />
         {visible.length > BULK_LIMIT ? t`Select the first ${BULK_LIMIT}` : t`Select all ${ph({ visibleCount: visible.length })}`}
       </label>
       <ul className="grid gap-1 sm:grid-cols-2">{visible.map(row => <li key={row.id}><label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" className="h-4 w-4" checked={selected.includes(row.id)} onChange={() => toggle(row.id)}
+        <input type="checkbox" className="h-4 w-4" checked={selected.includes(row.id)} onChange={() => toggle(row)}
           disabled={!selected.includes(row.id) && selected.length >= BULK_LIMIT} />
         <span className="min-w-0 [overflow-wrap:anywhere]">{row.label}</span>
       </label></li>)}</ul>

@@ -79,6 +79,21 @@ describe("decision 242 / U5: bulk decisions", () => {
     expect(refused).toHaveBeenCalledTimes(1);
   });
 
+  it("sends the version that was ticked, not the one a later load brought (api-contract-r5 F3)", async () => {
+    staffRequest.mockResolvedValue({ decided: 2, ids: [1, 2] });
+    const client = new QueryClient();
+    const bar = (version: number) => <QueryClientProvider client={client}><BulkDecisionBar title="Decide several" rows={[{ id: 1, label: "One", version }, { id: 2, label: "Two", version }]}
+      decisions={[{ key: "approve", label: "Approve", sendVersions: true }]} path={decision => `/admin/bulk/event-registrations/${decision}`} onDone={vi.fn()} /></QueryClientProvider>;
+    const { rerender } = render(bar(1));
+    fireEvent.click(screen.getByRole("button", { name: "Decide several at once" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "One" }));
+    rerender(bar(2));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Two" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve (2)" }));
+    await screen.findByText("Done: 2 decided.");
+    expect(JSON.parse(staffRequest.mock.calls[0][1].body).versions).toEqual({ 1: 1, 2: 2 });
+  });
+
   it("counts the next selection instead of repeating the last batch's result", async () => {
     staffRequest.mockResolvedValue({ decided: 2, ids: [1, 2] });
     mount();

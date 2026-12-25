@@ -41,6 +41,8 @@ The single developer entry point. Needs Docker and Bash (Git Bash on Windows).
 | 5 | Set up automatic deploys (GitHub runner) |
 | 6 | Turn web access to the control panel (`/control/`) on or off |
 | 7 | Change outside services (database, Redis, storage, email) |
+| 8 | Roll back to the previous release and restore the pre-update database |
+| 9 | Change the web address or turn on HTTPS |
 
 ## Installer options
 
@@ -68,6 +70,7 @@ Run as the install owner from the install directory.
 | `scripts/update-rollback.sh` | Restart the previous application images after a failed update (called by the updater) |
 | `scripts/install-runner.sh` | Install, re-register or (`--remove`) remove the GitHub Actions deploy runner |
 | `scripts/control-plane-settings.sh` | Interactive control-plane access settings |
+| `scripts/change-web-address.sh` | Interactive change of the web address, with automatic HTTPS |
 | `scripts/apply-settings.sh` | Apply an edited `.env` without changing release. `--control-plane on\|off [--allow-cidrs "..."] [--tunnel-port N]` |
 | `scripts/switch-services.sh` | Move the database, Redis, storage or email outside or back |
 | `scripts/backup-now.sh` | Make one encrypted whole-platform backup now |
@@ -124,6 +127,8 @@ Use the full, resolved path to the install directory.
 | `export_portable_tenant_dump` | A complete encrypted copy of one space as a PostgreSQL dump with its files, to keep or to open with your own tools. **Not for a move:** the import refuses it |
 | `export_tenant_migration_archive` | The move format, locked to this server's own platform key. Another server cannot open it; export from the **Self-host moves** screen |
 | `import_portable_tenant_dump --retry <import number>` | Finish a tenant import that stopped after it created the space, from the same archive |
+| `scripts/move-space.sh stop <import number>` | Give up an import from a file that cannot be finished, and delete the unfinished space it made. It asks for the short name of that space first |
+| `stop_portable_import <import number>` | What `move-space.sh stop` runs. It never touches a space that was switched on, or an import whose old server waits for a receipt |
 | `recover_source_migration_gate` | Reopen an expired or orphaned source migration gate; earlier archives can then no longer retire the space |
 | `rls_status`, `rls_sync` | Row-level security mode and policies |
 | `verify_storage` | Qualify the configured object storage. An Object Lock probe remains locked for the configured retention period. Unchanged proofs are reused for up to seven days. Use `--force-object-lock-probe` to create a fresh probe. |

@@ -24,12 +24,20 @@ BATCH = 500
 
 
 def require_signed_abort(space):
-    """Only the signed abort receipt ends a move for good; until then the old server could still cut over."""
+    """Only the signed abort receipt ends a move for good; until then the old server could still cut over.
+
+    A hand-carried import that ``offline_stop`` ended needs none. No pairing on this server names it, so no old
+    server waits for its answer; one paired later still gets a signed abort, because its number is never reused.
+    """
+    from .offline_stop import is_hand_carried
+    ended = TenantImportJob.Status.ABANDONED
     jobs = list(TenantImportJob.objects.select_for_update().filter(target_makerspace=space).order_by("pk"))
     signed = set(MigrationReceipt.objects.filter(
         migration_id__in=[job.pk for job in jobs], operation=MigrationReceipt.Operation.TARGET_ABORT,
         issued_here=True).values_list("migration_id", flat=True))
-    if not jobs or any(job.status in RUNNING or job.pk not in signed for job in jobs):
+    if not jobs or any(
+            job.status in RUNNING or (job.pk not in signed and not (job.status == ended and is_hand_carried(job)))
+            for job in jobs):
         raise ValidationError(gettext(
             "The move of this space has not ended, so the old server could still switch over to it. "
             "Stop the import for good first."), code="import_not_aborted")

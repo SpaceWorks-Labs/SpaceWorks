@@ -84,7 +84,7 @@ JOB = UUID(int=5)
     ([], [JOB], False),
 ])
 def test_only_a_signed_abort_ends_the_move(monkeypatch, jobs, signed, allowed):
-    rows = Rows(SimpleNamespace(status=status, pk=pk) for status, pk in jobs)
+    rows = Rows(SimpleNamespace(status=status, pk=pk, run_request={}) for status, pk in jobs)
     monkeypatch.setattr(aborted_import_purge.TenantImportJob, "objects", rows)
     monkeypatch.setattr(aborted_import_purge.MigrationReceipt, "objects", Rows(signed))
     with nullcontext() if allowed else pytest.raises(ValidationError) as refused:

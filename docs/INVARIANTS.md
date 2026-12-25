@@ -409,7 +409,10 @@ decides for the API, invitations and `/control/`:
   grants, changes or revokes the Space Manager role or a Space Manager row
   (`space_manager_superadmin_only`; #110, #111 Q14);
 - nobody changes their own staff row (`self_change`); the last active Space Manager cannot be revoked
-  or demoted (`last_manager`, under the tenant lock and the space's manager-row locks);
+  or demoted (`last_manager`, under the tenant lock and the space's manager-row locks). A manager limited to a
+  unit or to grouping values is no replacement for one who is not: `makerspaces/whole_space_managers.py` answers this
+  for removal, demotion, account deletion, suspension, a new limit and switching stored limits on. Disabling an
+  account still outranks it (#110);
 - every writer runs inside the tenant gate (`tenant_gated`, 423) and the staff quota
   (`quota_exceeded`); refusals are `{code, detail}` (`StaffRoleRefused`);
 - revoking or demoting a row revokes that space's staff device grants
@@ -543,7 +546,10 @@ only platform operators and never promote an existing person.
 - **An aborted import is purged without archiving first (decision 2305).** It never opened here, so there is no archive
   step, no waiting period and no money check: its debts are the old server's. `require_signed_abort` refuses it
   (`import_not_aborted`) unless this server signed the abort receipt of every import into it and none is running, because
-  until then the old server could still switch over. The people the import *created* go too, unless a sign-in, a platform
+  until then the old server could still switch over. The one exception is a hand-carried import that
+  `offline_stop.stop_offline_import` ended (job `abandoned`, started offline, and no `MigrationPairing` names it): no old
+  server waits for its answer, so none is signed. A paired import always needs the receipt. The people the import
+  *created* go too, unless a sign-in, a platform
   role or any other row on this server still points at them (`aborted_import_purge._without_ties`); an account it only
   *linked* is never deleted. A person also stays when somebody restricted them here, or verified or registered an
   identity. The database guard lets a merged shell go only while
@@ -551,14 +557,20 @@ only platform operators and never promote an existing person.
   sets the first. `makerspace.purged` holds `people_deleted`, `people_kept`, the ids in `deleted_user_ids` and the
   unsettled amounts; the console dialog and the Django page show amounts and people first (`purge_notice`), and never block.
 - **A purge never deletes a file that a row still names.** Two copies of one source can share object keys. So
-  `record_purge_object_receipts` runs after the space's rows and people are gone, and `_reconcile_one` asks
-  `purge_object_references.held_objects` again before every delete and every retry. That list is the object ownership
+  `record_purge_object_receipts` runs after the space's rows and people are gone, one purge at a time (an advisory lock,
+  so two purges never each leave a shared file to the other), and `_reconcile_one` asks
+  `purge_object_references.held_objects` again before every delete: once for each batch of retries, and once more for a
+  file that was never deleted before. It asks the rows of **every** space,
+  whatever space the request is bound to, and raises `ObjectUseUnknown` when it cannot see them: no answer never means
+  "free", because a deleted file does not come back. That list is the object ownership
   registry plus import journals; deletion journals do not count, or nothing would ever be deleted. A new import never
   takes a key another import's journal names, also after its rollback (`object_storage._occupied`).
 - **A closed space takes no money and vouches for nobody.** A guest's signed link to an unpaid gift or a pledge answers
   `donation_link_invalid`; a paid gift and its receipts stay readable (decision 2327). Its wallet passes read as void. That is
   computed (`wallet/content.space_closed`), never stored, so they are valid again when it reopens. A paused space's passes
-  wait. A moved or aborted copy sends nothing, because the other server owns the same serials.
+  wait. A space that moved away (its source gate is `migrated_out`, its lifecycle state still `active`) is not closed: it is
+  open on the other server. Passes do not travel (`WalletPass` is in `_OMITTED`), so nobody updates them; they stay as they
+  are and members add a new one there. An aborted copy sends nothing either.
 
 **Analytics measurement ledgers (mobile 1f-1).** Consumable quantities have one finalized
 source per operation: pooled service requests at completion/failure (including actual =
@@ -945,7 +957,21 @@ every write, audited (`space_control.*`), the web console primary and `/control/
     `clear`), in a paused, read-only or backup-frozen space, for people who could send them otherwise; the console never
     asks the superadmin first (`isMachineStop`). The adapter's lease and ack routes stay open there and `lease` hands
     out stops only. `refuse_a_start` re-checks inside the service. A space frozen for a move stays closed. Queuing a stop
-    closes every earlier unconfirmed start of that binding (`supersede_starts`), at every place that queues commands.
+    closes every earlier unconfirmed start of that machine, on every adapter that serves it (`supersede_starts`), and
+    calls back its jobs that no bridge confirmed yet (`stop_jobs.cancel_waiting_jobs`; `cancel_job` calls back only its
+    own job), at every place that queues commands. `lease` hands out the oldest waiting stop before anything else. A late
+    answer about something a stop ended gets `409 command_superseded`, never `404`: a bridge backs off after a 404 while
+    the stop waits. The idle power-off also runs in paused, read-only and backing-up spaces, where the sweep ends no
+    session; not in a move (decision 2352).
+  - **A person can always end what is theirs (aud-security-3-r6 F1).** `personal_rights` opens leaving, stopping a renewal,
+    withdrawing a consent, asking for erasure, unsubscribing and opting out in a paused and a read-only space, and nothing
+    that starts something. Account deletion runs its check and its request inside the same `leaving()` permit, so the two
+    never disagree. A space frozen for a move or a backup still refuses. A paused space stays unreadable for members, so a
+    personal data export there is made by the superadmin.
+  - **The screen says "stopped" only after the bridge answered `succeeded`** (`followCommand.commandEnd`,
+    `useStopCheck`). Before that it says "sent"; a stop that failed, expired or got no answer in 30 seconds is a
+    warning, also after the screen was left. Pause and pointer off act on the first press; cancelling a job and cutting
+    the power ask first, and the question never waits for the network (decision 2352).
   - READ-ONLY is enforced only where `enforcing_read_only()` is active: unsafe HTTP requests (exports,
     PII windows, opt-outs and the controls excepted) and fan-out sweeps not in `READ_ONLY_OPERATIONS`
     (renewals, bulk imports). Delivery, expiry, retention and settlement continue. New sweeps default
@@ -8159,6 +8185,10 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
   `encryption_required`, travel only as envelopes, never enter audit metadata, exports, reports or analytics,
   and are read back masked. Finance reveals them through one audited command per release (reason only,
   never the values). A paid share's routing details are cleared; a forfeited share's details and PAN are.
+- **Paid once, to be paid again (decision 2354).** When a payout is reversed or paid back and the team may win,
+  `prize_reclaim.claim_window` gives that person a fresh window of `prize_claim_days` from the later of the money
+  coming back and the reinstatement (a stored `reinstated` outcome). Claim, My prizes, the staff list and the forfeit
+  all ask it. Country, method and PAN are offered again; the account details stay erased and are typed again.
 - **Prize tax is RECORD ONLY (#181).** `payments.EventMoneySettings` (Space Manager, never delegated, off by
   default; 30% above 10,000) PROPOSES tax deducted on a payout. Each payout stores gross (`amount`, the
   ledger expense), `tds_amount` and `net_amount`; staff deduct and file outside SpaceWorks. No certificates,
@@ -8294,6 +8324,18 @@ PORTABLE/Lane D path.
   key the archive is still built (platform only), its manifest says `server_restorable: false`, and the
   in-app restore refuses it (`archive_not_restorable`). The manifest also records `payload_format`,
   `trigger` and `deployment_id`; a restore refuses another deployment's archive (`other_deployment`).
+- **One file never stops the return of the others (aud-security r6 R1).** `named_files` puts an evidence photo or a
+  hackathon file that is past its deadline or being cleaned up aside: it is neither uploaded nor deleted by the restore.
+- **Files of removed rows are deleted after a retry too (aud-security r6 R2).** Their list is saved in
+  `MakerspaceRestoreOperation.files_to_delete`, in the transaction that removes the rows, and shrinks as files go. The
+  sweep (`space_restore_leftovers`) and a purge of the space finish it; a file that any row names again stays.
+- **A restore never brings back a withdrawal (decision 2348).** What somebody removed, switched off or withdrew about
+  themselves after the backup stays so: `space_restore_choices` says per column whether the live value or the backup
+  decides, and `space_restore_withdrawals` applies it through `StaleRows`, before any row is deleted. Only the stricter
+  live value wins; a consent given since is asked again. An opt-out row made since is put back beside the backup's rows
+  (`SpaceArchive.keep_live`). A membership the space erased since comes back ended and `erase_again` empties it. The
+  preview and the report count per type and never name a person. A test refuses a new consent-like column or type
+  without a decision.
 - **Schedule (Q4).** `scheduled_space_backups_task` (beat 01:00-07:50 every 10 minutes) builds at most
   `spaces_per_tick()` archives per tick (2, or more where a copy must wait first) for servable spaces with no live nightly archive in the last 20 h,
   oldest-covered first, off the same `automatic_backups_enabled` switch as the whole-platform nightly. A

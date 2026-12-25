@@ -16,6 +16,7 @@ case "$*" in
   *"shell -c"*) printf 'noise\n%s\n' "${ADMIN:-MOVE-ADMIN=7}" ;;
   *'cat > "$1"'*) cat > "$COPY" ;;
   *' cat /var/lib/'*) [ -z "$NO_COPY" ] || exit 1; echo '[1]' ;;
+  *stop_portable*) echo "Stopped"; exit "${FAIL:-0}" ;;
   *import_portable*) echo "Import 1234 (keep this number for --retry)"; exit "${FAIL:-0}" ;;
 esac
 '''
@@ -103,10 +104,21 @@ def test_several_superadmins_are_named(server):
     assert done.returncode == 1 and "ann, bob" in done.stderr and "import_portable" not in log
 
 
-@pytest.mark.parametrize("args", [["export"], ["import"], ["import", "a", "b"], ["import", "a", "--slgu", "x"], []])
+@pytest.mark.parametrize("args", [["export"], ["import"], ["import", "a", "b"], ["import", "a", "--slgu", "x"], [],
+                                  ["stop"], ["stop", "abc"], ["stop", "1" * 32, "--now"], ["stop", "1" * 32, "--confirm"]])
 def test_wrong_use_shows_the_help(server, args):
     done, log = server[0](*args)
     assert done.returncode == 64 and "usage:" in done.stderr and log == ""
+
+
+def test_stop_needs_no_file_and_passes_the_name_that_was_typed(server):
+    number = "00000000-0000-0000-0000-000000000005"
+    done, log = server[0]("stop", number)
+    command = log.splitlines()[-1]
+    assert done.returncode == 0 and f"stop_portable_import {number} --actor-id 7" in command, done.stderr
+    assert "--confirm" not in command
+    done, log = server[0]("stop", number, "--confirm", "forge", FAIL="1")
+    assert done.returncode == 1 and "was not stopped" in done.stderr and log.splitlines()[-1].strip().endswith("--confirm forge")
 
 
 def test_the_script_uses_options_the_import_has():

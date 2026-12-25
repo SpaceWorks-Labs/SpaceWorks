@@ -416,6 +416,10 @@ EDIT_FLOW_MATRIX = {
         [_TM + "test_selfhost_move_roundtrip.py::test_a_space_moves_to_a_fresh_server_and_its_staff_sign_in_there"],
         [_CMD + "test_the_portable_import_refuses_a_missing_archive_bad_decisions_and_an_unknown_actor"],
         roles=[_CMD + "test_the_portable_import_refuses_a_missing_archive_bad_decisions_and_an_unknown_actor"], na={"tenancy": HOST_CMD["tenancy"]}),
+    ("command", "stop_portable_import"): _cmd(
+        [_TM + "test_offline_stop.py::test_an_import_that_cannot_be_finished_is_stopped_and_imported_again"],
+        [_TM + "test_offline_stop_local.py::test_a_deletion_that_was_interrupted_goes_on"],
+        na={"tenancy": HOST_CMD["tenancy"], "roles": HOST_CMD["roles"]}),
     ("command", "recover_source_migration_gate"): _cmd(
         [_TM + "test_source_gate_recovery.py::test_recovery_command_requires_pre_cutover_state_and_audits_platform_scope"],
         [_TM + "test_source_gate_recovery.py::test_recovery_requires_expiry_no_lock_and_pre_cutover"]),

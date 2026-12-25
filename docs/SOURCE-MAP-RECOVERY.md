@@ -61,7 +61,8 @@ the lifecycle/object-mutation half in `source_gate_object_guards.py`);
   (`--decisions-draft`) and `decisions_check.py` (the filled-in file: every mistake at once, by entry number); `import_rollback.py` (delete a dead
   import's files under its run lock); `import_expiry.py` (what expiry leaves of a paired import); `target_abort.py`
   (abort receipt for an import without a space); `archive_abort.py` (an aborted archive never goes live here);
-  `second_copy.py` (one server never holds the same moved space twice; asked again under the claim's lock); `source_gate_reopen.py` + `views_reopen.py` (end an unused pause, or
+  `second_copy.py` (one server never holds the same moved space twice; asked again under the claim's lock); `offline_stop.py` +
+  `management/commands/stop_portable_import.py` (end a hand-carried import nobody can finish, and purge what it made); `source_gate_reopen.py` + `views_reopen.py` (end an unused pause, or
   reopen a moved space whose target is gone); `views_moves.py` (read moves and stored receipts); `materialization.py` (+ `materialization_rows.py`) + `raw_repository.py` + `row_planning.py`
   (+ `row_values.py`, `row_references.py`)/`row_dispositions.py` (one-shot insertion); `services_import_job.py` re-exports `services_import_run.py`
   (requester checks and attempt-fenced execution) with `import_run_lock.py` holding the dedicated

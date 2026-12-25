@@ -9,9 +9,12 @@ usage() {
   cat <<'USAGE'
 usage: scripts/move-space.sh key
        scripts/move-space.sh import <file> --sha256 <code> [options]
+       scripts/move-space.sh stop <number> [--confirm <name>]
 
   key      Show the key of this server. Paste it into the export on the old server.
   import   Check the file that was downloaded from the old server, and import the space.
+  stop     Give up an import that cannot be finished, and delete the unfinished space it made.
+           Without --confirm it deletes nothing and names the space to confirm.
 
   --sha256 <code>      The SHA-256 the old server shows beside the move (16 characters or more).
   --admin <username>   The platform superadmin of this server. Needed only when there are several.
@@ -28,13 +31,29 @@ wrong_use() { printf '[SpaceWorks move] %s\n\n' "$*" >&2; usage >&2; exit 64; }
 
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
-  key|import) ;;
-  *) wrong_use 'Say what to do: key or import.' ;;
+  key|import|stop) ;;
+  *) wrong_use 'Say what to do: key, import or stop.' ;;
 esac
 source "$ROOT/scripts/install-owner.sh"
 require_install_owner "$ROOT/scripts/move-space.sh" "$@"
 action="$1"; shift
 source "$ROOT/scripts/compose-deployment.sh"
+
+app() { bash "$ROOT/scripts/spaceworks-compose.sh" bundled run --rm --no-deps -T "$@"; }
+# Prints MOVE-ADMIN=<number>, or MOVE-ADMINS=<usernames> when a name is needed.
+find_admin() {
+local found
+found="$(app -e "MOVE_ADMIN=$admin" "$APP_SERVICE" --role management python manage.py shell -c '
+import os
+from apps.accounts.models import User
+people = User.objects.filter(is_superuser=True, is_active=True, role=User.Role.SUPERADMIN).order_by("username")
+name = os.environ["MOVE_ADMIN"]
+chosen = list(people.filter(username=name) if name else people)
+print(f"MOVE-ADMIN={chosen[0].pk}" if len(chosen) == 1 else "MOVE-ADMINS=" + ", ".join(p.username for p in people))
+' < /dev/null)" || refuse 'The app did not answer. See whether it runs: bash scripts/spaceworks-compose.sh bundled ps'
+actor="$(sed -n 's/^MOVE-ADMIN=\([0-9]\{1,\}\)[[:space:]]*$/\1/p' <<< "$found")"
+[[ -n "$actor" ]] || refuse "Add --admin and one of these usernames: $(sed -n 's/^MOVE-ADMINS=//p' <<< "$found")"
+}
 
 if [[ "$action" == key ]]; then
   [[ $# == 0 ]] || wrong_use 'key takes nothing else.'
@@ -42,6 +61,22 @@ if [[ "$action" == key ]]; then
   [[ "$key" == age1* ]] || refuse 'This server has no restore key yet. Run: bash scripts/update.sh'
   echo '[SpaceWorks move] The key of this server. It is not secret; paste it into the export on the old server:' >&2
   printf '%s\n' "$key"
+  exit 0
+fi
+
+if [[ "$action" == stop ]]; then
+  number="${1:-}" confirm='' admin=''
+  [[ "$number" =~ ^[0-9a-fA-F-]{32,36}$ ]] || wrong_use 'Name the import number to stop.'
+  shift
+  while (($#)); do
+    [[ ( "$1" == --confirm || "$1" == --admin ) && $# -ge 2 && -n "$2" && "$2" != -* ]] || wrong_use "Unknown option or missing value: $1"
+    if [[ "$1" == --confirm ]]; then confirm="$2"; else admin="$2"; fi
+    shift 2
+  done
+  deployment_services
+  find_admin
+  app "$APP_SERVICE" --role management python manage.py stop_portable_import "$number" --actor-id "$actor" \
+    ${confirm:+--confirm "$confirm"} < /dev/null || refuse 'The import was not stopped; the reason is above.'
   exit 0
 fi
 
@@ -78,18 +113,7 @@ digest="$(sha256sum < "$file")"; digest="${digest%% *}"
 echo '[SpaceWorks move] The file is complete.'
 
 deployment_services
-app() { bash "$ROOT/scripts/spaceworks-compose.sh" bundled run --rm --no-deps -T "$@"; }
-# Prints MOVE-ADMIN=<number>, or MOVE-ADMINS=<usernames> when a name is needed.
-found="$(app -e "MOVE_ADMIN=$admin" "$APP_SERVICE" --role management python manage.py shell -c '
-import os
-from apps.accounts.models import User
-people = User.objects.filter(is_superuser=True, is_active=True, role=User.Role.SUPERADMIN).order_by("username")
-name = os.environ["MOVE_ADMIN"]
-chosen = list(people.filter(username=name) if name else people)
-print(f"MOVE-ADMIN={chosen[0].pk}" if len(chosen) == 1 else "MOVE-ADMINS=" + ", ".join(p.username for p in people))
-' < /dev/null)" || refuse 'The app did not answer. See whether it runs: bash scripts/spaceworks-compose.sh bundled ps'
-actor="$(sed -n 's/^MOVE-ADMIN=\([0-9]\{1,\}\)[[:space:]]*$/\1/p' <<< "$found")"
-[[ -n "$actor" ]] || refuse "Add --admin and one of these usernames: $(sed -n 's/^MOVE-ADMINS=//p' <<< "$found")"
+find_admin
 
 # The container's own user writes and removes the copies, so no owner or mode has to be set here.
 work="/var/lib/spaceworks/ops/work/move-$(date -u +%Y%m%dT%H%M%SZ)-$$"

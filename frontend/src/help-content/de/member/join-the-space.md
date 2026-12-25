@@ -24,7 +24,7 @@ Spaces mit Mitgliedschaften bitten dich beizutreten, bevor du ausleihst, buchst 
 
 Manche Spaces bitten bestehende Mitglieder, für Neue zu bürgen.
 
-1. Teile deine Bewerbungsnummer mit einem Mitglied, das dich kennt.
+1. Teile deinen Bürgschaftscode mit einem Mitglied, das dich kennt.
 2. Es gibt sie unter **Für eine bewerbende Person bürgen** ein und drückt **Meine Bürgschaft erfassen**.
 
 Standardmäßig genügt eine Bürgschaft. Bewerbungen verfallen nach 30 Tagen. Eine Bürgschaft ist dauerhaft und trägt den Namen der bürgenden Person.

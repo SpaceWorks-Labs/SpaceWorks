@@ -2,14 +2,14 @@ import { QueryErrors } from "../../components/ui/QueryErrors";
 import { MemberHistoryLinks } from "./MemberHistoryLinks";
 import { MemberProfileLinks } from "./MemberProfileLinks";
 import { RestrictedPayments, isRestrictedAccount } from "./RestrictedPayments";
-import { ph, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import { MemberUsagePanel } from "./MemberUsagePanel";
 import { MemberIncidentReports } from "../incidents/MemberIncidentReports";
 import { MemberSectionNavigation } from "./MemberSectionNavigation";
 import { MemberPortalTabs, useMemberTab } from "./MemberPortalTabs";
 import { SupportContact } from "../../components/SupportContact";
 import { CenteredCardLayout } from "../../components/layouts";
-import { EmptyState, ErrorBlock, ErrorText, PagePager, StatusPill } from "../../components/ui";
+import { EmptyState, ErrorText, PagePager, StatusPill } from "../../components/ui";
 import { MemberScreenLayout } from "./MemberScreenLayout";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { chargesOn } from "../../lib/charges";
@@ -17,7 +17,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { ArchivedPaymentSummary, MembershipPolicyEnum } from "../../generated/api";
-import { bootstrapTenant, expireStaffAuthSession, logout, memberRequest, refreshAccessToken, StructuredApiError } from "../../lib/api";
+import { bootstrapTenant, expireStaffAuthSession, logout, memberRequest, StructuredApiError } from "../../lib/api";
+import { checkSession } from "../auth/sessionCheck";
 import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 import { ChangePasswordGate } from "../staff/ChangePasswordGate";
@@ -44,6 +45,7 @@ import { forgetOfflineMemberData } from "./memberCard/offlineCard";
 import { MemberProfilePanel } from "./MemberProfilePanel";
 import { MemberReferrals, type ClaimableInvitation } from "./MemberReferrals";
 import { MemberPaymentRows, useMemberCheckout } from "./MemberPayments";
+import { MemberWaiverCard, type Waiver } from "./MemberWaiverCard";
 import { usePaymentHistory } from "./usePaymentHistory";
 import { MemberCheckoutReturn } from "./MemberCheckoutReturn";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
@@ -54,7 +56,6 @@ import { AdmissionJoinWithPlans } from "./AdmissionJoinWithPlans";
 import { MemberAdmission, MemberVouch } from "./MemberAdmission";
 import { MemberDetailsPrompt } from "./MemberDetailsPrompt";
 import { admissionKeys, publicAdmission, ownAdmission, type AdmissionRequest } from "./membershipAdmissionApi";
-import { PricePreview } from "../payments/PricePreview";
 import type { CustomAnswers } from "../forms/customFormTypes";
 import { MemberNotifications } from "../notifications/MemberNotifications";
 import { MemberEventHistoryLink } from "./MemberEventHistoryLink";
@@ -68,7 +69,6 @@ import { membershipRoleLabel, membershipStatusLabel } from "./membershipLabels";
 import { LogoLoader } from "../../components/LogoLoader";
 type Membership = { makerspace: { slug: string; name: string }; membership_status: string; role: string; waiver_acceptance_required: boolean; can_refer: boolean; can_verify: boolean; verified_at: string | null; referrals_enabled: boolean };
 type Memberships = { memberships: Membership[]; requests: (Partial<AdmissionRequest> & { makerspace: { id?: number; slug: string; name: string }; state: string; kind: string })[] };
-type Waiver = { has_waiver: boolean; body?: string; version?: string };
 type Invitations = { invitations: ClaimableInvitation[] };
 type Profile = { email_verified: boolean; username?: string; must_change_password?: boolean };
 type ReferralOutcome = { state: "invited" };
@@ -92,7 +92,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   const [hasPartnerEvents, setHasPartnerEvents] = useState(false);
   const [claimSession, setClaimSession] = useState(hasClaimSession);
   useEffect(() => {
-    refreshAccessToken("person").catch(() => false).then(() => { setClaimSession(hasClaimSession()); return client.invalidateQueries({ queryKey: ["member"] }); }).finally(() => setRestoring(false));
+    checkSession("person").then(() => { setClaimSession(hasClaimSession()); return client.invalidateQueries({ queryKey: ["member"] }); }).finally(() => setRestoring(false));
   }, [client]);
   const bootstrap = useQuery({ queryKey: ["member", slug, "bootstrap"], queryFn: () => bootstrapTenant({ slug: slug || undefined }), retry: false });
   const brandStyle = useTenantBranding(bootstrap.data);
@@ -140,7 +140,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   const ownApplication = useQuery({ queryKey: admissionKeys.own(makerspaceId), queryFn: () => ownAdmission(makerspaceId), enabled: makerspaceId >= 0 && membershipModuleOn && Boolean(latestApplication?.id) && canReadApplication && !claimSession, retry: false });
   const profile = useQuery({ queryKey: ["member", "profile"], queryFn: () => memberRequest<Profile>("/auth/me"), enabled: !claimSession && !restoring && (memberships.isSuccess || memberships.error instanceof StructuredApiError && memberships.error.status === 403), retry: false });
   const invitations = useQuery({ queryKey: ["member", "invitations"], queryFn: () => memberRequest<Invitations>("/memberships/invitations"), enabled: !claimSession && Boolean(memberships.data), retry: false });
-  const waiver = useQuery({ queryKey: ["member", resolvedSlug, "waiver"], queryFn: () => memberRequest<Waiver>(`/member/makerspaces/${makerspaceId}/waiver`), enabled: makerspaceId >= 0 && membership?.membership_status === "active", retry: false });
+  const waiver = useQuery({ queryKey: ["member", resolvedSlug, "waiver"], queryFn: () => memberRequest<Waiver>(`/member/makerspaces/${makerspaceId}/waiver`), enabled: makerspaceId >= 0 && (membership?.membership_status === "active" || Boolean(requestRecord)), retry: false });
   // Presence also admits account-only guests, so it is gated on the module and a signed-in
   // account, not on membership; a non-active (revoked/suspended) membership is refused.
   const presenceOn = Boolean(resolvedSlug && memberAccess && bootstrap.data?.modules.includes("presence")) && (!membership || membership.membership_status === "active");
@@ -166,7 +166,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   const presencePanel = activeTab === "overview" ? <PresencePanel enabled={presenceOn} slug={resolvedSlug} spaceName={spaceName} member={membership?.membership_status === "active"}
     selfCheckIn={Boolean(bootstrap.data?.makerspace.geofence_enabled)} sheetOpen={presenceSheet} onSheetOpenChange={setPresenceSheet} /> : null;
   const request = useMutation({ mutationFn: ({ answers = {}, ...join }: { answers?: CustomAnswers; plan_id?: number; invite_code?: string }) => memberRequest<{ outcome: string; state: string }>(`/public/${resolvedSlug}/membership-requests`, { method: "POST", body: JSON.stringify({ application_answers: answers, ...join }) }), onSuccess: refresh });
-  const accept = useMutation({ mutationFn: () => memberRequest(`/member/makerspaces/${makerspaceId}/waiver/accept`, { method: "POST" }), onSuccess: refresh });
+  const accept = useMutation({ mutationFn: () => memberRequest(`/member/makerspaces/${makerspaceId}/waiver/accept`, { method: "POST", body: JSON.stringify({ version: waiver.data?.version }) }), onSuccess: refresh, onError: (error) => error instanceof StructuredApiError && error.status === 409 ? refresh() : undefined });
   const refer = useMutation({ mutationFn: (inviteEmail: string) => memberRequest<ReferralOutcome>(`/member/makerspaces/${makerspaceId}/referrals`, { method: "POST", body: JSON.stringify({ invite_email: inviteEmail }) }), onSuccess: refresh });
   const claim = useMutation({ mutationFn: ({ id, answers }: { id: number; answers: CustomAnswers }) => memberRequest<ClaimOutcome>(`/memberships/invitations/${id}/claim`, { method: "POST", body: JSON.stringify({ application_answers: answers }) }), onSuccess: refresh });
   const spaceInvitations = invitations.data?.invitations.filter((item) => item.makerspace.slug === resolvedSlug && (membershipModuleOn || item.is_staff)) ?? [];
@@ -180,10 +180,9 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   if (restoring || (!claimSession && memberships.isLoading) || profile.isLoading) return <CenteredCardLayout title={t`Your makerspace access`} body={t`Restoring session...`} primary={{ label: t`Back to home`, href: slug ? `/m/${encodeURIComponent(slug)}` : "/" }} state={{ status: "loading" }} />;
   if (profile.data?.must_change_password) return <ChangePasswordGate username={profile.data.username ?? ""}
     onChanged={() => {
-      void refreshAccessToken("person").catch(() => false).then(async restored => {
-        if (restored) return refresh();
-        await expireStaffAuthSession("person");
-        client.clear();
+      void checkSession("person").then(async answer => {
+        if (answer !== "out") return refresh();
+        await expireStaffAuthSession("person"); client.clear();
         setShowSignIn(true);
       });
     }} onSignOut={() => { void logout("person").catch(() => undefined).finally(() => { client.clear(); setShowSignIn(true); }); }} />;
@@ -211,20 +210,19 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {bootstrap.isLoading ? <LogoLoader label={t`Loading makerspace joining options…`} size={48} className="min-h-16 py-3" /> : null}
     {activeTab === "overview" && policy && canApply && !requested && memberships.isLoading ? <LogoLoader label={t`Checking your sign-in status…`} size={48} className="min-h-16 py-3" /> : null}
     {/* Decision 223: guest passes, day passes, Bring a guest, guardian consent and volunteering. */}
-    {activeTab === "overview" && memberAccess && makerspaceId >= 0 ? <MemberCommunityArea makerspaceId={makerspaceId} memberBase={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"} features={bootstrap.data?.features ?? []} activeMember={membership?.membership_status === "active"} /> : null}
+    {activeTab === "overview" && memberAccess && makerspaceId >= 0 ? <MemberCommunityArea makerspaceId={makerspaceId} memberBase={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"} features={bootstrap.data?.features ?? []} activeMember={membership?.membership_status === "active"} timeZone={bootstrap.data?.makerspace.timezone} /> : null}
     {activeTab === "overview" ? <span id={JOIN_ANCHOR} className="block scroll-mt-24" aria-hidden="true" /> : null}
     {verifyBeforeJoining ? <MemberAuthPanel embedded verifyExistingEmail makerspaceSlug={resolvedSlug} onAuthenticated={refresh} /> : null}
     {showJoin && policy ? membershipModuleOn ? admission.data ? <AdmissionJoinWithPlans key={resolvedSlug} makerspaceId={makerspaceId >= 0 ? makerspaceId : undefined} settings={admission.data} signedIn={Boolean(memberships.data)} pending={request.isPending} error={request.error} onRetry={isRetryable(request.error) && !(request.error instanceof StructuredApiError && request.error.status === 429) && request.variables ? () => request.mutate(request.variables) : undefined} slug={resolvedSlug} showPrice={membershipCharges} onJoin={(answers, join) => { if (!request.isPending) request.mutate({ answers, ...join }); }} onSignIn={() => setShowSignIn(true)} /> : <section className="desk-panel p-5"><p className={admission.isError ? "text-sm text-danger" : "text-sm text-muted"} role={admission.isError ? "alert" : undefined}>{admission.error?.message ?? t`Loading admission conditions…`}</p></section> : <JoinMembershipCta policy={policy} signedIn={Boolean(memberships.data)} pending={request.isPending} onJoin={() => request.mutate({})} onSignIn={() => setShowSignIn(true)} /> : null}
-    {showJoin && policy && membershipModuleOn && admission.data ? <PricePreview makerspaceSlug={resolvedSlug} request={{ domain: "membership", joining: true, plan_id: admission.data.default_plan?.id }} /> : null}
     {showJoin && membershipModuleOn && admission.data?.join_mode !== "closed" && admission.isSuccess && resolvedSlug ? <InvitationRequestForm slug={resolvedSlug} /> : null}
     {activeTab === "overview" && membershipModuleOn && membership?.membership_status === "active" && !claimSession ? <MemberDetailsPrompt makerspaceId={makerspaceId} enabled={Boolean(bootstrap.data?.features?.includes("membership.member_answers"))} /> : null}{activeTab === "overview" && (membershipModuleOn && latestApplication?.id ? <MemberAdmission makerspaceId={makerspaceId} request={ownApplication.data?.id === latestApplication.id && ownApplication.data.state === latestApplication.state ? ownApplication.data : latestApplication as AdmissionRequest} /> : requested ? <section className="desk-panel p-5"><h2 className="title-panel">{t`Membership request sent`}</h2><p className="mt-1 text-sm text-muted">{t`Staff will review your request.`}</p></section> : null)}
     {activeTab === "overview" && canReadApplication && ownApplication.error ? <p className="text-sm text-danger" role="alert">{ownApplication.error.message}</p> : null}
     {unauthenticated && resolvedSlug ? <MemberClaimRedemption slug={resolvedSlug} onRedeemed={() => setClaimSession(true)} /> : null}
-    {!membership ? presencePanel : null}
+    {!membership ? presencePanel : null}{/* An applicant reads the waiver they will be asked to accept. */}{activeTab === "overview" && requestRecord && membership?.membership_status !== "active" && waiver.data?.has_waiver ? <MemberWaiverCard waiver={waiver.data} /> : null}
     {activeTab === "account" && !claimSession ? <nav aria-label={t`Personal account tools`} className="flex flex-wrap gap-3"><Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account/saved-details`}>{t`Saved details`}</Link><Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account/security-activity`}>{t`Security activity`}</Link></nav> : null}
     {membership ? <>{activeTab === "overview" ? <section className={`desk-panel ${membership.membership_status === "active" ? "border-success" : "border-warn"} p-5`}><h2 className="title-panel">{t`Membership`}</h2><div className="mt-2 flex flex-wrap items-center gap-3"><StatusPill label={membershipStatusLabel(membership.membership_status)} tone={membership.membership_status === "active" ? "success" : "warn"} /><p className="text-sm text-muted">{membership.makerspace.name} · {membershipRoleLabel(membership.role)}</p></div></section> : null}
       {activeTab === "account" && membershipModuleOn && bootstrap.data?.modules.includes("member_accounts") && membership.membership_status === "active" && (bootstrap.data?.features?.includes("membership.self_service") || bootstrap.data?.features?.includes("membership.self_export")) ? <Link className="desk-button-brand inline-flex" to={`${slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"}/account`}>{t`Manage your account`}</Link> : null}
-      {activeTab === "overview" && waiver.data?.has_waiver ? <section id="current-waiver" className="desk-panel p-5"><h2 className="title-panel">{t`Current waiver (${ph({ version: waiver.data.version ?? "" })})`}</h2><p className="mt-3 max-w-prose whitespace-pre-wrap break-words text-sm text-muted">{waiver.data.body}</p>{membership.waiver_acceptance_required ? <button className="desk-button-brand mt-4" disabled={accept.isPending} onClick={() => accept.mutate()}>{t`Accept waiver`}</button> : null}<ErrorBlock className="mt-3" error={accept.error} onRetry={() => accept.mutate()} />{membership.waiver_acceptance_required ? null : <p className="mt-3 text-sm text-success-ink">{t`Current waiver acceptance is on file.`}</p>}</section> : null}
+      {activeTab === "overview" && membership.membership_status === "active" && waiver.data?.has_waiver ? <MemberWaiverCard waiver={waiver.data} required={membership.waiver_acceptance_required} pending={accept.isPending} error={accept.error} onAccept={() => accept.mutate()} /> : null}
       {activeTab === "overview" && membershipModuleOn && membership.membership_status === "active" && membership.can_verify ? <MemberVerifierPanel makerspaceId={makerspaceId} /> : null}
       {activeTab === "overview" && membershipModuleOn && membership.membership_status === "active" && admission.data?.vouching ? <MemberVouch makerspaceId={makerspaceId} /> : null}
       {/* The check-in action lives with its status, so it survives on layouts whose header primary is something else. */}
@@ -236,7 +234,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
       {(["overview", "events", "bookings"].includes(activeTab) && section !== "partners" && !ownBookings || activeTab === "loans" && section !== "history") && memberActivity ? <MemberActivityPanel timeZone={bootstrap.data?.makerspace.timezone} modules={bootstrap.data?.modules ?? []} features={bootstrap.data?.features ?? []} section={activeTab === "overview" ? "overview" : activeTab as "loans" | "bookings" | "events"} activity={memberActivity} eventPeriod={section === "past" ? "past" : "going"} makerspaceId={makerspaceId} makerspaceSlug={resolvedSlug} makerspaceName={spaceName} /> : null}
       {activeTab === "overview" && memberActivity ? <><MemberTerm term={memberActivity.membership_term} /><MemberIncludedHours rows={memberActivity.included_hours} /><MemberAllowances makerspaceId={makerspaceId} /></> : null}
       {activeTab === "overview" && membershipModuleOn && membership.membership_status === "active" ? <MemberCardPanel compact cardHref={`${slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"}/account-portal?section=card`} makerspaceId={makerspaceId} spaceName={membership.makerspace.name} /> : null}
-      {activeTab === "payments" && memberActivity && membershipCharges ? <MemberDues dues={memberActivity.membership_dues} currency={admission.data?.joining_fee_currency ?? admission.data?.default_plan?.currency} /> : null}
+      {activeTab === "payments" && memberActivity && membershipCharges ? <MemberDues dues={memberActivity.membership_dues} term={memberActivity.membership_term} currency={admission.data?.joining_fee_currency ?? admission.data?.default_plan?.currency} /> : null}
       {activeTab === "loans" && section === "history" && memberActivity ? <MemberHistory loans={memberActivity.loan_history} requests={memberActivity.request_history}
         withdraw={bootstrap.data?.features?.includes("loans.withdrawals") ? { makerspaceId, makerspaceSlug: resolvedSlug } : undefined} /> : null}
       {activeTab === "events" && bootstrap.data?.modules.includes("events") && membership?.membership_status === "active" ? <PartnerEvents makerspaceId={makerspaceId} slug={resolvedSlug} onAvailable={setHasPartnerEvents} visible={section === "partners"} /> : null}
@@ -250,7 +248,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {activeTab === "account" && section === "phone" && (messagingAllowed || membership?.membership_status === "active") ? <MemberPhoneVerification /> : null}
     {activeTab === "overview" && memberships.data ? <MakerspaceDiscovery currentSlug={resolvedSlug} memberships={memberships.data.memberships} requests={memberships.data.requests} /> : null}
     {!unauthenticated && !claimSession ? <MemberCheckoutReturn onPaymentsTab={activeTab === "payments"} /> : null}
-    {activeTab === "payments" && paymentRows?.length ? <section className="desk-panel p-5"><h2 className="title-panel">{t`Payments`}</h2><MemberPaymentRows makerspaceId={makerspaceId} timeZone={bootstrap.data?.makerspace.timezone} refunds morePages={Boolean(payments.data?.next || payments.data?.previous)} payments={paymentRows} checkoutPaymentId={generatePaymentLink.isPending ? generatePaymentLink.variables : undefined} onCheckout={(paymentId) => generatePaymentLink.mutate(paymentId)} /><PagePager {...payments.pager} />{generatePaymentLink.error ? <ErrorText message={isSurfaceOff(generatePaymentLink.error) || (generatePaymentLink.error instanceof StructuredApiError && generatePaymentLink.error.status === 404 && (generatePaymentLink.error.code === "not_found" || !generatePaymentLink.error.code)) ? generatePaymentLink.error.message : memberPaymentErrorText(generatePaymentLink.error)} onRetry={isRetryable(generatePaymentLink.error) && generatePaymentLink.variables !== undefined ? () => generatePaymentLink.mutate(generatePaymentLink.variables!) : undefined} /> : null}</section> : null}
+    {activeTab === "payments" && paymentRows?.length ? <section className="desk-panel p-5"><h2 className="title-panel">{t`Payments`}</h2><MemberPaymentRows makerspaceId={makerspaceId} timeZone={bootstrap.data?.makerspace.timezone} refunds morePages={Boolean(payments.data?.next || payments.data?.previous)} owedTotals={memberActivity?.membership_dues?.outstanding_by_currency} payments={paymentRows} checkoutPaymentId={generatePaymentLink.isPending ? generatePaymentLink.variables : undefined} onCheckout={(paymentId) => generatePaymentLink.mutate(paymentId)} /><PagePager {...payments.pager} />{generatePaymentLink.error ? <ErrorText message={isSurfaceOff(generatePaymentLink.error) || (generatePaymentLink.error instanceof StructuredApiError && generatePaymentLink.error.status === 404 && (generatePaymentLink.error.code === "not_found" || !generatePaymentLink.error.code)) ? generatePaymentLink.error.message : memberPaymentErrorText(generatePaymentLink.error)} onRetry={isRetryable(generatePaymentLink.error) && generatePaymentLink.variables !== undefined ? () => generatePaymentLink.mutate(generatePaymentLink.variables!) : undefined} /> : null}</section> : null}
     {((activeTab === "account" && section === "invitations") || (overviewJoin && spaceInvitations.length > 0))
       && memberAccess && resolvedSlug && makerspaceId >= 0 ? <MemberReferrals fromOverview={activeTab === "overview"}
       canRefer={membershipModuleOn && membership?.membership_status === "active" && membership.can_refer}
@@ -281,7 +279,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {!unauthenticated && memberships.isSuccess && bootstrap.data?.modules.includes("events") && (activeTab === "events" || activeTab === "overview" && membership?.membership_status !== "active") ? <MemberEventHistoryLink slug={slug} /> : null}
     {unauthenticated ? <button type="button" className="desk-button-brand" onClick={() => setShowSignIn(true)}>{t`Sign in to your account`}</button> : null}
     {["loans", "events", "inbox"].includes(activeTab) && !memberships.isLoading && membership?.membership_status !== "active" ? <p className="text-sm text-muted">{t`An active membership is required to view your activity.`}</p> : null}
-    {activeTab === "inbox" && section === "notices" && memberActivity && !memberActivity.notices?.length ? <EmptyState message={t`No notices need your attention.`} /> : null}
+    {activeTab === "inbox" && section === "notices" && memberActivity && !memberActivity.notices?.length && !(bootstrap.data?.modules.includes("notifications") && bootstrap.data.features?.includes("notifications.member_inbox")) ? <EmptyState message={t`No notices need your attention.`} /> : null}
     {["loans", "bookings", "events", "inbox"].includes(activeTab) && activity.isLoading ? <LogoLoader label={t`Loading your activity...`} size={48} className="min-h-16 py-3" /> : null}
     {activeTab === "payments" && payments.isLoading ? <LogoLoader label={t`Loading payments...`} size={48} className="min-h-16 py-3" /> : null}
     {activeTab === "payments" && !unauthenticated && (payments.isSuccess || paymentsNotApplicable) && !paymentRows?.length ? <EmptyState message={t`Nothing to pay. You are all settled.`} /> : null}

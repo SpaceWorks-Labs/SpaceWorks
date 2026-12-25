@@ -29,6 +29,10 @@ def member_body(row, event, audience):
         name = {"name": row.makerspace.name}
         return body(gettext("Welcome to %(name)s") % name,
                     gettext("Your membership at %(name)s is active. Welcome!") % name, link)
+    if event == "waiver_published":
+        name = {"name": row.makerspace.name}
+        return body(gettext("The waiver at %(name)s changed") % name,
+                    gettext("Read and accept the new waiver in your member area."), link + "#current-waiver")
     if event == "verified":
         name = {"name": row.makerspace.name}
         return body(gettext("You are verified at %(name)s") % name,

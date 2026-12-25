@@ -144,3 +144,15 @@ def test_membership_off_answers_400(member_account, action):
     assert client.post(route(space, action), {"reason": "Leaving"}, format="json").status_code == 404
     membership.refresh_from_db()
     assert membership.status == "active" and membership.renewal_cancelled_at is None
+
+
+def test_cancel_and_renewal_work_with_self_service_off(member_account):
+    """persona-fx-membership F8 (decision 2126): stopping a renewal never depends on the self-service feature."""
+    _, space, membership, client = member_account
+    space.enabled_features = sorted(set(space.enabled_features) - {"membership.self_service"})
+    space.enabled_modules = sorted(set(space.enabled_modules) - {"member_accounts"})
+    space.save()
+    assert client.get(route(space, "membership")).status_code == 200
+    assert client.get(route(space, "renewal")).status_code == 200
+    assert client.post(route(space, "cancel"), {"reason": "Moving away"}, format="json").status_code == 200
+    assert client.get(route(space, "profile")).status_code != 200

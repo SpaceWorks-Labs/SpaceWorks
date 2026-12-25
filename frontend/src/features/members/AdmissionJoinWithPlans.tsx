@@ -4,6 +4,8 @@ import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { useState, type ComponentProps } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { PricePreview } from "../payments/PricePreview";
+
 import { AdmissionJoin } from "./AdmissionJoin";
 import { JoinGroupings } from "./JoinGroupings";
 import { JoinUnitNotice } from "./JoinUnitNotice";
@@ -51,6 +53,7 @@ function ScopedAdmissionJoin({ slug, onJoin, ...props }: Props) {
       for (const query of failed) if (isRetryable(query.error)) void query.refetch();
     } : undefined} /> : null}
   <div hidden={failed.length > 0}><AdmissionJoin {...props} plans={listed} invite={invite.data ?? null} inviteCode={inviteCode} checkSlot={checkGroupings}
+    preview={planId => <PricePreview makerspaceSlug={slug} request={{ domain: "membership", joining: true, plan_id: planId }} />}
     onJoin={(answers, join) => onJoin(answers, { ...join, ...(chosenCode ? { unit_code: chosenCode } : {}),
       ...(Object.keys(groupingValues).length ? { grouping_values: groupingValues } : {}) })}
     unitSlot={<>

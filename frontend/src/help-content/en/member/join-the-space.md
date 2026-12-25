@@ -24,7 +24,7 @@ Spaces that run memberships ask you to join before you borrow, book or use machi
 
 Some spaces ask existing members to vouch for newcomers.
 
-1. Share your application number with a member who knows you.
+1. Share your vouch code with a member who knows you.
 2. They enter it under **Vouch for an applicant** and press **Record my vouch**.
 
 By default one vouch is enough. Applications expire after 30 days. A vouch is permanent and carries the voucher's name.

@@ -34,7 +34,7 @@ function ArchivedMakerspacePayments({ summary }: { summary: ArchivedPaymentSumma
       });
       window.location.assign(requireUrl(safeExternalUrl(checkout_url), t`The checkout address is invalid.`));
     },
-    // A refusal (rail switched off) re-reads the list so the stale "Generate payment link" goes away.
+    // A refusal (rail switched off) re-reads the list so the stale "Pay online" goes away.
     onError: () => {
       void queryClient.invalidateQueries({
         queryKey: ["member", "archived-payments", summary.makerspace.id, "payments"],

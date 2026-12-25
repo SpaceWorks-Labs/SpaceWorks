@@ -25,7 +25,7 @@ describe("MemberPaymentRows", () => {
   it.each([[true, "Nothing to pay on this page. Check your other pages too."], [false, "Nothing to pay. You are all settled."]] as const)(
     "with more pages %s, an empty To pay view says so (screens-05 F16)", (morePages, text) => {
       render(<MemberPaymentRows onCheckout={vi.fn()} payments={[base]} morePages={morePages} />);
-      fireEvent.click(screen.getByRole("radio", { name: "To pay (0)" }));
+      fireEvent.click(screen.getByRole("radio", { name: morePages ? "To pay" : "To pay (0)" }));
       expect(screen.getByText(text)).toBeVisible();
     });
   it("P4-7 shows native payment guidance without a web payment action", () => {
@@ -33,7 +33,7 @@ describe("MemberPaymentRows", () => {
       ...base, status: "pending", continue_in_app: true, online_payment_available: false,
     }]} />);
     expect(screen.getByText("Finish paying in the app.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Generate payment link" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay online" })).not.toBeInTheDocument();
     expect(screen.queryByText("Pay at the space")).not.toBeInTheDocument();
   });
   it("shows the payer the refunds recorded on their charge, never a failed attempt", () => {
@@ -83,7 +83,7 @@ describe("MemberPaymentRows", () => {
         ]}
       />,
     );
-    expect(screen.getAllByRole("button", { name: "Generate payment link" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Pay online" })).toHaveLength(1);
   });
 
   it("shows a pending donation as an unfinished gift, not a debt", () => {
@@ -108,10 +108,10 @@ it("hides checkout when the server reports the rail unavailable", () => {
     payments={[pending, retained].map(payment => ({ ...payment, online_payment_available: online }))} />;
   const view = render(show(false));
   expect(screen.getByText("Pay at the space")).toBeVisible();
-  expect(screen.queryAllByRole("button", { name: "Generate payment link" })).toHaveLength(0);
+  expect(screen.queryAllByRole("button", { name: "Pay online" })).toHaveLength(0);
   expect(screen.queryAllByRole("link", { name: "Pay now" })).toHaveLength(0);
   view.rerender(show(true));
-  expect(screen.getByRole("button", { name: "Generate payment link" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Pay online" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", retained.checkout_url);
 });
 

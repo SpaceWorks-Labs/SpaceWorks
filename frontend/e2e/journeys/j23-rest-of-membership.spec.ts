@@ -141,24 +141,26 @@ test("a member vouches for an applicant; a former member cannot", async ({ reque
     const page = await newPerson(browser, PHONE);
     await memberArea(page, "", applicant.account);
     await page.getByRole("button", { name: /^(Request to join|Join instantly)$/ }).click();
-    const line = page.getByText(/^Share application number \d+ with an eligible member/);
+    const line = page.getByText(/^Share the code [A-Z0-9]{8} with an eligible member/);
     await expect(line).toBeVisible({ timeout: 15_000 });
-    const number = (await line.innerText()).match(/\d+/)![0];
+    const code = (await line.innerText()).match(/code ([A-Z0-9]{8})/)![1];
+    const own = await (await memberApi(request, applicant.account)).get<{ id: number }>(`/member/makerspaces/${staff.makerspaceId}/admission`);
 
     const gone = await memberApi(request, former.account);
     await staff.post(`/admin/memberships/${former.membershipId}/revoke`, { reason: "Membership ended" });
-    const refused = await gone.call("POST", `/member/makerspaces/${staff.makerspaceId}/admission/${number}/vouch`, {}, false);
+    const refused = await gone.call("POST", `/member/makerspaces/${staff.makerspaceId}/admission/${code}/vouch`, { confirm: true }, false);
     expect(refused.status, "someone whose own membership ended cannot vouch").toBe(403);
 
     const friend = await memberPage(browser, voucher, "", PHONE);
     const vouch = friend.getByRole("main");
-    await vouch.getByLabel("Application number").fill(number);
+    await vouch.getByLabel("Vouch code").fill(code);
+    await vouch.getByRole("button", { name: "Find applicant" }).click();
     await vouch.getByRole("button", { name: "Record my vouch" }).click();
     await expect(ownText(vouch, "Your vouch is recorded.")).toBeVisible({ timeout: 15_000 });
     await vouch.getByRole("button", { name: "Record my vouch" }).click();
     await expect(vouch.getByText("You have already vouched for this application.").or(vouch.getByText("This application cannot receive a vouch."))).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => (await staff.membershipOf(applicant.account)).status, { timeout: 15_000 }).toBe("active");
-    await expectAudit(staff, "membership.vouched", Number(number), voucher.userId);
+    await expectAudit(staff, "membership.vouched", own.id, voucher.userId);
     await friend.close();
     await page.close();
   });

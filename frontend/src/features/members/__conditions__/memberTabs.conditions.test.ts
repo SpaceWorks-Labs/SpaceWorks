@@ -6,14 +6,14 @@ import { MEMBER_TABS, memberTabLabel, memberTabs } from "../MemberPortalTabs";
 // Rows: [modules on, features on, tabs the member sees].
 const ALL = ["membership", "request_workflow", "bookings", "events", "notifications"];
 const CASES: [string, string[], string[] | undefined, string[]][] = [
-  ["everything on", ALL, ["loans.enabled"], ["overview", "loans", "bookings", "events", "payments", "inbox", "account"]],
-  ["no capability list (module-only rule)", ALL, undefined, ["overview", "loans", "bookings", "events", "payments", "inbox", "account"]],
+  ["everything on", ALL, ["loans.enabled"], ["overview", "loans", "bookings", "payments", "events", "inbox", "account"]],
+  ["no capability list (module-only rule)", ALL, undefined, ["overview", "loans", "bookings", "payments", "events", "inbox", "account"]],
   ["membership off (account-only borrower)", ALL.filter(m => m !== "membership"), ["loans.enabled"], ["overview", "bookings", "payments", "account"]],
-  ["lending off", ALL, [], ["overview", "bookings", "events", "payments", "inbox", "account"]],
-  ["request_workflow off", ALL.filter(m => m !== "request_workflow"), ["loans.enabled"], ["overview", "bookings", "events", "payments", "inbox", "account"]],
-  ["bookings off", ALL.filter(m => m !== "bookings"), ["loans.enabled"], ["overview", "loans", "events", "payments", "inbox", "account"]],
+  ["lending off", ALL, [], ["overview", "bookings", "payments", "events", "inbox", "account"]],
+  ["request_workflow off", ALL.filter(m => m !== "request_workflow"), ["loans.enabled"], ["overview", "bookings", "payments", "events", "inbox", "account"]],
+  ["bookings off", ALL.filter(m => m !== "bookings"), ["loans.enabled"], ["overview", "loans", "payments", "events", "inbox", "account"]],
   ["events off", ALL.filter(m => m !== "events"), ["loans.enabled"], ["overview", "loans", "bookings", "payments", "inbox", "account"]],
-  ["notifications off", ALL.filter(m => m !== "notifications"), ["loans.enabled"], ["overview", "loans", "bookings", "events", "payments", "account"]],
+  ["notifications off", ALL.filter(m => m !== "notifications"), ["loans.enabled"], ["overview", "loans", "bookings", "payments", "events", "account"]],
   ["bookings-only space", ["bookings"], [], ["overview", "bookings", "payments", "account"]],
   ["nothing on", [], [], ["overview", "payments", "account"]],
 ];

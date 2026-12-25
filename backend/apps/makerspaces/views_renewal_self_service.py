@@ -1,6 +1,6 @@
 """Member self-service for a renewal the plan asks them to re-confirm (FEAT-RENEWAL).
 
-Own membership only (`own_membership` scopes through rbac and needs `membership.self_service`).
+Own active membership only (`own_active_membership` scopes through rbac; decision 2126: no self-service feature needed).
 The answers are written through the audited answers path: the audit entry holds the changed
 field keys, never a value.
 """
@@ -15,7 +15,7 @@ from apps.core.input_bounds import MaxItemsValidator
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.makerspaces import membership_renewal_conditions as conditions
-from apps.makerspaces.self_service_access import own_membership
+from apps.makerspaces.self_service_access import own_active_membership
 from apps.makerspaces.throttles import MemberImagePresignThrottle
 
 STATUS = inline_serializer("MemberRenewalStatus", {
@@ -51,7 +51,7 @@ class MemberRenewalView(APIView):
                                "payment instructions. `null` when there is no open term.",
                    request=None, responses={200: STATUS, **ERRORS})
     def get(self, request, makerspace_id):
-        membership = own_membership(request.user, makerspace_id)
+        membership = own_active_membership(request.user, makerspace_id)
         return Response(conditions.renewal_status(membership))
 
     @extend_schema(tags=["Member account"], summary="Re-confirm my details for renewal",
@@ -60,7 +60,7 @@ class MemberRenewalView(APIView):
                                "(changed field keys only).",
                    request=RenewalConfirmSerializer, responses={200: STATUS, **ERRORS})
     def post(self, request, makerspace_id):
-        membership = own_membership(request.user, makerspace_id)
+        membership = own_active_membership(request.user, makerspace_id)
         data = RenewalConfirmSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         conditions.confirm_renewal(request.user, membership, answers=data.validated_data.get("answers"),
@@ -78,7 +78,7 @@ class MemberRenewalPhotoPresignView(APIView):
                        "object_key": serializers.CharField(), "content_type": serializers.CharField(),
                        "url": serializers.CharField(required=False)}), **ERRORS})
     def post(self, request, makerspace_id):
-        membership = own_membership(request.user, makerspace_id)
+        membership = own_active_membership(request.user, makerspace_id)
         data = RenewalPhotoPresignSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         term = conditions.current_term(membership)

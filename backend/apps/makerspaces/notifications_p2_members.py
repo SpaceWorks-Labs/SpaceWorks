@@ -17,7 +17,7 @@ from .notifications_p2_members_join import OWNER_ONLY_EVENTS, STAFF_ONLY_EVENTS
 
 MEMBERSHIP = "membership.lifecycle"
 REQUEST = "membership.application"
-PERSONAL_EVENTS = {"joined", "verified", "cancelled"}
+PERSONAL_EVENTS = {"joined", "verified", "cancelled", "waiver_published"}
 REQUEST_EVENTS = {"request_pending": {"requested", "awaiting_vouches"},
                   "declined": {"revoked"}, "awaiting_payment": {"awaiting_payment"},
                   "payment_due": {"awaiting_payment"}, "invitation": {"invited"},
@@ -124,7 +124,7 @@ def member_eligible(envelope):
     if envelope.stream == "account" and not account_notice(row, envelope.event):
         return False
     proof_id = envelope.context.get("verification_id")
-    expected = revision(row.pk, proof_id) if envelope.event == "verified" else member_revision(row, envelope.event)
+    expected = revision(row.pk, proof_id) if proof_id else member_revision(row, envelope.event)
     if envelope.revision != expected:
         return False
     if envelope.audience != "staff" and row.user_id != envelope.recipient_id:
@@ -147,6 +147,10 @@ def member_eligible(envelope):
         ).exists() if verifier else False
         return bool(row.verified_at and verifier and (
             rbac.can(verifier, rbac.Action.MANAGE_MEMBERS, row.makerspace_id) or delegated))
+    if envelope.event == "waiver_published":  # still the current text, and still unsigned
+        from .models import MakerspaceWaiver
+        return row.accepted_waiver_id != proof_id and scoped(MakerspaceWaiver, row.makerspace_id).filter(
+            pk=proof_id, is_active=True).exists()
     if envelope.event == "approved":
         return activation_authorized(row)
     if envelope.event == "cancelled":
@@ -211,6 +215,11 @@ def notify_member(row, event, *, owner=True, staff=True):
         ).order_by("-pk").values_list("pk", flat=True).first()
         if proof_id is None:
             raise ValueError("Member verification requires its audit event")
+    if event == "waiver_published":  # each published version is its own notice
+        from .models import MakerspaceWaiver
+        proof_id = scoped(MakerspaceWaiver, row.makerspace_id).filter(is_active=True).values_list("pk", flat=True).first()
+        if proof_id is None:
+            return
     version = revision(row.pk, proof_id) if proof_id else member_revision(row, event)
     feature, stream = routing(row, event)
     result = fanout(row=row, space=row.makerspace, feature=feature, stream=stream, event=event,

@@ -79,7 +79,7 @@ describe("ArchivedPayments", () => {
     expect(await screen.findByText("Laser cutter booking")).toBeVisible();
     expect(screen.getByRole("listitem")).toHaveTextContent(/pending/i);
     expect(
-      screen.getByRole("button", { name: "Generate payment link" }),
+      screen.getByRole("button", { name: "Pay online" }),
     ).toBeEnabled();
   });
   it("keeps the UPI / I paid block for a closed space's pending charge (A7)", async () => {

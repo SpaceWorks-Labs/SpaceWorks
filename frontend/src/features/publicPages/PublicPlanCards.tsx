@@ -8,7 +8,8 @@ import { formatMoney, formatPrice } from "../../lib/money";
 
 const PERIOD = (): Record<string, string> => ({ monthly: t`per month`, yearly: t`per year` });
 
-function cadence(plan: Api.PublicPlanCard) {
+/** The billing period of a priced plan, in words. */
+export function cadence(plan: Pick<Api.PublicPlanCard, "plan_type" | "interval" | "custom_days" | "fixed_end_date">) {
   if (plan.plan_type === "lifetime") return t`once, for life`;
   if (plan.plan_type === "financial_year") return t`for the financial year`;
   // A date-only end is a calendar day: formatDate reads and prints it in UTC, so no viewer sees the day before.

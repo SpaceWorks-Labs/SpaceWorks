@@ -11,7 +11,7 @@ import { MyGroupings } from "./MyGroupings";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../lib/unsavedWork";
 
-export function MemberAccountMembership({ makerspaceId, onLeft }: { makerspaceId: number; onLeft: () => void }) {
+export function MemberAccountMembership({ makerspaceId, onLeft, selfService = true }: { makerspaceId: number; onLeft: () => void; selfService?: boolean }) {
   const [action, setAction] = useState<"cancel" | "leave" | null>(null);
   const [reason, setReason] = useState("");
   useUnsavedWork(Boolean(action) && reason !== "");
@@ -39,7 +39,7 @@ export function MemberAccountMembership({ makerspaceId, onLeft }: { makerspaceId
   return <div className="grid min-w-0 gap-3">
     {membership.isLoading ? <LogoLoader label={t`Loading membership…`} size={48} className="min-h-16 py-3" /> : null}
     {membership.data && !creditReview ? <MemberRenewalPanel makerspaceId={makerspaceId} /> : null}
-    {membership.data ? <MyGroupings makerspaceId={makerspaceId} /> : null}
+    {membership.data && selfService ? <MyGroupings makerspaceId={makerspaceId} /> : null}
     {creditReview ? <LiveStatus className="text-sm text-ink">{t`Renewal cancellation is pending while staff check which credits were used. You do not need to take any action.`}</LiveStatus>
       : cancelled ? <LiveStatus className="text-sm text-ink">{t`Renewal is cancelled. Your current term remains available until it ends.`}</LiveStatus> : null}
     <p className="text-sm text-muted">{t`Cancel renewal to keep your current term. Leaving ends your membership immediately. Existing loans and payment records remain on file.`}</p>

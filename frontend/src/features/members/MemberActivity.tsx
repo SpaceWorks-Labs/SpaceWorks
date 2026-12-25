@@ -89,7 +89,7 @@ export type MemberIncludedHours = {
   allowance_minutes: number; used_minutes: number; remaining_minutes: number;
 };
 
-export type MemberTermSummary = {
+export type MemberTermSummary = { price?: string | null; currency?: string;
   plan_name: string; starts_at: string; ends_at: string;
   // `current` uses the borrowing rule's own predicate; `blocks_borrowing` is true only when
   // no term is current AND the space refuses lapsed members.

@@ -89,6 +89,11 @@ class AdmissionPaymentSerializer(serializers.Serializer):
     status = serializers.CharField()
     amount = MoneyField(max_digits=13, decimal_places=3)
     currency = serializers.CharField()
+    online_payment_available = serializers.SerializerMethodField()
+
+    def get_online_payment_available(self, payment) -> bool:
+        from apps.payments.availability import online_payments_enabled_for
+        return payment.status == "pending" and online_payments_enabled_for(payment)
 
 
 class AdmissionRequestSerializer(serializers.ModelSerializer):
@@ -98,11 +103,11 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MembershipRequest
-        fields = ("id", "state", "application_answers", "vouches", "admission_payment", "expires_at",
+        fields = ("id", "state", "vouch_code", "application_answers", "vouches", "admission_payment", "expires_at",
                   "changes_note", "changes_requested_at", "changes_rounds", "edit_schema", "join_fields",
                   "form_due_at", "form_completed_at", "hold_note", "hold_until", "payment_lapsed", "refund_from",
                   "pay_by", "space_closed", "time_zone",
-                  "bank_payment_pending")
+                  "bank_payment_pending", "payment_being_checked")
 
     # Parity O-F2: what the applicant edits while a request is sent back for changes -- the form the
     # application was made with (staff-only questions removed, as on the join page) and the plan's
@@ -122,6 +127,12 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
         return obj.state == "awaiting_payment" and payment is not None and debits.pending(payment)
 
     time_zone = serializers.CharField(source="makerspace.timezone", read_only=True)
+    payment_being_checked = serializers.SerializerMethodField()
+
+    def get_payment_being_checked(self, obj) -> bool:
+        from apps.payments.checkout_coordination import settlement_in_progress
+        payment = obj.admission_payment if obj.admission_payment_id else None
+        return obj.state == "awaiting_payment" and payment is not None and settlement_in_progress(payment)
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_pay_by(self, obj):

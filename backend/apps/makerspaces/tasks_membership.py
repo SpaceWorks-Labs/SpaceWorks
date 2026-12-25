@@ -44,6 +44,31 @@ def settle_guest_invite_task(invite_id):
     return counts
 
 
+@shared_task(name="apps.makerspaces.tasks_membership.notify_waiver_published_task", soft_time_limit=600, time_limit=660)
+def notify_waiver_published_task(makerspace_id):
+    """Tell every active member of one space that there is a new waiver to accept."""
+    from apps.makerspaces.models import MakerspaceMembership
+    from apps.makerspaces.notifications_p2_members import notify_member
+    from apps.space_controls.write_policy import fanout_context
+    from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from apps.tenant_rls.context import tenant_context
+
+    sent = 0
+    try:
+        with (fanout_context("waiver_published_notice"), boundary_tenant_write(makerspace_id),
+              tenant_context(makerspace_id, label="waiver_published_notice")):
+            rows = MakerspaceMembership.objects.filter(
+                makerspace_id=makerspace_id, status="active", user__is_active=True,
+            ).select_related("user", "makerspace")
+            for row in rows.iterator():
+                notify_member(row, "waiver_published", staff=False)
+                sent += 1
+    except SourceMigrationGateClosed:
+        pass  # a frozen space sends nothing; the member area still asks for the acceptance
+    return {"members": sent}
+
+
 def _run_related_sweeps():
     from apps.makerspaces.guest_pass_sweeps import run_guest_pass_sweeps
     # Decision 223: guest-pass expiry and notices ride this hourly sweep (no extra beat entry), after the

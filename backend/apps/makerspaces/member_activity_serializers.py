@@ -115,6 +115,8 @@ class MemberTermSerializer(serializers.Serializer):
     # True only when no term is current AND the space has switched on
     # `lapsed_members_cannot_borrow` -- the member's own explanation for a refusal.
     blocks_borrowing = serializers.BooleanField()
+    price = serializers.CharField(required=False, allow_null=True)
+    currency = serializers.CharField(required=False)
 
 
 class MemberIncludedHoursSerializer(serializers.Serializer):

@@ -116,7 +116,7 @@ test("online checkout goes to the provider page and waits for the webhook (gatew
     await test.step("member starts the checkout and lands on the (fake) hosted page", async () => {
       await memberArea(page, "payments");
       const row = page.locator("li").filter({ hasText: charge.subject_label });
-      await row.getByRole("button", { name: "Generate payment link" }).click();
+      await row.getByRole("button", { name: "Pay online" }).click();
       await expect(page).toHaveURL(gateway);
       await expect(page.getByRole("heading", { name: "E2E fake gateway" })).toBeVisible();
       expect(checkoutCalls).toHaveLength(1);

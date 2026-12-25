@@ -33,7 +33,8 @@ const exportStatusTone = (status: string) => (status === "available" ? "success"
 const shownStatus = (job: { status: string; expires_at: string }) =>
   job.status === "available" && new Date(job.expires_at).getTime() <= Date.now() ? "expired" : job.status;
 
-export function MemberAccountExports({ makerspaceId }: { makerspaceId: number }) {
+/** `canRequest` is false where the space keeps the member's own export off: only files staff prepared are listed (2125). */
+export function MemberAccountExports({ makerspaceId, canRequest = true }: { makerspaceId: number; canRequest?: boolean }) {
   const [page, setPage] = useState(1);
   const client = useQueryClient();
   const rows = useQuery({ queryKey: [...accountKey(makerspaceId), "exports", page], queryFn: () => ownExports(makerspaceId, page), retry: false,
@@ -44,15 +45,16 @@ export function MemberAccountExports({ makerspaceId }: { makerspaceId: number })
   const dailyLimit = create.error instanceof StructuredApiError && create.error.status === 429;
   // Rendered inside the account page's Your data settings section, which owns the card and the heading.
   return <div className="grid min-w-0 gap-3">
-    <p className="text-sm text-muted">{t`Download your profile, membership, history and payment records held by this makerspace as JSON in a ZIP. Export requests are limited to one per day. Files expire automatically.`}</p>
-    <button type="button" className="desk-button-brand w-full sm:w-auto" disabled={create.isPending} onClick={() => create.mutate()}>{t`Request data export`}</button>
+    {canRequest ? <><p className="text-sm text-muted">{t`Download your profile, membership, history and payment records held by this makerspace as JSON in a ZIP. Export requests are limited to one per day. Files expire automatically.`}</p>
+      <button type="button" className="desk-button-brand w-full sm:w-auto" disabled={create.isPending} onClick={() => create.mutate()}>{t`Request data export`}</button></>
+      : <p className="text-sm text-muted">{t`The makerspace prepared this copy of your data for you. Files expire automatically.`}</p>}
     {rows.isLoading ? <LogoLoader label={t`Loading exports…`} size={48} className="min-h-16 py-3" /> : null}
     <ErrorBlock error={rows.error} onRetry={() => void rows.refetch()} />
     <ErrorBlock error={create.error} onRetry={dailyLimit ? undefined : () => { if (!create.isPending) create.mutate(); }} />
     <ErrorBlock error={download.error} onRetry={() => { if (!download.isPending && download.variables) download.mutate(download.variables); }} />
     {rows.data?.results.map((job) => <div key={job.id} className="border-t border-line pt-3"><p className="flex flex-wrap items-center gap-2 break-words text-sm text-ink">{t`Requested ${ph({ createdAt: formatDateTime(job.created_at) })}`}<StatusPill tone={exportStatusTone(shownStatus(job))} label={exportStatusLabel(shownStatus(job))} /></p>
       {job.status === "failed" ? <p role="alert" className="text-sm text-danger">{exportFailureLabel(job.failure_code)}</p> : null}
-      {shownStatus(job) === "expired" ? <p className="text-sm text-muted">{t`This file is no longer available. Request a new export.`}</p> : null}
+      {shownStatus(job) === "expired" ? <p className="text-sm text-muted">{canRequest ? t`This file is no longer available. Request a new export.` : t`This file is no longer available. Ask the makerspace for a new one.`}</p> : null}
       {shownStatus(job) === "available" ? <button type="button" className="desk-button mt-2" disabled={download.isPending} onClick={() => download.mutate(job.id)}>{t`Prepare download link`}</button> : null}
     </div>)}
     {download.data ? <p className="flex flex-wrap items-center gap-3 text-sm text-muted"><a className="desk-button-primary w-full sm:w-auto" href={download.data.url} rel="noreferrer">{t`Download ZIP`}</a><span>{t`This link expires at ${ph({ expiresAt: formatTime(download.data.expires_at) })}.`}</span></p> : null}

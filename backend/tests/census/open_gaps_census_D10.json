@@ -3406,7 +3406,7 @@
 "POST /api/v1/member/makerspaces/<int:makerspace_id>/account/renewal [apps.makerspaces.views_renewal_self_service.MemberRenewalView.post]",
 "POST /api/v1/member/makerspaces/<int:makerspace_id>/account/renewal/photo [apps.makerspaces.views_renewal_self_service.MemberRenewalPhotoPresignView.post]",
 "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/cancel [apps.makerspaces.views_admission.MemberAdmissionCancelView.post]",
-"POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch [apps.makerspaces.views_admission.MemberAdmissionVouchView.post]",
+"POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch [apps.makerspaces.views_admission.MemberAdmissionVouchView.post]",
 "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/files [apps.makerspaces.views_application_files.MemberApplicationFilePresignView.post]",
 "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/files/complete [apps.makerspaces.views_application_files.MemberApplicationFileCompleteView.post]",
 "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/photo [apps.makerspaces.views_admission_changes.MemberJoinPhotoView.post]",

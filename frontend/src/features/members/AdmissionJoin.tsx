@@ -1,3 +1,4 @@
+import { cadence } from "../publicPages/PublicPlanCards";
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApplicationFormFields } from "./ApplicationFormFields";
@@ -13,7 +14,7 @@ import { ErrorText } from "../../components/ui";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
-export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJoin, onSignIn, plans = [], invite = null, inviteCode = "", showPrice = true, unitSlot = null, checkSlot, makerspaceId }: {
+export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJoin, onSignIn, plans = [], invite = null, inviteCode = "", showPrice = true, unitSlot = null, checkSlot, makerspaceId, preview }: {
   settings: PublicAdmission;
   signedIn: boolean;
   pending: boolean;
@@ -35,6 +36,8 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
   checkSlot?: () => boolean;
   /** Parity O-B2: needed to upload a join-form photo; without it a plan's photo is not asked for. */
   makerspaceId?: number;
+  /** The price preview of the plan being joined: it follows the choice made here. */
+  preview?: (planId: number | undefined) => ReactNode;
 }) {
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -65,7 +68,12 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
   const pickAnother = blocked && !invited && settings.join_mode !== "closed" && !chosen && settings.join_mode !== "invite_only" && otherOpen;
   const shutText = !planShut ? "" : mode === "closed" ? t`This plan is not taking new members.` : t`This plan is invite-only.`;
   const plan = chosen ? { name: chosen.name, amount: chosen.amount, currency: chosen.currency } : settings.default_plan;
-  const paid = showPrice && (Number(plan?.amount ?? 0) > 0 || Number(chosen?.joining_fee ?? settings.joining_fee) > 0);
+  // A plan's own joining fee replaces the space's, in the plan's currency; an invite's plan counts too.
+  const joiningFee = named?.joining_fee ?? settings.joining_fee;
+  const feeCurrency = (named?.joining_fee != null ? named.currency : settings.joining_fee_currency) ?? settings.default_plan?.currency ?? "";
+  const listedPlan = named ?? plans.find((item) => item.id === settings.default_plan?.id);
+  const period = plan && listedPlan && Number(plan.amount) > 0 ? ` ${cadence(listedPlan)}` : "";
+  const paid = showPrice && (Number(plan?.amount ?? 0) > 0 || Number(joiningFee) > 0);
   const payFirst = paid && settings.payment_timing === "before_activation";
   const label = requestFirst ? t`Send request` : direct ? t`Join now` : mode === "open" ? payFirst ? t`Apply to join` : t`Join instantly` : t`Request to join`;
   const join: JoinExtras = { ...(chosen ? { plan_id: chosen.id } : {}), ...(invited ? { invite_code: inviteCode } : {}) };
@@ -106,8 +114,9 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
           {option.description ? <span className="block text-muted">{option.description}</span> : null}</span>
       </label>)}
     </fieldset> : null}
-    {!blocked && plan ? <p className="mt-2 text-sm text-ink">{t`Plan: ${ph({ name: plan.name })}${ph({ price: showPrice ? ` · ${formatPrice(plan.amount, plan.currency)}` : "" })}`}</p> : null}
-    {!blocked && showPrice && Number(settings.joining_fee) > 0 ? <p className="mt-2 text-sm text-ink">{t`Joining fee: ${ph({ joiningFee: formatMoney(settings.joining_fee, settings.joining_fee_currency ?? settings.default_plan?.currency ?? "") })}`}</p> : null}
+    {!blocked && plan ? <p className="mt-2 text-sm text-ink">{t`Plan: ${ph({ name: plan.name })}${ph({ price: showPrice ? ` · ${formatPrice(plan.amount, plan.currency)}${period}` : "" })}`}</p> : null}
+    {!blocked && showPrice && Number(joiningFee) > 0 ? <p className="mt-2 text-sm text-ink">{t`Joining fee: ${ph({ joiningFee: formatMoney(joiningFee, feeCurrency) })}`}</p> : null}
+    {!blocked ? preview?.(chosen?.id ?? invite?.plan_id ?? settings.default_plan?.id) : null}
     {!blocked && paid ? <p className="mt-2 text-sm text-muted">{payFirst ? t`Payment is required before activation. You can pay online when available, or at the space.` : t`Charges are recorded when your membership activates. Pay online from Payments in your member area when it is offered, or at the space.`}</p> : null}
     {!blocked && signedIn ? <form className="mt-4 grid gap-4" onSubmit={(event) => {
       event.preventDefault();

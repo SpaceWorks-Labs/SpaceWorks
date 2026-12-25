@@ -74,7 +74,7 @@ async function connectProvider(staff: StaffApi, page: Page) {
 async function openCheckout(page: Page, label: string) {
   await page.goto(space("member/payments"));
   const row = memberChargeRow(page, label);
-  await row.getByRole("button", { name: "Generate payment link" }).or(row.getByRole("link", { name: "Pay now" })).click();
+  await row.getByRole("button", { name: "Pay online" }).or(row.getByRole("link", { name: "Pay now" })).click();
   await expect(page.getByRole("heading", { name: "Test checkout" })).toBeVisible();
 }
 
@@ -125,7 +125,7 @@ test("a member pays online, a declined card and a forged notice change nothing, 
     const row = memberChargeRow(phone, charge.subject_label);
     await expect(row.getByText("Paid online", { exact: true })).toBeVisible({ timeout: 35_000 });
     await expect(row.getByText("Paid with Visa ••1111")).toBeVisible();
-    await expect(row.getByRole("button", { name: "Generate payment link" })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: "Pay online" })).toHaveCount(0);
   });
 
   await test.step("the provider telling us twice settles it once", async () => {
@@ -277,7 +277,7 @@ test("payments off: nothing is offered online, the debt stays, and staff can sti
     await memberArea(phone, "payments");
     const row = memberChargeRow(phone, charge.subject_label);
     await expect(row.getByText("Pay at the space")).toBeVisible();
-    await expect(row.getByRole("button", { name: "Generate payment link" })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: "Pay online" })).toHaveCount(0);
     const refused = await member.call("POST", `/member/makerspaces/${staff.makerspaceId}/payments/${charge.id}/checkout`, {}, false);
     expect(refused.status).toBeGreaterThanOrEqual(400);
     expect(standIn.links.size).toBe(0);

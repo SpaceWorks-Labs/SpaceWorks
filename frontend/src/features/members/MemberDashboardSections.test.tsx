@@ -38,12 +38,12 @@ describe("MemberDues", () => {
   });
 
   it("shows the membership fee in the space's currency", () => {
-    render(<MemberDues dues={{ dues_amount: "25.00", outstanding_by_currency: {} }} currency="eur" />);
+    render(<MemberDues dues={{ dues_amount: "25.00", outstanding_by_currency: {} }} currency="eur" term={{ price: "25.00" } as never} />);
     expect(screen.getByText("€25.00")).toBeInTheDocument();
   });
 
   it("prefers the server's dues currency over the admission settings' currency (1.0.0)", () => {
-    render(<MemberDues dues={{ dues_amount: "25.00", dues_currency: "usd", outstanding_by_currency: {} }} currency="eur" />);
+    render(<MemberDues dues={{ dues_amount: "25.00", dues_currency: "usd", outstanding_by_currency: {} }} currency="eur" term={{ price: "25.00" } as never} />);
     expect(screen.getByText("$25.00")).toBeInTheDocument();
     expect(screen.queryByText("€25.00")).not.toBeInTheDocument();
   });

@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
@@ -14,6 +14,7 @@ from apps.makerspaces.membership_admission import OPEN_STATES, advance, transiti
 from apps.makerspaces.membership_admission_settings import AdmissionError, ensure_join_allowed, vouching_on
 from apps.makerspaces.membership_helpers import staff_revoked
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest, MembershipVouch
+from apps.makerspaces.vouch_codes import normalise_vouch_code
 
 
 def valid_vouches(row, policy, *, now=None):
@@ -33,6 +34,27 @@ def valid_vouches(row, policy, *, now=None):
 def require_vouches(row, policy):
     if valid_vouches(row, policy).count() < policy.vouches_required:
         raise AdmissionError("membership_vouches_required", gettext("This applicant still needs eligible vouches."))
+
+
+def open_request_for_code(actor, space, raw):
+    """The open application carrying this code in this space. A number is refused: ids are guessable."""
+    code = normalise_vouch_code(raw)
+    if not code:
+        raise ValidationError({"detail": gettext("Enter the 8-character code the applicant gave you.")})
+    row = rbac.scope_by_makerspace(actor, MembershipRequest.objects.select_related("user")).filter(
+        makerspace=space, vouch_code=code, state__in=("requested", "awaiting_vouches", "awaiting_payment"),
+    ).first()
+    if row is None:
+        raise NotFound({"detail": gettext("No open application with that code."), "code": "vouch_code_unknown"})
+    return row
+
+
+def applicant_summary(actor, row):
+    """Who the code belongs to, shown to an active member before they vouch."""
+    if not feature_enabled(row.makerspace, "membership.vouching") or row.user is None or not MakerspaceMembership.objects.filter(
+            makerspace=row.makerspace, user=actor, status="active").exists():
+        raise PermissionDenied()
+    return {"display_name": row.user.display_name or row.user.username, "applied_at": row.created_at}
 
 
 def vouch_for_request(actor, row):
@@ -83,11 +105,16 @@ def vouch_for_request(actor, row):
         from .notifications_p2_vouches import notify_vouch
         notify_vouch(vouch)
         if valid_vouches(row, policy, now=now).count() >= policy.vouches_required:
+            # An application from before the joining rules, or of a restricted account, can never be admitted
+            # by a charge: staff decide it (their approval takes it the older way).
+            admittable = row.admission_managed and row.user.access_status == "active"
+            if row.state == "awaiting_payment" and not row.admission_managed:
+                return row
             if row.state == "awaiting_payment":
                 advance(actor, row, policy)
                 return row
             transition(actor, row, "requested", event="membership.vouches_satisfied")
-            if policy.vouch_replaces_approval and not row.approved_at and not staff_revoked(makerspace, row.user_id):
+            if admittable and policy.vouch_replaces_approval and not row.approved_at and not staff_revoked(makerspace, row.user_id):
                 from apps.makerspaces import membership_join_order as join_order
                 if (join_order.effective_order(makerspace, policy) == "request_first"
                         and join_order.in_profile_stage(row)):

@@ -155,6 +155,16 @@ describe("Member account", () => {
     await screen.findByRole("button", { name: /Leave makerspace/ });
     expect(screen.queryByText("You have left this makerspace. Your account remains available.")).toBeNull();
   });
+  // persona-fx-membership F8 (decision 2126).
+  it("offers Cancel renewal to an active member while self-service is off", async () => {
+    vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 7 }, modules: ["membership"], features: [] } as never);
+    vi.mocked(memberRequest).mockImplementation(async path => path === "/auth/account/deletion" ? deletion : path === `${prefix}/membership` ? { status: "active", renewal_cancelled_at: null }
+      : String(path).endsWith("/renewal") ? null : page([]));
+    show(<Routes><Route path="/m/:slug/member/account" element={<MemberAccountPage />} /></Routes>, "/m/lab/member/account?section=membership");
+    expect(await screen.findByRole("button", { name: /^Cancel renewal/ })).toBeEnabled();
+    expect(screen.queryByText("Account self-service is disabled for this makerspace.")).toBeNull();
+  });
+
   it("opens Your data when exports are the only available self-service section", async () => {
     vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 7, name: "Lab" }, modules: ["membership", "member_accounts"], features: ["membership.self_export"] } as never);
     vi.mocked(memberRequest).mockResolvedValue(page([]));
@@ -162,6 +172,15 @@ describe("Member account", () => {
     expect(await screen.findByRole("button", { name: "Request data export" })).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "Display name" })).toBeNull();
     expect(vi.mocked(memberRequest).mock.calls.every(([path]) => !path.endsWith("/profile"))).toBe(true);
+  });
+
+  it("shows an export staff prepared where the space keeps the member's own export off", async () => {
+    vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 7, name: "Lab" }, modules: ["membership", "member_accounts"], features: [] } as never);
+    vi.mocked(memberRequest).mockImplementation(async path => path === "/auth/account/deletion" ? deletion : String(path).startsWith(`${prefix}/exports`)
+      ? page([{ id: "j1", status: "available", created_at: "2026-03-03T10:00:00Z", expires_at: "2999-01-01T00:00:00Z", failure_detail: "" }]) : page([]));
+    show(<Routes><Route path="/m/:slug/member/account" element={<MemberAccountPage />} /></Routes>, "/m/lab/member/account?section=data");
+    expect(await screen.findByRole("button", { name: "Prepare download link" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Request data export" })).toBeNull();
   });
 
   it("offers account self-export only with member_accounts on, even on the data deep link", async () => {

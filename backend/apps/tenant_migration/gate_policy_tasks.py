@@ -207,6 +207,9 @@ TASK_INTERNAL_PARTICIPANTS = {
     "apps.makerspaces.tasks_membership.settle_guest_invite_task": (
         "Settles one guest invitation inside its own space's tenant boundary; a frozen space is left to the hourly sweep."
     ),
+    "apps.makerspaces.tasks_membership.notify_waiver_published_task": (
+        "Sends one space's new-waiver notices inside its own tenant boundary; a frozen space is skipped."
+    ),
     "apps.makerspaces.tasks_membership.run_membership_renewals_task": (
         "Each term expiry and renewal charge, each space's guest-pass sweep and each space's join follow-up sweep use the skip-and-count tenant boundary."
     ),

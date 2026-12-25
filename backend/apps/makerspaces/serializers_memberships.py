@@ -87,6 +87,7 @@ class MemberWaiverResponseSerializer(serializers.Serializer):
     has_waiver = serializers.BooleanField()
     body = serializers.CharField(required=False)
     version = serializers.CharField(required=False)
+    accepted_at = serializers.DateTimeField(required=False)
 
 
 class WaiverPublishSerializer(serializers.Serializer):

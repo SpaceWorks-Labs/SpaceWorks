@@ -1,7 +1,8 @@
 """Community admission reads and mutations, scoped to the person or active voucher."""
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -134,6 +135,13 @@ class MemberAdmissionCancelView(APIView):
             require_module(space, "membership")
             row = get_object_or_404(MembershipRequest.objects.select_for_update(), pk=request_id, makerspace=space, user=request.user)
             from apps.makerspaces.membership_admission_payments import close_admission
+            from apps.makerspaces.membership_admission_settings import AdmissionError
+            from apps.payments.checkout_coordination import settlement_in_progress
+            from django.utils.translation import gettext
+            if row.state == "awaiting_payment" and row.admission_payment_id and settlement_in_progress(row.admission_payment):
+                # Cancelling now would cancel a charge the space may hold the money for.
+                raise AdmissionError("membership_payment_being_checked",
+                                     gettext("The space is checking your payment. Do not pay again."))
             row = close_admission(request.user, row)
         return Response(AdmissionRequestSerializer(row).data)
 
@@ -145,14 +153,17 @@ class MemberAdmissionVouchView(APIView):
 
     @extend_schema(
         summary="Vouch for a membership applicant",
-        request=None, tags=["Memberships"], responses={200: AdmissionVouchOutcomeSerializer, **ERRORS})
+        description="The path takes the applicant's 8-character vouch code. Without `confirm` the answer names the applicant and records nothing.",
+        request=inline_serializer("AdmissionVouchInput", {"confirm": serializers.BooleanField(required=False)}), tags=["Memberships"], responses={200: AdmissionVouchOutcomeSerializer, **ERRORS})
     def post(self, request, makerspace_id, request_id):
         if not active_user(request.user):
             raise PermissionDenied()
         space = get_object_or_404(rbac.scope_by_makerspace(request.user, servable_queryset(), makerspace_field="id"), pk=makerspace_id)
         require_module(space, "membership")
-        row = get_object_or_404(rbac.scope_by_makerspace(request.user, MembershipRequest.objects.all()), makerspace=space, pk=request_id)
-        from apps.makerspaces.membership_vouching import vouch_for_request
+        from apps.makerspaces.membership_vouching import applicant_summary, open_request_for_code, vouch_for_request
+        row = open_request_for_code(request.user, space, request_id)
+        if request.data.get("confirm") is not True:
+            return Response(applicant_summary(request.user, row))
         vouch_for_request(request.user, row)
         row.refresh_from_db()
         return Response(AdmissionVouchOutcomeSerializer(row).data)

@@ -147,9 +147,9 @@ it("P4-7 removes the browser action after a legacy endpoint returns a native rai
   });
   show("/payments");
 
-  fireEvent.click(await screen.findByRole("button", { name: "Generate payment link" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Pay online" }));
 
   expect(await screen.findByText("Finish paying in the app.")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Generate payment link" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pay online" })).not.toBeInTheDocument();
   expect(request).toHaveBeenCalledWith("/member/makerspaces/7/payments/19/checkout", { method: "POST" });
 });

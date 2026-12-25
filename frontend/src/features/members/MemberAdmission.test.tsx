@@ -33,19 +33,23 @@ describe("member admission progress", () => {
     expect(screen.getByText(/The team did not accept this application/)).toBeVisible();
     expect(screen.queryByText(/Revoked/)).toBeNull();
   });
-  it("provides an application number and immutable vouch identity", () => {
-    show(<MemberAdmission makerspaceId={7} request={{ id: 21, state: "awaiting_vouches", vouches: [{ voucher_id: 4, voucher_name: "Sam", created_at: "2026-10-10T12:00:00Z", expires_at: "2026-11-10T12:00:00Z" }] }} />);
-    expect(screen.getByText(/Share application number 21/)).toBeVisible();
+  it("provides the vouch code and immutable vouch identity", () => {
+    show(<MemberAdmission makerspaceId={7} request={{ id: 21, state: "awaiting_vouches", vouch_code: "ABCD2345", vouches: [{ voucher_id: 4, voucher_name: "Sam", created_at: "2026-10-10T12:00:00Z", expires_at: "2026-11-10T12:00:00Z" }] }} />);
+    expect(screen.getByText(/Share the code ABCD2345/)).toBeVisible();
     expect(screen.getByText(/Vouched by Sam/)).toBeVisible();
   });
   it("renders eligibility refusals and permits a corrected vouch retry", async () => {
-    vi.mocked(memberRequest).mockRejectedValueOnce(new Error("Voucher tenure must be at least 30 days.")).mockResolvedValueOnce({});
+    vi.mocked(memberRequest).mockResolvedValueOnce({ display_name: "Ada", applied_at: "2026-10-10T12:00:00Z" })
+      .mockRejectedValueOnce(new Error("Voucher tenure must be at least 30 days.")).mockResolvedValueOnce({});
     show(<MemberVouch makerspaceId={7} />);
-    fireEvent.change(screen.getByLabelText("Application number"), { target: { value: "21" } });
+    fireEvent.change(screen.getByLabelText("Vouch code"), { target: { value: "ABCD2345" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find applicant" }));
+    expect(await screen.findByText(/Vouch for Ada/)).toBeVisible(); // a second press is needed
+    expect(memberRequest).toHaveBeenCalledTimes(1);
     fireEvent.submit(screen.getByRole("button", { name: "Record my vouch" }).closest("form")!);
     expect(await screen.findByRole("alert")).toHaveTextContent("Voucher tenure must be at least 30 days.");
     fireEvent.submit(screen.getByRole("button", { name: "Record my vouch" }).closest("form")!);
-    expect(await screen.findByRole("status")).toHaveTextContent("Your vouch is recorded.");
-    expect(memberRequest).toHaveBeenLastCalledWith("/member/makerspaces/7/admission/21/vouch", { method: "POST" });
+    expect(await screen.findByText("Your vouch is recorded.")).toBeVisible();
+    expect(memberRequest).toHaveBeenLastCalledWith("/member/makerspaces/7/admission/ABCD2345/vouch", { method: "POST", body: JSON.stringify({ confirm: true }) });
   });
 });

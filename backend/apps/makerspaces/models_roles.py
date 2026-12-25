@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from apps.makerspaces.vouch_codes import new_vouch_code
 
 from apps.makerspaces.models_makerspace import Makerspace
 from apps.makerspaces.models_memberships import MakerspaceMembership
@@ -119,6 +120,7 @@ class MembershipRequest(ScopedPiiModelMixin, models.Model):
     invite_email = models.CharField(max_length=254, blank=True)
     kind = models.CharField(max_length=16, choices=Kind.choices)
     state = models.CharField(max_length=24, choices=State.choices)
+    vouch_code = models.CharField(max_length=8, blank=True, default="", db_default="", editable=False)
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="requested_memberships")
     invited_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="invited_memberships")
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="decided_membership_requests")
@@ -158,11 +160,14 @@ class MembershipRequest(ScopedPiiModelMixin, models.Model):
         constraints = [
             models.UniqueConstraint(fields=["makerspace", "user"], condition=Q(state__in=OPEN_REQUEST_STATES, user__isnull=False), name="uniq_open_membership_request_user"),
             models.UniqueConstraint(fields=["makerspace", "invite_email"], condition=Q(state__in=OPEN_REQUEST_STATES) & ~Q(invite_email=""), name="uniq_open_membership_request_email"),
+            models.UniqueConstraint(fields=["makerspace", "vouch_code"], condition=~Q(vouch_code=""), name="uniq_membership_request_vouch_code"),
         ]
         ordering = ["-created_at", "-id"]
 
     def save(self, *args, **kwargs):
         self.invite_email = (self.invite_email or "").strip().lower()
+        if self._state.adding and not self.vouch_code:
+            self.vouch_code = new_vouch_code()
         super().save(*args, **kwargs)
 
 

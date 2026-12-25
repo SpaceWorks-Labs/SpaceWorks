@@ -28,14 +28,20 @@ def test_vouch_http_scopes_local_member_and_refuses_foreign_or_revoked_member():
     row = _application(makerspace, applicant)
     local, local_membership = _voucher(makerspace, "local-review-voucher")
     foreign, _ = _voucher(space("foreign-review-space"), "foreign-review-voucher")
-    url = f"/api/v1/member/makerspaces/{makerspace.pk}/admission/{row.pk}/vouch"
-    assert client(foreign).post(url).status_code == 404
+    url = f"/api/v1/member/makerspaces/{makerspace.pk}/admission/{row.vouch_code}/vouch"
+    assert client(foreign).post(url, {"confirm": True}, format="json").status_code == 404
     local_membership.status = "revoked"
     local_membership.save(update_fields=["status"])
-    assert client(local).post(url).status_code == 404
+    assert client(local).post(url, {"confirm": True}, format="json").status_code == 404
+    assert not MembershipVouch.objects.filter(request=row).exists()
+    looked, _ = _voucher(makerspace, "lookup-review-voucher")
+    named = client(looked).post(url)  # a first press names the applicant and records nothing
+    assert named.status_code == 200 and named.data["display_name"]
+    assert client(looked).post(f"/api/v1/member/makerspaces/{makerspace.pk}/admission/{row.pk}/vouch").status_code == 400
+    assert client(looked).post(url.replace(row.vouch_code, "ZZZZZZZZ")).status_code == 404
     assert not MembershipVouch.objects.filter(request=row).exists()
     eligible, _ = _voucher(makerspace, "eligible-review-voucher")
-    response = client(eligible).post(url)
+    response = client(eligible).post(url, {"confirm": True}, format="json")
     assert response.status_code == 200
     assert response.data == {"id": row.pk, "state": "requested"}
     assert MembershipVouch.objects.get(request=row).voucher_id == eligible.pk

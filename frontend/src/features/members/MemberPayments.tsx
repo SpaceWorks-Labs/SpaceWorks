@@ -90,6 +90,7 @@ export function MemberPaymentRows({
   refunds = false,
   offlineClaims = refunds,
   morePages = false,
+  owedTotals,
 }: {
   payments: MemberPayment[];
   checkoutPaymentId?: number;
@@ -102,19 +103,24 @@ export function MemberPaymentRows({
   offlineClaims?: boolean;
   /** These rows are one page of several, so an unpaid charge may be on another page. */
   morePages?: boolean;
+  /** The server's total of everything still owed here, across all pages (absent where it is not read). */
+  owedTotals?: Record<string, string> | null;
 }) {
   const [dueFilter, setDueFilter] = useState("");
   const [view, setView] = useState("");
   const count = (key: string) => payments.filter(STATUS_VIEWS[key]).length;
-  const owed = owedSummary(payments);
+  // A page is not the ledger: with several pages only the server's sum is said (persona-fx-membership F9).
+  const owed = owedTotals ? Object.entries(owedTotals).map(([currency, amount]) => money(amount, currency.toUpperCase())).join(" + ")
+    : morePages ? "" : owedSummary(payments);
+  const option = (value: string, label: string, numbered: string) => ({ value, label: morePages ? label : numbered });
   const shown = payments.filter(STATUS_VIEWS[view] ?? STATUS_VIEWS[""]).filter((payment) => !dueFilter || payment.due_state === dueFilter);
   return (
     <>
     {owed ? <LiveStatus className="mb-3 text-sm font-semibold text-ink">{t`You owe ${owed}.`}</LiveStatus> : null}
     <div className="mb-3">
       <SegmentedControl label={t`Show payments`} value={view} onChange={setView} options={[
-        { value: "", label: t`All (${ph({ count: count("") })})` }, { value: "to_pay", label: t`To pay (${ph({ count: count("to_pay") })})` },
-        { value: "paid", label: t`Paid (${ph({ count: count("paid") })})` }, { value: "refunds", label: t`Refunds (${ph({ count: count("refunds") })})` }]} />
+        option("", t`All`, t`All (${ph({ count: count("") })})`), option("to_pay", t`To pay`, t`To pay (${ph({ count: count("to_pay") })})`),
+        option("paid", t`Paid`, t`Paid (${ph({ count: count("paid") })})`), option("refunds", t`Refunds`, t`Refunds (${ph({ count: count("refunds") })})`)]} />
     </div>
     <label className="grid gap-1 text-xs text-muted sm:max-w-xs"><span>{t`Payment due dates`}</span>
       <select className="desk-input" value={dueFilter} onChange={(event) => setDueFilter(event.target.value)}>
@@ -162,7 +168,7 @@ export function MemberPaymentRows({
                 onClick={() => onCheckout(payment.id)}
                 type="button"
               >
-                {t`Generate payment link`}</button>
+                {t`Pay online`}</button>
             </span>
           ) : null}
           {offlineClaims && makerspaceId !== undefined && payment.offline_collection

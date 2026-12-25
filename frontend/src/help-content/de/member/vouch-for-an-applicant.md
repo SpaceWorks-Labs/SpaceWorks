@@ -2,7 +2,7 @@
 title: Für eine Bewerbung bürgen
 summary: Gib einer neuen Person deine Bürgschaft, damit ihre Bewerbung weitergehen kann.
 order: 36
-keywords: Bürgschaft, bürgen, Bewerbung, Bewerbungsnummer, Empfehlung, Verantwortung, vouch, voucher, applicant, application number, referral, accountability
+keywords: Bürgschaft, bürgen, Bewerbung, Bürgschaftscode, Empfehlung, Verantwortung, vouch, voucher, applicant, vouch code, referral, accountability
 modules: membership
 features: membership.vouching
 ---
@@ -10,9 +10,9 @@ Manche Spaces lassen bestehende Mitglieder für Neue bürgen, statt auf eine Ent
 
 ## Bürgen
 
-1. Frage die bewerbende Person nach ihrer Bewerbungsnummer.
+1. Frage die bewerbende Person nach ihrem 8-stelligen Bürgschaftscode.
 2. Öffne deinen Mitgliederbereich und suche **Für eine Bewerbung bürgen**.
-3. Gib die Nummer ein und tippe auf **Meine Bürgschaft erfassen**.
+3. Gib den Code ein und tippe auf **Person suchen**. Prüfe, ob der Name stimmt, und tippe dann auf **Meine Bürgschaft erfassen**.
 
 ![Screenshot: the Vouch for an applicant panel](screenshot:member-vouch)
 

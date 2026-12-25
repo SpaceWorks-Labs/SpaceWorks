@@ -15,7 +15,7 @@ import { spaceNotice, usePlatformNotices } from "../platformNotices/platformNoti
 import { useProfilePhoto } from "../profile/accountPhoto/profilePhotoApi";
 import { useProjectNoticeCount } from "../showcase/noticesApi";
 
-export const MEMBER_TABS = ["overview", "loans", "bookings", "events", "payments", "inbox", "account"] as const;
+export const MEMBER_TABS = ["overview", "loans", "bookings", "payments", "events", "inbox", "account"] as const;
 export type MemberTab = typeof MEMBER_TABS[number];
 
 /** `features` (the bootstrap capability list) is optional: callers without it keep the module-only rule. */
@@ -35,7 +35,7 @@ export function memberTabs(modules: string[], features?: readonly string[]) {
 
 /** The tab's name in the nav; translated (the nav used to capitalise the raw key). */
 export function memberTabLabel(tab: MemberTab): string {
-  return { overview: t`Home`, loans: t`Loans`, bookings: t`Bookings`, events: t`Events`, payments: t`Payments`,
+  return { overview: t`Home`, loans: t`Loans`, bookings: t`Bookings`, payments: t`Payments`, events: t`Events`,
     inbox: t`Inbox`, account: t`Account` }[tab];
 }
 

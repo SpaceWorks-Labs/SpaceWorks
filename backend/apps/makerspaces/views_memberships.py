@@ -120,6 +120,20 @@ def _member_or_pass_holder(user, makerspace_id):
         return None
 
 
+def _waiver_reader(user, makerspace_id):
+    """An applicant with an open request may read the text too; they accept only once admitted."""
+    try:
+        return _member_or_pass_holder(user, makerspace_id)
+    except Http404:
+        from apps.makerspaces.membership_admission import OPEN_STATES
+        from apps.makerspaces.models import MembershipRequest
+        if not MembershipRequest.objects.filter(
+            user=user, makerspace__in=servable_queryset().filter(pk=makerspace_id), state__in=OPEN_STATES,
+        ).exists():
+            raise
+        return None
+
+
 class MemberWaiverView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -131,11 +145,13 @@ class MemberWaiverView(APIView):
     def get(self, request, makerspace_id):
         if not active_user(request.user):
             raise PermissionDenied()
-        _member_or_pass_holder(request.user, makerspace_id)
+        membership = _waiver_reader(request.user, makerspace_id)
         waiver = MakerspaceWaiver.objects.filter(makerspace_id=makerspace_id, is_active=True).first()
         if waiver is None:
             return Response({"has_waiver": False})
-        return Response({"has_waiver": True, "body": waiver.body, "version": waiver.version})
+        accepted = membership is not None and membership.accepted_waiver_id == waiver.id
+        return Response({"has_waiver": True, "body": waiver.body, "version": waiver.version,
+                         **({"accepted_at": membership.waiver_accepted_at} if accepted and membership.waiver_accepted_at else {})})
 
 
 class MemberWaiverAcceptView(APIView):
@@ -148,5 +164,6 @@ class MemberWaiverAcceptView(APIView):
         if not active_user(request.user):
             raise PermissionDenied()
         membership = _membership(request.user, makerspace_id)
-        membership, waiver = accept_waiver(membership)
+        version = request.data.get("version")
+        membership, waiver = accept_waiver(membership, version=None if version is None else str(version))
         return Response({"accepted": waiver is not None, "version": waiver.version if waiver else None})

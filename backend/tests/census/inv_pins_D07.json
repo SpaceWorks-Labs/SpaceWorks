@@ -2431,7 +2431,7 @@
 "member-admission-form@@GET@@/api/v1/member/makerspaces/<int:makerspace_id>/admission/form",
 "member-admission-form@@PUT@@/api/v1/member/makerspaces/<int:makerspace_id>/admission/form",
 "member-admission-photo@@POST@@/api/v1/member/makerspaces/<int:makerspace_id>/admission/photo",
-"member-admission-vouch@@POST@@/api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch",
+"member-admission-vouch@@POST@@/api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch",
 "member-admission@@GET@@/api/v1/member/makerspaces/<int:makerspace_id>/admission",
 "member-allowances@@GET@@/api/v1/member/makerspaces/<int:makerspace_id>/allowances",
 "member-archived-payments@@GET@@/api/v1/member/archived-payments",

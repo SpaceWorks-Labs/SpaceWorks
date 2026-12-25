@@ -54,7 +54,7 @@ export type JoinFieldMode = "hidden" | "optional" | "required";
 export type JoinFieldModes = { photo: "off" | "optional" | "required"; phone: JoinFieldMode; state: JoinFieldMode };
 /** Sent as `join_fields` on a join request or a resubmission; a photo is uploaded first (see `joinPhotoPresign`). */
 export type JoinFieldsInput = { phone?: string; state_code?: string; photo?: { object_key: string; content_type: string; consent: true; consent_version?: string; consent_locale?: string } };
-export type AdmissionPayment = { id: number; status: string; amount: string; currency: string };
+export type AdmissionPayment = { id: number; status: string; amount: string; currency: string; online_payment_available?: boolean };
 export type AdmissionVouch = { voucher_id: number; voucher_name: string; created_at: string; expires_at: string };
 export type AdmissionRequest = {
   /** Decision 2298: the time to pay has passed on a closed plan. */
@@ -65,6 +65,7 @@ export type AdmissionRequest = {
   space_closed?: boolean;
   /** A bank debit was started and has not cleared or failed yet. */
   bank_payment_pending?: boolean;
+  payment_being_checked?: boolean;
   /** The space's time zone, for dates it sets. */
   time_zone?: string;
   /** Who is to refund a payment that bought no membership. */
@@ -73,6 +74,8 @@ export type AdmissionRequest = {
   state: string;
   application_answers?: CustomAnswerSnapshot | null;
   vouches?: AdmissionVouch[];
+  /** The code the applicant gives a member who vouches. */
+  vouch_code?: string;
   admission_payment?: AdmissionPayment | null;
   expires_at?: string | null;
   // Parity O-B2: "ask for changes". The note is the reviewer's, shown to the applicant.
@@ -108,7 +111,9 @@ export const saveAdmissionSettings = (id: number, input: Partial<AdmissionSettin
   staffRequest<AdmissionSettings>(`/admin/makerspaces/${id}/membership-admission`, { method: "PATCH", body: JSON.stringify(input) });
 export const ownAdmission = (id: number) => memberRequest<AdmissionRequest | null>(`/member/makerspaces/${id}/admission`);
 export const cancelAdmission = (id: number, requestId: number) => memberRequest<AdmissionRequest>(`/member/makerspaces/${id}/admission/${requestId}/cancel`, { method: "POST" });
-export const vouchForAdmission = (id: number, requestId: number) => memberRequest<Pick<AdmissionRequest, "id" | "state">>(`/member/makerspaces/${id}/admission/${requestId}/vouch`, { method: "POST" });
+/** Decision 2127: the first press names who the code belongs to; only `confirm` records the vouch. */
+export const applicantByCode = (id: number, code: string) => memberRequest<{ display_name: string; applied_at: string }>(`/member/makerspaces/${id}/admission/${encodeURIComponent(code)}/vouch`, { method: "POST" });
+export const vouchForAdmission = (id: number, code: string) => memberRequest<Pick<AdmissionRequest, "id" | "state">>(`/member/makerspaces/${id}/admission/${encodeURIComponent(code)}/vouch`, { method: "POST", body: JSON.stringify({ confirm: true }) });
 /** Parity O-B2: edit and resubmit an application that was sent back (once). Fields left out keep what is on file. */
 export const resubmitAdmission = (requestId: number, input: { application_answers?: CustomAnswers; join_fields?: JoinFieldsInput }) =>
   memberRequest<AdmissionRequest>(`/memberships/requests/${requestId}`, { method: "PATCH", body: JSON.stringify(input) });

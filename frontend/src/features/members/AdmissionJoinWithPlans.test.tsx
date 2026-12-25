@@ -9,6 +9,8 @@ import type { PublicAdmission } from "./membershipAdmissionApi";
 import type { PublicUnits } from "./joinUnitsApi";
 
 const { tenantPublicRequest } = vi.hoisted(() => ({ tenantPublicRequest: vi.fn() }));
+// The price line has its own tests; it needs the tenant around it.
+vi.mock("../payments/PricePreview", () => ({ PricePreview: () => null }));
 vi.mock("../../lib/api", async () => {
   const actual = await vi.importActual<typeof import("../../lib/api")>("../../lib/api");
   return { ...actual, tenantPublicRequest };

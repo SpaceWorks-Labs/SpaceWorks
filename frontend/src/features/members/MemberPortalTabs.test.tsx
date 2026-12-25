@@ -56,11 +56,11 @@ describe("member portal per role and module state", () => {
   const ALL = ["membership", "request_workflow", "bookings", "events", "notifications", "member_accounts"];
   const LENDING = ["loans.enabled"];
   it.each([
-    ["active member, everything on", ALL, LENDING, ["overview", "loans", "bookings", "events", "payments", "inbox", "account"]],
+    ["active member, everything on", ALL, LENDING, ["overview", "loans", "bookings", "payments", "events", "inbox", "account"]],
     // Account-only borrower: membership off, member_accounts on. Loans and event history are
     // reached from Home > Your history; payments and account stay.
     ["account-only borrower", ALL.filter(key => key !== "membership"), LENDING, ["overview", "bookings", "payments", "account"]],
-    ["lending switched off", ALL, [], ["overview", "bookings", "events", "payments", "inbox", "account"]],
+    ["lending switched off", ALL, [], ["overview", "bookings", "payments", "events", "inbox", "account"]],
     ["bookings and events off", ["membership", "request_workflow", "notifications"], LENDING, ["overview", "loans", "payments", "inbox", "account"]],
   ])("%s", (_name, modules, features, expected) => {
     expect(memberTabs(modules, features)).toEqual(expected);
@@ -71,7 +71,7 @@ describe("member portal per role and module state", () => {
   });
 
   it("names every tab through the translated label map", () => {
-    expect(MEMBER_TABS.map(memberTabLabel)).toEqual(["Home", "Loans", "Bookings", "Events", "Payments", "Inbox", "Account"]);
+    expect(MEMBER_TABS.map(memberTabLabel)).toEqual(["Home", "Loans", "Bookings", "Payments", "Events", "Inbox", "Account"]);
   });
 
   it("gives a signed-out visitor Home only: every other tab is their own account's data", () => {

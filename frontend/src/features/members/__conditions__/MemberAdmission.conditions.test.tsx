@@ -22,7 +22,7 @@ const key = ["member", "memberships"];
 const changesPath = "/memberships/requests/21";
 const formPath = "/member/makerspaces/7/admission/form";
 const cancelPath = "/member/makerspaces/7/admission/21/cancel";
-const vouchPath = "/member/makerspaces/7/admission/21/vouch";
+const vouchPath = "/member/makerspaces/7/admission/ABCD2345/vouch";
 const canonical = "This item doesn't exist or you can't access it.";
 const moduleOff = "membership is turned off for this makerspace.";
 const answerBody = JSON.stringify({ application_answers: { why: "Use the laser" } });
@@ -228,9 +228,9 @@ it.each([
 ] as const)("shows vouch refusal %s %s without Retry", async (status, code, detail, copy) => {
   request.mockRejectedValue(new StructuredApiError(status, { code, detail }));
   const client = show(<MemberVouch makerspaceId={7} />);
-  const submit = screen.getByRole("button", { name: "Record my vouch" });
+  const submit = screen.getByRole("button", { name: "Find applicant" });
   expect(submit).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Application number"), { target: { value: "21" } });
+  fireEvent.change(screen.getByLabelText("Vouch code"), { target: { value: "ABCD2345" } });
   fireEvent.click(submit);
   await expectRefusal(client, status, code, copy);
   expect(request).toHaveBeenCalledExactlyOnceWith(vouchPath, { method: "POST" });
@@ -238,14 +238,17 @@ it.each([
 
 it("records one vouch while pending and refreshes the membership cache", async () => {
   let finish: (value: unknown) => void = () => undefined;
-  request.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  request.mockResolvedValueOnce({ display_name: "Ada", applied_at: "2026-10-10T12:00:00Z" })
+    .mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   const client = show(<MemberVouch makerspaceId={7} />);
-  fireEvent.change(screen.getByLabelText("Application number"), { target: { value: "21" } });
-  const submit = screen.getByRole("button", { name: "Record my vouch" });
+  fireEvent.change(screen.getByLabelText("Vouch code"), { target: { value: "ABCD2345" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find applicant" }));
+  const submit = await screen.findByRole("button", { name: "Record my vouch" });
   fireEvent.click(submit);
   await waitFor(() => expect(submit).toBeDisabled());
   fireEvent.submit(submit.closest("form")!);
-  expect(request).toHaveBeenCalledExactlyOnceWith(vouchPath, { method: "POST" });
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenLastCalledWith(vouchPath, { method: "POST", body: JSON.stringify({ confirm: true }) });
   finish({ id: 21, state: "awaiting_vouches" });
   expect(await screen.findByText("Your vouch is recorded.")).toBeVisible();
   expect(client.getQueryState(key)?.isInvalidated).toBe(true);

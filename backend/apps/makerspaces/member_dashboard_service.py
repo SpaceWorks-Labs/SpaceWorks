@@ -166,6 +166,8 @@ def membership_term(membership):
         return None
     return {
         "plan_name": shown.plan.name,
+        "price": None if shown.price is None else str(shown.price),
+        "currency": shown.currency,
         "starts_at": shown.starts_at,
         "ends_at": shown.ends_at,
         "current": current is not None,
@@ -220,6 +222,14 @@ def notices(membership, activity):
             "body": gettext("You cannot borrow or check in until the current waiver is accepted."),
         })
     feed.extend(_term_notices(activity.get("membership_term"), now))
+    from apps.makerspaces.membership_renewal_conditions import reask_pending
+    if reask_pending(membership, now):
+        feed.append({
+            "level": "warning",
+            "event": "renewal_reask_pending",
+            "title": gettext("Confirm your details to renew"),
+            "body": gettext("Open Account, then Membership, and confirm them so your renewal can open."),
+        })
     from apps.makerspaces.membership_renewal_credit import has_pending_review
     if has_pending_review(membership):
         feed.append({

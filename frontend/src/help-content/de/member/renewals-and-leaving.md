@@ -9,7 +9,7 @@ Dein Tab **Start** zeigt deinen **Mitgliedschaftstarif** und das Datum, bis zu d
 
 ## Verlängern
 
-1. Vor dem Enddatum erscheint in **Zahlungen** eine Verlängerungsforderung.
+1. Verlängert dein Space automatisch, erscheint vor dem Enddatum in **Zahlungen** eine Verlängerungsforderung. Sonst verlängerst du auf deiner Mitgliedschaftsseite oder am Tresen.
 2. Bezahle sie online mit **Jetzt bezahlen** oder im Space. Siehe [Bezahle, was du schuldest](help:member/pay-what-you-owe).
 
 ![Screenshot: the Membership plan card on Home with its end date](screenshot:member-renewal)
@@ -33,4 +33,4 @@ Mit dem Austritt endet deine Mitgliedschaft sofort. Wer die einzige Leitung des 
 ## Wenn eine Verlängerung etwas von dir braucht
 
 Je nach Tarif kann **Deine Verlängerung** auf dem Mitgliedschaftsbildschirm sagen, dass deine Verlängerung **auf das Team wartet** (du erfährst, wann sie öffnet), dass du bei der Verlängerung in **einen anderen Tarif wechselst**, oder dich bitten, **Bestätige deine Angaben für die Verlängerung**. Prüfe deine Antworten und füge, falls verlangt, ein aktuelles Foto hinzu und stimme dessen Speicherung zu; tippe dann auf **Meine Angaben bestätigen**. Wird der Tarif vor Ort bezahlt, zeigt **So bezahlst du** die Anweisungen des Space; sage nach der Zahlung auf deiner Zahlungsseite Bescheid, und das Team bestätigt sie.
-> **Wer das tun kann:** aktive Mitglieder, in Spaces, die die Selbstverwaltung für Mitglieder einschalten.
+> **Wer das tun kann:** aktive Mitglieder. Verlängerung beenden, austreten und Angaben bestätigen geht in jedem Space mit Mitgliedschaften.

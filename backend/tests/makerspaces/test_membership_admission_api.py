@@ -97,7 +97,8 @@ def test_unpaid_expiry_cancels_charge_and_releases_open_request_slot():
     result = request_membership(applicant, space)
     row = MembershipRequest.objects.get(pk=result["request_id"])
     assert row.state == "awaiting_payment"
-    counts = sweep_admissions(now=row.expires_at + timedelta(seconds=1))
+    # Decision 2333: an unpaid application waits one more week for late news of a payment.
+    counts = sweep_admissions(now=row.expires_at + timedelta(days=7, seconds=1))
     row.refresh_from_db()
     row.admission_payment.refresh_from_db()
     assert counts["expired"] == 1 and row.state == "expired"
@@ -184,7 +185,10 @@ def test_voucher_response_never_contains_private_answers_or_payment(paid):
     )
     outcome = request_membership(applicant, space, {"why": "Private application"})
     voucher, _ = _voucher(space)
-    response = client(voucher).post(f"/api/v1/member/makerspaces/{space.pk}/admission/{outcome['request_id']}/vouch")
+    from apps.makerspaces.models import MembershipRequest
+    code = MembershipRequest.objects.get(pk=outcome["request_id"]).vouch_code
+    response = client(voucher).post(f"/api/v1/member/makerspaces/{space.pk}/admission/{code}/vouch",
+                                    {"confirm": True}, format="json")
     assert response.status_code == 200
     assert response.data == {
         "id": outcome["request_id"],

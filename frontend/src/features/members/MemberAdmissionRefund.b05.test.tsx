@@ -32,6 +32,12 @@ describe("money after a closed plan (backend-B05-r5 F2)", () => {
     expect(screen.queryByRole("button", { name: "Cancel application" })).toBeNull();
     expect(screen.queryByText(/Application expires|pay at the space/)).toBeNull();
   });
+  it("asks for neither while staff check a recorded payment (r9 F2)", () => {
+    show({ state: "awaiting_payment", payment_being_checked: true, payment_lapsed: true, expires_at: "2027-01-07T12:00:00Z" });
+    expect(screen.getByText("The space is checking your payment. Do not pay again.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cancel application" })).toBeNull();
+    expect(screen.queryByText(/The time to pay is over|Application expires/)).toBeNull();
+  });
   it("tells the applicant not to pay once the time has passed", () => {
     show({ state: "awaiting_payment", payment_lapsed: true });
     expect(screen.getByText(/The time to pay is over\. Do not pay\./)).toBeVisible();

@@ -7,13 +7,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { CenteredCardLayout, SettingsLayout } from "../../components/layouts";
 import { MemberPortalTabs } from "./MemberPortalTabs";
-import { bootstrapTenant, refreshAccessToken, logout } from "../../lib/api";
+import { bootstrapTenant, logout } from "../../lib/api";
+import { checkSession, sessionUnknownState } from "../auth/sessionCheck";
 import { hasClaimSession } from "./MemberClaimSession";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 import { OrganizationSelfCreation, useOrganizationSelfCreationVisible } from "../organizations/OrganizationSelfCreation";
 import { MemberAccountProfile } from "./MemberAccountProfile";
 import { MemberAccountSessions } from "./MemberAccountSessions";
 import { MemberAccountMembership } from "./MemberAccountMembership";
+import { accountKey, ownExports, ownMembership } from "./memberAccountApi";
 import { MemberHistory, MemberPrivacy } from "./MemberAccountLifecycle";
 import { OwnOrganizations } from "../organizationLeave/OwnOrganizations";
 import { MemberAccountExports } from "./MemberAccountExports";
@@ -36,20 +38,22 @@ export function MemberAccountPage() {
   const requestedSection = search.get("section") || "profile";
   const [restoring, setRestoring] = useState(true);
   const [signIn, setSignIn] = useState(false);
+  const [unknown, setUnknown] = useState(false);
   const [left, setLeft] = useState(false);
   const [deleted, setDeleted] = useState<DeletionResult | null>(null);
   const client = useQueryClient();
   useEffect(() => { setLeft(false); }, [slug]);
   useEffect(() => {
+    if (!restoring) return;
     let active = true;
     void (async () => {
       await client.cancelQueries({ queryKey: ["member", "account"] });
       client.removeQueries({ queryKey: ["member", "account"] });
-      const token = await refreshAccessToken("person");
-      if (active) { setSignIn(!token); setRestoring(false); }
-    })().catch(() => { if (active) { setSignIn(true); setRestoring(false); } });
+      const answer = await checkSession("person");
+      if (active) { setSignIn(answer === "out"); setUnknown(answer === "unknown"); setRestoring(false); }
+    })();
     return () => { active = false; };
-  }, [client]);
+  }, [client, restoring]);
   const authenticated = async () => {
     await client.cancelQueries({ queryKey: ["member"] });
     client.removeQueries({ queryKey: ["member"] });
@@ -60,16 +64,27 @@ export function MemberAccountPage() {
   const data = bootstrap.data;
   const selfService = data?.modules?.includes("membership") && data.modules?.includes("member_accounts") && data.features?.includes("membership.self_service");
   const selfExport = data?.modules?.includes("membership") && data.modules?.includes("member_accounts") && data.features?.includes("membership.self_export");
+  // Decision 2125: an export staff prepared for this person is shown even where members cannot request one.
+  const accountId = data?.makerspace.id ?? 0;
+  const prepared = useQuery({ queryKey: [...accountKey(accountId), "exports", 1], queryFn: () => ownExports(accountId), retry: false,
+    enabled: Boolean(!selfExport && !restoring && !signIn && !unknown && !hasClaimSession() && data?.modules?.includes("membership") && data.modules.includes("member_accounts")) });
+  const showData = selfExport || Boolean(prepared.data?.count);
+  // Decision 2126: stopping renewal and leaving need an own active membership only, never self-service.
+  const own = useQuery({ queryKey: [...accountKey(data?.makerspace.id ?? 0), "membership"], queryFn: () => ownMembership(data!.makerspace.id), retry: false,
+    enabled: Boolean(!restoring && !signIn && !unknown && !hasClaimSession() && data?.modules?.includes("membership")) });
+  const membershipTab = selfService || own.isSuccess;
   const lifecycleOn = (key: string) => Boolean(data?.modules?.includes("membership") && data.features?.includes(`membership.${key}`));
   const historyOn = lifecycleOn("history");
   const privacyOn = lifecycleOn("consent") || lifecycleOn("erasure");
   const home = slug ? `/m/${encodeURIComponent(slug)}/member` : "/member";
   const selfCreationVisible = useOrganizationSelfCreationVisible(!restoring && !signIn && !hasClaimSession());
   const mergeSuggested = useMergeSuggested(!restoring && !signIn && !hasClaimSession());
+  if (unknown && !restoring) return <CenteredCardLayout title={t`Your account`} body={null} state={sessionUnknownState(() => setRestoring(true))}
+    primary={{ label: t`Member area`, href: home }} />;
   if (signIn && !restoring) return <MemberAuthPanel tenantBrand={data ? { name: data.branding?.display_name || data.makerspace.name, logo: data.branding?.logo_url || data.makerspace.logo_url || undefined } : undefined} makerspaceSlug={slug} onAuthenticated={() => { void authenticated(); }} />;
-  const tabs = [["profile", t`Profile`], ["security", t`Security`], ["membership", t`Membership`], ["history", t`Membership history`], ["privacy", t`Privacy`], ["data", t`Your data`], ["deletion", t`Delete account`]].filter(([key]) => ["security", "deletion"].includes(key) || (key === "history" ? historyOn : key === "privacy" ? privacyOn : key === "data" ? selfExport : selfService)).map(([key, label]) => ({ key, label, href: `${location.pathname}?section=${key}` }));
+  const tabs = [["profile", t`Profile`], ["security", t`Security`], ["membership", t`Membership`], ["history", t`Membership history`], ["privacy", t`Privacy`], ["data", t`Your data`], ["deletion", t`Delete account`]].filter(([key]) => ["security", "deletion"].includes(key) || (key === "history" ? historyOn : key === "privacy" ? privacyOn : key === "data" ? showData : key === "membership" ? membershipTab : selfService)).map(([key, label]) => ({ key, label, href: `${location.pathname}?section=${key}` }));
   // Security stays available without replacing the tenant's default account section.
-  const defaultSection = selfService ? "profile" : selfExport ? "data" : "deletion";
+  const defaultSection = selfService ? "profile" : showData ? "data" : "deletion";
   const section = tabs.some(tab => tab.key === requestedSection) ? requestedSection : defaultSection;
   // Organization self-creation is account-wide, so it rides on the default section rather than a gated tab.
   const showSelfCreation = selfCreationVisible && section === defaultSection;
@@ -90,12 +105,12 @@ export function MemberAccountPage() {
           {selfService && data ? <MemberAccountSessions key={`sessions-${data.makerspace.id}`} makerspaceId={data.makerspace.id} onSignedOut={() => setSignIn(true)} /> : null}
         </div> : null}
         {!restoring && data && !hasClaimSession() && !left ? <>
-          {!selfService && !selfExport && !["security", "deletion", "history", "privacy"].includes(section) ? <p>{t`Account self-service is disabled for this makerspace.`}</p> : null}
+          {!selfService && !showData && !["security", "deletion", "history", "privacy"].includes(section) && !(membershipTab && section === "membership") ? <p>{t`Account self-service is disabled for this makerspace.`}</p> : null}
           {selfService && section === "profile" ? <MemberAccountProfile key={`profile-${data.makerspace.id}`} makerspaceId={data.makerspace.id} /> : null}
-          {selfService && section === "membership" ? <MemberAccountMembership key={`membership-${data.makerspace.id}`} makerspaceId={data.makerspace.id} onLeft={() => setLeft(true)} /> : null}
+          {membershipTab && section === "membership" ? <MemberAccountMembership key={`membership-${data.makerspace.id}`} selfService={Boolean(selfService)} makerspaceId={data.makerspace.id} onLeft={() => setLeft(true)} /> : null}
           {historyOn && section === "history" ? <MemberHistory key={`history-${data.makerspace.id}`} makerspaceId={data.makerspace.id} /> : null}
           {privacyOn && section === "privacy" ? <MemberPrivacy key={`privacy-${data.makerspace.id}`} makerspaceId={data.makerspace.id} consentOn={lifecycleOn("consent")} erasureOn={lifecycleOn("erasure")} /> : null}
-          {selfExport && section === "data" ? <MemberAccountExports key={`exports-${data.makerspace.id}`} makerspaceId={data.makerspace.id} /> : null}
+          {showData && section === "data" ? <MemberAccountExports key={`exports-${data.makerspace.id}`} makerspaceId={data.makerspace.id} canRequest={Boolean(selfExport)} /> : null}
         </> : null}
       </> }, ...(!restoring && !signIn && !hasClaimSession() && section === (tabs[0]?.key || "profile") ? [{ id: "your-organizations", title: t`Organization memberships`, rows: <OwnOrganizations /> }] : []), ...(showSelfCreation ? [{ id: "create-organization", title: t`Create your organization`, rows: <OrganizationSelfCreation /> }] : []), ...(!restoring && !signIn && !hasClaimSession() && section === defaultSection ? [{ id: "language", title: t`Language`, rows: <LanguageSwitcher variant="select" onPersist={(code) => memberRequest("/auth/me", accountLanguageInit(code))} /> }] : []),
         // Parity A3: Light / Dark / System. A device choice, so it needs no account write.

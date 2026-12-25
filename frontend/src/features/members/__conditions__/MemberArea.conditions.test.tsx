@@ -23,12 +23,12 @@ const canonical = "This item doesn't exist or you can't access it.";
 const actions = {
   join: { path: "/public/forge/membership-requests", name: "Request to join",
     options: { method: "POST", body: JSON.stringify({ application_answers: { why: "Use the laser" } }) } },
-  waiver: { path: "/member/makerspaces/7/waiver/accept", name: "Accept waiver", options: { method: "POST" } },
+  waiver: { path: "/member/makerspaces/7/waiver/accept", name: "Accept waiver", options: { method: "POST", body: JSON.stringify({ version: "3" }) } },
   referral: { path: "/member/makerspaces/7/referrals", name: "Send referral",
     options: { method: "POST", body: JSON.stringify({ invite_email: "sam@example.test" }) } },
   claim: { path: "/memberships/invitations/19/claim", name: "Claim invitation",
     options: { method: "POST", body: JSON.stringify({ application_answers: { why: "Use the laser" } }) } },
-  checkout: { path: "/member/makerspaces/7/payments/41/checkout", name: "Generate payment link", options: { method: "POST" } },
+  checkout: { path: "/member/makerspaces/7/payments/41/checkout", name: "Pay online", options: { method: "POST" } },
 };
 type Action = keyof typeof actions;
 
@@ -91,7 +91,7 @@ it.each([
   ["waiver", { accepted: true }, "Accept waiver"],
   ["referral", { state: "invited" }, "Sending…"],
   ["claim", { id: 19, outcome: "pending_approval" }, "Claiming…"],
-  ["checkout", { checkout_url: "https://checkout.example.test/member" }, "Generate payment link"],
+  ["checkout", { checkout_url: "https://checkout.example.test/member" }, "Pay online"],
 ] as const)("%s sends one pending write and refreshes member data", async (action, response, pending) => {
   let finish: (value: unknown) => void = () => undefined;
   const client = show(action, () => new Promise(resolve => { finish = resolve; }));

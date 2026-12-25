@@ -2,7 +2,7 @@
 title: Vouch for an applicant
 summary: Give a newcomer your vouch so their application can go ahead.
 order: 36
-keywords: vouch, voucher, applicant, application number, referral, accountability
+keywords: vouch, voucher, applicant, vouch code, referral, accountability
 modules: membership
 features: membership.vouching
 ---
@@ -10,9 +10,9 @@ Some spaces let existing members vouch for newcomers instead of waiting for staf
 
 ## Vouch
 
-1. Ask the applicant for their application number.
+1. Ask the applicant for their 8-character vouch code.
 2. Open your member area and find **Vouch for an applicant**.
-3. Enter the number and press **Record my vouch**.
+3. Enter the code and press **Find applicant**. Check that the name is the person you mean, then press **Record my vouch**.
 
 ![Screenshot: the Vouch for an applicant panel](screenshot:member-vouch)
 

@@ -46,7 +46,7 @@ it.each(screens)("$label checkout sends one pending write, refreshes the payer c
   let finish: (value: unknown) => void = () => undefined;
   const client = show(surface, () => new Promise(resolve => { finish = resolve; }));
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  const action = await screen.findByRole("button", { name: "Generate payment link" });
+  const action = await screen.findByRole("button", { name: "Pay online" });
   fireEvent.click(action);
   await waitFor(() => expect(action).toBeDisabled());
   fireEvent.click(action);
@@ -72,7 +72,7 @@ it.each(screens.flatMap(surface => refusals.map(([status, code, detail, copy]) =
   const { status, code, detail, copy } = surface;
   const client = show(surface, () => Promise.reject(new StructuredApiError(status, { code, detail })));
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  fireEvent.click(await screen.findByRole("button", { name: "Generate payment link" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Pay online" }));
   expect(await screen.findByText(copy)).toBeVisible();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status, code });
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
@@ -85,7 +85,7 @@ it.each(screens)("$label checkout offers Retry for a payment provider outage", a
     code: "payments_unavailable", detail: "Payments are temporarily unavailable.",
   })).mockResolvedValueOnce({ checkout_url: "https://checkout.example.test/retried" });
   const client = show(surface, submit);
-  fireEvent.click(await screen.findByRole("button", { name: "Generate payment link" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Pay online" }));
   const retry = await screen.findByRole("button", { name: "Retry" });
   expect(screen.getByText("Online payment isn't available for this charge right now. Pay at the space, or try again later.")).toBeVisible();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 503, code: "payments_unavailable" });
@@ -101,7 +101,7 @@ it.each(screens)("$label checkout stays absent when payment at the space is the 
   const submit = vi.fn();
   show(surface, submit, { ...pending, online_payment_available: false });
   expect(await screen.findByText("Pay at the space")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Generate payment link" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Pay online" })).toBeNull();
   expect(submit).not.toHaveBeenCalled();
 });
 
@@ -119,6 +119,6 @@ it.each(screens)("$label payment read conceals an out-of-scope list without offe
   expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeVisible();
   expect(client.getQueryState([...surface.cache, 7, 1])?.error).toMatchObject({ status: 404, code: "not_found" });
   expect(screen.queryByText("Laser booking")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Generate payment link" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Pay online" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });

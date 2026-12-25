@@ -10,16 +10,14 @@ from rest_framework.exceptions import PermissionDenied
 from apps.accounts import rbac
 from apps.accounts.rbac_roles import additional_roles_prefetch
 from apps.audit import services as audit
-from apps.makerspaces.guards import require_feature_locked, require_module
+from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
-from apps.makerspaces.self_service_access import own_membership
+from apps.makerspaces.self_service_access import own_active_membership
 
 
 def _locked_membership(actor, makerspace_id):
-    makerspace = require_feature_locked(makerspace_id, "membership.self_service")
-    require_module(makerspace, "membership")
-    require_module(makerspace, "member_accounts")
-    own_membership(actor, makerspace_id)
+    makerspace = require_module_locked(makerspace_id, "membership")
+    own_active_membership(actor, makerspace_id)
     membership = rbac.scope_by_makerspace(actor, MakerspaceMembership.objects.all()).select_for_update().get(
         makerspace_id=makerspace_id, user=actor, status="active",
     )

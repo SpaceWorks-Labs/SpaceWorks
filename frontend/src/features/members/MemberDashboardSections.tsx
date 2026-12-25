@@ -68,18 +68,19 @@ export function MemberIncludedHours({ rows }: { rows: MemberActivity["included_h
 
 /** `currency` is the space's membership currency (the admission settings' joining-fee currency, which the
  *  dues amount is an alias of); the dues payload itself carries none. Without it the bare amount shows. */
-export function MemberDues({ dues, currency }: { dues: MemberActivity["membership_dues"]; currency?: string }) {
+export function MemberDues({ dues, currency, term }: { dues: MemberActivity["membership_dues"]; currency?: string; term?: MemberActivity["membership_term"] }) {
   if (!dues) return null;
   // `null` is "we could not read the ledger", not "nothing is owed". Kept apart all the
   // way to the screen: collapsing them here would quietly tell a member they are clear.
   const unavailable = dues.outstanding_by_currency === null;
   const outstanding = Object.entries(dues.outstanding_by_currency ?? {});
   // The server names the dues currency; the admission settings' currency is the fallback for an older payload.
-  const feeCurrency = dues.dues_currency || currency;
+  // The fee is the member's own term's price; `dues_amount` is the joining fee and is not shown as theirs.
+  const feeCurrency = term?.currency || dues.dues_currency || currency;
   return (
     <section className="desk-panel p-5">
       <h2 className="title-panel">{t`Membership fee`}</h2>
-<div className="mt-3 grid gap-3 sm:grid-cols-2"><StatCard label={t`Membership fee`} value={feeCurrency ? formatMoney(dues.dues_amount, feeCurrency) : dues.dues_amount} />{outstanding.map(([currency, amount]) => <StatCard key={currency} label={outstanding.length > 1 ? t`Outstanding (all charges, ${ph({ currency: currency.toUpperCase() })})` : t`Outstanding (all charges)`} value={formatMoney(amount, currency)} />)}</div>
+<div className="mt-3 grid gap-3 sm:grid-cols-2">{term?.price != null ? <StatCard label={t`Membership fee`} value={feeCurrency ? formatMoney(term.price, feeCurrency) : term.price} /> : null}{outstanding.map(([currency, amount]) => <StatCard key={currency} label={outstanding.length > 1 ? t`Outstanding (all charges, ${ph({ currency: currency.toUpperCase() })})` : t`Outstanding (all charges)`} value={formatMoney(amount, currency)} />)}</div>
       {unavailable ? (
         <p className="mt-1 text-sm text-muted">
           {t`Outstanding balance is unavailable right now.`}</p>

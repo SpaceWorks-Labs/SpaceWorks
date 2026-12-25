@@ -151,7 +151,6 @@ const OPEN_FOR_REVIEW: Record<string, string> = {
   "features/incidents/IncidentFields.tsx#draft.links[key]": "value converted elsewhere",
   "features/kiosk/KioskOnlineHandover.tsx#requestId": "value converted elsewhere",
   "features/members/apiAccess/PersonalApiAccessPage.tsx#days": "value converted elsewhere",
-  "features/members/MemberAdmission.tsx#requestId": "value converted elsewhere",
   "features/members/MemberVerifierPanel.tsx#membershipId": "value converted elsewhere",
   "features/notifications/ChannelSetupForm.tsx#draft.quotas[key] ?? \"\"": "handler converts",
   "features/printing/PublicPrintRequestForm.tsx#form.quantity": "handler converts",

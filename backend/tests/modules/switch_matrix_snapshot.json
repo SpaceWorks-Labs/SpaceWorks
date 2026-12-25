@@ -11470,7 +11470,7 @@
    "not_found",
    null
   ],
-  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch": [
+  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch": [
    404,
    "not_found",
    null
@@ -12983,7 +12983,7 @@
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports/<uuid:job_id>/download",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/cancel",
-  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch",
+  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/files",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/files/complete",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/photo",
@@ -24502,7 +24502,7 @@
    "module_disabled",
    "membership"
   ],
-  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch": [
+  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch": [
    404,
    "module_disabled",
    "membership"
@@ -26802,7 +26802,7 @@
     "member_accounts",
     "membership"
    ],
-   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch": [
+   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch": [
     "member_accounts",
     "membership"
    ],
@@ -28379,7 +28379,7 @@
     "module_disabled",
     "membership"
    ],
-   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch": [
+   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch": [
     404,
     "module_disabled",
     "membership"
@@ -28865,7 +28865,7 @@
    "POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports",
    "POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports/<uuid:job_id>/download",
    "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/cancel",
-   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch",
+   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch",
    "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/photo",
    "POST /api/v1/member/makerspaces/<int:makerspace_id>/event-series/<int:series_id>/passes/",
    "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:event_id>/orders/",
@@ -30445,7 +30445,7 @@
    "member_accounts",
    "membership"
   ],
-  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch": [
+  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch": [
    "member_accounts",
    "membership"
   ],
@@ -42067,7 +42067,7 @@
    "not_found",
    null
   ],
-  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch": [
+  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch": [
    404,
    "not_found",
    null
@@ -43547,7 +43547,7 @@
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports/<uuid:job_id>/download",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/cancel",
-  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch",
+  "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/files",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/files/complete",
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/photo",

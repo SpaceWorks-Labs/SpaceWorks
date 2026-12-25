@@ -10,7 +10,7 @@
 A staff member opening a renewal term by hand IS the approval, so `create_term` is never gated: the
 conditions guard the automatic path (`membership_renewals._open_next`) and the member's own re-confirmation.
 """
-from datetime import date
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -139,6 +139,16 @@ def current_term(membership):
     from apps.makerspaces.models import MembershipTerm
     return (MembershipTerm.objects.filter(membership=membership, status="active").select_related("plan")
             .order_by("-ends_at", "-pk").first())
+
+
+def reask_pending(membership, now):
+    """Is this member's own re-confirmation what an upcoming renewal still waits for?"""
+    term = current_term(membership)
+    if term is None or term.renewal_reasked_at is not None:
+        return False
+    plan = term.plan
+    return (plan.renewal_reask_answers or plan.renewal_reask_photo) and (
+        term.ends_at - now <= timedelta(days=max(plan.renewal_open_days or 0, 14)))
 
 
 def _admission_row(membership):

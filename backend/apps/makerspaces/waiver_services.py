@@ -1,18 +1,21 @@
 """Locked, audited waiver publishing and acceptance."""
 
+import logging
+
 from django.utils.translation import gettext
 from apps.core.lock_order import lock_makerspace, lock_related_makerspaces
 from apps.accounts.account_kind_guards import require_member_account
 
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
 from apps.makerspaces.staff_authority import lock_and_validate_staff_authority
 
+logger = logging.getLogger(__name__)
 WITNESS_ACTIONS = (rbac.Action.MANAGE_MEMBERS, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.ISSUE_DIRECT_LOAN)
 
 
@@ -32,7 +35,18 @@ def publish_waiver(actor, makerspace, body, version):
                                                  is_active=True, created_by=actor)
         audit.record(actor, "makerspace.waiver_published", makerspace=makerspace, target=waiver,
                      meta={"version": version})
+        transaction.on_commit(lambda: _announce(makerspace.pk))
         return waiver
+
+
+def _announce(makerspace_id):
+    """Queue the member notices; a broker that is down never undoes a published waiver."""
+    from apps.makerspaces.tasks_membership import notify_waiver_published_task as task
+    from apps.operations.durable_dispatch import resident_delivery
+    try:
+        task.apply_async((makerspace_id,), retry=False) if resident_delivery() else task(makerspace_id)
+    except Exception:
+        logger.exception("waiver_notice_enqueue_failed", extra={"makerspace_id": makerspace_id})
 
 
 def deactivate_waiver(actor, makerspace):
@@ -46,7 +60,17 @@ def deactivate_waiver(actor, makerspace):
         return waiver
 
 
-def accept_waiver(actor_membership):
+class WaiverChanged(APIException):
+    """409: the member read an older version than the one that is now current."""
+
+    status_code = 409
+
+    def __init__(self):
+        self.detail = {"detail": gettext("The waiver changed. Read the new version before accepting it."),
+                       "code": "waiver_changed"}
+
+
+def accept_waiver(actor_membership, version=None):
     require_member_account(actor_membership.user)
     with transaction.atomic():
         membership = lock_related_makerspaces(
@@ -58,6 +82,8 @@ def accept_waiver(actor_membership):
         waiver = MakerspaceWaiver.objects.select_for_update().filter(makerspace=membership.makerspace, is_active=True).first()
         if waiver is None:
             return membership, None
+        if version is not None and version != waiver.version:
+            raise WaiverChanged()
         membership.waiver_accepted_at = timezone.now()
         membership.waiver_version_accepted = waiver.version
         membership.accepted_waiver = waiver

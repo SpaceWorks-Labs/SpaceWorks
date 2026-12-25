@@ -41,7 +41,7 @@
   "routes": [
    "device-printer-job-result POST"
   ],
-  "reason": "DevicePrinterResultView calls report_result_acknowledgement, which records through report_result; the test calls report_result for an unacknowledged and a rotated command and asserts both refusals."
+  "reason": "DevicePrinterResultView calls report_result_acknowledgement; it and report_result both record through claim_result, which makes both refusals; the test calls report_result for an unacknowledged and a rotated command and asserts both refusals."
  },
  {
   "node": "tests/hosting_requests/test_workflow.py::test_accept_and_reject_each_write_exactly_one_literal_audit_row",
@@ -63,27 +63,6 @@
    "control-action hosting_requests.hostingrequest.accept_selected"
   ],
   "reason": "The control action accept_selected calls workflow.accept with the signed-in user; the test calls it as a space manager and asserts PermissionDenied."
- },
- {
-  "node": "tests/events/test_closed_event_member_programme_evtgd.py::test_application_commands_apply_on_a_closed_event",
-  "routes": [
-   "events-programme-member-application-withdraw POST"
-  ],
-  "reason": "The test runs the route tests of test_member_programme_routes_cx11a, which send this command through its route, with the event already closed."
- },
- {
-  "node": "tests/events/test_closed_event_member_programme_evtgd.py::test_gallery_consent_commands_apply_on_a_closed_event",
-  "routes": [
-   "events-programme-member-gallery-consent-withdraw POST"
-  ],
-  "reason": "The test runs the route tests of test_member_programme_routes_cx11a, which send this command through its route, with the event already closed."
- },
- {
-  "node": "tests/events/test_closed_event_member_programme_evtgd.py::test_team_commands_apply_on_a_closed_event",
-  "routes": [
-   "events-programme-member-teams-accept POST"
-  ],
-  "reason": "The test runs the route tests of test_member_programme_routes_cx11a, which send this command through its route, with the event already closed."
  },
  {
   "node": "tests/makerspaces/test_guest_staff_invites_2292.py::test_a_priced_offer_shows_its_price_and_is_owed_only_after_accepting",

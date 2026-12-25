@@ -84,7 +84,8 @@ def reached(seen, *routes):
 M = "events-programme-member-"
 A = "events-programme-admin-"
 ROUTES = {
-    "application": {"date-review": [("POST", M + "application-date-review")]},
+    "application": {"withdraw": [("POST", M + "application-withdraw")],
+                    "date-review": [("POST", M + "application-date-review")]},
     "role": {"withdraw": [("POST", M + "role-application-withdraw")],
              "date-review": [("POST", M + "role-application-date-review")],
              "decline": [("POST", M + "role-application-decline")]},
@@ -93,10 +94,13 @@ ROUTES = {
               "signup-check-out": [("POST", M + "shift-signup-check-out")]},
     "team": {"create": [("POST", M + "teams-list")], "edit": [("PATCH", M + "teams-detail")],
              "join-request": [("POST", M + "teams-join-request")],
+             "accept": [("POST", M + "teams-accept")],
              "decline-request": [("POST", M + "team-decline-request")],
              "remove-member": [("POST", M + "team-remove-member")],
              "comments-post": [("POST", M + "team-comments")],
              "finder-me-patch": [("PATCH", M + "team-finder-me")]},
+    "gallery": {"grant": [("POST", M + "gallery-consent-grant")],
+                "withdraw": [("POST", M + "gallery-consent-withdraw")]},
     "help": {"help-collection:post": [("POST", M + "help-collection")],
              "help-comments:post": [("POST", M + "help-comments")],
              "help-cancel": [("POST", M + "help-cancel")], "help-reopen": [("POST", M + "help-reopen")],
@@ -172,8 +176,9 @@ def test_help_and_office_hours_commands_enforce_closed_event_contract(closed, op
 
 
 @pytest.mark.parametrize("operation", ["grant", "withdraw"])
-def test_gallery_consent_commands_apply_on_a_closed_event(closed, operation):
+def test_gallery_consent_commands_apply_on_a_closed_event(closed, operation, hits):
     gallery.test_gallery_member_consent_keeps_owned_generation_and_revision(operation, "events", False)
+    reached(hits, *ROUTES["gallery"][operation])
 
 
 @pytest.mark.parametrize("operation", ["resume-consents:post", "resume-consent-revoke"])

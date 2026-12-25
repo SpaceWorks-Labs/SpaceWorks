@@ -72,9 +72,12 @@ function OpenPeriodForm({ machineId, period }: { machineId: number; period: Down
   const update = useUpdateDowntime(machineId);
   const [reason, setReason] = useState(period.reason);
   const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
-  const [back, setBack] = useState(() => spaceZone ? isoToWallTime(period.expected_back_at, spaceZone) : localInputValue(period.expected_back_at));
+  const [loaded] = useState(() => spaceZone ? isoToWallTime(period.expected_back_at, spaceZone) : localInputValue(period.expected_back_at));
+  const [back, setBack] = useState(loaded);
+  // Untouched, the stored moment is sent back as it is (decision 2339).
+  const backAt = () => back === loaded ? period.expected_back_at ?? null : back ? wallTimeToIso(back, spaceZone) ?? null : null;
   return <form className="grid gap-2 sm:grid-cols-2" onSubmit={event => { event.preventDefault();
-    update.mutate({ reason: reason.trim(), expected_back_at: back ? wallTimeToIso(back, spaceZone) ?? null : null }); }}>
+    update.mutate({ reason: reason.trim(), expected_back_at: backAt() }); }}>
     <label className="eyebrow grid gap-1">{t`Reason`}<input className="desk-input" maxLength={300} value={reason} onChange={event => { update.reset(); setReason(event.target.value); }} /></label>
     <label className="eyebrow grid gap-1">{spaceZone ? t`Expected back (space time, ${ph({ spaceZone })})` : t`Expected back`}<input className="desk-input w-full min-w-0" type="datetime-local" value={back} onChange={event => { update.reset(); setBack(event.target.value); }} /></label>
     <button className="desk-button-primary w-fit" disabled={update.isPending}>{update.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save downtime`}</button>

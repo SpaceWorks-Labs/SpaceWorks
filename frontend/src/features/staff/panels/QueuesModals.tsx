@@ -47,10 +47,14 @@ export function ReturnDueModal({
     if (open) setReturnDueAt(defaultValue);
   }, [defaultValue, open]);
   useEffect(() => setEdited(false), [notice, open]);
+  // Saved unchanged, the stored moment is kept: on the clock-change night a time that comes twice would otherwise read
+  // back as its first occurrence (decision 2339).
+  const dueInstant = () => returnDueAt === defaultValue && row?.return_due_at ? row.return_due_at
+    : returnDueAt ? wallTimeToIso(returnDueAt, knownZone(timeZone)) ?? "" : "";
 
   return (
     <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Set due for request #${ph({ id: row.id })}` : t`Set due`} formId="return-due-form" pending={pending} submitLabel={t`Save due date`}>
-      <form id="return-due-form" className="grid gap-3" onSubmit={(event) => submitForm(event, () => onSubmit({ returnDueAt: returnDueAt ? wallTimeToIso(returnDueAt, knownZone(timeZone)) ?? "" : "" }))}>
+      <form id="return-due-form" className="grid gap-3" onSubmit={(event) => submitForm(event, () => onSubmit({ returnDueAt: dueInstant() }))}>
         <label className="grid gap-1 text-sm">
           <span className="font-medium text-ink">{timeZone && knownZone(timeZone) ? t`Return due date and time (space time, ${ph({ timeZone })})` : t`Return due date and time`}</span>
           <input className="desk-input" type="datetime-local" value={returnDueAt} disabled={pending} onChange={(event) => { setReturnDueAt(event.target.value); setEdited(true); }} />

@@ -66,11 +66,13 @@ export function otherZone(timeZone?: string): boolean {
 }
 
 /** A moment on the clock of `timeZone` (a space's or an event's), naming the zone when it is not the reader's
- *  (decision 2236). Components, not dateStyle/timeStyle: those cannot be combined with timeZoneName. */
+ *  (decision 2236). Components, not dateStyle/timeStyle: those cannot be combined with timeZoneName. A zone this
+ *  browser does not know falls back to the reader's clock and names it, so nobody takes it for the space's
+ *  (space-clock-r2 F8). */
 export function formatZonedDateTime(value: DateInput, timeZone?: string | null): string {
   const zone = knownZone(timeZone);
   return formatDateTime(value, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-    timeZone: zone, timeZoneName: otherZone(zone) ? "short" : undefined });
+    timeZone: zone, timeZoneName: otherZone(zone) || (timeZone && !zone) ? "short" : undefined });
 }
 
 /** Today as YYYY-MM-DD on the clock of `timeZone` (the space's zone), not the browser's or UTC. */
@@ -98,6 +100,8 @@ export function isoToWallTime(iso: string | null | undefined, timeZone?: string)
  * A `datetime-local` value ("2026-12-01T09:30") read as wall-clock time in `timeZone` (the space's
  * zone), as a UTC ISO string. Without a zone, or with an unknown one, the browser's zone is used.
  * Decision 627: a member booking from another zone picks the space's 09:30, not their own.
+ * The clock-change night follows the server (`makerspaces/local_time.py` `_wall_bound`, decision 2339): a time that
+ * comes twice means the first, and a time that does not exist moves forward to the next one that does.
  */
 export function wallTimeToIso(value: string, timeZone?: string): string | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
@@ -113,9 +117,13 @@ export function wallTimeToIso(value: string, timeZone?: string): string | undefi
   };
   try {
     const wall = Date.UTC(y, mo - 1, d, h, mi);
-    let instant = wall - offsetAt(wall);
-    instant = wall - offsetAt(instant); // a second pass settles a daylight-saving boundary
-    return new Date(instant).toISOString();
+    const day = 86_400_000;
+    // The offsets in force a day either side catch both sides of any change near the typed time.
+    const candidates = [...new Set([wall - day, wall, wall + day].map(offsetAt))].map(offset => wall - offset);
+    const readBack = (instant: number) => instant + offsetAt(instant);
+    const valid = candidates.filter(instant => readBack(instant) === wall);
+    const instant = valid.length ? Math.min(...valid) : Math.min(...candidates.filter(instant => readBack(instant) > wall));
+    return Number.isFinite(instant) ? new Date(instant).toISOString() : undefined;
   } catch {
     return local.toISOString();
   }

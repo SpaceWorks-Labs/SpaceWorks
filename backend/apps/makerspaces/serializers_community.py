@@ -128,7 +128,7 @@ class ConsentHistorySerializer(ConsentSerializer):
 
 class MinorProfileSerializer(serializers.Serializer):
     id = serializers.IntegerField()
-    record_version = serializers.CharField(help_text="Send it back with a change; it names this state of the record.")
+    record_version = serializers.CharField(help_text="Send it back with a change; it names this state of the record and its consent.")
     user_id = serializers.IntegerField()
     user_name = serializers.CharField()
     age = serializers.IntegerField(allow_null=True, help_text="Whole years; null when only 'under age' was declared.")
@@ -180,7 +180,7 @@ def user_name(user, *, include_username=True):
 
 def staff_minor_payload(profile):
     consent = current_consent(profile)
-    return {"id": profile.pk, "record_version": record_version(profile), "user_id": profile.user_id, "user_name": user_name(profile.user),
+    return {"id": profile.pk, "record_version": record_version(profile, consent), "user_id": profile.user_id, "user_name": user_name(profile.user),
             "age": age_of(profile), "declared_under_age": profile.declared_under_age,
             "guardian_user_id": profile.guardian_user_id, "guardian_account_name": user_name(profile.guardian_user),
             "guardian_account_email": "",  # filled by `with_guardian_accounts` for a viewer who may read it

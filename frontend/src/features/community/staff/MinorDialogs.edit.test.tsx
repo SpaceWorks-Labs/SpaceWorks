@@ -450,3 +450,17 @@ it("shows on the field which account numbers an address may mean", async () => {
   expect(who).toHaveAttribute("aria-invalid", "true");
   expect(who).toHaveValue("family@example.org");
 });
+
+// screens-07 r7 F1: a consent signed while the dialog was open was ended by a save that never asked.
+it("asks whose detail it is when somebody signed while the dialog was open", async () => {
+  const dialog = await openEdit({ guardian_phone: "", consent_state: "none", current_consent_id: null, record_version: "old" });
+  refuse({ guardian_phone: "", current_consent_signer: "Pat Young", record_version: "new" });
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(await within(dialog).findByText("Pat Young signed the consent on file.")).toBeVisible();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(bodies("/minors")).toHaveLength(2));
+  expect(bodies("/minors")[1]).toEqual({ user_id: 40, record_version: "new", guardian_name: "Pat Young", guardian_phone: "555 0199", guardian_change: "correction" });
+});

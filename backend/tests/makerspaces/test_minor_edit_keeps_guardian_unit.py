@@ -52,6 +52,9 @@ def world(monkeypatch):
     monkeypatch.setattr(guardian_link, "connected_addresses", lambda profile: ["digest"])
     state.signer = "Ida Signer"  # who signed the consent on file, until a save ends it
     monkeypatch.setattr(minors, "signed_by", lambda profile: None if state.revoked else state.signer)
+    state.consent_pk = 27
+    monkeypatch.setattr(minors, "current_consent", lambda profile: None if state.revoked or state.signer is None
+                        else SimpleNamespace(pk=state.consent_pk))
     state.mailed = []
     monkeypatch.setattr(minors, "due_after_save", lambda actor, profile: not state.mailed.append(profile.guardian_email))
     state.save = lambda **values: minors.record_minor(SimpleNamespace(pk=9), SimpleNamespace(pk=1), SimpleNamespace(pk=40), **values)
@@ -242,10 +245,23 @@ def test_somebody_no_longer_a_minor_is_recorded_again_by_naming_that_record(worl
     assert world.profile.cleared_at is None and world.guardian() == KEPT and world.revoked == []
 
 
-def test_an_account_merge_is_a_new_version():
-    before = _profile(guardian_user=_account(5, "Ada Account"))
-    after = _profile(guardian_user=_account(6, "Ada Account"))
-    assert guardian_change.record_version(before) != guardian_change.record_version(after)
+# screens-07 r7 F1: these change what the dialog decides on without saving the record.
+@pytest.mark.parametrize("change", [
+    lambda world: setattr(world, "consent_pk", 28), lambda world: world.revoked.append(1), lambda world: setattr(world, "signer", None),
+    lambda world: setattr(world.profile, "guardian_user", _account(6, "Ada Account")),
+    lambda world: setattr(world.profile, "guardian_user", _account(5, "Ada Married")),
+    lambda world: setattr(world.profile, "guardian_user", _account(5, "Ada Account", "new@example.org")),
+    lambda world: setattr(world.profile, "guardian_phone", ""), lambda world: setattr(world.profile, "date_of_birth", ""),
+], ids=["signed-again", "revoked", "expired", "account-merged", "account-renamed", "account-address", "contact-erased", "birth-date-erased"])
+def test_what_is_written_elsewhere_is_a_new_version(world, change):
+    world.profile = _profile(guardian_user=_account(5, "Ada Account"))
+    version = guardian_change.record_version(world.profile)
+    assert guardian_change.record_version(world.profile) == version and "Ada" not in version and len(version) <= 80
+    change(world)
+    signed_before, told = len(world.revoked), world.profile.guardian_email
+    with pytest.raises(guardian_change.RecordChanged):
+        world.save(guardian_name="Lee Other", record_version=version)
+    assert len(world.revoked) == signed_before and world.audited == [] and world.profile.guardian_email == told
 
 
 # screens-07 r4 F2 (decision 2313): every save mailed the guardian again, without the daily limit.

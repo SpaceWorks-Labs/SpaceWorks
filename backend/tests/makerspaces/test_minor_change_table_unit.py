@@ -138,3 +138,16 @@ def test_who_signed_the_consents_on_file(monkeypatch, current, names, signer):
     monkeypatch.setattr(guardian_change, "GuardianConsent", SimpleNamespace(objects=SimpleNamespace(
         filter=lambda **kw: [SimpleNamespace(signed_name=name) for name in names])))
     assert guardian_change.signed_by(_profile()) == signer
+
+
+# screens-07 r7 F1: the dialog was opened before anybody signed, so it did not ask.
+@pytest.mark.parametrize("added", [PHONE, MAIL, NAME], ids=["phone", "e-mail", "name"])
+def test_a_consent_signed_meanwhile_is_seen_before_a_save_can_end_it(world, added):  # noqa: F811
+    world.signer, world.profile = None, _profile(**NOBODY)
+    opened = guardian_change.record_version(world.profile)
+    world.signer = "Pat Signer"
+    with pytest.raises(guardian_change.RecordChanged) as refused:
+        world.save(**added, record_version=opened)
+    assert refused.value.error_code == "stale_minor_version" and (world.revoked, world.audited, world.mailed) == ([], [], [])
+    world.save(**added, guardian_change=SAME, record_version=guardian_change.record_version(world.profile))
+    assert world.revoked == []

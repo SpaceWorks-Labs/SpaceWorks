@@ -337,3 +337,24 @@ def test_a_connected_guardian_is_asked_again_after_the_consent_ended(mails):
     again = _staff(staff).post(url)
     assert (again.status_code, str(again.data["code"])) == (429, "guardian_asked_recently")
     assert AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_asked_again").count() == 1
+
+
+# screens-07 r7 F1: a save on a list read before the signature ended a consent that was a minute old.
+@pytest.mark.parametrize("ends", [False, True], ids=["signed", "revoked"])
+def test_a_signature_or_its_end_makes_the_open_dialog_old(mails, ends):
+    space, staff, child = _setup(f"guardian-meanwhile-{ends}".lower())
+    _connect(space, child)
+    profile = minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_name="Pat")
+    if ends:
+        consent = minors.sign_consent(staff, profile, "Pat", accepted=True, method="staff_recorded")
+    row = _staff(staff).get(_url("admin-minors", space)).data["results"][0]
+    if ends:
+        minors.revoke_consent(staff, consent)
+    else:
+        minors.sign_consent(staff, profile, "Pat", accepted=True, method="staff_recorded")
+    body = {"user_id": child.pk, "record_version": row["record_version"], "guardian_phone": "+14155550123"}
+    late = _staff(staff).post(_url("admin-minors", space), body, format="json")
+    assert (late.status_code, str(late.data["code"])) == (409, "stale_minor_version")
+    assert late.data["current"]["consent_state"] == ("none" if ends else "valid")
+    profile.refresh_from_db()
+    assert profile.guardian_phone == "" and (minors.current_consent(profile) is None) is ends

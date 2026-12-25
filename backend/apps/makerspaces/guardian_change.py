@@ -6,7 +6,10 @@ answer decides about any changed name, e-mail or phone; without it the change is
 correction to an address that is not the account's disconnects the account and ends the consents IT signed; a
 signature taken at the desk came from the guardian and stays. The connected person can also leave by themselves.
 """
+import json
+
 from django.db import transaction
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -36,9 +39,22 @@ class AlreadyRecorded(RecordChanged):
             "This person is already recorded, so nothing was saved. Check the current record and change it there."))
 
 
-def record_version(profile):
-    """Names one saved state. The account is in it too, because an account merge moves it without a save."""
-    return f"{profile.guardian_user_id or 0}.{profile.updated_at.isoformat()}"
+_LOOK_UP = object()
+
+
+def record_version(profile, consent=_LOOK_UP):
+    """Names what a change is decided on: the record, the current consent and what the connected account is called.
+
+    The save time alone misses what is written elsewhere: a signature or its end, an account merge, a changed name or
+    address of the account, details erased with an account (screens-07 r7 F1). Keyed, because it holds private details.
+    """
+    from .minors import current_consent
+    from .serializers_community import user_name
+    consent, account = current_consent(profile) if consent is _LOOK_UP else consent, profile.guardian_user
+    state = [profile.updated_at.isoformat(), consent.pk if consent else None, profile.date_of_birth, profile.declared_under_age,
+             bool(profile.cleared_at), profile.guardian_name, profile.guardian_email, profile.guardian_phone,
+             [account.pk, user_name(account), account.email] if account else None]
+    return salted_hmac("makerspaces.minor_record_version.v1", json.dumps(state)).hexdigest()[:40]
 
 
 def require_current(profile, version, only_new=False):

@@ -1,7 +1,7 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { formatLocale } from "../../lib/format";
+import { formatZonedDateTime, knownZone } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { ConfirmDialog, ErrorBlock, ListRow, OverflowMenu, Pagination, SearchField, SegmentedControl, StatusBadge, Tabs } from "../../components/ui";
 import { QueryContent } from "../../components/layouts/LayoutFrame";
@@ -15,6 +15,7 @@ import { RequestedPrice } from "./pricing/RequestedPrice";
 import { linkedEventText } from "./BookingAgenda";
 import { BulkDecisionBar } from "./bulk/BulkDecisionBar";
 import { useCrossLink } from "./crossLinks/staffHref";
+import { StaffListContext } from "./StaffListContext";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useQueryClient } from "@tanstack/react-query";
 import { bookingRefusalError } from "../bookings/bookingRefusals";
@@ -38,9 +39,9 @@ export function queueTabs(counts: QueuePage["status_counts"]) {
     count: option.value === "all" ? total : counts?.[option.value] }));
 }
 
-function when(booking: Booking) {
-  const format = new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
-  return `${format.format(new Date(booking.starts_at))} – ${format.format(new Date(booking.ends_at))}`;
+/** On the space's clock, named when it is not the reader's (decision 2306). */
+function when(booking: Booking, zone?: string) {
+  return `${formatZonedDateTime(booking.starts_at, zone)} – ${formatZonedDateTime(booking.ends_at, zone)}`;
 }
 
 type Finish = { booking: Booking; action: Extract<BookingAction, "complete" | "no-show"> };
@@ -55,6 +56,7 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
   onOpenBooking: (booking: Booking) => void;
 }) {
   const [page, setPage] = useState(1);
+  const zone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const [spaceChoice, setSpaceChoice] = useState<PickerOption | null>(null);
   const space = spaceChoice?.id ?? 0;
   const [search, setSearch] = useState("");
@@ -96,7 +98,7 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
       {action.error && !rejecting && !finishing ? <ErrorBlock error={bookingRefusalError(action.error) ?? action.error} /> : null}
       {/* Decision 242 / U5: approve or reject this page's waiting requests together (all or nothing). */}
       {status === "pending" ? <BulkDecisionBar title={t`Decide several booking requests`}
-        rows={(data?.results ?? []).filter(booking => booking.status === "pending").map(booking => ({ id: booking.id, label: `${booking.name} · ${booking.space_name ?? t`Space`} · ${when(booking)}` }))}
+        rows={(data?.results ?? []).filter(booking => booking.status === "pending").map(booking => ({ id: booking.id, label: `${booking.name} · ${booking.space_name ?? t`Space`} · ${when(booking, zone)}` }))}
         decisions={[{ key: "approve", label: t`Approve` }, { key: "reject", label: t`Reject`, needsReason: true, danger: true }]}
         path={decision => `/admin/bulk/bookings/${decision}`}
         onDone={() => { void queryClient.invalidateQueries({ queryKey: ["booking-queue"] }); void queryClient.invalidateQueries({ queryKey: ["booking-space"] }); void queryClient.invalidateQueries({ queryKey: ["dashboard", makerspaceId] }); }} /> : null}
@@ -106,8 +108,8 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
           {data?.results.map(booking => {
             const memberHref = booking.member_id ? link("members", { member: booking.member_id }) : undefined;
             return <li key={booking.id}>
-              <ListRow title={booking.name} identity={{ kind: "date", date: booking.starts_at }}
-                meta={<>{booking.space_name ?? t`Space`} · {when(booking)} · <span className="tabular-nums">#{booking.id}</span>
+              <ListRow title={booking.name} identity={{ kind: "date", date: booking.starts_at, timeZone: zone }}
+                meta={<>{booking.space_name ?? t`Space`} · {when(booking, zone)} · <span className="tabular-nums">#{booking.id}</span>
                   {booking.linked_event ? <span className="mt-1 block font-medium text-ink">{linkedEventText(booking.linked_event)}</span> : null}
                   {booking.is_house ? <span className="mt-1 block">{t`House booking (no member, no charge)`}</span> : null}
                   {booking.organization_name ? <span className="mt-1 block">{t`For organization: ${ph({ organizationName: booking.organization_name })}`}</span> : null}

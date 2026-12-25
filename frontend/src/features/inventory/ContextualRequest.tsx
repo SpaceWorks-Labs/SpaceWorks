@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { memberRequest } from "../../lib/api";
-import { formatDateTime } from "../../lib/format";
+import { formatZonedDateTime } from "../../lib/format";
 import type { EventHistory } from "../events/eventHistoryApi";
 import type { MemberBooking } from "../bookings/MyBookings";
 import { EquipmentPurpose, type EquipmentPurposeValue } from "./EquipmentPurpose";
@@ -42,7 +42,7 @@ export function ContextualRequest({ scope, slug, makerspaceId, eventsEnabled, bo
   const eventChoices = events.isError ? [] : (events.data?.registrations ?? []).filter(row => ["registered", "attended"].includes(row.status))
     .map(row => ({ registrationId: row.registration_id, label: row.event.title }));
   const bookingChoices = bookings.isError ? [] : (bookings.data?.results ?? []).filter(row => row.status === "confirmed")
-    .map(row => ({ token: row.public_token, label: `${row.space_name} - ${formatDateTime(row.starts_at)}` }));
+    .map(row => ({ token: row.public_token, label: `${row.space_name} - ${formatZonedDateTime(row.starts_at, row.timezone)}` }));
   const selectedAllowed = (!value.eventRegistrationId || eventsEnabled && !events.isError && eventChoices.some(row => row.registrationId === value.eventRegistrationId))
     && (!value.bookingToken || bookingsEnabled && !bookings.isError && bookingChoices.some(row => row.token === value.bookingToken));
   async function finish(result: Promise<SelfResult | undefined>) {

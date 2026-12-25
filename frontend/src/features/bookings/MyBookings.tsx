@@ -104,7 +104,7 @@ function OwnBookings({ slug, recipient, canReport, canReportMachines, initialPer
     {bookings.error ? <ErrorBlock error={bookings.error instanceof Error ? bookings.error : new Error(t`Couldn't load bookings. Try again.`)} onRetry={() => void bookings.refetch()} /> : null}
     {bookings.data?.results.length === 0 ? <EmptyState message={period === "upcoming" ? t`No upcoming bookings. Book a bench or room when you need one.` : t`No past bookings yet. Your visits will appear here.`} /> : null}
     <ul className="mt-3 space-y-3">
-      {bookings.data?.results.map(booking => <li key={booking.public_token}><ListRow title={booking.space_name} identity={{ kind: "date", date: booking.starts_at }}
+      {bookings.data?.results.map(booking => <li key={booking.public_token}><ListRow title={booking.space_name} identity={{ kind: "date", date: booking.starts_at, timeZone: booking.timezone }}
         meta={<>{dateLabel(booking.starts_at, booking.timezone)} – {dateLabel(booking.ends_at, booking.timezone)} ({booking.timezone}){booking.can_cancel ? <span className="mt-1 block">{t`Cancel before ${ph({ dateLabel: dateLabel(booking.cancellation_cutoff_at, booking.timezone) })}.`}</span> : null}
           {booking.decision_reason ? <span className="mt-1 block">{t`Reason from staff: ${ph({ decisionReason: bookingReasonText(booking.decision_reason) })}`}</span> : null}
           {booking.departure_outcome ? <span className="mt-1 block">{t`Checked out: ${ph({ outcome: OUTCOME_LABELS[booking.departure_outcome] })}`}</span> : null}

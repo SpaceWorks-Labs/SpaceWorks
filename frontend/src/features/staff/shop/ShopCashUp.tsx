@@ -27,7 +27,9 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
   const query = useQuery({ queryKey: staffShopKeys.cash(makerspaceId), queryFn: () => listCashSessions(makerspaceId) });
   // A drawer waiting for its second check blocks nobody (decision 2147): a new one can be opened beside it.
   const drawer = query.data?.results.find(row => row.status === "open") ?? null;
-  const waiting = query.data?.results.find(row => row.status === "closing") ?? null;
+  // Of several waiting counts, show one this person may confirm, so an older one is not stuck behind a newer.
+  const closing: (ShopCashSession & { may_confirm?: boolean })[] = query.data?.results.filter(row => row.status === "closing") ?? [];
+  const waiting = closing.find(row => row.may_confirm) ?? closing[0] ?? null;
   const [view, setView] = useState<"check" | "drawer" | null>(null);
   const current = view === "check" ? waiting : view === "drawer" ? drawer : drawer ?? waiting;
   const settings = useQuery({ queryKey: staffShopKeys.settings(makerspaceId), queryFn: () => fetchSettings(makerspaceId),
@@ -38,6 +40,10 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
   const settle = (session: ShopCashSession) => {
     if (session.status === "closed") setFinished(session);
     setView(null);
+    // The next step, and the next drawer, start empty: nothing typed for one count may close another.
+    setFloat("");
+    setCounted("");
+    setNote("");
     void client.invalidateQueries({ queryKey: staffShopKeys.cash(makerspaceId) });
   };
   const open = useMutation({ mutationFn: () => openCash(makerspaceId, float.trim()), onSuccess: settle });
@@ -96,5 +102,5 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
     error={error ? { size: "inline", tone: "danger", lead: staffShopError(error) } : undefined}
     result={finished ? { tone: Number(finished.variance ?? 0) === 0 ? "success" : "warn", title: t`Drawer closed`,
       summary: <p>{t`Expected ${ph({ expectedCash: money(finished.expected_cash) })}, counted ${ph({ countedCash: money(finished.counted_cash) })}: ${ph({ varianceText: varianceText(finished) })}.`}</p>,
-      next: { label: t`Open a new drawer`, onClick: () => { setFinished(null); setFloat(""); setCounted(""); setNote(""); } } } : undefined} />;
+      next: { label: t`Open a new drawer`, onClick: () => setFinished(null) } } : undefined} />;
 }

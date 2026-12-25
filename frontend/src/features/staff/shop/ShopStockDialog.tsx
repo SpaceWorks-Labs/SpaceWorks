@@ -26,9 +26,10 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
   const operationId = useOperationId();
   const number = Number(value);
   const valid = value.trim() !== "" && Number.isInteger(number) && (kind === "count" ? number >= 0 : number > 0);
-  // Adjustments are a signed delta; a count is turned into the delta from what is on hand now.
+  // Damage and internal use are a signed delta. A count sends what was counted: the server takes the
+  // difference from the record as it is then, so a sale made meanwhile is not undone.
   const quantity = kind === "restock" ? number : kind === "count" ? number - target.onHand : -number;
-  const canSubmit = !pending && valid && quantity !== 0 && (kind === "restock" || Boolean(reason.trim()));
+  const canSubmit = !pending && valid && (kind === "count" || quantity !== 0) && (kind === "restock" || Boolean(reason.trim()));
   const itemLabel = target.label;
   const label = kind === "restock" ? t`How many arrived` : kind === "count" ? t`Counted on the shelf` : t`How many to take out`;
   return <Modal open onClose={() => { if (!pending) onClose(); }} title={mode === "restock" ? t`Restock ${itemLabel}` : t`Adjust ${itemLabel}`}
@@ -39,7 +40,7 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
     <form id="shop-stock" className="grid gap-4" onSubmit={event => {
       event.preventDefault();
       if (!canSubmit) return;
-      const move = { kind, quantity, reason: reason.trim() };
+      const move = kind === "count" ? { kind, counted: number, reason: reason.trim() } : { kind, quantity, reason: reason.trim() };
       onSubmit(move, operationId([target.variantId, move]));
     }}>
       <p className="text-sm text-muted">{t`On hand now: `}<span className="font-semibold tabular-nums text-ink">{target.onHand}</span></p>

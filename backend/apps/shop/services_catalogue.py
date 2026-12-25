@@ -212,8 +212,9 @@ def archive_variant(variant, *, actor):
 
 
 @transaction.atomic
-def move_stock(variant, *, actor, kind, quantity, reason="", idempotency_key=""):
-    """`restock` (+quantity) or an adjustment (count/damage/internal_use, signed delta)."""
+def move_stock(variant, *, actor, kind, quantity=None, reason="", idempotency_key="", counted=None):
+    """`restock` (+quantity) or an adjustment (count/damage/internal_use, signed delta). A count
+    may give `counted`, what is on the shelf, instead of a delta."""
     from apps.inventory.availability import InsufficientStock, adjust_shop_stock, restock_shop
     from .gates import write_allowed
     from .services_returns import mutation_retry
@@ -224,14 +225,19 @@ def move_stock(variant, *, actor, kind, quantity, reason="", idempotency_key="")
     action = "shop.stock_restocked" if kind == "restock" else "shop.stock_adjusted"
     prior, retry_meta = mutation_retry(variant, actor=actor, key=idempotency_key,
                                        actions=("shop.stock_restocked", "shop.stock_adjusted"),
-                                       payload=[kind, int(quantity), reason])
+                                       payload=[kind, int(quantity), reason] if counted is None
+                                       else [kind, "counted", int(counted), reason])
     if prior is not None:
         return variant
     try:
         if kind == "restock":
             row = restock_shop(variant, int(quantity), actor=actor, reason=reason)
         else:
-            row = adjust_shop_stock(variant, int(quantity), kind=kind, actor=actor, reason=reason)
+            before = variant.on_hand
+            row = adjust_shop_stock(variant, int(quantity or 0), kind=kind, actor=actor, reason=reason,
+                                    counted=None if counted is None else int(counted))
+            if counted is not None:
+                quantity = row.on_hand - before
     except InsufficientStock as exc:
         raise ShopRefused("out_of_stock", str(exc) or "Stock cannot go below zero or below what is held.") from None
     audit.record(actor, action, makerspace=variant.makerspace, target=row,

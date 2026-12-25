@@ -212,14 +212,21 @@ def restock(variant, quantity, *, actor, reason=""):
 
 
 @transaction.atomic
-def adjust(variant, delta, *, kind, actor, reason):
-    """A count correction, damage or internal use. Never below zero nor below live holds."""
+def adjust(variant, delta, *, kind, actor, reason, counted=None):
+    """A count correction, damage or internal use. Never below zero nor below live holds.
+
+    A shelf count gives `counted`: the difference is taken from the record under its row lock,
+    so a sale made while the person counted is not undone."""
     ShopStockMovement = _models()[2]
     if kind not in ShopStockMovement.ADJUST_KINDS or not reason.strip():
         raise InsufficientStock("An adjustment needs a kind and a reason.")
     locked = _locked_variants([variant.pk])[variant.pk]
     if locked.linked_product_id:
         raise InsufficientStock("This item draws on an inventory consumable; adjust it in the inventory.")
+    if counted is not None:
+        delta = counted - locked.on_hand
+        if delta == 0:
+            return locked
     if locked.on_hand + delta < locked.held or locked.on_hand + delta < 0:
         raise OutOfStock(locked.pk, locked.on_hand - locked.held)
     before = locked.on_hand

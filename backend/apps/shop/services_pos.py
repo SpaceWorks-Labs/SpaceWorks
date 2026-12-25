@@ -29,15 +29,16 @@ DESK_METHODS = ("cash", "upi", "card_machine")
 
 
 def open_session(space):
-    return ShopCashSession.objects.select_for_update().filter(makerspace=space).exclude(
-        status=ShopCashSession.Status.CLOSED).first()
+    """The drawer taking cash. One closed and waiting for its second check is not it."""
+    return ShopCashSession.objects.select_for_update().filter(
+        makerspace=space, status=ShopCashSession.Status.OPEN).first()
 
 
 def _session_for(space, method, currency):
     if method != "cash" or not feature_enabled(space, "shop.cash_up"):
         return None
     session = open_session(space)
-    if session is None or session.status != ShopCashSession.Status.OPEN:
+    if session is None:
         raise ShopRefused("cash_session_closed", gettext("Open the cash drawer (a cash session) before taking cash."))
     if session.currency != currency:
         raise ShopRefused("cash_session_currency_mismatch", gettext("The open cash drawer uses a different currency."))

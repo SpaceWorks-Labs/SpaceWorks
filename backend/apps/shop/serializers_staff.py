@@ -74,15 +74,23 @@ class ShopProductSerializer(serializers.ModelSerializer):
 
 class ShopStockMoveSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=("restock", "count", "damage", "internal_use"))
-    quantity = serializers.IntegerField(min_value=-100000, max_value=100000)
+    quantity = serializers.IntegerField(min_value=-100000, max_value=100000, required=False)
+    counted = serializers.IntegerField(
+        min_value=0, max_value=100000, required=False,
+        help_text="Shelf count only: what is on the shelf now, instead of a signed quantity.")
     reason = serializers.CharField(max_length=200, allow_blank=True, required=False, default="")
 
     def validate(self, attrs):
+        if "counted" in attrs:
+            if attrs["kind"] != "count" or "quantity" in attrs:
+                raise serializers.ValidationError({"counted": gettext("Only a shelf count takes a counted number.")})
+        elif "quantity" not in attrs:
+            raise serializers.ValidationError({"quantity": gettext("Enter a quantity.")})
         if attrs["kind"] == "restock" and attrs["quantity"] <= 0:
             raise serializers.ValidationError({"quantity": gettext("A restock adds at least one unit.")})
         if attrs["kind"] != "restock" and not attrs.get("reason", "").strip():
             raise serializers.ValidationError({"reason": gettext("Say why the count changed.")})
-        if attrs["quantity"] == 0:
+        if attrs.get("quantity") == 0:
             raise serializers.ValidationError({"quantity": gettext("Enter a change other than zero.")})
         return attrs
 

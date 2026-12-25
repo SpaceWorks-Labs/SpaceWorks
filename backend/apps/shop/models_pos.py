@@ -43,7 +43,8 @@ class ShopCashSession(models.Model):
     class Meta:
         ordering = ["-opened_at", "-pk"]
         constraints = [
-            models.UniqueConstraint(fields=["makerspace"], condition=~Q(status="closed"),
+            # Only one drawer takes cash; one waiting for its second check blocks nobody (decision 2147).
+            models.UniqueConstraint(fields=["makerspace"], condition=Q(status="open"),
                                     name="shop_cash_session_one_open"),
             models.CheckConstraint(condition=Q(opening_float__gte=0), name="shop_cash_session_float_nonnegative"),
             models.CheckConstraint(condition=~Q(status="closed") | Q(closed_at__isnull=False, counted_cash__isnull=False),

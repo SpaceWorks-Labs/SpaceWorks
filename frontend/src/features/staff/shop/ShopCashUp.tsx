@@ -25,7 +25,11 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
   const [note, setNote] = useState("");
   const [finished, setFinished] = useState<ShopCashSession | null>(null);
   const query = useQuery({ queryKey: staffShopKeys.cash(makerspaceId), queryFn: () => listCashSessions(makerspaceId) });
-  const current = query.data?.results.find(row => row.status === "open" || row.status === "closing") ?? null;
+  // A drawer waiting for its second check blocks nobody (decision 2147): a new one can be opened beside it.
+  const drawer = query.data?.results.find(row => row.status === "open") ?? null;
+  const waiting = query.data?.results.find(row => row.status === "closing") ?? null;
+  const [view, setView] = useState<"check" | "drawer" | null>(null);
+  const current = view === "check" ? waiting : view === "drawer" ? drawer : drawer ?? waiting;
   const settings = useQuery({ queryKey: staffShopKeys.settings(makerspaceId), queryFn: () => fetchSettings(makerspaceId),
     enabled: query.isSuccess && !current, retry: false });
   const failedRead = query.error ? query : !current && settings.error ? settings : null;
@@ -33,6 +37,7 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
   const countValid = current !== null && validShopAmount(counted, current.currency);
   const settle = (session: ShopCashSession) => {
     if (session.status === "closed") setFinished(session);
+    setView(null);
     void client.invalidateQueries({ queryKey: staffShopKeys.cash(makerspaceId) });
   };
   const open = useMutation({ mutationFn: () => openCash(makerspaceId, float.trim()), onSuccess: settle });
@@ -46,10 +51,17 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
   ];
   const error = open.error ?? close.error ?? confirm.error;
   const money = (value: string | null | undefined) => shopMoney(value ?? 0, current?.currency ?? finished?.currency ?? settings.data?.currency ?? "");
+  const other = step === "confirm"
+    ? <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => setView("drawer")}>
+      {drawer ? t({ id: "shop.cashUp.backToDrawer", message: "Back to the open drawer" })
+        : t({ id: "shop.cashUp.openAnother", message: "Open a new drawer meanwhile" })}</button>
+    : waiting ? <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => setView("check")}>
+      {t({ id: "shop.cashUp.waitingCount", message: "A count is waiting for a second person" })}</button> : null;
   const work = step === "open" ? <div className="grid gap-4">
     <p>{t`Count the notes and coins you start the day with and enter the total.`}</p>
     <Field label={t`Opening float`}><input className="desk-input min-h-11 tabular-nums" inputMode="decimal" value={float}
       onChange={event => setFloat(event.target.value)} /></Field>
+    {other}
   </div> : current ? <div className="grid gap-4">
     <dl className="grid gap-2 sm:grid-cols-2">
       <div><dt className="text-sm text-muted">{t`Opening float`}</dt><dd className="text-lg font-semibold tabular-nums">{money(current.opening_float)}</dd></div>
@@ -68,6 +80,7 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
       <Field label={t`Note (optional)`} hint={t`Explain any difference.`}><textarea className="desk-input" rows={2} value={note}
         onChange={event => setNote(event.target.value)} /></Field>
     </> : <p>{current.note ? <>{t`Note: ${ph({ note: current.note })}.`}{" "}</> : null}{t`A different staff member checks the count and confirms it.`}{canManage ? null : <>{" "}{t`You cannot confirm your own count.`}</>}</p>}
+    {other}
   </div> : null;
   const next = step === "open"
     ? { label: t`Open the drawer`, onClick: () => open.mutate(), pending: open.isPending, disabled: !floatValid, disabledReason: floatValid ? undefined : t`Enter the opening float.` }

@@ -37,7 +37,7 @@ def open_cash(space, *, actor, opening_float):
 
     space = require_module_locked(space, "shop")
     write_allowed(space)
-    if ShopCashSession.objects.filter(makerspace=space).exclude(status=ShopCashSession.Status.CLOSED).exists():
+    if ShopCashSession.objects.filter(makerspace=space).filter(status=ShopCashSession.Status.OPEN).exists():
         raise ShopRefused("cash_session_open", gettext("A cash session is already open; close it first."))
     currency = _currency(space)
     if not exponent_ok(opening_float, currency):

@@ -62,9 +62,10 @@ it("reuses the shop return key only for the same submission", () => {
 });
 
 it.each([
-  { mode: "restock", label: "How many arrived", kind: "restock", delta: 8 },
-  { mode: "adjust", label: "Counted on the shelf", kind: "count", delta: 3 },
-] as const)("uses one key for repeated $mode submissions", ({ mode, label, kind, delta }) => {
+  { mode: "restock", label: "How many arrived", kind: "restock", delta: 8, field: "quantity" },
+  // A shelf count now sends the counted number itself, not a delta from the listed stock (EV-F24).
+  { mode: "adjust", label: "Counted on the shelf", kind: "count", delta: 8, field: "counted" },
+] as const)("uses one key for repeated $mode submissions", ({ mode, label, kind, delta, field }) => {
   const target = { variantId: 5, label: "Pen", onHand: 5 };
   render(<ShopStockDialog target={target} mode={mode} pending={false} error={null} onClose={vi.fn()} onSubmit={(move, key) => {
     void moveStock(target.variantId, move, key);
@@ -78,5 +79,5 @@ it.each([
   expect(first).toMatch(/^[0-9a-f-]{36}$/);
   expect(second).toBe(first);
   expect(staffRequest.mock.calls[0][0]).toBe("/admin/shop/variants/5/stock/");
-  expect(JSON.parse(String(staffRequest.mock.calls[0][1].body))).toMatchObject({ kind, quantity: delta });
+  expect(JSON.parse(String(staffRequest.mock.calls[0][1].body))).toMatchObject({ kind, [field]: delta });
 });

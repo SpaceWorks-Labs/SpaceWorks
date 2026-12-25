@@ -62,7 +62,7 @@ export const archiveProduct = (id: number) => staffRequest<void>(`/admin/shop/pr
 export const archiveVariant = (id: number) => staffRequest<void>(`/admin/shop/variants/${id}/`, json("DELETE"));
 export const productImageEndpoint = (id: number) => `/admin/shop/products/${id}/image/`;
 
-export type StockMove = { kind: ShopStockMoveKindEnum; quantity: number; reason: string };
+export type StockMove = { kind: ShopStockMoveKindEnum; quantity?: number; counted?: number; reason: string };
 export const moveStock = (variantId: number, move: StockMove, key: string) =>
   staffRequest<ShopStaffVariant>(`/admin/shop/variants/${variantId}/stock/`, { ...json("POST", move), headers: { "Idempotency-Key": key } });
 export function listMovements(ms: number, variantId: number | null) {

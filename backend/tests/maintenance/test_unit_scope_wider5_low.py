@@ -14,7 +14,8 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def _world(slug, *modules):
     world = World(slug)
     world.space.enabled_modules = sorted({*world.space.enabled_modules, *modules})
-    world.space.enabled_features = sorted({*world.space.enabled_features, "stocktake.discipline", "safety.incidents"})
+    world.space.enabled_features = sorted({*world.space.enabled_features, "stocktake.discipline", "safety.incidents",
+                                           "machines.maintenance", "machines.repairs"})
     world.space.save(update_fields=["enabled_modules", "enabled_features"])
     return world
 
@@ -33,7 +34,7 @@ def test_limited_staff_change_no_count_schedule():
 
 
 def test_limited_staff_change_no_pre_ticked_technician():
-    world = _world("w5-w2", "maintenance")
+    world = _world("w5-w2")
     contact = TechnicianContact.objects.create(
         makerspace=world.space, kind=TechnicianContact.Kind.IN_HOUSE, person=world.near.user, name="near",
         email="near@example.test", channels=["email"])
@@ -44,7 +45,7 @@ def test_limited_staff_change_no_pre_ticked_technician():
 
 
 def test_a_limited_recorder_names_only_their_own_people():
-    world = _world("w5-w3", "maintenance")
+    world = _world("w5-w3")
     lead = authenticated_client(world.lead)
 
     def record(person_id):
@@ -64,7 +65,7 @@ def test_limited_staff_give_a_follow_up_to_their_own_units_staff():
     from apps.makerspaces.models import MakerspaceMembership, StaffUnitScope
     from tests.admin_api.test_member_scope_b15 import staff_account
 
-    world = _world("w5-r2", "maintenance")
+    world = _world("w5-r2")
     mate = staff_account(world.space, "w5-r2-mate", "space_manager", email_verified_at=timezone.now())
     StaffUnitScope.objects.create(
         makerspace=world.space, unit=world.inside,
@@ -87,15 +88,16 @@ def test_limited_staff_give_a_follow_up_to_their_own_units_staff():
 
 def test_technician_notes_are_hidden_with_the_contact_details():
     """wider-5 round 2 F2: a number typed into the notes is a contact detail too."""
-    world = _world("w5-r2-notes", "maintenance")
+    world = _world("w5-r2-notes")
     for person, name in ((world.near.user, "near"), (world.far.user, "far")):
         TechnicianContact.objects.create(
             makerspace=world.space, kind=TechnicianContact.Kind.IN_HOUSE, person=person, name=name,
             email=f"{name}@example.test", channels=["email"], notes="call 555-0100 after six")
 
     def notes(user):
-        rows = authenticated_client(user).get(world.url("admin-technicians")).data
-        return {row["name"]: row["notes"] for row in rows}
+        response = authenticated_client(user).get(world.url("admin-technicians"))
+        assert response.status_code == 200, response.data  # a switched-off surface says so
+        return {row["name"]: row["notes"] for row in response.data}
 
     assert notes(world.lead) == {"near": "call 555-0100 after six", "far": ""}
     assert set(notes(world.boss).values()) == {"call 555-0100 after six"}

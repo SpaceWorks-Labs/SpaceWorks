@@ -5,6 +5,7 @@ from django.urls import reverse
 from apps.accounts.pii_presentation import MASK
 from apps.maintenance.models import TechnicianContact
 from tests.admin_api.test_member_scope_b15 import World
+from tests.maintenance.l16_helpers import switch
 from tests.return_helpers import authenticated_client
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -18,11 +19,12 @@ def _entry(world, person, name):
 
 def test_the_directory_names_an_outside_technician_without_contact_details_or_changes():
     world = World("w5-f4")
-    world.space.enabled_modules = sorted({*world.space.enabled_modules, "maintenance"})
-    world.space.save(update_fields=["enabled_modules"])
+    switch(world.space, on=("machines.maintenance", "machines.repairs"))
     near, far = _entry(world, world.near.user, "near"), _entry(world, world.far.user, "far")
     lead = authenticated_client(world.lead)
-    rows = {row["id"]: row for row in lead.get(world.url("admin-technicians")).data}
+    listed = lead.get(world.url("admin-technicians"))
+    assert listed.status_code == 200, listed.data  # a switched-off surface says so
+    rows = {row["id"]: row for row in listed.data}
     assert (rows[near.pk]["email"], rows[near.pk]["outside_my_unit"]) == ("near@example.test", False)
     assert (rows[far.pk]["email"], rows[far.pk]["phone"], rows[far.pk]["outside_my_unit"]) == (MASK, MASK, True)
     detail = reverse("admin-technician-detail", args=[far.pk])
@@ -36,8 +38,7 @@ def test_the_directory_names_an_outside_technician_without_contact_details_or_ch
 
 def test_a_person_outside_the_unit_is_refused_like_a_stranger_and_not_offered():
     world = World("w5-f4b")
-    world.space.enabled_modules = sorted({*world.space.enabled_modules, "maintenance"})
-    world.space.save(update_fields=["enabled_modules"])
+    switch(world.space, on=("machines.maintenance", "machines.repairs"))
     lead = authenticated_client(world.lead)
 
     def add(person_id):

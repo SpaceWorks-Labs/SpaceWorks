@@ -20,6 +20,7 @@ from apps.backup.archive_objects import (
     module_for_model as _module_for_model,
     object_closure as _object_closure,
 )
+from apps.backup.archive_pictures import capture_space_objects
 from apps.backup.object_ownership import MAIN_COMPONENT, build_object_ownership_plan
 from apps.backup.postgres_client import client_binary
 from apps.backup.models import ARCHIVE_PURGE_WARNING, BackupArchive
@@ -65,7 +66,11 @@ def _snapshot_payload(archive, root, modes, selected_recipients, *, compound_cap
         else:
             covered_makerspace_ids = [archive.makerspace_id]
             object_keys = _tenant_payload(archive.makerspace_id, root / "tenant")
-        object_manifest = _capture_objects(root / "objects", object_keys, modes)
+        missing_pictures = []
+        if archive.scope == BackupArchive.Scope.DEPLOYMENT:
+            object_manifest = _capture_objects(root / "objects", object_keys, modes)
+        else:
+            object_manifest, missing_pictures = capture_space_objects(root, object_keys, modes, _capture_objects)
         if compound_capture is not None:
             object_plan.bind_component(
                 MAIN_COMPONENT, root / "objects", object_manifest
@@ -95,7 +100,8 @@ def _snapshot_payload(archive, root, modes, selected_recipients, *, compound_cap
         "build": _build_info(),
         "oci_digest": os.environ.get("SPACEWORKS_OCI_DIGEST", ""),
         "settings": _settings_manifest(),
-        "storage": {"consistency": modes, "objects": object_manifest},
+        "storage": {"consistency": modes, "objects": object_manifest,
+                    **({"missing_pictures": missing_pictures} if missing_pictures else {})},
         "age_encrypted": True,
         "purge_warning": ARCHIVE_PURGE_WARNING,
     }

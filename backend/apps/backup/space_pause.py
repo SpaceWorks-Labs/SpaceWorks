@@ -63,7 +63,7 @@ def together(archives):
 def copying(archive):
     """Keep this archive's space closed for the copy, then reopen it whatever happened."""
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
-    from apps.tenant_migration.source_gate import heartbeat
+    from apps.tenant_migration.source_gate_quiesce import renew_closed
 
     lease = (_waiting.get() or {}).pop(archive.makerspace_id, None)
     fresh = lease is None
@@ -77,10 +77,23 @@ def copying(archive):
         if fresh:
             _settle([lease])
         else:
-            heartbeat(lease)
+            renew_closed(lease)
+        _renew_waiting()
         yield
     finally:
         _reopen(lease)
+
+
+def _renew_waiting():
+    """The spaces closed together that are still to be copied keep their lease while this one is copied."""
+    from apps.tenant_migration.gate_errors import SourceMigrationOwnershipError
+    from apps.tenant_migration.source_gate_quiesce import renew_closed
+
+    for lease in (_waiting.get() or {}).values():
+        try:
+            renew_closed(lease)
+        except SourceMigrationOwnershipError:  # its own copy reports that; this one goes on
+            logger.warning("backup_space_no_longer_closed", extra={"makerspace_id": lease.makerspace_id})
 
 
 def reopen_abandoned():

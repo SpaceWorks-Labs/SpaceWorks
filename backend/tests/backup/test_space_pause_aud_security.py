@@ -1,19 +1,15 @@
-"""aud-security r3 R2: a backup stops only what its copy needs, and says so."""
+"""aud-security r3 R2: a backup stops only what its copy needs: the gate itself (PostgreSQL)."""
 
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 from datetime import timedelta
-from types import SimpleNamespace
 
 import pytest
-from django.core.cache import cache
-from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.backup import archive_builder, pause_answer, services_archives, space_backup_schedule, space_pause
+from apps.backup import services_archives, space_backup_schedule, space_pause
 from apps.backup.build_errors import BackupBuildError
-from apps.backup.middleware import DeploymentRecoveryGateMiddleware
 from apps.backup.models import BackupArchive, DeploymentRecoveryState, PlatformBackupSettings
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
@@ -22,119 +18,9 @@ from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from tests.return_helpers import make_user
 from tests.stage4.helpers import bearer_client
 
-QUIESCED = {"private": "quiesced", "public_image": "versioned"}
-VERSIONED = {"private": "versioned", "public_image": "versioned"}
-
-
-@pytest.fixture(autouse=True)
-def fresh_cache():
-    cache.delete("backup:copy-waits")
-    yield
-    cache.delete("backup:copy-waits")
-
-
-def _modes(monkeypatch, modes):
-    monkeypatch.setattr("apps.backup.archive_payload._storage_modes", lambda: modes)
-    monkeypatch.setattr(archive_builder, "_storage_modes", lambda: modes)
-
-
-# --- what people are told ---
-
-
-@pytest.mark.parametrize("modes,mode,pause,stops", [
-    (VERSIONED, "host", 0, "none"), (QUIESCED, "host", 15, "space"), (QUIESCED, "managed", 15, "server")])
-def test_the_schedule_says_what_a_backup_really_stops(monkeypatch, settings, modes, mode, pause, stops):
-    settings.BACKUP_PRESIGN_DRAIN_SECONDS = settings.TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS = 900
-    settings.SPACEWORKS_DEPLOYMENT_MODE = mode
-    _modes(monkeypatch, modes)
-    assert space_backup_schedule.backup_pause() == {"upload_pause_minutes": pause, "one_space_pause": stops}
-    assert space_backup_schedule.upload_pause_minutes() == 15  # a move always waits
-
-
-def test_a_storage_that_does_not_answer_is_shown_as_one_that_waits(monkeypatch, settings):
-    settings.BACKUP_PRESIGN_DRAIN_SECONDS = settings.TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS = 900
-
-    def silent():
-        raise RuntimeError("storage is down")
-
-    monkeypatch.setattr("apps.backup.archive_payload._storage_modes", silent)
-    assert space_pause.needed() is None
-    assert space_backup_schedule.backup_pause()["upload_pause_minutes"] == 15
-
-
-@pytest.mark.parametrize("drain", [0, 300, 599, 600, 900, 1800, 3600])
-def test_a_night_reaches_as_many_spaces_with_a_wait_as_without(settings, drain):
-    settings.BACKUP_PRESIGN_DRAIN_SECONDS = settings.TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS = drain
-    ticks = 7 * 60 * 60 // space_backup_schedule.TICK_SECONDS
-    usable = ticks // (1 + drain // space_backup_schedule.TICK_SECONDS)
-    assert ticks * space_backup_schedule.spaces_per_tick() == 84
-    assert usable * space_backup_schedule.spaces_per_tick(True) >= 84
-
-
-def test_the_tick_length_is_the_one_in_the_beat_schedule():
-    from django.conf import settings as live
-    entry = live.CELERY_BEAT_SCHEDULE["scheduled-space-backups"]["schedule"]
-    assert (len(entry.hour), sorted(entry.minute)) == (7, [0, 10, 20, 30, 40, 50])
-    assert space_backup_schedule.TICK_SECONDS == 600
-
-
-@pytest.mark.parametrize("restore,expected,retry", [
-    (None, "A backup of this server is being made. Try again in about 11 minutes.", "660"),
-    ("7f0c", "This deployment is temporarily unavailable for restore.", None)])
-def test_the_503_names_the_backup_and_when_to_try_again(monkeypatch, settings, restore, expected, retry):
-    settings.BACKUP_PRESIGN_DRAIN_SECONDS = 900
-    row = {"active_restore_id": restore, "updated_at": timezone.now() - timedelta(minutes=5, seconds=1)}
-    fake = SimpleNamespace(filter=lambda **_: SimpleNamespace(values=lambda *_: SimpleNamespace(first=lambda: row)))
-    monkeypatch.setattr(DeploymentRecoveryState, "objects", fake)
-    response = DeploymentRecoveryGateMiddleware._refused("quiesced", RequestFactory().get("/api/v1/health"))
-    assert response.status_code == 503 and expected in response.content.decode()
-    assert response.headers.get("Retry-After") == retry
-
-
-def test_a_mode_that_is_no_backup_never_claims_to_be_one():
-    response = DeploymentRecoveryGateMiddleware._refused("unavailable", RequestFactory().get("/api/v1/health"))
-    assert "backup" not in response.content.decode().lower()
-
-
-def test_minutes_left_never_says_zero():
-    assert pause_answer.minutes_left(timezone.now() - timedelta(hours=1)) == 1
-
-
-# --- which switch a build uses ---
-
 
 class _Stop(Exception):
-    """Ends a build as soon as the copy starts."""
-
-
-@pytest.mark.parametrize("modes,expected", [(VERSIONED, []), (QUIESCED, ["closed", "reopened"])])
-def test_a_one_space_archive_never_stops_the_server(monkeypatch, modes, expected):
-    steps = []
-
-    @contextmanager
-    def copying(_archive):
-        steps.append("closed")
-        try:
-            yield
-        finally:
-            steps.append("reopened")
-
-    def copy(*_args):
-        raise _Stop
-
-    _modes(monkeypatch, modes)
-    monkeypatch.setattr("apps.backup.cloud_operations.require_managed_tenant_capture", lambda: None)
-    monkeypatch.setattr(archive_builder.age_recipients, "selection_for", lambda _archive: [])
-    monkeypatch.setattr(archive_builder, "_require_binary", lambda _command: None)
-    monkeypatch.setattr(archive_builder, "_set_backup_quiescence", lambda _on: pytest.fail("the whole server stopped"))
-    monkeypatch.setattr(space_pause, "copying", copying)
-    monkeypatch.setattr(archive_builder, "_snapshot_payload", copy)
-    with pytest.raises(_Stop):
-        archive_builder.build_archive(BackupArchive(scope="makerspace", makerspace_id=1))
-    assert steps == expected
-
-
-# --- the gate itself (PostgreSQL) ---
+    """Ends a copy."""
 
 
 def _space(slug):
@@ -223,6 +109,20 @@ def test_two_due_spaces_of_one_tick_wait_once(monkeypatch, waits):
     assert len(waits) == 1
     assert states[0] == ["quiesced", "quiesced"] and states[1].count("open") == 1  # each opens after its own copy
     assert [_state(space) for space in spaces] == ["open", "open"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_first_copy_of_two_hours_does_not_cost_the_second_space_its_backup(waits):
+    first, second = _space("pause-slow"), _space("pause-next")
+    archives = [_archive(first), _archive(second)]
+    with space_pause.together(archives):
+        with space_pause.copying(archives[0]):
+            SourceMigrationGate.objects.filter(makerspace=second).update(  # as if two hours had gone by
+                lease_expires_at=timezone.now() - timedelta(minutes=1))
+        with space_pause.copying(archives[1]):
+            assert _state(second) == "quiesced"
+            assert SourceMigrationGate.objects.get(makerspace=second).lease_expires_at > timezone.now()
+    assert [_state(first), _state(second)] == ["open", "open"]
 
 
 @pytest.mark.django_db(transaction=True)

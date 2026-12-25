@@ -159,10 +159,14 @@ def test_guardian_revision_carries_the_terms_version(monkeypatch):
     from apps.makerspaces import minors, notifications_guardian as guardian
     profile = SimpleNamespace(pk=7, updated_at="t0", guardian_user_id=9, makerspace=object())
     monkeypatch.setattr(minors, "active_terms", lambda space: SimpleNamespace(version="v1"))
+    monkeypatch.setattr(guardian, "_asks", lambda profile: [])
     first, again = guardian._version(profile), guardian._version(profile)
     monkeypatch.setattr(minors, "active_terms", lambda space: SimpleNamespace(version="v2"))
     assert first == again                      # the same version is the same dedup identity: asked once
     assert guardian._version(profile) != first  # a new version is a fresh ask
+    monkeypatch.setattr(minors, "active_terms", lambda space: SimpleNamespace(version="v1"))
+    monkeypatch.setattr(guardian, "_asks", lambda profile: ["consent4"])
+    assert guardian._version(profile) != first  # so is a consent that ended (screens-07 r6 F2)
 
 
 @pytest.mark.django_db

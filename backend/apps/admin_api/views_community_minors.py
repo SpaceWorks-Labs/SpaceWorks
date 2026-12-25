@@ -54,11 +54,12 @@ def _connected_to_space(users, space):
     an event registration or a presence visit) can be looked up, so the route is not a platform-wide
     account oracle. Anything else answers the same 404 as a missing account."""
     from apps.events.models import EventRegistration
+    from apps.makerspaces.guest_pass_invites import known_to_staff
     from apps.makerspaces.models import GuestPass, MakerspaceMembership
     from apps.presence.models import PresenceSession
     return users.filter(
         Q(pk__in=MakerspaceMembership.objects.filter(makerspace=space).values("user_id"))
-        | Q(pk__in=GuestPass.objects.filter(makerspace=space).values("holder_id"))
+        | Q(pk__in=known_to_staff(GuestPass.objects.filter(makerspace=space)).order_by().values("holder_id"))
         | Q(pk__in=EventRegistration.objects.filter(event__makerspace=space, member__isnull=False).values("member_id"))
         | Q(pk__in=PresenceSession.objects.filter(makerspace=space).values("account_id")))
 
@@ -191,13 +192,14 @@ class MinorGuardianLinkView(MinorChangeView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "minor_person_lookup"
 
-    @extend_schema(tags=[TAG], summary="Send the guardian their link again",
-                   description="For a guardian recorded by e-mail with no connected account and no current consent (409 "
+    @extend_schema(tags=[TAG], summary="Ask the guardian to sign again",
+                   description="Mails a guardian recorded by e-mail a new link; a connected account gets a notice instead, at most one per two "
+                               "minutes (429 `guardian_asked_recently`), and `guardian_asked` says so. Only without a current consent (409 "
                                "`guardian_link_not_needed` otherwise). Every earlier link ends. At most five mails a day per "
                                "record and address, the one after a save included (429 `guardian_link_limit`); never to an "
                                "address whose owner said they are not the guardian (409 `guardian_link_refused`). `guardian_link_sent` says whether the mail went out. "
                                "An older `record_version` is refused with 409 `stale_minor_version` and the `current` record. "
-                               "Audited as membership.minor_guardian_link_resent.",
+                               "Audited as membership.minor_guardian_link_resent or membership.minor_guardian_asked_again.",
                    request=MinorVersionInputSerializer, responses={200: MinorProfileSerializer, **ERRORS})
     def post(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")
@@ -206,7 +208,7 @@ class MinorGuardianLinkView(MinorChangeView):
         profile, sent = guardian_link.resend(request.user, space, _profile(request.user, space, profile_id).pk,
                                              data.validated_data.get("record_version"))
         payload, = with_guardian_accounts(request.user, space, [profile])
-        return Response({**payload, "guardian_link_sent": sent})
+        return Response({**payload, "guardian_asked" if profile.guardian_user_id else "guardian_link_sent": sent})
 
 
 def _consent_row(consent, now):

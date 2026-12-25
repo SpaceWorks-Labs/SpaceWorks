@@ -34,6 +34,9 @@ class _Rows(list):
     def exclude(self, pk__in):
         return _Rows(row for row in self if row.pk not in pk__in)
 
+    def exists(self):
+        return bool(self)
+
     def order_by(self, name):
         return _Rows(sorted(self, key=lambda row: row.pk, reverse=name.startswith("-")))
 
@@ -63,14 +66,18 @@ def world(monkeypatch):
                                 filter=lambda makerspace, pk__in: [row for row in state.others if row.pk in pk__in])))
     state.log, state.people = [], []
 
+    state.now = SAVED
+    monkeypatch.setattr(guardian_link, "timezone", SimpleNamespace(now=lambda: state.now))
+
     def record(actor, action, meta=None, **kw):
         state.audited.append((actor.pk, action))
         state.log.append(SimpleNamespace(pk=len(state.log) + 1, action=action, target_id=str(kw["target"].pk),
-                                         actor_id=actor.pk, meta=meta or {}))
+                                         actor_id=actor.pk, meta=meta or {}, created_at=state.now))
 
-    def logged(action__in, target_id=None, target_id__in=None, **kw):
+    def logged(action__in, target_id=None, target_id__in=None, created_at__gt=None, **kw):
         wanted = target_id__in if target_id__in is not None else [target_id] if target_id else None
-        return _Rows(row for row in state.log if row.action in action__in and (wanted is None or row.target_id in wanted))
+        return _Rows(row for row in state.log if row.action in action__in and (wanted is None or row.target_id in wanted)
+                     and (created_at__gt is None or row.created_at > created_at__gt))
 
     monkeypatch.setattr("apps.audit.models.AuditLog.objects", SimpleNamespace(filter=logged))
     monkeypatch.setattr("apps.accounts.models.User", SimpleNamespace(_base_manager=SimpleNamespace(
@@ -217,12 +224,10 @@ def test_sending_the_link_again_ends_the_old_one(world):
     assert guardian_link.claim(_account(), SPACE, fresh).guardian_user_id == 5
 
 
-@pytest.mark.parametrize("why", ["connected", "no-email", "consent", "cleared", "limit"])
+@pytest.mark.parametrize("why", ["no-email", "consent", "cleared", "limit"])
 def test_no_link_is_sent_again_when_none_is_needed_or_too_often(world, monkeypatch, why):
     _sent(world, 5 if why == "limit" else 0)
-    if why == "connected":
-        world.profile.guardian_user = _account()
-    elif why == "no-email":
+    if why == "no-email":
         world.profile.guardian_email = ""
     elif why == "consent":
         world.consent = object()
@@ -353,3 +358,85 @@ def test_no_plain_address_goes_into_the_audit_log(world, monkeypatch):
     _connected(world, monkeypatch)
     guardian_change.leave(world.profile.guardian_user, SPACE, 6)
     assert len(world.log) == 3 and all("digest" in str(row.meta) and "@" not in str(row.meta) for row in world.log)
+
+
+# screens-07 r6 F2: a connected guardian whose consent expired or was revoked was never asked again.
+@pytest.fixture
+def ended(world, monkeypatch):
+    """Pat's account is connected and the consent of pk 4 has ended; `world.notices` holds the dedup version of each notice."""
+    from apps.makerspaces import notifications_guardian as notices
+    world.notices, world.terms = [], SimpleNamespace(version="v1")
+    world.consents = [SimpleNamespace(pk=4)]
+    world.profile.guardian_user = _account()
+    monkeypatch.setattr(minors, "active_terms", lambda space: world.terms)
+    monkeypatch.setattr("apps.makerspaces.models.GuardianConsent", SimpleNamespace(objects=SimpleNamespace(
+        filter=lambda profile: _Rows(world.consents))))
+
+    def fanout(version, **kw):
+        if version not in world.notices:  # what the dedup key does
+            world.notices.append(version)
+        return object()
+
+    monkeypatch.setattr(notices, "fanout", fanout)
+    real = getattr(notices.notify_requested, "__wrapped__", notices.notify_requested)
+    world.notify = lambda: real(world.profile)
+    monkeypatch.setattr(notices, "notify_requested", lambda profile: world.notify())
+    return world
+
+
+def _ask(world):
+    return guardian_link.resend(_account(pk=9), SPACE, 6)[1]
+
+
+def _not_asked(world, code, status):
+    before = len(world.audited), len(world.notices)
+    with pytest.raises(CommunityError) as refused:
+        _ask(world)
+    assert (refused.value.error_code, refused.value.status_code) == (code, status)
+    assert (len(world.audited), len(world.notices)) == before
+
+
+def test_a_connected_guardian_is_asked_again_once_per_two_minutes(ended):
+    ended.notify()
+    assert len(ended.notices) == 1
+    assert _ask(ended) is True and len(ended.notices) == 2 and ended.sent == []  # a notice, not a link
+    assert ended.audited == [(9, "membership.minor_guardian_asked_again")]
+    ended.notify()  # a save afterwards asks nobody again
+    assert len(ended.notices) == 2
+    ended.now += timedelta(seconds=119)
+    _not_asked(ended, "guardian_asked_recently", 429)
+    ended.now += timedelta(seconds=2)
+    assert _ask(ended) is True and len(ended.notices) == 3
+
+
+def test_a_consent_that_ended_allows_one_new_notice(ended):
+    ended.consents = []
+    ended.notify()
+    ended.consent = object()
+    ended.consents = [SimpleNamespace(pk=5)]
+    ended.notify()
+    assert len(ended.notices) == 1  # signed: nobody is asked
+    ended.consent = None  # it expired
+    ended.notify()
+    ended.notify()
+    assert len(ended.notices) == 2
+
+
+def test_nobody_is_asked_again_without_a_reason_or_after_not_me(ended):
+    ended.consent = object()
+    _not_asked(ended, "guardian_link_not_needed", 409)
+    ended.consent, ended.terms = None, None
+    _not_asked(ended, "guardian_terms_missing", 409)
+    ended.terms = SimpleNamespace(version="v1")
+    guardian_link.audit.record(_account(), "membership.minor_guardian_disconnected", target=ended.profile,
+                               meta={"reason_code": "not_the_guardian", "address_digests": [guardian_link.address_digest("pat@example.org")]})
+    _not_asked(ended, "guardian_link_refused", 409)
+
+
+def test_asking_again_counts_in_the_five_a_day(ended):
+    for _ in range(5):
+        assert _ask(ended) is True
+        ended.now += timedelta(minutes=3)
+    _not_asked(ended, "guardian_link_limit", 429)
+    ended.now += timedelta(days=1)
+    assert _ask(ended) is True

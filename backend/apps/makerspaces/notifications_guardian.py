@@ -1,7 +1,8 @@
 """Tell a named guardian account that their signed consent is wanted (decision 223 (k), minors).
 
 Sent when staff record a minor whose guardian has an account and no current consent exists, and again ONCE per
-newly published terms version to every guardian whose consent is on an older version (`notify_terms_changed`).
+newly published terms version to every guardian whose consent is on an older version (`notify_terms_changed`),
+once more after a consent has ended, and whenever staff ask again (`guardian_link.resend`, screens-07 r6 F2).
 Owner leg only,
 to the guardian: it never carries the minor's name, age or any detail (the guardian reads those after signing
 in), and the minor is never notified. Staff made the record and the audit row keeps it.
@@ -20,12 +21,24 @@ DECLINED = "guardian_declined"
 FEATURE = "membership.minors"
 
 
+def _asks(profile):
+    """What allows one more notice for the same text: the newest consent, once it has ended, and the newest "ask again"."""
+    from apps.audit.models import AuditLog
+
+    from .guardian_link import ASKED
+    from .models import GuardianConsent
+    consent = GuardianConsent.objects.filter(profile=profile).order_by("-pk").values_list("pk", flat=True).first()
+    asked = AuditLog.objects.filter(makerspace=profile.makerspace, action__in=(ASKED,), target_id=str(profile.pk)
+                                    ).order_by("-pk").values_list("pk", flat=True).first()
+    return [f"{name}{pk}" for name, pk in (("consent", consent), ("asked", asked)) if pk]
+
+
 def _version(profile):
     """Includes the active terms version, so one publish is one fresh ask and a repeat, or a save that leaves the
     guardian as they are, is a no-op (decision 2313)."""
     from .minors import active_terms
     terms = active_terms(profile.makerspace)
-    return revision(profile.pk, profile.guardian_user_id, terms.version if terms else "")
+    return revision(profile.pk, profile.guardian_user_id, terms.version if terms else "", *_asks(profile))
 
 
 @safe_adapter

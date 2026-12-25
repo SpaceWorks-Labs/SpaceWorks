@@ -30,7 +30,9 @@ function connectedAccountText({ guardian_user_id, guardian_account_name: name, g
 }
 
 /** After a save: can the guardian sign online, or only at the desk? Never says whether an account exists. */
-function guardianNextStep({ guardian_link_sent, guardian_user_id, guardian_email, consent_state, guardian_refused, user_name: name }: MinorProfile) {
+function guardianNextStep({ guardian_link_sent, guardian_asked, guardian_user_id, guardian_email, consent_state, guardian_refused, user_name: name }: MinorProfile) {
+  if (guardian_asked !== undefined) return guardian_asked ? t`We asked the guardian of ${name} to sign the consent again.`
+    : t`The guardian of ${name} could not be asked. Record their signature at the desk.`;
   if (guardian_link_sent === undefined || guardian_user_id !== null || !guardian_email || consent_state === "valid") return null;
   if (guardian_refused) return t`${name} is saved. No link was sent, because the owner of ${guardian_email} said they are not the guardian.`;
   return guardian_link_sent ? t`${name} is saved. We sent ${guardian_email} a link to sign the consent online.`
@@ -76,7 +78,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
         <p className="max-w-prose text-sm text-muted">{t`People under the adult age need a current guardian consent. Staff see an age or an "under age" declaration, never a birth date.`}</p>
         {minors.isSuccess ? <button type="button" className="desk-button-primary min-h-11" onClick={() => setRecording(true)}>{t`Record a minor`}</button> : null}
       </div>
-      {nextStep ? <LiveStatus className={`text-sm [overflow-wrap:anywhere] ${recorded?.guardian_link_sent ? "text-success-ink" : "text-warn-ink"}`}>{nextStep}</LiveStatus> : null}
+      {nextStep ? <LiveStatus className={`text-sm [overflow-wrap:anywhere] ${recorded?.guardian_link_sent || recorded?.guardian_asked ? "text-success-ink" : "text-warn-ink"}`}>{nextStep}</LiveStatus> : null}
       {only && onShowAll ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted">{t`Showing one record.`}</p>
         <button type="button" className="desk-button-ghost min-h-11" onClick={onShowAll}>{t`Show all minors`}</button></div> : null}
       {minors.isLoading ? <LogoLoader label={t`Loading minors…`} size={48} className="min-h-16 py-3" /> : null}
@@ -103,6 +105,8 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
               <button type="button" className="desk-button min-h-11" onClick={() => setConsentFor(row)}>{t`Record desk signature`}</button>
               {row.guardian_email && row.guardian_user_id === null && !row.guardian_refused && row.consent_state === "none" ? <button type="button" className="desk-button min-h-11" disabled={sendLink.isPending}
                 onClick={() => sendLink.mutate(row)}>{sendLink.isPending && sendLink.variables?.id === row.id ? t`Sending…` : t`Send link again`}</button> : null}
+              {row.guardian_user_id !== null && !row.guardian_refused && row.consent_state === "none" ? <button type="button" className="desk-button min-h-11" disabled={sendLink.isPending}
+                onClick={() => sendLink.mutate(row)}>{sendLink.isPending && sendLink.variables?.id === row.id ? t`Sending…` : t`Ask the guardian to sign again`}</button> : null}
               {row.current_consent_id !== null && lastConsent?.profile !== row.id ? <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending}
                 onClick={() => { if (row.current_consent_id !== null) confirmRevoke(row, row.current_consent_id); }}>{t`Revoke consent`}</button> : null}
               <button type="button" className="desk-button-ghost min-h-11" disabled={clear.isPending} onClick={() => { clear.reset(); setClearing(row); }}>{t`No longer a minor`}</button>

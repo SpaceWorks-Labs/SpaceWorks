@@ -141,7 +141,7 @@ class MinorProfileSerializer(serializers.Serializer):
     guardian_email = serializers.CharField(allow_blank=True)
     guardian_phone = serializers.CharField(allow_blank=True)
     guardian_refused = serializers.BooleanField(
-        help_text="The owner of `guardian_email` said they are not the guardian: no link is ever sent to it for this record.")
+        help_text="The owner of the recorded address, or of the connected account, said they are not the guardian: they are never asked for this record.")
     consent_state = serializers.ChoiceField(choices=("valid", "none"))
     consent_valid_until = serializers.DateTimeField(allow_null=True)
     consent_terms_version = serializers.CharField(allow_null=True)
@@ -155,6 +155,8 @@ class MinorProfileSerializer(serializers.Serializer):
     guardian_link_sent = serializers.BooleanField(
         required=False, help_text="Only after a save with a new guardian e-mail, or a resend: did a single-use link "
                                   "to sign online go to that address? It never says whether an account exists under that address.")
+    guardian_asked = serializers.BooleanField(
+        required=False, help_text="Only after asking a connected guardian to sign again: is the notice on its way?")
 
 
 class GuardianDependentSerializer(serializers.Serializer):

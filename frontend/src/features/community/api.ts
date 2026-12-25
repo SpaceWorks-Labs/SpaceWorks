@@ -22,10 +22,12 @@ export type MinorProfile = {
   /** The name written as the signature; blank when several signatures differ. */
   current_consent_signer?: string;
   cleared_at: string | null; created_at: string;
-  /** The owner of `guardian_email` said they are not the guardian: no link is ever sent to it for this record. */
+  /** The owner of the recorded address or the connected account said they are not the guardian: never asked again for this record. */
   guardian_refused?: boolean;
   /** Only after a save with a new guardian e-mail, or a resend: did a single-use link to sign online go out? */
   guardian_link_sent?: boolean;
+  /** Only after asking a connected guardian to sign again: is the notice on its way? */
+  guardian_asked?: boolean;
 };
 export type MinorInput = {
   user_email?: string; user_id?: number; date_of_birth?: string; declared_under_age?: boolean;

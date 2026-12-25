@@ -242,6 +242,24 @@ it.each([["a consent is on file", {}], ["an account is connected", { ...connecte
     expect(screen.queryByRole("button", { name: "Send link again", hidden: true })).toBeNull();
   });
 
+// screens-07 r6 F2: nobody could ask a connected guardian again after the consent had ended.
+it.each([[true, "We asked the guardian of Sam Young to sign the consent again."], [false, "The guardian of Sam Young could not be asked. Record their signature at the desk."]])(
+  "asks a connected guardian to sign again (%s)", async (asked, text) => {
+    await openEdit({ ...connected, consent_state: "none", current_consent_id: null, record_version: "5.now" });
+    const list = vi.mocked(staffRequest).getMockImplementation()!;
+    vi.mocked(staffRequest).mockImplementation(async (path, options) => String(path).endsWith("/minors/6/guardian-link")
+      ? { ...minor, ...connected, consent_state: "none", guardian_asked: asked } : list(path, options));
+    fireEvent.click(screen.getByRole("button", { name: "Ask the guardian to sign again", hidden: true }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(bodies("/minors/6/guardian-link")).toEqual([{ record_version: "5.now" }]);
+  });
+
+it.each([["the consent is on file", {}], ["they said they are not the guardian", { consent_state: "none", guardian_refused: true }]])(
+  "does not offer to ask a connected guardian when %s", async (_why, changes) => {
+    await openEdit({ ...connected, ...changes });
+    expect(screen.queryByRole("button", { name: "Ask the guardian to sign again", hidden: true })).toBeNull();
+  });
+
 // screens-07 r4 F1: a dialog open for too long connected a removed guardian again, or put the previous one back.
 const refuse = (current: object, path = "/minors", code = "stale_minor_version") => {
   const list = vi.mocked(staffRequest).getMockImplementation()!;

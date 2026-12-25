@@ -26,17 +26,19 @@ class MinorChangeView(APIView):
 
 def with_guardian_accounts(viewer, space, profiles):
     """The staff payload of each profile, with the connected account's address where the viewer may see it, and whether the
-    recorded address may still be sent a link."""
+    recorded address, or a connected account without a consent, may still be asked."""
     connected = {row.guardian_user_id for row in profiles if row.guardian_user_id is not None}
     readable = set(narrow_user_queryset(User.objects.filter(pk__in=connected), viewer, space.pk, "pk",
                                         rbac.Action.MANAGE_MEMBERS).values_list("pk", flat=True)) if connected else set()
-    asked = [row for row in profiles if row.guardian_user_id is None and row.guardian_email]
+    asked = [row for row in profiles if row.guardian_user_id is not None or row.guardian_email]
     refused = refused_addresses(space, asked) if asked else {}
     rows = []
     for profile in profiles:
         row = staff_minor_payload(profile)
         if profile.guardian_user_id in readable:
             row["guardian_account_email"] = profile.guardian_user.email
-        row["guardian_refused"] = address_digest(profile.guardian_email) in refused.get(profile.pk, ())
+        linked = profile.guardian_user_id is not None
+        address = profile.guardian_user.email if linked else profile.guardian_email
+        row["guardian_refused"] = (not linked or row["consent_state"] == "none") and address_digest(address) in refused.get(profile.pk, ())
         rows.append(row)
     return rows

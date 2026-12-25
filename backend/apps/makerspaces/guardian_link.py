@@ -28,6 +28,8 @@ SALT = "makerspaces.guardian_link.v1"
 MAX_AGE = 14 * 24 * 3600
 SENDS_PER_DAY = 5  # the mail after a save and "send again" together (decision 2313)
 SENDS = ("membership.minor_guardian_link_sent", "membership.minor_guardian_link_resent")
+ASKED = "membership.minor_guardian_asked_again"  # a connected guardian, through a notice instead of a link
+ASK_PAUSE = timedelta(minutes=2)
 DISCONNECTED, LINKED = "membership.minor_guardian_disconnected", "membership.minor_guardian_linked"
 ENDS_LINKS = (*SENDS, DISCONNECTED, LINKED, "membership.minor_guardian_removed")
 
@@ -122,15 +124,15 @@ def _nobody_to_ask(profile):
             or current_consent(profile) is not None)
 
 
-def _limit_reached(profile):
+def _limit_reached(profile, email=None):
     """Five mails a day for one record, and for one address over all records of the space.
 
     An entry names the address it went to; where that does not match, a record counts by the address it has now.
     """
     from apps.audit.models import AuditLog
-    own, address = str(profile.pk), address_key(profile.guardian_email)
+    own, address = str(profile.pk), address_key(profile.guardian_email if email is None else email)
     digest = address_digest(address)
-    sent = list(AuditLog.objects.filter(makerspace=profile.makerspace, action__in=SENDS,
+    sent = list(AuditLog.objects.filter(makerspace=profile.makerspace, action__in=(*SENDS, ASKED),
                                         created_at__gt=timezone.now() - timedelta(days=1)).values_list("target_id", "meta"))
     others = MinorProfile.objects.filter(makerspace=profile.makerspace, pk__in={int(target) for target, _meta in sent if target != own})
     same = {own, *(str(row.pk) for row in others if address_key(row.guardian_email) == address)}
@@ -176,8 +178,38 @@ def send_link(profile):
         return False
 
 
+def _ask_again(actor, profile):
+    """Ask the connected guardian to sign again after their consent ended (screens-07 r6 F2). The caller holds the lock.
+
+    One notice per two minutes, inside the same five a day; never to an account whose owner said "not me".
+    """
+    from apps.audit.models import AuditLog
+    from apps.makerspaces.minors import active_terms, current_consent
+    from apps.makerspaces.notifications_guardian import notify_requested
+    email = profile.guardian_user.email
+    if profile.cleared_at is not None or current_consent(profile) is not None:
+        raise CommunityError("guardian_link_not_needed", gettext("There is nothing to ask: the consent is on file."), 409)
+    if active_terms(profile.makerspace) is None:
+        raise CommunityError("guardian_terms_missing", gettext("This space has not published guardian consent terms yet."), 409)
+    if email and refuses(profile, email):
+        raise CommunityError("guardian_link_refused", gettext(
+            "This person said they are not the guardian. Enter another address, or take a signature at the desk."), 409)
+    if AuditLog.objects.filter(makerspace=profile.makerspace, action__in=(ASKED,), target_id=str(profile.pk),
+                               created_at__gt=timezone.now() - ASK_PAUSE).exists():
+        raise CommunityError("guardian_asked_recently", gettext(
+            "The guardian was asked a moment ago. Try again in two minutes."), 429)
+    if _limit_reached(profile, email):
+        raise CommunityError("guardian_link_limit", gettext(
+            "The guardian was asked several times today. Try again tomorrow, or take a signature at the desk."), 429)
+    audit.record(actor, "membership.minor_guardian_asked_again", makerspace=profile.makerspace, target=profile,
+                 meta={"address_digest": address_digest(email) if email else ""})
+    return notify_requested(profile) is not None
+
+
 def resend(actor, makerspace, profile_id, record_version=None):
-    """Send a fresh link for the same guardian; every earlier link ends. Returns (profile, was it sent)."""
+    """Send a fresh link for the same guardian; every earlier link ends. A connected guardian gets a notice instead.
+
+    Returns (profile, was it sent)."""
     from apps.makerspaces.guardian_change import require_current
     from apps.makerspaces.minors import _write_gate
 
@@ -186,6 +218,8 @@ def resend(actor, makerspace, profile_id, record_version=None):
         lock_makerspace(makerspace.pk, role="write", no_key=True)
         profile = MinorProfile.objects.select_for_update().get(pk=profile_id, makerspace=makerspace)
         require_current(profile, record_version)
+        if profile.guardian_user_id is not None:
+            return profile, _ask_again(actor, profile)
         if _nobody_to_ask(profile):
             raise CommunityError("guardian_link_not_needed", gettext(
                 "There is no one to send a link to: the guardian is connected, has no e-mail, or the consent is on file."), 409)

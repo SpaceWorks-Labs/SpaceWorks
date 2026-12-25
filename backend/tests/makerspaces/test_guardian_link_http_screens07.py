@@ -318,3 +318,22 @@ def test_a_name_added_later_is_compared_with_who_signed(mails, name, kept):
     named = _staff(staff).post(_url("admin-minors", space), {"user_id": child.pk, "record_version": mail.data["record_version"],
                                "guardian_name": name}, format="json")
     assert named.data["consent_state"] == ("valid" if kept else "none")
+
+
+# screens-07 r6 F2: nobody asked a connected guardian again after their consent had ended.
+def test_a_connected_guardian_is_asked_again_after_the_consent_ended(mails):
+    from apps.integrations.models import NotificationEnvelope
+    space, staff, _child, profile, _guardian = _connected("guardian-ask-again")
+    url = _url("admin-minor-guardian-link", space, profile.pk)
+    notices = NotificationEnvelope.objects.filter(makerspace=space, event="guardian_consent_requested")
+    assert _staff(staff).post(url).status_code == 409  # the consent is on file
+    minors.revoke_consent(staff, minors.current_consent(profile))
+    before = notices.count()
+    asked = _staff(staff).post(url)
+    assert asked.status_code == 200 and asked.data["guardian_asked"] is True and "guardian_link_sent" not in asked.data
+    assert notices.count() == before + 1
+    minors.record_minor(staff, space, profile.user, date_of_birth=_born(11))  # a save asks nobody again
+    assert notices.count() == before + 1
+    again = _staff(staff).post(url)
+    assert (again.status_code, str(again.data["code"])) == (429, "guardian_asked_recently")
+    assert AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_asked_again").count() == 1

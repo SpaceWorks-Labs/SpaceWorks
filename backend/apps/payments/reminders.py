@@ -82,7 +82,9 @@ def _current_payment(makerspace, reminder, now):
     if not _eligible(makerspace) or not reminder.subject.isdecimal():
         return None
     payment = _payments(makerspace).filter(pk=int(reminder.subject)).first()
-    if payment is None:
+    from apps.payments.checkout_subject import subject_is_cancelled
+    # Nothing invites payment that the screen and checkout would refuse (a running bank debit, a lapsed time).
+    if payment is None or subject_is_cancelled(payment):
         return None
     due, offsets = _steps(makerspace, payment)
     if reminder.due_at != due or reminder.offset_seconds not in offsets:

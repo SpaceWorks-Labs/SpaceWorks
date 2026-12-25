@@ -83,6 +83,7 @@ class LedgerRowSerializer(serializers.Serializer):
     since = serializers.DateTimeField(allow_null=True)
     due = serializers.DateTimeField(allow_null=True)
     makerspace_id = serializers.IntegerField()
+    timezone = serializers.CharField(required=False, allow_blank=True, help_text="The row's space zone: its due day.")
     reference_id = serializers.IntegerField()
     status = serializers.CharField()
     request_id = serializers.IntegerField(allow_null=True, required=False)

@@ -5,7 +5,7 @@ import { CommunitySection, EventsSection, MachinesSection } from "./StatsSection
 import { HeadlineRow, PeriodTiles, metricsFor } from "./StatsMetrics";
 
 /** The shown sections in the Space Manager's order (#170); a hidden one never arrives. */
-export function StatsBody({ stats, eventHref }: { stats: PublicStatsResponse; eventHref: (token: string) => string }) {
+export function StatsBody({ stats, eventHref, timeZone }: { stats: PublicStatsResponse; eventHref: (token: string) => string; timeZone?: string }) {
   const period = stats.period.label;
   const metrics = stats.metrics.filter(metric => publicWidgetVisible(stats.visibility, metric.key));
   const section = (key: StatsSectionKey) => {
@@ -19,7 +19,7 @@ export function StatsBody({ stats, eventHref }: { stats: PublicStatsResponse; ev
       <PeriodTiles metrics={metricsFor(metrics, "lending")} period={period} />
       {stats.hardware ? <HardwareSection hardware={stats.hardware} visibility={stats.visibility} /> : null}
       {publicWidgetVisible(stats.visibility, "lending.current_loans") && stats.current_loans !== null
-        ? <CurrentLoansSection loans={stats.current_loans} /> : null}</div>;
+        ? <CurrentLoansSection loans={stats.current_loans} timeZone={timeZone} /> : null}</div>;
     if (key === "community" && stats.community) return <CommunitySection community={stats.community} period={period} visibility={stats.visibility} />;
     return null;
   };

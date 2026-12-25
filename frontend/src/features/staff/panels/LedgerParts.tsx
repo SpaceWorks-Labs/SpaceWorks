@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatLocale, knownZone } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 
 export type LedgerSource = "request" | "self_checkout" | "direct_handout";
@@ -15,6 +15,8 @@ export type LedgerRow = {
   since: string | null;
   due: string | null;
   makerspace_id: number;
+  /** The row's space zone: its due day is that space's (space-clock-r2 F5). */
+  timezone?: string;
   reference_id: number;
   status: string;
   /** Drill-down keys (IN7); absent on servers older than 1.0.0. */
@@ -116,9 +118,9 @@ export function isOverdue(value: string | null, now: number) {
   return Boolean(value && new Date(value).getTime() < now);
 }
 
-export function formatDate(value: string | null) {
+export function formatDate(value: string | null, timeZone?: string) {
   if (!value) return "\u2014";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "\u2014";
-  return date.toLocaleDateString(formatLocale(), { year: "numeric", month: "short", day: "numeric" });
+  return date.toLocaleDateString(formatLocale(), { year: "numeric", month: "short", day: "numeric", timeZone: knownZone(timeZone) });
 }

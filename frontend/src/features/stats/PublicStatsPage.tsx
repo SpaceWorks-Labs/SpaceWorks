@@ -44,6 +44,6 @@ export function PublicStatsPage() {
     state={blockingError(bootstrapQuery) ? publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); }) : statsQuery.isLoading ? { status: "loading" } : blockingError(statsQuery) ? publicErrorState(statsQuery.error, { surface: "stats", missing: t`Stats not available. This makerspace has its public stats page turned off, or it may not exist.` }, () => { void statsQuery.refetch(); }) : { status: "ready" }}
     isEmpty={Boolean(stats && isEmptyStats(stats))} empty={{ message: t`Nothing to show yet. Stats fill in as people borrow, print and visit.` }}>
     {stale ? <Callout {...stale} /> : null}
-    {stats ? <StatsBody stats={stats} eventHref={token => tenantPath(`events/${token}`)} /> : null}
+    {stats ? <StatsBody stats={stats} eventHref={token => tenantPath(`events/${token}`)} timeZone={bootstrapQuery.data?.makerspace.timezone} /> : null}
   </PublicLayout></div>;
 }

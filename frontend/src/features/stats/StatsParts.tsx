@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatLocale, knownZone } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { Card, EmptyState, ListRow, ProgressBar, StatCard } from "../../components/ui";
@@ -28,4 +28,4 @@ export function BarChart({ rows, valueLabel }: { rows: ChartRow[]; valueLabel: s
   </div>;
 }
 export function formatNumber(value: number) { return new Intl.NumberFormat(formatLocale(), { maximumFractionDigits: 1 }).format(value); }
-export function formatDate(value: string) { return new Date(value).toLocaleDateString(formatLocale(), { month: "short", day: "numeric", year: "numeric" }); }
+export function formatDate(value: string, timeZone?: string) { return new Date(value).toLocaleDateString(formatLocale(), { month: "short", day: "numeric", year: "numeric", timeZone: knownZone(timeZone) }); }

@@ -26,7 +26,15 @@ def materialize_rows(queryset, *, viewer=None):
         return []
     holder_map = _request_holder_map((row["ledger_request_id"] for row in rows), viewer)
     unit_map = _unit_map(rows)
-    return [_public_row(row, holder_map, unit_map) for row in rows]
+    zones = _zone_map(row["ledger_makerspace_id"] for row in rows)
+    return [_public_row(row, holder_map, unit_map, zones) for row in rows]
+
+
+def _zone_map(makerspace_ids):
+    """Each row's space zone, in one query: a due day is the space's, and the ledger can list several (space-clock-r2 F5)."""
+    from apps.makerspaces.models import Makerspace
+
+    return dict(Makerspace.objects.filter(pk__in=set(makerspace_ids)).values_list("pk", "timezone"))
 
 
 def export_rows(rows):
@@ -51,7 +59,7 @@ def export_rows(rows):
     return exported
 
 
-def _public_row(row, holder_map, unit_map):
+def _public_row(row, holder_map, unit_map, zones=None):
     return {
         "source": row["ledger_source"],
         "item_name": row["ledger_item_name"],
@@ -63,6 +71,7 @@ def _public_row(row, holder_map, unit_map):
         "since": row["since"],
         "due": row["due"],
         "makerspace_id": row["ledger_makerspace_id"],
+        "timezone": (zones or {}).get(row["ledger_makerspace_id"], ""),
         "reference_id": row["reference_id"],
         "status": row["ledger_status"],
         # Drill-down keys (0.12.0 IN7): the loan request, the item and the holder's account.

@@ -56,9 +56,10 @@ export function HardwareSection({ hardware, visibility }: { hardware: PublicStat
   </Section>;
 }
 
-export function CurrentLoansSection({ loans }: { loans: PublicStatsCurrentLoan[] }) {
+/** `timeZone`: the space's; a due day is its day (space-clock-r2 F5). */
+export function CurrentLoansSection({ loans, timeZone }: { loans: PublicStatsCurrentLoan[]; timeZone?: string }) {
   return <Section title={t`Out right now`}>{loans.length ? <div className="grid gap-3">{loans.map((loan, index) => <ListRow key={`${loan.item_name}-${index}`}
     title={loan.item_name} meta={<>{t`With ${ph({ holderName: loan.holder_name })}`}{loan.since ? <span className="block"><Trans>Borrowed <RelativeTime date={loan.since} inline /></Trans></span> : null}</>}
-    right={<StatusPill label={loan.due ? t`Due ${ph({ due: formatDate(loan.due) })}` : t`No due date`} tone="accent" />} />)}</div>
+    right={<StatusPill label={loan.due ? t`Due ${ph({ due: formatDate(loan.due, timeZone) })}` : t`No due date`} tone="accent" />} />)}</div>
     : <EmptyState message={t`No public tools are currently out. Browse inventory to borrow something.`} />}</Section>;
 }

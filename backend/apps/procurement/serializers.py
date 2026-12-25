@@ -160,7 +160,7 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
         known, key = self.context.setdefault("_own_unit_people", {}), (item.makerspace_id, item.kind)
         if key not in known:
             known[key] = access.people_of_own_unit(request.user, *key)
-        return known[key] is not None and item.created_by_id not in known[key]
+        return access.outside_own_unit(known[key], item)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -82,6 +82,29 @@ def visible_user_ids(actor, space_id, action=ACTION):
     return allowed_user_ids(actor, space_id, action) | set(staff.values_list("user_id", flat=True))
 
 
+def unit_staff_since(actor, space_id, action=ACTION):
+    """None = the whole space; otherwise {user id: when the limit was set} for the limited staff of the actor's unit.
+
+    This says which unit a thing belongs to, so unlike `visible_user_ids` a member of the unit does not count:
+    whole-space staff may be one too, and what they add belongs to every unit.
+    """
+    if not is_limited(actor, space_id, action):
+        return None
+    staff = dict(narrow_staff_rows(MakerspaceMembership.staff_tracks.filter(makerspace_id=space_id), actor, space_id,
+                                   action).values_list("pk", "user_id"))
+    since = {}
+    for scope in (StaffUnitScope, StaffGroupingScope):
+        for pk, at in scope.objects.filter(membership_id__in=staff).values_list("membership_id", "updated_at"):
+            since[staff[pk]] = max(at, since.get(staff[pk], at))
+    return since
+
+
+def added_by_unit(people, thing):
+    """Whether one of `people` (`unit_staff_since`) added `thing` after their limit was set; before it they were not limited."""
+    since = people.get(thing.created_by_id)
+    return since is not None and thing.created_at >= since
+
+
 def narrow_staff_across_spaces(queryset, actor, space_ids):
     """`narrow_staff_rows` for a list over several spaces: only the spaces that limit the actor are narrowed."""
     limited = [space_id for space_id in space_ids if is_limited(actor, space_id)]

@@ -93,7 +93,13 @@ def _targets(module, node):
 
 def _closure(parts):
     """(scoped, names a member) for the (module, AST node) pairs that make up one handler."""
-    queue, seen, words, scoped = [], set(), [], False
+    seen, words = _walk(parts)
+    return any(module in SCOPE_MODULES for module, _name in seen), bool(MEMBER.search("\n".join(words)))
+
+
+def _walk(parts):
+    """The definitions one handler leads to, as (module, name), and their source."""
+    queue, seen, words = [], set(), []
     for module, node in parts:
         words.append(ast.unparse(node))
         queue.extend(_targets(module, node))
@@ -102,27 +108,28 @@ def _closure(parts):
         if item in seen:
             continue
         seen.add(item)
-        if module in SCOPE_MODULES:
-            scoped = True
-            continue
-        if _SKIP.search(module):
+        if module in SCOPE_MODULES or _SKIP.search(module):
             continue
         words.append(ast.unparse(_module(module)[0][name]))
         queue.extend(_edges(module, name))
-    return scoped, bool(MEMBER.search("\n".join(words)))
+    return seen, words
 
 
-def _views(resolver, prefix=""):
+def _views(resolver):
     """Every staff view: all of `api/v1/admin/`, and any other route guarded by a staff permission class."""
+    return (view for _path, view in _routes(resolver))
+
+
+def _routes(resolver, prefix=""):
     for pattern in resolver.url_patterns:
         path = prefix + str(pattern.pattern)
         if hasattr(pattern, "url_patterns"):
-            yield from _views(pattern, path)
+            yield from _routes(pattern, path)
             continue
         view = getattr(pattern.callback, "view_class", None) or getattr(pattern.callback, "cls", None)
         view = view or pattern.callback
         if path.startswith("api/v1/admin/") or _staff_guarded(view):
-            yield view
+            yield path, view
 
 
 def _staff_guarded(view):

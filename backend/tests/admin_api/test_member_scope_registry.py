@@ -97,6 +97,16 @@ FIXED = (
     "machines.views_materials.MaterialListView.post",
     "machines.views_type_setup.TypeBookingDefaultsApplyView.post",
     "machines.views_type_setup.TypeSetupView.patch",
+    # unit-scope-wider-3 round 2 (decisions 2296, 2325): what the machines of every unit share.
+    "devices.views_adapter_media_staff.AdapterConfigVersionsView.post",
+    "devices.views_adapter_push.AdapterTypeProfileView.put",
+    "devices.views_adapter_push.AdapterWebhookRotateView.post",
+    "devices.views_adapter_push.AdapterWebhookView.delete",
+    "devices.views_adapter_push.AdapterWebhookView.put",
+    "devices.views_integrations.TypeIntegrationDetailView.delete",
+    "devices.views_integrations.TypeIntegrationDetailView.patch",
+    "devices.views_integrations.TypeIntegrationListView.post",
+    "devices.views_printers.PrinterBindingListView.post",
 )
 
 

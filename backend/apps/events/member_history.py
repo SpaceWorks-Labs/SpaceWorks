@@ -104,7 +104,7 @@ def history_for_space(makerspace, user, *, paged=None):
     from apps.events.speaker_history import contributions_for
 
     registrations = registrations_for_space(makerspace, user).select_related("event")
-    counts = registrations.filter(is_crew=False).aggregate(
+    counts = registrations.aggregate(
         registered=Count("pk", filter=Q(status__in=(EventRegistration.Status.REGISTERED,
                                                     EventRegistration.Status.ATTENDED))),
         attended=Count("pk", filter=Q(status=EventRegistration.Status.ATTENDED)),

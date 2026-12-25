@@ -41,7 +41,7 @@ def profile_activity(membership, *, local_only=False):
         from apps.events.member_history import registrations_for_space
         from apps.events.models import EventRegistration
 
-        registrations = registrations_for_space(membership.makerspace, membership.user).filter(is_crew=False)
+        registrations = registrations_for_space(membership.makerspace, membership.user)
         activity["events_attended"] = registrations.filter(status=EventRegistration.Status.ATTENDED).count()
         activity["events_registered"] = registrations.exclude(status=EventRegistration.Status.CANCELLED).count()
         if account_profile.AccountProfile.objects.filter(user=membership.user, show_events=True).exists():

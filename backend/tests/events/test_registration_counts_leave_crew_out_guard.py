@@ -11,6 +11,8 @@ SUBJECT = ("EventRegistration.objects", ".registrations", '"registrations', "'re
            "__registrations", "eventregistration", "registrations.")
 COUNTS = (".count()", "Count(", ".iterator()")
 LEAVES_CREW_OUT = ("is_crew", "takes_place_q", "taking_places")
+# A person's own record is not a number of guests: crew work counts, as their list shows it (B03 r5 F3).
+OWN = "a person's own attendance, listed beside the number"
 # (file, function): why crew belong in this count.
 CREW_BELONG = {
     ("events/serializers_event_details.py", "get_registration_counts"): "status counts keep every row; crew_counts travels beside them",
@@ -18,7 +20,10 @@ CREW_BELONG = {
     ("makerspaces/reports_community.py", "build_community_engagement"): "native app registrations, not events",
     ("events/certificates/print_boundary.py", "source_admission"): "checks that every chosen row exists",
     ("events/checkin_lists.py", "counts"): "who may collect at a list; crew eat too",
-    ("events/staff_list_guests.py", "presets"): "counts beside the staff guest rows, which list crew",
+    ("events/member_history.py", "history_for_space"): OWN,
+    ("admin_api/member_activity.py", "events"): OWN,
+    ("makerspaces/profile_services.py", "profile_activity"): OWN,
+    ("makerspaces/member_usage_service.py", "events"): OWN,
 }
 
 
@@ -38,7 +43,7 @@ def _findings():
         if "migrations" in path.parts:
             continue
         source = path.read_text(encoding="utf-8")
-        if "registration" not in source:
+        if "egistration" not in source:
             continue
         name = path.relative_to(APPS).as_posix()
         for function in ast.walk(ast.parse(source)):

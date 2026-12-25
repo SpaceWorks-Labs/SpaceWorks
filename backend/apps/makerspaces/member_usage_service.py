@@ -88,8 +88,7 @@ def bookings(space, member):
 def events(space, member):
     from apps.events.models import EventRegistration
 
-    count = EventRegistration.objects.filter(event__makerspace=space, member=member, status="attended",
-                                             is_crew=False).count()
+    count = EventRegistration.objects.filter(event__makerspace=space, member=member, status="attended").count()
     return {"attended_count": count, "chart": series(
         [{"metric": "attended", "count": count}], "metric", (("count", "events"),), time=False,
     )}

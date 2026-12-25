@@ -56,11 +56,14 @@ def enqueue(actor, binding_id, capability, command, params, *, idempotency_key=N
             raise AdapterError("adapter_unavailable", "The adapter is not active.", status_code=409)
         if submission is not None:
             prior = AdapterCommand.objects.filter(makerspace=makerspace, binding=binding, created_by=actor,
-                                                   submission_key=submission.key).first()
+                                                   submission_key=submission.key).order_by(
+                                                       "-created_at", "-id").first()
             if prior is not None:
                 if (prior.capability, prior.command, prior.params) != (capability, command, params):
                     raise IdempotencyKeyReused()
-                return prior
+                # A stop that has ended is no answer to somebody who presses stop again: that press is a new command.
+                if not is_stop(capability, command, params) or prior.status in (Status.QUEUED, Status.LEASED):
+                    return prior
         if command == "snapshot":
             # Generic command enqueue is also a snapshot creator, independent of
             # the camera convenience endpoint. Both share the tenant fence.

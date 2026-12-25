@@ -1,4 +1,4 @@
-"""A stop ends every earlier start the adapter has not confirmed (screens-02b-r4 F1)."""
+"""A stop ends every earlier start the adapter has not confirmed (screens-02b-r4 F1, F2)."""
 import uuid
 
 import pytest
@@ -76,6 +76,28 @@ def test_the_automatic_power_off_and_another_target(monkeypatch):
     bridge.commands.append(other)
     bridge.power_off(monkeypatch)
     assert (on.result_code, other.status) == ("superseded", "queued")
+
+
+def test_a_stop_pressed_again_is_a_new_command_once_the_first_one_ended(monkeypatch):
+    """screens-02b-r4 F2: "sent" is said only for a command that is on its way."""
+    bridge, key = Bridge(monkeypatch, ["control"]), str(uuid.uuid4())
+    first = bridge.send("control", "pause", key=key)
+    assert bridge.send("control", "pause", key=key) is first  # still waiting: the same press, answered once
+    leased = bridge.lease()
+    assert bridge.send("control", "pause", key=key) is first  # still with the adapter
+    bridge.ack(leased, "failed")
+    second = bridge.send("control", "pause", key=key)
+    assert second is not first and second.status == "queued"
+    assert bridge.send("control", "pause", key=key) is second
+    assert bridge.lease()["command_id"] == str(second.pk)
+
+
+def test_a_start_that_ended_is_still_answered_once(monkeypatch):
+    bridge, key = Bridge(monkeypatch, ["control"]), str(uuid.uuid4())
+    first = bridge.send("control", "resume", key=key)
+    bridge.ack(bridge.lease())
+    assert bridge.send("control", "resume", key=key) is first
+    assert len(bridge.commands) == 1
 
 
 @pytest.mark.django_db(transaction=True)

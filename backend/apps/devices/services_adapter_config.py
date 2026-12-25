@@ -22,6 +22,7 @@ from apps.devices.services_adapter_core import (TIME_DOMAIN, TIME_NONCE, Adapter
                                                 current_kid as kid_now, framed, sign)
 from apps.devices.services_adapter_hello import bump_config
 from apps.devices.services_locks import lock_tenant, signed_read_admission
+from apps.devices.shared_authority import adapter_to_change
 
 MAX_BYTES = 16 * 1024
 SECRETISH = re.compile(r"pass(word|wd)?|secret|token|api[_-]?key|private|credential", re.IGNORECASE)
@@ -41,7 +42,7 @@ def _screen(value, path="config"):
 
 def push(actor, device_id, config):
     """Staff: create the next version for an adapter and tell it a change is waiting (config_version + wake)."""
-    device = scoped_adapter(actor, device_id, whole=True)
+    device = adapter_to_change(actor, device_id)
     if not isinstance(config, dict):
         raise AdapterError("invalid_payload", "The config must be a JSON object.")
     if len(json.dumps(config)) > MAX_BYTES:
@@ -49,7 +50,7 @@ def push(actor, device_id, config):
     _screen(config)
     with transaction.atomic():
         makerspace = lock_tenant(device.makerspace_id)
-        device = scoped_adapter(actor, device_id, whole=True)
+        device = adapter_to_change(actor, device_id)
         last = AdapterConfigVersion.objects.select_for_update().filter(device=device).order_by("-version").first()
         row = AdapterConfigVersion.objects.create(makerspace=makerspace, device=device, config=config,
                                                   version=(last.version + 1) if last else 1, created_by=actor)

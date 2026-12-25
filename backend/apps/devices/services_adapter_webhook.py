@@ -31,6 +31,7 @@ from apps.devices.adapter_access import adapters_enabled, authorize_staff, scope
 from apps.devices.models import AdapterWebhook, AdapterWebhookDelivery
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_locks import lock_tenant
+from apps.devices.shared_authority import adapter_to_change, lock_adapter_to_change
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 6
@@ -80,10 +81,10 @@ def _staff_device(actor, device_id):
 
 def set_webhook(actor, device_id, url, include_data=False):
     """Create or change the endpoint. Returns ``(webhook, secret_or_None)``: the secret only on first creation."""
-    device = _staff_device(actor, device_id)
-    url = _clean_url(url)
+    adapter_to_change(actor, device_id)
+    url = _clean_url(url)  # asks the DNS, so never under the lock
     with transaction.atomic():
-        makerspace = lock_tenant(device.makerspace_id)
+        makerspace, device = lock_adapter_to_change(actor, device_id)
         hook = AdapterWebhook.objects.select_for_update().filter(device=device).first()
         secret = None
         if hook is None:
@@ -101,9 +102,8 @@ def set_webhook(actor, device_id, url, include_data=False):
 
 
 def rotate(actor, device_id):
-    device = _staff_device(actor, device_id)
     with transaction.atomic():
-        makerspace = lock_tenant(device.makerspace_id)
+        makerspace, device = lock_adapter_to_change(actor, device_id)
         hook = AdapterWebhook.objects.select_for_update().filter(device=device).first()
         if hook is None:
             from rest_framework.exceptions import NotFound
@@ -116,9 +116,8 @@ def rotate(actor, device_id):
 
 
 def disable(actor, device_id):
-    device = _staff_device(actor, device_id)
     with transaction.atomic():
-        makerspace = lock_tenant(device.makerspace_id)
+        makerspace, device = lock_adapter_to_change(actor, device_id)
         updated = AdapterWebhook.objects.filter(device=device, enabled=True).update(
             enabled=False, disabled_at=timezone.now(), disabled_reason="staff")
         if updated:

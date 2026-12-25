@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from apps.events import orders_claims, transfers
+from apps.events import attendance_confirmation, orders_claims, transfer_closing, transfers
+from apps.events.credentials import workflow as credentials
 from apps.events.models import EventOrderSeat, EventRegistration, EventTicketTransfer
 from apps.events.orders_attendees import token_digest
 from apps.events.orders_errors import OrderRefused
@@ -27,6 +28,9 @@ class Rows:
 
     def exclude(self, **_):
         return self
+
+    def __iter__(self):
+        return iter(self.rows)
 
     def filter(self, **wanted):
         wanted.pop("expires_at__gt", None)
@@ -59,7 +63,7 @@ def _serve(monkeypatch, transfer):
     monkeypatch.setattr(EventTicketTransfer, "objects", Rows(transfer))
     monkeypatch.setattr(EventRegistration, "objects", Rows(transfer.registration))
     logs = []
-    monkeypatch.setattr(transfers, "record", lambda actor, action, **values: logs.append((actor, action, values["meta"])))
+    monkeypatch.setattr(transfer_closing, "record", lambda actor, action, **values: logs.append((actor, action, values["meta"])))
     return logs
 
 
@@ -115,3 +119,41 @@ def test_a_claimed_seat_answers_only_its_taker(monkeypatch):
     for token, user in (("link", OTHER), ("another", HOLDER), ("", HOLDER)):
         with pytest.raises(OrderRefused):
             orders_claims.open_claim(token, user)
+
+
+def _again(monkeypatch, transfer, *ends):
+    """The place ends for each reason in `ends`; then the same person takes the same row again."""
+    logs = _serve(monkeypatch, transfer)
+    monkeypatch.setattr(credentials, "assert_account_fence_held", lambda account_id: None)
+    monkeypatch.setattr(credentials, "EventRegistrationCredential", SimpleNamespace(objects=Rows()))
+    monkeypatch.setattr(attendance_confirmation, "EventAttendanceReply", SimpleNamespace(objects=SimpleNamespace(
+        filter=lambda **_: SimpleNamespace(values=lambda *_: Rows()))))
+    for reason in ends:
+        credentials.revoke_locked(transfer.registration, actor=OTHER, reason=reason)
+    closed_early = transfer.status == "cancelled"
+    attendance_confirmation.clear_for_new_place(transfer.registration, actor=HOLDER)
+    return closed_early, logs
+
+
+@pytest.mark.parametrize("ends", [("cancelled",), ("event_cancelled",), ("admission_reopened",), ("staff_rejected",), ()],
+                         ids=["cancelled", "event cancelled", "admission reopened", "declined", "ended before the fix"])
+def test_an_offer_never_outlives_its_place(monkeypatch, ends):
+    """screens-05-r3 F1: the row and its holder are the same after registering again, so the old link must be dead."""
+    waiting = _transfer("pending", saved=[])
+    closed_early, logs = _again(monkeypatch, waiting, *ends)
+    assert closed_early is bool(ends)
+    assert [(action, meta) for _actor, action, meta in logs] == [
+        ("event.ticket_transfer_cancelled", {"registration_id": 5, "transfer_id": 9})]
+    with pytest.raises(OrderRefused) as refused:
+        transfers.open_offer("link", OTHER)
+    assert refused.value.detail["reason"] == "cancelled"
+
+
+def test_a_new_code_or_a_lost_card_keeps_the_offer(monkeypatch):
+    waiting = _transfer("pending", saved=[])
+    _serve(monkeypatch, waiting)
+    monkeypatch.setattr(credentials, "assert_account_fence_held", lambda account_id: None)
+    monkeypatch.setattr(credentials, "EventRegistrationCredential", SimpleNamespace(objects=Rows()))
+    for reason in ("rotated", "expired", "lost_card"):
+        credentials.revoke_locked(waiting.registration, actor=HOLDER, reason=reason)
+    assert waiting.status == "pending"

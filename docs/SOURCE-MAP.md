@@ -408,7 +408,7 @@ venue_fees}.py`; the order quote `orders_quote.py` (+ `orders_codes.py`, `ticket
 `orders_checkout.py`, seats and invites `orders_attendees.py`, claims `orders_claims.py` (the
 `orders_context.py` seat context), settlement `orders_settlement.py` (dispatched from
 `payments/admission_settlement.py`), refunds `orders_refunds.py` (+ `payments/services_refund_partial.py`),
-the frozen per-ticket price `orders_pricing.py` (L24 contract), `orders_type_change.py`, `transfers.py`,
+the frozen per-ticket price `orders_pricing.py` (L24 contract), `orders_type_change.py`, `transfers.py` (+ `transfer_closing.py`, the one way an offer closes),
 `passes.py`, `addons.py`, `venue_fees.py` (+ `payments/pricing/build_venue.py`), the refund override in
 `cancellation_policy.py`, desk collection in `services_checkin.collect_at_desk`, the sweep
 `reminders_payments.py`, notices `notices_r2_l6.py`, confirmation invites `registration_invites.py`,

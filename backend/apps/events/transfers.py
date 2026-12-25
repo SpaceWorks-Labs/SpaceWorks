@@ -27,6 +27,7 @@ from .orders_attendees import token_digest
 from .orders_errors import OrderRefused
 from .services_registration_preparation import attach_answers
 from .services_write_boundary import event_write
+from .transfer_closing import close_waiting_offer
 from .transfer_recipient import (
     clear_personal, consent_and_answers, prepared_answers, require_can_receive, require_nothing_owed,
 )
@@ -121,14 +122,7 @@ def cancel_transfer(registration, *, actor):
     row = EventRegistration.objects.select_for_update(of=("self",)).select_related("event__makerspace").get(pk=registration.pk)
     if row.member_id != actor.pk:
         raise OrderRefused("transfer_not_allowed", gettext("Only the ticket holder can transfer it."))
-    transfer = EventTicketTransfer.objects.select_for_update().filter(registration=row, status="pending").first()
-    if transfer is None:
-        return None
-    transfer.status, transfer.decided_at = EventTicketTransfer.Status.CANCELLED, timezone.now()
-    transfer.save(update_fields=["status", "decided_at"])
-    record(actor, "event.ticket_transfer_cancelled", makerspace=row.event.makerspace, target=row,
-           meta={"registration_id": row.pk, "transfer_id": transfer.pk})
-    return transfer
+    return close_waiting_offer(row, actor=actor)
 
 
 def send_offer(transfer, token):

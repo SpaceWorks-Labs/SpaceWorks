@@ -195,12 +195,12 @@ EXEMPTIONS = {
     'apps/events/submissions/workflow.py::transition_review_locked::save#1': (
         '4e96ac3280ab3bf2bfb7d3e7bee25337a6366a164e8ddbc56b96db2ccc29e698',
         'the function takes select_for_update (project = HackathonSubmission.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    'apps/events/transfer_closing.py::close_waiting_offer::save#1': (
+        'b00e9c28999d458b62ac8fed8cbb8335f968fc93ac8fd66f2f48dd515794b32d',
+        'the callers hold the event write boundary and the locked registration; the pending transfer is taken with select_for_update before the write, so a concurrent accept or offer waits and re-reads the status'),
     'apps/events/transfers.py::_accept::save#1': (
         'a8f4eda5fefbf0cf518a2d1e432e8f0b9112697c224af7443718a16c5610f2cc',
         'the function takes select_for_update (transfer = EventTicketTransfer.objects.select_for_update().get(pk=transfer_id, registratio) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/events/transfers.py::cancel_transfer::save#1': (
-        'ed1d966b46e609ce91b4b64ddeba3b0f306ac038594ce7ca46531625981f6207',
-        'inside @event_write the registration and the pending transfer are both taken with select_for_update before the write, so a concurrent accept or offer waits and re-reads the status'),
     'apps/events/transfers.py::offer_transfer_once::create#1': (
         '3efcceb53c1d9ec3da14845e887a0e25c937584aa35594a20b8d2565eb12837a',
         'the function takes select_for_update (row = EventRegistration.objects.select_for_update().select_related("event__makerspace").ge) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

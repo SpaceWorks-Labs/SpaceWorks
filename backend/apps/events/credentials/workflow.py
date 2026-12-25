@@ -16,6 +16,7 @@ from apps.audit.services import record
 from apps.events.checkin_policy import window_for
 from apps.events.event_permissions import CHECK_IN
 from apps.events.models_registration import EventRegistration
+from apps.events.transfer_closing import close_waiting_offer
 
 from .boundary import advance, event_command, require_version
 from .crypto import prepare, unwrap
@@ -27,6 +28,8 @@ from apps.transaction_guards import in_domain_transaction
 from apps.encryption.events_admission import require_admitted
 
 ELIGIBLE = ("registered", "attended")
+#: The place goes on without this code; every other reason means that the place itself ended.
+PLACE_GOES_ON = ("rotated", "expired", "lost_card")
 
 
 def require_eligible(event, registration):
@@ -50,6 +53,8 @@ def revoke_locked(registration, *, actor=None, reason="cancelled"):
     """Caller holds event, source/fences and registration locks. No secret in audit."""
     if registration.member_id:
         assert_account_fence_held(registration.member_id)
+    if reason not in PLACE_GOES_ON:
+        close_waiting_offer(registration, actor=actor)
     rows = EventRegistrationCredential.objects.select_for_update().filter(
         registration=registration, revoked_at__isnull=True,
     )

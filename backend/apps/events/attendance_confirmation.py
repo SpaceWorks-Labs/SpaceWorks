@@ -26,6 +26,7 @@ from .hackathons.admission_errors import fail
 from .models import EventRegistration
 from .models_participation import EventAttendanceReply, EventAttendanceRound, EventParticipationSettings
 from .services_write_boundary import event_write
+from .transfer_closing import close_waiting_offer
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 FEATURE = "events.attendance_confirmation"
@@ -37,7 +38,8 @@ def holds_place(registration):
 
 
 def clear_for_new_place(registration, *, actor):
-    """A place given up and taken again starts clean: the old reply stays only in the audit history."""
+    """A place given up and taken again starts clean: no old ticket offer, and the old reply only in the audit history."""
+    close_waiting_offer(registration, actor=actor)  # also one left waiting by a cancellation before screens-05-r3 F1
     rows = EventAttendanceReply.objects.filter(registration=registration)
     old = rows.values("answer", "effect").first()
     if old is None:

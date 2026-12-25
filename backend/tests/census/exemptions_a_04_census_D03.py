@@ -106,7 +106,7 @@ EXEMPTIONS = {
         '545cccf87e032f7c8b40f798196d1a30b45a563134cf926c13f9482b5658faaa',
         'the function takes select_for_update (registration = EventRegistration.objects.select_for_update().get(pk=registration_id, event) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/credentials/workflow.py::revoke_locked::save#1': (
-        '11b28e64ac06d82e17e303a52eb6211417cc1d030f9ded6b4d32ab5d48ab7e82',
+        '1d26cbdbb6b7098f89c6b3fa0d71794682f043e5b20cce47dc2c44afda5c0dee',
         'the function takes select_for_update (rows = EventRegistrationCredential.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/embed_policy.py::save_policy::get_or_create#1': (
         '8cda808eda4773d86914205ff61b468fadafbb03d4a8406478ba1dbd99363d26',

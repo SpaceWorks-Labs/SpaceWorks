@@ -128,7 +128,7 @@ WRITERS = (
     ('apps/events/contributions/sources.py::_sync', '3105b1ecbfd07e1c65c9896bb09721dbdb92fe40f75a9765f0a646e94f21b4e3'),
     ('apps/events/contributions/sponsor_workflow.py::save_sponsor.mutate', '981201b993800279a5c2c4974bb9e2a44027045fad299ea9b778a60b804acc5e'),
     ('apps/events/credentials/workflow.py::issue_locked', '099237ddfdb10773874e9f7e3e0004b94aaafdffe829405edec233280d099d5e'),
-    ('apps/events/credentials/workflow.py::revoke_locked', '11b28e64ac06d82e17e303a52eb6211417cc1d030f9ded6b4d32ab5d48ab7e82'),
+    ('apps/events/credentials/workflow.py::revoke_locked', '1d26cbdbb6b7098f89c6b3fa0d71794682f043e5b20cce47dc2c44afda5c0dee'),
     ('apps/events/embed_policy.py::save_policy', '8cda808eda4773d86914205ff61b468fadafbb03d4a8406478ba1dbd99363d26'),
     ('apps/events/equipment_window.py::plan_for_participants', 'f72398fd307f1093d9031c53403ed1d15d788bba942c28b3b2e1f61c8e03b690'),
     ('apps/events/equipment_window.py::set_return_hours', '3dc8d35aae1264a55b3c096cf0203526400220e0660277643bfc231768c482b1'),

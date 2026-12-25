@@ -20,7 +20,10 @@ def test_the_old_reply_is_removed_and_kept_in_the_audit(monkeypatch):
         filter=lambda **kw: rows)))
     monkeypatch.setattr(attendance.audit, "record", lambda actor, action, **kw: logged.append((action, kw["meta"])))
     registration = SimpleNamespace(pk=3, event_id=1, event=SimpleNamespace(makerspace=None))
+    offers = []
+    monkeypatch.setattr(attendance, "close_waiting_offer", lambda row, *, actor: offers.append(row))
     attendance.clear_for_new_place(registration, actor=None)
+    assert offers == [registration]  # screens-05-r3 F1
     assert removed and logged == [("event.attendance.reply_cleared",
                                    {"event_id": 1, "registration_id": 3, "answer": "no", "effect": "released"})]
 

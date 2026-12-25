@@ -6,7 +6,8 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
-from apps.events.models import EventTicketTransfer
+from apps.events import services
+from apps.events.models import EventOrderSeat, EventTicketTransfer
 from apps.events.orders_attendees import token_digest
 from apps.events.orders_errors import OrderRefused
 from apps.events.transfers import find_offer
@@ -94,6 +95,22 @@ def test_an_accept_that_read_the_offer_before_the_cancel_loses(offered, monkeypa
     assert client_for(offered["friend"]).post(offered["accept"]).status_code == 404
     offered["registration"].refresh_from_db()
     assert offered["registration"].member == offered["owner"]
+
+
+def test_an_old_link_stays_dead_when_the_holder_registers_again(offered, django_capture_on_commit_callbacks):
+    """screens-05-r3 F1: a free place without an order keeps its row, so the old offer would fit again."""
+    event, owner, friend = offered["event"], offered["owner"], client_for(offered["friend"])
+    EventOrderSeat.objects.filter(registration=offered["registration"]).delete()  # the same row is only reused without a seat
+    with django_capture_on_commit_callbacks(execute=True):
+        services.cancel_registration(offered["registration"], actor=owner, member_cancel=True)
+    assert EventTicketTransfer.objects.get().status == "cancelled"
+    with django_capture_on_commit_callbacks(execute=True):
+        again = services.register(event, member=owner, actor=owner,
+                                  ticket_type_id=offered["registration"].ticket_type_id)
+    assert (again.pk, again.status) == (offered["registration"].pk, "registered")
+    refused = friend.post(offered["accept"])
+    assert (refused.status_code, refused.data["code"], refused.data["reason"]) == (404, "claim_invalid", "cancelled")
+    assert client_for(owner).get(offered["ticket"]).data["transfer_offer"] is None
 
 
 def test_an_unknown_link_says_nothing_about_a_cancel():

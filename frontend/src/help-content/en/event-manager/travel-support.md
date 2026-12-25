@@ -7,6 +7,8 @@ modules: event_reimbursements
 ---
 **Travel support** is an event add-on. People ask for help with travel costs, you offer capped awards from a fixed budget, they claim real expenses with receipts, and finance decides each claim. The programme records reimbursements and amounts owed; it never sends money itself.
 
+Claims here are for travel and lodging only. Money spent on supplies for an event is recorded as a ledger expense: in **Finance** under **Event money**, choose the event, press **Add an expense for this event** and attach the receipt.
+
 ## Set up the programme
 
 1. Open the event, then **More**, then **Travel support**, then **Programme and budget**. Finance permission and a verified session are needed.

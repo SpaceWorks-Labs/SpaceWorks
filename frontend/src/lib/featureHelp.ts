@@ -270,7 +270,7 @@ export function featureHelp(key: string): string | undefined {
     case "membership.staff_cards_auto_issue": return t`Issue a staff card as soon as a staff role is granted.`;
     case "cards.photo_cutout": return t`Cut the holder out of a card photo with your eraser service. The original photo is kept, and members agree before their photo is sent to the service.`;
     case "events.refund_cancels_tickets": return t`When approving a refund on a ticket order, staff can also cancel its tickets so the places free up and the waitlist moves.`;
-    case "events.staff_claims": return t`Staff file an expense claim for themselves, a speaker or a volunteer, paid from the event's reimbursement pool.`;
+    case "events.staff_claims": return t({ id: "featureHelp.events.staffClaims", message: "Staff file a travel-support claim (rail, air, bus, ground transport or lodging) for themselves, a speaker or a volunteer, paid from the event's reimbursement pool." });
     case "email.sender_identity": return t`Email from this space shows its own sender name, and replies go to the address you choose.`;
     case "legal.space_pages": return t`Write this space's own privacy policy and terms of use instead of showing the platform's.`;
     case "events.team_moderation": return t`Team leaders hand over leadership and remove members; organisers rename teams, move members and delete a team with a five-minute undo.`;

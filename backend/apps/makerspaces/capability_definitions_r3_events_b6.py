@@ -15,6 +15,7 @@ def definitions(feature):
                 "When a refund on a ticket order is approved, staff can also cancel the tickets that order paid "
                 "for, so the seats are freed and the waitlist moves.", requires_features=("events.orders",)),
         feature("events.staff_claims", "events", "Staff expense claims",
-                "Staff file an expense claim for themselves, or for a speaker or volunteer, from the event's "
-                "reimbursement pool.", requires_modules=("event_reimbursements",)),
+                "Staff file a travel-support claim (rail, air, bus, ground transport or lodging) for themselves, "
+                "a speaker or a volunteer, from the event's reimbursement pool.",
+                requires_modules=("event_reimbursements",)),
     )

@@ -108,3 +108,39 @@ def test_the_gst_file_is_whole_space():
     assert forbids(lead.get(url)) and not forbids(boss.get(url))
     unlimit()
     assert not forbids(lead.get(url))
+
+
+def test_the_account_members_pay_into_asks_for_the_whole_space_before_any_lock(limits, monkeypatch):
+    """r2 F1: the billing policy holds the UPI account, the tax id and the receipt numbering."""
+    from apps.payments import views_billing
+    monkeypatch.setattr(views_billing.BillingSettingsView, "_space", lambda self, request, makerspace_id: SPACE)
+    monkeypatch.setattr(views_billing.rbac, "scope_by_action", lambda *args, **kwargs: None)
+    monkeypatch.setattr(views_billing, "servable_queryset", lambda: None)
+
+    def lock(*args, **kwargs):
+        raise LookupError
+    monkeypatch.setattr(views_billing, "lock_makerspace_rows", lock)
+    patch = views_billing.BillingSettingsView.patch.__wrapped__  # under transaction.atomic: needs no database
+    request = NS(user=ACTOR, data={"upi_vpa": "me@upi", "upi_payee_name": "Me"})
+    limits.narrow = {A.MANAGE_MAKERSPACE}
+    assert refused(patch, views_billing.BillingSettingsView(), request, 7)
+    limits.narrow = set()
+    with pytest.raises(LookupError):  # whole-space staff get past the gate, to the lock
+        patch(views_billing.BillingSettingsView(), request, 7)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_limited_lead_cannot_redirect_the_spaces_upi_money():
+    from apps.audit.models import AuditLog
+    from apps.payments.models import MakerspaceBillingSettings
+    world, lead, boss, unlimit = three("us3-upi", *MONEY)
+    url = world.url("payment-billing-settings")
+    body = {"upi_vpa": "me@upi", "upi_payee_name": "Me"}
+    assert lead.get(url).status_code == 200
+    assert forbids(lead.patch(url, body, format="json"))
+    assert not MakerspaceBillingSettings.objects.filter(makerspace=world.space).exclude(upi_vpa="").exists()
+    assert not AuditLog.objects.filter(action="payment.billing_policy_updated", makerspace=world.space).exists()
+    saved = boss.patch(url, body, format="json")
+    assert saved.status_code == 200, saved.content
+    unlimit()
+    assert lead.patch(url, body, format="json").status_code == 200

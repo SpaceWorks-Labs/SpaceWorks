@@ -12,6 +12,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.payments.models import MakerspaceBillingSettings
 from apps.payments.schemas_billing import BILLING_POLICY_ERROR
@@ -89,11 +90,12 @@ class BillingSettingsView(APIView):
         return Response(BillingSettingsSerializer(policy or MakerspaceBillingSettings(makerspace=space)).data)
 
     @extend_schema(tags=["Payments"], summary="Change billing, receipt and accounting policy",
-                   description="Requires manage_makerspace. Terms apply only to new charges. Reminders require billing.reminders, notifications and email; no online rail required.",
+                   description="Requires manage_makerspace. Terms apply only to new charges. Reminders require billing.reminders, notifications and email; no online rail required. A role limited to one unit is refused (403 unit_scope_forbids).",
                    request=BillingSettingsSerializer, responses={200: BillingSettingsSerializer, **ERRORS})
     @transaction.atomic
     def patch(self, request, makerspace_id):
         space = self._space(request, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2321: where money goes
         # Lock the always-present tenant before get_or_create serializes first writes.
         spaces = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk")
         space = lock_makerspace_rows((space.pk,), role="write", rows=spaces).get()

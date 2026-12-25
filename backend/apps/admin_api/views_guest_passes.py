@@ -27,6 +27,7 @@ from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
 from apps.makerspaces.member_unit_scope import is_narrowed, narrow_user_queryset
 from apps.makerspaces.models import DayPassProduct, GuestPass
+from apps.makerspaces.person_by_email import person_by_email
 from apps.makerspaces.serializers_guest_invites import StaffInvitedSerializer
 from apps.makerspaces.serializers_guest_passes import (
     DeskSaleSerializer, PurchaseResultSerializer, RevokeInputSerializer, StaffIssueSerializer, StaffPassSerializer,
@@ -53,8 +54,8 @@ def _resolve_user(actor, data, space):
     tied = users.filter(Q(guest_passes__makerspace=space) | Q(makerspace_memberships__makerspace=space)).distinct()
     if data.get("holder_id"):
         user = tied.filter(pk=data["holder_id"]).first()
-    else:  # a walk-in's address is only what staff typed, so an account that has it comes first
-        user = tied.filter(email__iexact=data["holder_email"]).order_by("is_walk_in", "pk").first()
+    else:
+        user = person_by_email(tied, data["holder_email"], field="holder_email")
     # A guest is in no unit: staff limited to one may neither find nor invite them.
     if user is None and (data.get("holder_id") or is_narrowed(actor, space.pk, MEMBERS)):
         raise NotFound(gettext("No account matches that person."))

@@ -150,7 +150,9 @@ def test_a_walk_in_record_does_not_answer_for_an_account_with_the_same_address(w
     type(walk_in).objects.filter(pk=walk_in.pk).update(is_walk_in=True, email_verified_at=None)
     account = known_here(world.space, user("si-account"))
     type(account).objects.filter(pk=account.pk).update(email=walk_in.email)
-    assert world.issue(walk_in.email).json()["holder_id"] == account.pk
+    refused = world.issue(walk_in.email)  # unit-scope-2 r3 F5: which one is asked, never guessed
+    assert refused.status_code == 400 and not GuestPass.objects.filter(holder__in=[walk_in, account], kind="day").exists()
+    assert str(account.pk) in str(refused.json()["holder_email"]) and str(walk_in.pk) in str(refused.json()["holder_email"])
 
 
 def test_the_roster_says_when_the_holder_is_a_walk_in(world):

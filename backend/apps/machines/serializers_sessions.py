@@ -146,6 +146,10 @@ class SessionRefusalSerializer(serializers.Serializer):
     code = serializers.CharField()
     detail = serializers.CharField()
     certifications = serializers.ListField(child=serializers.CharField(), required=False)
+    quiz_id = serializers.IntegerField(
+        required=False, allow_null=True,
+        help_text="With machine_quiz_required: the test to take; null while this person cannot take it.")
+    quiz_title = serializers.CharField(required=False, allow_null=True)
 
 
 class SessionPreviewSerializer(serializers.Serializer):

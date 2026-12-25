@@ -27,6 +27,7 @@ from apps.machines.models import Machine, MachineSession
 from apps.machines.serializers_sessions import (
     MemberSessionSerializer, SessionPreviewSerializer, SessionStartSerializer, rate_payload,
 )
+from apps.machines.access_grants import QUIZ_REQUIRED, quiz_offer
 from apps.machines.sessions_rules import refusal
 from apps.makerspaces.servability import servable_queryset
 
@@ -104,6 +105,8 @@ class MemberSessionPreviewView(_MemberView):
         active = billing.billing_active(machine.makerspace)
         rate = billing.start_quote(machine, user) if active else None
         problem = refusal(machine, user)
+        if problem is not None and problem["code"] == QUIZ_REQUIRED:
+            problem |= quiz_offer(user, machine)
         live = MachineSession.objects.filter(machine=machine, member=user, ended_at__isnull=True).first()
         data = {"machine_id": machine.pk, "machine_name": machine.name, "machine_type_id": machine.machine_type_id,
                 "machine_type_name": machine.machine_type.name,

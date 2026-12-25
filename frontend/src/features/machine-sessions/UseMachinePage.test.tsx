@@ -69,10 +69,18 @@ describe("Use this machine", () => {
 
   it("a required test comes with a link to it (persona-fx-workshop F2)", async () => {
     api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false,
-      refusal: { code: "machine_quiz_required", detail: "Pass the required test in your membership dashboard before using this machine." } }));
+      refusal: { code: "machine_quiz_required", detail: "x", quiz_id: 12, quiz_title: "Laser safety" } }));
     show();
-    expect(await screen.findByText("Pass the required test before using this machine.")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Take the test" })).toHaveAttribute("href", "/m/lab/member#tests");
+    expect(await screen.findByText("Pass this test before using this machine: Laser safety")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Take the test" })).toHaveAttribute("href", "/m/lab/member?test=12#tests");
+  });
+
+  it("offers no test to a person who cannot take it now: tests off, or a guest (persona-fx-workshop-r2 F2)", async () => {
+    api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false,
+      refusal: { code: "machine_quiz_required", detail: "x", quiz_id: null, quiz_title: null } }));
+    show();
+    expect(await screen.findByText("This machine needs a test that cannot be taken right now. Ask the machine's manager.")).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Take the test" })).toBeNull();
   });
 
   it("shows the live session with Stop instead of Start", async () => {

@@ -71,6 +71,19 @@ def quiz_requirement_met(member, machine):
     )
 
 
+def quiz_offer(member, machine):
+    """What a `machine_quiz_required` refusal adds: the test this person can take now, or that there is none."""
+    from apps.makerspaces.membership_features import membership_feature_on
+
+    from .access import is_active_member
+    quiz = machine.required_quiz
+    if (quiz is not None and not quiz.archived_at and membership_feature_on(machine.makerspace, "quizzes")
+            and is_active_member(member, machine.makerspace_id)):
+        return {"quiz_id": quiz.pk, "quiz_title": quiz.title}
+    return {"quiz_id": None, "quiz_title": None, "detail": gettext(
+        "This machine needs a test that cannot be taken right now. Ask the machine's manager.")}
+
+
 def require_quiz_pass(member, machine):
     if not quiz_requirement_met(member, machine):
         raise MachineAccessRefused(QUIZ_REQUIRED)

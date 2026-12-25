@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { memberRequest, staffRequest, StructuredApiError } from "../../lib/api";
 
 /** Lane L23 (#158): metered machine sessions. Server values only; no money is computed here. */
@@ -23,7 +23,8 @@ export type StaffSession = MemberSession & {
   duration_minutes: number; amendments: SessionAmendment[];
 };
 
-export type SessionRefusal = { code: string; detail: string };
+/** `quiz_id` comes with `machine_quiz_required`: the test to take, or null when this person cannot take it now. */
+export type SessionRefusal = { code: string; detail: string; quiz_id?: number | null; quiz_title?: string | null };
 export type SessionPreview = {
   /** Optional: lets the start sheet show the type's training notes. */
   machine_type_id?: number; machine_id: number; machine_name: string; machine_type_name: string; machine_status: string; billing: boolean;
@@ -91,6 +92,9 @@ const REFUSALS = (): Record<string, string> => ({
 
 export function refusalText(refusal: SessionRefusal | null | undefined) {
   if (!refusal) return "";
+  if (refusal.code === "machine_quiz_required") return refusal.quiz_id
+    ? t`Pass this test before using this machine: ${ph({ quizTitle: refusal.quiz_title ?? "" })}`
+    : t`This machine needs a test that cannot be taken right now. Ask the machine's manager.`;
   return REFUSALS()[refusal.code] ?? refusal.detail;
 }
 

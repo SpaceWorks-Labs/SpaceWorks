@@ -47,6 +47,28 @@ def test_f2_a_required_test_is_linked_only_while_it_can_be_taken(monkeypatch, en
     assert answer["quiz_id"] == shown and answer["passed"] is False
 
 
+@pytest.mark.parametrize(("tests_on", "archived", "member", "shown"), [
+    (True, None, True, 5), (False, None, True, None), (True, "2026-12-01", True, None), (True, None, False, None)])
+def test_r2_f2_the_refusal_names_a_test_only_to_a_person_who_can_take_it(monkeypatch, tests_on, archived, member, shown):
+    from apps.machines import views_sessions_member as sessions
+    quiz = NS(pk=5, title="Laser safety", archived_at=archived)
+    machine = NS(pk=9, name="Laser A", makerspace=space(), makerspace_id=1, machine_type_id=3, machine_type=NS(name="Laser"),
+                 status="idle", required_quiz=quiz)
+    monkeypatch.setattr("apps.makerspaces.membership_features.membership_feature_on", lambda _space, _key: tests_on)
+    monkeypatch.setattr("apps.machines.access.is_active_member", lambda _user, _space_id: member)
+    monkeypatch.setattr("apps.makerspaces.opening_hours.closing_time", lambda *_a: None)
+    monkeypatch.setattr("apps.machines.job_policy.policy_for", lambda *_a: NS(session_max_minutes=60))
+    monkeypatch.setattr(sessions, "_member", lambda request: NS(pk=7))
+    monkeypatch.setattr(sessions, "_machine", lambda _user, _pk: machine)
+    monkeypatch.setattr(sessions, "_may_instruct", lambda *_a: False)
+    monkeypatch.setattr(sessions.billing, "billing_active", lambda _space: False)
+    monkeypatch.setattr(sessions, "refusal", lambda *_a: {"code": "machine_quiz_required", "detail": "Pass the required test."})
+    monkeypatch.setattr(sessions, "MachineSession", NS(objects=NS(filter=lambda **_k: NS(first=lambda: None))))
+    answer = sessions.MemberSessionPreviewView().get(NS(), 9).data["refusal"]
+    assert answer["quiz_id"] == shown and answer["quiz_title"] == ("Laser safety" if shown else None)
+    assert ("cannot be taken right now" in answer["detail"]) is (shown is None)
+
+
 def test_r2_f3_the_time_census_case_holds_without_a_database(monkeypatch):
     """The census runs this case through the savepoint wrapper, which needs PostgreSQL; the clock rule itself does not."""
     from tests.census.round11_r22b_07_census_D04 import _A, _expiry_exercise

@@ -12,6 +12,7 @@ each confirmed share is later paid by its own hand-recorded payout row.
 from django.utils.translation import gettext
 from decimal import Decimal
 
+from django.db.models import Q
 from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -66,6 +67,27 @@ def _share_audit(shares):
     return [{"member_id": share.member_id, "amount": str(share.amount), "state": share.state} for share in shares]
 
 
+def _keep_paid_claims(award, replaceable):
+    """Drop the shares a new split replaces, except those of members with a payout on record: {member: share}.
+
+    Deleting a share deletes its claim, and with it the tax number the space keeps for a payment it made, also
+    when that payment came back later. Such a share is used again, or stays as declined when the new split leaves
+    its member out; a declined share is never paid."""
+    from .models_payouts import HackathonPrizePayout
+    from .prize_lineage import lineage_ids
+    on_record = set(HackathonPrizePayout.objects.filter(
+        award_id__in=lineage_ids(award), kind="payout").values_list("recipient_id", flat=True))
+    kept = {}
+    for share in list(replaceable):
+        if share.member_id not in on_record:
+            share.delete()
+            continue
+        share.state, share.confirmed_at, share.version = "declined", None, share.version + 1
+        share.save()
+        kept.setdefault(share.member_id, share)
+    return kept
+
+
 def _replace(event, award, rows, *, actor, confirmed_for):
     from .models_prize_money import HackathonPrizeOutcome
     from .payout_split import lineage_shares
@@ -85,16 +107,22 @@ def _replace(event, award, rows, *, actor, confirmed_for):
         if reserved + sum((row["amount"] for row in rows), Decimal("0")) > award_total(award):
             raise ValidationError({"shares": gettext("The new shares exceed the prize amount still available.")})
         replaceable = shares.exclude(pk__in=[share.pk for share in retained])
-    if HackathonPrizeOutcome.objects.filter(award_id__in=lineage_ids(award)).exists():
+    # A closed recovery fixes nothing: the money came back, or it is the team's again (screens-03-r4 F3).
+    if HackathonPrizeOutcome.objects.filter(award_id__in=lineage_ids(award)).filter(
+            Q(kind__in=("fulfilled", "sponsor_paid", "forfeited"))
+            | Q(kind="recovery_opened", resolution__isnull=True)).exists():
         raise ProgrammeError("already_settled", gettext("This prize has a recorded outcome; its split is fixed."))
-    replaceable.delete()
+    kept = _keep_paid_claims(award, replaceable)
     now = timezone.now()
     made = []
     for row in rows:
         confirmed = row["member_id"] in confirmed_for
-        made.append(HackathonPrizeShare.objects.create(
-            event=event, makerspace=event.makerspace, award=award, member_id=row["member_id"], amount=row["amount"],
-            state="confirmed" if confirmed else "proposed", proposed_by=actor, confirmed_at=now if confirmed else None))
+        share = kept.pop(row["member_id"], None) or HackathonPrizeShare(
+            event=event, makerspace=event.makerspace, award=award, member_id=row["member_id"], version=0)
+        share.amount, share.state = row["amount"], "confirmed" if confirmed else "proposed"
+        share.proposed_by, share.confirmed_at, share.version = actor, now if confirmed else None, share.version + 1
+        share.save()
+        made.append(share)
     return made, _share_audit(existing), _share_audit([*retained, *made])
 
 

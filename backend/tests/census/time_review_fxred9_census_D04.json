@@ -1066,12 +1066,12 @@
     },
     "apps/events/judging/prize_shares.py::_replace": {
       "previous": "31606e26b8d83ff80e0fca109ad0aa8b29fe67740540b4fdd7ca33f803dc0c15",
-      "fingerprint": "5c121a6afb4d12656e20074b234bee9a784feb6d59660a0dec59a75f4c4f71e0",
+      "fingerprint": "cc74e761b37330715cf2905d1b2bbb144d89674e7c49735ff38698ab471bbd7c",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/events/judging/prize_shares.py::respond.run": {
       "previous": "d0336e10681046af4cd177efd03071bf5a392927b5a686bac67502ac4fd597d4",
-      "fingerprint": "79d42a09469235693cdfc05a97ff2efb0539032b28e2678bf49f794461eeac78",
+      "fingerprint": "3ca487993cdbec102107a78f221cc2cf6e1ab1878c6e378f8062c81f5abf2d4e",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/events/mentoring/help_workflow.py::_detail_access": {

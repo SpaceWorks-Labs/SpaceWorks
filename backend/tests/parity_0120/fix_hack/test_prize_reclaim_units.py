@@ -211,3 +211,36 @@ def test_only_what_the_payment_left_behind_is_offered_again():
     kept = kept_payee(SimpleNamespace(country="IN", method="upi", pan="ABCDE1234F", cleared_at=NOW, details=""))
     assert kept == {"country": "IN", "method": "upi", "tax_id_on_file": True}
     assert kept_payee(SimpleNamespace(cleared_at=None)) is None and kept_payee(None) is None
+
+
+# --- a new split after the money came back (F3) ----------------------------------------------------------
+
+def test_only_a_settled_prize_or_an_open_recovery_fixes_the_split(monkeypatch):
+    from apps.events.judging import prize_shares
+    from apps.events.judging.models_prize_money import HackathonPrizeOutcome
+    monkeypatch.setattr("apps.events.judging.prize_lineage.lineage_ids", lambda award: [2])
+    monkeypatch.setattr("apps.events.judging.prize_lineage.standing_payouts", lambda award: Rows())
+    monkeypatch.setattr("apps.events.judging.payout_split.lineage_shares", lambda award: Payouts())
+    monkeypatch.setattr(prize_shares, "_keep_paid_claims", lambda award, shares: {})
+    asked = []
+
+    def exists(queryset):
+        asked.append(str(queryset.query))
+        return False
+    monkeypatch.setattr("django.db.models.query.QuerySet.exists", exists)
+    assert prize_shares._replace(EVENT, AWARD, [], actor=None, confirmed_for=set()) == ([], [], [])
+    sql, = asked
+    assert HackathonPrizeOutcome._meta.db_table in sql
+    assert all(kind in sql for kind in ("fulfilled", "sponsor_paid", "forfeited", "recovery_opened"))
+    assert "IS NULL" in sql and not any(kind in sql for kind in ("recovery_repaid", "recovery_waived", "reinstated"))
+
+
+def test_a_new_split_keeps_the_share_of_a_member_who_was_paid_before(monkeypatch):
+    from apps.events.judging import prize_shares
+    paid = SimpleNamespace(member_id=WINNER, state="confirmed", confirmed_at=NOW, version=3, save=Mock(), delete=Mock())
+    never = SimpleNamespace(member_id=OTHER, save=Mock(), delete=Mock())
+    monkeypatch.setattr("apps.events.judging.prize_lineage.lineage_ids", lambda award: [2])
+    monkeypatch.setattr("apps.events.judging.models_payouts.HackathonPrizePayout", SimpleNamespace(objects=Rows([WINNER])))
+    assert prize_shares._keep_paid_claims(AWARD, [paid, never]) == {WINNER: paid}
+    assert (paid.state, paid.version, paid.delete.called) == ("declined", 4, False)
+    never.delete.assert_called_once_with()

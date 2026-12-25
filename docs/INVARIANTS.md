@@ -8182,7 +8182,9 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
   (C-39), no charge before acceptance (C-34), and every new hackathon notice stays off by default (C-37).
 - **Prize splits (G3).** With no shares the L21b rule stands: one standing payout per award, to the leader.
   With shares, each CONFIRMED share is paid by its own payout, at most once while a payout stands, and the
-  standing payouts never exceed the prize amount. A split is fixed once a payout or an outcome exists.
+  standing payouts never exceed the prize amount. A split is fixed while a payout stands (only declined shares can
+  change), once the prize is settled, or while a recovery is open. A member who was ever paid keeps their share row,
+  because it holds the tax number of that payment.
 - **Prize claims (G4, #181 G7) are scoped PII.** `HackathonPrizeClaim.details` and `.pan` are
   `encryption_required`, travel only as envelopes, never enter audit metadata, exports, reports or analytics,
   and are read back masked. Finance reveals them through one audited command per release (reason only,

@@ -212,7 +212,7 @@ WRITERS = (
     ('apps/events/judging/prize_outcomes.py::fulfil.run', 'bcc576a00c59717a0d095248655bc6dc98d47903650794fb06f040ec942aff62'),
     ('apps/events/judging/prize_outcomes.py::open_recovery_row', '41641cfc3f9a7160b5f6ffb8a00ce862a49637c5048a45a62965c2e7aeac3952'),
     ('apps/events/judging/prize_outcomes.py::resolve_recovery.run', '9e8c0ca8394914b47fbcd454f6d57d7a00e777efc33592a0b419bd8eb13ff4e0'),
-    ('apps/events/judging/prize_shares.py::_replace', '56016fd441b6036d9ad6bc33a085fcc45871a52241a6f5316be806c83758612a'),
+    ('apps/events/judging/prize_shares.py::_replace', '899c9b50cd6745bc990dbe55ec5b4d841ed29227f3efa5358e3b225c0f4f9d74'),
     ('apps/events/judging/prize_shares.py::propose.run', 'e6ef800ee4d993bb433e28c229de6f08de0b88ffb049612768941cbb4fb4e205'),
     ('apps/events/judging/prize_shares.py::record_split.run', 'f444b89350edd32262c6c489a4fea176d77ee3405e3aea95af13da86e15140ed'),
     ('apps/events/judging/prize_shares.py::respond', '352f07873605bc8f8bfed099c170671167d1d1721ae04be0d892bd5c73632654'),

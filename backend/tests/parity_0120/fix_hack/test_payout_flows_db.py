@@ -344,3 +344,36 @@ def test_reinstating_settles_what_was_owed_back_and_a_later_disqualification_ask
         0, outcome="waived", note="Agreed with the team", happened_on="2026-11-06"))
     correct_and_publish(world, award, next(pk for pk in world.snapshots if pk != award.submission_snapshot_id))
     assert not still_open.exists()  # staff waived it while the team was out: it is not asked for again
+
+
+def test_a_new_split_is_possible_once_the_money_came_back(world, settings):
+    """screens-03-r4 F3: pay the leader everything, take it back, reinstate, then share the prize between two."""
+    award, members = winning_award(world)
+    project = with_stage(world, award)
+    checker = make_staff(world.space, username="fin-split")
+    accept_payees(settings, world)
+    prize_claims.submit(world.event.pk, award.pk, actor=user(members[0]), data=command(0, **payee(pan="ABCDE1234F")))
+    old_share = HackathonPrizeShare.objects.get(award=award)
+    claim = HackathonPrizeClaim.objects.get(share=old_share)
+    prize_claims.verify(world.event.pk, old_share.pk, actor=checker, data=command(claim.version))
+    record(world, award, actor=world.manager)
+    rows = [{"member_id": members[0], "amount": "600.00"}, {"member_id": members[1], "amount": "400.00"}]
+
+    def split():
+        return prize_shares.record_split(world.event.pk, award.pk, actor=world.manager, data=command(0, shares=rows))
+
+    moderate(world, project, "triage", triage="ineligible")
+    with pytest.raises(ProgrammeError):
+        split()  # the money is still owed back
+    paid_back(world)
+    moderate(world, project, "reinstate")
+    assert [(row["member_id"], row["amount"]) for row in split()["shares"]] == [
+        (members[0], Decimal("600.00")), (members[1], Decimal("400.00"))]
+    # The paid member's share, and with it the tax number of that payment, is used again.
+    assert HackathonPrizeShare.objects.get(award=award, member_id=members[0]).pk == old_share.pk
+    assert HackathonPrizeClaim.objects.filter(share=old_share).exclude(pan="").exists()
+    for member in members:
+        claim_verified(world, settings, award, [member], verifier=checker)
+        record(world, award, actor=world.manager, recipient_id=member)
+    from apps.events.judging.prize_lineage import standing_payouts
+    assert sum(standing_payouts(award).values_list("amount", flat=True)) == Decimal("1000.00")

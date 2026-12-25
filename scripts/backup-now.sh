@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Make one encrypted whole-platform backup now, exactly like "Back up now" in the control panel.
+# Make one encrypted whole-platform backup now, like "Back up now" on Platform > Data & recovery > Backup & restore in the staff console.
 set +x
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,4 +26,4 @@ if not made:
     sys.exit("The backup was not made: " + (archive.failure_detail or "see the backend log") + " Nothing else was changed.")
 print(f"Backup {archive.pk} is ready ({archive.size_bytes} bytes), kept until {archive.expires_at:%Y-%m-%d}.")
 ' || { echo '[SpaceWorks backup] No new backup was made. Earlier backups are unchanged.' >&2; exit 1; }
-echo '[SpaceWorks backup] Download it from Backups in the control panel (/control/) and keep a copy on another machine.'
+echo '[SpaceWorks backup] Download it in the staff console under Platform > Data & recovery > Backup & restore, and keep a copy on another machine.'

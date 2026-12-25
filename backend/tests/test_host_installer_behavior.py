@@ -423,6 +423,8 @@ def test_backup_now_runs_one_whole_platform_backup_and_reports_failure(tmp_path)
     assert good.returncode == 0, good.stderr
     log = (tmp_path / "log").read_text()
     assert "run --rm --no-deps -T" in log and "--role management" in log and "Scope.DEPLOYMENT" in log
+    where = good.stdout.splitlines()[-1]
+    assert "Platform > Data & recovery > Backup & restore" in where and "/control/" not in where
     bad = subprocess.run([BASH, str(scripts / "backup-now.sh")], env={**env, "FAIL": "1"},
                          capture_output=True, text=True, timeout=30)
     assert bad.returncode == 1 and "No new backup was made" in bad.stderr

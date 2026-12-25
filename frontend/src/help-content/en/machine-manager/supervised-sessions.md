@@ -1,13 +1,13 @@
 ---
 title: Supervised sessions
-summary: Let a certified instructor lead others on one machine, and see every supervised use.
+summary: Let an instructor with access lead others on one machine, and see every supervised use.
 order: 45
-keywords: supervised, session, instructor, supervisee, workshop, exclusive, certified, machine
+keywords: supervised, session, instructor, supervisee, workshop, exclusive, machine access, machine
 modules: machines
 features: machines.supervised_sessions
 actions: manage_machines
 ---
-A certified instructor, meaning a staff operator of the machine or a member holding its certification, opens a supervised session on one machine and adds supervisees. See [Lead or join a supervised session](help:member/supervised-sessions) for the instructor's steps.
+An instructor, meaning a staff operator of the machine or a member who was given access to it, opens a supervised session on one machine and adds supervisees. A machine that is only **open to all members** does not make anyone an instructor. See [Lead or join a supervised session](help:member/supervised-sessions) for the instructor's steps.
 
 ## What the rules are
 

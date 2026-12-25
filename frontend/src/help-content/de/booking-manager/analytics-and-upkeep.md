@@ -22,4 +22,18 @@ Ankunftszahlen zeigen, wer eingescannt wurde, nicht wie der Raum tatsächlich ge
 
 ![Screenshot: Ein Wartungsplan für einen Raum](screenshot:bm-room-upkeep)
 
+## Eine gebuchte Maschine ist außer Betrieb
+
+Wenn das Team eine Maschine auf **Wartung** oder **Offline** setzt:
+
+- Laufende Sitzungen an ihr enden in diesem Moment und warten darauf, dass das Team die Zeit prüft.
+- Alle mit einer Buchung in dieser Zeit erhalten eine E-Mail, mit der erwarteten Rückkehr, falls das Team eine angegeben hat. Du erhältst einen Hinweis, wie viele Buchungen betroffen sind.
+- Die Buchungen bleiben bestehen. Nichts wird für dich storniert oder verschoben.
+
+Was zu tun ist:
+
+1. Öffne **Buchungen** und suche die Buchungen der Maschine in dieser Zeit.
+2. Biete jeder Person eine andere Maschine oder Zeit an. Erstelle die neue Buchung und storniere dann die alte.
+3. Behalte eine Buchung, wenn die Maschine vorher zurück sein sollte. Ist sie wieder in Betrieb, erhalten dieselben Personen eine E-Mail, dass ihre Buchung weiter gilt.
+
 > **Wer das tun kann:** Buchungsverwaltung und Space-Leitung. Auswertungen setzen außerdem das Berichtsmodul und Audit-Zugang voraus.

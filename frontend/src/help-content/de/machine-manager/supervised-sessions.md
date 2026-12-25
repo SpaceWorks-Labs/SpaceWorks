@@ -1,13 +1,13 @@
 ---
 title: Beaufsichtigte Sitzungen
-summary: Lass eine eingewiesene Ausbildungsperson andere an einer Maschine anleiten, und sieh jede beaufsichtigte Nutzung.
+summary: Lass eine Ausbildungsperson mit Zugang andere an einer Maschine anleiten, und sieh jede beaufsichtigte Nutzung.
 order: 45
-keywords: beaufsichtigt, Sitzung, Ausbildungsperson, Teilnehmende, Workshop, exklusiv, eingewiesen, Maschine, supervised, session, instructor, supervisee, workshop, exclusive, certified, machine
+keywords: beaufsichtigt, Sitzung, Ausbildungsperson, Teilnehmende, Workshop, exklusiv, Maschinenzugang, Maschine, supervised, session, instructor, supervisee, workshop, exclusive, machine access, machine
 modules: machines
 features: machines.supervised_sessions
 actions: manage_machines
 ---
-Eine eingewiesene Ausbildungsperson, also ein Teammitglied, das die Maschine bedient, oder ein Mitglied mit ihrer Zertifizierung, eröffnet an einer Maschine eine beaufsichtigte Sitzung und fügt Teilnehmende hinzu. Die Schritte für die Ausbildungsperson findest du unter [Eine beaufsichtigte Sitzung leiten oder beitreten](help:member/supervised-sessions).
+Eine Ausbildungsperson, also ein Teammitglied, das die Maschine bedient, oder ein Mitglied, dem Zugang zu ihr gegeben wurde, eröffnet an einer Maschine eine beaufsichtigte Sitzung und fügt Teilnehmende hinzu. Eine Maschine, die nur **offen für alle Mitglieder** ist, macht niemanden zur Ausbildungsperson. Die Schritte für die Ausbildungsperson findest du unter [Eine beaufsichtigte Sitzung leiten oder beitreten](help:member/supervised-sessions).
 
 ## Welche Regeln gelten
 

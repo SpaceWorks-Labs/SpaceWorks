@@ -2,11 +2,11 @@
 title: Lead or join a supervised session
 summary: Instructors open a session on a machine and add the people they supervise; supervisees use the machine only while it is open.
 order: 108
-keywords: supervised, session, instructor, supervisee, workshop, machine, certified, close session
+keywords: supervised, session, instructor, supervisee, workshop, machine, machine access, close session
 modules: machines
 features: machines.supervised_sessions
 ---
-A supervised session lets a certified instructor guide others on one machine. The machine is exclusive: nobody else starts a session on it while the session is open.
+A supervised session lets an instructor guide others on one machine. The machine is exclusive: nobody else starts a session on it while the session is open.
 
 ## If you are the instructor
 
@@ -18,10 +18,10 @@ A supervised session lets a certified instructor guide others on one machine. Th
 
 ![Screenshot: an open supervised session with its supervisees](screenshot:member-supervised-session)
 
-You must be certified on the machine. If supervised sessions are not offered, ask staff.
+You need access to the machine that staff gave to you; a machine that is only open to all members is not enough. See [My machine access](help:member/machine-access). If supervised sessions are not offered, ask staff.
 
 ## If you are supervised
 
 You may use the machine only while the instructor's session is open and you have been added. When the session closes, your access ends.
 
-> **Who can do this:** certified instructors lead sessions; people an instructor adds may use the machine during one.
+> **Who can do this:** instructors who were given access to the machine lead sessions; people an instructor adds may use the machine during one.

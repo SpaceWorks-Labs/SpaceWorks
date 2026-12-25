@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FEATURE_DEFINITIONS } from "../../lib/features";
+import { RETIRED_FEATURES } from "../../lib/retiredFeatures";
 import { STAFF_TAB_KEYS } from "../staff/staffAccess";
 import { helpArticle, helpArticles, parseArticle } from "./helpContent";
 import { helpHref } from "./helpPaths";
@@ -47,6 +48,20 @@ describe("help content", () => {
     for (const article of articles) {
       for (const target of helpLinkTargets(article.body)) expect(helpArticle(target), `${article.id} -> ${target}`).toBeDefined();
     }
+  });
+
+  // persona-fx-workshop F5: an article behind a retired feature is never shown, so a link to it is a dead end.
+  it.each(["en", "de"])("links to no article whose feature is retired (%s)", locale => {
+    const retired = helpArticles(locale).filter(article => article.features.some(key => RETIRED_FEATURES.has(key))).map(article => article.id);
+    expect(retired).toContain("member/certifications");
+    for (const article of helpArticles(locale).filter(row => !retired.includes(row.id))) {
+      expect(helpLinkTargets(article.body).filter(target => retired.includes(target)), article.id).toEqual([]);
+    }
+  });
+
+  it.each(["en", "de"])("tells booking staff what to do when a booked machine is out of order (persona-fx-workshop F6, %s)", locale => {
+    const headings = { en: "## A booked machine is out of order", de: "## Eine gebuchte Maschine ist außer Betrieb" };
+    expect(helpArticle("booking-manager/analytics-and-upkeep", locale)?.body).toContain(headings[locale as "en" | "de"]);
   });
 
   it("gives every staff console screen a Help link that resolves", () => {

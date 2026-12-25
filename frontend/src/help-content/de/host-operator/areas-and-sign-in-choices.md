@@ -9,7 +9,7 @@ Der Installer fragt nach **Bereichen** statt nach einzelnen Modulen. Ein Bereich
 ## Die Bereiche
 
 1. **Alle Bereiche aktivieren?** beantwortet alle auf einmal. Andernfalls wirst du nacheinander nach jedem einzelnen gefragt: **Inventar**, **Maschinen**, **Veranstaltungen**, **Buchungen**, **Mitgliedschaft**, **Online-Zahlungen**, **Berichte** und **Chat-Benachrichtigungen**.
-2. Für jeden Bereich, den du einschaltest, stellt der Installer ein paar Folgefragen, zum Beispiel zu Ausleihlimits und Säumnisgebühren beim Inventar, zur Einweisungspflicht bei Maschinen, zur Standardzielgruppe für Anmeldungen bei Veranstaltungen, dazu, wie Leute beitreten (und optional einen ersten Tarif) bei der Mitgliedschaft, und zur Standardwährung.
+2. Für jeden Bereich, den du einschaltest, stellt der Installer ein paar Folgefragen, zum Beispiel zu Ausleihlimits und Säumnisgebühren beim Inventar, zur Standardzielgruppe für Anmeldungen bei Veranstaltungen, dazu, wie Leute beitreten (und optional einen ersten Tarif) bei der Mitgliedschaft, und zur Standardwährung.
 3. Wähle, ob der Space als **Organisation** statt als Makerspace bezeichnet werden soll. Es ändert sich nur die Wortwahl.
 4. Beantworte die Fragen, die immer gelten: die **Zeitzone**, die **Ruhezeiten** (Standard 22:00 bis 08:00) und ob **tägliche Zusammenfassungen** standardmäßig aktiv sind.
 

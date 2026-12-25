@@ -22,4 +22,4 @@ Manche Maschinen bedienst du selbst. Eine Sitzung erfasst, wie lange du sie genu
 
 Eine Sitzung endet von selbst nach der längsten erlaubten Zeit (vier Stunden, sofern der Space nichts anderes festlegt), wenn du auscheckst oder zur Schließzeit. Solche Sitzungen werden für das Team markiert, damit es die Zeit prüft. Der Satz steht fest, wenn du startest.
 
-> **Wer das tun kann:** Mitglieder, die eingecheckt und für diesen Maschinentyp eingewiesen sind.
+> **Wer das tun kann:** Mitglieder, die eingecheckt sind und Zugang zur Maschine haben; siehe [Mein Maschinenzugang](help:member/machine-access).

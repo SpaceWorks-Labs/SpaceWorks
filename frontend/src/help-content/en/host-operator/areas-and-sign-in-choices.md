@@ -9,7 +9,7 @@ The installer asks about **areas** instead of individual modules. An area switch
 ## The areas
 
 1. **Enable every area?** answers all of them at once. Otherwise you are asked about each one in turn: **Inventory**, **Machines**, **Events**, **Bookings**, **Membership**, **Online payments**, **Reports** and **Chat alerts**.
-2. For each area you turn on, the installer asks its few follow-ups, for example loan limits and late fees for Inventory, certification gating for Machines, the default registration audience for Events, how people join (and an optional first plan) for Membership, and the default currency.
+2. For each area you turn on, the installer asks its few follow-ups, for example loan limits and late fees for Inventory, the default registration audience for Events, how people join (and an optional first plan) for Membership, and the default currency.
 3. Choose whether to label the space an **organization** instead of a makerspace. Only the wording changes.
 4. Answer the questions that always apply: the **timezone**, **quiet hours** (default 22:00 to 08:00), and whether **daily digests** are on by default.
 

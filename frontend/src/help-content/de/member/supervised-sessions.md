@@ -2,11 +2,11 @@
 title: Eine beaufsichtigte Sitzung leiten oder daran teilnehmen
 summary: Ausbildende öffnen eine Sitzung an einer Maschine und fügen die Personen hinzu, die sie betreuen; Betreute nutzen die Maschine nur, solange die Sitzung offen ist.
 order: 108
-keywords: beaufsichtigt, Sitzung, Ausbildende, Betreute, Workshop, Maschine, eingewiesen, Sitzung beenden, supervised, session, instructor, supervisee, workshop, machine, certified, close session
+keywords: beaufsichtigt, Sitzung, Ausbildende, Betreute, Workshop, Maschine, Maschinenzugang, Sitzung beenden, supervised, session, instructor, supervisee, workshop, machine, machine access, close session
 modules: machines
 features: machines.supervised_sessions
 ---
-In einer beaufsichtigten Sitzung leitet eine eingewiesene ausbildende Person andere an einer Maschine an. Die Maschine ist exklusiv: Niemand sonst startet eine Sitzung an ihr, solange die Sitzung offen ist.
+In einer beaufsichtigten Sitzung leitet eine ausbildende Person andere an einer Maschine an. Die Maschine ist exklusiv: Niemand sonst startet eine Sitzung an ihr, solange die Sitzung offen ist.
 
 ## Wenn du ausbildest
 
@@ -18,10 +18,10 @@ In einer beaufsichtigten Sitzung leitet eine eingewiesene ausbildende Person and
 
 ![Screenshot: an open supervised session with its supervisees](screenshot:member-supervised-session)
 
-Du musst an der Maschine eingewiesen sein. Werden beaufsichtigte Sitzungen nicht angeboten, frage das Team.
+Du brauchst einen Zugang zur Maschine, den dir das Team gegeben hat; eine Maschine, die nur offen für alle Mitglieder ist, genügt nicht. Siehe [Mein Maschinenzugang](help:member/machine-access). Werden beaufsichtigte Sitzungen nicht angeboten, frage das Team.
 
 ## Wenn du betreut wirst
 
 Du darfst die Maschine nur nutzen, solange die Sitzung der ausbildenden Person offen ist und du hinzugefügt wurdest. Wenn die Sitzung endet, endet dein Zugang.
 
-> **Wer das tun kann:** eingewiesene Ausbildende leiten Sitzungen; Personen, die eine ausbildende Person hinzufügt, dürfen die Maschine während einer Sitzung nutzen.
+> **Wer das tun kann:** Ausbildende, denen Zugang zur Maschine gegeben wurde, leiten Sitzungen; Personen, die eine ausbildende Person hinzufügt, dürfen die Maschine während einer Sitzung nutzen.

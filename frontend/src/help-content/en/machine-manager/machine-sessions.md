@@ -20,4 +20,4 @@ features: machines.sessions
 
 A session stops by itself at the longest length, when the member checks out, or at closing time, and then waits in **To check**. Sessions bill the type's hourly rate only while machine charges are switched on.
 
-> **Who can do this:** Machine Managers and the Space Manager. Members need to be checked in and certified.
+> **Who can do this:** Machine Managers and the Space Manager. Members need to be checked in and to have access to the machine; see [Machine access](help:machine-manager/machine-access).

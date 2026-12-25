@@ -25,4 +25,4 @@ modules: machine_service
 
 Hole ihn innerhalb von 14 Tagen ab, sonst geht der Gegenstand in den Besitz des Space über. Wenn ein Durchlauf durch Verschulden des Space scheitert, wird er kostenlos wiederholt.
 
-> **Wer das tun kann:** aktive Mitglieder, die eingecheckt sind und den Haftungsverzicht angenommen haben. Wo der Space eine Einweisung verlangt, brauchst du ein gültiges Zertifikat für diesen Maschinentyp; siehe [Deine Zertifikate](help:member/certifications).
+> **Wer das tun kann:** aktive Mitglieder, die eingecheckt sind und den Haftungsverzicht angenommen haben. Ist die Maschine nicht offen für alle Mitglieder, brauchst du Zugang zu ihr; siehe [Mein Maschinenzugang](help:member/machine-access).

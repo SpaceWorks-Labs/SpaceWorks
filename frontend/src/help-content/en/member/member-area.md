@@ -14,7 +14,7 @@ Your member area lives at `/member` (on a shared site, `/m/<space>/member`). Its
 - **Events**: **Going**, **Past** and partner events, with your tickets.
 - **Payments**: what you owe, what you've paid and your receipts. See [Pay what you owe](help:member/pay-what-you-owe).
 - **Inbox**: notices from the space, announcements and where you get notified. See [Inbox and notifications](help:member/inbox-and-notifications).
-- **Account**: your profile, member card, certifications, invitations and channels.
+- **Account**: your profile, member card, machine access, invitations and channels.
 
 ![Screenshot: the member area Home tab with the On loan, Overdue and Bookings figures](screenshot:member-area-home)
 

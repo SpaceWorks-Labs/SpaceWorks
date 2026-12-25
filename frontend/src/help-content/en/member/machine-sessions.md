@@ -22,4 +22,4 @@ Some machines you run yourself. A session records how long you used it, and bill
 
 A session stops by itself at the longest allowed time (four hours unless the space sets another), when you check out, or at closing time. Those sessions are marked for staff to check the time. The rate is fixed when you start.
 
-> **Who can do this:** members who are checked in and certified for that machine type.
+> **Who can do this:** members who are checked in and have access to the machine; see [My machine access](help:member/machine-access).

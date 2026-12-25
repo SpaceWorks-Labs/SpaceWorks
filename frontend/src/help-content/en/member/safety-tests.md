@@ -1,8 +1,8 @@
 ---
 title: Safety tests and quizzes
-summary: Take a written test your space sets, see your result and attempts, and how a pass can lead to a certification.
+summary: Take a written test your space sets, see your result and attempts, and see which machines ask for one.
 order: 118
-keywords: test, quiz, safety test, written test, attempts, pass mark, result, certification, induction
+keywords: test, quiz, safety test, written test, attempts, pass mark, result, machine access, induction
 modules: membership
 features: membership.quizzes
 ---
@@ -18,7 +18,7 @@ Some spaces ask you to pass a short written test before you use a machine or a r
 
 ## Your result
 
-- **Passed** shows your **Score**. A pass can grant a certification, which then appears under **Account**, **My machine access**. See [Your certifications](help:member/certifications).
+- **Passed** shows your **Score**. Some machines ask for a passed test before you can use them; **My machine access** shows which. See [My machine access](help:member/machine-access).
 - **Not passed** shows **Attempts left**. When you have used every attempt, ask a space manager.
 - **Waiting for staff to grade** means a person marks some answers. You are told when it is done.
 

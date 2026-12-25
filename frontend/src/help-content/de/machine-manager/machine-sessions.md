@@ -20,4 +20,4 @@ features: machines.sessions
 
 Eine Sitzung endet von selbst bei der längsten Dauer, wenn das Mitglied auscheckt oder zur Schließzeit, und wartet dann unter **Zu prüfen**. Sitzungen rechnen den Stundensatz des Typs nur ab, solange Maschinengebühren eingeschaltet sind.
 
-> **Wer das tun kann:** Maschinenverwaltung und die Space-Leitung. Mitglieder müssen eingecheckt und eingewiesen sein.
+> **Wer das tun kann:** Maschinenverwaltung und die Space-Leitung. Mitglieder müssen eingecheckt sein und Zugang zur Maschine haben; siehe [Maschinenzugang](help:machine-manager/machine-access).

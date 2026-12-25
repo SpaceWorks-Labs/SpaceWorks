@@ -14,7 +14,7 @@ Dein Mitgliederbereich liegt unter `/member` (auf einer gemeinsam genutzten Seit
 - **Veranstaltungen**: **Dabei**, **Vergangen** und Partnerveranstaltungen mit deinen Tickets.
 - **Zahlungen**: was du schuldest, was du bezahlt hast und deine Belege. Siehe [Bezahle, was du schuldest](help:member/pay-what-you-owe).
 - **Posteingang**: Mitteilungen vom Space, Ankündigungen und wo du benachrichtigt wirst. Siehe [Posteingang und Benachrichtigungen](help:member/inbox-and-notifications).
-- **Konto**: dein Profil, dein Mitgliedsausweis, Zertifizierungen, Einladungen und Kanäle.
+- **Konto**: dein Profil, dein Mitgliedsausweis, Maschinenzugang, Einladungen und Kanäle.
 
 ![Screenshot: the member area Home tab with the On loan, Overdue and Bookings figures](screenshot:member-area-home)
 

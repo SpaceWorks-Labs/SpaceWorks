@@ -15,7 +15,7 @@ Ein **Maschinentyp** fasst Maschinen zusammen, die gleich arbeiten (3D-Drucker, 
 
 ## Eine Maschine hinzufügen
 
-1. Öffne den Typ. Seine Tabs sind **Maschinen**, **Service-Warteschlange**, **Warteschlangen-Board**, **Verbrauchsmaterialien**, **Zertifizierungen** und **Einstellungen**.
+1. Öffne den Typ. Seine Tabs sind **Maschinen**, **Service-Warteschlange**, **Warteschlangen-Board**, **Verbrauchsmaterialien**, **Maschinenzugang** und **Einstellungen**.
 2. Drücke **Maschine hinzufügen**, fülle das Formular aus und drücke **Hinzufügen**.
 3. Füge optional ein Foto und die Garantie hinzu, dann **Erledigt**.
 

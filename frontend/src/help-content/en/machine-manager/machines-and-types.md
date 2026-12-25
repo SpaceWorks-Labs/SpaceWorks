@@ -15,7 +15,7 @@ A **machine type** groups machines that work the same way (3D printers, laser cu
 
 ## Add a machine
 
-1. Open the type. Its tabs are **Machines**, **Service queue**, **Queue board**, **Consumables**, **Certifications** and **Settings**.
+1. Open the type. Its tabs are **Machines**, **Service queue**, **Queue board**, **Consumables**, **Machine access** and **Settings**.
 2. Press **Add machine**, fill in the form and press **Add**.
 3. Optionally add a photo and its warranty, then **Done**.
 

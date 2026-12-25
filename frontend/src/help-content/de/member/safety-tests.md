@@ -1,8 +1,8 @@
 ---
 title: Sicherheitstests und Quiz
-summary: Mache einen schriftlichen Test deines Space, sieh Ergebnis und Versuche und wie ein Bestehen zu einer Zertifizierung führen kann.
+summary: Mache einen schriftlichen Test deines Space, sieh Ergebnis und Versuche und welche Maschinen einen Test verlangen.
 order: 118
-keywords: Test, Quiz, Sicherheitstest, schriftlicher Test, Versuche, Bestehensgrenze, Ergebnis, Zertifizierung, Einweisung, test, quiz, safety test, written test, attempts, pass mark, result, certification, induction
+keywords: Test, Quiz, Sicherheitstest, schriftlicher Test, Versuche, Bestehensgrenze, Ergebnis, Maschinenzugang, Einweisung, test, quiz, safety test, written test, attempts, pass mark, result, machine access, induction
 modules: membership
 features: membership.quizzes
 ---
@@ -18,7 +18,7 @@ Manche Spaces verlangen, dass du einen kurzen schriftlichen Test bestehst, bevor
 
 ## Dein Ergebnis
 
-- **Bestanden** zeigt deine **Punktzahl**. Ein Bestehen kann eine Zertifizierung gewähren, die dann unter **Konto**, **Mein Maschinenzugang** erscheint. Siehe [Deine Zertifizierungen](help:member/certifications).
+- **Bestanden** zeigt deine **Punktzahl**. Manche Maschinen verlangen einen bestandenen Test, bevor du sie nutzen darfst; **Mein Maschinenzugang** zeigt, welche. Siehe [Mein Maschinenzugang](help:member/machine-access).
 - **Nicht bestanden** zeigt **Verbleibende Versuche**. Sind alle Versuche aufgebraucht, wende dich an die Space-Leitung.
 - **Wartet auf Bewertung durch das Team** bedeutet, dass eine Person einige Antworten bewertet. Du wirst informiert, wenn es fertig ist.
 

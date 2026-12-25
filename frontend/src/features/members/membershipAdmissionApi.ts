@@ -36,7 +36,9 @@ export type AdmissionSettings = {
 };
 export type PublicAdmission = Pick<AdmissionSettings, "join_mode" | "vouches_required" | "payment_timing" | "application_schema" | "joining_fee"> & {
   /** `join_mode` is the default plan's joining rule: it applies to someone who picks no plan. */
-  default_plan: { id: number; name: string; amount: string; currency: string; join_mode?: JoinMode } | null;
+  default_plan: { id: number; name: string; amount: string; currency: string; join_mode?: JoinMode;
+    plan_type?: string; interval?: string; custom_days?: number | null; fixed_end_date?: string | null } | null;
+  /** `joining_fee` is what a new member pays on the default plan: the plan's own fee, else the space's. */
   joining_fee_currency?: string;
   /** Parity O-B2: what the default plan's join form collects besides its questions. */
   join_fields?: JoinFieldModes;

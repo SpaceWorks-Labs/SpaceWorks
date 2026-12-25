@@ -52,11 +52,11 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
   useEffect(() => { if (refusals) section.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [refusals]);
   const chosen = invite?.plan_id ? null : plans.find((plan) => plan.id === planId) ?? null;
   // The named plan's rule (chosen or the invite's), else the default plan's; a closed space closes every plan.
-  const named = chosen ?? plans.find((item) => item.id === invite?.plan_id);
+  const named = chosen ?? invite?.plan ?? plans.find((item) => item.id === invite?.plan_id);
   const mode = settings.join_mode === "closed" ? "closed" : named?.join_mode ?? settings.default_plan?.join_mode ?? settings.join_mode;
-  const schema = chosen?.application_schema ?? settings.application_schema;
+  const schema = named?.application_schema ?? settings.application_schema;
   // Decision 975: request-first asks only for a short request now; the form comes after staff accept it.
-  const order = chosen?.join_order ?? settings.join_order ?? "form_first";
+  const order = named?.join_order ?? settings.join_order ?? "form_first";
   const requestFirst = order === "request_first" && Boolean(Array.isArray(schema) ? schema.length : schema && (schema as { questions?: unknown[] }).questions?.length);
   const direct = order === "direct";
   const invited = Boolean(invite?.valid);
@@ -67,18 +67,19 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
   const planShut = blocked && !invited && settings.join_mode !== "closed" && chosen !== null;
   const pickAnother = blocked && !invited && settings.join_mode !== "closed" && !chosen && settings.join_mode !== "invite_only" && otherOpen;
   const shutText = !planShut ? "" : mode === "closed" ? t`This plan is not taking new members.` : t`This plan is invite-only.`;
-  const plan = chosen ? { name: chosen.name, amount: chosen.amount, currency: chosen.currency } : settings.default_plan;
-  // A plan's own joining fee replaces the space's, in the plan's currency; an invite's plan counts too.
-  const joiningFee = named?.joining_fee ?? settings.joining_fee;
-  const feeCurrency = (named?.joining_fee != null ? named.currency : settings.joining_fee_currency) ?? settings.default_plan?.currency ?? "";
-  const listedPlan = named ?? plans.find((item) => item.id === settings.default_plan?.id);
-  const period = plan && listedPlan && Number(plan.amount) > 0 ? ` ${cadence(listedPlan)}` : "";
+  // Name, price, period and fee all come from this one plan. The server already worked out each fee: a listed plan
+  // with null has none, and the settings carry the default plan's.
+  const plan = named ?? settings.default_plan;
+  const joiningFee = named ? named.joining_fee ?? "0" : settings.joining_fee;
+  const feeCurrency = named?.currency ?? settings.joining_fee_currency ?? settings.default_plan?.currency ?? "";
+  const { plan_type, interval, custom_days = null, fixed_end_date = null } = plan ?? {};
+  const period = plan_type && interval !== undefined && Number(plan?.amount) > 0 ? ` ${cadence({ plan_type, interval, custom_days, fixed_end_date })}` : "";
   const paid = showPrice && (Number(plan?.amount ?? 0) > 0 || Number(joiningFee) > 0);
   const payFirst = paid && settings.payment_timing === "before_activation";
   const label = requestFirst ? t`Send request` : direct ? t`Join now` : mode === "open" ? payFirst ? t`Apply to join` : t`Join instantly` : t`Request to join`;
   const join: JoinExtras = { ...(chosen ? { plan_id: chosen.id } : {}), ...(invited ? { invite_code: inviteCode } : {}) };
   // Parity O-B2: the chosen plan's photo / phone / state (an invite's plan, else the space's default plan).
-  const asked = chosen?.join_fields ?? plans.find((item) => item.id === invite?.plan_id)?.join_fields ?? settings.join_fields ?? NO_EXTRAS;
+  const asked = named?.join_fields ?? settings.join_fields ?? NO_EXTRAS;
   const modes = makerspaceId === undefined ? { ...asked, photo: "off" as const } : asked;
   const busy = pending || uploading;
   const submit = async () => {

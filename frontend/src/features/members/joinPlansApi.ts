@@ -16,7 +16,9 @@ export type PublicPlan = {
   /** Parity O-B2: photo / phone / state on this plan's join form. */
   join_fields?: JoinFieldModes;
 };
-export type InviteCheck = { valid: boolean; plan_id: number | null; plan_name: string; label: string };
+export type InviteCheck = { valid: boolean; plan_id: number | null; plan_name: string; label: string;
+  /** The invite's plan with its price, fee and period, also when the space does not list it. */
+  plan?: PublicPlan | null };
 /** Decision 960: a grouping dimension the join form asks, with its live values. */
 export type JoinGrouping = { id: number; name: string; kind: "list" | "tree"; required: boolean;
   values: { id: number; name: string; parent_id: number | null }[] };

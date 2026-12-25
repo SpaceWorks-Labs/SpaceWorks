@@ -21,6 +21,16 @@ A space always keeps at least one active Space Manager, and nobody manages their
 
 **Change roles**, **Revoke staff roles** and **Reset authenticator** (with a reason) work for any staff member in any space.
 
+## Keep an account that is about to be deleted
+
+Sometimes a person didn't ask for the deletion, and the page after **Secure my account** sends them to you because their account has no e-mail address any more.
+
+1. Make sure it really is the account's owner.
+2. Open the account in the control admin (`/control/`), set an **Email** address only they can read, and save.
+3. Ask them to use **Forgot password?** with that address. The email restores the account and lets them choose a new password.
+
+Do it before the account's deletion date. Memberships and roles have to be given again.
+
 ## Create a space
 
 Press **Create makerspace**. On a multi-organisation site it needs an owning organisation.

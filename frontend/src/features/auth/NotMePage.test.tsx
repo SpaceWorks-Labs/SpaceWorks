@@ -108,6 +108,24 @@ describe("NotMePage", () => {
     expect(screen.queryByText(/code to choose a new password/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["another account has the address", { email_restored: false }, /This address can't come back/],
+    ["the account has no address", { email_restored: null, password_reset_requested: false }, /sign you out on every device/],
+  ])("promises no mail for an account waiting for deletion when %s", async (_why, answer, also) => {
+    fetchMock.mockImplementation((_url, init) => json(200, JSON.parse(init.body).preview
+      ? { preview: true, deletion_pending: true, sign_in_link: false, ...answer }
+      : { ...RESULT, deletion_pending: true, sign_in_link: null, ...answer, password_reset_requested: false }));
+    const { container } = render(<NotMePage />);
+    expect(await screen.findByText(/no email can go out for it, so only the platform administrator can keep it/)).toBeVisible();
+    expect(screen.getByText(also)).toBeVisible();
+    expect(container).not.toHaveTextContent(/email you a link|until you set a new one/);
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Your account is still about to be deleted" })).toBeVisible();
+    expect(screen.getByText(/Ask the platform administrator now to give your account an e-mail address/)).toBeVisible();
+    expect(container).not.toHaveTextContent(/Your account is secured|After you sign in/);
+    await expectNoA11yViolations(container);
+  });
+
   it("never calls an account that was linked to another one secured", async () => {
     answers(200, { preview: true, linked_elsewhere: true });
     const { container } = render(<NotMePage />);

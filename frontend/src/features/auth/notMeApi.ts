@@ -36,7 +36,7 @@ async function post<T>(body: Record<string, unknown>, route = "not-me", credenti
 /** What the link would remove. Reads only, so it may run before the person confirms. */
 export const previewNotMe = (token: string) =>
   post<{ preview: boolean; removed?: NonNullable<NotMeResult["removed"]>; sign_in_link?: boolean; email_restored?: boolean; resend_link?: boolean;
-    deletion_pending?: boolean; linked_elsewhere?: boolean }>({ token, preview: true });
+    deletion_pending?: boolean; password_reset_requested?: boolean; linked_elsewhere?: boolean }>({ token, preview: true });
 
 /** Ask for the one-time sign-in link of a used alert again. */
 export const resendSignInLink = (token: string) =>

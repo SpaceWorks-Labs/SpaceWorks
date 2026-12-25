@@ -85,13 +85,14 @@ export function NotMePage() {
   const [restores, setRestores] = useState<boolean | null>();
   const [resendable, setResendable] = useState(false);
   const [pending, setPending] = useState(false);
+  const [mailless, setMailless] = useState(false);
   const [linked, setLinked] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
     if (!token || asked.current) return;
     asked.current = true;
     // A refused or failed preview leaves the general list; the button then says why.
-    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored); setResendable(answer.resend_link === true); setPending(answer.deletion_pending === true); setLinked(answer.linked_elsewhere === true); }, () => undefined);
+    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored); setResendable(answer.resend_link === true); setPending(answer.deletion_pending === true); setMailless(answer.password_reset_requested === false); setLinked(answer.linked_elsewhere === true); }, () => undefined);
   }, [token]);
   const send = async () => {
     setState("sending"); setError("");
@@ -106,13 +107,16 @@ export function NotMePage() {
       primary={{ label: t`Done`, href: "/" }} footer={help} />;
   }
   if (result) {
-    return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "success" }} title={t`Your account is secured`}
+    // No mail could go out for an account that waits for deletion: it is not safe yet, so the page must not say so.
+    const stillEnding = result.deletion_pending === true && !result.password_reset_requested;
+    return <CenteredCardLayout state={{ status: "ready" }} media={stillEnding ? { icon: "ShieldAlert", tone: "warn" } : { icon: "ShieldCheck", tone: "success" }}
+      title={stillEnding ? t({ id: "auth.notMe.stillEndingTitle", message: "Your account is still about to be deleted" }) : t`Your account is secured`}
       body={<LiveStatus as="div" className="grid gap-3"><p>{t`We signed you out on every device, forgot your remembered devices and turned off your old password.`}</p>
         {result.email_restored === true ? <p>{t`Your account uses this e-mail address again.`}</p>
-          : result.email_restored === false ? <p>{t({ id: "auth.notMe.noAddress", message: "Another account confirmed this e-mail address by now, so we couldn't bring it back. Your account has no address. After you sign in, set a new one on your account security page." })}</p> : null}
+          : result.email_restored === false ? <p>{stillEnding ? t({ id: "auth.notMe.noAddressEnding", message: "Another account confirmed this e-mail address by now, so we couldn't bring it back. Your account has no address." }) : t({ id: "auth.notMe.noAddress", message: "Another account confirmed this e-mail address by now, so we couldn't bring it back. Your account has no address. After you sign in, set a new one on your account security page." })}</p> : null}
         <p>{result.deletion_pending ? result.password_reset_requested
           ? t({ id: "auth.notMe.restoreSent", message: "Your account was about to be deleted. We emailed you a link that restores it and lets you choose a new password. It works for 24 hours. Your memberships have to be given to you again." })
-          : t({ id: "auth.notMe.restoreAdmin", message: "Your account is still about to be deleted. Ask the platform administrator now to help you keep it." })
+          : t({ id: "auth.notMe.restoreAdmin", message: "We couldn't email you a link that restores it. Ask the platform administrator now to give your account an e-mail address: only they can help you keep it." })
           : result.email_restored === false && result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSentHere", message: "We emailed a link that signs you in once to this address. It works for 24 hours." })
           : result.email_restored === false ? t({ id: "auth.notMe.linkFailedHere", message: "We couldn't email you a sign-in link. Send it again, or ask the platform administrator to help you back in." })
           : result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSent", message: "Password sign-in is switched off here, so we emailed you a link that signs you in once. It works for 24 hours." })
@@ -139,8 +143,9 @@ export function NotMePage() {
     title={t`Didn't do this?`}
     body={<div className="grid gap-3"><p>{t`If you don't recognise the activity in the email, secure your account now. This will:`}</p>
       <ul className="grid list-disc gap-1 pl-5">{restores ? <li>{t`bring back this e-mail address;`}</li>
-        : restores === false ? <li>{t({ id: "auth.notMe.leavesNoAddress", message: "remove the address the account has now. This address can't come back, because another account confirmed it by now, so your account has no address until you set a new one;" })}</li> : null}<li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
-        <li>{pending ? t({ id: "auth.notMe.willRestore", message: "turn off your current password and email you a link that restores this account, which is about to be deleted;" })
+        : restores === false ? <li>{pending ? t({ id: "auth.notMe.leavesNoAddressEnding", message: "remove the address the account has now. This address can't come back, because another account confirmed it by now;" }) : t({ id: "auth.notMe.leavesNoAddress", message: "remove the address the account has now. This address can't come back, because another account confirmed it by now, so your account has no address until you set a new one;" })}</li> : null}<li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
+        <li>{pending && (restores === false || mailless) ? t({ id: "auth.notMe.willNotRestore", message: "turn off your current password. This account is about to be deleted and no email can go out for it, so only the platform administrator can keep it: tell them right away;" })
+          : pending ? t({ id: "auth.notMe.willRestore", message: "turn off your current password and email you a link that restores this account, which is about to be deleted;" })
           : restores === false ? t({ id: "auth.notMe.willSendLinkHere", message: "turn off your current password and email a link that signs you in once to this address;" })
           : byLink ? t({ id: "auth.notMe.willSendLink", message: "turn off your current password and email you a link that signs you in once;" })
           : t`turn off your current password and email you a code to choose a new one.`}</li>

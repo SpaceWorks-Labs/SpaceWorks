@@ -21,6 +21,16 @@ Ein Space behält immer mindestens eine aktive Space-Leitung, und niemand verwal
 
 **Rollen ändern**, **Team-Rollen widerrufen** und **Authenticator zurücksetzen** (mit Begründung) funktionieren für jedes Teammitglied in jedem Space.
 
+## Ein Konto behalten, das bald gelöscht wird
+
+Manchmal hat eine Person die Löschung nicht selbst beantragt, und die Seite nach **Mein Konto absichern** schickt sie zu dir, weil ihr Konto keine E-Mail-Adresse mehr hat.
+
+1. Stelle sicher, dass es wirklich die Person ist, der das Konto gehört.
+2. Öffne das Konto im Control-Admin (`/control/`), trage unter **Email** eine Adresse ein, die nur sie lesen kann, und speichere.
+3. Bitte sie, mit dieser Adresse **Passwort vergessen?** zu nutzen. Die E-Mail stellt das Konto wieder her, und sie wählt ein neues Passwort.
+
+Tu das vor dem Löschdatum des Kontos. Mitgliedschaften und Rollen müssen neu vergeben werden.
+
 ## Einen Space erstellen
 
 Klicke auf **Makerspace erstellen**. Auf einer Website mit mehreren Organisationen braucht das eine besitzende Organisation.

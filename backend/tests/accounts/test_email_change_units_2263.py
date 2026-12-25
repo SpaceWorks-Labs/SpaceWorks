@@ -158,3 +158,35 @@ def test_a_mail_that_was_not_accepted_is_said_alike_for_free_and_taken(asked, mo
 def test_a_failing_mail_never_raises(monkeypatch):
     monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", _broken)
     assert email_change_mail.send(_user(), NEW, None, minutes=60) is False
+
+
+@pytest.mark.parametrize("hours, kept", [(None, 48), (1, 48), (47, 48), (72, 72)])
+def test_the_purge_waits_for_the_restore_mail(monkeypatch, hours, kept):
+    from datetime import timedelta
+
+    from apps.accounts import security_not_me
+
+    now, saved = timezone.now(), []
+    monkeypatch.setattr(User, "save", lambda user, **kw: saved.append(kw["update_fields"]))
+    user = User(pk=7, deletion_requested_at=now, deletion_purge_after=hours and now + timedelta(hours=hours))
+    security_not_me._keep_for_the_restore(user, now)
+    assert user.deletion_purge_after == now + timedelta(hours=kept) and saved == [["deletion_purge_after"]]
+
+
+@pytest.mark.parametrize("returns, email, promised", [(False, "x@y.test", False), (True, "", True), (None, "", False),
+                                                      (None, "x@y.test", True)])
+def test_the_page_knows_beforehand_whether_a_mail_can_go_out(monkeypatch, returns, email, promised):
+    from django.db.models.query import QuerySet
+
+    from apps.accounts import email_change_undo, security_not_me
+
+    user = User(pk=7, username="u", email=email, deletion_requested_at=timezone.now())
+    monkeypatch.setattr(security_not_me, "_payload", lambda token: (4, "nonce"))
+    monkeypatch.setattr(security_not_me, "_live", lambda *a: SimpleNamespace(user_id=7))
+    monkeypatch.setattr(QuerySet, "first", lambda rows: user)
+    monkeypatch.setattr(email_change_undo, "undo_link", lambda row: row if returns is not None else None)
+    monkeypatch.setattr(email_change, "can_return", lambda account, undo: returns)
+    monkeypatch.setattr(security_not_me, "plan", lambda *a, **k: {"passkeys": [], "providers": []})
+    monkeypatch.setattr(security_not_me.security_sign_in_link, "needed", lambda account, found: True)
+    answer = security_not_me.preview("t")
+    assert answer["password_reset_requested"] is promised and answer["sign_in_link"] is False

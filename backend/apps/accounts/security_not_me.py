@@ -43,6 +43,8 @@ from apps.accounts import security_not_me_links, security_sign_in_link
 from apps.accounts.login_security_contract import SECURITY_ALERT_USED
 from apps.accounts.security_not_me_methods import plan, remove_added_methods, summary
 
+RESTORE_TIME = timedelta(hours=48)  # the restore mail works for 24 hours, and somebody may have to set an address first
+
 logger = logging.getLogger(__name__)
 
 
@@ -161,9 +163,16 @@ def preview(token):
     found = plan(user, row, undo=undo)
     returns = email_change.can_return(user, undo) if undo else None
     pending = user.deletion_requested_at is not None
+    link = not pending and (returns is False or security_sign_in_link.needed(user, found))
     return {"preview": True, "removed": summary(found),
-            "sign_in_link": not pending and (returns is False or security_sign_in_link.needed(user, found)),
-            "email_restored": returns, "deletion_pending": pending}
+            "sign_in_link": link, "email_restored": returns, "deletion_pending": pending,
+            "password_reset_requested": not link and (bool((user.email or "").strip()) if returns is None else returns)}
+
+
+def _keep_for_the_restore(user, now):
+    """The purge never comes before the restore mail asked for now has run out."""
+    user.deletion_purge_after = max(user.deletion_purge_after or now, now + RESTORE_TIME)
+    user.save(update_fields=["deletion_purge_after"])
 
 
 def _linked_elsewhere(user, row):
@@ -205,6 +214,8 @@ def use(token, request):
         if locked.merged_into_id is not None:  # a merge finished while this waited; the next try says so
             raise SecurityAlertUsed()
         pending = locked.deletion_requested_at is not None
+        if pending:
+            _keep_for_the_restore(locked, now)
         device_memory.revoke_all(locked, now=now)
         undo = email_change_undo.undo_link(row, lock=True)
         email_restored = email_change.restore(locked, undo) if undo else None

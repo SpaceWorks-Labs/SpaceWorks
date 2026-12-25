@@ -46,7 +46,8 @@ def clear_for_new_place(registration, *, actor):
         return
     rows.delete()
     audit.record(actor, "event.attendance.reply_cleared", makerspace=registration.event.makerspace, target=registration,
-                 meta={"event_id": registration.event_id, "registration_id": registration.pk, **old})
+                 meta={"event_id": registration.event_id, "registration_id": registration.pk,
+                       "answer": old["answer"], "effect": old["effect"]})
 
 
 def require_feature(event):

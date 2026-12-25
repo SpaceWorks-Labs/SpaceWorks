@@ -49,7 +49,7 @@ def record_started(payment_id, makerspace_id, at=0):
         payment = Payment.objects.select_for_update(of=("self",)).filter(
             pk=payment_id, makerspace_id=makerspace_id, status=Payment.Status.PENDING).first()
         if payment is not None and started_at(payment) is None:
-            audit.record(None, STARTED, makerspace=payment.makerspace, target=payment,
+            audit.record(None, "payment.debit_started", makerspace=payment.makerspace, target=payment,
                          meta={"at": int(at or timezone.now().timestamp())})
 
 

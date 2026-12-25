@@ -200,13 +200,13 @@ it.each([["a consent is on file", {}], ["an account is connected", { ...connecte
   });
 
 // screens-07 r4 F1: a dialog open for too long connected a removed guardian again, or put the previous one back.
-const refuse = (current: object, path = "/minors") => {
+const refuse = (current: object, path = "/minors", code = "stale_minor_version") => {
   const list = vi.mocked(staffRequest).getMockImplementation()!;
   let refused = false;
   vi.mocked(staffRequest).mockImplementation(async (url, options) => {
     if (options?.method !== "POST" || !String(url).endsWith(path) || refused) return list(url, options);
     refused = true;
-    throw new StructuredApiError(409, { code: "stale_minor_version", detail: "Changed.", current: { ...minor, ...current } });
+    throw new StructuredApiError(409, { code, detail: "Changed.", current: { ...minor, ...current } });
   });
 };
 const bodies = (path: string) => vi.mocked(staffRequest).mock.calls.filter(([url, options]) => String(url).endsWith(path) && options?.method === "POST")
@@ -255,4 +255,55 @@ it("says nothing about a link after a save that had none to send", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.queryByText(/no link could be sent/)).toBeNull();
+});
+
+// screens-07 r5 F1: recording somebody who has a record replaced the guardian without a word.
+async function recordAgain(current: object, typed: Record<string, string>) {
+  await openEdit();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Record a minor" }));
+  const dialog = await screen.findByRole("dialog", { name: "Record a minor" });
+  refuse({ record_version: "0.now", ...current }, "/minors", "minor_already_recorded");
+  for (const [label, value] of Object.entries({ "Their e-mail or account number": "40", ...typed })) fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  return screen.findByRole("dialog", { name: "Edit the record of Sam Young" });
+}
+
+it("goes on as an edit of the current record when the person is already recorded", async () => {
+  const dialog = await recordAgain({}, { "Date of birth": "2012-03-01", "Guardian's e-mail": "lee@example.org" });
+  expect(within(dialog).getByText("Sam Young is already recorded. This is the current record.")).toBeVisible();
+  expect(within(dialog).getByLabelText("Guardian's name")).toHaveValue("Pat Young");
+  expect(within(dialog).getByLabelText("Guardian's e-mail")).toHaveValue("lee@example.org");
+  expect(within(dialog).getByText("Is this the same guardian?")).toBeVisible();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.click(within(dialog).getByLabelText("No, this is another person"));
+  fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Lee Other" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(bodies("/minors")).toHaveLength(2));
+  expect(bodies("/minors")).toEqual([
+    { user_id: 40, date_of_birth: "2012-03-01", guardian_email: "lee@example.org" },
+    { user_id: 40, record_version: "0.now", date_of_birth: "2012-03-01", guardian_change: "another_person", guardian_name: "Lee Other", guardian_email: "lee@example.org", guardian_phone: "" }]);
+});
+
+it("does not put a bare under-age tick in place of a recorded birth date", async () => {
+  await openEdit();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Record a minor" }));
+  refuse({ record_version: "0.now" }, "/minors", "minor_already_recorded");
+  fireEvent.change(screen.getByLabelText("Their e-mail or account number"), { target: { value: "40" } });
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  const dialog = await screen.findByRole("dialog", { name: "Edit the record of Sam Young" });
+  expect(within(dialog).getByRole("checkbox")).not.toBeChecked();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+it("records somebody marked as no longer a minor again, and says what comes back", async () => {
+  const dialog = await recordAgain({ cleared_at: "2026-12-03T00:00:00Z", declared_under_age: true, age: null }, { "Date of birth": "2012-03-01" });
+  expect(within(dialog).getByText("Sam Young was recorded before and is marked as no longer a minor. This is that record.")).toBeVisible();
+  expect(within(dialog).getByText(/the consent on file counts again/)).toBeVisible();
+  expect(within(dialog).queryByRole("button", { name: "Remove guardian" })).toBeNull();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(bodies("/minors")).toHaveLength(2));
+  expect(bodies("/minors")[1]).toEqual({ user_id: 40, record_version: "0.now", date_of_birth: "2012-03-01" });
 });

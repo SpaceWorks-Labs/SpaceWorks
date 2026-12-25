@@ -119,12 +119,12 @@ def _revoke_live(actor, profile, reason, **signed):
 
 def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_age=False, guardian_user=None,
                  guardian_name=None, guardian_email=None, guardian_phone=None, guardian_change=None,
-                 record_version=None, kept_account_id=None):
+                 record_version=None, only_new=False):
     """Staff (`manage_members`, checked by the view) mark an account as a minor, or update the record.
 
     On an update everything not sent stays as it is, the birth date or declaration included; see `guardian_after_edit`.
     `guardian_change` answers whether a new address is a "correction" or "another_person" (decision 2291).
-    `record_version` and `kept_account_id` are what the caller read: an older record is refused with a 409.
+    `record_version` is what the caller read: an older record is refused with a 409. `only_new` refuses any record.
     """
     policy = policy_for(makerspace)
     if date_of_birth:
@@ -139,7 +139,7 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         profile = MinorProfile.objects.select_for_update().filter(makerspace=makerspace, user=user).first()
         created = profile is None
         if not created:
-            require_current(profile, record_version, kept_account_id)
+            require_current(profile, record_version, only_new)
         profile = profile or MinorProfile(makerspace=makerspace, user=user)
         if date_of_birth or declared_under_age:
             profile.date_of_birth = date_of_birth or ""

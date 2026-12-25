@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from django.utils import timezone
 
+from apps.makerspaces.guardian_change import record_version
 from tests.admin_api.route_helpers_cx11a_a1 import Command, cycle, model, setup, snapshot
 from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.modules.test_switch_matrix_objects_ev_support import no_domain_writes
@@ -53,7 +54,8 @@ def commands_for(world, name, method, feature, audit):
                 "join_funnel": ("join_followup_delay_hours", 40 + i)}[feature]
             body = {field: value}
         elif name == "admin-minors":
-            body = {"user_id": membership.user_id, "declared_under_age": True, "guardian_name": "Desk guardian"}
+            body = {"user_id": membership.user_id, "declared_under_age": True, "guardian_name": "Desk guardian",
+                    "record_version": record_version(profile)}
         elif name == "admin-minor-clear":
             kwargs["profile_id"] = profile.pk
         elif name == "admin-minor-consent-record":

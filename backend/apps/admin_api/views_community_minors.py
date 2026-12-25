@@ -34,8 +34,8 @@ from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_space_wide
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms
 from apps.makerspaces.serializers_community import (
-    CommunityPolicySerializer, ConsentSerializer, DeskConsentInputSerializer, GuardianTermsSerializer, MinorProfileSerializer,
-    MinorRecordInputSerializer, MinorVersionInputSerializer, minors_queryset, user_name,
+    CommunityPolicySerializer, ConsentHistorySerializer, ConsentSerializer, DeskConsentInputSerializer, GuardianTermsSerializer,
+    MinorProfileSerializer, MinorRecordInputSerializer, MinorVersionInputSerializer, minors_queryset, user_name,
 )
 from django.utils.translation import gettext
 
@@ -132,8 +132,9 @@ class MinorProfileListView(MinorChangeView):
 
     @extend_schema(tags=[TAG], summary="Record a person as a minor",
                    description="By account id or e-mail, with a birth date or an 'under age' declaration and "
-                               "the guardian (an account, or name and contact). Updates the record when one "
-                               "exists: a field left out keeps its value, and a blank guardian field never removes "
+                               "the guardian (an account, or name and contact). Without `record_version` it only creates: 409 "
+                               "`minor_already_recorded` with the `current` record when the person has one, cleared or not. With it "
+                               "the record is changed: a field left out keeps its value, and a blank guardian field never removes "
                                "the guardian or ends a consent. Naming a different guardian ends the live consents. "
                                "A new e-mail over a connected account needs `guardian_change` (400 otherwise). "
                                "`remove_guardian` alone takes the guardian off and ends the consents. A guardian known "
@@ -150,9 +151,10 @@ class MinorProfileListView(MinorChangeView):
         user = _person(request.user, space, values.pop("user_id", None), values.pop("user_email", None))
         version = values.pop("record_version", None)
         current = minors.profile_for(space, user)
+        removing = values.pop("remove_guardian", False)
         if current is not None:  # before the lookups below, which would hide it behind a 404; again under the lock
-            guardian_change.require_current(current, version)
-        if values.pop("remove_guardian", False):
+            guardian_change.require_current(current, version, only_new=not version and not removing)
+        if removing:
             removed = minors.remove_guardian(request.user, space, user, version)
             return Response(*with_guardian_accounts(request.user, space, [removed]), status=status.HTTP_201_CREATED)
         guardian_id = values.pop("guardian_user_id", None)
@@ -160,7 +162,7 @@ class MinorProfileListView(MinorChangeView):
         kept = bool(guardian_id and current and current.guardian_user_id == guardian_id)
         guardian = current.guardian_user if kept else _person(request.user, space, guardian_id) if guardian_id else None
         profile = minors.record_minor(request.user, space, user, guardian_user=guardian, record_version=version,
-                                      kept_account_id=guardian_id if kept else None, **values)
+                                      only_new=not version, **values)
         payload, = with_guardian_accounts(request.user, space, [profile])
         if profile.guardian_link_due is not None:
             payload["guardian_link_sent"] = profile.guardian_link_due and guardian_link.send_link(profile)
@@ -200,15 +202,6 @@ class MinorGuardianLinkView(MinorChangeView):
                                              data.validated_data.get("record_version"))
         payload, = with_guardian_accounts(request.user, space, [profile])
         return Response({**payload, "guardian_link_sent": sent})
-
-
-class ConsentHistorySerializer(ConsentSerializer):
-    """One consent of a minor's history, live, expired or revoked (staff view)."""
-    terms_version = serializers.CharField()
-    signer = serializers.CharField(help_text="The name typed as the signature, or the guardian account's name.")
-    recorded_by_name = serializers.CharField(allow_blank=True, help_text="Staff member who recorded a desk signature.")
-    revoked_by_name = serializers.CharField(allow_blank=True)
-    is_live = serializers.BooleanField(help_text="Signed, not revoked and not expired: the consent that admits the minor.")
 
 
 def _consent_row(consent, now):

@@ -7,7 +7,7 @@ import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText, operationId } from "../../guestPasses/api";
 import { communityStaffApi, type Consent, type MinorInput, type MinorProfile } from "../api";
 import { BoxArt } from "../../../components/BoxSpinner";
-import { ChangedMinorNotice, changedMinor } from "./ChangedMinorNotice";
+import { alreadyRecorded, ChangedMinorNotice, changedMinor } from "./ChangedMinorNotice";
 
 const GUARDIAN_FIELDS = ["guardian_name", "guardian_email", "guardian_phone"] as const;
 type GuardianChange = NonNullable<MinorInput["guardian_change"]>;
@@ -55,7 +55,7 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
   makerspaceId: number; minor?: MinorProfile; onClose: () => void; onSaved: (profile: MinorProfile) => void;
 }) {
   const [minor, setMinor] = useState(opened);
-  const [changed, setChanged] = useState(false);
+  const [changed, setChanged] = useState<"stale" | "already" | null>(null);
   const saved = guardianOf(minor);
   const [person, setPerson] = useState("");
   const [birth, setBirth] = useState("");
@@ -84,30 +84,31 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
     setGuardian({ guardian_name: swap("guardian_name"), guardian_email: email, guardian_phone: swap("guardian_phone") });
     setChange(next);
   };
-  // Someone else saved first: go on from the current record and keep every field staff changed (screens-07 r4 F1).
+  // Someone else saved first, or this person already has a record: go on from the current one and keep every field staff
+  // typed (screens-07 r4 F1, r5 F1). A bare "under age" tick does not take the place of a recorded birth date.
   const adopt = (error: unknown) => {
     const current = changedMinor(error);
-    if (!minor || !current) return;
+    if (!current) return;
     const shown = change === "another_person" ? { ...saved, guardian_name: "", guardian_phone: "" } : saved;
     const next = guardianOf(current);
     setGuardian(Object.fromEntries(GUARDIAN_FIELDS.map((name) => [name, guardian[name] === shown[name] ? next[name] : guardian[name]])) as GuardianDraft);
-    if (declared === minor.declared_under_age) setDeclared(current.declared_under_age);
+    if (minor ? declared === minor.declared_under_age : declared && !current.cleared_at) setDeclared(current.declared_under_age);
     setChange(null);
     setRemoving(false);
     setMinor(current);
-    setChanged(true);
+    setChanged(alreadyRecorded(error) ? "already" : "stale");
   };
   const save = useMutation({
     mutationFn: () => {
       const who = person.trim();
       const ref: MinorInput = minor ? { user_id: minor.user_id, record_version: minor.record_version } : /^\d+$/.test(who) ? { user_id: Number(who) } : { user_email: who };
-      const age: MinorInput = declared ? (minor?.declared_under_age ? {} : { declared_under_age: true }) : birth ? { date_of_birth: birth } : {};
+      const age: MinorInput = declared ? (minor?.declared_under_age && !minor.cleared_at ? {} : { declared_under_age: true }) : birth ? { date_of_birth: birth } : {};
       return communityStaffApi.recordMinor(makerspaceId, { ...ref, ...guardianInput, ...age });
     },
-    onMutate: () => setChanged(false), onSuccess: onSaved, onError: adopt,
+    onMutate: () => setChanged(null), onSuccess: onSaved, onError: adopt,
   });
   const remove = useMutation({ mutationFn: (of: MinorProfile) => communityStaffApi.recordMinor(makerspaceId, { user_id: of.user_id, record_version: of.record_version, remove_guardian: true }),
-    onMutate: () => setChanged(false), onSuccess: onSaved, onError: adopt });
+    onMutate: () => setChanged(null), onSuccess: onSaved, onError: adopt });
   // Without a recorded name the e-mail, else the phone, says who the guardian is (screens-07 r3 F2). A new one asks above.
   const contactGone = saved.guardian_email ? !guardian.guardian_email.trim()
     : saved.guardian_phone ? !guardian.guardian_phone.trim() : Boolean(guardian.guardian_name.trim());
@@ -115,8 +116,8 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
   // A guardian on record always keeps a name to go by; taking them off is the separate action below.
   const nameCleared = answer !== "another_person" && !guardian.guardian_name.trim() && (Boolean(saved.guardian_name)
     || GUARDIAN_FIELDS.some((name) => saved[name] && !guardian[name].trim()));
-  const ready = !nameCleared && !(asksChange && !answer) && (minor ? Boolean(Object.keys(guardianInput).length || birth || declared !== minor.declared_under_age) && !(minor.declared_under_age && !declared && !birth)
-    : Boolean(person.trim() && (declared || birth)));
+  const ready = !nameCleared && !(asksChange && !answer) && (minor && !minor.cleared_at ? Boolean(Object.keys(guardianInput).length || birth || declared !== minor.declared_under_age) && !(minor.declared_under_age && !declared && !birth)
+    : Boolean((minor || person.trim()) && (declared || birth)));
   const question = (of: MinorProfile) => <GuardianChangeQuestion minor={of} byPhone={byPhone} value={change} onChange={answerChange} />;
   const errors = placeFieldErrors(save.error, ["user_id", "user_email", "date_of_birth", ...GUARDIAN_FIELDS],
     save.error ? guestErrorText(save.error) : "");
@@ -125,10 +126,10 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
     <button type="button" className="desk-button-primary" disabled={!ready || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>
   </div>}>
     <div className="grid gap-4">
-      {changed && minor ? <ChangedMinorNotice minor={minor} /> : null}
+      {changed && minor ? <ChangedMinorNotice minor={minor} already={changed === "already"} /> : null}
       {minor ? null : <Field label={t`Their e-mail or account number`} error={errors.on("user_email") ?? errors.on("user_id")}><input className="desk-input" autoComplete="off" value={person} onChange={(event) => setPerson(event.target.value)} /></Field>}
       <Field label={t`Date of birth`} error={errors.on("date_of_birth")}
-        hint={minor && !minor.declared_under_age ? t`Leave this blank to keep the recorded date. Only the age is shown afterwards.` : t`Only the age is shown afterwards.`}>
+        hint={minor && !minor.cleared_at && !minor.declared_under_age ? t`Leave this blank to keep the recorded date. Only the age is shown afterwards.` : t`Only the age is shown afterwards.`}>
         <input className="desk-input" type="date" disabled={declared} value={birth} onChange={(event) => setBirth(event.target.value)} /></Field>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={declared} onChange={(event) => setDeclared(event.target.checked)} />
         {t`Record "under age" without a birth date`}</label>
@@ -141,7 +142,7 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
         {minor && asksChange && !byPhone ? question(minor) : null}
         <Field label={t`Guardian's phone`} error={errors.on("guardian_phone")}><input className="desk-input" type="tel" value={guardian.guardian_phone} onChange={(event) => setGuardian({ ...guardian, guardian_phone: event.target.value })} /></Field>
         {minor && byPhone ? question(minor) : null}
-        {minor && (minor.guardian_user_id !== null || GUARDIAN_FIELDS.some((name) => saved[name])) ? <button type="button" className="desk-button-danger-outline min-h-11 justify-self-start" disabled={save.isPending}
+        {minor && !minor.cleared_at && (minor.guardian_user_id !== null || GUARDIAN_FIELDS.some((name) => saved[name])) ? <button type="button" className="desk-button-danger-outline min-h-11 justify-self-start" disabled={save.isPending}
           onClick={() => { remove.reset(); setRemoving(true); }}>{t`Remove guardian`}</button> : null}
       </fieldset>
       {errors.general && !changedMinor(save.error) ? <ErrorText message={errors.general}

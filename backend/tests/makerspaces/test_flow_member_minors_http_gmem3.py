@@ -47,7 +47,9 @@ def test_recording_a_minor_is_201_and_a_second_record_updates_the_same_profile_w
     body = {"user_id": child.pk, "date_of_birth": _born(12)}
     first = _staff(staff).post(_url("admin-minors", space), body, format="json")
     assert first.status_code == 201
-    second = _staff(staff).post(_url("admin-minors", space), body, format="json")
+    again = _staff(staff).post(_url("admin-minors", space), body, format="json")
+    assert (again.status_code, str(again.data["code"])) == (409, "minor_already_recorded")  # it may only create (screens-07 r5 F1)
+    second = _staff(staff).post(_url("admin-minors", space), {**body, "record_version": first.data["record_version"]}, format="json")
     assert second.status_code == 201 and second.data["id"] == first.data["id"]
     assert MinorProfile.objects.filter(makerspace=space, user=child).count() == 1
 

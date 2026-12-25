@@ -99,6 +99,12 @@ that network, and an **allow** rule starts to lift the limits for it. Other rule
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
 ```
 
+**Make a new backup right after the update.** A whole-server backup from 0.9.x cannot be restored on 1.0.0 or newer. In
+the staff console open **Platform > Data & recovery > Backup & restore**, choose **Whole platform**, press **Create full
+deployment archive** and download it. Then
+[copy the keys off the server](hosting/backups.md#copy-the-keys-off-the-server). Keep `spaceworks-before-1.0.0` until you
+have both. More in [A backup from 0.9.x](runbooks/restore.md#a-backup-from-09x).
+
 Do not run the `scripts/update.sh` that is on a 0.9.x server for this step. It would start the new release with the old
 server files around it. The installer brings the new files first. It works the same from 0.9.0, 0.9.1, 0.9.2 and 0.9.3.
 
@@ -224,6 +230,7 @@ it, check waiting registrations that have a price before you approve them.
 - **Stripe webhook events.** In the Stripe dashboard, add `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed` to every Stripe webhook endpoint this install uses (each space's, Connect, and hosting). The full list is under [Webhook events](payment-billing.md#webhook-events). Hosting invoice payment also needs the webhook signing secret saved: without it no payment page opens.
 - **Money owed is recorded without the Payments module.** Existing spaces keep their `charges.*` switches; a space with Payments off now records and settles debts by hand (a settlement receipt is required) instead of recording nothing. A debt with no gateway is stamped unclaimed and claimed by the first checkout that reaches a provider.
 - **Notification settings.** Quiet hours and per-event choices are per member and empty after the upgrade. The failure-alert cooldown (default 6 hours) and escalation (default 24 hours), operational wording and quota-summary recipients are platform operator settings in the staff console under **Platform settings > Email**; no environment variable sets them. Security mail is always sent.
+- **Changing a minor's record (API clients).** `POST /api/v1/admin/makerspaces/<id>/minors` used to overwrite the record of a person who had one. Without `record_version` it now only creates and answers `409 minor_already_recorded` with the `current` record; to change a record, send the `record_version` of the row you read. Removing the guardian (`remove_guardian`) needs no version.
 - **Daily counters change day.** Guest-pass and machine-service-submission daily limits now reset at local midnight in each space's timezone. A space far from UTC will see its counters reset at a different hour.
 - **Input size limits (API clients).** Every writable API field is now bounded by its database column or stored data, and over-long input is refused with `400`. Third-party API clients that sent very large values before may now be rejected: JSON/dict child values over 50,000 characters, member-import strings over 100,000, editable descriptions over 20,000, maintenance summaries over 10,000, `asset_qr_payloads` over 2,000, re-authentication passwords over 4,096, the backup-recovery `acknowledgement` over 1,000. Normal use is unaffected; check any bulk import or integration that posts large free text.
 - **Switched-off answers.** Clients that matched the Shop's `shop_closed` or `feature_off` bodies must match `module_disabled` / `feature_disabled` (`404`); staff of a space whose module is off get that `404` instead of `403`.

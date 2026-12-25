@@ -69,8 +69,9 @@ class MinorRecordInputSerializer(serializers.Serializer):
         required=False, default=False,
         help_text="Take the guardian off an existing record. Ends every live consent. Send no other change with it.")
     record_version = serializers.CharField(
-        required=False, max_length=80, help_text="`record_version` of the record this was decided on. An older one is "
-                                                 "refused with 409 `stale_minor_version` and the `current` record.")
+        required=False, max_length=80, help_text="`record_version` of the record to change. Without it a person who is "
+                                                 "already recorded is refused with 409 `minor_already_recorded`; an older one with "
+                                                 "409 `stale_minor_version`. Both answers carry the `current` record.")
 
     def validate(self, attrs):
         if not (attrs.get("user_id") or attrs.get("user_email")):
@@ -111,6 +112,15 @@ class ConsentSerializer(serializers.Serializer):
     signed_at = serializers.DateTimeField()
     valid_until = serializers.DateTimeField()
     revoked_at = serializers.DateTimeField(allow_null=True)
+
+
+class ConsentHistorySerializer(ConsentSerializer):
+    """One consent of a minor's history, live, expired or revoked (staff view)."""
+    terms_version = serializers.CharField()
+    signer = serializers.CharField(help_text="The name typed as the signature, or the guardian account's name.")
+    recorded_by_name = serializers.CharField(allow_blank=True, help_text="Staff member who recorded a desk signature.")
+    revoked_by_name = serializers.CharField(allow_blank=True)
+    is_live = serializers.BooleanField(help_text="Signed, not revoked and not expired: the consent that admits the minor.")
 
 
 class MinorProfileSerializer(serializers.Serializer):

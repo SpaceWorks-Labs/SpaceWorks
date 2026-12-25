@@ -21,10 +21,18 @@ GUARDIAN_CHANGES = (CORRECTION, ANOTHER_PERSON)
 class RecordChanged(CommunityError):
     """The record was saved after the caller read it. `profile` is the current one, for the 409 answer."""
 
-    def __init__(self, profile):
-        super().__init__("stale_minor_version", gettext(
+    def __init__(self, profile, code="stale_minor_version", detail=None):
+        super().__init__(code, detail or gettext(
             "Someone else changed this record, so nothing was saved. Check the current record and try again."), 409)
         self.profile = profile
+
+
+class AlreadyRecorded(RecordChanged):
+    """A new record was sent for somebody who has one, cleared or not (screens-07 r5 F1)."""
+
+    def __init__(self, profile):
+        super().__init__(profile, "minor_already_recorded", gettext(
+            "This person is already recorded, so nothing was saved. Check the current record and change it there."))
 
 
 def record_version(profile):
@@ -32,13 +40,14 @@ def record_version(profile):
     return f"{profile.guardian_user_id or 0}.{profile.updated_at.isoformat()}"
 
 
-def require_current(profile, version, kept_account_id=None):
+def require_current(profile, version, only_new=False):
     """Refuse a change made on an older record (screens-07 r4 F1). The caller holds the row lock.
 
-    Without a version (an API caller) the guardian account it kept must at least still be the one on record.
+    `only_new`: the caller did not say that it changes a record, so it may not touch this one (r5 F1).
     """
-    if (version and version != record_version(profile)) or (
-            kept_account_id is not None and profile.guardian_user_id != kept_account_id):
+    if only_new:
+        raise AlreadyRecorded(profile)
+    if version and version != record_version(profile):
         raise RecordChanged(profile)
 
 

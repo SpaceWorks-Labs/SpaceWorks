@@ -9632,13 +9632,15 @@ directions — children survive, and genuinely stale versions are still deleted.
 `scripts/verify-release-images.sh` after cleanup so a release that orphaned its own images fails at
 the release rather than at the next person's install.
 
-**GitHub Release history is PERMANENT; container versions are not** (owner decision 2026-09-03).
+**GitHub Release history is PERMANENT, and so are the images of every published release** (owner decision
+2026-09-03; images added by decision 2323, 2026-12-25). A whole-server backup restores only on the exact release that
+made it, so deleting that release's image makes the backup useless. `promote-release/action.yml` passes every published
+release to `ghcr-retention.py` as `--keep-version`, and deletes nothing when the release list is unreadable, empty or
+cut off. Only images of builds that were never released are pruned.
 `release.yml` used to keep only the current and immediately previous release, deleting every older
 release *and its Git tag*. It no longer deletes either, and must not be changed back: a release row
 and a tag cost nothing, while the history is the only record of what a given deployment was told to
-install. The step is now named "Prune superseded container versions" to keep the two apart, because
-**image** pruning stays — those consume real registry storage, and the digest-based rules above still
-govern it. The one thing the release loop still computes is `previous_version`, taken from the first
+install. The digest-based rules above still govern which unreleased images go. The one thing the release loop still computes is `previous_version`, taken from the first
 listed tag that is not the current one: `ghcr-retention.py` needs it to keep the previous version's
 images so the installer's rollback-to-previous-release path has something to fall back to. Deleting
 releases would therefore not just lose history, it would eventually strand that rollback.
@@ -10309,8 +10311,9 @@ articles. A text with no German translation shows in English. The contributor ho
   get `guardian_declined`, which names no one and says so when a desk signature still counts.
 - **A change to a minor's record names the state it was decided on.** Staff rows carry `record_version` (`guardian_change.record_version`);
   a save, a guardian removal, a desk signature and a resend send it back, `require_current` compares it under the row lock, and an older one is
-  refused with 409 `stale_minor_version` plus the `current` record, changing nothing. Without it, an account number that was on record before the
-  lock must still be the one on record. The guardian's own "I'm not the guardian" needs no version: it counts only while that account is connected.
+  refused with 409 `stale_minor_version` plus the `current` record, changing nothing. A save without a version may only create (decision 2324): a
+  person who has a record, cleared or not, gets 409 `minor_already_recorded` with `current`, checked under the lock, and the dialog goes on as
+  "Edit record". That is also the way back for somebody marked "No longer a minor". The guardian's own "I'm not the guardian" needs no version: it counts only while that account is connected.
 - **Self check-in.** When `guardian_must_be_present` is set a minor never checks themselves in: the staff desk check-in is the attestation.
 - **Volunteer credit is a recorded reduction.** `volunteer_credit.reduce_charge` runs inside the two
   membership charge seams (`membership_term_charges`, `membership_renewal_charges`) before the debt is

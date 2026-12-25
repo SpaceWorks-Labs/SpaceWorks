@@ -58,7 +58,8 @@ def test_correcting_the_birth_date_over_http_keeps_the_guardian_and_the_consent(
     url = reverse("admin-minors", kwargs={"makerspace_id": makerspace.pk})
     blank = {"guardian_name": "", "guardian_email": "", "guardian_phone": ""}
     for body in ({"date_of_birth": _born(14)}, {"date_of_birth": _born(13), **blank}):
-        response = _staff(staff).post(url, {"user_id": child.pk, **body}, format="json")
+        version = _staff(staff).get(url).data["results"][0]["record_version"]
+        response = _staff(staff).post(url, {"user_id": child.pk, "record_version": version, **body}, format="json")
         assert response.status_code == 201, response.data
         assert response.data["guardian_user_id"] == first.pk and response.data["consent_state"] == "valid"
     removed = _staff(staff).post(url, {"user_id": child.pk, "remove_guardian": True}, format="json")

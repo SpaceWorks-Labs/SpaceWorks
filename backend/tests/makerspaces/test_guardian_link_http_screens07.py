@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.makerspaces import guardian_link, minors
+from apps.makerspaces.guardian_change import record_version
 from apps.makerspaces.models import MakerspaceMembership, MinorProfile
 from tests.makerspaces.test_flow_member_minors_http_gmem3 import _staff, _url
 from tests.makerspaces.test_membership_j1 import user
@@ -64,11 +65,18 @@ def test_a_guardian_who_left_the_space_stays_on_a_phone_correction(mails):
     space, staff, child = _setup("guardian-kept")
     _connect(space, child)
     guardian = user("gl-gone")
-    minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_user=guardian)
+    version = record_version(minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_user=guardian))
     assert not MakerspaceMembership.objects.filter(user=guardian, makerspace=space).exists()
     saved = _staff(staff).post(_url("admin-minors", space), {
-        "user_id": child.pk, "date_of_birth": _born(12), "guardian_user_id": guardian.pk, "guardian_phone": "+14155550123"}, format="json")
+        "user_id": child.pk, "date_of_birth": _born(12), "guardian_user_id": guardian.pk, "guardian_phone": "+14155550123",
+        "record_version": version}, format="json")
     assert saved.status_code == 201 and saved.data["guardian_user_id"] == guardian.pk and mails == []
+
+
+def _change(client, url, child, **values):
+    """Save a change on the record as it is now."""
+    version = record_version(MinorProfile.objects.get(user=child))
+    return client.post(url, {"user_id": child.pk, "record_version": version, **values}, format="json")
 
 
 def _connected(slug, email="pat@example.org"):
@@ -86,7 +94,8 @@ def test_correcting_a_mistyped_address_disconnects_the_stranger_and_mails_the_ri
     space, staff, child, profile, stranger = _connected("guardian-typo")
     listed = _staff(staff).get(_url("admin-minors", space)).data["results"][0]
     assert listed["guardian_account_email"] == "pat@example.org"
-    body = {"user_id": child.pk, "guardian_user_id": stranger.pk, "guardian_email": "pat.l@example.org"}
+    body = {"user_id": child.pk, "guardian_user_id": stranger.pk, "guardian_email": "pat.l@example.org",
+            "record_version": listed["record_version"]}
     asked = _staff(staff).post(_url("admin-minors", space), body, format="json")
     assert asked.status_code == 400 and "guardian_change" in str(asked.data)
     saved = _staff(staff).post(_url("admin-minors", space), {**body, "guardian_change": "correction"}, format="json")
@@ -162,7 +171,7 @@ def test_an_old_dialog_neither_reconnects_nor_signs_nor_sends(mails):
     late = client.post(url, phone, format="json")
     assert (late.status_code, str(late.data["code"])) == (409, "stale_minor_version")
     assert late.data["current"]["guardian_user_id"] is None and late.data["current"]["record_version"] != old
-    signed = client.post(_url("admin-minor-consents", space, profile.pk),
+    signed = client.post(_url("admin-minor-consent-record", space, profile.pk),
                          {"signed_name": "Pat", "accepted": True, "record_version": old}, format="json")
     sent = client.post(_url("admin-minor-guardian-link", space, profile.pk), {"record_version": old}, format="json")
     removed = client.post(url, {"user_id": child.pk, "remove_guardian": True, "record_version": old}, format="json")
@@ -179,13 +188,13 @@ def test_only_a_new_address_is_mailed_and_never_one_whose_owner_said_not_me(mail
     assert _staff(stranger).post(_url("member-guardian-leave", space, profile.pk)).status_code == 200
     assert client.get(url).data["results"][0]["guardian_refused"] is True
     for years in range(9, 15):
-        saved = client.post(url, {"user_id": child.pk, "date_of_birth": _born(years)}, format="json")
+        saved = _change(client, url, child, date_of_birth=_born(years))
         assert saved.status_code == 201 and "guardian_link_sent" not in saved.data
     again = client.post(_url("admin-minor-guardian-link", space, profile.pk))
     assert (again.status_code, str(again.data["code"])) == (409, "guardian_link_refused") and mails == []
-    other = client.post(url, {"user_id": child.pk, "guardian_email": "pat.l@example.org"}, format="json")
+    other = _change(client, url, child, guardian_email="pat.l@example.org")
     assert other.data["guardian_link_sent"] is True and other.data["guardian_refused"] is False
-    back = client.post(url, {"user_id": child.pk, "guardian_email": "pat@example.org"}, format="json")
+    back = _change(client, url, child, guardian_email="pat@example.org")
     assert back.data["guardian_link_sent"] is False and [mail["to_email"] for mail in mails] == ["pat.l@example.org"]
 
 
@@ -201,8 +210,27 @@ def test_a_merged_accounts_consent_ends_with_the_disconnect(mails, how):
     if how == "leave":
         assert _staff(survivor).post(_url("member-guardian-leave", space, profile.pk)).status_code == 200
     else:
-        saved = _staff(staff).post(_url("admin-minors", space), {
-            "user_id": child.pk, "guardian_email": "pat.l@example.org", "guardian_change": "correction"}, format="json")
+        saved = _change(_staff(staff), _url("admin-minors", space), child,
+                        guardian_email="pat.l@example.org", guardian_change="correction")
         assert saved.status_code == 201
     live = profile.consents.filter(revoked_at__isnull=True)
     assert [row.method for row in live] == ["staff_recorded"]
+
+
+# screens-07 r5 F1
+@pytest.mark.parametrize("cleared", [False, True], ids=["recorded", "no-longer-a-minor"])
+def test_recording_somebody_again_changes_nothing_and_shows_the_record(mails, cleared):
+    space, staff, child, profile, stranger = _connected(f"guardian-twice-{cleared}")
+    if cleared:
+        minors.clear_minor(staff, profile)
+    client, url = _staff(staff), _url("admin-minors", space)
+    before = MinorProfile.objects.filter(pk=profile.pk).values().get()
+    for typed in ({"guardian_name": "Lee Other"}, {"guardian_email": "lee@example.org"}, {}):
+        refused = client.post(url, {"user_id": child.pk, "date_of_birth": _born(10), **typed}, format="json")
+        assert (refused.status_code, str(refused.data["code"])) == (409, "minor_already_recorded")
+        assert refused.data["current"]["guardian_user_id"] == stranger.pk and refused.data["current"]["id"] == profile.pk
+    assert MinorProfile.objects.filter(pk=profile.pk).values().get() == before and mails == []
+    assert profile.consents.filter(revoked_at__isnull=True).count() == 1
+    named = client.post(url, {"user_id": child.pk, "date_of_birth": _born(10),
+                              "record_version": refused.data["current"]["record_version"]}, format="json")
+    assert named.status_code == 201 and named.data["cleared_at"] is None and named.data["consent_state"] == "valid"

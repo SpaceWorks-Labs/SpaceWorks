@@ -218,11 +218,24 @@ def test_a_change_on_an_older_record_is_refused_with_the_current_one(world, chan
     _changes(world, guardian_change.record_version(world.profile))[change]()
 
 
-def test_an_account_read_before_the_lock_is_not_connected_again(world):
-    stranger = _account(5, "Ada Account")  # an API caller without a version; the account left in between
-    with pytest.raises(guardian_change.RecordChanged):
-        world.save(guardian_user=stranger, kept_account_id=5, guardian_phone="+1 555 0199")
-    assert world.guardian() == KEPT and world.revoked == []
+# screens-07 r5 F1: "Record a minor" for somebody already recorded replaced the guardian or the birth date.
+@pytest.mark.parametrize("cleared", [None, SAVED], ids=["recorded", "no-longer-a-minor"])
+@pytest.mark.parametrize("typed", [{"guardian_name": "Lee Other"}, {"guardian_email": "lee@example.org"}, {}],
+                         ids=["other-name", "only-an-email", "only-a-birth-date"])
+def test_a_new_record_never_changes_an_existing_one(world, typed, cleared):
+    world.profile.cleared_at = cleared
+    with pytest.raises(guardian_change.AlreadyRecorded) as refused:
+        world.save(date_of_birth="2014-03-01", only_new=True, **typed)
+    assert (refused.value.status_code, refused.value.error_code) == (409, "minor_already_recorded")
+    assert refused.value.profile is world.profile and world.profile.date_of_birth == "2015-03-01"
+    assert world.guardian() == KEPT and world.profile.cleared_at is cleared
+    assert (world.revoked, world.audited, world.mailed) == ([], [], [])
+
+
+def test_somebody_no_longer_a_minor_is_recorded_again_by_naming_that_record(world):
+    world.profile.cleared_at = SAVED
+    world.save(date_of_birth="2014-03-01", record_version=guardian_change.record_version(world.profile))
+    assert world.profile.cleared_at is None and world.guardian() == KEPT and world.revoked == []
 
 
 def test_an_account_merge_is_a_new_version():

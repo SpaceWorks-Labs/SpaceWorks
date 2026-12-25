@@ -18,6 +18,12 @@ def _patch(world, person, **body):
         reverse("admin-makerspace", args=[world.space.pk]), body, format="json")
 
 
+def _remove(world, person, key, **body):
+    """Switch one feature off as the settings screen does: with the version of the list it was read from."""
+    version = authenticated_client(world.boss).get(reverse("admin-makerspace", args=[world.space.pk])).json()["features_version"]
+    return _patch(world, person, enabled_features_remove=[key], expected_features_version=version, **body)
+
+
 def _switches(world):
     world.space.refresh_from_db()
     return sorted(world.space.enabled_modules), sorted(world.space.enabled_features)
@@ -65,11 +71,12 @@ def test_every_writer_of_the_switches_asks_the_same_rule(change):
 
 def test_whole_space_staff_and_spaces_without_the_limit_switch_as_before():
     world = World("us2-boss")
-    asked = _patch(world, world.boss, enabled_features_remove=["membership.unit_scoped_staff"])
-    assert asked.status_code == 409
-    assert _patch(world, world.boss, enabled_features_remove=["membership.unit_scoped_staff"], confirm_staff_limits=True,
-                  staff_limits_shown=asked.json()["staff_limits"]).status_code == 200
+    asked = _remove(world, world.boss, "membership.unit_scoped_staff")
+    assert asked.status_code == 409, asked.data
+    done = _remove(world, world.boss, "membership.unit_scoped_staff", confirm_staff_limits=True,
+                   staff_limits_shown=asked.json()["staff_limits"])
+    assert done.status_code == 200, done.data
     assert unit_paths_for(world.lead, world.space.pk) is None  # the limits are off for this space now
-    assert _patch(world, world.lead, enabled_features_remove=["membership.titles"]).status_code == 200
+    assert _remove(world, world.lead, "membership.titles").status_code == 200
     off = reverse("admin-module-uninstall", args=[world.space.pk])
     assert authenticated_client(world.boss).post(off, {"key": "membership"}, format="json").status_code == 200

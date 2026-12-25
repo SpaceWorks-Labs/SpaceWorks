@@ -41,6 +41,8 @@ def test_refund_terms_and_venue_fee_keep_a_colleagues_change():
     row = EventSalesSettings.objects.get(event=event)
     assert (row.refund_override, row.full_before_minutes, row.partial_percent, row.policy_text) == (True, 1440, 60, POLICY["policy_text"])
 
+    event.created_by = organiser  # the payer needs standing in the space or the event (venue_fees.payer_has_standing)
+    event.save(update_fields=["created_by"])
     venue = reverse("admin-event-venue-fee", kwargs={"pk": event.pk})
     assert client.put(venue, {"amount": "5.00"}, format="json").status_code == 400  # the first save names payer and mode
     first = client.put(venue, {"payer_id": organiser.pk, "mode": "custom", "basis": "per_hour", "amount": "50.00"}, format="json")

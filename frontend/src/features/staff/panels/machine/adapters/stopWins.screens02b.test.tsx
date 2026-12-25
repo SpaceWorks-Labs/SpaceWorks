@@ -22,6 +22,7 @@ const machine = (id: string) => binding({ id, target_type: "machine", machine_id
 const down = () => new StructuredApiError(503, { detail: "Try later." });
 const locations = ["Shelf B2", "Shelf C1"];
 const posts = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "POST").map(([path, init]) => ({ path: String(path), ...JSON.parse(String(init.body)) }));
+const done = { status: "succeeded", result_code: "" };
 /** Answers each POST; everything else is the ordinary screen data. */
 let answer: (path: string, body: Record<string, unknown>) => unknown;
 let client: QueryClient;
@@ -36,7 +37,7 @@ const confirm = async (name: string, group: string) => {
 const controls = (id: string, name: string) => <AdapterControls key={id} makerspaceId={1} adapterId="a1" binding={machine(id)} name={name} disabled={false} />;
 
 beforeEach(() => {
-  clearToasts(); answer = () => ({});
+  clearToasts(); answer = () => done;
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   staffRequest.mockReset();
   staffRequest.mockImplementation(async (raw: string, init?: RequestInit) => {
@@ -51,7 +52,7 @@ afterEach(() => { vi.useRealTimers(); clearToasts(); });
 
 describe("F4: a stop and the starts still on their way", () => {
   const walk = async () => {
-    render(view(<ShelfWalk makerspaceId={1} binding={binding()} />));
+    render(view(<ShelfWalk makerspaceId={1} adapterId="a1" binding={binding()} />));
     await screen.findByRole("button", { name: "Walk the shelves" });
     await waitFor(() => expect(client.isFetching()).toBe(0));
     await press("Walk the shelves");
@@ -59,7 +60,7 @@ describe("F4: a stop and the starts still on their way", () => {
 
   it("two lights that answer in the wrong order are both followed by a stop", async () => {
     const lights = [deferred(), deferred()]; let next = 0;
-    answer = (_path, body) => body.mode === "clear" ? {} : lights[next++].promise;
+    answer = (_path, body) => body.mode === "clear" ? done : lights[next++].promise;
     await walk();
     await press("Next location");
     await press("Stop");
@@ -93,8 +94,8 @@ describe("F4: a stop and the starts still on their way", () => {
 describe("F5: calibration can be stopped", () => {
   it.each([["a pointer", ["locate.indicate", "locate.calibrate"]], ["a pointer that can only be calibrated", ["locate.calibrate"]]])("%s: Stop pointing sends the stop, a failure says so", async (_name, capabilities) => {
     let works = false;
-    answer = (_path, body) => { if (body.mode === "clear" && !works) throw down(); return {}; };
-    render(view(<ShelfCalibrate makerspaceId={1} binding={binding({ capabilities })} />));
+    answer = (_path, body) => { if (body.mode === "clear" && !works) throw down(); return done; };
+    render(view(<ShelfCalibrate makerspaceId={1} adapterId="a1" binding={binding({ capabilities })} />));
     await press("Jog left");
     await press("Stop pointing");
     expect(await screen.findByText("The stop did not get through. The pointer may still be on.")).toBeVisible();
@@ -145,7 +146,7 @@ describe("F6 and F9: signing out and leaving late", () => {
   });
 
   it("the single pointer is stopped after 200 seconds too: its command waits ten minutes for the bridge", async () => {
-    const shown = render(view(<ShelfIndicate makerspaceId={1} binding={binding()} />));
+    const shown = render(view(<ShelfIndicate makerspaceId={1} adapterId="a1" binding={binding()} />));
     const target = await screen.findByLabelText("Storage location");
     await waitFor(() => expect(target).toHaveTextContent("Shelf B2"));
     fireEvent.change(target, { target: { value: "Shelf B2" } });

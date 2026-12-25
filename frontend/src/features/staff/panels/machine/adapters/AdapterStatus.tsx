@@ -63,7 +63,7 @@ function BindingStatusCard({ binding, name, makerspaceId, adapterId, disabled, l
       <ul className="mt-2 grid gap-1">{recent.map(event => <li key={event.id} className="flex flex-wrap gap-2 text-muted"><span>{event.event_type}</span><RelativeTime date={event.observed_at} /></li>)}</ul></details> : null}
     <AdapterControls makerspaceId={makerspaceId} adapterId={adapterId} binding={binding} name={name} disabled={disabled} />
     {binding.capabilities.includes("control") ? <AdapterConfig makerspaceId={makerspaceId} binding={binding} name={name} disabled={disabled || limited} /> : null}
-    {binding.capabilities.includes("job.dispatch") && binding.machine_id !== null ? <AdapterJobs makerspaceId={makerspaceId} binding={binding} disabled={disabled} /> : null}
+    {binding.capabilities.includes("job.dispatch") && binding.machine_id !== null ? <AdapterJobs makerspaceId={makerspaceId} adapterId={adapterId} binding={binding} name={name} disabled={disabled} /> : null}
   </article>;
 }
 

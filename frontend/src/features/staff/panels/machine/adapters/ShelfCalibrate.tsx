@@ -9,10 +9,10 @@ import { adapterError, adapterErrorMessage, pointerName, targetTypeLabel } from 
 import { adapterKeys, adaptersApi, type Binding, type Pose, type TargetType } from "./adaptersApi";
 import { useTargetLabel } from "./bindingTargets";
 import { PointerTargetSelect } from "./PointerTargetSelect";
-import { StopFailed } from "./StopFailed";
+import { StopFailed, StopNotice } from "./StopFailed";
 import { COMMAND_WAIT_SECONDS, usePointerLight } from "./usePointerLight";
+import { useStopCheck } from "./useStopCheck";
 import { BoxArt } from "../../../../../components/BoxSpinner";
-import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const STEPS = [1, 5, 20];
 /** The longest a move leaves the light on (`CALIBRATION_SECONDS` on the server). */
@@ -22,7 +22,7 @@ const asAxes = (pose: Pose["pose"]): Axes => Object.fromEntries(Object.entries(p
 const toPose = (axes: Axes): Pose["pose"] => Object.fromEntries(Object.entries(axes).filter(([, value]) => value.trim() !== "" && Number.isFinite(Number(value))).map(([key, value]) => [key, Number(value)]));
 
 /** Calibration: jog or aim the pointer, save the pose it reports for a location, and keep the saved list tidy. */
-export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number; binding: Binding }) {
+export function ShelfCalibrate({ makerspaceId, adapterId, binding }: { makerspaceId: number; adapterId: string; binding: Binding }) {
   const client = useQueryClient();
   const [step, setStep] = useState(5);
   // Numbers someone typed stay until the pointer is moved from here; until then the boxes follow what it reports (S3).
@@ -38,10 +38,11 @@ export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number
   const axes: Axes = typed ?? (reported ? asAxes(reported) : { pan: "", tilt: "" });
   const refresh = () => { void client.invalidateQueries({ queryKey: adapterKeys.poses(makerspaceId, binding.id) }); };
   // Moving the pointer switches its light on (screens-02b-r4 F5).
-  const light = usePointerLight(binding.id, pointerName(binding));
+  const light = usePointerLight(binding.id, pointerName(binding), adapterId);
+  const check = useStopCheck("pointer", adapterId, binding.id, pointerName(binding));
   const off = (keepalive?: boolean) => adaptersApi.indicate(binding.id, { mode: "clear" }, keepalive);
-  const move = async (request: () => Promise<unknown>) => { await light.turnOn(request, off, LIGHT_SECONDS, COMMAND_WAIT_SECONDS); stop.reset(); };
-  const stop = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off) });
+  const move = async (request: () => Promise<unknown>) => { check.moveOn(); await light.turnOn(request, off, LIGHT_SECONDS, COMMAND_WAIT_SECONDS); stop.reset(); check.reset(); };
+  const stop = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off), onSuccess: row => check.follow(row, off) });
   const jog = useMutation({ networkMode: "always", mutationFn: (step: { dx?: number; dy?: number }) => move(() => adaptersApi.jog(binding.id, step)), onSuccess: () => setTyped(null) });
   const aim = useMutation({ networkMode: "always", mutationFn: (pose: Pose["pose"]) => move(() => adaptersApi.aim(binding.id, pose)) });
   const save = useMutation({ mutationFn: () => adaptersApi.savePose(binding.id, { target_type: type, target_id: target, pose: toPose(axes), ...(note.trim() ? { note: note.trim() } : {}) }),
@@ -75,7 +76,7 @@ export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number
         <button type="button" className="desk-button" onClick={() => stop.mutate()}>{t`Stop pointing`}</button>
       </div>
       {stop.isError ? <StopFailed what="pointer" error={stop.error} button={t`Stop pointing`} /> : null}
-      {stop.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Stopped.`}</LiveStatus> : null}
+      {stop.isError ? null : <StopNotice check={check} button={t`Stop pointing`} />}
     </section>
     <section className="grid gap-4 rounded-2xl border border-line bg-panel p-4" aria-label={t`Save this position`}>
       <h3 className="title-section">{t`Save this position`}</h3>

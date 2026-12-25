@@ -2,15 +2,14 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, ErrorBlock, StatusPill } from "../../../../../components/ui";
+import { ErrorBlock, StatusPill } from "../../../../../components/ui";
 import { getMachines, machineKeys } from "../../../machinesApi";
 import { useJobBoard } from "../machineJobsApi";
 import { HeldMaterialNote } from "../integrations/HeldMaterialNote";
 import { useJobMutation } from "../integrations/printerApi";
-import { adapterErrorMessage, logLabel } from "./adapterCopy";
+import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type BindingJob } from "./adaptersApi";
-import { StopFailed } from "./StopFailed";
-import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { JobCancel } from "./JobCancel";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
 import { useStepBackPage } from "../../../../../lib/useStepBackPage";
@@ -22,7 +21,7 @@ const STATE: Record<State, { label: string; tone: "neutral" | "accent" | "warn" 
 };
 
 /** Jobs of one machine through its adapter: send the running request, then review and apply the reported result (the existing machine-service review). */
-export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId: number; binding: Binding; disabled: boolean }) {
+export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }: { makerspaceId: number; adapterId: string; binding: Binding; name: string; disabled: boolean }) {
   const client = useQueryClient();
   const machines = useQuery({ queryKey: machineKeys.list(makerspaceId), queryFn: () => getMachines(makerspaceId) });
   const typeId = machines.data?.results.find(row => row.id === binding.machine_id)?.machine_type?.id ?? 0;
@@ -37,9 +36,6 @@ export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId:
   const running = board.data?.lanes?.find(lane => lane.machine_id === binding.machine_id)?.running ?? [];
   const refresh = () => { void client.invalidateQueries({ queryKey: ["device-adapters", makerspaceId, "binding-jobs", binding.id] }); };
   const send = useMutation({ mutationFn: () => adaptersApi.dispatchJob(binding.id, Number(requestId)), onSuccess: () => { setRequestId(""); refresh(); } });
-  // Calls one job back before it starts; a job the bridge already confirmed is stopped by the bridge (screens-02b-r5 F1).
-  const [stopping, setStopping] = useState<BindingJob | null>(null);
-  const cancel = useMutation({ networkMode: "always", mutationFn: (job: BindingJob) => adaptersApi.command(binding.id, "job.dispatch", "cancel_job", { job_id: job.id }, crypto.randomUUID()), onSettled: refresh });
   const rows = jobs.data?.results ?? [];
   return <details className="text-sm"><summary className="cursor-pointer font-semibold">{t`Jobs`}</summary>
     <div className="mt-3 grid gap-3">
@@ -63,7 +59,8 @@ export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId:
         <StatusPill tone={STATE[job.state].tone} label={STATE[job.state].label} />
         {job.state === "reported" || job.state === "needs_review" ? <button type="button" className="desk-button-primary min-h-11" disabled={apply.isPending}
           onClick={() => apply.mutate({ apply: job.id }, { onSuccess: refresh })}>{job.state === "needs_review" ? t`Review and apply` : t`Approve result`}</button> : null}
-        {job.state === "awaiting" ? <button type="button" className="desk-button min-h-11" disabled={disabled} onClick={() => { cancel.reset(); setStopping(job); }}>{logLabel("cancel_job")}</button> : null}
+        <JobCancel adapterId={adapterId} bindingId={binding.id} job={job} name={name} disabled={disabled}
+          reload={() => { refresh(); return jobs.refetch().then(({ data }) => data?.results); }} />
         {job.review_reason === "material_unconfirmed" ? <HeldMaterialNote disabled={apply.isPending}
           onWaive={() => apply.mutate({ apply: job.id, waive_material: true }, { onSuccess: refresh })} /> : null}
       </li>)}</ul>
@@ -71,11 +68,6 @@ export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId:
         <button type="button" className="desk-button" disabled={!jobs.data.previous} onClick={() => setPage(page - 1)}>{t`Previous`}</button>
         <button type="button" className="desk-button" disabled={!jobs.data.next} onClick={() => setPage(page + 1)}>{t`Next`}</button></div> : null}
       {apply.error ? <ErrorBlock error={apply.error} /> : null}
-      {cancel.isError ? <StopFailed what="machine" error={cancel.error} /> : null}
-      {cancel.isSuccess ? <LiveStatus className="text-muted">{t`The adapter was told to cancel ${ph({ jobName: cancel.variables.service_request_name })}.`}</LiveStatus> : null}
-      <ConfirmDialog open={stopping !== null} tone="danger" title={t`Cancel ${ph({ jobName: stopping?.service_request_name ?? "" })}?`} confirmLabel={logLabel("cancel_job")} cancelLabel={t`Keep`}
-        message={t`This can stop work that is in progress. The command goes to the bridge and is recorded in the audit log with your name.`}
-        onCancel={() => setStopping(null)} onConfirm={() => { if (stopping) cancel.mutate(stopping); setStopping(null); }} />
     </div>
   </details>;
 }

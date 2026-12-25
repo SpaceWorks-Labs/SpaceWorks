@@ -160,7 +160,7 @@ describe("F18: adapter jobs", () => {
     const job = { id: "j1", service_request_id: 5, service_request_name: "Bracket", machine_name: "Prusa", state: "applied", telemetry_state: "", progress_percent: null, outcome: "completed", actual_minutes: 3,
       percent_complete: null, failure_reason: "", reported_at: now, applied_at: now, created_at: now, command_status: "succeeded", command_attempts: 1, command_error: "" };
     respond({ "GET /admin/adapter-bindings/b1/jobs": (path: string) => path.includes("page=2") ? new StructuredApiError(404, { detail: "Invalid page.", code: "not_found" }) : paged([job], "next", 25) });
-    wrap(<AdapterJobs makerspaceId={1} binding={binding()} disabled={false} />);
+    wrap(<AdapterJobs makerspaceId={1} adapterId="a1" name="Prusa" binding={binding()} disabled={false} />);
     fireEvent.click(screen.getByText("Jobs"));
     fireEvent.click(await screen.findByRole("button", { name: "Next" }));
     await waitFor(() => expect(sent("GET", "/admin/adapter-bindings/b1/jobs?page=1").length).toBeGreaterThan(0));
@@ -178,24 +178,24 @@ describe("shelf pointer", () => {
   it("F16: never says it is pointing when the server refused, and offers another try", async () => {
     respond({ "GET /admin/adapter-bindings/b2/poses": [pose("p1", "Shelf B2")], "GET /admin/makerspace/1/inventory": inventory,
       "POST /admin/adapter-bindings/b2/indicate": new StructuredApiError(409, { detail: "x", code: "adapter_unavailable" }) });
-    wrap(<ShelfWalk makerspaceId={1} binding={pointer} />);
+    wrap(<ShelfWalk makerspaceId={1} adapterId="a1" binding={pointer} />);
     await waitFor(() => expect(sent("GET", "/admin/adapter-bindings/b2/poses")).toHaveLength(1));
     fireEvent.click(await screen.findByRole("button", { name: "Walk the shelves" }));
     expect(await screen.findByText(/The adapter is offline right now/)).toBeVisible();
-    expect(screen.queryByText("Pointing now")).toBeNull();
+    expect(screen.queryByText("Sent")).toBeNull();
     respond({ "GET /admin/adapter-bindings/b2/poses": [pose("p1", "Shelf B2")], "GET /admin/makerspace/1/inventory": inventory });
     fireEvent.click(screen.getByRole("button", { name: "Point again" }));
-    expect(await screen.findByText("Pointing now")).toBeVisible();
+    expect(await screen.findByText("Sent")).toBeVisible();
   });
 
   it("F16: Stop still reaches the lit shelf after the target was changed", async () => {
     respond({ "GET /admin/makerspace/1/inventory": inventory });
-    wrap(<ShelfIndicate makerspaceId={1} binding={pointer} />);
+    wrap(<ShelfIndicate makerspaceId={1} adapterId="a1" binding={pointer} />);
     const target = await screen.findByLabelText("Storage location");
     await waitFor(() => expect(target).toHaveTextContent("Shelf B2"));
     fireEvent.change(target, { target: { value: "Shelf B2" } });
     fireEvent.click(screen.getByRole("button", { name: "Indicate" }));
-    await screen.findByText(/The pointer should be pointing now/);
+    await screen.findByText("Sent to the pointer.");
     fireEvent.change(target, { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Stop pointing" }));
     await waitFor(() => expect(sent("POST", "/admin/adapter-bindings/b2/indicate")).toHaveLength(2));
@@ -206,7 +206,7 @@ describe("shelf pointer", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let pan = 10;
     respond({ "GET /admin/adapter-bindings/b2/position": () => ({ pose: { pan, tilt: 5 } }), "GET /admin/makerspace/1/inventory": inventory, "GET /admin/adapter-bindings/b2/poses": [] });
-    wrap(<ShelfCalibrate makerspaceId={1} binding={pointer} />);
+    wrap(<ShelfCalibrate makerspaceId={1} adapterId="a1" binding={pointer} />);
     const box = await screen.findByDisplayValue("10");
     fireEvent.change(box, { target: { value: "42" } });
     pan = 11;
@@ -217,7 +217,7 @@ describe("shelf pointer", () => {
 
   it("F25: clearing a position asks in a dialog", async () => {
     respond({ "GET /admin/adapter-bindings/b2/poses": [pose("p1", "Shelf B2")], "GET /admin/makerspace/1/inventory": inventory });
-    wrap(<ShelfCalibrate makerspaceId={1} binding={pointer} />);
+    wrap(<ShelfCalibrate makerspaceId={1} adapterId="a1" binding={pointer} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Clear Shelf B2/ }));
     const dialog = screen.getByRole("dialog", { name: /Clear the position of Shelf B2/ });
     expect(sent("DELETE", "/admin/adapter-bindings/b2/poses")).toHaveLength(0);

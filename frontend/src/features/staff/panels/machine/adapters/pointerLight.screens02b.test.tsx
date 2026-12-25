@@ -35,7 +35,7 @@ beforeEach(() => {
   staffRequest.mockReset();
   staffRequest.mockImplementation(async (raw: string, init?: RequestInit) => {
     const path = String(raw);
-    if (isStop(path, init)) { if (!stopWorks) throw new StructuredApiError(503, { detail: "Try later." }); return {}; }
+    if (isStop(path, init)) { if (!stopWorks) throw new StructuredApiError(503, { detail: "Try later." }); return { status: "succeeded", result_code: "" }; }
     if (init?.method === "POST") { if (held) await held; return {}; }
     if (path.includes("/position")) return { pose: null };
     if (path.includes("/poses")) return [pose];
@@ -47,20 +47,20 @@ afterEach(() => { clearToasts(); });
 
 const click = async (name: string) => { const button = await screen.findByRole("button", { name }); await waitFor(() => expect(button).toBeEnabled()); fireEvent.click(button); };
 const walk = async () => {
-  const view = render(screenOf(<ShelfWalk makerspaceId={1} binding={binding()} />));
+  const view = render(screenOf(<ShelfWalk makerspaceId={1} adapterId="a1" binding={binding()} />));
   await screen.findByRole("button", { name: "Walk the shelves" });
   await waitFor(() => expect(client.isFetching()).toBe(0));
   await click("Walk the shelves");
   return view;
 };
 const places: [string, ReactNode, () => Promise<unknown>][] = [
-  ["the single pointer", <ShelfIndicate key="i" makerspaceId={1} binding={binding()} />, async () => {
+  ["the single pointer", <ShelfIndicate key="i" makerspaceId={1} adapterId="a1" binding={binding()} />, async () => {
     const target = await screen.findByLabelText("Storage location");
     await waitFor(() => expect(target).toHaveTextContent("Shelf B2"));
     fireEvent.change(target, { target: { value: "Shelf B2" } });
-    await click("Indicate"); await screen.findByText(/The pointer should be pointing now/);
+    await click("Indicate"); await screen.findByText("Sent to the pointer.");
   }],
-  ["the calibration", <ShelfCalibrate key="c" makerspaceId={1} binding={binding()} />, async () => {
+  ["the calibration", <ShelfCalibrate key="c" makerspaceId={1} adapterId="a1" binding={binding()} />, async () => {
     const jog = (await screen.findAllByRole("button")).find(button => /left/i.test(button.getAttribute("aria-label") ?? button.textContent ?? ""))!;
     fireEvent.click(jog); await waitFor(() => expect(staffRequest.mock.calls.some(([path]) => String(path).endsWith("/jog"))).toBe(true));
   }],
@@ -73,7 +73,7 @@ const places: [string, ReactNode, () => Promise<unknown>][] = [
 describe("leaving a screen while the pointer is on (screens-02b L3)", () => {
   it("the walk sends the stop, and says nothing when it works", async () => {
     const view = await walk();
-    await screen.findByText("Pointing now");
+    await screen.findByText("Sent");
     view.rerender(screenOf(<p>Another page</p>));
     await waitFor(() => expect(stops()).toHaveLength(1));
     await act(async () => undefined);
@@ -89,13 +89,13 @@ describe("leaving a screen while the pointer is on (screens-02b L3)", () => {
     expect(stops()).toHaveLength(1);
     stopWorks = true;
     await click("Stop again");
-    await waitFor(() => expect(toastStore.snapshot().map(row => row.message)).toEqual(["Stopped."]));
+    await waitFor(() => expect(toastStore.snapshot().map(row => row.message)).toEqual(["Stop sent."]));
     expect(stops()).toHaveLength(2);
   });
 
   it("closing the browser sends the stop in a request that outlives the page", async () => {
     await walk();
-    await screen.findByText("Pointing now");
+    await screen.findByText("Sent");
     act(() => { window.dispatchEvent(new Event("pagehide")); });
     expect(stops()).toHaveLength(1);
     expect(stops()[0][1]).toMatchObject({ keepalive: true });
@@ -103,7 +103,7 @@ describe("leaving a screen while the pointer is on (screens-02b L3)", () => {
 
   it("a pointer that was never switched on, or is already off, sends nothing", async () => {
     const view = await walk();
-    await screen.findByText("Pointing now");
+    await screen.findByText("Sent");
     await click("Stop");
     await screen.findByRole("button", { name: "Walk the shelves" });
     view.rerender(screenOf(<p>Another page</p>));

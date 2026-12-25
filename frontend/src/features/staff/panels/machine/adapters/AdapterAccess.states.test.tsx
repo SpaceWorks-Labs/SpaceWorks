@@ -102,7 +102,7 @@ describe("AdapterEnroll states", () => {
 
 describe("AdapterJobs states", () => {
   beforeEach(() => { staffRequest.mockReset(); respond(); });
-  const open = async (props: { disabled?: boolean } = {}) => { wrap(<AdapterJobs makerspaceId={1} binding={binding()} disabled={props.disabled ?? false} />); fireEvent.click(screen.getByText("Jobs")); };
+  const open = async (props: { disabled?: boolean } = {}) => { wrap(<AdapterJobs makerspaceId={1} adapterId="a1" name="Prusa" binding={binding()} disabled={props.disabled ?? false} />); fireEvent.click(screen.getByText("Jobs")); };
 
   it("says no jobs match and keeps Send disabled until a running job is chosen", async () => {
     await open();

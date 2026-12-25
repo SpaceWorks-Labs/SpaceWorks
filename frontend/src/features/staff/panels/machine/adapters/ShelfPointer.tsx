@@ -31,9 +31,9 @@ export function ShelfPointer({ makerspaceId, adapter }: { makerspaceId: number; 
     <div className="flex flex-wrap gap-2" role="group" aria-label={t`Pointer mode`}>
       {modes.map(row => <button key={row.key} type="button" className={active === row.key ? "desk-button-primary" : "desk-button"} aria-pressed={active === row.key}
         onClick={() => setMode(row.key)}>{row.label}</button>)}</div>
-    {active === "indicate" ? <ShelfIndicate key={binding.id} makerspaceId={makerspaceId} binding={binding} /> : null}
-    {active === "walk" ? <ShelfWalk key={binding.id} makerspaceId={makerspaceId} binding={binding} /> : null}
+    {active === "indicate" ? <ShelfIndicate key={binding.id} makerspaceId={makerspaceId} adapterId={adapter.id} binding={binding} /> : null}
+    {active === "walk" ? <ShelfWalk key={binding.id} makerspaceId={makerspaceId} adapterId={adapter.id} binding={binding} /> : null}
     {active === "limits" ? <WholeSpaceFieldset makerspaceId={makerspaceId}><ShelfPointerLimits key={binding.id} makerspaceId={makerspaceId} binding={binding} /></WholeSpaceFieldset> : null}
-    {active === "calibrate" ? <ShelfCalibrate key={binding.id} makerspaceId={makerspaceId} binding={binding} /> : null}
+    {active === "calibrate" ? <ShelfCalibrate key={binding.id} makerspaceId={makerspaceId} adapterId={adapter.id} binding={binding} /> : null}
   </div>;
 }

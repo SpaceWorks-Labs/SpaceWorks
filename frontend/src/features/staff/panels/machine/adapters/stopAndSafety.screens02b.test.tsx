@@ -29,15 +29,15 @@ describe("a stop that failed is never hidden (screens-02b-r2 F5)", () => {
   const stock = { count: 2, next: null, previous: null, results: [{ id: 1, name: "Drill", storage_location: "Shelf B2" }, { id: 2, name: "Saw", storage_location: "Shelf C1" }] };
   let stopWorks = false;
   beforeEach(() => { stopWorks = false; staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
-    if (init?.method === "POST") { if (!stopWorks && body(init).mode === "clear") throw down(); return {}; }
+    if (init?.method === "POST") { if (!stopWorks && body(init).mode === "clear") throw down(); return { status: "succeeded", result_code: "" }; }
     return String(path).includes("/poses") ? [pose] : stock;
   }); });
   const walk = async () => {
-    show(<ShelfWalk makerspaceId={1} binding={binding()} />);
+    show(<ShelfWalk makerspaceId={1} adapterId="a1" binding={binding()} />);
     const start = await screen.findByRole("button", { name: "Walk the shelves" });
     await waitFor(() => expect(client.isFetching()).toBe(0));
     fireEvent.click(start);
-    await screen.findByText("Pointing now");
+    await screen.findByText("Sent");
   };
 
   it("the shelf walk stays, says the pointer may still be on, and ends once a second Stop works", async () => {
@@ -62,12 +62,12 @@ describe("a stop that failed is never hidden (screens-02b-r2 F5)", () => {
   });
 
   it("the single pointer says the same and keeps Stop", async () => {
-    show(<ShelfIndicate makerspaceId={1} binding={binding()} />);
+    show(<ShelfIndicate makerspaceId={1} adapterId="a1" binding={binding()} />);
     const target = await screen.findByLabelText("Storage location");
     await waitFor(() => expect(target).toHaveTextContent("Shelf B2"));
     fireEvent.change(target, { target: { value: "Shelf B2" } });
     fireEvent.click(screen.getByRole("button", { name: "Indicate" }));
-    await screen.findByText(/The pointer should be pointing now/);
+    await screen.findByText("Sent to the pointer.");
     fireEvent.click(screen.getByRole("button", { name: "Stop pointing" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The pointer may still be on.");
     expect(screen.getByRole("button", { name: "Stop pointing" })).toBeEnabled();

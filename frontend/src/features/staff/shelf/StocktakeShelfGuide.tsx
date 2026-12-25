@@ -26,7 +26,7 @@ export function StocktakeShelfGuide({ makerspaceId, products, counted }: { maker
   const off = (keepalive?: boolean) => shelfApi.clear(makerspaceId, undefined, keepalive);
   // "always": offline, a command must fail now, not wait and move the light when the connection returns.
   const point = useMutation({ networkMode: "always", mutationFn: (location: string) =>
-    light.turnOn(() => shelfApi.show(makerspaceId, { target_type: "storage_location", target_id: location }), off, SHOW_SECONDS), onSuccess: () => { if (clear.isError) clear.reset(); } });
+    light.turnOn(() => shelfApi.show(makerspaceId, { target_type: "storage_location", target_id: location }), off, SHOW_SECONDS), onSuccess: () => clear.reset() });
   // The guide ends only when the light is known to be off, or when it never pointed (screens-02b L3).
   const clear = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off),
     onSettled: (_sent, error) => { if (error && !point.isIdle) return; setOn(false); setSkipped([]); point.reset(); } });
@@ -45,7 +45,8 @@ export function StocktakeShelfGuide({ makerspaceId, products, counted }: { maker
   return <section aria-label={t`Guide with the pointer`} className="mb-3 grid gap-2 rounded-md border border-line p-3">
     {!on ? <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-muted">{t`Let the shelf pointer lead you from shelf to shelf, in order.`}</p>
-      <button type="button" className="desk-button" onClick={() => setOn(true)}>{t`Guide with the pointer`}</button></div>
+      <button type="button" className="desk-button" onClick={() => { clear.reset(); setOn(true); }}>{t`Guide with the pointer`}</button>
+      {clear.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Stop sent.`}</LiveStatus> : null}</div>
       : step ? <>
         <div className="flex flex-wrap items-center gap-2"><strong className="text-ink">{step.location}</strong>
           <span className="text-sm text-muted">{t`${ph({ uncountedCount: step.rows.filter(row => !counted.has(row.id)).length })} to count · ${ph({ position: order.length - left.length + 1 })} of ${ph({ total: order.length })}`}</span>

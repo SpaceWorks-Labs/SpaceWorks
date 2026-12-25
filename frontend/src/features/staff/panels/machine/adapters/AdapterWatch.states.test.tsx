@@ -153,7 +153,7 @@ describe("shelf pointer states", () => {
   });
 
   it("walks past a location without a saved position with a note instead of pointing", async () => {
-    wrap(<ShelfWalk makerspaceId={1} binding={binding()} />);
+    wrap(<ShelfWalk makerspaceId={1} adapterId="a1" binding={binding()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Walk the shelves" }));
     fireEvent.click(await screen.findByRole("button", { name: "Next location" }));
     expect(await screen.findByText("No saved position. Calibrate it first.")).toBeVisible();
@@ -162,13 +162,13 @@ describe("shelf pointer states", () => {
 
   it("says there are no storage locations yet when no item has one", async () => {
     respond({ "GET /admin/makerspace/1/inventory": { results: [{ id: 1, name: "Drill", storage_location: "" }] } });
-    wrap(<ShelfWalk makerspaceId={1} binding={binding()} />);
+    wrap(<ShelfWalk makerspaceId={1} adapterId="a1" binding={binding()} />);
     expect(await screen.findByText(/No storage locations yet/)).toBeVisible();
   });
 
   it("keeps Indicate disabled until a target is chosen and explains an uncalibrated place", async () => {
     respond({ "POST /admin/adapter-bindings/b1/indicate": new StructuredApiError(409, { detail: "x", code: "pose_not_calibrated" }) });
-    wrap(<ShelfIndicate makerspaceId={1} binding={binding()} />);
+    wrap(<ShelfIndicate makerspaceId={1} adapterId="a1" binding={binding()} />);
     expect(screen.getAllByRole("button", { name: "Indicate" }).at(-1)).toBeDisabled();
     await screen.findByRole("option", { name: "Shelf C1" });
     fireEvent.change(screen.getByLabelText("Storage location"), { target: { value: "Shelf C1" } });
@@ -178,7 +178,7 @@ describe("shelf pointer states", () => {
 
   it("asks before clearing a saved position and shows a refused jog", async () => {
     respond({ "POST /admin/adapter-bindings/b1/jog": new StructuredApiError(409, { detail: "x", code: "adapter_unavailable" }), "DELETE /admin/adapter-bindings/b1/poses": undefined });
-    wrap(<ShelfCalibrate makerspaceId={1} binding={binding()} />);
+    wrap(<ShelfCalibrate makerspaceId={1} adapterId="a1" binding={binding()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Jog up" }));
     expect(await screen.findByText("The adapter is offline right now, so the command was not sent.")).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: /^Clear / }));
@@ -188,7 +188,7 @@ describe("shelf pointer states", () => {
   });
 
   it("explains that the pointer has not reported a position and disables Save until a target is chosen", async () => {
-    wrap(<ShelfCalibrate makerspaceId={1} binding={binding()} />);
+    wrap(<ShelfCalibrate makerspaceId={1} adapterId="a1" binding={binding()} />);
     expect(await screen.findByText("The pointer has not reported a position in the last five minutes.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Save position" })).toBeDisabled();
   });

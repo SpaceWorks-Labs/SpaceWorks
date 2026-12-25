@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { isRetryable } from "../../../../../lib/api/errors";
 import { stopBeforeSignOut } from "../../../../../lib/stopsBeforeSignOut";
 import { stopLast } from "./stopLast";
-import { warnStopFailed } from "./stopWarning";
+import { followStop, warnStopFailed } from "./stopWarning";
 
 /** A command waits this long for the bridge before the server drops it, and only then does the light start: "Show on shelf"
  *  (`services_shelf_pointer.COMMAND_TTL_SECONDS`), and a command sent to one target (`services_adapter_commands`). */
@@ -18,10 +18,11 @@ type Light = { off: LightOff; until: number };
  *
  * Leaving the screen, by tab, page, dialog, sign-out or closing the browser, sends the stop. If that stop fails, the
  * warning stays on the next screen. A stop always wins from the light requests that are still on their way. A change of
- * `target` counts as leaving; `name` says in the warning which pointer it is. The server's own time limit stays the
+ * `target` counts as leaving; `name` says in the warning which pointer it is, and
+ * with `adapterId` the bridge's own answer to that stop is followed too. The server's own time limit stays the
  * last protection.
  */
-export function usePointerLight(target = "", name = "") {
+export function usePointerLight(target = "", name = "", adapterId = "") {
   /** Every light that may be on, oldest first. */
   const lights = useRef<Light[]>([]);
   const starting = useRef(new Set<Promise<unknown>>());
@@ -41,18 +42,20 @@ export function usePointerLight(target = "", name = "") {
     } finally { starting.current.delete(job); }
   };
 
-  const turnOff = async (off: LightOff) => {
+  const turnOff = async <T,>(off: (keepalive?: boolean) => Promise<T>): Promise<T> => {
     const turn = turns.current;
     const unchanged = () => turns.current === turn;
-    await stopLast(off, starting.current, unchanged, () => warnStopFailed("pointer", { key: target, name, retry: off }));
+    const row = await stopLast(off, starting.current, unchanged, () => warnStopFailed("pointer", { key: target, name, adapterId, retry: off }));
     if (unchanged()) lights.current = [];
+    return row;
   };
 
   useEffect(() => {
     const lastLit = () => lights.current.filter(light => Date.now() < light.until).at(-1);
     const stop = () => {
       const lit = lastLit();
-      return lit && turnOff(lit.off).catch((error: unknown) => { if (lights.current.length) warnStopFailed("pointer", { key: target, name, retry: lit.off, error }); });
+      return lit && turnOff(lit.off).then(row => followStop("pointer", { key: target, name, adapterId, retry: lit.off }, row),
+        (error: unknown) => { if (lights.current.length) warnStopFailed("pointer", { key: target, name, adapterId, retry: lit.off, error }); });
     };
     const closing = () => { lastLit()?.off(true).catch(() => undefined); };
     window.addEventListener("pagehide", closing);

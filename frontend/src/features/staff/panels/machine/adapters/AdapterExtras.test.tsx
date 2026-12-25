@@ -82,6 +82,7 @@ describe("device adapters, second round", () => {
   });
 
   it("walks the shelves one location at a time and skips the one without a saved position", async () => {
+    respond({ "POST /admin/adapter-bindings/b2/indicate": { status: "succeeded", result_code: "" } });
     show(`${base}&adapter_view=pointer`);
     fireEvent.click(await screen.findByRole("button", { name: "Walk the shelves" }));
     fireEvent.click((await screen.findAllByRole("button", { name: "Walk the shelves" })).at(-1)!);

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.core.cache import cache
+from django.test import TestCase
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -38,6 +39,25 @@ def person(username="risk-person", **fields):
 def login(client, user, **headers):
     return client.post("/api/v1/auth/login", {"username": user.username, "password": PASSWORD},
                        format="json", HTTP_ORIGIN=ORIGIN, **headers)
+
+
+def sign_in(client, user, sent):
+    """Sign in with the password, and with the mailed code when the account has an address to send it to.
+
+    ``sent`` is what the ``mail`` fixture collects. Returns the answer that carries the session.
+    """
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        first = login(client, user)
+    assert first.status_code == 200, first.data
+    if not User.objects.values_list("email", flat=True).get(pk=user.pk):
+        return first
+    assert first.data["purpose"] == "risk", first.data
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        done = client.post("/api/v1/auth/mfa/verify", {
+            "challenge": first.data["challenge"], "code": code_from(sent), "factor": "email_code",
+        }, format="json", HTTP_ORIGIN=ORIGIN)
+    assert done.status_code == 200, done.data
+    return done
 
 
 def code_from(sent):

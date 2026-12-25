@@ -25,9 +25,11 @@ def _no_reset_mail(monkeypatch):
     monkeypatch.setattr("apps.accounts.services_password_reset.request_password_reset", lambda *a, **k: None)
 
 
-def _passkey(user, name, *, age=timedelta()):
-    return WebAuthnCredential.objects.create(user=user, credential_id=f"added-{name}", public_key=b"k",
-                                             rp_id="localhost", created_at=timezone.now() - age)
+def _passkey(user, name, created):
+    """Made after the test's own sign-ins, which would ask for the passkey, and dated ``created``."""
+    row = WebAuthnCredential.objects.create(user=user, credential_id=f"added-{name}", public_key=b"k", rp_id="localhost")
+    WebAuthnCredential.objects.filter(pk=row.pk).update(created_at=created)
+    return row
 
 
 def _preview(token):
@@ -45,10 +47,10 @@ def _moved_and_reset(user, sent, capture):
 
 def test_a_passkey_added_before_the_change_goes_even_after_a_reset(mail, django_capture_on_commit_callbacks):  # noqa: F811
     user = person("added-passkey")
-    kept = _passkey(user, "owners", age=timedelta(days=3))
-    added = _passkey(user, "thiefs")
+    before = timezone.now()
     security_alerts.create(user, "mfa_changed")
     token = _moved_and_reset(user, mail, django_capture_on_commit_callbacks)
+    kept, added = _passkey(user, "owners", before - timedelta(days=3)), _passkey(user, "thiefs", before)
     assert _preview(token)["removed"]["passkeys"] == 1
     used = _not_me(token, django_capture_on_commit_callbacks)
     assert used.data["email_restored"] is True and used.data["removed"]["passkeys"] == 1, used.data
@@ -109,14 +111,15 @@ def test_calendar_links_browsers_and_a_merge_in_progress_end(mail, django_captur
         row.refresh_from_db()
     assert old.revoked_at is None and renewed.revoked_at and machines.revoked_at and browser.revoked_at
     assert merge.state == "cancelled" and merge.cancelled_at
-    assert security_not_me_links.count(user, timezone.now() - timedelta(days=1)) == {"calendar_links": 0, "browser_alerts": 0}
+    assert security_not_me_links.count(user, timezone.now() - timedelta(days=1)) == {
+        "calendar_links": 0, "older_calendar_links": 1, "browser_alerts": 0, "staff_invitations": 0}
 
 
 def test_an_unproven_old_address_is_told_without_a_link(mail, django_capture_on_commit_callbacks):  # noqa: F811
     from tests.accounts.test_email_change_2263 import CONFIRM, _ask, _signed_in
 
     user = person("added-unproven")
-    client = _signed_in(user)
+    client = _signed_in(user, mail)
     _ask(client)
     User.objects.filter(pk=user.pk).update(email_verified_at=None)
     with django_capture_on_commit_callbacks(execute=True):
@@ -145,9 +148,10 @@ def test_setting_the_old_address_back_in_control_undoes_all_of_it(
         client, mail, django_capture_on_commit_callbacks):  # noqa: F811
     user = person("added-control")
     old = user.email
-    _passkey(user, "control")
+    before = timezone.now()
     security_alerts.create(user, "mfa_changed")
     _moved_and_reset(user, mail, django_capture_on_commit_callbacks)
+    _passkey(user, "control", before)
     root = _set_in_control(client, user, old, django_capture_on_commit_callbacks)
     assert not WebAuthnCredential.objects.filter(user=user).exists() and not user.has_usable_password()
     assert "new passkeys" in _page_messages(client, user)
@@ -158,9 +162,10 @@ def test_setting_the_old_address_back_in_control_undoes_all_of_it(
 def test_another_address_in_control_removes_nothing_and_reminds(
         client, mail, django_capture_on_commit_callbacks):  # noqa: F811
     user = person("added-elsewhere")
-    _passkey(user, "elsewhere")
+    before = timezone.now()
     security_alerts.create(user, "mfa_changed")
     _change(user, mail, django_capture_on_commit_callbacks)
+    _passkey(user, "elsewhere", before)
     user.refresh_from_db()
     assert user.email == NEW
     _set_in_control(client, user, "third@example.test", django_capture_on_commit_callbacks)

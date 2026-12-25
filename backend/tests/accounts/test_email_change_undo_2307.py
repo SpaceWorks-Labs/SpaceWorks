@@ -1,10 +1,12 @@
 """Decision 2307 (PostgreSQL): which undo link still works after an address moved on, and who is told."""
 
 import pytest
+from django.forms import MultiWidget
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import SecurityAlert, User
+from apps.accounts.pii_access import open_person_grant
 from apps.audit.models import AuditLog
 from tests.accounts.login_risk_helpers import mail, person  # noqa: F401
 from tests.accounts.mfa_helpers import force_mfa_login
@@ -18,11 +20,27 @@ def _notices(sent):
     return [m for m in sent if m["event"] == "security_email_notice"]
 
 
+def _posted(form):
+    """What a browser sends for ``form`` as it is shown; a split date and time has a name of its own for each part."""
+    data = {}
+    for bound in form:
+        value = bound.value()
+        if value in (None, False):
+            continue
+        parts = bound.field.widget.get_context(bound.html_name, value, {})["widget"].get("subwidgets")
+        if isinstance(bound.field.widget, MultiWidget):
+            data.update({part["name"]: part["value"] or "" for part in parts})
+        else:
+            data[bound.html_name] = "on" if value is True else value
+    return data
+
+
 def _set_in_control(client, user, address, capture):
     root = User.objects.create_superuser(username="undo-root", password=PASSWORD)
     force_mfa_login(client, root)
     verify_control(client, root)
     url = reverse("admin:accounts_user_change", args=[user.pk])
+    open_person_grant(root, user, "Checking a changed address with its owner")  # the address is masked without it
     page = client.get(url)
     assert page.status_code == 200
     forms = [page.context["adminform"].form]
@@ -30,10 +48,7 @@ def _set_in_control(client, user, address, capture):
         forms += [item.formset.management_form, *item.formset.forms]
     data = {}
     for form in forms:
-        for bound in form:
-            value = bound.value()
-            if value not in (None, False):
-                data[bound.html_name] = "on" if value is True else value
+        data.update(_posted(form))
     data["email"] = address
     with capture(execute=True):
         saved = client.post(url, data)
@@ -154,7 +169,7 @@ def test_the_session_payload_says_how_long_an_undo_is_possible(mail, settings): 
     from tests.accounts.test_email_change_2263 import _signed_in
 
     settings.SECURITY_ALERT_LINK_TTL_DAYS = 9
-    assert _signed_in(person("undo-days")).get("/api/v1/auth/me").data["email_undo_days"] == 9
+    assert _signed_in(person("undo-days"), mail).get("/api/v1/auth/me").data["email_undo_days"] == 9
 
 
 def test_a_changed_address_reaches_the_other_confirmed_media(monkeypatch):

@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from apps.accounts import security_alerts
 from apps.accounts.models import SecurityAlert, User
 from apps.audit.models import AuditLog
-from tests.accounts.login_risk_helpers import ORIGIN, PASSWORD, login, mail, person  # noqa: F401
+from tests.accounts.login_risk_helpers import ORIGIN, PASSWORD, mail, person, sign_in  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 ASK = "/api/v1/auth/email-change"
@@ -16,10 +16,9 @@ NOT_ME = "/api/v1/auth/security-alerts/not-me"
 NEW = "brand-new@example.test"
 
 
-def _signed_in(user, *, proved=True):
+def _signed_in(user, sent, *, proved=True):
     client = APIClient()
-    answer = login(client, user)
-    assert answer.status_code == 200, answer.data
+    answer = sign_in(client, user, sent)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {answer.data['access']}")
     if proved:
         assert client.post("/api/v1/auth/reauth", {"password": PASSWORD}, format="json").status_code == 200
@@ -35,7 +34,7 @@ def _ask(client, address=NEW):
 
 
 def _change(user, sent, capture, address=NEW):
-    client = _signed_in(user)
+    client = _signed_in(user, sent)
     assert _ask(client, address).status_code == 200
     with capture(execute=True):
         done = client.post(CONFIRM, {"token": _token(sent, "security_email_change")}, format="json")
@@ -49,7 +48,7 @@ def _not_me(token, capture):
 
 
 def test_it_needs_a_recent_sign_in(mail):  # noqa: F811
-    refused = _ask(_signed_in(person("ec-stale"), proved=False))
+    refused = _ask(_signed_in(person("ec-stale"), mail, proved=False))
     assert refused.status_code == 403 and refused.data["code"] == "recent_reauth_required"
     assert not [m for m in mail if m["event"] == "security_email_change"]
     assert APIClient().post(ASK, {"email": NEW}, format="json").status_code == 401
@@ -71,17 +70,17 @@ def test_the_address_moves_on_confirmation_and_every_session_ends(mail, django_c
 
 def test_the_link_works_once_and_only_for_who_asked(mail, django_capture_on_commit_callbacks):  # noqa: F811
     user, other = person("ec-once"), person("ec-other")
-    assert _ask(_signed_in(user)).status_code == 200
+    assert _ask(_signed_in(user, mail)).status_code == 200
     token = _token(mail, "security_email_change")
-    stranger = _signed_in(other).post(CONFIRM, {"token": token}, format="json")
+    stranger = _signed_in(other, mail).post(CONFIRM, {"token": token}, format="json")
     assert stranger.status_code == 400 and stranger.data["code"] == "email_change_link_invalid"
-    assert _signed_in(user).post(CONFIRM, {"token": token}, format="json").status_code == 200
-    again = _signed_in(user).post(CONFIRM, {"token": token}, format="json")
+    assert _signed_in(user, mail).post(CONFIRM, {"token": token}, format="json").status_code == 200
+    again = _signed_in(user, mail).post(CONFIRM, {"token": token}, format="json")
     assert again.status_code == 400 and again.data["code"] == "email_change_link_invalid"
 
 
 def test_a_taken_address_answers_the_same(mail):  # noqa: F811
-    holder, client = person("ec-holder"), _signed_in(person("ec-asks"))
+    holder, client = person("ec-holder"), _signed_in(person("ec-asks"), mail)
     free, taken = _ask(client), _ask(client, holder.email.upper())
     assert (free.status_code, free.data) == (taken.status_code, taken.data)
     notes = [m for m in mail if m["event"] == "security_email_change"]
@@ -91,7 +90,7 @@ def test_a_taken_address_answers_the_same(mail):  # noqa: F811
 
 def test_an_address_taken_meanwhile_changes_nothing(mail):  # noqa: F811
     user = person("ec-race")
-    client = _signed_in(user)
+    client = _signed_in(user, mail)
     _ask(client)
     late = person("ec-late")
     User.objects.filter(pk=late.pk).update(email=NEW)
@@ -103,7 +102,7 @@ def test_an_address_taken_meanwhile_changes_nothing(mail):  # noqa: F811
 
 def test_an_unproven_old_address_gets_no_link(mail, django_capture_on_commit_callbacks):  # noqa: F811
     user = person("ec-unproven")
-    client = _signed_in(user)
+    client = _signed_in(user, mail)
     _ask(client)
     User.objects.filter(pk=user.pk).update(email_verified_at=None)
     with django_capture_on_commit_callbacks(execute=True):
@@ -182,7 +181,7 @@ def test_confirming_needs_the_persons_session_but_no_second_proof(mail, monkeypa
     from apps.accounts import reauthentication
 
     user = person("ec-late-confirm")
-    client = _signed_in(user)
+    client = _signed_in(user, mail)
     _ask(client)
     now = timezone.now()
     monkeypatch.setattr(reauthentication, "timezone", type("Later", (), {

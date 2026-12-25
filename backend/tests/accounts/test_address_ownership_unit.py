@@ -64,6 +64,21 @@ def test_a_later_holder_and_the_earlier_one_each_keep_their_own_records(owned):
     assert [present.owns(OLD, day(when)) for when in (5, 15, 25)] == [False, False, True]
 
 
+def test_what_an_erased_person_left_behind_is_never_the_next_holders(owned):
+    """aud-security-3-r4 F1."""
+    erased = ("1", day(10), ownership.PURGED, {"aliases": 0, "previous_email_hash": fingerprint(OLD)})
+    gone, later = owned(erased, email="", confirmed=False), None
+    assert (gone.owns(OLD, day(5)), gone.owns(OLD, day(15))) == (True, False)
+    later = owned(erased, pk=2, email=OLD)
+    assert (later.owns(OLD, day(5)), later.owns(OLD, day(15))) == (False, True)
+
+
+def test_an_account_erased_without_a_confirmed_address_claims_nothing(owned):
+    erased = ("1", day(10), ownership.PURGED, {"aliases": 0, "previous_email_hash": ""})
+    assert not owned(erased, email="", confirmed=False)
+    assert owned(erased, pk=2, email=OLD).owns(OLD, day(5))
+
+
 def test_an_unconfirmed_address_claims_nothing_and_blocks_nothing(owned):
     # Staff typed OLD on account 2 and changed it in /control/ later: no proof, so account 1 keeps its records.
     typed = moved("2", 20, OLD, via="control", previous_confirmed=False)

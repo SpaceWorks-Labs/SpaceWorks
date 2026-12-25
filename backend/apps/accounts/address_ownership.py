@@ -7,7 +7,8 @@ sign-up left open, a contact staff typed on a walk-in) proves nothing: it neithe
 its owner.
 
 The history is the audit log: ``auth.email_changed`` keeps a keyed fingerprint of the address given up, never the
-address itself. Fingerprints made with another SECRET_KEY match nothing, so such rows stay.
+address itself, and ``account.purged`` keeps the one of an erased account, so what was that person's never becomes the
+next holder's. Fingerprints made with another SECRET_KEY match nothing, so such rows stay.
 """
 
 from functools import cached_property
@@ -16,7 +17,8 @@ from apps.accounts.audit_events import fingerprint
 from apps.accounts.services_registration_release import _normalize_email
 from apps.makerspaces.secrets import decrypt_value
 
-CHANGED, UNDONE = "auth.email_changed", "auth.email_change_undone"
+CHANGED, UNDONE, PURGED = "auth.email_changed", "auth.email_change_undone", "account.purged"
+LEFT = CHANGED, PURGED
 
 
 def confirmed_address(user):
@@ -35,7 +37,7 @@ def _events(**filters):
 def _given_up(holders):
     """``(when, fingerprint, holder)`` for each address these accounts had confirmed and then left."""
     left = {holder: [] for holder in holders}
-    events = _events(action__in=(CHANGED, UNDONE), target_id__in=holders).order_by("created_at", "pk")
+    events = _events(action__in=(*LEFT, UNDONE), target_id__in=holders).order_by("created_at", "pk")
     for when, action, holder, meta in events.values_list("created_at", "action", "target_id", "meta"):
         meta, rows = meta or {}, left[holder]
         if action == UNDONE:
@@ -46,6 +48,11 @@ def _given_up(holders):
         elif meta.get("previous_email_hash") and (meta.get("via") != "control" or meta.get("previous_confirmed")):
             rows.append((when, meta["previous_email_hash"], holder))
     return [row for rows in left.values() for row in rows]
+
+
+def accounts_that_left(marks):
+    """Ids, as text, of the accounts that gave up an address with one of these fingerprints."""
+    return set(_events(action__in=LEFT, meta__previous_email_hash__in=sorted(marks)).values_list("target_id", flat=True))
 
 
 class OwnAddresses:
@@ -68,8 +75,7 @@ class OwnAddresses:
         marks = {mark for _when, mark, _holder in own} | ({fingerprint(self.current)} if self.current else set())
         if not marks:
             return {}
-        others = set(_events(action=CHANGED, meta__previous_email_hash__in=sorted(marks))
-                     .values_list("target_id", flat=True)) - mine
+        others = accounts_that_left(marks) - mine
         result = {mark: [] for mark in marks}
         for when, mark, holder in sorted(own + _given_up(others)):
             if mark in marks:

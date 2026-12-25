@@ -27,7 +27,7 @@ class Blank(NamedTuple):
 
 
 _EVENT = "event__makerspace"
-_DONOR = {"donor_name": "", "donor_email": ""}
+_KEEPS_NO_RECEIPT = {"wants_tax_receipt": False}  # a tax receipt needs the name, never the e-mail address
 
 SCRUBBED = {
     # Lending, rooms, machines, repairs
@@ -75,9 +75,10 @@ SCRUBBED = {
     "makerspaces.GuestPass": (Blank(("holder",), {"revoked_reason": ""}),),
     "apiclients.ApiKeyRequest": (Blank(("requester",), {"reason": ""}),),
     # Money: the amount and the row stay; a name is kept only where a tax receipt needs it.
-    "payments.Donation": (Blank(("donor",), {"donor_note": ""}),
-                          Blank(("donor",), _DONOR, only={"wants_tax_receipt": False})),
-    "payments.DonationPledge": (Blank(("donor",), _DONOR, only={"wants_tax_receipt": False}),),
+    "payments.Donation": (Blank(("donor",), {"donor_note": "", "donor_email": ""}),
+                          Blank(("donor",), {"donor_name": ""}, only=_KEEPS_NO_RECEIPT)),
+    "payments.DonationPledge": (Blank(("donor",), {"donor_email": ""}),
+                                Blank(("donor",), {"donor_name": ""}, only=_KEEPS_NO_RECEIPT)),
     "shop.ShopOrder": (Blank(("buyer",), {"guest_name": "", "guest_email": ""}),),
 }
 

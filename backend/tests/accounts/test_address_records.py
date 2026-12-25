@@ -9,13 +9,14 @@ from apps.accounts import account_deletion
 from apps.accounts.account_deletion_discovery import tenant_ids
 from apps.accounts.address_records import address_counts
 from apps.accounts.models import User
+from apps.backup.space_restore_users import rescrub_deleted_accounts
 from apps.data_export.subject_selectors import subject_query
 from apps.integrations.models import EmailLog
 from apps.maintenance.models import IssueReport
 from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 from apps.makerspaces.models import InvitationRequest
 from apps.operations.models import ReportSchedule
-from apps.payments.models import Donation, DonationPledge
+from apps.payments.models import Donation, DonationPledge, DonorTaxDetail
 from apps.shop.models import ShopOrder
 from tests.accounts import deletion_factories as f
 from tests.accounts.account_factories import make_membership
@@ -64,7 +65,7 @@ def test_a_confirmed_address_clears_the_records_of_a_space_with_no_other_tie():
     _fresh(rows)
     assert (rows["gift"].donor_name, rows["gift"].donor_email, rows["gift"].donor_note) == ("", "", "")
     assert (rows["gift"].amount, rows["gift"].status) == (Decimal("20"), "paid")
-    assert rows["receipt"].donor_name == "Private"  # the tax receipt needs it
+    assert (rows["receipt"].donor_name, rows["receipt"].donor_email) == ("Private", "")  # the tax receipt needs the name
     assert rows["pledge"].status == "cancelled" and rows["pledge"].donor_email == ""
     assert (rows["order"].guest_name, rows["order"].guest_email, rows["order"].total) == ("", "", 100)
     assert (rows["report"].reporter_name, rows["report"].reporter_email) == ("", "")
@@ -131,6 +132,30 @@ def test_records_under_an_earlier_confirmed_address_go_and_a_later_holders_stay(
     _fresh({**rows, "theirs": theirs})
     assert rows["gift"].donor_email == rows["order"].guest_email == rows["report"].reporter_email == rows["form"].email == ""
     assert (theirs.donor_name, theirs.donor_email) == ("Private", old)
+
+
+def test_an_erased_persons_receipt_and_restored_rows_never_reach_the_next_holder():
+    """aud-security-3-r4 F1."""
+    person, space = account(), f.space()
+    address = person.email
+    detail = DonorTaxDetail.objects.create(makerspace=space, pan="FGHIJ5678K", address="42 Maker Street")
+    receipt = _gift(space, address, wants_tax_receipt=True, tax_detail=detail)
+    assert purge(due(person))["purged"] == 1
+    receipt.refresh_from_db()
+    assert (receipt.donor_name, receipt.donor_email) == ("Private", "")
+    back = _gift(space, address)  # a restore of the space brings an old row back
+    Donation.objects.filter(pk=back.pk).update(created_at=timezone.now() - timedelta(days=30))
+    later = account()
+    User.objects.filter(pk=later.pk).update(email=address)
+    later.refresh_from_db()
+    make_membership(later, space)
+    assert not any(address_counts(later).values())
+    assert not subject_query(Donation, later, space.pk).exists() and not subject_query(DonorTaxDetail, later, space.pk).exists()
+    theirs = _gift(space, address)
+    assert rescrub_deleted_accounts(space, set()) == 1  # nothing but the address leads to the erased account
+    _fresh({"back": back, "theirs": theirs})
+    assert (back.donor_name, back.donor_email, theirs.donor_name) == ("", "", "Private")
+    assert set(subject_query(Donation, later, space.pk).values_list("pk", flat=True)) == {theirs.pk}
 
 
 def _guest_rows(space, address, *, loan="returned"):

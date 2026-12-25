@@ -88,9 +88,12 @@ one staff typed on a walk-in, which keeps no record of the confirmed owner eithe
 counts for what was made until the account left it; what a later holder of the mailbox made is theirs. The same rule
 decides about mails logged without an account. It reads the audit log's keyed fingerprints of given-up addresses
 (`apps/accounts/address_ownership.py`), so it does not reach back over a change of `SECRET_KEY` or into another
-deployment. Amounts, payments and a donor's name on a tax
-receipt stay. The deletion screen shows how many such records there are, and the person's own data export holds the same
-rows. Code: `apps/accounts/address_records.py`; the one list of every kind of row that holds an address, with what
+deployment. When an account is erased, the audit log
+keeps the same kind of fingerprint of its confirmed address (`account.purged`), no more than it keeps for an address given
+up, so a later holder of the mailbox never gets the erased person's records, and rows that a restore of a space brings
+back are cleared again. Amounts, payments and a donor's name on a tax receipt stay; the e-mail address does not. The deletion screen shows how many such records there are over all spaces. The person's own data export is made per
+space and only for its active members, so it holds the rows of that space alone; for a space they are no member of, they
+ask the space itself. Code: `apps/accounts/address_records.py`; the one list of every kind of row that holds an address, with what
 happens to it, is `apps/accounts/address_table.py`, and `tests/accounts/test_address_table.py` fails when a new kind has
 no line there.
 
@@ -131,7 +134,7 @@ These stay, with the reason:
   `PlatformEmailSettings`, `Sponsor`, `Vendor`, `Warranty`.
 - Proof of which platform operator opened personal data, whose, and why. `PlatformPiiAccessGrant`.
 - Which imported account became which; the space move's own evidence. `ImportIdentityDecision`.
-- A donor's name and address stay only when a tax receipt was asked for (`DonorTaxDetail`).
+- A donor's name and postal address stay only when a tax receipt was asked for (`DonorTaxDetail`).
 - `GuardianConsent`: the signature of a guardian is the proof that a minor was allowed to take part.
 
 In more detail, the following records remain after account deletion:

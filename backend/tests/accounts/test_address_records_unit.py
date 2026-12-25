@@ -3,6 +3,7 @@ from types import SimpleNamespace as Row
 
 from apps.accounts import address_records as records
 from apps.accounts.address_ownership import confirmed_address
+from apps.accounts.audit_events import fingerprint
 from apps.accounts.erasure_catalog import ELSEWHERE, SCRUBBED
 from apps.accounts.serializers_account_deletion import AccountDeletionGuestRecordsSerializer
 
@@ -42,3 +43,28 @@ def test_the_preview_counts_each_kind(monkeypatch):
 def test_the_purge_has_a_rule_for_every_kind():
     kinds = {label for label, kind in records.ADDRESS_ONLY.items() if kind.count}
     assert kinds <= {*SCRUBBED, *ELSEWHERE}
+
+
+class Rows(list):
+    """Just enough of a queryset: it remembers nothing and holds what it was given."""
+
+    def filter(self, *args, **kwargs):
+        return self
+
+    select_related = only = filter
+
+    def iterator(self):
+        return iter(self)
+
+
+def test_after_a_restore_the_addresses_in_the_space_lead_to_the_accounts_that_left_them(monkeypatch):
+    """aud-security-3-r4 F1: a row that comes back names no account, so its address is looked up in the history."""
+    held = {"Donation": Rows([Row(donor_email=" Ada@x.test")]), "EmailLog": Rows([Row(to_email="bo@x.test")]),
+            "Booking": Rows([Row(email="")])}
+    monkeypatch.setattr(records, "every_row", lambda model: held.get(model.__name__, Rows()))
+    asked = []
+    monkeypatch.setattr(records, "accounts_that_left", lambda marks: asked.append(marks) or {"7"})
+    assert records.left_addresses_in(5) == {"7"}
+    assert asked == [{fingerprint("ada@x.test"), fingerprint("bo@x.test")}]
+    held.clear()
+    assert records.left_addresses_in(5) == set() and len(asked) == 1

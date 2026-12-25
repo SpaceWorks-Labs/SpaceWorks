@@ -74,13 +74,16 @@ class UserRemap:
 
 
 def rescrub_deleted_accounts(makerspace, user_ids):
-    """Re-run the tenant scrub for every referenced account already erased here."""
+    """Re-run the tenant scrub for every account already erased here that the restored rows name, by id or only by an
+    e-mail address it had confirmed (aud-security-3-r4 F1)."""
     from django.db.models import Q
 
     from apps.accounts.account_purge import deleted_username
     from apps.accounts.account_purge_scrub import scrub_tenant
     from apps.accounts.address_ownership import OwnAddresses
+    from apps.accounts.address_records import left_addresses_in
 
+    user_ids = set(user_ids) | {int(pk) for pk in left_addresses_in(makerspace.pk)}
     erased = User.objects.filter(pk__in=user_ids, deletion_requested_at__isnull=False).filter(
         Q(account_purged_at__isnull=False)
         | Q(accountpurgeprogress__makerspace=makerspace, accountpurgeprogress__done_at__isnull=False)

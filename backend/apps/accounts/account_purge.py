@@ -15,7 +15,8 @@ from django.utils import timezone
 from apps.accounts.account_deletion_discovery import _model, alias_tenant_ids
 from apps.accounts.account_purge_aliases import purge_alias_globals, shred_account_keys
 from apps.accounts.account_purge_scrub import scrub_email_logs, scrub_tenant
-from apps.accounts.address_ownership import OwnAddresses
+from apps.accounts.address_ownership import OwnAddresses, confirmed_address
+from apps.accounts.audit_events import fingerprint
 from apps.accounts.models import User
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress, AppleRevocation
 from apps.accounts.repeating_ends import end_for_deleted_accounts, end_repeating
@@ -134,7 +135,7 @@ def _finish_global(user_id, expected, counts):
         user = User.objects.select_for_update().get(pk=user_id)
         if not _ready(user, expected) or not (alias_tenant_ids(user) | _access_notice_spaces(user_id)) <= spaces:
             return
-        aliases = purge_alias_globals(user, _global_rows)
+        aliases, address = purge_alias_globals(user, _global_rows), confirmed_address(user)
         values = dict.fromkeys(("email", "phone", "phone_e164", "first_name", "last_name",
                                "telegram_user_id", "deletion_email_ciphertext",
                                "deletion_username", "restriction_reason"), "")
@@ -146,7 +147,8 @@ def _finish_global(user_id, expected, counts):
         for key, value in values.items():
             setattr(user, key, value)
         user.save(update_fields=list(values))
-        audit.record(None, "account.purged", target=user, meta={"aliases": aliases})
+        audit.record(None, "account.purged", target=user, meta={
+            "aliases": aliases, "previous_email_hash": fingerprint(address) if address else ""})
         counts["purged"] += 1
 
 

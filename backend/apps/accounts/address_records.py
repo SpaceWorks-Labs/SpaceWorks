@@ -12,13 +12,18 @@ from collections import Counter
 
 from django.db.models import Q
 
-from apps.accounts.address_ownership import OwnAddresses
+from apps.accounts.address_ownership import OwnAddresses, accounts_that_left
 from apps.accounts.address_table import ADDRESS_ONLY
+from apps.accounts.audit_events import fingerprint
+from apps.accounts.services_registration_release import _normalize_email
 from apps.backup.capture_managers import every_row
 
 #: Kinds whose person is reached backwards: model -> ((owner model, column on the owner), ...)
 POINTED_AT = {"payments.DonorTaxDetail": (("payments.Donation", "tax_detail_id"),
                                           ("payments.DonationPledge", "tax_detail_id"))}
+
+#: The kinds of ``address_table.ELSEWHERE`` that can name nobody: (model, address, which rows)
+TYPED_ELSEWHERE = (("makerspaces.InvitationRequest", "email", {}), ("integrations.EmailLog", "to_email", {"recipient": None}))
 
 
 def _model(label):
@@ -108,6 +113,31 @@ def pks_to_erase(own, makerspace_id):
 def address_tenants(own):
     """The spaces that hold such a row."""
     return {space_id(label, row) for label in ADDRESS_ONLY for row in address_rows(label, own)}
+
+
+def left_addresses_in(makerspace_id):
+    """Ids, as text, of accounts that gave up an address which rows without an account in this space still carry.
+
+    After a restore nothing else leads from such a row to an account that was erased since.
+    """
+    marks = set()
+    for label, kind in ADDRESS_ONLY.items():
+        model = _model(label)
+        if model is not None:
+            rows = every_row(model).filter(_names_nobody(kind), **{f"{kind.space}_id": makerspace_id})
+            if "__" in kind.space:
+                rows = rows.select_related(kind.space.split("__")[0])
+            marks |= {_mark(getattr(row, kind.address)) for row in rows.only(kind.space, kind.address).iterator()}
+    for label, column, extra in TYPED_ELSEWHERE:
+        rows = every_row(_model(label)).filter(makerspace_id=makerspace_id, **extra)
+        marks |= {_mark(getattr(row, column)) for row in rows.only("makerspace", column).iterator()}
+    marks.discard(None)
+    return accounts_that_left(marks) if marks else set()
+
+
+def _mark(address):
+    address = _normalize_email(address or "")
+    return fingerprint(address) if address else None
 
 
 def unfinished_loans(user):

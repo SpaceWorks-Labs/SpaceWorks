@@ -128,6 +128,30 @@ def test_the_wait_list_skips_a_shift_whose_issuer_is_limited(limits, monkeypatch
         shift_workflow._approve_locked(*args, automated=True)
 
 
+def test_a_limited_approver_puts_nobody_on_the_wait_list_of_a_shift_that_gives_access(limits, monkeypatch):  # noqa: F811
+    """wider-4-r6 F1: from there the next free place gives the access in the name of the posting's issuer."""
+    monkeypatch.setattr(shift_workflow, "_requirements", lambda *args: None)
+    monkeypatch.setattr(shift_workflow, "conflicts", lambda **kwargs: False)
+    monkeypatch.setattr(shift_workflow, "remaining_locked", lambda shift, booked: shift.capacity - booked)
+    monkeypatch.setattr(shift_workflow.commands, "changed", lambda row, **values: vars(row).update(values) or row)
+    taken = NS(filter=lambda **kwargs: NS(exclude=lambda **kwargs: NS(count=lambda: 1)))
+
+    def approve(preset):
+        signup = NS(member_id=9, pk=1, state="applied")
+        shift = NS(permission_preset=preset, posting=NS(permission_issuer=BOSS), event=EVENT, makerspace_id=SPACE.pk,
+                   capacity=1, waitlist_enabled=True, signups=taken)
+        try:
+            shift_workflow._approve_locked(signup, shift, NS(state="approved"), ACTOR, LOCKS)
+        except ProgrammeError as exc:
+            return exc.status_code, exc.detail["code"], signup.state
+        return signup.state
+    limits.narrow = {Action.MANAGE_EVENTS}
+    assert approve(["check_in"]) == (403, "unit_scope_forbids", "applied")
+    assert approve([]) == "waitlisted"
+    limits.narrow = set()
+    assert approve(["check_in"]) == "waitlisted"
+
+
 @pytest.mark.parametrize("fields,allowed", [
     ({"role": "volunteer", "permission_preset": ["check_in"], "approval_required": True}, False),
     ({"role": "mentor", "permission_preset": [], "approval_required": False}, False),
@@ -344,8 +368,8 @@ def test_a_colleagues_posting_gives_no_access_that_a_limited_organiser_opened(mo
     """wider-4-r3 F1, inputs 1 and 2, as the screens send them."""
     from django.urls import reverse
     from apps.events.contributions import ports as contributor_ports
-    from apps.events.contributions.models_roles import EventGrantEntitlement, EventRolePosting
-    from apps.events.contributions.models_shifts import EventShift
+    from apps.events.contributions.models_roles import EventGrantEntitlement, EventRoleAssignment, EventRolePosting
+    from apps.events.contributions.models_shifts import EventShift, EventShiftSignup
     from apps.events.contributions.runtime import ContributorPorts
     from tests.admin_api.unit_scope_3_support import three
     from tests.events.ticketing_helpers import open_event
@@ -396,4 +420,27 @@ def test_a_colleagues_posting_gives_no_access_that_a_limited_organiser_opened(mo
     later = {"closes_at": min(start, timezone.now() + timedelta(hours=1)).isoformat()}
     assert refused(patch(lead, later))
     assert patch(boss, later).status_code == 200
-    assert send(boss, "post", "shifts-list", 0, {**shift, "permission_preset": ["check_in"]}).status_code == 201
+    duty = send(boss, "post", "shifts-list", 0, {**shift, "permission_preset": ["check_in"], "capacity": 1,
+                                                 "approval_required": True})
+    assert duty.status_code == 201, duty.content
+    row = EventShift.objects.get(permission_preset=["check_in"])
+
+    def signed_up(member):  # approved for the posting, and applied for the shift
+        ids = {"event": event, "makerspace": world.space, "member_id": member.user_id}
+        role = EventRoleAssignment.objects.create(posting=posting, role="volunteer", state="approved", **ids)
+        return EventShiftSignup.objects.create(shift=row, assignment=role, **ids)
+
+    def approve(client, signup):
+        signup.refresh_from_db()
+        return send(client, "post", "shift-signup-approve", signup.version, {}, signup_id=signup.pk)
+
+    def places(client, number):
+        row.refresh_from_db()
+        return send(client, "patch", "shifts-detail", row.version, {"capacity": number}, shift_id=row.pk)
+    first, second = signed_up(world.near), signed_up(world.member("w4r6-second", world.inside))
+    assert approve(boss, first).status_code == 200
+    assert refused(approve(lead, second))  # wider-4-r6 F1: full, so this would only have put them on the wait list
+    assert places(boss, 2).status_code == 200
+    second.refresh_from_db()
+    assert second.state == "applied"
+    assert [given.shift_signup_id for given in EventGrantEntitlement.objects.all()] == [first.pk]

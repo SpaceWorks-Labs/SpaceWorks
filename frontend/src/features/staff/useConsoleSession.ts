@@ -73,6 +73,7 @@ export function useConsoleSession(guestOnly: boolean) {
   const signInEpoch = useRef(0);
   const hydrateUser = useCallback((next: StaffAuthUser) => {
     signInEpoch.current += 1;
+    setSessionUnknown(false);
     setUser(next);
     if (tenant.mode === "single" && tenant.makerspaceId !== null) { setSelected(tenant.makerspaceId); return; }
     const saved = readStoredMakerspace(context);
@@ -90,14 +91,14 @@ export function useConsoleSession(guestOnly: boolean) {
   const refreshAuthUser = useCallback(() => { void queryClient.invalidateQueries({ queryKey: ["staff", "me"] }); }, [queryClient]);
   const expireSession = useCallback(() => {
     void clearOfflineAttendees(context);
-    setUser(null); setSelected(null); setTab(""); queryClient.clear();
+    setUser(null); setSelected(null); setTab(""); setSessionUnknown(false); queryClient.clear();
   }, [context, queryClient, setSelected, setTab, setUser]);
   useEffect(() => addAuthExpiredListener(expireSession, context), [expireSession, context]);
 
   useEffect(() => {
     let active = true;
     // Finish a pending provider sign-in before consulting any previous cookie.
-    if (oidcCallback) { setUser(null); setRestoring(false); return; }
+    if (oidcCallback) { setUser(null); setSessionUnknown(false); setRestoring(false); return; }
     void (async () => {
       const startedAt = signInEpoch.current;
       const answer = await checkSession(context);
@@ -108,9 +109,9 @@ export function useConsoleSession(guestOnly: boolean) {
       // re-runs it). If a sign-in landed while it waited, its answer is stale: clearing the token or the
       // user now would drop a correct sign-in back to the form.
       if (!next && signInEpoch.current !== startedAt) { if (active) setRestoring(false); return; }
-      if (unknown) { if (active) { setUser(null); setSessionUnknown(true); setRestoring(false); } return; }
-      if (!next) clearAccessToken(context);
+      if (!next && !unknown) clearAccessToken(context);
       if (!active) return;
+      setSessionUnknown(unknown); // every answer decides, not only the one after Retry (screens-08-r3 F2)
       if (next) hydrateUser(next); else setUser(null);
       setRestoring(false);
     })();
@@ -175,7 +176,7 @@ export function useConsoleSession(guestOnly: boolean) {
     try { await logout(context); }
     finally {
       await clearOfflineAttendees(context);
-      setUser(null); setSelected(null); setAccountLimited(null); queryClient.clear();
+      setUser(null); setSelected(null); setAccountLimited(null); setSessionUnknown(false); queryClient.clear();
     }
   };
 

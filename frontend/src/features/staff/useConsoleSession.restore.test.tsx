@@ -67,3 +67,32 @@ it("an outage of the session check is not a sign-out, and another try restores t
   await waitFor(() => expect(result.current.user).toBeTruthy());
   expect(result.current.sessionUnknown).toBe(false);
 });
+
+/** The first check meets an outage; then the space's own domain resolves its tenant, which asks again. */
+async function outageThenTenant() {
+  api.refreshAccessToken.mockRejectedValueOnce(new Error("offline"));
+  const view = renderHook(() => useConsoleSession(false), { wrapper });
+  await waitFor(() => expect(view.result.current.sessionUnknown).toBe(true));
+  tenant.value = { mode: "single", makerspaceId: 5 };
+  view.rerender();
+  return view;
+}
+
+it("a later clear answer ends the outage message without Retry, and signing out shows the sign-in (screens-08-r3 F2)", async () => {
+  api.refreshAccessToken.mockResolvedValue(true);
+  api.fetchMe.mockResolvedValue(person);
+  const view = await outageThenTenant();
+  await waitFor(() => expect(view.result.current.user).toBeTruthy());
+  expect(view.result.current.sessionUnknown).toBe(false);
+  await act(async () => { await view.result.current.signOut(); });
+  expect(view.result.current.user).toBeNull();
+  expect(view.result.current.sessionUnknown).toBe(false);
+});
+
+it("a later refusal ends the outage message too (screens-08-r3 F2)", async () => {
+  api.refreshAccessToken.mockResolvedValue(false);
+  const view = await outageThenTenant();
+  await waitFor(() => expect(view.result.current.sessionUnknown).toBe(false));
+  expect(view.result.current.user).toBeNull();
+  expect(view.result.current.restoring).toBe(false);
+});

@@ -46,6 +46,15 @@ validate_host_path "$INSTALL_DIR" || die 'The install directory is not canonical
 say "Preflight only—nothing will be installed until all checks pass."
 say "Checking architecture, operating system, dependencies, Docker, release availability, ports, disk space, and existing state."
 source "$STAGE_DIR/scripts/installer/host-preflight.sh"
+# Hold the folder itself until this process ends. setup.sh takes its own lock only after the copy, and a
+# second run must not remove the half-written files of a first one that is still copying them.
+INSTALL_FOLDER_FD=''
+hold_install_folder() {
+  [[ "$HOST_KIND" == linux && -z "$INSTALL_FOLDER_FD" ]] && command -v flock >/dev/null 2>&1 || return 0
+  [[ -r "$INSTALL_DIR" ]] || die "$INSTALL_DIR cannot be read. Run the installer as the user who owns that folder."
+  exec {INSTALL_FOLDER_FD}< "$INSTALL_DIR"
+  flock -n "$INSTALL_FOLDER_FD" || die 'Another install is running in this folder. Wait for it to end.'
+}
 if [[ -d "$INSTALL_DIR" ]] && ! ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -e "$INSTALL_DIR/."; then
   die "$INSTALL_DIR belongs to another user, so it could not be read. Keep that folder: it may hold the keys of an install. Run this with sudo: curl -fsSL https://github.com/$REPOSITORY/releases/latest/download/install.sh | sudo env SPACEWORKS_DIR='$INSTALL_DIR' SPACEWORKS_REPOSITORY='$REPOSITORY' sh"
 fi
@@ -53,20 +62,8 @@ if ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -f "$INSTALL_DIR/.spaceworks-version"; t
   if [[ -n "${INSTALL_MENU_CHOICE:-}" ]]; then ACTION="$INSTALL_MENU_CHOICE"
   elif [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 ]]; then ACTION=1; else
   ACTION="$(prompt "
-SpaceWorks is already installed in $INSTALL_DIR (version $(${RUN_ROOT[@]+"${RUN_ROOT[@]}"} cat "$INSTALL_DIR/.spaceworks-version" 2>/dev/null || echo unknown)).
-What do you want to do?
-  1) Update to the latest release - backs up the database, moves to the newest main
-     release, runs migrations and restarts. Your modules and data stay as they are.
-  2) Change modules only - turn optional modules (events, bookings, machines, membership,
-     payments...) on or off. No new version is downloaded.
-  3) Update, then change modules - option 1 followed by option 2.
-  4) Cancel - exit without changing anything.
-  5) Install or re-register the GitHub Actions runner only.
-  6) Turn web access to the control plane (/control/) on or off - no new version is
-     downloaded.
-  7) Change outside services (database, Redis, storage, email) - no new version is
-     downloaded.
-Choose 1-7 [4]: ")"
+$(print_rerun_menu "$(${RUN_ROOT[@]+"${RUN_ROOT[@]}"} cat "$INSTALL_DIR/.spaceworks-version" 2>/dev/null || true)" "$VERSION")
+Choose 1-9 [4]: ")"
   fi
   ACTION="${ACTION:-4}"
   case "$ACTION" in
@@ -76,6 +73,8 @@ Choose 1-7 [4]: ")"
     5) ACTION=runner ;;
     6) ACTION=controlplane ;;
     7) ACTION=services ;;
+    8) die "Run this to roll back: sudo bash $INSTALL_DIR/scripts/update.sh --rollback. Nothing was changed." ;;
+    9) die "Run this to change the web address: sudo bash $INSTALL_DIR/scripts/change-web-address.sh. Nothing was changed." ;;
     4) say "Cancelled; existing deployment was not changed."; exit 130 ;;
     *) die "Invalid menu choice; existing deployment was not changed." ;;
   esac
@@ -100,6 +99,7 @@ elif ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -e "$INSTALL_DIR"; then
         resume_command="$(${reader[@]+"${reader[@]}"} python3 "$STAGE_DIR/scripts/installer/state.py" resume-command --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION")" || exit 1
         die "$INSTALL_DIR holds an unfinished install. Continue it with: $resume_command"
       fi
+      hold_install_folder
       python3 "$STAGE_DIR/scripts/installer/state.py" recover-copy --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION" --source "$STAGE_DIR" \
         || die 'The unfinished install was kept as it is; follow the message above.'
       ACTION=resume

@@ -11,7 +11,6 @@ import shlex
 import shutil
 import stat
 import sys
-import tempfile
 
 MARKER = ".spaceworks-install.json"
 RELEASE = r"[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}"
@@ -69,30 +68,19 @@ def private_file(path):
 
 
 def atomic_write(path, value):
-    # A name of its own per write: one left by a killed run can never block the next one.
-    descriptor, name = tempfile.mkstemp(prefix=path.stem + ".", suffix=".new", dir=path.parent)
-    temporary = Path(name)
-    try:
-        from private_files import make_private
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-            make_private(temporary)
-            json.dump(value, handle, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-        # The setup lock admits one writer, so any other temporary file is a leftover.
-        for stale in (path.with_suffix(".new"), *path.parent.glob(path.stem + ".*.new")):
-            if stale.is_file() or stale.is_symlink():
-                stale.unlink()
-        if os.name != "nt":
-            descriptor = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
-    finally:
-        temporary.unlink(missing_ok=True)
+    from private_files import write_private
+    write_private(path, json.dumps(value, sort_keys=True).encode() + b"\n")
+
+
+def put_back(source, file):
+    from private_files import flush_folder
+    file.parent.mkdir(parents=True, exist_ok=True)
+    temporary = file.with_name(file.name + ".new")
+    shutil.copy2(source, temporary)
+    with temporary.open("rb+") as handle:
+        os.fsync(handle.fileno())
+    os.replace(temporary, file)
+    flush_folder(file.parent)
 
 
 def read_journal(root):
@@ -130,10 +118,11 @@ def identify(root, repository, release):
 
 
 def recover_copy(root, source, repository, release):
-    """Before a resume: drop what an interrupted copy left half-written, and put back a file that is gone.
+    """Before a resume: drop what an interrupted copy left half-written, and put back a file that is lost.
 
-    While the phase is "copying" nothing of the release has run and the copy is made again. Later a
-    file that differs may be somebody's edit, so it stays and validate() refuses it by name.
+    While the phase is "copying" nothing of the release has run and the copy is made again. Later a file
+    is lost when it is gone, or empty as a power cut leaves it. Any other file that differs may be
+    somebody's edit, so it stays and validate() refuses it by name.
     """
     value = identify(root, repository, release)
     owner = root.stat().st_uid
@@ -143,24 +132,33 @@ def recover_copy(root, source, repository, release):
         file = root / relative
         if ".." in Path(relative).parts or Path(relative).is_absolute() or file.parent.resolve() != file.parent:
             continue
+        ours = file.is_file() and not file.is_symlink() and file.stat().st_uid == owner
         if value["phase"] == "copying":
-            if file.is_file() and not file.is_symlink() and file.stat().st_uid == owner and digest(file) != wanted:
+            if ours and digest(file) != wanted:
                 file.unlink()
-        elif relative in value["files"] and not file.exists() and not file.is_symlink() and digest(source / relative) == wanted:
-            file.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source / relative, file)
+        elif not file.exists() and not file.is_symlink() or ours and not file.stat().st_size and wanted != hashlib.sha256().hexdigest():
+            if relative not in value["files"]:
+                file.unlink(missing_ok=True)
+            elif digest(source / relative) == wanted:
+                put_back(source / relative, file)
+    if value["phase"] != "copying":
+        restore_answers(root, value)
 
 
-def validate(root, repository, release, check_private=True):
+def validate(root, repository, release, check_private=True, copy_is_done=False):
     value = identify(root, repository, release)
+    changed = []
     for relative, expected in value["files"].items():
         file = root / relative
-        if value["phase"] == "copying" and not file.exists() and not file.is_symlink():
+        if value["phase"] == "copying" and not copy_is_done and not file.exists() and not file.is_symlink():
             continue
         if (not relative or Path(relative).is_absolute() or ".." in Path(relative).parts
                 or file.is_symlink() or not file.is_file() or digest(file) != expected):
-            raise Refused(f"{relative} is not the file of release {release}, and it was not overwritten. "
-                          "Move it to another folder, then run the installer again with --resume.")
+            changed.append(relative)
+    if changed:
+        are, files, they, them = ("are", "files", "they were", "them") if len(changed) > 1 else ("is", "file", "it was", "it")
+        raise Refused(f"{', '.join(changed)} {are} not the {files} of release {release}, and {they} not overwritten. "
+                      f"Move {them} to another folder, then run the installer again with --resume.")
     if value.get("owner") != root.stat().st_uid:
         raise Refused("The install folder belongs to another user than when the install began. Give it back "
                       "to that user (chown), then run the installer again as that user.")
@@ -189,30 +187,16 @@ def validate(root, repository, release, check_private=True):
 
 
 def restore_answers(root, value):
-    target = root / ".spaceworks-answers"
-    if target.exists() or value["phase"] != "copying" or not value.get("answers_b64"):
+    """Setup needs the answers until it is configured; the journal holds them for a copy that was lost."""
+    target, wanted = root / ".spaceworks-answers", value.get("private", {}).get(".spaceworks-answers")
+    if (target.exists() or target.is_symlink() or not wanted or not value.get("answers_b64")
+            or PHASES.index(value["phase"]) >= PHASES.index("configured")):
         return
     raw = base64.b64decode(value["answers_b64"], validate=True)
-    if hashlib.sha256(raw).hexdigest() != value["private"][".spaceworks-answers"]:
+    if hashlib.sha256(raw).hexdigest() != wanted:
         raise ValueError("Saved answer recovery digest differs.")
-    from private_files import make_private
-    descriptor, name = tempfile.mkstemp(prefix=".answers-restore-", dir=root)
-    temporary = Path(name)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            make_private(temporary)
-            handle.write(raw); handle.flush(); os.fsync(handle.fileno())
-        if target.exists() or target.is_symlink():
-            raise ValueError("Answers appeared during recovery; refusing overwrite.")
-        os.replace(temporary, target)
-        if os.name != "nt":
-            parent = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(parent)
-            finally:
-                os.close(parent)
-    finally:
-        temporary.unlink(missing_ok=True)
+    from private_files import write_private
+    write_private(target, raw)
 
 
 def main():
@@ -263,7 +247,8 @@ def main():
     else:
         if args.action == "recover-copy":
             recover_copy(root, args.source, args.repository, args.release)
-        value = validate(root, args.repository, args.release, check_private=args.action != "phase")
+        value = validate(root, args.repository, args.release, check_private=args.action != "phase",
+                         copy_is_done=args.action == "phase" and args.phase != "copying")
     if args.action == "status":
         print(value["phase"])
     elif args.action == "restore-answers":

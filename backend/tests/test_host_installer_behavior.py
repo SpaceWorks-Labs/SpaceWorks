@@ -321,6 +321,47 @@ def test_a_folder_that_cannot_be_read_is_kept_and_read_with_sudo(installer):
     assert "aside" not in result.stderr
 
 
+def test_a_second_run_during_a_live_one_is_refused_and_removes_nothing(installer):
+    root = installer[0]
+    write_script(root / "bin/sync", "exit 1\n")
+    assert fresh(installer)[0].returncode != 0  # Stopped while the journal still says "copying".
+    half_written = root / "installed/setup.sh"
+    half_written.write_text("half")
+    held = root / "bin/flock"
+    write_script(held, '[[ "$1" != -n ]]\n')  # As the real one answers while another process holds the folder.
+    result, _ = run(installer, "--resume", "--non-interactive")
+    assert result.returncode != 0 and "Another install is running in this folder. Wait for it to end." in result.stderr
+    assert half_written.read_text() == "half"
+
+
+@pytest.mark.skipif(os.name == "nt" or not shutil.which("flock"), reason="needs a real flock")
+def test_the_folder_itself_is_what_two_installs_share(installer):
+    import fcntl
+    root = installer[0]
+    assert fresh(installer, TEST_SETUP_FAIL="1")[0].returncode == 23
+    descriptor = os.open(root / "installed", os.O_RDONLY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        assert "Another install is running" in run(installer, "--resume", "--non-interactive")[0].stderr
+    finally:
+        os.close(descriptor)
+    result, _ = run(installer, "--resume", "--non-interactive")
+    assert result.returncode == 0, result.stderr
+
+
+def test_the_copied_files_are_on_the_disk_before_the_journal_calls_them_copied(installer):
+    root = installer[0]
+    write_script(root / "bin/sync", '''[[ "$1" == -f ]] || exit 0
+printf 'sync %s %s\\n' "$*" "$(grep -o '"phase": "[a-z]*"' "${!#}/.spaceworks-install.json")" >> "$TEST_HOST_LOG"
+[[ "${TEST_SYNC_FAIL:-0}" != 1 ]]
+''')
+    failed, log = fresh(installer, TEST_SYNC_FAIL="1")
+    assert failed.returncode != 0 and "could not be saved to the disk" in failed.stderr and "setup uid=" not in log
+    result, log = run(installer, "--resume", "--non-interactive")
+    assert result.returncode == 0, result.stderr
+    assert log.count('"phase": "copying"') == 2 and '"phase": "copied"' not in log
+
+
 def test_compose_feature_failure_refuses_before_target_writes(installer):
     result, _ = fresh(installer, TEST_BAD_COMPOSE="1")
     assert result.returncode != 0 and not (installer[0] / "installed").exists()

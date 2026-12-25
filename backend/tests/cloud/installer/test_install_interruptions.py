@@ -89,6 +89,40 @@ def test_a_file_that_is_gone_later_is_put_back_but_an_edited_one_is_refused_by_n
     assert (target / "setup.sh").read_text() == "somebody's edit"
 
 
+@pytest.mark.parametrize("phase", ["copied", "environment"])
+def test_files_a_power_cut_emptied_are_put_back_without_the_owner(folders, phase):
+    source, target = folders
+    copied(source, target, phase)
+    names = ("setup.sh", "scripts/update.sh", ".spaceworks-answers")
+    for name in names:
+        (target / name).write_text("")
+    result = state(target, "recover-copy", "--source", source)
+    assert result.returncode == 0, result.stderr
+    assert all((target / name).read_bytes() == (source / name).read_bytes() for name in names)
+    assert not list(target.rglob("*.new"))
+
+
+def test_a_copy_with_a_file_missing_is_never_called_done(folders):
+    source, target = folders
+    missing, *present = FILES
+    for name in present:
+        (target / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / name, target / name)
+    result = state(target, "phase", "--phase", "copied")
+    assert result.returncode == 1 and missing in result.stderr
+    assert json.loads((target / ".spaceworks-install.json").read_text())["phase"] == "copying"
+
+
+def test_every_edited_file_is_named_at_once_and_kept(folders):
+    source, target = folders
+    copied(source, target, "copied")
+    for name in FILES:
+        (target / name).write_text("somebody's edit")
+    result = state(target, "recover-copy", "--source", source)
+    assert result.returncode == 1 and all(name in result.stderr for name in FILES)
+    assert all((target / name).read_text() == "somebody's edit" for name in FILES)
+
+
 def test_answers_setup_removed_are_missed_only_before_it_is_configured(folders):
     source, target = folders
     copied(source, target, "environment")
@@ -226,7 +260,8 @@ def server(tmp_path):
     for name in ("state.py", "private_files.py"):
         shutil.copy(ROOT / "scripts/installer" / name, folder / "scripts/installer" / name)
     if os.name == "nt":  # Its access-list check starts PowerShell each time; the real one runs in the tests above.
-        (folder / "scripts/installer/private_files.py").write_text(
+        helper = folder / "scripts/installer/private_files.py"
+        helper.write_text(helper.read_text(encoding="utf-8").split('if __name__ == "__main__":')[0] +
             "def check_private(path, directory=False): return path.lstat()\ndef make_private(path, directory=False): pass\n")
     for name, text in STUBS.items():
         (folder / name).write_text(text, newline="\n")

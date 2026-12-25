@@ -67,8 +67,10 @@ ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} python3 "$STAGE_DIR/scripts/installer/private_fi
 if [[ "$(id -u)" != 0 && ${#RUN_ROOT[@]} -gt 0 ]]; then
   ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} chown "$(id -u):$(id -g)" "$INSTALL_DIR"
 fi
+hold_install_folder
 run_installed "python3 '$STAGE_DIR/scripts/installer/state.py' prepare --root '$INSTALL_DIR' --repository '$REPOSITORY' --release '$VERSION' --source '$STAGE_DIR'"
 fi
+hold_install_folder
 copy_phase="$(python3 "$STAGE_DIR/scripts/installer/state.py" status --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION")"
 if [[ "$copy_phase" == copying ]]; then
   run_installed "python3 '$STAGE_DIR/scripts/installer/state.py' validate-source --root '$INSTALL_DIR' --repository '$REPOSITORY' --release '$VERSION' --source '$STAGE_DIR'"
@@ -77,6 +79,9 @@ if [[ "$copy_phase" == copying ]]; then
   if [[ "$(id -u)" != 0 && ${#RUN_ROOT[@]} -gt 0 ]]; then
     ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} chown "$(id -u):$(id -g)" "$INSTALL_DIR"
   fi
+  # The journal is on the disk at once; the copied files must be there before it calls them copied.
+  ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} sync -f -- "$INSTALL_DIR" \
+    || die 'The copied files could not be saved to the disk. Check the disk, then run the installer again with --resume.'
   run_installed "python3 '$STAGE_DIR/scripts/installer/state.py' phase --root '$INSTALL_DIR' --repository '$REPOSITORY' --release '$VERSION' --phase copied"
 fi
 if [[ "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" == free ]]; then

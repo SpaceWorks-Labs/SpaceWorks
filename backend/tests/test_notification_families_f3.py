@@ -31,9 +31,12 @@ pytestmark = pytest.mark.django_db
 def family_world(slug, payment_status="pending"):
     space = make_space(slug)
     space.enabled_modules = sorted(set(space.enabled_modules) | {
-        "payments", "membership", "procurement", "machines", "maintenance",
+        "payments", "membership", "machines",
     })
-    space.save(update_fields=["enabled_modules", "updated_at"])
+    space.enabled_features = sorted(set(space.enabled_features) | {
+        "machines.maintenance", "machines.tobuy", "inventory.tobuy",
+    })
+    space.save(update_fields=["enabled_modules", "enabled_features", "updated_at"])
     manager = make_member(f"{slug}-manager", space)
     member = make_member(f"{slug}-member", space, membership_role=MakerspaceMembership.Role.CUSTOM)
     for user in (manager, member):

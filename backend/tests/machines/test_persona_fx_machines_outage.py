@@ -28,9 +28,9 @@ pytestmark = pytest.mark.django_db
 
 def outage_world(slug, *, billing=False):
     w = session_world(slug, billing=billing)
-    w.space.enabled_modules = sorted(set(w.space.enabled_modules or []) | {"bookings", "machines", "maintenance"})
+    w.space.enabled_modules = sorted(set(w.space.enabled_modules or []) | {"bookings", "machines"})
     w.space.save(update_fields=["enabled_modules"])
-    switch(w.space, on=("machines.time_booking", "machines.repairs"))
+    switch(w.space, on=("machines.maintenance", "machines.time_booking", "machines.repairs"))
     machine = w.machines[0]
     room = BookableSpace.objects.create(makerspace=w.space, name="Laser time", approval_mode="instant", machine=machine)
     soon = timezone.now() + timedelta(days=1)

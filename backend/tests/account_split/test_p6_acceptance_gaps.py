@@ -129,7 +129,7 @@ def test_staff_http_onboarding_and_first_password_change_with_optional_modules_o
         space.enabled_modules = [key for key in space.enabled_modules
                                  if key not in {"email", "membership", "member_accounts"}]
         space.enabled_features = [key for key in space.enabled_features
-                                  if key not in {"staff.invitations", "security.staff_mfa_required"}]
+                                  if key != "staff.invitations"]
         space.save(update_fields=["enabled_modules", "enabled_features"])
     PlatformLoginMethods.objects.update_or_create(
         pk=1, defaults={"mfa_enabled": False, "password_enabled": False},

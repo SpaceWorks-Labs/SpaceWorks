@@ -49,18 +49,63 @@ def test_a_wrong_key_and_a_missing_requirement_are_noticed():
     assert not _off(("inventory.maintenance", "inventory.repairs", "inventory.tobuy"), ("machines",))
 
 
+FIELDS = ("enabled_features", "enabled_modules")
+
+
 def _named(tree):
-    """(attribute, key) for each key written into `<space>.enabled_features` or `.enabled_modules`."""
+    """(field, key) for each key in a list, set or tuple written into a space's `enabled_features` or `enabled_modules`,
+    or filtered there (`[key for key in ... if key != "events"]`), by an assignment or as an argument."""
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Attribute) \
-                and node.targets[0].attr in ("enabled_features", "enabled_modules"):
-            for part in ast.walk(node.value):
-                if isinstance(part, ast.Constant) and isinstance(part.value, str):
-                    yield node.targets[0].attr, part.value
+        written = []
+        if isinstance(node, ast.Assign):
+            written = [(target.attr, node.value) for target in node.targets if isinstance(target, ast.Attribute)]
+        elif isinstance(node, ast.Call):
+            written = [(word.arg, word.value) for word in node.keywords]
+        for field, value in written:
+            if field in FIELDS:
+                for part in ast.walk(value):
+                    keys = part.elts if isinstance(part, (ast.List, ast.Set, ast.Tuple)) else [
+                        side for test in getattr(part, "ifs", ()) for found in ast.walk(test)
+                        if isinstance(found, ast.Compare) for side in (found.left, *found.comparators)]
+                    yield from ((field, key.value) for key in keys
+                                if isinstance(key, ast.Constant) and isinstance(key.value, str))
 
 
-def test_every_key_written_in_the_admin_tests_is_in_the_registry():
-    wrong = [(path.name, key) for path in sorted((TESTS / "admin_api").glob("*.py"))
-             for attribute, key in _named(ast.parse(path.read_text(encoding="utf-8-sig")))
-             if (key not in FEATURES if attribute == "enabled_features" else canonical_module_key(key) not in MODULE_KEYS)]
-    assert not wrong
+def _unknown(source):
+    return {key for field, key in _named(ast.parse(source))
+            if (key not in FEATURES if field == "enabled_features" else canonical_module_key(key) not in MODULE_KEYS)}
+
+
+#: Files that store a key nobody knows on purpose, and the keys: a retired module, or one that must survive a change.
+ON_PURPOSE = {
+    "backup/test_backup_module_retired.py": {"backup", "inventory_core"},
+    "bookings/test_models.py": {"another-custom", "custom"},
+    "capabilities_behavior.py": {"old_thing"},
+    "events/test_models.py": {"another-custom", "custom"},
+    "maintenance/test_module_migration.py": {"custom"},
+    "makerspaces/test_backend_b06_unit.py": {"legacy_unknown"},
+    "makerspaces/test_membership_payment_module.py": {"custom"},
+    "makerspaces/test_module_install.py": {"legacy_thing"},
+    "makerspaces/test_remove_in_app_updates.py": {"updates"},
+    "public_pages/test_upload_writer_quotas_cx7_p4a.py": {"public_site"},
+    "test_machine_service_models.py": {"custom"},
+}
+
+
+def test_every_switch_written_in_a_test_is_in_the_registry():
+    wrong = {}
+    for path in sorted(TESTS.rglob("*.py")):
+        try:
+            source = path.read_text(encoding="utf-8-sig")
+        except FileNotFoundError:
+            continue  # another program's temporary file
+        if any(field in source for field in FIELDS) and (keys := _unknown(source)):
+            wrong[path.relative_to(TESTS).as_posix()] = keys
+    assert wrong == ON_PURPOSE
+
+
+def test_a_wrong_name_is_noticed_wherever_it_is_written():
+    assert _unknown("space.enabled_features = sorted(set(space.enabled_features) | {'inventory.to_buy', 'inventory.tobuy'})\n"
+                    "Makerspace(enabled_modules=['printing', 'inventory'])\n"
+                    "space.enabled_modules = [key for key in space.enabled_modules if key != 'event']") == {
+                        "inventory.to_buy", "inventory", "event"}

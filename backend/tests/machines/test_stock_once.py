@@ -3,14 +3,17 @@
 The first tests need no database: they call the real functions with a log in memory. The last two go through HTTP.
 """
 
+from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from django.conf import settings
 from django.urls import reverse
+from rest_framework.response import Response
 
 from apps.audit import command_retry
-from apps.audit.command_retry import IdempotencyConflict
+from apps.audit.command_retry import REPEAT_HEADER, IdempotencyConflict, mark_repeat
 from apps.machines import service_consumable_pools as pools
 from apps.machines import service_metering, services_consumables
 from apps.machines.models import Machine, MachineConsumable, MachineConsumableAdjustment, MachineConsumablePool
@@ -18,6 +21,7 @@ from apps.machines.service_errors import ConsumablePoolRetired
 
 ACTOR = SimpleNamespace(pk=3)
 OTHER = SimpleNamespace(pk=4)
+BOOKED = datetime(2026, 12, 21, 9, 30, tzinfo=timezone.utc)
 
 
 class Log:
@@ -29,7 +33,7 @@ class Log:
     def record(self, actor, action, *, makerspace=None, target=None, target_type="", meta=None):
         self.rows.append(SimpleNamespace(
             makerspace_id=getattr(makerspace, "pk", None), action=action, target_type=target._meta.label_lower,
-            target_id=str(target.pk), meta=dict(meta or {})))
+            target_id=str(target.pk), meta=dict(meta or {}), created_at=BOOKED))
 
     def filter(self, *, action__in, **wanted):
         def fits(row):
@@ -136,6 +140,47 @@ def test_a_repeated_machine_use_is_booked_once(spool, log):
     assert spool.row.remaining == Decimal("40") and len(log.rows) == 3
 
 
+def said(row):
+    """What the view puts on the answer for this row."""
+    return mark_repeat(Response({}), row).headers.get(REPEAT_HEADER)
+
+
+def test_only_the_repeat_says_that_nothing_was_booked_and_when_it_was(pool, spool):
+    """stock-once-r2 F1. A row comes fresh from the database for every send, so the mark is taken off here."""
+    for send, row in ((lambda key: correct(pool, "-10", key), pool), (lambda key: use(spool, "20", key), spool.row)):
+        assert said(send("k1")) is None
+        assert said(send("k1")) == BOOKED.isoformat()
+        del row.repeat_of
+        assert said(send("k2")) is None
+    assert REPEAT_HEADER.lower() in settings.CORS_EXPOSE_HEADERS
+
+
+def test_the_shop_says_it_too(monkeypatch, log):
+    """The shop's restock goes through its own wrapper around the same key store."""
+    from apps.shop import gates, services_catalogue
+    from apps.shop.models import ShopVariant
+
+    pens = ShopVariant(pk=5, makerspace_id=1, on_hand=4)
+    pens._state.fields_cache["makerspace"] = SimpleNamespace(pk=1)
+    rows = SimpleNamespace(get=lambda **_wanted: pens)
+    monkeypatch.setattr(gates, "write_allowed", lambda _space: None)
+    monkeypatch.setattr(services_catalogue, "lock_makerspaces", lambda *args, **kwargs: None)
+    monkeypatch.setattr(services_catalogue, "ShopVariant", SimpleNamespace(
+        objects=SimpleNamespace(select_for_update=lambda: rows)))
+    monkeypatch.setattr(services_catalogue, "audit", log)
+
+    def restocked(variant, quantity, **_details):
+        variant.on_hand += quantity
+        return variant
+    monkeypatch.setattr("apps.inventory.availability.restock_shop", restocked)
+
+    def send():
+        return services_catalogue.move_stock.__wrapped__(pens, actor=ACTOR, kind="restock", quantity=8, idempotency_key="k1")
+    assert said(send()) is None
+    assert said(send()) == BOOKED.isoformat()
+    assert pens.on_hand == 12
+
+
 @pytest.mark.django_db
 def test_both_routes_book_once_per_key():
     from tests.test_machines import _consumption_url, authenticated_client, make_machine, make_member, make_space
@@ -153,6 +198,7 @@ def test_both_routes_book_once_per_key():
         answers = [client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="same-key") for _ in range(2)]
         assert [answer.status_code for answer in answers] == [200, 200], answers[0].data
         assert answers[0].data == answers[1].data
+        assert REPEAT_HEADER not in answers[0].headers and answers[1].headers[REPEAT_HEADER]
         changed = {**body, next(iter(body)): "-5" if "reason" in body else "5"}
         refused = client.post(url, changed, format="json", HTTP_IDEMPOTENCY_KEY="same-key")
         assert (refused.status_code, refused.data["code"]) == (409, "idempotency_conflict")

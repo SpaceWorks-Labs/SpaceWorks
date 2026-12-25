@@ -28,8 +28,7 @@ def test_an_independent_domain_source_supplies_sign_in_payload_and_mfa(monkeypat
     actor = account("booking-source-only")
     space = event_space("booking-source-policy")
     space.enabled_modules.remove("events")
-    space.enabled_features = ["security.staff_mfa_required"]
-    # Security keys change only through the security service; write the fixture row directly.
+    space.enabled_features = []  # two-step sign-in follows the person's authority, not a switch of the space
     type(space).objects.filter(pk=space.pk).update(enabled_modules=space.enabled_modules, enabled_features=space.enabled_features)
     calls = []
 

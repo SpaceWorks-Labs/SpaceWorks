@@ -37,9 +37,9 @@ def make_space(slug):
     space = Makerspace.objects.create(name=slug, slug=slug)
     ensure_default_roles(space)
     space.enabled_modules = sorted(
-        set(space.enabled_modules) | {"machines", "maintenance", "notifications"}
+        set(space.enabled_modules) | {"machines", "notifications"}
     )
-    space.enabled_features = [*space.enabled_features, SWITCH]
+    space.enabled_features = sorted(set(space.enabled_features) | {"machines.maintenance", SWITCH})
     space.save(update_fields=["enabled_modules", "enabled_features"])
     return space
 

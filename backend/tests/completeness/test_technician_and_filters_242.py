@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db
 
 def _world(slug):
     space = make_space(slug)
-    space.enabled_modules = sorted(set(space.enabled_modules or []) | {"machines", "maintenance", "staff_admin"})
+    space.enabled_modules = sorted(set(space.enabled_modules or []) | {"machines", "staff_admin"})
     space.enabled_features = sorted(set(space.enabled_features or []) | {"machines.maintenance", "safety.incidents"})
     space.save(update_fields=["enabled_modules", "enabled_features"])
     kind = _machine_type(space)

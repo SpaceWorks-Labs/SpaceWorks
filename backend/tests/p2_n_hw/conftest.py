@@ -17,11 +17,12 @@ from tests.return_helpers import make_member, make_space, make_user
 def equipment(monkeypatch):
     space = make_space("p2-equipment")
     space.enabled_modules = sorted(set(space.enabled_modules) | {
-        "machines", "machine_service", "printing", "maintenance", "procurement", "notifications",
+        "machines", "machine_service", "printing", "notifications",
         "membership", "email", "telegram", "public_inventory", "request_workflow",
     })
     space.enabled_features = sorted(set(space.enabled_features) | {
         "inventory.notify_when_back", "notifications.member_inbox", "machines.certifications",
+        "machines.maintenance", "machines.tobuy", "inventory.tobuy",
     })
     space.save(update_fields=["enabled_modules", "enabled_features"])
     manager = make_member("p2-manager", space)

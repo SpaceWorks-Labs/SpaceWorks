@@ -313,10 +313,10 @@ def test_dashboard_counts_only_tenant_active_strictly_overdue_maintenance():
 
 def test_disabled_maintenance_dashboard_does_not_query(monkeypatch):
     makerspace = make_space("ops-dashboard-maintenance-disabled")
-    makerspace.enabled_modules = [
-        name for name in makerspace.enabled_modules if name != "maintenance"
+    makerspace.enabled_features = [
+        name for name in makerspace.enabled_features if name not in {"machines.maintenance", "inventory.maintenance"}
     ]
-    makerspace.save(update_fields=["enabled_modules"])
+    makerspace.save(update_fields=["enabled_features"])
 
     class BrokenSchedule:
         class BrokenManager:
@@ -328,7 +328,9 @@ def test_disabled_maintenance_dashboard_does_not_query(monkeypatch):
     import apps.maintenance.models as maintenance_models
 
     monkeypatch.setattr(maintenance_models, "MaintenanceSchedule", BrokenSchedule)
-    assert views_dashboard.build_dashboard(makerspace)["maintenance_overdue"] == 0
+    counts = views_dashboard.build_dashboard(makerspace)
+    assert counts["maintenance_overdue"] == 0
+    assert "machines" not in counts.get("failed_areas", [])  # a query that fails also shows zero
 
 
 def test_enabled_maintenance_query_failure_is_isolated(monkeypatch):

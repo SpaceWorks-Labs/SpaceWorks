@@ -19,7 +19,7 @@ def test_shared_requester_selection_is_rechecked(world, monkeypatch, feature, ki
     # Domain checks are isolated here: this verifies selection at the shared transport seam.
     monkeypatch.setattr("apps.integrations.notification_resolution.source_eligible", lambda _: True)
     monkeypatch.setattr("apps.integrations.recipients.feature_available", lambda *_, **__: True)
-    world.space.enabled_modules = sorted(set(world.space.enabled_modules) | {"notifications", "bookings", "membership", "procurement", "machines"})
+    world.space.enabled_modules = sorted(set(world.space.enabled_modules) | {"notifications", "bookings", "membership", "machines"})
     world.space.save(update_fields=["enabled_modules"])
     monkeypatch.setattr("apps.integrations.notification_resolution.target_eligible", lambda *_: True)
     NotificationPreference.objects.create(makerspace=world.space, user=world.owner,

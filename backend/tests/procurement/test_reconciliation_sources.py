@@ -13,8 +13,8 @@ pytestmark = pytest.mark.django_db
 
 def test_received_intent_rechecks_source_revision_and_recipient_type_scope(monkeypatch):
     space, manager, machine, _ = make_machine_setup("recon-procurement")
-    space.enabled_modules = sorted(set(space.enabled_modules) | {"procurement"})
-    space.save(update_fields=["enabled_modules"])
+    space.enabled_features = sorted(set(space.enabled_features) | {"machines.tobuy"})
+    space.save(update_fields=["enabled_features"])
     item = ToBuyItem.objects.create(makerspace=space, kind="printing", name="Material",
                                     machine_type=machine.machine_type, status="received")
     monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda pk: None)

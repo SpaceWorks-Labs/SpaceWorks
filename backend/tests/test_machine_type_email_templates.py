@@ -26,8 +26,9 @@ pytestmark = pytest.mark.django_db
 
 def space(slug):
     row = Makerspace.objects.create(name=slug, slug=slug)
-    row.enabled_modules = sorted(set(row.enabled_modules or []) | {"maintenance"})
-    row.save(update_fields=["enabled_modules"])
+    row.enabled_modules = sorted(set(row.enabled_modules or []) | {"machines"})
+    row.enabled_features = sorted(set(row.enabled_features or []) | {"machines.maintenance"})
+    row.save(update_fields=["enabled_modules", "enabled_features"])
     return row
 
 

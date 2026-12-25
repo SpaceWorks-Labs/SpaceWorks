@@ -11,10 +11,10 @@ from apps.makerspaces.models import Makerspace
 def test_public_tool_module_guard_reports_disabled_module():
     space = Makerspace(name="Disabled", slug="disabled", enabled_modules=[])
     from apps.makerspaces.guards import SurfaceOff  # #183B: an off module answers 404, not 400
-    with pytest.raises(SurfaceOff, match="qr_system is turned off"):
-        _require_module(space, "qr_system")
-    space.enabled_modules = ["qr_system"]
-    _require_module(space, "qr_system")
+    with pytest.raises(SurfaceOff, match="qr_management is turned off"):
+        _require_module(space, "qr_management")
+    space.enabled_modules = ["qr_management"]
+    _require_module(space, "qr_management")
 
 
 @pytest.mark.parametrize("type_space", [None, 1, 2])

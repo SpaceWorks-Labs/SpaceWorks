@@ -42,16 +42,16 @@ def test_empty_staff_roster_carries_policy_at_top_level(world):
 
 def test_presence_module_rollout_is_idempotent_and_preserves_other_choices():
     rollout = import_module("apps.makerspaces.migrations.0096_enable_existing_presence")
-    existing = Makerspace.objects.create(name="Existing", slug="wire-existing", enabled_modules=["inventory", "membership"])
-    installed = Makerspace.objects.create(name="Installed", slug="wire-installed", enabled_modules=["inventory", "presence"])
+    existing = Makerspace.objects.create(name="Existing", slug="wire-existing", enabled_modules=["public_inventory", "membership"])
+    installed = Makerspace.objects.create(name="Installed", slug="wire-installed", enabled_modules=["public_inventory", "presence"])
     hidden = Makerspace.objects.create(name="Archived", slug="wire-archived", archived_at=timezone.now(), enabled_modules=[])
     rollout.enable_existing_presence(apps, SimpleNamespace(connection=connection))
     rollout.enable_existing_presence(apps, SimpleNamespace(connection=connection))
     for row in (existing, installed, hidden):
         row.refresh_from_db()
         assert row.enabled_modules.count("presence") == 1
-    assert existing.enabled_modules == ["inventory", "membership", "presence"]
-    assert installed.enabled_modules == ["inventory", "presence"]
+    assert existing.enabled_modules == ["public_inventory", "membership", "presence"]
+    assert installed.enabled_modules == ["public_inventory", "presence"]
 
 
 def test_presence_rollout_does_not_change_new_space_registry_default(monkeypatch):

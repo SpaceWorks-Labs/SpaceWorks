@@ -13,9 +13,6 @@ from apps.audit.models import AuditLog
 
 def staff_auth_history(user, space, settings):
     settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode()
-    space.enabled_features = sorted(set(space.enabled_features or []) - {"security.staff_mfa_required"})
-    # Security keys change only through the security service; write the fixture row directly.
-    type(space).objects.filter(pk=space.pk).update(enabled_features=space.enabled_features)
     password = "Initial-staff-pass-9087!"
     user.set_password(password)
     user.save(update_fields=["password"])

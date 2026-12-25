@@ -70,9 +70,6 @@ def test_hidden_archive_preserves_custody_and_purge_retains_only_durable_artifac
     settings.MANAGED_POSTGRES = managed
     actor = platform()
     space = Makerspace.objects.create(name="Governance custody", slug="governance-custody")
-    if "backup" not in space.enabled_modules:
-        space.enabled_modules = [*space.enabled_modules, "backup"]
-        space.save(update_fields=("enabled_modules",))
     recipients = [verified_recipient(space, index) for index in (1, 2)]
     with with_makerspace_custody_lock(space.pk) as custody:
         set_superadmin_access(custody, enabled=False, actor=actor)

@@ -105,7 +105,7 @@ class MakerspacePaymentSettingsView(APIView):
                 "payments.settings_updated",
                 makerspace=makerspace,
                 target=updated,
-                meta={"fields": sorted(serializer.validated_data)},
+                meta={"fields": sorted(serializer.validated_data), "provider": updated.provider},
             )
         return Response(MakerspacePaymentSettingsSerializer(
             updated, context={"request": request},
@@ -122,7 +122,8 @@ class StripeConnectOnboardingView(APIView):
         request=None,
         responses={
             200: StripeConnectOnboardingSerializer,
-            403: PaymentSettingsErrorSerializer,
+            403: OpenApiResponse(PaymentSettingsErrorSerializer,
+                                 description="Permission denied, or recent_reauth_required."),
             404: PaymentSettingsErrorSerializer,
             503: PaymentSettingsErrorSerializer,
         },
@@ -137,6 +138,7 @@ class StripeConnectOnboardingView(APIView):
         )
         require_module(makerspace, "payments")
         require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
+        require_recent_reauth(request)  # decision 2369: it chooses the account the money goes to
         try:
             authorize_url = create_onboarding(makerspace, request.user)
         except PaymentsUnavailable:

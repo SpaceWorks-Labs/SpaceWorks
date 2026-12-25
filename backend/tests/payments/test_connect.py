@@ -7,6 +7,7 @@ import pytest
 from rest_framework.test import APIClient
 from unittest.mock import Mock
 
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from apps.makerspaces.models import MakerspaceMembership
 from apps.audit.models import AuditLog
 from apps.payments.models import (
@@ -102,7 +103,7 @@ def test_connect_onboarding_uses_fixed_redirect_and_stores_only_hashed_state(set
         membership_role=MakerspaceMembership.Role.SPACE_MANAGER,
     )
     client = APIClient()
-    client.force_authenticate(manager)
+    force_recent_authenticate(client, manager)
 
     response = client.post(
         f"/api/v1/admin/makerspace/{makerspace.id}/payment-settings/connect/onboard",
@@ -144,7 +145,7 @@ def test_connect_callback_consumes_state_stores_account_and_rejects_replay(
         membership_role=MakerspaceMembership.Role.SPACE_MANAGER,
     )
     client = APIClient()
-    client.force_authenticate(manager)
+    force_recent_authenticate(client, manager)
     started = client.post(
         f"/api/v1/admin/makerspace/{makerspace.id}/payment-settings/connect/onboard",
         format="json",
@@ -250,7 +251,7 @@ def test_connect_callback_replacement_revokes_previous_account(settings, monkeyp
         connect_charges_enabled=True,
     )
     client = APIClient()
-    client.force_authenticate(manager)
+    force_recent_authenticate(client, manager)
     started = client.post(
         f"/api/v1/admin/makerspace/{makerspace.id}/payment-settings/connect/onboard",
         HTTP_HOST="localhost",
@@ -303,7 +304,7 @@ def test_older_oauth_callback_cannot_overwrite_newer_onboarding(settings, monkey
         membership_role=MakerspaceMembership.Role.SPACE_MANAGER,
     )
     client = APIClient()
-    client.force_authenticate(manager)
+    force_recent_authenticate(client, manager)
 
     first = client.post(
         f"/api/v1/admin/makerspace/{makerspace.id}/payment-settings/connect/onboard",
@@ -506,7 +507,7 @@ def test_raw_payment_fails_closed_after_provider_switch_to_connect(
         lambda source, session_id: expiry_calls.append((source, session_id)),
     )
     client = APIClient()
-    client.force_authenticate(actor)
+    force_recent_authenticate(client, actor)
 
     checkout = client.post(
         f"/api/v1/member/makerspaces/{makerspace.pk}/payments/{payment.pk}/checkout",
@@ -538,7 +539,7 @@ def test_raw_payment_fails_closed_after_provider_switch_to_connect(
     assert audits.count() == audit_count
     assert expiry_calls == []
     manager = make_member("raw-snapshot-provider-switch-manager", makerspace)
-    client.force_authenticate(manager)
+    force_recent_authenticate(client, manager)
     reconciled = client.post(
         offline_url,
         payload,
@@ -627,7 +628,7 @@ def test_connect_payment_keeps_snapshot_after_provider_switch_to_raw(
         lambda source, _session_id: expiry_sources.append(source),
     )
     client = APIClient()
-    client.force_authenticate(actor)
+    force_recent_authenticate(client, actor)
 
     checkout = client.post(
         f"/api/v1/member/makerspaces/{makerspace.pk}/payments/{payment.pk}/checkout",
@@ -654,7 +655,7 @@ def test_connect_payment_keeps_snapshot_after_provider_switch_to_raw(
     assert audits.count() == audit_count
     assert expiry_sources == []
     manager = make_member("connect-snapshot-provider-switch-manager", makerspace)
-    client.force_authenticate(manager)
+    force_recent_authenticate(client, manager)
     with django_capture_on_commit_callbacks(execute=True):
         reconciled = client.post(
             offline_url,

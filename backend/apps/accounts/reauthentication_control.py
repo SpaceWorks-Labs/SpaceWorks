@@ -23,6 +23,7 @@ CONTROL_AUTHORITY_MODELS = frozenset({
     "organizations.organizationmakerspace",
     "accounts.ipaccessrule", "accounts.ipautoblock",
     "integrations.platformemailsettings",  # holds the mail credentials (decision 2238)
+    "payments.makerspacepaymentsettings", "payments.platformstripeconnectsettings",  # where money goes (2369)
 })
 
 

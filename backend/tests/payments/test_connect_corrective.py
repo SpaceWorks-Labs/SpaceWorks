@@ -2,6 +2,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from apps.makerspaces.models import MakerspaceMembership
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -43,7 +44,7 @@ def _oauth_state(settings, slug, *, platform_actor=False):
     actor = (make_user(f"{slug}-platform", role=User.Role.SUPERADMIN) if platform_actor else
              make_member(f"{slug}-manager", makerspace))
     client = APIClient()
-    client.force_authenticate(actor)
+    force_recent_authenticate(client, actor)
     response = client.post(
         f"/api/v1/admin/makerspace/{makerspace.id}/payment-settings/connect/onboard",
         HTTP_HOST="localhost",

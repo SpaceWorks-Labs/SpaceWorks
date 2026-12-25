@@ -1,6 +1,7 @@
 import { formatDate } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { StaffListContext } from "../StaffListContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgePercent } from "lucide-react";
 
@@ -11,12 +12,14 @@ import { describeDiscount } from "./discountForm";
 import { pricingApi, pricingError, pricingKeys, type PriceDiscount, type PricingDomain } from "./pricingApi";
 import { isRetryable } from "../../../lib/api/errors";
 
-const when = (iso?: string | null) => (iso ? formatDate(iso.length === 10 ? `${iso}T00:00:00` : iso) : "");
+// The window's days are the space's (space-clock-r2 F5).
+const when = (iso?: string | null, timeZone?: string) =>
+  (iso ? formatDate(iso.length === 10 ? `${iso}T00:00:00` : iso, { dateStyle: "medium", timeZone }) : "");
 
-function windowText(rule: PriceDiscount) {
-  if (rule.starts_at && rule.ends_at) return t` · ${ph({ when: when(rule.starts_at) })} to ${ph({ endsAt: when(rule.ends_at) })}`;
-  if (rule.starts_at) return t` · from ${ph({ when: when(rule.starts_at) })}`;
-  return rule.ends_at ? t` · until ${ph({ when: when(rule.ends_at) })}` : "";
+function windowText(rule: PriceDiscount, timeZone?: string) {
+  if (rule.starts_at && rule.ends_at) return t` · ${ph({ when: when(rule.starts_at, timeZone) })} to ${ph({ endsAt: when(rule.ends_at, timeZone) })}`;
+  if (rule.starts_at) return t` · from ${ph({ when: when(rule.starts_at, timeZone) })}`;
+  return rule.ends_at ? t` · until ${ph({ when: when(rule.ends_at, timeZone) })}` : "";
 }
 
 /** Member discount rules: a list with an Active / Archived switch, and the editor in place of the list. */
@@ -24,6 +27,7 @@ export function DiscountsPanel({ makerspaceId, currency, domains, membershipOn, 
   makerspaceId: number; currency: string; domains: PricingDomain[]; membershipOn: boolean; canEdit: boolean;
 }) {
   const client = useQueryClient();
+  const spaceZone = useContext(StaffListContext).makerspace?.timezone;
   const [view, setView] = useState<"active" | "archived">("active");
   const [editing, setEditing] = useState<PriceDiscount | "new" | null>(null);
   const archived = view === "archived";
@@ -35,7 +39,8 @@ export function DiscountsPanel({ makerspaceId, currency, domains, membershipOn, 
   });
   if (editing) {
     return <DiscountEditor makerspaceId={makerspaceId} rule={editing === "new" ? null : editing} currency={currency}
-      domains={domains} membershipOn={membershipOn} onDone={() => setEditing(null)} />;
+      // Membership fees are never discounted (decision 2121): offered only so an old rule can be taken off them.
+      domains={domains.filter(domain => domain !== "membership" || (editing !== "new" && editing.domains.includes("membership")))} membershipOn={membershipOn} onDone={() => setEditing(null)} />;
   }
   const shown = (rules.data ?? []).filter(rule => (rule.archived_at !== null) === archived);
   return <ListLayout
@@ -53,7 +58,7 @@ export function DiscountsPanel({ makerspaceId, currency, domains, membershipOn, 
       {shown.map(rule => <ListRow key={rule.id} title={rule.name}
         identityContent={<span className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted">
           <BadgePercent aria-hidden="true" size={18} /></span>}
-        meta={`${describeDiscount(rule, currency)}${windowText(rule)}`}
+        meta={`${describeDiscount(rule, currency)}${windowText(rule, spaceZone)}${rule.domains.includes("membership") ? ` · ${t`Not applied to membership fees`}` : ""}`}
         onClick={canEdit && !archived ? () => setEditing(rule) : undefined}
         right={<div className="flex flex-wrap items-center gap-2">
           <StatusPill label={archived ? t`Archived` : rule.is_active ? t`Active` : t`Paused`}

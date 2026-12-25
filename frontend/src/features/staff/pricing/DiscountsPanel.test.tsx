@@ -47,6 +47,17 @@ beforeEach(() => {
 });
 
 describe("DiscountsPanel", () => {
+  // persona-fx-membership F2 (decision 2121).
+  it("offers no membership area for a new rule and says an old one is not applied", async () => {
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) =>
+      path.endsWith("/discounts") && !init?.method ? [rule({ domains: ["membership"] })] : route(path, init));
+    mount();
+    expect(await screen.findByText(/Not applied to membership fees/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "New discount" }));
+    expect(screen.getByRole("checkbox", { name: "Machines" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Membership" })).not.toBeInTheDocument();
+  });
+
   it("lists active rules and archived ones on their own tab", async () => {
     const { container } = mount();
     expect(await screen.findByText("Student rate")).toBeVisible();

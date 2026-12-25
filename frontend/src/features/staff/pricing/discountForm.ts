@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { isoToWallTime, knownZone, wallTimeToIso } from "../../../lib/format";
 import { formatMoney } from "../paymentsApi";
 import { componentLabel, domainLabel, type PriceDiscount, type PricingDomain } from "./pricingApi";
 
@@ -13,22 +14,20 @@ export const EMPTY_DISCOUNT: DiscountForm = {
   starts_at: "", ends_at: "", is_active: true,
 };
 
-/** ISO -> the `datetime-local` input's local `YYYY-MM-DDTHH:mm`. */
-export function toLocalInput(iso: string | null | undefined) {
-  if (!iso) return "";
-  const date = new Date(iso);
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+/** ISO -> the `datetime-local` value on the space's clock: a discount window decides prices in the space
+ *  (space-clock-r2 F5). Without a known zone, the browser's. */
+export function toLocalInput(iso: string | null | undefined, timeZone?: string) {
+  return isoToWallTime(iso, knownZone(timeZone));
 }
 
-export function toForm(rule: PriceDiscount): DiscountForm {
+export function toForm(rule: PriceDiscount, timeZone?: string): DiscountForm {
   const percent = rule.percent_bps !== null && rule.percent_bps !== undefined;
   return {
     name: rule.name, audience: rule.audience, plan: rule.plan ?? null,
     member: rule.member ? { id: rule.member, label: rule.member_name ?? t`Member ${ph({ member: rule.member })}` } : null,
     kind: percent ? "percent" : "amount", value: percent ? String((rule.percent_bps ?? 0) / 100) : rule.amount_off ?? "",
-    domains: rule.domains ?? [], components: rule.components ?? [], starts_at: toLocalInput(rule.starts_at),
-    ends_at: toLocalInput(rule.ends_at), is_active: rule.is_active ?? true,
+    domains: rule.domains ?? [], components: rule.components ?? [], starts_at: toLocalInput(rule.starts_at, timeZone),
+    ends_at: toLocalInput(rule.ends_at, timeZone), is_active: rule.is_active ?? true,
   };
 }
 
@@ -50,16 +49,20 @@ export function validateDiscount(form: DiscountForm): Record<string, string> {
   return problems;
 }
 
-export function toBody(form: DiscountForm): Partial<PriceDiscount> {
+/** `stored`: the rule being edited. A time left as it was keeps its stored moment (decision 2339). */
+export function toBody(form: DiscountForm, timeZone?: string, stored?: PriceDiscount | null): Partial<PriceDiscount> {
   const value = form.value.trim();
+  const zone = knownZone(timeZone);
+  const instant = (typed: string, kept?: string | null) => !typed ? null
+    : kept && typed === toLocalInput(kept, zone) ? kept : wallTimeToIso(typed, zone) ?? null;
   return {
     name: form.name.trim(), audience: form.audience,
     plan: form.audience === "plan" ? form.plan : null, member: form.audience === "member" ? form.member?.id ?? null : null,
     percent_bps: form.kind === "percent" ? Math.round(Number(value) * 100) : null,
     amount_off: form.kind === "amount" ? value : null,
     domains: form.domains, components: form.components,
-    starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : null,
-    ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : null,
+    starts_at: instant(form.starts_at, stored?.starts_at),
+    ends_at: instant(form.ends_at, stored?.ends_at),
     is_active: form.is_active,
   };
 }

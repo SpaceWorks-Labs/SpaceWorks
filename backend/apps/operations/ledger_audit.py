@@ -12,8 +12,8 @@ from apps.tenant_migration.gate_runtime import fanout_tenant_write
 def record_ledger_download(actor, space_ids, fmt, provenance):
     """One row per space in the file; an all-spaces file with no rows is recorded once, with no space.
 
-    A space frozen for a move cannot take a row. That never refuses the download: the others are recorded,
-    and one platform row names the skipped space as its target.
+    A space whose writes are paused for a move or a backup cannot take a row. That never refuses the download:
+    the others are recorded, and one platform row names the skipped space as its target.
     """
     meta = {"report_key": LEDGER_REPORT_KEY, "format": fmt, "filters": provenance.filters}
     if not space_ids:
@@ -29,7 +29,7 @@ def record_ledger_download(actor, space_ids, fmt, provenance):
                     _record_space(actor, space_id, meta, recorded)
     for space_id in sorted(set(space_ids) - recorded):
         audit.record(actor, "report.downloaded", target=Makerspace.objects.get(pk=space_id),
-                     meta={**meta, "not_recorded_in_space": "moving"})
+                     meta={**meta, "not_recorded_in_space": "writes_paused"})
 
 
 def _record_space(actor, space_id, meta, recorded):

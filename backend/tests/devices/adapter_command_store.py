@@ -15,6 +15,7 @@ from apps.devices import services_adapter_safety as safety
 from apps.devices import services_adapter_webhook as webhook
 from apps.devices import services_shelf_pointer as shelf
 from apps.devices.models import AdapterBinding, AdapterCommand, Device
+from apps.machines.models import Machine
 from apps.makerspaces.models import Makerspace
 
 OPS = {
@@ -133,6 +134,10 @@ class Bridge:
                               target_type="space", capabilities=list(capabilities), config={},
                               created_at=self.now - timedelta(days=1))
 
+    def on_machine(self, pk, binding=None):
+        """The machine is a loaded row too, so ``binding.machine`` asks no database."""
+        (binding or self.binding).machine = Machine(pk=pk, makerspace=self.space, name="Laser")
+
     def later(self, seconds):
         self.now += timedelta(seconds=seconds)
 
@@ -147,6 +152,7 @@ class Bridge:
         return row
 
     def power_off(self, monkeypatch):
+        monkeypatch.setattr(safety, "lock_tenant", lambda pk: self.space)
         monkeypatch.setattr(safety, "_already_off", lambda binding, now: False)
         assert safety.queue_power_off(self.binding, self._tick(), reason="idle") is True
         self.commands[-1].created_at = self.now

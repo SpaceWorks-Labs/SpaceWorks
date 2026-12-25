@@ -14,11 +14,12 @@ POINT, CLEAR = {"mode": "point", "pose": {"pan": 1}, "duration_seconds": 15}, {"
 
 
 def test_what_counts_as_a_stop():
-    stops = [("control", "pause", {}), ("control", "cancel", {}), ("control", "power", OFF), ("locate.indicate", "indicate", CLEAR)]
+    stops = [("control", "pause", {}), ("control", "cancel", {}), ("control", "power", OFF), ("locate.indicate", "indicate", CLEAR),
+             ("locate.calibrate", "clear", {}), ("job.dispatch", "cancel_job", {})]
     assert all(is_stop(*row) for row in stops)
     others = [("control", "resume", {}), ("control", "power", ON), ("control", "power", {}), ("control", "power", {"on": 0}),
               ("locate.indicate", "indicate", POINT), ("locate.calibrate", "jog", {}), ("locate.calibrate", "aim", {}),
-              ("door.access", "unlock", {}), ("media.snapshot", "snapshot", {}), ("job.dispatch", "cancel_job", {})]
+              ("door.access", "unlock", {}), ("media.snapshot", "snapshot", {})]
     assert not any(is_stop(*row) for row in others)
 
 

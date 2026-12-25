@@ -15,7 +15,8 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.devices.adapters.caps.safety import CONFIG, PROFILE
 from apps.devices.adapters.schema import errors
-from apps.devices.models import AdapterBinding, AdapterCommand, AdapterStatus
+from apps.devices.models import AdapterBinding, AdapterCommand, AdapterStatus, Device
+from apps.devices.services_locks import lock_tenant
 
 logger = logging.getLogger(__name__)
 ENDING_SOON_SECONDS = 300
@@ -115,6 +116,9 @@ def power_off_if_idle(binding, now):
 
 def queue_power_off(binding, now, *, reason, **meta):
     """Queue ``control power off`` on the binding's own queue (system action, no staff actor) and audit it."""
+    # Tenant before device, like every lease and ack: the stop below also closes waiting starts and jobs.
+    lock_tenant(binding.makerspace_id)
+    Device.objects.select_for_update().get(pk=binding.device_id)
     if "control" not in binding.capabilities or _already_off(binding, now):
         return False
     row = AdapterCommand.objects.create(

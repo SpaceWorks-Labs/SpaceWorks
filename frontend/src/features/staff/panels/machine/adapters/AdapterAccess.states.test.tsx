@@ -129,6 +129,27 @@ describe("AdapterJobs states", () => {
     expect(screen.getByText(/Nozzle clogged/)).toBeVisible();
   });
 
+  const waiting = { id: "j2", service_request_id: 5, service_request_name: "Bracket", machine_name: "Prusa", state: "awaiting", telemetry_state: "", progress_percent: null, outcome: null,
+    actual_minutes: null, percent_complete: null, failure_reason: "", reported_at: null, applied_at: null, created_at: now, command_status: "queued", command_attempts: 0, command_error: "" };
+
+  it("calls one waiting job back after a question (screens-02b-r5 F1)", async () => {
+    respond({ "GET /admin/adapter-bindings/b1/jobs": { count: 1, next: null, previous: null, results: [waiting] } });
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel job" }));
+    expect(sent("POST", "/admin/adapter-bindings/b1/commands")).toHaveLength(0);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Cancel Bracket?" })).getByRole("button", { name: "Cancel job" }));
+    expect(await screen.findByText("The adapter was told to cancel Bracket.")).toBeVisible();
+    const [[, init]] = sent("POST", "/admin/adapter-bindings/b1/commands");
+    expect(JSON.parse(init.body)).toEqual({ capability: "job.dispatch", command: "cancel_job", params: { job_id: "j2" } });
+  });
+
+  it("says why a job was called back, and offers no cancel for it", async () => {
+    respond({ "GET /admin/adapter-bindings/b1/jobs": { count: 1, next: null, previous: null, results: [{ ...waiting, state: "cancelled", command_status: "cancelled", command_error: "superseded" }] } });
+    await open();
+    expect(await screen.findByText(/Called back before the adapter confirmed it\./)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cancel job" })).toBeNull();
+  });
+
   it("disables sending on a revoked adapter", async () => {
     await open({ disabled: true });
     expect(await screen.findByLabelText("Running job")).toBeDisabled();

@@ -11,6 +11,7 @@ export function isMachineStop(path: string, body: unknown): boolean {
     if (indicate) return sent.mode === "clear";
     if (sent.capability === "locate.indicate") return sent.command === "indicate" && sent.params?.mode === "clear";
     if (sent.capability === "locate.calibrate") return sent.command === "clear";
+    if (sent.capability === "job.dispatch") return sent.command === "cancel_job";
     return sent.capability === "control" && (sent.command === "pause" || sent.command === "cancel" || (sent.command === "power" && sent.params?.on === false));
   } catch { return false; }
 }

@@ -25,7 +25,7 @@ from apps.devices.report_replay import intent_sha256, target_audits
 from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, SubmissionKey
 from apps.devices.services_adapter_core import AdapterError, audit_adapter, check
 from apps.devices.services_locks import lock_tenant
-from apps.devices.stop_commands import is_cancelled_by, is_stop
+from apps.devices.stop_commands import SUPERSEDED, is_cancelled_by, is_stop
 from apps.space_controls.machine_stops import only_stops, refuse_a_start
 
 COMMAND_TTL_SECONDS = 600
@@ -90,18 +90,23 @@ def enqueue(actor, binding_id, capability, command, params, *, idempotency_key=N
 
 
 def supersede_starts(stop, now):
-    """Close the earlier starts a new stop cancels, waiting or already handed to the adapter.
+    """Close the earlier starts a new stop cancels, waiting or already handed to an adapter: commands and jobs.
 
-    Every place that queues a command calls this in the same transaction. A closed command is never leased again,
-    and a late ack cannot reopen it (it answers like any command that was closed on the server).
+    Every place that queues a command calls this in the same transaction, under the tenant lock. A machine may have
+    more than one adapter (a plug and a printer), so its starts are looked for by machine. A closed command is never
+    leased again, and a late ack cannot reopen it.
     """
     if not is_stop(stop.capability, stop.command, stop.params):
         return
+    machine_id = stop.binding.machine_id
+    target = {"binding": stop.binding} if machine_id is None else {"binding__machine_id": machine_id}
     earlier = AdapterCommand.objects.select_for_update(of=("self",)).filter(
-        binding=stop.binding, status__in=(Status.QUEUED, Status.LEASED)).exclude(pk=stop.pk)
+        status__in=(Status.QUEUED, Status.LEASED), **target).exclude(pk=stop.pk)
     for start in earlier:
         if is_cancelled_by(stop, start):
-            _fail_delivery(stop.device, start, "superseded", now)
+            _fail_delivery(start.device, start, SUPERSEDED, now)
+    from apps.devices.stop_jobs import cancel_waiting_jobs
+    cancel_waiting_jobs(stop)
 
 
 def _release_expired(device, now):

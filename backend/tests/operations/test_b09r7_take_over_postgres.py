@@ -16,8 +16,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def test_an_ownerless_schedule_is_announced_and_taken_over_by_a_whole_space_manager():
     world = World("b09r7-take-over")
     _open_everything(world.space)
-    definition = next(d for d in REPORT_DEFINITIONS
-                      if d.identity_bearing and d.schedulable and d.exportable and not d.platform_only)
+    definition = next(d for d in REPORT_DEFINITIONS if d.key == "cash-in-hand")
     schedule = ReportSchedule.objects.create(
         makerspace=world.space, report_key=definition.key, cadence="daily", next_run_at=timezone.now(),
         created_by=None, recipient_emails=["auditor@example.test", "other@example.test"], is_active=False)
@@ -33,7 +32,7 @@ def test_an_ownerless_schedule_is_announced_and_taken_over_by_a_whole_space_mana
     assert (schedule.created_by_id, schedule.recipient_emails, schedule.is_active) == (
         world.boss.pk, ["auditor@example.test"], True)
     row = AuditLog.objects.get(action="report_schedule.taken_over", meta__schedule_id=schedule.pk)
-    assert row.meta["kept"] == ["email:auditor@example.test"]
-    assert row.meta["dropped"] == ["email:other@example.test"]
+    assert (row.meta["kept_count"], row.meta["dropped_count"]) == (1, 1)
+    assert "@example.test" not in str(row.meta)
     holders.tell_managers(schedule, holders.LACKS_ACTION)  # lost again: told again
     assert Notification.objects.filter(makerspace=world.space, event="reports.schedule_paused").count() == 2

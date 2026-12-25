@@ -141,8 +141,8 @@ export async function submitSignIn(page: Page, account: Account) {
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const codeStep = page.getByRole("heading", { name: "Check your email" });
-  const wait = page.waitForTimeout(3_000);
-  await Promise.race([codeStep.waitFor({ timeout: 3_000 }).catch(() => undefined), wait]);
+  // The form makes way for whatever comes next: the code step, the e-mail proof, or the page the person asked for.
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0, { timeout: 20_000 });
   if (await codeStep.isVisible()) {
     await page.getByLabel("Emailed code").fill(await watch.code());
     await page.getByRole("button", { name: "Verify" }).click();

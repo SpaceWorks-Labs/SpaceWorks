@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { API_URL } from "../helpers";
+import { API_URL, alerts } from "../helpers";
 import { StaffApi, memberApi, memberArea, submitSignIn, unique, type Account } from "../r2";
 import { watchConsoleMail } from "../consoleMail";
 import { DESK, PHONE, expectNoSideScroll, expectPlainWords, newMember, newPerson, space, wrongCode } from "./support-a";
@@ -56,7 +56,7 @@ test("a member resets a forgotten password and every old sign-in ends", async ({
 
     // Too weak a password is refused in plain words, and the same code still works afterwards.
     await setPassword(page, code, "password");
-    await expectPlainWords(page.getByRole("alert").first());
+    await expectPlainWords(alerts(page).first());
     await expect(page.getByRole("heading", { name: "Password updated" })).toHaveCount(0);
 
     await setPassword(page, code, NEW_PASSWORD);
@@ -98,7 +98,7 @@ test("an unknown address gets the same answer, and asking again has to wait", as
     for (const email of [account.email, `${unique("nobody").replace(/\W/g, "")}@e2e.local`]) {
       await page.goto("/reset-password");
       await askForCode(page, email);
-      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(alerts(page)).toHaveCount(0);
       answers.push((await page.getByRole("main").innerText()).replaceAll(email, "<email>").replace(/\d+s\b/g, "Ns"));
       await expect(page.getByRole("button", { name: /^Request another code in \d+s$/ })).toBeDisabled();
     }

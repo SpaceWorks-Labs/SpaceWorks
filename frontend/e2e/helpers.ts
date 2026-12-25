@@ -129,14 +129,28 @@ export async function scanBox(dialog: Locator, code: string) {
 
 // The announcer repeats each status for screen readers in an sr-only region (decision 2178), so a status text is on the
 // page twice. Read the screen's own copy; `.first()` would hide a real duplicate (aud-a11y-r2 F6).
-const OWN = ":not([data-live-announcer], [data-live-announcer] *)";
+// A toast has such a copy too (ToastHost).
+const OWN = ":not([data-live-announcer], [data-live-announcer] *, [data-toast-host] > [role])";
 
 /** A status text as the screen shows it, without the announcer's copy. */
-export function ownText(scope: Page | Locator, text: string | RegExp) {
-  return scope.getByText(text).and(scope.locator(OWN));
+export function ownText(scope: Page | Locator, text: string | RegExp, options?: { exact?: boolean }) {
+  return scope.getByText(text, options).and(scope.locator(OWN));
+}
+
+/** The statuses on a page that say something, without the announcer's copies. */
+export function statuses(scope: Page | Locator) {
+  return scope.getByRole("status").filter({ hasText: /\S/ }).and(scope.locator(OWN));
+}
+
+/**
+ * The errors on a page. Every page carries one empty alert region for toasts, so a bare `getByRole("alert")` is never
+ * absent and always "visible": it passes where nothing is wrong and fails where nothing should be.
+ */
+export function alerts(scope: Page | Locator) {
+  return scope.getByRole("alert").filter({ hasText: /\S/ });
 }
 
 export async function uploadPhoto(dialog: Locator) {
   await dialog.locator('input[type="file"]').setInputFiles(EVIDENCE_FIXTURE);
-  await expect(dialog.getByText(/Uploaded photo #\d+/)).toBeVisible({ timeout: 20_000 });
+  await expect(ownText(dialog, /Uploaded photo #\d+/)).toBeVisible({ timeout: 20_000 });
 }

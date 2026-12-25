@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { API_URL, SEED, openQueue } from "../helpers";
+import { API_URL, SEED, openQueue, ownText, alerts } from "../helpers";
 import { StaffApi, staffConsole, unique } from "../r2";
 import { watchConsoleMail } from "../consoleMail";
 import {
@@ -57,14 +57,13 @@ test("a visitor proves an email address and borrows without an account", async (
 
       const mail = watchConsoleMail(contact.email, "Verify your email");
       await page.getByRole("button", { name: "Email me a code" }).click();
-      // Finding F2 of the journey map: today an error shows here although the message was sent.
-      await expect(page.getByText("We sent a 6-digit code to that address. It expires in 10 minutes.")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(ownText(page, "We sent a 6-digit code to that address. It expires in 10 minutes.")).toBeVisible({ timeout: 15_000 });
+      await expect(alerts(page)).toHaveCount(0);
       const code = await mail.code();
 
       await page.getByLabel("Email code").fill(wrongCode(code));
       await submit.click();
-      await expectPlainWords(page.getByRole("alert").first());
+      await expectPlainWords(alerts(page).first());
       expect(await findRequest(staff, "pending-requests", purpose), "a wrong code leaves no request").toBeUndefined();
 
       // The code belongs to one address: somebody else's does not open with it.
@@ -74,7 +73,7 @@ test("a visitor proves an email address and borrows without an account", async (
       await page.getByLabel("Email code").fill(code);
       await submit.click();
       await expect(page.getByRole("heading", { name: "Request submitted" })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Staff will contact you by email or phone about the request.")).toBeVisible();
+      await expect(ownText(page, "Staff will contact you by email or phone about the request.")).toBeVisible();
 
       const row = await findRequest(staff, "pending-requests", purpose);
       expect(row).toMatchObject({

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { API_URL, SEED } from "../helpers";
+import { API_URL, SEED, alerts, ownText, statuses } from "../helpers";
 import { StaffApi, escapeRegExp, memberApi, rowsOf, staffConsole, submitSignIn, unique, type Account } from "../r2";
 import { watchConsoleMail } from "../consoleMail";
 import {
@@ -26,7 +26,7 @@ async function createAccountOnScreen(page: Page, account: Account, name: string)
   await page.getByLabel("Email", { exact: true }).fill(account.email);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByLabel("Username", { exact: true }).fill(account.username);
-  await expect(page.getByText("That username is free.")).toBeVisible();
+  await expect(ownText(page, "That username is free.")).toBeVisible();
   await page.getByRole("button", { name: "Create account", exact: true }).click();
 }
 
@@ -54,7 +54,7 @@ test("a stranger creates an account, proves the email, asks to join, is declined
 
       const mail = watchConsoleMail(account.email, "Verify your email");
       await createAccountOnScreen(page, account, name);
-      await expect(page.getByText("We sent a 6-digit code to your email. Sign in, then type the code.")).toBeVisible();
+      await expect(ownText(page, "We sent a 6-digit code to your email. Sign in, then type the code.")).toBeVisible();
       const code = await mail.code();
       await submitSignIn(page, account);
       await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible({ timeout: 20_000 });
@@ -89,7 +89,7 @@ test("a stranger creates an account, proves the email, asks to join, is declined
       await reason.getByRole("button", { name: "Confirm decision" }).click();
       await expect(reason).toBeHidden();
       await page.reload();
-      await expect(page.getByRole("heading", { name: "Membership application: Declined" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: "Membership application: Not accepted" })).toBeVisible({ timeout: 15_000 });
       expect(await auditRows(staff, "membership.revoked", first.id)).toHaveLength(1);
 
       await askToJoin();
@@ -127,10 +127,10 @@ test("signing up twice with one address says the same thing and does not take th
     for (const attempt of [account, { ...account, username: `${username}b`, password: `${THROWAWAY_PASSWORD}-other` }]) {
       await page.goto(`${space("member")}?mode=signup`);
       await createAccountOnScreen(page, attempt, "Robin Twice");
-      const notice = page.getByText("We sent a 6-digit code to your email. Sign in, then type the code.");
+      const notice = ownText(page, "We sent a 6-digit code to your email. Sign in, then type the code.");
       await expect(notice).toBeVisible();
-      notices.push(await page.getByRole("main").getByRole("status").allInnerTexts().then((rows) => rows.join(" ").trim()));
-      await expect(page.getByRole("alert")).toHaveCount(0);
+      notices.push(await statuses(page).allInnerTexts().then((rows) => rows.join(" ").trim()));
+      await expect(alerts(page)).toHaveCount(0);
     }
     expect(notices[1], "the second answer must not reveal that the address is taken").toBe(notices[0]);
     const login = (password: string) => request.post(`${API_URL}/api/v1/auth/login`, { data: { username: account.email, password } });
@@ -152,7 +152,7 @@ test("a space that is closed, or by invitation only, says so and offers no form"
       await withJoining(staff, { join_mode }, async () => {
         await page.goto(space("member"));
         await expect(page.getByRole("heading", { name: heading })).toBeVisible({ timeout: 15_000 });
-        await expect(page.getByText(words)).toBeVisible();
+        await expect(ownText(page, words)).toBeVisible();
         await expect(page.getByRole("button", { name: /^(Request to join|Join instantly|Sign in to join)$/ })).toHaveCount(0);
       });
     }
@@ -184,7 +184,7 @@ test("membership off removes joining and the request list; member accounts off r
     try {
       await visitor.goto(`${space("member")}?mode=signup`);
       await expect(visitor.getByRole("main")).toBeVisible();
-      await expect(visitor.getByText("Create account", { exact: true })).toHaveCount(0);
+      await expect(ownText(visitor, "Create account", { exact: true })).toHaveCount(0);
       await expect(visitor.getByRole("heading", { name: "Join this makerspace" })).toHaveCount(0);
       await staffConsole(desk);
       await expect(desk.getByRole("navigation").first()).toBeVisible();
@@ -198,7 +198,7 @@ test("too short a password is refused in plain words before anything is sent", a
     const username = unique("j01weak").toLowerCase().replace(/[^a-z0-9]/g, "");
     await page.goto(`${space("member")}?mode=signup`);
     await createAccountOnScreen(page, { username, email: `${username}@e2e.local`, password: "password" }, "Robin Weak");
-    await expectPlainWords(page.getByRole("alert").first());
+    await expectPlainWords(alerts(page).first());
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(`${username}@e2e.local`);
   } finally { await page.context().close(); }
 });

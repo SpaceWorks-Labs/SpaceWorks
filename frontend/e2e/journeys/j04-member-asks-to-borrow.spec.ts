@@ -1,17 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { SEED, openQueue } from "../helpers";
-import { StaffApi, memberArea, staffConsole, unique, type Account } from "../r2";
+import { SEED, openQueue, ownText } from "../helpers";
+import { StaffApi, memberArea, staffConsole, uiSignIn, unique } from "../r2";
 import {
-  DESK, PHONE, expectAudit, expectNoSideScroll, expectPlainWords, expectStock, findRequest, fromMenu, makeReadyToBorrow,
+  DESK, PHONE, expectAudit, expectNoSideScroll, expectStock, findRequest, fromMenu, makeReadyToBorrow,
   newMember, newPerson, newProduct, platformApi, requestStatus, space, submitRequest, withFeaturesOff,
 } from "./support-a";
 
 // J04: a member asks to borrow on a phone, staff say no with a reason, and the member reads that reason.
 // homepage-request.spec stops at the purpose field; request-lifecycle.spec submits through the API and accepts.
 
-async function openItem(page: Page, account: Account, id: number) {
-  await memberArea(page, "", account);
+async function openItem(page: Page, id: number) {
   await page.goto(space(`items/${id}`));
   await page.getByRole("button", { name: "Request", exact: true }).click();
   await expect(page.getByRole("spinbutton", { name: "Quantity" })).toBeVisible();
@@ -30,7 +29,8 @@ test("a member asks for two on a phone, sees it waiting, and reads why staff sai
   const desk = await newPerson(browser, DESK);
   try {
     await staffConsole(desk);
-    await openItem(page, person.account, item.id);
+    await memberArea(page, "", person.account);
+    await openItem(page, item.id);
     // The field itself holds the request inside what there is.
     await page.getByRole("spinbutton", { name: "Quantity" }).fill("6");
     await page.getByRole("spinbutton", { name: "Quantity" }).blur();
@@ -62,7 +62,7 @@ test("a member asks for two on a phone, sees it waiting, and reads why staff sai
     await fromMenu(desk, waiting, "Reject");
     const dialog = desk.getByRole("dialog", { name: `Reject request #${row!.id}` });
     await dialog.getByRole("button", { name: "Reject request" }).click();
-    await expect(dialog.getByText("Reason is required.")).toBeVisible();
+    await expect(ownText(dialog, "Reason is required.")).toBeVisible();
     await dialog.getByLabel("Reason").fill(reason);
     await dialog.getByRole("button", { name: "Reject request" }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
@@ -98,19 +98,18 @@ test("more than there is, and a restricted member, are refused in plain words an
   const purpose = unique("While restricted");
   const page = await newPerson(browser, PHONE);
   try {
-    await openItem(page, person.account, item.id);
-    const refusal = page.getByText(/^Your account is restricted at this space\./).first();
-    const submit = page.getByRole("button", { name: "Submit request" });
-    await expect(refusal.or(submit).first()).toBeVisible({ timeout: 15_000 });
-    if (!await refusal.isVisible()) {
-      await page.getByLabel("Request purpose").fill(purpose);
-      await submit.click();
-    }
-    await expectPlainWords(refusal);
+    // A restricted person may sign in, and sees only what they owe (decision 361).
+    await uiSignIn(page, person.account, space("member"), page.getByRole("heading", { name: /^Payments · / }));
+    await openItem(page, item.id);
+    await expect(ownText(page, /^Your account is restricted at this space\./)).toBeVisible({ timeout: 15_000 });
+    await page.getByLabel("Request purpose").fill(purpose);
+    await expect(page.getByRole("button", { name: "Submit request" })).toBeDisabled();
   } finally { await page.context().close(); }
   const direct = await member.call<{ code?: string }>("POST", `/public/${SEED.slug}/requests`,
     { requested_for: purpose, items: [{ product_id: item.id, quantity: 1 }] }, false);
-  expect(direct.status).toBe(403);
+  // The session itself is refused for everything but the person's own charges (accounts/restricted_admission.py).
+  expect(direct.status).toBe(401);
+  expect(direct.body.code).toBe("account_restricted");
   expect(await findRequest(staff, "pending-requests", purpose)).toBeUndefined();
   await expectStock(staff, item.id, { available_quantity: 2, reserved_quantity: 0 });
 });

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { SEED } from "../helpers";
+import { SEED, ownText, alerts } from "../helpers";
 import { StaffApi, submitSignIn, unique, type Account } from "../r2";
 import { watchConsoleMail } from "../consoleMail";
 import {
@@ -35,10 +35,10 @@ async function createInvitedAccount(page: Page, account: Account) {
   await page.getByLabel("Email", { exact: true }).fill(account.email);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByLabel("Username", { exact: true }).fill(account.username);
-  await expect(page.getByText("That username is free.")).toBeVisible();
+  await expect(ownText(page, "That username is free.")).toBeVisible();
   const mail = watchConsoleMail(account.email, "Verify your email");
   await page.getByRole("button", { name: "Create account", exact: true }).click();
-  await expect(page.getByText("We sent a 6-digit code to your email. Sign in, then type the code.")).toBeVisible();
+  await expect(ownText(page, "We sent a 6-digit code to your email. Sign in, then type the code.")).toBeVisible();
   const code = await mail.code();
   await submitSignIn(page, account);
   await page.getByLabel("Verification code").fill(code);
@@ -103,18 +103,18 @@ test("an invited person makes an account, joins the team, and signs in with an a
     await page.getByRole("button", { name: "Enroll authenticator" }).click();
     await page.getByRole("button", { name: "Show enrollment QR and key" }).click();
     await expect(page.getByRole("img", { name: "Scan to add SpaceWorks to your authenticator" })).toBeVisible();
-    await page.getByText("Can't scan? Enter this key").click();
+    await ownText(page, "Can't scan? Enter this key").click();
     const secret = (await page.getByRole("group").filter({ hasText: "Can't scan? Enter this key" }).getByRole("paragraph").innerText()).trim();
     await page.getByLabel("Authenticator code").fill(wrongCode(authenticatorCode(secret)));
     await page.getByRole("button", { name: "Verify", exact: true }).click();
-    await expect(page.getByRole("alert").first()).toBeVisible();
+    await expect(alerts(page).first()).toBeVisible();
     await page.getByLabel("Authenticator code").fill(authenticatorCode(secret, -1));
     await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Save your recovery codes" })).toBeVisible({ timeout: 15_000 });
     const recovery = await page.getByRole("list").filter({ has: page.getByRole("listitem") }).first().getByRole("listitem").allInnerTexts();
     expect(recovery.length).toBeGreaterThanOrEqual(8);
     await page.getByRole("button", { name: "I saved my codes. Continue" }).click();
-    await expect(page.getByText("Authenticator on")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, "Authenticator on")).toBeVisible({ timeout: 15_000 });
 
     // Every later sign-in asks. The authenticator works; a recovery code works exactly once.
     const signIn = async (type: "totp" | "recovery", value: string, works: boolean) => {
@@ -127,7 +127,7 @@ test("an invited person makes an account, joins the team, and signs in with an a
         } else await later.getByLabel("Authenticator code").fill(value);
         await later.getByRole("button", { name: "Verify", exact: true }).click();
         if (works) await expect(later.getByRole("heading", { name: "Inventory", level: 1 })).toBeVisible({ timeout: 20_000 });
-        else await expect(later.getByRole("alert").first()).toBeVisible();
+        else await expect(alerts(later).first()).toBeVisible();
       } finally { await later.context().close(); }
     };
     await signIn("totp", authenticatorCode(secret), true);
@@ -146,7 +146,7 @@ test("an invited person makes an account, joins the team, and signs in with an a
     await expect(page.getByRole("button", { name: "Email me a code" }).or(page.getByLabel("Email", { exact: true })).first()).toBeVisible({ timeout: 15_000 });
     if (await page.getByRole("button", { name: "Email me a code" }).isVisible()) {
       await page.getByRole("button", { name: "Email me a code" }).click();
-      await expect(page.getByRole("alert").first()).toBeVisible();
+      await expect(alerts(page).first()).toBeVisible();
     }
 
     // The same manager gives an existing member the front desk.
@@ -158,7 +158,7 @@ test("an invited person makes an account, joins the team, and signs in with an a
     await grant.getByRole("group", { name: "Member", exact: true }).getByRole("radio").first().check();
     await grant.getByRole("checkbox", { name: "Handover", exact: true }).check();
     await grant.getByRole("button", { name: "Grant roles" }).click();
-    await expect(desk.getByText(/^Staff roles granted to /)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(desk, /^Staff roles granted to /)).toBeVisible({ timeout: 15_000 });
     await expectAudit(platform, "staff_role.granted", helper.userId, manager.userId);
   } finally {
     for (const open of [desk, page, stranger]) await open.context().close();
@@ -187,7 +187,8 @@ test("after the grace the console leads to setting up two-step sign-in, and memb
   await expect(page).toHaveURL(/\/mfa/);
   await expect(page.getByRole("button", { name: "Enroll authenticator" })).toBeVisible({ timeout: 15_000 });
   await page.goto(space("member"));
-  await expect(page.getByRole("heading", { name: "Your makerspace access" })).toBeVisible({ timeout: 15_000 });
+  // "Your makerspace access" is also the title while the page loads; this section is only there for a member let in.
+  await expect(page.getByRole("heading", { name: "Your membership" }).first()).toBeVisible({ timeout: 15_000 });
 });
 
 test("with staff invitations off, only existing members can be added", async ({ page, request }) => {

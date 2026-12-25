@@ -27,10 +27,13 @@ def test_f4_an_access_without_an_end_says_nothing_about_expiry(monkeypatch, even
     grant = NS(pk=1, makerspace=space(), machine_id=None, machine_type_id=3, machine_type=NS(name="Laser"), member=NS(),
                expires_at=None)
     access.notify_access.__wrapped__(grant, event)
-    assert sent[0]["own"]["text"] == f"Your access to Laser was {event}."
+    mistake = " Ask the machine's manager if you think this is a mistake." if event == "revoked" else ""
+    assert sent[0]["own"]["text"] == f"Your access to Laser was {event}.{mistake}"
     grant.expires_at = datetime(2027, 1, 5, 12, tzinfo=utc.utc)
     access.notify_access.__wrapped__(grant, event)
-    assert "Expiry: Jan. 5, 2027, 1 p.m. CET." in sent[1]["own"]["text"]
+    # r2 F3: an access that was taken back does not end later.
+    expiry = "Expiry: Jan. 5, 2027, 1 p.m. CET."
+    assert (expiry in sent[1]["own"]["text"]) is (event == "granted") and sent[1]["own"]["text"].count("Expiry") == (event == "granted")
 
 
 @pytest.mark.parametrize(("enabled", "archived", "shown"), [(True, None, 5), (False, None, None), (True, "2026-12-01", None)])
@@ -42,3 +45,12 @@ def test_f2_a_required_test_is_linked_only_while_it_can_be_taken(monkeypatch, en
     monkeypatch.setattr(page, "passing_quiz_ids", lambda *_a: NS(filter=lambda **_k: NS(values_list=lambda *_c, **_d: NS(distinct=list))))
     [answer] = page._required_tests(None, space(), {9}, set())
     assert answer["quiz_id"] == shown and answer["passed"] is False
+
+
+def test_r2_f3_the_time_census_case_holds_without_a_database(monkeypatch):
+    """The census runs this case through the savepoint wrapper, which needs PostgreSQL; the clock rule itself does not."""
+    from tests.census.round11_r22b_07_census_D04 import _A, _expiry_exercise
+    case = NS(name="new-york-day", now=datetime(2026, 12, 25, 12, tzinfo=utc.utc),
+              bounds=(datetime(2026, 12, 25, 5, tzinfo=utc.utc), datetime(2026, 12, 26, 5, tzinfo=utc.utc)))
+    exercise = _expiry_exercise(_A, "notify_access", ("version",), "granted", open_ended=("was granted.",))
+    exercise(access.notify_access.__wrapped__, case, monkeypatch)

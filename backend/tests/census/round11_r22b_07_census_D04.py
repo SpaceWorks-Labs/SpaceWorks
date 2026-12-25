@@ -1,6 +1,7 @@
 """Round 22B shard 07 (decisions 627, 760): machine-access / certification notices print the expiry on the SPACE's wall clock.
 
 ``notify_access`` / ``notify`` / ``notify_guest`` build the member text "... Expiry: <date and time, zone>." on the space's clock.
+A machine access prints it only when given (a revoked one names no end), so that case reads the granted text.
 The grant is a stand-in row, the fan-out is captured (it needs the notification catalogue, not the clock), and the printed expiry is
 compared with an independent ``zoneinfo`` rendering at the scenario's five local midnights, one microsecond either side - so a UTC
 rendering (a different calendar day / hour in every scenario) fails.
@@ -33,7 +34,8 @@ def _capture(patch, module, *versions):
     return seen
 
 
-def _expiry_exercise(module_path, call_name, versions, event):
+def _expiry_exercise(module_path, call_name, versions, event, *, open_ended=("Expiry: none.", "Expiry: .")):
+    """`open_ended`: how the text may end for a grant without an expiry."""
     def exercise(invoke, case, patch):
         from importlib import import_module
         module = import_module(module_path)
@@ -47,7 +49,7 @@ def _expiry_exercise(module_path, call_name, versions, event):
             assert printed in seen["own"]["text"], (case.name, at, seen["own"])
         seen = _capture(patch, module, *versions)
         invoke(_grant(space, None), event)
-        assert seen["own"]["text"].endswith("Expiry: none.") or seen["own"]["text"].endswith("Expiry: ."), seen["own"]
+        assert seen["own"]["text"].endswith(open_ended), seen["own"]
     return exercise
 
 
@@ -61,7 +63,8 @@ def _case(module, name, exercise):
 
 
 CASES = dict([
-    _case("notifications_machine_access", "notify_access", _expiry_exercise(_A, "notify_access", ("version",), "revoked")),
+    _case("notifications_machine_access", "notify_access", _expiry_exercise(
+        _A, "notify_access", ("version",), "granted", open_ended=("was granted.",))),
     _case("notifications_p2_certifications", "notify", _expiry_exercise(_C, "notify", ("version",), "revoked")),
     _case("notifications_p2_certifications", "notify_guest", _expiry_exercise(_C, "notify_guest", ("guest_version",), "revoked")),
 ])

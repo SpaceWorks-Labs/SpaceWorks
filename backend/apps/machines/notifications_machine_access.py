@@ -56,8 +56,9 @@ def notify_access(grant, event):
         own = content(render(space, "certifications", "requester", event, context))
     else:
         what = gettext(WORDS[event])
-        # A grant without an end says nothing about one: "Expiry: none." under a revoked access reads as if it went on.
-        text = (gettext("Your access to %(name)s was %(what)s. Expiry: %(expiry)s.") if expiry
+        # Only an access that goes on says when it ends: an expiry under a revoked one reads as if it did.
+        text = (gettext("Your access to %(name)s was %(what)s. Ask the machine's manager if you think this is a mistake.")
+                if event == "revoked" else gettext("Your access to %(name)s was %(what)s. Expiry: %(expiry)s.") if expiry
                 else gettext("Your access to %(name)s was %(what)s."))
         own = {"subject": gettext("Machine access %(what)s") % {"what": what},
                "text": text % {"name": label(grant), "what": what, "expiry": expiry}}

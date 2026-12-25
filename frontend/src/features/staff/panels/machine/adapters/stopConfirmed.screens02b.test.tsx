@@ -142,6 +142,35 @@ describe("F3: a stop of a pointer", () => {
   });
 });
 
+describe("F4: a bridge that does not know a move or the stop", () => {
+  const calibrate = () => show(<ShelfCalibrate makerspaceId={1} adapterId="a1" binding={binding({ capabilities: ["locate.calibrate"] })} />);
+
+  it("says why the pointer did not move, until the next move", async () => {
+    await calibrate();
+    await press("Jog left");
+    Object.assign(row("k1"), { status: "failed", result_code: "unknown_field" });
+    await wait(3);
+    expect(screen.getByRole("alert")).toHaveTextContent("The bridge refused this move (unknown_field). It may need an update.");
+    await press("Jog left");
+    expect(screen.queryByRole("alert")).toBeNull();
+    row("k2").status = "failed";
+    await wait(3);
+    expect(screen.getByRole("alert")).toHaveTextContent("The bridge refused this move. It may need an update.");
+  });
+
+  it("a move that a stop ended is no refusal, and a refused stop is the pointer warning", async () => {
+    await calibrate();
+    await press("Jog left");
+    await press("Stop pointing");
+    Object.assign(row("k1"), { status: "failed", result_code: "superseded" });
+    Object.assign(row("k2"), { status: "failed", result_code: "command_unknown" });
+    await wait(3);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(WARNING);
+    expect(screen.queryByText("Stopped.")).toBeNull();
+  });
+});
+
 describe("F3: a stop of a machine", () => {
   const controls = () => show(<AdapterControls makerspaceId={1} adapterId="a1" binding={binding({ target_type: "machine", machine_id: 3, capabilities: ["control"] })} name="Laser" disabled={false} />);
 

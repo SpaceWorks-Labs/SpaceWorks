@@ -1,13 +1,14 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, Field, RelativeTime } from "../../../../../components/ui";
 import { LoadedForm } from "../../../LoadedForm";
 import { UnitLimitNote, useUnitLimited } from "../../../units/unitLimit";
 import { adapterError, adapterErrorMessage, pointerName, targetTypeLabel } from "./adapterCopy";
-import { adapterKeys, adaptersApi, type Binding, type Pose, type TargetType } from "./adaptersApi";
+import { adapterKeys, adaptersApi, type AdapterCommand, type Binding, type Pose, type TargetType } from "./adaptersApi";
 import { useTargetLabel } from "./bindingTargets";
+import { commandEnd } from "./followCommand";
 import { PointerTargetSelect } from "./PointerTargetSelect";
 import { StopFailed, StopNotice } from "./StopFailed";
 import { COMMAND_WAIT_SECONDS, usePointerLight } from "./usePointerLight";
@@ -40,8 +41,20 @@ export function ShelfCalibrate({ makerspaceId, adapterId, binding }: { makerspac
   // Moving the pointer switches its light on (screens-02b-r4 F5).
   const light = usePointerLight(binding.id, pointerName(binding), adapterId);
   const check = useStopCheck("pointer", adapterId, binding.id, pointerName(binding));
+  /** The last move, as the bridge answered it. */
+  const [refused, setRefused] = useState<{ code: string } | null>(null);
+  const moves = useRef(0);
+  const moveOn = () => { setRefused(null); return ++moves.current; };
+  useEffect(() => () => { moves.current += 1; }, []);
   const off = (keepalive?: boolean) => adaptersApi.indicate(binding.id, { mode: "clear" }, keepalive);
-  const move = async (request: () => Promise<unknown>) => { check.moveOn(); await light.turnOn(request, off, LIGHT_SECONDS, COMMAND_WAIT_SECONDS); stop.reset(); check.reset(); };
+  const move = async (request: () => Promise<AdapterCommand>) => {
+    const mine = moveOn();
+    check.moveOn();
+    const row = await light.turnOn(request, off, LIGHT_SECONDS, COMMAND_WAIT_SECONDS);
+    stop.reset(); check.reset();
+    // An older bridge may refuse a move it does not know (screens-02b-r5 F4). One that a stop ended is no refusal.
+    void commandEnd(adapterId, row, () => moves.current === mine).then(end => { if (end?.status === "failed" && end.code !== "superseded") setRefused({ code: end.code }); });
+  };
   const stop = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off), onSuccess: row => check.follow(row, off) });
   const jog = useMutation({ networkMode: "always", mutationFn: (step: { dx?: number; dy?: number }) => move(() => adaptersApi.jog(binding.id, step)), onSuccess: () => setTyped(null) });
   const aim = useMutation({ networkMode: "always", mutationFn: (pose: Pose["pose"]) => move(() => adaptersApi.aim(binding.id, pose)) });
@@ -73,8 +86,9 @@ export function ShelfCalibrate({ makerspaceId, adapterId, binding }: { makerspac
         {Object.keys(axes).map(key => <Field key={key} label={key} className="w-32 min-w-0"><input className="desk-input w-full min-w-0" inputMode="decimal" value={axes[key]}
           onChange={event => setTyped({ ...axes, [key]: event.target.value })} /></Field>)}
         <button type="button" className="desk-button" disabled={!Object.keys(pose).length || aim.isPending} onClick={() => aim.mutate(pose)}>{t`Aim here`}</button>
-        <button type="button" className="desk-button" onClick={() => stop.mutate()}>{t`Stop pointing`}</button>
+        <button type="button" className="desk-button" onClick={() => { moveOn(); stop.mutate(); }}>{t`Stop pointing`}</button>
       </div>
+      {refused ? <p role="alert" className="text-sm text-danger">{refused.code ? t`The bridge refused this move (${ph({ code: refused.code })}). It may need an update.` : t`The bridge refused this move. It may need an update.`}</p> : null}
       {stop.isError ? <StopFailed what="pointer" error={stop.error} button={t`Stop pointing`} /> : null}
       {stop.isError ? null : <StopNotice check={check} button={t`Stop pointing`} />}
     </section>

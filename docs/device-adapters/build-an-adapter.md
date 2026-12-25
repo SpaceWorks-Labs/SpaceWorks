@@ -59,3 +59,7 @@ means every check passed. The kit imports only `apps.devices.protocol` and `apps
   reason to poll less often. After **any** refused ack, call `commands/lease` again at once: a stop may be waiting.
 - When the ack of a command or job answers `409 command_superseded`, a stop came after it. Undo what you started: stop the
   vendor job, switch the light off.
+- Answer a command you do not know, or one with a field you do not know and cannot safely ignore, with `outcome: "failed"`
+  and a short `result_code` (for example `command_unknown`). Never with `succeeded`, and never with silence: staff read
+  "stopped" on their screen only when you answered `succeeded`.
+- Answer `cancel_job` for a job you do not have, or that has ended, with `succeeded`: nothing of it runs.

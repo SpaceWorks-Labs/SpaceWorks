@@ -22,7 +22,9 @@ class ImportIdentityDecisionSerializer(serializers.Serializer):
     without_address = serializers.BooleanField(
         required=False, default=False,
         help_text="create_walk_in only: the address belongs to somebody else here, so the person arrives as a "
-                  "walk-in without it and without a sign-in, and can claim the records later.",
+                  "walk-in without it and without a sign-in, and can claim the records later. A submit that would "
+                  "create such a person with a sign-in is refused with 400, code address_held_here and address_held, "
+                  "the list of their archived ids.",
     )
 
     def validate(self, attrs):

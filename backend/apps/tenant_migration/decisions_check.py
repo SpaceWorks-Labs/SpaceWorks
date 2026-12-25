@@ -148,6 +148,18 @@ def _account_problems(clean, people, signs_in):
     return problems + address_problems(created)
 
 
+def address_refusals(decisions, people, signs_in):
+    """Archived ids of the people this import would create with a sign-in although an account here already uses
+    their address: ``portable_people.create_signing_person`` refuses each one, so the console asks first and
+    offers ``without_address`` for exactly these (import-without-address)."""
+    created = []
+    for item in decisions:
+        number = str(item["source_user_id"])
+        if item["identity_resolution"] != LINK and not item.get("without_address") and number in people and number in signs_in:
+            created.append(people[number])
+    return sorted(address_holders(created), key=lambda number: (len(number), number))
+
+
 def usable_accounts(ids):
     from apps.accounts.models import User
     from apps.accounts.staff_identity import person_q

@@ -64,3 +64,17 @@ class UploadIncompleteError(ImportStateError):
 
 class MembershipDependencyError(TenantMigrationProtocolError):
     code = "membership_dependency_conflict"
+
+
+class AddressHeldHere(ValueError):
+    """Created people with a sign-in whose address an account here already uses (import-without-address).
+
+    The console shows the message and offers ``without_address`` for exactly ``numbers``, the archived ids.
+    """
+    code = "address_held_here"
+
+    def __init__(self, numbers):
+        self.numbers = list(numbers)
+        super().__init__(gettext(
+            "An account here already uses the address of %(count)s person(s) below. For each one, link that account, "
+            "or add them as a walk-in without address or sign-in.") % {"count": len(self.numbers)})

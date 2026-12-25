@@ -36,6 +36,13 @@ class LegalPageWriteSerializer(serializers.Serializer):
     markdown = serializers.CharField(allow_blank=True, max_length=legal_pages.MAX_LENGTH, trim_whitespace=False)
     language = serializers.RegexField(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$|^$", required=False, allow_blank=True,
                                       default="", max_length=16)
+    expected_updated_at = serializers.DateTimeField(
+        required=False, allow_null=True,
+        help_text="The `updated_at` this text was edited from, or null when there was no own text yet. The page is then "
+                  "saved only if nobody saved it since (409 `stale_version`).")
+
+    def read_at(self):
+        return self.validated_data.get("expected_updated_at", legal_pages.NOT_CHECKED)
 
 
 class LegalPageLanguageQuerySerializer(serializers.Serializer):
@@ -87,7 +94,7 @@ class PlatformLegalPageView(RecentReauthenticationMixin, APIView):
         return Response(LegalPageSerializer(data).data)
 
     @extend_schema(tags=["Platform"], summary="Replace a privacy / terms page", request=LegalPageWriteSerializer,
-                   responses={200: LegalPageSerializer, **errors(400, 401, 403, 404)})
+                   responses={200: LegalPageSerializer, **errors(400, 401, 403, 404, 409)})
     def put(self, request, slug):
         slug = _slug(slug)
         body = LegalPageWriteSerializer(data=request.data)
@@ -96,7 +103,7 @@ class PlatformLegalPageView(RecentReauthenticationMixin, APIView):
         if not text:
             raise serializers.ValidationError({"markdown": gettext("Write the page, or delete it to use the default.")})
         with transaction.atomic():
-            row = legal_pages.set_platform_page(slug, language, text)
+            row = legal_pages.set_platform_page(slug, language, text, body.read_at())
             audit.record(request.user, "platform.legal_page_updated", target=None,
                          meta={"page": slug, "language": language, "action": "set", "length": len(text)})
         return Response(LegalPageSerializer(legal_pages.resolve(slug, language=row.language or None)).data)
@@ -133,7 +140,7 @@ class SpaceLegalPageView(APIView):
         return Response(LegalPageSerializer(legal_pages.resolve(_slug(slug), makerspace=space)).data)
 
     @extend_schema(tags=["Makerspaces"], summary="Set (or clear, when blank) a space's own privacy / terms text",
-                   request=LegalPageWriteSerializer, responses={200: LegalPageSerializer, **errors(400, 401, 403, 404)})
+                   request=LegalPageWriteSerializer, responses={200: LegalPageSerializer, **errors(400, 401, 403, 404, 409)})
     def put(self, request, makerspace_id, slug):
         slug = _slug(slug)
         space = self._space(request, makerspace_id)
@@ -143,7 +150,7 @@ class SpaceLegalPageView(APIView):
         body = LegalPageWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         with transaction.atomic():
-            text = legal_pages.set_space_override(space, slug, body.validated_data["markdown"])
+            text = legal_pages.set_space_override(space, slug, body.validated_data["markdown"], body.read_at())
             audit.record(request.user, "makerspace.legal_page_updated", makerspace=space, target=space,
                          meta={"page": slug, "action": "set" if text else "clear", "length": len(text)})
         return Response(LegalPageSerializer(legal_pages.resolve(slug, makerspace=space)).data)

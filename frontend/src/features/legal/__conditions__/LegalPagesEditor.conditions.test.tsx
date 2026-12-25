@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { apiError } from "../../../lib/api/errors";
+import { createQueryClient } from "../../../lib/queryClient";
 
 const { staffRequest, memberRequest, publicV1Request } = vi.hoisted(() => ({
   staffRequest: vi.fn(), memberRequest: vi.fn(), publicV1Request: vi.fn(),
@@ -42,7 +43,7 @@ it("saves legal text once and refreshes both the editor and public privacy query
   const saving = await screen.findByRole("button", { name: "Saving…" });
   expect(saving).toBeDisabled();
   fireEvent.click(saving);
-  expect(writes()).toEqual([[platform, { method: "PUT", body: '{"markdown":"New privacy text"}' }]]);
+  expect(writes()).toEqual([[platform, { method: "PUT", body: '{"markdown":"New privacy text","expected_updated_at":null}' }]]);
   finish();
   expect(await screen.findByText("Saved. Visitors see the new text now.")).toBeVisible();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page-editor", "platform", 0, "privacy"] });
@@ -121,7 +122,7 @@ it("confirms before clearing a space override and keeps the public page on the p
   fireEvent.click(save());
   fireEvent.click(dialog().getByRole("button", { name: "Use platform text" }));
   await waitFor(() => expect(textbox).toHaveAttribute("placeholder", "Platform privacy"));
-  expect(writes()).toEqual([[path, { method: "PUT", body: '{"markdown":""}' }]]);
+  expect(writes()).toEqual([[path, { method: "PUT", body: '{"markdown":"","expected_updated_at":null}' }]]);
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page", "privacy"] });
 });
 
@@ -158,4 +159,29 @@ it("keeps typed text when the same page is read again (screens-07 X2)", async ()
   staffRequest.mockResolvedValue(page("Changed elsewhere", "platform"));
   await client.refetchQueries();
   expect(screen.getByRole("textbox")).toHaveValue("Half written");
+});
+
+it("refuses a stale save, keeps the typed text, and saves over the newer text only when asked again (screens-04-r4 F5)", async () => {
+  let current = { ...page("Original terms", "platform"), updated_at: "2026-12-01T10:00:00Z" };
+  staffRequest.mockImplementation(async (_path, init) => {
+    if (init?.method !== "PUT") return current;
+    const sent = JSON.parse(init.body);
+    if (sent.expected_updated_at !== current.updated_at) throw apiError(409, { code: "stale_version", detail: "Someone changed this page." });
+    current = { ...page(sent.markdown, "platform"), updated_at: "2026-12-03T10:00:00Z" };
+    return current;
+  });
+  const client = createQueryClient();
+  render(<QueryClientProvider client={client}><MemoryRouter><LegalPagesEditor scope={{ kind: "platform" }} /></MemoryRouter></QueryClientProvider>);
+  const editor = await screen.findByRole("textbox");
+  await waitFor(() => expect(editor).toHaveValue("Original terms"));
+  fireEvent.change(editor, { target: { value: "My terms" } });
+  current = { ...page("A colleague's terms", "platform"), updated_at: "2026-12-02T10:00:00Z" };
+  fireEvent.click(screen.getByRole("button", { name: "Save page" }));
+  expect(await screen.findByText(/^This changed elsewhere while you were editing/)).toBeVisible();
+  expect(screen.getByText(/^Someone changed this while you were editing/)).toBeVisible();
+  expect(editor).toHaveValue("My terms");
+  expect(current.markdown).toBe("A colleague's terms");
+  fireEvent.click(screen.getByRole("button", { name: "Save page" }));
+  await waitFor(() => expect(current.markdown).toBe("My terms"));
+  expect(writes().map(([, init]) => JSON.parse(init.body).expected_updated_at)).toEqual(["2026-12-01T10:00:00Z", "2026-12-02T10:00:00Z"]);
 });

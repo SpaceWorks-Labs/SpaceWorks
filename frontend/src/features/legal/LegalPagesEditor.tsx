@@ -9,6 +9,7 @@ import { LegalMarkdown } from "./LegalMarkdown";
 import { LEGAL_SLUGS, legalTitle, type LegalPageBody, type LegalSlug } from "./legalApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../lib/useServerDraft";
 import { useUnsavedChanges } from "../events/stagedForms/UnsavedChanges";
 
@@ -47,9 +48,12 @@ function LegalPageForm({ slug, scope, onDirtyChange }: { slug: LegalSlug; scope:
   const own = scope.kind === "platform" ? page.data?.source === "platform" : page.data?.source === "space";
   // A space starts from blank (blank = use the platform text); the operator starts from what visitors see.
   const initial = page.data ? (own || scope.kind === "platform" ? page.data.markdown : "") : "";
-  const { value: draft, set: setDraft, reset: followServer } = useServerDraft(initial);
+  const { value: draft, set: setDraft, reset: followServer, changedElsewhere } = useServerDraft(initial);
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["legal-page", slug] })]);
-  const save = useMutation({ mutationFn: () => staffRequest<LegalPageBody>(path, { method: "PUT", body: JSON.stringify({ markdown: draft }) }),
+  // What this text was edited from: the server refuses the save (409 `stale_version`) when someone saved the page since. The
+  // text on screen without an own page is not a saved one, so it counts as none (screens-04-r4 F5).
+  const readAt = own ? page.data?.updated_at ?? null : null;
+  const save = useMutation({ mutationFn: () => staffRequest<LegalPageBody>(path, { method: "PUT", body: JSON.stringify({ markdown: draft, expected_updated_at: readAt }) }),
     onSuccess: data => { client.setQueryData(key, data); followServer(); void refresh(); } });
   const reset = useMutation({ mutationFn: () => staffRequest<void>(path, { method: "DELETE" }), onSuccess: () => { setConfirmReset(false); followServer(); void refresh(); } });
   const dirty = draft !== initial;
@@ -77,6 +81,7 @@ function LegalPageForm({ slug, scope, onDirtyChange }: { slug: LegalSlug; scope:
           placeholder={scope.kind === "space" ? page.data?.markdown : undefined} onChange={event => { setDraft(event.target.value); save.reset(); }} />}
       {blankPlatform ? <p className="text-sm text-muted">{t`Write the page, or return it to the shipped default.`}</p> : null}
       {errors.on("markdown") ? <p id={`${fieldId}-error`} className="text-sm text-danger">{errors.on("markdown")}</p> : null}
+      <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
       {errors.general && !confirmReset ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
       {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Saved. Visitors see the new text now.`}</LiveStatus> : null}
       <div className="flex flex-wrap gap-2">

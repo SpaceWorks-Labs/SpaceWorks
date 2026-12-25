@@ -69,7 +69,7 @@ describe("legal pages (parity A13)", () => {
     await waitFor(() => expect(box).toHaveAttribute("placeholder", "Platform text"));
     fireEvent.change(box, { target: { value: "# Ours" } });
     fireEvent.click(screen.getByRole("button", { name: "Save page" }));
-    await waitFor(() => expect(staff).toHaveBeenCalledWith("/admin/makerspace/4/legal-pages/privacy", { method: "PUT", body: JSON.stringify({ markdown: "# Ours" }) }));
+    await waitFor(() => expect(staff).toHaveBeenCalledWith("/admin/makerspace/4/legal-pages/privacy", { method: "PUT", body: JSON.stringify({ markdown: "# Ours", expected_updated_at: null }) }));
   });
 
   it("lets the operator return a page to the shipped default", async () => {

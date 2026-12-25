@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { API_URL, SEED } from "../helpers";
+import { API_URL, SEED, ownText } from "../helpers";
 import { MANAGER, StaffApi, staffConsole, unique } from "../r2";
 import { DESK, allRows, expectStaffPageGone, issuedRequest, makeReadyToBorrow, newContainer, newMember, newPerson, newProduct, newStaff, secondSpace } from "./support-a";
 import { bringBack, confirmIdentity } from "./support-b";
@@ -43,8 +43,11 @@ test("the activity list tells the story of one loan, by person and by item", asy
     await expect(table.getByText(new RegExp(`${person.name}|${person.account.username}`)).first()).toBeVisible({ timeout: 15_000 });
     const rows = await allRows<{ actor: number | null }>(staff, `/admin/audit-logs?makerspace=${staff.makerspaceId}&actor=${person.userId}`);
     expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.actor === person.userId), "the server gives this person's rows only").toBe(true);
+    await expect(table.getByRole("row").filter({ hasText: /:\d+/ }).filter({ hasNotText: new RegExp(`${person.name}|${person.account.username}`) }),
+      "nobody else's row is left").toHaveCount(0);
   });
-  await test.step("an Inventory Manager has none of the three pages, on screen or behind it", async () => {
+  await test.step("an Inventory Manager has neither the export nor the keys, on screen or behind it", async () => {
     const helper = await newStaff(request, staff, "Ivan", "inventory_manager");
     const desk = await newPerson(browser, DESK);
     await staffConsole(desk, "", helper.account);
@@ -64,10 +67,14 @@ test("the space's records are exported, opened, and hold this space only", async
   const theirs = await newProduct(annex, "Somebody else's vice", 1);
   await page.setViewportSize(DESK);
   await staffConsole(page, "data-export");
+  // An earlier export of the same space may still be ready: this one is followed by its own number.
+  const requested = page.waitForResponse((answer) => answer.request().method() === "POST" && answer.url().endsWith("/data-exports"));
   await page.getByRole("button", { name: "Request export" }).click();
+  const newest = (await (await requested).json() as { id: string }).id;
   const jobs = () => staff.get<{ id: string; status: string }[]>(`/admin/makerspace/${staff.makerspaceId}/data-exports`);
-  await expect.poll(async () => (await jobs())[0]?.status, { message: "the worker finished the export", timeout: 180_000, intervals: [2_000] }).toBe("available");
-  const newest = (await jobs())[0].id;
+  await expect.poll(async () => (await jobs()).find((job) => job.id === newest)?.status, { message: "the worker finished the export", timeout: 180_000, intervals: [2_000] }).toBe("available");
+  expect((await jobs())[0].id, "the newest export stands first").toBe(newest);
+  await page.reload();
   const download = page.getByRole("button", { name: "Download", exact: true }).first();
   await expect(download).toBeVisible({ timeout: 15_000 });
   const saving = page.waitForEvent("download");
@@ -108,14 +115,14 @@ test("a program gets a key for one thing; the key is changed, then stopped", asy
   await expect(create, "a key without any right is not made").toBeDisabled();
   await page.getByRole("group", { name: "API client scopes" }).getByRole("checkbox", { name: /public:catalogue:read/ }).check();
   await create.click();
-  await confirmIdentity(page, MANAGER, async () => { await expect(page.getByText("Copy the secret now.")).toBeVisible({ timeout: 15_000 }); });
+  await confirmIdentity(page, MANAGER, async () => { await expect(ownText(page, "Copy the secret now.")).toBeVisible({ timeout: 15_000 }); });
   const secretText = page.locator("p").filter({ hasText: /^[A-Za-z0-9_\-+/=]{24,}$/ }).first();
   const first = (await secretText.innerText()).trim();
   await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText(first)).toHaveCount(0);
+  await expect(ownText(page, first)).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(label).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(first), "never shown again").toHaveCount(0);
+  await expect(ownText(page, first), "never shown again").toHaveCount(0);
   type Client = { id: number; label: string; client_id: string };
   const client = (await allRows<Client>(staff, `/admin/makerspace/${staff.makerspaceId}/api-clients`)).find((row) => row.label === label)!;
   try {

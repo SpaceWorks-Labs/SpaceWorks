@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { SEED } from "../helpers";
+import { SEED, ownText } from "../helpers";
 import { MANAGER, StaffApi, rowsOf, staffConsole } from "../r2";
 import { ensureRecentAuthentication } from "../ui-overlap/seedResources";
-import { DESK, PHONE, expectNoSideScroll, expectOff, newProduct, newStaff, withModuleOff } from "./support-a";
+import { DESK, PHONE, expectNoSideScroll, expectOff, expectStaffPageGone, newProduct, newStaff, withModuleOff } from "./support-a";
 import { confirmIdentity, mailCount, moreAction, requireLocalStack } from "./support-b";
 
 // J31, reports: read, take away as a file, have them sent. No existing spec opens a report or saves a schedule.
@@ -31,11 +31,18 @@ function csvRows(text: string): number {
 async function save(page: Page, report: Report, format: "CSV" | "XLSX"): Promise<{ promised: number; file: Buffer }> {
   await moreAction(page, `Export ${format}`);
   const dialog = page.getByRole("dialog", { name: `Export ${report.title}` });
-  const promise = await dialog.getByText(/estimated rows?\.$/).innerText({ timeout: 20_000 });
+  const promise = await ownText(dialog, /estimated rows?\.$/).innerText({ timeout: 20_000 });
   const prepare = dialog.getByRole("button", { name: `Prepare ${format} in background` });
   const take = dialog.getByRole("button", { name: `Download ${format}` });
   await expect(prepare.or(take).first()).toBeVisible({ timeout: 20_000 });
-  if (await prepare.isVisible()) await prepare.click();
+  // A file prepared earlier for the same filters is still offered; it does not hold what was added since.
+  const again = dialog.getByRole("button", { name: "Prepare a fresh file" });
+  const start = await prepare.isVisible() ? prepare : await again.isVisible() ? again : null;
+  if (start) {
+    const asked = page.waitForResponse((answer) => answer.request().method() === "POST" && /\/jobs$/.test(new URL(answer.url()).pathname));
+    await start.click();
+    expect((await asked).ok()).toBe(true);
+  }
   await expect(take).toBeVisible({ timeout: 120_000 });
   const saving = page.waitForEvent("download");
   await take.click();
@@ -59,7 +66,7 @@ test("every report opens, and one is taken away as CSV and as XLSX with every ro
   page.on("response", (answer) => { if (answer.status() >= 500 && answer.url().includes("/analytics/")) broken.push(`${answer.status()} ${answer.url()}`); });
   for (const report of reports) {
     await list.getByRole("button", { name: report.title, exact: true }).first().click();
-    const section = page.getByRole("main").getByRole("button", { name: new RegExp(`^${report.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( Contains personal data)?$`), expanded: true });
+    const section = page.getByRole("main").getByRole("button", { name: new RegExp(`^${report.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s*Contains personal data)?$`), expanded: true });
     await expect(section, report.title).toBeVisible();
     const panel = page.getByRole("main").locator("section").filter({ has: section }).last();
     await expect(panel.getByText(/^Loading /), report.title).toHaveCount(0, { timeout: 30_000 });
@@ -95,7 +102,7 @@ test("a weekly report: refused with a bad address, made, sent now, changed and d
   const drawer = page.getByRole("dialog", { name: "Scheduled reports" });
   await drawer.getByRole("button", { name: "New schedule" }).click();
   const form = drawer.getByRole("form", { name: "New report schedule" });
-  await form.getByLabel("Report", { exact: true }).selectOption({ label: report.title });
+  await form.getByRole("combobox", { name: "Report", exact: true }).selectOption({ label: report.title });
   await form.getByLabel("Cadence").selectOption({ label: "Weekly" });
   const address = form.getByLabel("Recipient emails");
   const create = form.getByRole("button", { name: "Create schedule" });
@@ -116,7 +123,7 @@ test("a weekly report: refused with a bad address, made, sent now, changed and d
   expect(made[0]).toMatchObject({ cadence: "weekly", makerspace: staff.makerspaceId, report_key: report.key });
 
   await entry.getByRole("button", { name: "Run now" }).click();
-  await expect(entry.getByRole("link", { name: "Download the file" })).toBeVisible({ timeout: 60_000 });
+  await expect(drawer.getByRole("link", { name: "Download the file" })).toBeVisible({ timeout: 60_000 });
   const space = await staff.get<{ name: string }>(`/admin/makerspaces/${staff.makerspaceId}`);
   await expect.poll(() => mailCount(to, `[${space.name}] Scheduled report: ${report.title}`, since), { timeout: 30_000 }).toBe(1);
 
@@ -131,7 +138,7 @@ test("a weekly report: refused with a bad address, made, sent now, changed and d
     await expectOff(staff, `/admin/makerspaces/${staff.makerspaceId}/report-schedules`);
     const forced = await staff.call("POST", `/admin/report-schedules/${made[0].id}/run-now`, {}, false);
     expect(forced.status, "nothing is sent while reports are off").toBeGreaterThanOrEqual(400);
-    await page.goto(page.url());
+    await expectStaffPageGone(page, "reports");
     await expect(page.getByRole("navigation").getByRole("link", { name: "Reports", exact: true })).toHaveCount(0);
   });
 
@@ -139,8 +146,11 @@ test("a weekly report: refused with a bad address, made, sent now, changed and d
   await page.getByRole("button", { name: "Schedule…" }).click();
   await entry.getByRole("button", { name: `Actions for ${report.title}` }).click();
   await page.getByRole("menuitem", { name: /^Delete/ }).click();
-  await page.getByRole("dialog", { name: "Delete schedule" }).getByRole("button", { name: "Delete schedule" }).click();
-  await confirmIdentity(page, MANAGER, () => expect(drawer.getByText(to)).toHaveCount(0, { timeout: 15_000 }));
+  const sure = page.getByRole("dialog", { name: "Delete schedule" });
+  await sure.getByRole("button", { name: "Delete schedule" }).click();
+  await confirmIdentity(page, MANAGER, () => expect(sure).toBeHidden({ timeout: 15_000 }));
+  await expect(drawer).toBeVisible();
+  await expect(ownText(drawer, to)).toHaveCount(0, { timeout: 15_000 });
   expect((await schedules(staff)).some((row) => row.id === made[0].id)).toBe(false);
   expect(mailCount(to, `[${space.name}] Scheduled report: ${report.title}`, since)).toBe(1);
 });

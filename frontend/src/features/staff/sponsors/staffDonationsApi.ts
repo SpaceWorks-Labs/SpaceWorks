@@ -13,13 +13,15 @@ export type StaffDonation = {
   payment_id: number | null; payment_status: string; created_at: string; paid_at: string | null;
   cancelled_at: string | null; pii_masked?: boolean; recognize_publicly?: boolean;
   open_claim?: { id: number; reference: string; paid_on: string; status: string } | null;
+  awaiting_confirmation?: boolean;
 };
 export type StaffCampaign = {
   id: number; kind: "campaign" | "fund"; name: string; slug: string; description: string; goal_amount: string | null;
   currency: string; starts_at: string | null; ends_at: string | null; is_active: boolean; is_public: boolean;
-  raised_amount?: string;
+  raised_amount?: string; status?: "inactive" | "scheduled" | "ended" | "open";
 };
-export type CampaignInput = Omit<StaffCampaign, "id" | "currency" | "raised_amount">;
+export const campaignStatus = (row: StaffCampaign) => row.status ?? (row.is_active ? "open" : "inactive");
+export type CampaignInput = Omit<StaffCampaign, "id" | "currency" | "raised_amount" | "status">;
 /** Decision 242(m): one tax-exemption registration of the non-profit profile. */
 export type TaxExemption = { scheme: string; number: string; valid_from: string; valid_until: string };
 export type DonationSettings = {

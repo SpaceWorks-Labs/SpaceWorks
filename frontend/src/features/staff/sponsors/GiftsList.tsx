@@ -20,7 +20,10 @@ export function GiftsList({ makerspaceId, campaigns, canRecord, taxOn, moneyOn =
   const [status, setStatus] = useState("");
   const [campaign, setCampaign] = useState("");
   const [recording, setRecording] = useState(false);
-  const filters = new URLSearchParams({ ...(status ? { status } : {}), ...(campaign ? { campaign } : {}) }).toString();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const filters = new URLSearchParams({ ...(status ? { status } : {}), ...(campaign ? { campaign } : {}),
+    ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString();
   const gifts = useQuery({ queryKey: donationStaffKeys.gifts(makerspaceId, filters),
     queryFn: () => donationStaffApi.gifts(makerspaceId, filters) });
   const exportCsv = useMutation({ mutationFn: () => donationStaffApi.exportCsv(makerspaceId, filters) });
@@ -32,6 +35,10 @@ export function GiftsList({ makerspaceId, campaigns, canRecord, taxOn, moneyOn =
       {campaigns.length ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Campaign`}<select className="desk-input"
         value={campaign} onChange={event => setCampaign(event.target.value)}><option value="">{t`All`}</option>
         {campaigns.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label> : null}
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t({ id: "fundraising.gifts.from", message: "From date" })}
+        <input type="date" className="desk-input" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t({ id: "fundraising.gifts.to", message: "To date" })}
+        <input type="date" className="desk-input" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} /></label>
       <div className="ml-auto flex flex-wrap gap-2">
         <button type="button" className="desk-button-ghost" disabled={exportCsv.isPending}
           onClick={() => exportCsv.mutate()}>{exportCsv.isPending ? t`Preparing CSV…` : t`Download CSV`}</button>
@@ -47,7 +54,8 @@ export function GiftsList({ makerspaceId, campaigns, canRecord, taxOn, moneyOn =
     {gifts.data && !gifts.data.length ? <EmptyState message={t`No gifts yet. Share your donation page, or record one received in person.`} /> : null}
     {gifts.data?.map(gift => <ListRow key={gift.id} title={t`${ph({ giftAmount: formatMoney(gift.amount, gift.currency) })} · ${ph({ donorName: gift.donor_name || t`Anonymous` })}`}
       identity={{ kind: "date", date: gift.created_at }}
-      meta={[SOURCE_LABELS[gift.source], gift.campaign_name, gift.is_guest ? t`Guest` : "",
+      meta={[gift.awaiting_confirmation ? t({ id: "fundraising.gift.awaiting", message: "Waiting for a second person to confirm" }) : "",
+        SOURCE_LABELS[gift.source], gift.campaign_name, gift.is_guest ? t`Guest` : "",
         gift.recognize_publicly ? t`Named on the campaign page` : "",
         gift.wants_tax_receipt ? (gift.donor_pan_masked ? t`Tax receipt asked · PAN ${ph({ donorPanMasked: gift.donor_pan_masked })}` : t`Tax receipt asked`) : ""]
         .filter(Boolean).join(" · ")}

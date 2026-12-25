@@ -26,11 +26,14 @@ from .gates import donation_write as tenant_write
 
 from .gates import DONATIONS, DonationRefused, scoped, staff_space
 from .models import Donation
+from .net import kept, returned_amounts
+from .period import PERIOD_PARAMETERS, in_period, method_and_reference
 from .serializers_staff import DonationSerializer
 from .views_staff import ERRORS, TAG, gift_or_404, payments_by_gift
 
 EXPORT_FIELDS = ("id", "created_at", "paid_at", "status", "source", "amount", "currency", "campaign", "donor_name",
-                 "donor_email", "guest", "recurring", "recognize_publicly", "tax_receipt_number", "payment_status")
+                 "donor_email", "guest", "recurring", "recognize_publicly", "tax_receipt_number", "payment_status",
+                 "method", "reference")
 
 
 class DonorSerializer(serializers.Serializer):
@@ -50,16 +53,20 @@ class ClaimDecisionSerializer(serializers.Serializer):
     note = serializers.CharField(required=False, allow_blank=True, max_length=300, default="")
 
 
-def donors(rows, active_pledgers, *, masked):
+def donors(rows, active_pledgers, *, masked, returned=None):
+    returned = returned or {}
     groups = defaultdict(lambda: {"gifts": 0, "totals": defaultdict(Decimal), "last": None, "recognized": False})
     names = {}
     for gift in rows:
-        key = f"account:{gift.donor_id}" if gift.donor_id else f"guest:{(gift.donor_email or '').lower()}"
+        email = (gift.donor_email or "").lower()
+        # Without an account or an e-mail nothing says two gifts are one person's.
+        key = f"account:{gift.donor_id}" if gift.donor_id else f"guest:{email}" if email else f"gift:{gift.pk}"
         group = groups[key]
         names.setdefault(key, (gift.donor_name, gift.donor_email, gift.donor_id is None))
-        if gift.status == Donation.Status.PAID:
+        amount = kept(gift.amount, returned.get(gift.pk, 0))
+        if gift.status == Donation.Status.PAID and (amount or not returned.get(gift.pk)):
             group["gifts"] += 1
-            group["totals"][gift.currency] += gift.amount
+            group["totals"][gift.currency] += amount
             group["recognized"] = group["recognized"] or gift.recognize_publicly
         if group["last"] is None or gift.created_at > group["last"]:
             group["last"] = gift.created_at
@@ -86,12 +93,13 @@ class DonorListView(APIView):
         from .models import DonationPledge
 
         staff_space(request.user, makerspace_id, DONATIONS)
-        rows = scoped(request.user, Donation, makerspace_id).exclude(status=Donation.Status.CANCELLED)[:5000]
+        rows = list(scoped(request.user, Donation, makerspace_id).exclude(status=Donation.Status.CANCELLED)[:5000])
         # Model rows, not values_list: a guest's email is scoped PII, decrypted on load.
         pledgers = {f"account:{row.donor_id}" if row.donor_id else f"guest:{(row.donor_email or '').lower()}"
                     for row in scoped(request.user, DonationPledge, makerspace_id).filter(status="active")[:5000]}
         masked = not pii_visible(request.user, makerspace_id)
-        return Response(DonorSerializer(donors(rows, pledgers, masked=masked), many=True).data)
+        returned = returned_amounts(makerspace_id, [row.pk for row in rows])
+        return Response(DonorSerializer(donors(rows, pledgers, masked=masked, returned=returned), many=True).data)
 
 
 class DonationExportView(APIView):
@@ -101,7 +109,7 @@ class DonationExportView(APIView):
                    description="Names and emails of givers, never a PAN or address. A superadmin needs an open PII "
                                "window (`pii_access_required`). Audited `donation.exported`.",
                    parameters=[OpenApiParameter("status", str, required=False),
-                               OpenApiParameter("campaign", int, required=False)],
+                               OpenApiParameter("campaign", int, required=False), *PERIOD_PARAMETERS],
                    responses={(200, "text/csv"): OpenApiTypes.STR, **ERRORS})
     def get(self, request, makerspace_id):
         from apps.admin_api.exports import csv_response
@@ -112,16 +120,18 @@ class DonationExportView(APIView):
         rows = scoped(request.user, Donation, makerspace_id).select_related("campaign")
         status = request.query_params.get("status") or ""
         campaign = str(request.query_params.get("campaign") or "")
+        rows = in_period(rows, space, request.query_params)
         rows = rows.filter(status=status) if status else rows
         rows = rows.filter(campaign_id=int(campaign)) if campaign.isdigit() else rows
         rows = list(rows[:20000])
         payments = payments_by_gift(rows, makerspace_id)
+        paid_by = method_and_reference(payments)
         table = [EXPORT_FIELDS] + [(
             gift.pk, gift.created_at.isoformat(), gift.paid_at.isoformat() if gift.paid_at else "", gift.status,
             gift.source, str(gift.amount), gift.currency, gift.campaign.name if gift.campaign_id else "",
             gift.donor_name, gift.donor_email, gift.donor_id is None, gift.pledge_id is not None,
             gift.recognize_publicly, (gift.tax_receipt or {}).get("number", ""),
-            getattr(payments.get(gift.pk), "status", "")) for gift in rows]
+            getattr(payments.get(gift.pk), "status", ""), *paid_by.get(gift.pk, ("", ""))) for gift in rows]
         with tenant_write(space.pk):
             audit.record(request.user, "donation.exported", makerspace=space, target=space, meta={
                 "rows": len(rows), "status": status, "campaign_id": int(campaign) if campaign.isdigit() else None})

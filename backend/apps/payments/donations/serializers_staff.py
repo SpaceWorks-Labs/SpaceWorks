@@ -5,6 +5,8 @@ superadmin without a PII window reads them masked. The PAN is never returned in 
 only `donor_pan_masked` (last four), itself masked for that superadmin.
 """
 
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.payments.money_fields import CurrencyAmountsMixin, MoneyField
@@ -12,6 +14,7 @@ from apps.payments.money_fields import CurrencyAmountsMixin, MoneyField
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.payments.serializers_reconciliation import ManualSettlementSerializer
 
+from .campaign_slugs import free_slug
 from .models import Donation, DonationCampaign, DonationPledge, DonationSettings
 from .nonprofit import SCHEMES, clean_exemptions
 from .tax_receipts import mask_pan
@@ -19,13 +22,43 @@ from .tax_receipts import mask_pan
 
 class CampaignSerializer(serializers.ModelSerializer):
     raised_amount = serializers.SerializerMethodField(help_text="Received gifts, in the campaign's currency.")
+    status = serializers.SerializerMethodField(help_text="`inactive`, `scheduled`, `ended` or `open` now.")
 
     class Meta:
         model = DonationCampaign
         fields = ("id", "kind", "name", "slug", "description", "goal_amount", "raised_amount", "currency",
-                  "starts_at", "ends_at", "is_active", "is_public", "created_at", "updated_at")
+                  "starts_at", "ends_at", "is_active", "is_public", "status", "created_at", "updated_at")
         read_only_fields = ("id", "currency", "raised_amount", "created_at", "updated_at")
-        extra_kwargs = {"description": {"max_length": 5000}}
+        extra_kwargs = {"description": {"max_length": 5000},
+                        "slug": {"required": False, "allow_blank": True,
+                                 "help_text": "The link name. Left out or blank, the server makes one from the name."}}
+
+    def create(self, validated):
+        if not validated.get("slug"):
+            space = validated["makerspace"]
+            validated["slug"] = free_slug(validated["name"], lambda slug: DonationCampaign.objects.filter(
+                makerspace=space, slug=slug).exists())
+        return self._saved(lambda: super(CampaignSerializer, self).create(validated))
+
+    def update(self, instance, validated):
+        if not validated.get("slug"):
+            validated.pop("slug", None)  # a blank box keeps the link people already have
+        return self._saved(lambda: super(CampaignSerializer, self).update(instance, validated))
+
+    def _saved(self, save):
+        try:
+            with transaction.atomic():
+                return save()
+        except IntegrityError as exc:
+            if "donation_campaign_slug_unique" not in str(exc):
+                raise
+            raise serializers.ValidationError(
+                {"slug": [gettext("Another campaign already uses this link name.")]}) from None
+
+    def get_status(self, obj) -> str:
+        from .reports import _status
+
+        return _status(obj, timezone.now())
 
     def get_raised_amount(self, obj) -> str:
         from .views_public import raised
@@ -95,6 +128,8 @@ class DonationSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
     is_guest = serializers.SerializerMethodField()
     donor_address = serializers.SerializerMethodField()
     open_claim = serializers.SerializerMethodField()
+    awaiting_confirmation = serializers.SerializerMethodField(
+        help_text="Recorded as received and waiting for a second person to confirm it.")
     pii_account_fields = ("donor_pan_masked", "donor_address")
 
     class Meta:
@@ -102,13 +137,17 @@ class DonationSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
         fields = ("id", "campaign", "campaign_name", "pledge", "period_start", "donor", "is_guest", "donor_name",
                   "donor_email", "donor_note", "amount", "currency", "source", "status", "wants_tax_receipt",
                   "donor_pan_masked", "donor_address", "tax_receipt_number", "payment_id", "payment_status",
-                  "recognize_publicly", "open_claim", "created_at", "paid_at", "cancelled_at")
+                  "recognize_publicly", "open_claim", "awaiting_confirmation", "created_at", "paid_at",
+                  "cancelled_at")
 
     def get_open_claim(self, obj) -> dict | None:
         """The giver's open "I've paid" claim (reference and date), decided in the Donations area."""
         claim = (self.context.get("claims") or {}).get(obj.pk)
         return {"id": claim.pk, "reference": claim.reference, "paid_on": claim.paid_on,
                 "status": claim.status} if claim else None
+
+    def get_awaiting_confirmation(self, obj) -> bool:
+        return obj.pk in (self.context.get("awaiting") or ())
 
     def _payment(self, obj):
         return (self.context.get("payments") or {}).get(obj.pk)

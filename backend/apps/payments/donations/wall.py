@@ -15,6 +15,7 @@ from apps.makerspaces.local_time import to_local
 from apps.makerspaces.platform import feature_enabled
 
 from .models import Sponsor, SponsorEventLink
+from .net import kept, returned_amounts
 
 LIMIT = 60
 
@@ -62,6 +63,9 @@ def supporters(campaign):
     from .models import Donation
 
     paid = Donation.objects.filter(campaign=campaign, status=Donation.Status.PAID)
+    gifts = dict(paid.values_list("pk", "amount"))
+    returned = returned_amounts(campaign.makerspace_id, gifts)
+    paid = paid.exclude(pk__in=[pk for pk, amount in gifts.items() if returned[pk] and not kept(amount, returned[pk])])
     accounts = paid.filter(donor__isnull=False).values("donor_id").distinct().count()
     guests = paid.filter(donor__isnull=True).count()
     names = []

@@ -15,7 +15,7 @@ import { DonorsList } from "./DonorsList";
 import { GiftsList } from "./GiftsList";
 import { PledgesList } from "./PledgesList";
 import { SponsorsSection } from "./SponsorsSection";
-import { donationStaffApi, donationStaffKeys, type StaffCampaign } from "./staffDonationsApi";
+import { campaignStatus, donationStaffApi, donationStaffKeys, type StaffCampaign } from "./staffDonationsApi";
 import { UnitLimitNote, useUnitLimited } from "../units/unitLimit";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { RefundCaseRow } from "../refunds/RefundCaseRow";
@@ -24,7 +24,7 @@ import { CASE_STATUS_TABS, type RefundCase } from "../refunds/refundsApi";
 import { isRetryable } from "../../../lib/api/errors";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
 
-type Space = { id: number; name?: string; enabled_modules?: string[]; enabled_features?: string[] };
+type Space = { id: number; slug?: string; name?: string; enabled_modules?: string[]; enabled_features?: string[] };
 
 /** Filter on the server before pagination; subject authority still governs every decision. */
 function FundraisingRefunds({ makerspaceId, canDecide }: { makerspaceId: number; canDecide: boolean }) {
@@ -57,7 +57,7 @@ function FundraisingRefunds({ makerspaceId, canDecide }: { makerspaceId: number;
 }
 
 function CampaignProgress({ campaigns }: { campaigns: StaffCampaign[] }) {
-  const open = campaigns.filter(row => row.is_active);
+  const open = campaigns.filter(row => campaignStatus(row) === "open");
   if (!open.length) return <EmptyState message={t`No open campaigns. Gifts go to the space in general.`} />;
   return <ul className="grid gap-3">{open.map(row => {
     const raised = Number(row.raised_amount ?? 0);
@@ -120,7 +120,7 @@ export function DonationsArea({ makerspace, actions, isSuperadmin = false }: {
     {needsCampaigns && campaigns.isLoading ? <LogoLoader size={48} className="min-h-16 py-3" /> : null}
     {active === "overview" && campaigns.isSuccess ? <CampaignProgress campaigns={rows} /> : null}
     {active === "gifts" && !campaigns.error ? <GiftsList makerspaceId={makerspace.id} campaigns={rows} canRecord={canRecord} taxOn={taxOn} moneyOn={moneyOn} /> : null}
-    {active === "campaigns" && campaigns.isSuccess ? <CampaignsEditor makerspaceId={makerspace.id} campaigns={rows} canRecord={canRecord} /> : null}
+    {active === "campaigns" && campaigns.isSuccess ? <CampaignsEditor makerspaceId={makerspace.id} makerspaceSlug={makerspace.slug} campaigns={rows} canRecord={canRecord} /> : null}
     {active === "pledges" ? <PledgesList makerspaceId={makerspace.id} canRecord={canRecord} /> : null}
     {active === "donors" ? <DonorsList makerspaceId={makerspace.id} /> : null}
     {active === "sponsors" ? <SponsorsSection makerspaceId={makerspace.id} canRecordPayment={canRecord && !unitLimited} moneyOn={moneyOn} /> : null}

@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.makerspaces.local_time import local_now
 from apps.operations.report_types import ReportResult
+from apps.payments.donations.net import kept, returned_amounts
 from apps.payments.money import minor_unit_exponent, trim_money
 
 ZERO = Decimal("0.00")
@@ -79,8 +80,13 @@ def _campaign_rows(space, date_range):
     for campaign in campaigns.values():
         groups[(campaign.pk, campaign.currency)]
     paid = _within(Donation.objects.filter(makerspace=space, status=Donation.Status.PAID), "paid_at", date_range)
-    for campaign_id, currency, amount, donor_id in paid.values_list("campaign_id", "currency", "amount", "donor_id"):
+    received = list(paid.values_list("pk", "campaign_id", "currency", "amount", "donor_id"))
+    returned = returned_amounts(space.pk, [row[0] for row in received])
+    for gift_id, campaign_id, currency, amount, donor_id in received:
         group = groups[(campaign_id, currency)]
+        if returned[gift_id] and not kept(amount, returned[gift_id]):
+            continue  # returned in full: no money, no gift and no giver
+        amount = kept(amount, returned[gift_id])
         group["raised"] += amount
         group["gifts"] += 1
         if donor_id is None:
@@ -144,9 +150,10 @@ def _pledge_rows(space, date_range):
         "pk", "status", "amount", "currency", "interval", "campaign", "campaign__name")
     gifts = defaultdict(list)
     period_gifts = _within(Donation.objects.filter(makerspace=space, pledge__isnull=False), "created_at", date_range)
-    for pledge_id, status, amount, period_start in period_gifts.values_list("pledge_id", "status", "amount",
-                                                                            "period_start"):
-        gifts[pledge_id].append((status, amount, period_start))
+    periods = list(period_gifts.values_list("pk", "pledge_id", "status", "amount", "period_start"))
+    returned = returned_amounts(space.pk, [row[0] for row in periods])
+    for gift_id, pledge_id, status, amount, period_start in periods:
+        gifts[pledge_id].append((status, kept(amount, returned[gift_id]), period_start))
     groups = defaultdict(lambda: {"count": 0, "per_period": ZERO, "per_month": ZERO, "paid": 0, "paid_amount": ZERO,
                                   "missed": 0, "outstanding": ZERO})
     names = {}

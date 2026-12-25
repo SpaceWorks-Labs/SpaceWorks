@@ -8,7 +8,7 @@ details, a hidden count or a PAN.
 from decimal import Decimal
 
 
-from django.db.models import Q, Sum
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.makerspaces.local_time import to_local
@@ -28,6 +28,7 @@ from apps.hardware_requests.throttles import DonationCodeClientThrottle
 from apps.makerspaces.platform import feature_enabled
 from apps.payments.money_fields import currency_text
 from apps.tenant_migration.gate_runtime import tenant_write
+from .net import kept, returned_amounts
 
 from . import serializers_public as s
 from .gates import DONATIONS, PLEDGES, SPONSORS, DonationRefused, donation_write, public_space, require_feature, tax_key
@@ -81,9 +82,10 @@ def raised(campaign):
     # Only gifts in the campaign's own currency count against its goal (PAY-REVIEW 0.12.0): a gift
     # takes the space's CURRENT default currency, so a mid-campaign change would otherwise add
     # rupees to dollars in a figure shown beside the goal. `reports.py` already splits by currency.
-    total = Donation.objects.filter(campaign=campaign, status=Donation.Status.PAID,
-                                    currency=campaign.currency).aggregate(t=Sum("amount"))["t"]
-    return total or Decimal("0.00")
+    gifts = dict(Donation.objects.filter(campaign=campaign, status=Donation.Status.PAID,
+                                         currency=campaign.currency).values_list("pk", "amount"))
+    returned = returned_amounts(campaign.makerspace_id, gifts)
+    return sum((kept(amount, returned[pk]) for pk, amount in gifts.items()), Decimal("0.00"))
 
 
 class DonationPageView(_Read, APIView):

@@ -6,20 +6,19 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { EmptyState, Field, ListRow, Modal, StatusPill } from "../../../components/ui";
-import { donationStaffApi, donationStaffKeys, type CampaignInput, type StaffCampaign } from "./staffDonationsApi";
+import { campaignStatus, donationStaffApi, donationStaffKeys, type CampaignInput, type StaffCampaign } from "./staffDonationsApi";
 import { fundraisingError } from "./staffSponsorsApi";
 import { EventTimeInput } from "../../events/EventTimeInput";
 
 const blank: CampaignInput = { kind: "campaign", name: "", slug: "", description: "", goal_amount: null, starts_at: null,
   ends_at: null, is_active: true, is_public: true };
-const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 function CampaignForm({ makerspaceId, campaign, onClose }: { makerspaceId: number; campaign?: StaffCampaign; onClose: () => void }) {
   const client = useQueryClient();
   const [form, setForm] = useState<CampaignInput>(campaign ? { ...campaign } : blank);
   const save = useMutation({
     mutationFn: () => campaign ? donationStaffApi.updateCampaign(makerspaceId, campaign.id, form)
-      : donationStaffApi.createCampaign(makerspaceId, { ...form, slug: form.slug || slugify(form.name) }),
+      : donationStaffApi.createCampaign(makerspaceId, form),  // the server names the link
     onSuccess: () => { void client.invalidateQueries({ queryKey: donationStaffKeys.campaigns(makerspaceId) }); onClose(); },
   });
   const set = (patch: Partial<CampaignInput>) => setForm(current => ({ ...current, ...patch }));
@@ -52,19 +51,46 @@ function CampaignForm({ makerspaceId, campaign, onClose }: { makerspaceId: numbe
 }
 
 /** Campaigns (a goal and a window) and funds (always open) a gift can go to. */
-export function CampaignsEditor({ makerspaceId, campaigns, canRecord }: {
-  makerspaceId: number; campaigns: StaffCampaign[]; canRecord: boolean;
+export function CampaignsEditor({ makerspaceId, makerspaceSlug, campaigns, canRecord }: {
+  makerspaceId: number; makerspaceSlug?: string; campaigns: StaffCampaign[]; canRecord: boolean;
 }) {
   const [editing, setEditing] = useState<StaffCampaign | "new" | null>(null);
   return <div className="grid gap-4">
     {canRecord ? <button type="button" className="desk-button justify-self-start" onClick={() => setEditing("new")}>{t`New campaign`}</button> : null}
     {!campaigns.length ? <EmptyState message={t`No campaigns yet. Gifts go to the space in general.`} /> : null}
-    {campaigns.map(row => <ListRow key={row.id} title={row.name} identity={{ kind: "icon", icon: "Info", tone: "neutral" }}
+    {campaigns.map(row => <div key={row.id} className="grid gap-2"><ListRow title={row.name} identity={{ kind: "icon", icon: "Info", tone: "neutral" }}
       meta={[row.kind === "fund" ? t`Fund` : t`Campaign`, row.goal_amount ? t`Goal ${ph({ goalAmount: formatMoney(row.goal_amount, row.currency) })}` : "",
         row.ends_at ? t`Closes ${ph({ endsAt: formatDate(row.ends_at) })}` : ""].filter(Boolean).join(" · ")}
-      right={<div className="flex items-center gap-2"><StatusPill label={row.is_active ? t`Open` : t`Closed`} tone={row.is_active ? "success" : "neutral"} />
-        {canRecord ? <button type="button" className="desk-button-ghost" onClick={() => setEditing(row)}>{t`Edit`}</button> : null}</div>} />)}
+      right={<div className="flex items-center gap-2"><CampaignPill row={row} />
+        {canRecord ? <button type="button" className="desk-button-ghost" onClick={() => setEditing(row)}>{t`Edit`}</button> : null}</div>} />
+      {makerspaceSlug ? <CampaignLink makerspaceSlug={makerspaceSlug} row={row} /> : null}</div>)}
     {editing ? <CampaignForm makerspaceId={makerspaceId} campaign={editing === "new" ? undefined : editing}
       onClose={() => setEditing(null)} /> : null}
+  </div>;
+}
+
+function CampaignPill({ row }: { row: StaffCampaign }) {
+  const state = campaignStatus(row);
+  const label = state === "open" ? t`Open` : state === "ended" ? t({ id: "fundraising.campaign.ended", message: "Ended" })
+    : state === "scheduled" ? t({ id: "fundraising.campaign.scheduled", message: "Not yet open" }) : t`Closed`;
+  return <StatusPill label={label} tone={state === "open" ? "success" : "neutral"} />;
+}
+
+/** The address to send supporters, or why there is none to send. */
+function CampaignLink({ makerspaceSlug, row }: { makerspaceSlug: string; row: StaffCampaign }) {
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
+  if (!row.is_public || campaignStatus(row) !== "open") {
+    return <p className="text-sm text-muted">{!row.is_public
+      ? t({ id: "fundraising.campaign.linkHidden", message: "No public link: not shown on the donation page." })
+      : t({ id: "fundraising.campaign.linkClosed", message: "No public link while it is not taking gifts." })}</p>;
+  }
+  const url = `${window.location.origin}/m/${encodeURIComponent(makerspaceSlug)}/donate/campaign/${encodeURIComponent(row.slug)}`;
+  return <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+    <a className="min-w-0 break-all underline" href={url} target="_blank" rel="noreferrer">{url}</a>
+    <button type="button" className="desk-button-ghost min-h-11" onClick={() => void Promise.resolve()
+      .then(() => navigator.clipboard.writeText(url)).then(() => setCopied("yes"), () => setCopied("failed"))}>
+      {t({ id: "fundraising.campaign.copyLink", message: "Copy link" })}</button>
+    <span role="status">{copied === "yes" ? t({ id: "fundraising.campaign.linkCopied", message: "Link copied" })
+      : copied === "failed" ? t({ id: "fundraising.campaign.copyFailed", message: "Could not copy. Select the address instead." }) : null}</span>
   </div>;
 }

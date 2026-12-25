@@ -21,6 +21,7 @@ from .gates import donation_write as tenant_write
 from . import serializers_staff as s
 from .gates import DONATIONS, PLEDGES, TAX, require_feature, scoped, staff_space, tax_key
 from .models import Donation, DonationCampaign, DonationPledge, DonationSettings
+from .period import PERIOD_PARAMETERS, in_period
 from .serializers_public import PledgeActionSerializer
 
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer),
@@ -38,6 +39,16 @@ def payments_by_gift(rows, makerspace_id):
     ids = [row.pk for row in rows]
     return {payment.subject_id: payment for payment in Payment.objects.filter(
         makerspace_id=makerspace_id, subject_type=Payment.SubjectType.DONATION, subject_id__in=ids)}
+
+
+def awaiting_by_gift(payments):
+    """Gift ids whose offline receipt waits for a second person (one query)."""
+    from apps.payments.models import SettlementConfirmation
+
+    by_payment = {payment.pk: gift_id for gift_id, payment in payments.items()}
+    return {by_payment[pk] for pk in SettlementConfirmation.objects.filter(
+        payment_id__in=list(by_payment), status=SettlementConfirmation.Status.AWAITING,
+    ).values_list("payment_id", flat=True)}
 
 
 def claims_by_gift(payments):
@@ -147,18 +158,20 @@ class DonationListView(APIView):
 
     @extend_schema(tags=TAG, summary="Gifts received and pending",
                    parameters=[OpenApiParameter("status", str, required=False),
-                               OpenApiParameter("campaign", int, required=False)],
+                               OpenApiParameter("campaign", int, required=False), *PERIOD_PARAMETERS],
                    responses={200: s.DonationSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
-        staff_space(request.user, makerspace_id, DONATIONS)
+        space = staff_space(request.user, makerspace_id, DONATIONS)
         rows = scoped(request.user, Donation, makerspace_id).select_related("campaign")
+        rows = in_period(rows, space, request.query_params)
         if request.query_params.get("status"):
             rows = rows.filter(status=request.query_params["status"])
         if str(request.query_params.get("campaign") or "").isdigit():
             rows = rows.filter(campaign_id=int(request.query_params["campaign"]))
         rows = list(rows[:500])
         payments = payments_by_gift(rows, makerspace_id)
-        context = {"request": request, "payments": payments, "claims": claims_by_gift(payments)}
+        context = {"request": request, "payments": payments, "claims": claims_by_gift(payments),
+                   "awaiting": awaiting_by_gift(payments)}
         return Response(s.DonationSerializer(rows, many=True, context=context).data)
 
     @extend_schema(tags=TAG, summary="Record a gift received in person",
@@ -185,7 +198,8 @@ class DonationListView(APIView):
                                         settlement=data["settlement"], campaign=open_campaign(
                                             space, data["campaign"], staff=True), note=data["note"],
                                         tax=tax, recognize=data["recognize_publicly"])
-        context = {"request": request, "payments": payments_by_gift([donation], makerspace_id)}
+        payments = payments_by_gift([donation], makerspace_id)
+        context = {"request": request, "payments": payments, "awaiting": awaiting_by_gift(payments)}
         return Response(s.DonationSerializer(donation, context=context).data, status=201)
 
 

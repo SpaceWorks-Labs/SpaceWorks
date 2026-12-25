@@ -17,10 +17,15 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
   const client = useQueryClient();
   const [form, setForm] = useState<DeskGiftInput>({ amount: "", donor_name: "", donor_email: "", campaign: null, note: "",
     wants_tax_receipt: false, donor_pan: "", donor_address: "", settlement: { method: "cash", reference: "", received_at: now() } });
+  const [waiting, setWaiting] = useState(false);
   const save = useMutation({
     mutationFn: () => donationStaffApi.recordDesk(makerspaceId, {
       ...form, settlement: { ...form.settlement, received_at: new Date(form.settlement.received_at).toISOString() } }),
-    onSuccess: () => { invalidateFundraising(client, makerspaceId); onClose(); },
+    onSuccess: gift => {
+      invalidateFundraising(client, makerspaceId);
+      if (gift?.awaiting_confirmation) setWaiting(true);  // recorded, but not received until a second person agrees
+      else onClose();
+    },
   });
   const set = (patch: Partial<DeskGiftInput>) => setForm(current => ({ ...current, ...patch }));
   const settle = (patch: Partial<DeskGiftInput["settlement"]>) => set({ settlement: { ...form.settlement, ...patch } });
@@ -28,6 +33,12 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
   const problems = fieldErrors(save.error);
   const general = save.error && !["amount", "donor_name", "donor_email", "donor_pan", "donor_address", "campaign"].some(key => problems[key])
     ? fundraisingError(save.error) : "";
+  if (waiting) return <Modal open onClose={onClose} title={t`Record a gift received in person`}>
+    <div className="grid gap-3">
+      <p role="status">{t({ id: "fundraising.gift.awaitingDone", message: "Waiting for a second person to confirm. The gift counts as received once they do." })}</p>
+      <button type="button" className="desk-button justify-self-end" onClick={onClose}>{t({ id: "fundraising.gift.awaitingClose", message: "Close" })}</button>
+    </div>
+  </Modal>;
   return <Modal open onClose={onClose} title={t`Record a gift received in person`}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <div className="grid gap-3 sm:grid-cols-2">

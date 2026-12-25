@@ -89,13 +89,14 @@ describe("recurring pledges (PledgesList)", () => {
 describe("campaigns and funds (CampaignsEditor)", () => {
   const campaign = { id: 4, kind: "campaign", name: "Roof fund", slug: "roof", description: "", goal_amount: "500", currency: "usd",
     starts_at: null, ends_at: null, is_active: true, is_public: true } as unknown as StaffCampaign;
-  it("creates a campaign with a slug made from the name", async () => {
+  // The server makes the link name (EV-F34): a browser slug of a Malayalam name was empty.
+  it("creates a campaign from its name and leaves the link name to the server", async () => {
     wrap(<CampaignsEditor makerspaceId={1} campaigns={[]} canRecord />);
     fireEvent.click(screen.getByRole("button", { name: "New campaign" }));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "New Roof" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(JSON.parse(String(writes()[0][1].body))).toMatchObject({ name: "New Roof", slug: "new-roof" });
+    expect(JSON.parse(String(writes()[0][1].body))).toMatchObject({ name: "New Roof", slug: "" });
   });
   it("a refused name sits on the Name field and the typed values stay", async () => {
     staffRequest.mockImplementation(async () => { throw apiError(400, { slug: ["A campaign with this address already exists."] }); });

@@ -20,7 +20,7 @@ from apps.devices import (
     services_adapter_artifacts, services_adapter_credentials, services_adapter_history, services_adapter_label,
     services_adapter_locate, services_adapter_profile, services_adapter_recording, services_adapter_safety,
     services_adapter_webhook, services_integration_bindings, services_printer_bindings,
-    services_shelf_check, services_shelf_pointer, telemetry_drops, views_adapter_admin_logs, views_adapter_member,
+    services_shelf_check, services_shelf_pointer, shared_authority, telemetry_drops, views_adapter_admin_logs, views_adapter_member,
 )
 from apps.devices.adapters.schema import CODE
 from apps.devices.authentication import _positive
@@ -166,8 +166,14 @@ class DeviceAuditTests(SimpleTestCase):
 
     def test_credential_list_zero_filters_instead_of_returning_everyone(self):
         with (patch.object(services_adapter_credentials, "authorize_staff"),
-              patch.object(services_adapter_credentials.AdapterCredential.objects, "filter") as rows):
-            found = services_adapter_credentials.list_credentials(Mock(), 1, 0)
+              patch.object(services_adapter_credentials.AdapterCredential.objects, "filter") as rows,
+              patch.object(services_adapter_credentials, "narrow_user_queryset",
+                           side_effect=lambda queryset, *_args: queryset) as narrowed):
+            actor = Mock()
+            found = services_adapter_credentials.list_credentials(actor, 1, 0)
+        # The person's own unit limit is applied to the whole space's rows before the one person is picked.
+        ordered = rows.return_value.select_related.return_value.order_by.return_value
+        narrowed.assert_called_once_with(ordered, actor, 1, "user_id", services_adapter_credentials.SCOPE)
         filtered = rows.return_value.select_related.return_value.order_by.return_value.filter
         filtered.assert_called_once_with(user_id=0)
         self.assertIs(found, filtered.return_value)
@@ -267,7 +273,8 @@ class DeviceAuditTests(SimpleTestCase):
 
     def test_config_push_rechecks_whole_adapter_scope_under_lock(self):
         device = SimpleNamespace(makerspace_id=1)
-        with (patch.object(services_adapter_config, "scoped_adapter", side_effect=[device, PermissionDenied]) as scope,
+        with (patch.object(shared_authority, "scoped_adapter", side_effect=[device, PermissionDenied]) as scope,
+              patch.object(shared_authority, "require_device_authority") as shared,
               patch.object(services_adapter_config, "lock_tenant") as lock,
               patch.object(services_adapter_config.transaction, "atomic", return_value=nullcontext()),
               self.assertRaises(PermissionDenied) as raised):
@@ -276,6 +283,7 @@ class DeviceAuditTests(SimpleTestCase):
         self.assertEqual((raised.exception.status_code, raised.exception.get_codes()), (403, "permission_denied"))
         self.assertEqual(scope.call_count, 2)
         scope.assert_called_with(actor, device_id, whole=True)
+        shared.assert_called_once_with(actor, device)
         lock.assert_called_once_with(1)
 
     def test_retention_bounds_attempts_even_when_deletion_fails(self):

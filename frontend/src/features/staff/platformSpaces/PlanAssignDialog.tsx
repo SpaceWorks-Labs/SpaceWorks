@@ -7,6 +7,7 @@ import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "./ActionDialog";
 import { useAssignPlan, usePlans, useSpacePlan } from "./plansApi";
 import type { HealthCard } from "./spacesApi";
+import { boxText, typedNumberOrNaN } from "../../../lib/typedNumber";
 
 /** Assign a hosting plan (with an optional trial) or remove it; without a plan the fair-use defaults apply. */
 export function PlanAssignDialog({ card, onClose }: { card: HealthCard; onClose: () => void }) {
@@ -17,7 +18,9 @@ export function PlanAssignDialog({ card, onClose }: { card: HealthCard; onClose:
   const [trial, setTrial] = useState("");
   const [removing, setRemoving] = useState(false);
   const chosen = planId || (current.data ? String(current.data.plan.id) : "");
-  const trialDays = trial.trim() === "" ? null : Number(trial);
+  // r4 F3 (decision 2326): text the browser could not read is NaN and refused, never "keep the current trial".
+  const trialDays = trial.trim() === "" ? null : typedNumberOrNaN(trial, 0, "en-US");
+  const trialProblem = trialDays === null || (Number.isInteger(trialDays) && trialDays >= 0) ? undefined : t`Enter the trial days as a whole number of 0 or more, or leave it empty.`;
   // Decision 2200: the plan a space already has, with no trial length typed, is not a change to save.
   const samePlan = Boolean(current.data) && chosen === String(current.data?.plan.id);
   const unchanged = !removing && samePlan && trialDays === null;
@@ -43,8 +46,8 @@ export function PlanAssignDialog({ card, onClose }: { card: HealthCard; onClose:
       {plans.isLoading ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : null}
       <ErrorBlock error={plans.error} resource={t`hosting plans`} onRetry={() => { void plans.refetch(); }} />
       <Field label={t`Trial days (optional)`} hint={samePlan ? t`Leave empty to keep the current trial as it is. A number starts a new trial from today; 0 means no trial.`
-        : t`Leave empty to use the plan's own trial length. 0 means no trial.`}>
-        <input className="desk-input" type="number" min={0} inputMode="numeric" value={trial} onChange={event => setTrial(event.target.value)} />
+        : t`Leave empty to use the plan's own trial length. 0 means no trial.`} error={trialProblem}>
+        <input className="desk-input" type="number" min={0} inputMode="numeric" value={trial.replace("\u0000", "")} onChange={event => setTrial(boxText(event.target))} />
       </Field>
     </> : <p className="text-sm text-ink">{t`The space falls back to the fair-use defaults.`}</p>}
     {plan ? <label className="flex min-h-11 items-center gap-3 text-sm text-ink">

@@ -5,7 +5,7 @@ import { EventTimeInput } from "../../events/EventTimeInput";
 import { CustomFieldsEditor } from "./CustomFieldsEditor";
 import { cleanForMode, modeAllows } from "./stageDraft";
 import type { ContentMode, StageDraft, StagePlan } from "./types";
-import { NumberInput } from "../../../components/ui/NumberInput";
+import { NumberInput, OptionalNumberInput } from "../../../components/ui/NumberInput";
 
 const MODES = (): Record<ContentMode, string> => ({ files_and_links: t`Files and links`, files_only: t`Files only`,
   links_only: t`Links only`, presentation: t`Presentation (nothing to upload; a deck is optional)` });
@@ -18,7 +18,6 @@ export function StageFields({ stage, index, last, plan, onChange }: Props) {
   const set = (patch: Partial<StageDraft>) => onChange({ ...stage, ...patch });
   const allow = modeAllows(stage.content_mode);
   const label = stage.name || t`stage ${ph({ number: index + 1 })}`;
-  const number = (value: string) => (value.trim() === "" ? null : Number(value));
   return <div className="grid gap-4">
     <div className="grid gap-3 md:grid-cols-2">
       <Field label={t`Stage name`}><input className="desk-input min-h-11" maxLength={120} required value={stage.name} onChange={e => set({ name: e.target.value })} /></Field>
@@ -39,10 +38,10 @@ export function StageFields({ stage, index, last, plan, onChange }: Props) {
     </fieldset>
     <fieldset className="grid gap-3 md:grid-cols-2"><legend className="font-semibold text-ink">{t`Requirements`}</legend>
       {allow.minFiles ? <Field label={t`Fewest files`}><NumberInput className="desk-input min-h-11" min={0} max={100} value={stage.min_files} onChange={next => set({ min_files: next })} /></Field> : null}
-      {allow.files ? <Field label={t`Most files (empty = up to 100)`}><input className="desk-input min-h-11" type="number" min={1} max={100} value={stage.max_files ?? ""} onChange={e => set({ max_files: number(e.target.value) })} /></Field> : null}
-      {allow.files ? <Field label={t`Largest file in MB (empty = the type's limit)`}><input className="desk-input min-h-11" type="number" min={1}
-        value={stage.max_bytes_per_file ? Math.round(stage.max_bytes_per_file / MB) : ""} onChange={e => set({ max_bytes_per_file: e.target.value ? Number(e.target.value) * MB : null })} /></Field> : null}
-      {allow.links ? <Field label={t`Most links (empty = up to 30)`}><input className="desk-input min-h-11" type="number" min={1} max={30} value={stage.max_links ?? ""} onChange={e => set({ max_links: number(e.target.value) })} /></Field> : null}
+      {allow.files ? <Field label={t`Most files (empty = up to 100)`}><OptionalNumberInput className="desk-input min-h-11" min={1} max={100} value={stage.max_files} onChange={max_files => set({ max_files })} /></Field> : null}
+      {allow.files ? <Field label={t`Largest file in MB (empty = the type's limit)`}><OptionalNumberInput className="desk-input min-h-11" min={1}
+        value={stage.max_bytes_per_file === null || stage.max_bytes_per_file === 0 ? null : Math.round(stage.max_bytes_per_file / MB)} onChange={mb => set({ max_bytes_per_file: mb === null ? null : mb * MB })} /></Field> : null}
+      {allow.links ? <Field label={t`Most links (empty = up to 30)`}><OptionalNumberInput className="desk-input min-h-11" min={1} max={30} value={stage.max_links} onChange={max_links => set({ max_links })} /></Field> : null}
     </fieldset>
     {allow.requiredKinds ? <Choices legend={t`Required link kinds`} options={plan.link_kinds} value={stage.required_link_kinds} onChange={v => set({ required_link_kinds: v })} /> : null}
     {allow.files ? <Choices legend={t`Accepted file types (none ticked = every type)`} options={plan.families} value={stage.accepted_families} onChange={v => set({ accepted_families: v })} /> : null}

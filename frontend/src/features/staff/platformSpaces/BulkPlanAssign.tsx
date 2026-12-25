@@ -7,6 +7,7 @@ import { usePlans } from "./plansApi";
 import { healthKey, type HealthCard } from "./spacesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { boxText, typedNumberOrNaN } from "../../../lib/typedNumber";
 
 const LIMIT = 50;
 
@@ -26,7 +27,8 @@ export function BulkPlanAssign({ cards }: { cards: HealthCard[] }) {
   const [confirming, setConfirming] = useState(false);
   const blockedId = useId();
   const selected = picked.filter(id => hosted.some(card => card.id === id));
-  const trialDays = trial.trim() === "" ? undefined : Number(trial);
+  // r4 F3 (decision 2326): text the browser could not read is NaN and refused, never "use the plan's own trial".
+  const trialDays = trial.trim() === "" ? undefined : typedNumberOrNaN(trial, 0, "en-US");
   const assign = useMutation({
     mutationFn: () => staffRequest<{ assigned: number; makerspace_ids: number[] }>("/admin/platform/spaces/plan-bulk", { method: "POST",
       body: JSON.stringify({ makerspace_ids: selected, plan_id: Number(planId), ...(trialDays === undefined ? {} : { trial_days: trialDays }) }) }, "platform"),
@@ -58,7 +60,7 @@ export function BulkPlanAssign({ cards }: { cards: HealthCard[] }) {
           {(plans.data ?? []).filter(plan => plan.is_active).map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
         </select></Field>
         <Field label={t`Trial days (optional)`} hint={t`Leave empty to use the plan's own trial length.`}>
-          <input className="desk-input" type="number" min={0} inputMode="numeric" value={trial} onChange={event => setTrial(event.target.value)} />
+          <input className="desk-input" type="number" min={0} inputMode="numeric" value={trial.replace("\u0000", "")} onChange={event => setTrial(boxText(event.target))} />
         </Field>
       </div>
       {plans.isError ? <ErrorBlock error={plans.error} resource={t`the plans`} onRetry={() => { void plans.refetch(); }} /> : null}

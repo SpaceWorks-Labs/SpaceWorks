@@ -63,7 +63,11 @@ def test_a_member_is_mailed_directly_whatever_the_payments_matrix_says(mailoutbo
 
 
 def test_only_the_orders_own_guest_address_gets_the_status_link(mailoutbox):
-    _space, actor, order, _ = _sale("b23-link")
+    _space, actor, order, _ = _sale("b23-link", receipt_email="own@example.test")
+    # An online guest proved this address with a code; a desk address is replaced by a confirmed correction.
+    ShopOrder.objects.filter(pk=order.pk).update(channel=ShopOrder.Channel.ONLINE, pickup_at="space")
+    order.refresh_from_db()
+    mailoutbox.clear()
     assert _send(actor, order, "own@example.test")["sent"]
     assert _send(actor, order, "other@example.test")["sent"]
     bodies = {mail.to[0]: mail.body for mail in mailoutbox}

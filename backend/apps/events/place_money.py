@@ -4,12 +4,16 @@ The first ticket's charge holds the place's own part; every paid ticket-type cha
 difference, on the charge of the person who paid it. For each charge: who paid, what for this place,
 and what went back and how. A reader that needs "how much of this seat went back" asks here and
 counts nothing itself.
+
+Every amount is money as charged, so tax added on top is inside `paid` as it is inside the refunds, and
+`left` may be refunded as it is. `price` is the same part without that tax, for comparing list prices.
 """
 
 from dataclasses import dataclass
 from decimal import Decimal
 
 from apps.payments.constants import PAID_PAYMENT_STATUSES
+from apps.payments.refund_policy import round_down
 
 ZERO = Decimal("0")
 
@@ -20,6 +24,8 @@ class ChargeMoney:
     payer_id: int | None
     #: What this charge took for this place.
     paid: Decimal
+    #: The same part before any tax added on top.
+    price: Decimal = ZERO
     #: Paid out, on its way or waiting through a refund case (ordinary, price drop, cheaper ticket).
     case: Decimal = ZERO
     #: Refunded by staff outside every case.
@@ -90,6 +96,19 @@ def _own_charge(payment):
     return Refund.counted_total(payment) - hand + waiting, hand, lost
 
 
+def _as_charged(payment, price):
+    """A price of this charge with the tax that was added on top of it."""
+    snapshot = getattr(payment, "tax_snapshot", None) or {}
+    figures = snapshot.get("figures") or {}
+    if snapshot.get("inclusive") or not figures:
+        return price
+    entered = Decimal(snapshot.get("entered_amount") or figures["taxable"])
+    gross = Decimal(figures["gross"])
+    if entered <= 0 or gross <= entered:
+        return price
+    return round_down(price * gross / entered, payment.currency)
+
+
 def place_money(registration=None, *, seat=None):
     """`[ChargeMoney]`, the first ticket's charge first, then each paid change, oldest first. A charge
     that was never paid (free, waived, still open) holds nothing and is left out."""
@@ -112,7 +131,7 @@ def place_money(registration=None, *, seat=None):
         charges += [(order_payment(order), order.total, True) for order in EventOrder.objects.filter(
             source_registration=registration, kind=EventOrder.Kind.TYPE_CHANGE,
             status=EventOrder.Status.PAID).order_by("paid_at", "pk")]
-    recorded = (open_items.for_registration(registration.event.makerspace_id, registration.pk)
+    recorded = (open_items.rows_for_registration(registration.event.makerspace_id, registration.pk)
                 if registration is not None else {})
 
     result = []
@@ -121,16 +140,19 @@ def place_money(registration=None, *, seat=None):
             continue
         unknown = ZERO
         if index == 0 and seat is not None:
+            # A pass is already split from the charged amount.
             part = place_share(seat, payment)
+            price, part = part, part if getattr(seat.order, "kind", None) == EventOrder.Kind.PASS else _as_charged(payment, part)
             back = returned(seat.order, payment)
             hand, case, unknown = back.by_hand(seat.pk), back.of(seat.pk) - back.by_hand(seat.pk), back.unknown
             provider = _own_charge(payment)[2] if own else ZERO
         else:
+            price, part = part, _as_charged(payment, part)
             case, hand, provider = _own_charge(payment)
-        kept = recorded.get(payment.pk) or {"recorded": ZERO, "settled": ZERO, "since": None}
-        since = open_items.hand_refunds(payment, kept["since"]) if own and kept["since"] is not None else ZERO
+        standing = (open_items.outstanding(payment, recorded[payment.pk], seat if index == 0 else None)
+                    if payment.pk in recorded else open_items.Standing())
         result.append(ChargeMoney(
-            payment=payment, payer_id=payment.member_id, paid=part, case=case, hand=hand, provider=provider,
-            settled=kept["settled"], open=max(kept["recorded"] - kept["settled"] - since, ZERO),
+            payment=payment, payer_id=payment.member_id, paid=part, price=price, case=case, hand=hand, provider=provider,
+            settled=standing.settled, open=standing.open,
             declined=_declined(payment, registration, seat if index == 0 else None), unknown=unknown))
     return result

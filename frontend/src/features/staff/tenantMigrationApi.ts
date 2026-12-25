@@ -1,4 +1,5 @@
 import { staffRequest } from "../../lib/api";
+import { StructuredApiError } from "../../lib/api/errors";
 import type {
   ClosureApproval,
   ClosureApprovalCreate,
@@ -9,6 +10,7 @@ import type {
   DeploymentIdentity,
   ImportCreate,
   ImportDecisionList,
+  ImportIdentityDecision,
   ImportJob as GeneratedImportJob,
   ImportRun,
   MigrationExportCreate,
@@ -118,7 +120,15 @@ export const completeImportUpload = (jobId: string) =>
   staffRequest<ImportJob>(`${platformBase}/imports/${jobId}/archive/complete`, { method: "POST" });
 export const listImportIdentities = (jobId: string) =>
   staffRequest<ClosureIdentity[]>(`${platformBase}/imports/${jobId}/identity-decisions`);
-export const submitIdentityDecisions = (jobId: string, payload: ImportDecisionList) =>
+/** `without_address` (backend-B07 r5): the server takes it before the generated types are regenerated. */
+export type IdentityDecisionInput = ImportIdentityDecision & { without_address?: boolean };
+/** The archived ids a submit was refused for because an account here already uses their address (400 `address_held_here`). */
+export function addressHeldIds(error: unknown): string[] {
+  if (!(error instanceof StructuredApiError) || error.code !== "address_held_here") return [];
+  const ids = error.body.address_held;
+  return Array.isArray(ids) ? ids.map(String) : [];
+}
+export const submitIdentityDecisions = (jobId: string, payload: Omit<ImportDecisionList, "decisions"> & { decisions: IdentityDecisionInput[] }) =>
   staffRequest<ImportJob>(`${platformBase}/imports/${jobId}/identity-decisions`, {
     method: "POST", body: JSON.stringify(payload),
   });

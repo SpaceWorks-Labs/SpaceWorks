@@ -3,17 +3,19 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  addressHeldIds,
   listImportIdentities,
   submitIdentityDecisions,
   tenantMigrationKeys,
-  type ImportIdentityDecision,
+  type IdentityDecisionInput,
   type ImportJob,
 } from "./tenantMigrationApi";
 import { TargetAccountPicker } from "./TargetAccountPicker";
 import { ErrorText } from "./tenantMigrationUi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
-type DraftDecision = Omit<ImportIdentityDecision, "source_user_id">;
+type DraftDecision = Omit<IdentityDecisionInput, "source_user_id">;
 
 const defaultDecision: DraftDecision = {
   identity_resolution: "create_walk_in",
@@ -24,6 +26,8 @@ const defaultDecision: DraftDecision = {
 export function TenantMigrationIdentityDecisions({ job, active = true }: { job: ImportJob; active?: boolean }) {
   const client = useQueryClient();
   const [drafts, setDrafts] = useState<Record<string, DraftDecision>>({});
+  // import-without-address: the people the server refused because an account here already uses their address.
+  const [heldIds, setHeldIds] = useState<string[]>([]);
   const identities = useQuery({
     queryKey: tenantMigrationKeys.identities(job.id),
     queryFn: () => listImportIdentities(job.id),
@@ -36,6 +40,10 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
         ...(drafts[String(identity.id)] ?? defaultDecision),
       })),
     }),
+    onError: (error) => {
+      const ids = addressHeldIds(error);
+      if (ids.length) setHeldIds(ids);
+    },
     onSuccess: (next) => {
       client.setQueryData(tenantMigrationKeys.import(job.id), next);
       client.invalidateQueries({ queryKey: tenantMigrationKeys.imports });
@@ -71,6 +79,7 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
                     onChange={(event) => update(identity.id, {
                       identity_resolution: event.target.value as DraftDecision["identity_resolution"],
                       target_user_id: event.target.value === "link_existing" ? decision.target_user_id : null,
+                      without_address: event.target.value === "link_existing" ? undefined : decision.without_address,
                     })}
                   >
                     <option value="create_walk_in">{t`Create walk-in`}</option>
@@ -93,6 +102,10 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
                   </select>
                 </label>
               </div> : null}
+              {choicesAvailable && heldIds.includes(String(identity.id)) ? (
+                <AddressHeldChoice id={`${job.id}-${identity.id}`} decision={decision}
+                  onChange={(withoutAddress) => update(identity.id, { without_address: withoutAddress })} />
+              ) : null}
             </article>
           );
         })}
@@ -109,10 +122,28 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
         >
           {submit.isPending ? <><BoxArt size={16} mono />{t`Submitting decisions…`}</> : t`Submit all identity decisions`}
         </button>
-      ) : submit.data ? <p className="mt-3 text-sm font-semibold text-success-ink">{t`Identity decisions accepted. Review the choices above before running the import.`}</p> : (
+      ) : submit.data ? <LiveStatus className="mt-3 text-sm font-semibold text-success-ink">{t`Identity decisions accepted. Review the choices above before running the import.`}</LiveStatus> : (
         <p className="mt-3 text-sm text-warn-ink">{t`Decisions were accepted in an earlier session. The API returns the exact people but not the saved mapping choices; verify the prior review record before running.`}</p>
       )}
       <ErrorText error={submit.error} field="decisions" />
     </section>
+  );
+}
+
+/** An account here already uses this person's address: link that account above, or bring them in without it. */
+function AddressHeldChoice({ id, decision, onChange }: { id: string; decision: DraftDecision; onChange: (withoutAddress: boolean) => void }) {
+  const hint = `address-held-${id}`;
+  return (
+    <div className="mt-3 grid gap-1 rounded-md border border-warn bg-warn-soft p-3">
+      <p className="text-sm text-warn-ink">{t`An account here already uses this person's address. Link that account, or add them without it.`}</p>
+      {decision.identity_resolution === "create_walk_in" ? <>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-ink">
+          <input type="checkbox" className="h-5 w-5 shrink-0" aria-describedby={hint} checked={Boolean(decision.without_address)}
+            onChange={(event) => onChange(event.target.checked)} />
+          {t`Add as a walk-in without address or sign-in`}
+        </label>
+        <p id={hint} className="text-sm text-muted">{t`They arrive as a walk-in without sign-in or staff role.`}</p>
+      </> : null}
+    </div>
   );
 }

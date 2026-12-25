@@ -1,0 +1,73 @@
+/** import-without-address: a person whose address an account here already uses can be added without it, on the screen. */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { LiveAnnouncer } from "../../components/ui/EmptyState";
+import { StructuredApiError } from "../../lib/api/errors";
+import { listenToAnnouncer } from "../../test/announcer";
+import { TenantMigrationIdentityDecisions } from "./TenantMigrationIdentityDecisions";
+import type { ImportJob } from "./tenantMigrationApi";
+
+const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
+
+const person = (id: number, name: string) => ({ id, username: name.toLowerCase(), email: `${name.toLowerCase()}@example.test`, first_name: name,
+  last_name: "", display_name: name, phone: "", date_joined: "2026-01-01T00:00:00Z" });
+const job = { id: "job-1", status: "awaiting_identity" } as ImportJob;
+const refused = new StructuredApiError(400, { detail: "An account here already uses the address of 1 person(s) below.", code: "address_held_here", address_held: ["12"] });
+const sent = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init.body)).decisions);
+
+beforeEach(() => {
+  staffRequest.mockReset();
+  let posts = 0;
+  staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => {
+    if (init?.method !== "POST") return [person(12, "Ada"), person(13, "Bo")];
+    posts += 1;
+    if (posts === 1) throw refused;
+    return { ...job, status: "ready" };
+  });
+});
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = (current: ImportJob) => <StrictMode><LiveAnnouncer><QueryClientProvider client={client}>
+    <TenantMigrationIdentityDecisions job={current} /></QueryClientProvider></LiveAnnouncer></StrictMode>;
+  const { rerender } = render(tree(job));
+  // The import panel passes the job the server answered with (setQueryData), which is now ready.
+  return { ready: () => rerender(tree({ ...job, status: "ready" } as ImportJob)) };
+}
+
+it("offers the walk-in without address only to the refused person, says what it means, and is accepted", async () => {
+  const { ready } = mount();
+  // The button waits for the list of people.
+  await screen.findByText("Ada");
+  fireEvent.click(screen.getByRole("button", { name: "Submit all identity decisions" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("already uses the address");
+  const choice = screen.getByRole("checkbox", { name: "Add as a walk-in without address or sign-in" });
+  expect(choice).toHaveAccessibleDescription("They arrive as a walk-in without sign-in or staff role.");
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  expect(within(screen.getByText("Ada").closest("article")!).getByRole("checkbox")).toBe(choice);
+  fireEvent.click(choice);
+  expect(choice).toBeChecked();
+  const log = listenToAnnouncer();
+  fireEvent.click(screen.getByRole("button", { name: "Submit all identity decisions" }));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()[1]).toEqual([
+    expect.objectContaining({ source_user_id: "12", identity_resolution: "create_walk_in", without_address: true }),
+    expect.not.objectContaining({ without_address: true }),
+  ]);
+  ready();
+  await waitFor(() => expect(log.said).toEqual(["Identity decisions accepted. Review the choices above before running the import."]));
+});
+
+it("drops the choice when the person is linked to the account here instead", async () => {
+  mount();
+  // The button waits for the list of people.
+  await screen.findByText("Ada");
+  fireEvent.click(screen.getByRole("button", { name: "Submit all identity decisions" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Add as a walk-in without address or sign-in" }));
+  fireEvent.change(screen.getByLabelText("Identity resolution for Ada"), { target: { value: "link_existing" } });
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByText("An account here already uses this person's address. Link that account, or add them without it.")).toBeVisible();
+});

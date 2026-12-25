@@ -1,9 +1,14 @@
 """Money that arrived for an invoice that was already settled or void: the operator sees it and may
-send it back. Nothing is refunded without that press (decision 2274)."""
+send it back. Nothing is refunded without that press (decision 2274).
+
+The request is written down before the money moves; "refunded" is written only when the provider says
+so, and the hourly lookup reads a refund that is still on its way."""
 import logging
+from datetime import timedelta
 
 import requests
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
@@ -11,68 +16,176 @@ from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.core.lock_order import lock_audited_rows
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
+from apps.payments.provider_values import provider_dict
 from apps.space_controls.errors import SpaceControlConflict
 
-from .models import HostingInvoice, PlatformHostingBillingSettings
+from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
 
 logger = logging.getLogger(__name__)
 FOUND = "managed_hosting.invoice_payment_mismatch"
+REQUESTED = "managed_hosting.invoice_extra_refund_requested"
+FAILED = "managed_hosting.invoice_extra_refund_failed"
 REFUNDED = "managed_hosting.invoice_extra_payment_refunded"
 PREFIX = "invoice_"  # reason of money for a closed invoice: "invoice_paid" or "invoice_void"
+# A refund the provider has never heard of this long after the request was never made.
+UNKNOWN_AFTER = timedelta(hours=1)
 
 
 def extra_payments_for(invoices):
-    """{invoice pk: [payment]} with one query for a whole list."""
+    """{invoice pk: [payment]} with a fixed number of queries for a whole list.
+
+    Money flagged on a closed invoice is extra. A wrong-amount payment on an open one becomes extra
+    once the invoice is closed by something else."""
     by_id = {invoice.pk: invoice for invoice in invoices}
-    rows = AuditLog.objects.filter(action__in=(FOUND, REFUNDED),
+    rows = AuditLog.objects.filter(action__in=(FOUND, REQUESTED, FAILED, REFUNDED),
                                    target_id__in=[str(pk) for pk in by_id]).order_by("pk")
-    found, refunded = {}, set()
+    settled = set(HostingInvoiceReceipt.objects.filter(invoice_id__in=by_id).values_list("invoice_id", "reference"))
+    found, history = {}, {}
     for row in rows:
         key = (int(row.target_id), str(row.meta.get("reference") or ""))
-        if row.action == REFUNDED:
-            refunded.add(key)
-        elif str(row.meta.get("reason") or "").startswith(PREFIX):
+        if row.action != FOUND:
+            history.setdefault(key, []).append(row)
+            continue
+        closed = by_id[key[0]].status != HostingInvoice.Status.OPEN
+        if str(row.meta.get("reason") or "").startswith(PREFIX) or (closed and key not in settled):
             found[key] = {"reference": key[1], "method": row.meta.get("method") or "",
                           "amount_minor": row.meta.get("paid_amount_minor"),
                           "currency": row.meta.get("paid_currency") or by_id[key[0]].currency}
     out = {pk: [] for pk in by_id}
     for key, item in found.items():
-        out[key[0]].append({**item, "refunded": key in refunded})
+        steps = history.get(key, [])
+        refunded = any(row.action == REFUNDED for row in steps)
+        pending = not refunded and bool(steps) and steps[-1].action == REQUESTED
+        out[key[0]].append({**item, "refunded": refunded, "pending": pending,
+                            "failures": sum(row.action == FAILED for row in steps),
+                            "requested_at": steps[-1].created_at if pending else None})
     return out
+
+
+def _item(invoice, reference):
+    found = extra_payments_for([invoice])[invoice.pk] if invoice else []
+    return next((row for row in found if row["reference"] == reference), None)
 
 
 def refund_extra_payment(actor, invoice_id, reference):
     require_platform_superadmin(actor)
     invoice = HostingInvoice.objects.filter(pk=invoice_id).first()
-    found = extra_payments_for([invoice])[invoice.pk] if invoice else []
-    item = next((row for row in found if row["reference"] == reference), None)
-    if item is None:
+    if _item(invoice, reference) is None:
         raise NotFound()
-    if item["refunded"]:
-        raise SpaceControlConflict("already_refunded", gettext("This payment has already been refunded."))
-    _send(PlatformHostingBillingSettings.load(), invoice, item)  # outside the lock
     with transaction.atomic():
         lock_audited_rows(HostingInvoice.objects.filter(pk=invoice_id), role="lock_only").get()
-        if not AuditLog.objects.filter(action=REFUNDED, target_id=str(invoice_id), meta__reference=reference).exists():
-            audit.record(actor, REFUNDED, makerspace=invoice.makerspace, target=invoice, meta={
-                "reference": reference, "amount_minor": item["amount_minor"], "currency": item["currency"]})
+        item = _item(invoice, reference)
+        if item["refunded"]:
+            raise SpaceControlConflict("already_refunded", gettext("This payment has already been refunded."))
+        if item["pending"]:
+            raise SpaceControlConflict("refund_pending", gettext(
+                "A refund of this payment was already sent. Waiting for the provider."))
+        audit.record(actor, "managed_hosting.invoice_extra_refund_requested", makerspace=invoice.makerspace,
+                     target=invoice, meta={"reference": reference, "amount_minor": item["amount_minor"],
+                                           "currency": item["currency"]})
+    outcome = _send(PlatformHostingBillingSettings.load(), invoice, item)  # outside the lock
+    _finish(actor, invoice, reference, outcome)
+    if outcome == "failed":
+        raise SpaceControlConflict("refund_refused", gettext(
+            "The payment provider did not make the refund. Check the payment at the provider."))
     return invoice
 
 
-def _send(settings_row, invoice, item):
-    from .online_lookup import TIMEOUT, stripe_api
+def _finish(actor, invoice, reference, outcome):
+    """Write a final answer once; anything else stays "sent, waiting for the provider"."""
+    if outcome not in ("done", "failed"):
+        return
+    with transaction.atomic():
+        lock_audited_rows(HostingInvoice.objects.filter(pk=invoice.pk), role="lock_only").get()
+        item = _item(invoice, reference)
+        if item is None or not item["pending"]:
+            return
+        if outcome == "done":
+            audit.record(actor, "managed_hosting.invoice_extra_payment_refunded", makerspace=invoice.makerspace,
+                         target=invoice, meta={
+                "reference": reference, "amount_minor": item["amount_minor"], "currency": item["currency"]})
+        else:
+            audit.record(actor, "managed_hosting.invoice_extra_refund_failed", makerspace=invoice.makerspace,
+                         target=invoice, meta={
+                "reference": reference, "amount_minor": item["amount_minor"], "currency": item["currency"]})
 
+
+def pending_refunds():
+    """[(invoice, reference)] of every refund the provider has not finally answered."""
+    ids = {int(pk) for pk in AuditLog.objects.filter(action=REQUESTED).values_list("target_id", flat=True)}
+    invoices = list(HostingInvoice.objects.filter(pk__in=ids).order_by("pk"))
+    found = extra_payments_for(invoices)
+    return [(invoice, item["reference"]) for invoice in invoices for item in found[invoice.pk] if item["pending"]]
+
+
+def follow_refund(settings_row, invoice, reference):
+    item = _item(invoice, reference)
+    if item is None or not item["pending"]:
+        return
+    outcome = _read(settings_row, item)
+    if outcome == "none" and timezone.now() - item["requested_at"] >= UNKNOWN_AFTER:
+        outcome = "failed"
+    _finish(None, invoice, reference, outcome)
+
+
+def _outcome(status):
+    if status in ("succeeded", "processed"):
+        return "done"
+    return "failed" if status in ("failed", "canceled") else "pending"
+
+
+def _razorpay(settings_row, method, path, **kwargs):
+    from .online_lookup import TIMEOUT
+
+    response = method(f"https://api.razorpay.com/v1/{path}", timeout=TIMEOUT,
+                      auth=(settings_row.razorpay_key_id, settings_row.secret("razorpay_key_secret")), **kwargs)
+    response.raise_for_status()
+    return response.json()
+
+
+def _send(settings_row, invoice, item):
+    """"done", "pending", "failed", or "unknown" when the answer was lost."""
+    from .online_lookup import stripe_api
+
+    reference = item["reference"]
+    key = f"hosting-extra-{invoice.pk}-{reference}-{item['failures']}"
+    amount = {} if item["amount_minor"] is None else {"amount": item["amount_minor"]}
     try:
         if item["method"] == "online_razorpay":
-            requests.post(f"https://api.razorpay.com/v1/payments/{item['reference']}/refund", timeout=TIMEOUT,
-                          json={}, auth=(settings_row.razorpay_key_id,
-                                         settings_row.secret("razorpay_key_secret"))).raise_for_status()
+            made = _razorpay(settings_row, requests.post, f"payments/{reference}/refund", json=amount,
+                             headers={"X-Refund-Idempotency": key})
         else:
-            stripe_api(settings_row).refunds.create(
-                params={"payment_intent": item["reference"]},
-                options={"idempotency_key": f"hosting-extra-{invoice.pk}-{item['reference']}"})
+            made = provider_dict(stripe_api(settings_row).refunds.create(
+                params={"payment_intent": reference, **amount}, options={"idempotency_key": key}))
+        return _outcome(made.get("status"))
     except Exception as exc:
         logger.warning("hosting_extra_refund_failed", extra={
             "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})
-        raise SpaceControlConflict("refund_refused", gettext(
-            "The payment provider did not make the refund. Check the payment at the provider.")) from exc
+        status = getattr(exc, "http_status", None) or getattr(getattr(exc, "response", None), "status_code", None)
+        refused = status is not None and 400 <= status < 500 and status not in (408, 409, 429)
+    try:
+        known = _read(settings_row, item)  # "already refunded" is a refusal too
+    except Exception:  # noqa: BLE001 - the hourly lookup asks again
+        return "unknown"
+    if known == "none":
+        return "failed" if refused else "unknown"
+    return known
+
+
+def _read(settings_row, item):
+    """What the provider's own refunds of this payment say: "done", "pending", "failed" or "none"."""
+    from .online_lookup import stripe_api
+
+    reference = item["reference"]
+    if item["method"] == "online_razorpay":
+        rows = _razorpay(settings_row, requests.get, f"payments/{reference}/refunds").get("items") or []
+    else:
+        rows = provider_dict(stripe_api(settings_row).refunds.list(
+            params={"payment_intent": reference, "limit": 100})).get("data") or []
+    rows = [provider_dict(row) for row in rows]
+    done = [row for row in rows if _outcome(row.get("status")) == "done"]
+    if done and sum(row.get("amount") or 0 for row in done) >= (item["amount_minor"] or 0):
+        return "done"
+    if any(_outcome(row.get("status")) == "pending" for row in rows):
+        return "pending"
+    return "failed" if rows else "none"

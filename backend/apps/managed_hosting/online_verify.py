@@ -52,6 +52,9 @@ def verify_razorpay(payload, signature):
         return None
     link = ((body.get("payload") or {}).get("payment_link") or {}).get("entity") or {}
     payment = ((body.get("payload") or {}).get("payment") or {}).get("entity") or {}
-    return {"invoice_id": (link.get("notes") or {}).get("hosting_invoice_id"),
-            "amount_minor": payment.get("amount"), "currency": (payment.get("currency") or "").upper(),
-            "reference": payment.get("id") or link.get("id"), "method": HostingInvoiceReceipt.Method.ONLINE_RAZORPAY}
+    event = _PaidEvent({
+        "invoice_id": (link.get("notes") or {}).get("hosting_invoice_id"),
+        "amount_minor": payment.get("amount"), "currency": (payment.get("currency") or "").upper(),
+        "reference": payment.get("id") or link.get("id"), "method": HostingInvoiceReceipt.Method.ONLINE_RAZORPAY})
+    event.session_id = link.get("id")  # a paid older link closes the newer one
+    return event

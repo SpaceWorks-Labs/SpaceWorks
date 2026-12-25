@@ -23,6 +23,7 @@ def notify_superadmins(invoice, reference):
         from apps.accounts.models import User
         from apps.accounts.platform_authority import is_platform_superadmin
         from apps.notifications.models_inbox import NotificationInboxRow
+        from apps.managed_hosting.availability import plans_enabled
         from apps.tenant_migration.gate_runtime import tenant_write
         from django.db.models import Q
         with transaction.atomic(), tenant_write(invoice.makerspace_id):
@@ -31,14 +32,18 @@ def notify_superadmins(invoice, reference):
             admins = [u for u in User.objects.filter(
                 Q(is_superuser=True) | Q(role=User.Role.SUPERADMIN), is_active=True, is_tenant_dump_stub=False,
                 retired_at__isnull=True, merged_into__isnull=True) if is_platform_superadmin(u)]
+            summary = gettext("A payment for hosting invoice %(number)s did not match its amount or "
+                              "currency. The invoice stays open; reconcile it by hand.") % {"number": invoice.number}
+            if not plans_enabled():  # the billing screen with the refund button is hidden
+                summary += " " + gettext("Hosting billing is switched off, so check or refund this payment "
+                                         "in the payment provider's dashboard.")
             for user in admins:
                 NotificationInboxRow.objects.get_or_create(
                     makerspace_id=invoice.makerspace_id, user=user,
                     event_key=uuid5(NAMESPACE_URL, f"hosting-mismatch:{invoice.pk}:{reference}:{user.pk}"),
                     defaults={"feature": "api_access", "event": EVENT,
                               "title": gettext("Hosting payment needs reconciling"),
-                              "summary": gettext("A payment for hosting invoice %(number)s did not match its amount or "
-                                                 "currency. The invoice stays open; reconcile it by hand.") % {"number": invoice.number},
+                              "summary": summary,
                               "link": "/admin/platform-spaces"})
     except Exception:
         logger.warning("hosting_mismatch_notice_failed", extra={"hosting_invoice_id": getattr(invoice, "pk", None)})

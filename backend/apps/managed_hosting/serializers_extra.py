@@ -1,0 +1,15 @@
+"""A second payment on a settled or void hosting invoice, and the press that refunds it."""
+from rest_framework import serializers
+
+
+class HostingExtraPaymentSerializer(serializers.Serializer):
+    reference = serializers.CharField(max_length=200)
+    method = serializers.CharField(read_only=True)
+    amount_minor = serializers.IntegerField(read_only=True, allow_null=True)
+    currency = serializers.CharField(read_only=True)
+    refunded = serializers.BooleanField(read_only=True)
+    pending = serializers.BooleanField(read_only=True, help_text="Sent, the provider has not finished it.")
+
+
+class HostingExtraRefundSerializer(serializers.Serializer):
+    reference = serializers.CharField(max_length=200)

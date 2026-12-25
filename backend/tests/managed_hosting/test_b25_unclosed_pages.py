@@ -60,7 +60,7 @@ def test_the_late_debit_of_a_closed_invoice_is_flagged_once_and_refunded_only_on
 
     flagged = AuditLog.objects.filter(action="managed_hosting.invoice_payment_mismatch", target_id=str(invoice.pk))
     assert flagged.count() == 1 and HostingInvoice.objects.get(pk=invoice.pk).unclosed_pages == []
-    send = Mock()
+    send = Mock(return_value="done")
     monkeypatch.setattr(extra_payments, "_send", send)
     assert not send.called
     extra_payments.refund_extra_payment(actor, invoice.pk, "pi_late")

@@ -8,6 +8,7 @@ from drf_spectacular.utils import extend_schema_field
 
 from .availability import online_billing_enabled
 from .models import HostingInvoice, HostingInvoiceReceipt, HostingPlan, PlatformHostingBillingSettings
+from .serializers_extra import HostingExtraPaymentSerializer, HostingExtraRefundSerializer  # noqa: F401
 from .plans import validate_limits, validate_modules
 
 
@@ -87,18 +88,6 @@ class HostingInvoiceReceiptSerializer(serializers.ModelSerializer):
         return (obj.recorded_by.display_name or obj.recorded_by.username) if obj.recorded_by else None
 
 
-class HostingExtraPaymentSerializer(serializers.Serializer):
-    reference = serializers.CharField(max_length=200)
-    method = serializers.CharField(read_only=True)
-    amount_minor = serializers.IntegerField(read_only=True, allow_null=True)
-    currency = serializers.CharField(read_only=True)
-    refunded = serializers.BooleanField(read_only=True)
-
-
-class HostingExtraRefundSerializer(serializers.Serializer):
-    reference = serializers.CharField(max_length=200)
-
-
 class HostingInvoiceSerializer(serializers.ModelSerializer):
     billing_contact_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=50, read_only=True,
         help_text="Empty uses current Space Managers; explicit IDs only select current authorized billing contacts.")
@@ -127,7 +116,7 @@ class HostingInvoiceSerializer(serializers.ModelSerializer):
 
         if not hasattr(self, "_extra"):
             self._extra = extra_payments_for(self.parent.instance if self.parent else [obj])
-        return self._extra.get(obj.pk, [])
+        return HostingExtraPaymentSerializer(self._extra.get(obj.pk, []), many=True).data
 
     def get_makerspace(self, obj) -> dict | None:
         return {"id": obj.makerspace_id, "name": obj.makerspace.name} if obj.makerspace_id else None

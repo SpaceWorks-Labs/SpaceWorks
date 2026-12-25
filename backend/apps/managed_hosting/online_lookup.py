@@ -11,6 +11,7 @@ from apps.payments.provider_values import provider_dict
 from apps.space_controls.errors import SpaceControlConflict
 from apps.space_controls.write_policy import BOTH, permitted
 
+from .extra_payments import follow_refund, pending_refunds
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
 from .online_release import release_failed_checkout
 from .online_verify import _PaidEvent
@@ -35,7 +36,7 @@ class Page:
     event: dict | None = None
 
 
-def _paid(invoice, amount, currency, reference, method, session_id=None):
+def _paid(invoice, amount, currency, reference, method, session_id):
     """The same event the webhook builds, so a later webhook is a quiet repeat."""
     event = _PaidEvent({"invoice_id": str(invoice.pk), "amount_minor": amount,
                         "currency": str(currency or "").upper(), "reference": reference, "method": method})
@@ -84,7 +85,7 @@ def _razorpay_page(settings_row, handle, invoice):
         for row in body.get("payments") or []:
             if row.get("status") == "captured" and row.get("payment_id"):
                 return _paid(invoice, row.get("amount"), row.get("currency") or body.get("currency"),
-                             row["payment_id"], HostingInvoiceReceipt.Method.ONLINE_RAZORPAY)
+                             row["payment_id"], HostingInvoiceReceipt.Method.ONLINE_RAZORPAY, handle)
     if state not in ("created", "expired", "cancelled"):
         return Page(PENDING)  # part paid, paid without a readable capture, or a state we do not know
     return Page(OPEN_PAGE if state == "created" else DEAD, url if isinstance(url, str) else "",
@@ -139,8 +140,28 @@ def _apply_unclosed(settings_row, invoice, provider, handle, unpaid):
     forget(invoice.pk, provider, handle)
 
 
-def _apply(settings_row, invoice, provider, handle, unpaid, unclosed):
-    if unclosed:
+def clear_unclosed(settings_row, invoice):
+    """Before a new page: an older one must not be paid, or about to be."""
+    for provider, handle in list(invoice.unclosed_pages):
+        try:
+            page = read_page(settings_row, provider, handle, invoice)
+        except Exception as exc:
+            logger.warning("hosting_payment_lookup_failed", extra={
+                "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})
+            page = Page(PENDING)
+        if page.state == PAID:
+            settle_found(invoice, page)
+        if page.state == PENDING:
+            raise SpaceControlConflict("checkout_completing", gettext(
+                "A payment for this invoice just went through; it will show as paid shortly."))
+        if page.state != OPEN_PAGE or close_page(settings_row, provider, handle):
+            forget(invoice.pk, provider, handle)
+
+
+def _apply(settings_row, invoice, provider, handle, unpaid, kind):
+    if kind == "refund":
+        follow_refund(settings_row, invoice, handle)
+    elif kind == "unclosed":
         _apply_unclosed(settings_row, invoice, provider, handle, unpaid)
     else:
         _apply_page(settings_row, invoice, handle, unpaid)
@@ -156,11 +177,12 @@ def unpaid_pages():
     settings_row = PlatformHostingBillingSettings.load()
     unpaid, counts = set(), {}
     rows = HostingInvoice.objects.filter(status=HostingInvoice.Status.OPEN).exclude(provider_session_id="")
-    pages = [(row, row.provider, row.provider_session_id, False) for row in rows.order_by("pk")]
-    pages += [(row, provider, handle, True)
+    pages = [(row, row.provider, row.provider_session_id, "page") for row in rows.order_by("pk")]
+    pages += [(row, provider, handle, "unclosed")
               for row in HostingInvoice.objects.exclude(unclosed_pages=[]).order_by("pk")
               for provider, handle in row.unclosed_pages]
-    for invoice, provider, handle, unclosed in pages:
+    pages += [(row, "", reference, "refund") for row, reference in pending_refunds()]
+    for invoice, provider, handle, kind in pages:
         if handle.startswith(MARKER):
             if not _marker_live(handle):
                 unpaid.add(handle)  # a crashed starter: nobody was ever given this page
@@ -168,12 +190,12 @@ def unpaid_pages():
         try:
             with permitted(BOTH):
                 if invoice.makerspace_id is None:
-                    _apply(settings_row, invoice, provider, handle, unpaid, unclosed)
+                    _apply(settings_row, invoice, provider, handle, unpaid, kind)
                 else:
                     with fanout_tenant_write(invoice.makerspace_id, operation="hosting_payment_lookup",
                                              counts=counts) as should_process:
                         if should_process:
-                            _apply(settings_row, invoice, provider, handle, unpaid, unclosed)
+                            _apply(settings_row, invoice, provider, handle, unpaid, kind)
         except Exception as exc:  # noqa: BLE001 - one invoice must not stop the others
             logger.warning("hosting_payment_lookup_failed", extra={
                 "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})

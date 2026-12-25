@@ -29,6 +29,13 @@ describe("a second payment on a hosting invoice", () => {
     expect(mutate.mock.calls[0][0]).toEqual({ path: "5/refund-extra-payment", body: { reference: "pi_late" } });
   });
 
+  it("offers no second button while the provider has not finished", () => {
+    const sent = { ...invoice, extra_payments: [{ ...invoice.extra_payments![0], pending: true }] };
+    renderWithProviders(<InvoiceExtraPayments invoice={sent} />);
+    expect(screen.getByText("Refund sent, waiting for the provider")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("warns before recording a payment by hand while a page is open", () => {
     renderWithProviders(<RecordPaymentDialog invoice={{ ...invoice, status: "open", page_open: true }} onClose={() => {}} />);
     fireEvent.change(screen.getByLabelText(/Reference/), { target: { value: "R1" } });

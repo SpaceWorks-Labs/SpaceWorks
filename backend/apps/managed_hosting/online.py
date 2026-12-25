@@ -19,7 +19,7 @@ from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from .availability import public_base_url, require_online_billing
 from .billing import restore_checkout_marker
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
-from .online_lookup import OPEN_PAGE, PAID, InvoicePaid, read_page, settle_found, stripe_api
+from .online_lookup import OPEN_PAGE, PAID, InvoicePaid, clear_unclosed, read_page, settle_found, stripe_api
 from .online_lookup import PENDING as PENDING_PAGE
 from .online_release import release_failed_checkout
 from .online_unapplied import flag_unapplied
@@ -75,6 +75,10 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
         provider, live, create = "stripe", _stripe_live, _stripe_session
     else:
         provider, live, create = "razorpay", _razorpay_live, _razorpay_link
+    row = HostingInvoice.objects.filter(pk=invoice_id, makerspace_id=makerspace_id,
+                                        status=HostingInvoice.Status.OPEN).first()
+    if row is not None:
+        clear_unclosed(settings_row, row)
     invoice, handle, marker, stale = _claim(makerspace_id, invoice_id, provider)
     if stale:
         try:

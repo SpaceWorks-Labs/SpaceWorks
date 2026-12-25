@@ -16,6 +16,7 @@ export function InvoiceExtraPayments({ invoice }: { invoice: HostingInvoice }) {
         ? t`Paid after it was voided: ${ph({ amount: amountOf(payment) })} (${ph({ reference: payment.reference })}).`
         : t`Paid twice: ${ph({ amount: amountOf(payment) })} arrived again (${ph({ reference: payment.reference })}).`}</p>
       {payment.refunded ? <span className="text-sm">{t`Refunded`}</span>
+        : payment.pending ? <span className="text-sm">{t`Refund sent, waiting for the provider`}</span>
         : <button type="button" className="desk-button" aria-label={t`Refund payment ${ph({ reference: payment.reference })}`}
           onClick={() => { action.reset(); setChosen(payment); }}>{t`Refund…`}</button>}
     </div>)}

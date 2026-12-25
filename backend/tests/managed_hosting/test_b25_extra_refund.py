@@ -1,0 +1,99 @@
+"""backend-B25-r4 F2-F4: an extra hosting payment is "refunded" only when the provider says so."""
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+import requests
+from django.contrib.auth import get_user_model
+
+from apps.audit.models import AuditLog
+from apps.managed_hosting import billing, extra_payments, online, online_lookup, online_verify
+from apps.managed_hosting.models import HostingInvoice, PlatformHostingBillingSettings
+from apps.space_controls.models import SpaceControlState
+from tests.managed_hosting.test_checkout_idempotent_845 import world  # noqa: F401  (fixture)
+
+ITEM = {"reference": "pay_1", "method": "online_razorpay", "amount_minor": 100, "failures": 0}
+SETTINGS = SimpleNamespace(razorpay_key_id="id", secret=lambda _name: "s")
+
+
+@pytest.mark.parametrize(("status", "outcome"), [("processed", "done"), ("pending", "pending"), ("failed", "failed")])
+def test_the_providers_answer_decides(monkeypatch, status, outcome):
+    post = Mock(return_value=Mock(json=lambda: {"status": status}))
+    monkeypatch.setattr(requests, "post", post)
+    assert extra_payments._send(SETTINGS, SimpleNamespace(pk=5), ITEM) == outcome
+    assert post.call_args.kwargs["json"] == {"amount": 100}
+    assert post.call_args.kwargs["headers"] == {"X-Refund-Idempotency": "hosting-extra-5-pay_1-0"}
+
+
+@pytest.mark.parametrize(("listed", "outcome"), [
+    ([{"status": "processed", "amount": 100}], "done"), ([], "unknown"), (None, "unknown")])
+def test_a_lost_answer_is_read_back(monkeypatch, listed, outcome):
+    monkeypatch.setattr(requests, "post", Mock(side_effect=requests.Timeout()))
+    answer = requests.Timeout() if listed is None else [Mock(json=lambda: {"items": listed})]
+    monkeypatch.setattr(requests, "get", Mock(side_effect=answer))
+    assert extra_payments._send(SETTINGS, SimpleNamespace(pk=5), ITEM) == outcome
+
+
+def test_an_older_razorpay_link_is_named_by_its_event(monkeypatch):
+    import hashlib
+    import hmac
+    import json
+
+    monkeypatch.setattr(PlatformHostingBillingSettings, "load", lambda: SETTINGS)
+    payload = json.dumps({"event": "payment_link.paid",
+                          "payload": {"payment_link": {"entity": {"id": "plink_old"}}}}).encode()
+    signature = hmac.new(b"s", payload, hashlib.sha256).hexdigest()
+    assert online_verify.verify_razorpay(payload, signature).session_id == "plink_old"
+
+
+@pytest.mark.parametrize(("state", "closed", "forgotten"), [
+    ("dead", False, True), ("open", True, True), ("open", False, False)])
+def test_old_pages_are_cleared_before_a_new_one(monkeypatch, state, closed, forgotten):
+    forget = Mock()
+    monkeypatch.setattr(online_lookup, "read_page", lambda *_: online_lookup.Page(state))
+    monkeypatch.setattr(online_lookup, "close_page", lambda *_: closed)
+    monkeypatch.setattr(online_lookup, "forget", forget)
+    online_lookup.clear_unclosed(None, SimpleNamespace(pk=5, unclosed_pages=[["stripe", "cs_0"]]))
+    assert forget.called == forgotten
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refund_on_its_way_is_sent_once_and_finished_by_the_sweep(world, monkeypatch):
+    _, invoice, _, _ = world
+    actor = get_user_model().objects.create_superuser("b25-r4", "b25-r4@example.invalid", "x")
+    billing.record_payment(actor, invoice.pk, method="cash", reference="R1", received_on=invoice.due_on)
+    online.settle({"invoice_id": str(invoice.pk), "amount_minor": invoice.amount_minor,
+                   "currency": invoice.currency, "reference": "pi_x", "method": "online_stripe"})
+    send = Mock(return_value="pending")
+    monkeypatch.setattr(extra_payments, "_send", send)
+    extra_payments.refund_extra_payment(actor, invoice.pk, "pi_x")
+    with pytest.raises(Exception, match="already sent"):
+        extra_payments.refund_extra_payment(actor, invoice.pk, "pi_x")
+    invoice.refresh_from_db()
+    assert send.call_count == 1 and not extra_payments.extra_payments_for([invoice])[invoice.pk][0]["refunded"]
+    monkeypatch.setattr(extra_payments, "_read", lambda *_: "done")
+    online_lookup.unpaid_pages()
+    online_lookup.unpaid_pages()
+    assert AuditLog.objects.filter(action=extra_payments.REFUNDED).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_wrong_amount_payment_can_be_refunded_once_the_invoice_is_closed(world):
+    _, invoice, _, _ = world
+    actor = get_user_model().objects.create_superuser("b25-r4m", "b25-r4m@example.invalid", "x")
+    online.settle({"invoice_id": str(invoice.pk), "amount_minor": 1, "currency": invoice.currency,
+                   "reference": "pi_short", "method": "online_stripe"})
+    assert extra_payments.extra_payments_for([invoice])[invoice.pk] == []
+    billing.record_payment(actor, invoice.pk, method="cash", reference="R1", received_on=invoice.due_on)
+    invoice.refresh_from_db()
+    assert extra_payments.extra_payments_for([invoice])[invoice.pk][0]["reference"] == "pi_short"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_overdue_space_with_a_running_old_debit_is_left_alone(world):
+    space, invoice, _, _ = world
+    HostingInvoice.objects.filter(pk=invoice.pk).update(unclosed_pages=[["stripe", "cs_old"]])
+    later = invoice.due_on.replace(year=invoice.due_on.year + 1)
+    PlatformHostingBillingSettings.objects.update_or_create(pk=1, defaults={"auto_enforce_enabled": True})
+    billing.enforce_overdue(later, unpaid=set())
+    assert not SpaceControlState.objects.filter(makerspace=space, read_only_at__isnull=False).exists()

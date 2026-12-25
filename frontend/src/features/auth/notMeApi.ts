@@ -9,7 +9,8 @@ import type { MfaChallenge, MfaCompleted } from "./mfaApi";
  * refusal is `security_alert_used` (400). `mfa_reset` names who may reset two-step sign-in.
  */
 export type NotMeResult = GeneratedResult & {
-  removed?: { phone: boolean; providers: string[]; authenticator: boolean; passkeys: number; recovery_codes: boolean };
+  removed?: { phone: boolean; providers: string[]; authenticator: boolean; passkeys: number; recovery_codes: boolean;
+    calendar_links?: number; browser_alerts?: number };
   /** Only for an alert about a changed address: whether the old one is back (decision 2263d). */
   email_restored?: boolean | null;
   /** Set where password sign-in is off and a one-time sign-in link replaces the reset. */

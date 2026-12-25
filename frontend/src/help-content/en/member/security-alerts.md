@@ -42,6 +42,6 @@ Before you change it:
 
 ![Screenshot: the Didn't do this? page](screenshot:member-not-me)
 
-Securing the account signs you out everywhere, forgets your devices and turns off your old password. Your passkeys and authenticator stay. The link works once and expires after a few days.
+Securing the account signs you out everywhere, forgets your devices, turns off your old password, and switches off browser notifications and calendar links made since then. Your passkeys and authenticator stay. The link works once and expires after a few days.
 
 > **Who can do this:** every account holder. If you can no longer use your authenticator or passkey, ask a Space Manager or the platform administrator to reset your two-step sign-in.

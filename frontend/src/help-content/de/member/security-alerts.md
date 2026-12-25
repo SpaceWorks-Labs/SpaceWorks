@@ -42,6 +42,6 @@ Vor der Änderung:
 
 ![Screenshot: the Didn't do this? page](screenshot:member-not-me)
 
-Das Absichern meldet dich überall ab, vergisst deine Geräte und schaltet dein altes Passwort ab. Deine Passkeys und deine Authenticator-App bleiben bestehen. Der Link funktioniert einmal und läuft nach einigen Tagen ab.
+Das Absichern meldet dich überall ab, vergisst deine Geräte, schaltet dein altes Passwort ab und beendet Browser-Benachrichtigungen sowie seitdem erstellte Kalenderlinks. Deine Passkeys und deine Authenticator-App bleiben bestehen. Der Link funktioniert einmal und läuft nach einigen Tagen ab.
 
 > **Wer das tun kann:** alle Kontoinhaber:innen. Kannst du deine Authenticator-App oder deinen Passkey nicht mehr nutzen, bitte die Space-Leitung oder die Plattformverwaltung, deine Zwei-Faktor-Anmeldung zurückzusetzen.

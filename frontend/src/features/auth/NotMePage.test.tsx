@@ -69,10 +69,12 @@ describe("NotMePage", () => {
 
   it("lists what will go before the person confirms", async () => {
     answers(200, { preview: true,
-      removed: { phone: false, providers: ["google"], authenticator: false, passkeys: 1, recovery_codes: false } });
+      removed: { phone: false, providers: ["google"], authenticator: false, passkeys: 1, recovery_codes: false, calendar_links: 2, browser_alerts: 1 } });
     render(<NotMePage />);
     expect(await screen.findByText("unlink these sign-in providers: google;")).toBeInTheDocument();
     expect(screen.getByText("remove newly added passkeys: 1;")).toBeInTheDocument();
+    expect(screen.getByText("switch off newly made calendar links: 2;")).toBeInTheDocument();
+    expect(screen.getByText("switch off browser notifications in every browser;")).toBeInTheDocument();
     expect(screen.queryByText("unlink your phone number;")).not.toBeInTheDocument();
   });
 

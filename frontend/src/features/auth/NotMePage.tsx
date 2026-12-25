@@ -40,6 +40,8 @@ function removedLines(removed: NotMeResult["removed"]) {
     removed.authenticator && t({ id: "auth.notMe.removedAuthenticator", message: "We removed a newly added authenticator app." }),
     removed.passkeys > 0 && t({ id: "auth.notMe.removedPasskeys", message: `We removed newly added passkeys: ${ph({ count: removed.passkeys })}.` }),
     removed.recovery_codes && t({ id: "auth.notMe.removedRecoveryCodes", message: "We removed your recovery codes." }),
+    (removed.calendar_links ?? 0) > 0 && t({ id: "auth.notMe.removedCalendarLinks", message: `We switched off newly made calendar links: ${ph({ count: removed.calendar_links ?? 0 })}.` }),
+    (removed.browser_alerts ?? 0) > 0 && t({ id: "auth.notMe.removedBrowserAlerts", message: "We switched off browser notifications. Turn them on again in the browsers you use." }),
   ].filter((line): line is string => Boolean(line));
 }
 
@@ -52,6 +54,8 @@ function plannedLines(removed: NonNullable<NotMeResult["removed"]>) {
     removed.authenticator && t({ id: "auth.notMe.planAuthenticator", message: "remove a newly added authenticator app;" }),
     removed.passkeys > 0 && t({ id: "auth.notMe.planPasskeys", message: `remove newly added passkeys: ${ph({ count: removed.passkeys })};` }),
     removed.recovery_codes && t({ id: "auth.notMe.planRecoveryCodes", message: "remove your recovery codes;" }),
+    (removed.calendar_links ?? 0) > 0 && t({ id: "auth.notMe.planCalendarLinks", message: `switch off newly made calendar links: ${ph({ count: removed.calendar_links ?? 0 })};` }),
+    (removed.browser_alerts ?? 0) > 0 && t({ id: "auth.notMe.planBrowserAlerts", message: "switch off browser notifications in every browser;" }),
   ].filter((line): line is string => Boolean(line));
   return lines.length ? lines : [t({ id: "auth.notMe.planNothing", message: "keep your phone number, providers and passkeys: there is nothing to remove." })];
 }

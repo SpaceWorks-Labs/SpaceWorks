@@ -273,10 +273,14 @@ def fake_psycopg2(monkeypatch, version_num, *, ssl=True, can_create_role=True, e
     ({"version_num": 170002, "ssl": False}, "not encrypted"),
     ({"version_num": 170002, "can_create_role": False}, "owner login"),
     ({"version_num": 170002, "extensions": ("pgcrypto",)}, "pg_trgm"),
+    ({"version_num": 170002, "backup_program": False}, "no pg_dump for PostgreSQL 17"),
 ])
 def test_database_check_names_the_problem_and_the_fix(monkeypatch, kwargs, fragment):
     module = probe(monkeypatch, DB_URL="postgres://o:p@db.example.org/d?sslmode=require")
-    fake_psycopg2(monkeypatch, **kwargs)
+    # The computer that runs this test need not have the backup programs of the release image.
+    present = kwargs.get("backup_program", True)
+    monkeypatch.setattr(module.Path, "is_file", lambda self: present)
+    fake_psycopg2(monkeypatch, **{name: value for name, value in kwargs.items() if name != "backup_program"})
     with pytest.raises(module.Fail) as error:
         module.check_database()
     assert fragment in str(error.value) and "Fix:" in str(error.value)

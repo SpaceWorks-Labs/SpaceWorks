@@ -19,7 +19,7 @@ from apps.admin_api.serializers_machine_service_printer import (
 )
 from apps.admin_api.views_machine_service import _query_int
 from apps.admin_api.views_machines_actions import narrow_usage
-from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat
+from apps.audit.command_retry import KEYED, REPEAT_PARAMETER, mark_repeat, sent_key
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import access, role_scope
 from apps.machines.models import (
@@ -235,7 +235,7 @@ class MachineServiceTypedManualUsageView(APIView):
         return paginated_response(request, self, rows.order_by("-created_at", "-pk"),
                                   lambda page: TypedManualUsageResponseSerializer(page, many=True).data)
 
-    @extend_schema(summary="Log typed manual machine usage", tags=["Admin machine service"], request=TypedManualUsageSerializer,
+    @extend_schema(summary="Log typed manual machine usage", parameters=KEYED, tags=["Admin machine service"], request=TypedManualUsageSerializer,
                    responses={201: TypedManualUsageResponseSerializer, 400: OpenApiResponse(
                        ErrorSerializer, description="Invalid usage or consumable_pool_retired.",
                    ), 409: OpenApiResponse(description="machine_retired: the machine is retired (1234).")})
@@ -280,5 +280,6 @@ class MachineServiceTypedManualUsageView(APIView):
                 ), request.user, space.pk, "requester_id", "manage_machines"),
                 pk=request_id,
             )
-        row = log_typed_manual_usage(machine, request.user, pool=pool, service_request=service_request, **data)
-        return Response(TypedManualUsageResponseSerializer(row).data, status=status.HTTP_201_CREATED)
+        row = log_typed_manual_usage(machine, request.user, pool=pool, service_request=service_request, **data,
+                                     idempotency_key=sent_key(request))
+        return mark_repeat(Response(TypedManualUsageResponseSerializer(row).data, status=status.HTTP_201_CREATED), row)

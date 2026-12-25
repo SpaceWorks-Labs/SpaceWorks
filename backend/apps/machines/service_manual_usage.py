@@ -15,6 +15,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
+from apps.audit.command_retry import booked_before, intent
 from apps.machines.consumable_scope import pool_serves_machine
 from apps.machines.metering import MeteringUnit, metering_unit_for_pool
 from apps.machines.models import Machine, MachineConsumableAdjustment, MachineServiceRequest, MachineUsageEntry
@@ -72,13 +73,21 @@ def _usage_price(machine, member, price, *, pool, minutes, quantity, unit):
 @transaction.atomic
 def log_typed_manual_usage(machine, actor, *, duration_minutes, outcome, percent_complete, reason="",
                            grams=0, quantity=None, metering_unit=None, pool=None, service_request=None,
-                           note="", member=None, started_at=None, price=None):
+                           note="", member=None, started_at=None, price=None, idempotency_key=""):
     from apps.machines.service_consumable_pools import _apply, _grams, _locked_pool, _validate_pool
     if service_request is not None:
         service_request, machine = _locked_link(service_request, machine)
     else:
         lock_makerspaces((machine.makerspace_id,), role="write", serialize=True)
         machine = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related("makerspace").get(pk=machine.pk)
+    prior, retry = booked_before(
+        MachineUsageEntry.objects, machine, actor=actor, key=idempotency_key, area="machine-usage",
+        actions=("machine.typed_usage_logged",), lookup={"meta__machine_id": machine.pk}, payload=intent({
+            "duration_minutes": duration_minutes, "outcome": outcome, "percent_complete": percent_complete,
+            "reason": reason, "grams": grams, "quantity": quantity, "metering_unit": metering_unit, "pool": pool,
+            "service_request": service_request, "note": note, "member": member, "started_at": started_at, "price": price}))
+    if prior is not None:
+        return prior
     _retired(machine)
     if outcome not in {"success", "failed"}:
         raise ValidationError({"outcome": gettext("Outcome must be success or failed.")})
@@ -117,10 +126,9 @@ def log_typed_manual_usage(machine, actor, *, duration_minutes, outcome, percent
     )
     if pool is not None and quantity:
         _apply(pool, actor, kind=MachineConsumableAdjustment.Kind.MANUAL, delta=-quantity, usage_entry=entry, service_request=service_request, reason=reason, metering_unit=usage_unit)
-    audit.record(
-        actor, "machine.typed_usage_logged", makerspace=machine.makerspace, target=entry,
-        meta={"machine_id": machine.pk, "usage_entry_id": entry.pk, "duration_minutes": duration_minutes,
-              "outcome": outcome, "grams": str(grams), "quantity": str(quantity), "metering_unit": usage_unit,
-              "price": str(price) if price is not None else None},
-    )
+    audit.record(actor, "machine.typed_usage_logged", makerspace=machine.makerspace, target=entry, meta={
+        "machine_id": machine.pk, "usage_entry_id": entry.pk, "duration_minutes": duration_minutes,
+        "outcome": outcome, "grams": str(grams), "quantity": str(quantity), "metering_unit": usage_unit,
+        "price": str(price) if price is not None else None,
+        "retry_key": retry.get("retry_key"), "retry_digest": retry.get("retry_digest")})
     return entry

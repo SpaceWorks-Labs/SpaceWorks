@@ -35,7 +35,11 @@ function useEntryExpired(leftAt?: number) {
     const wait = leftAt + CHECKOUT_ENTRY_MS - Date.now();
     if (wait <= 0) { setExpired(true); return; }
     const timer = window.setTimeout(() => setExpired(true), wait);
-    return () => window.clearTimeout(timer);
+    // persona-fx-public r5 F2: a timer can stand still while the laptop sleeps or the page waits for Back; the clock decides.
+    const check = () => { if (Date.now() - leftAt >= CHECKOUT_ENTRY_MS) setExpired(true); };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", check);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", check); window.removeEventListener("pageshow", check); };
   }, [leftAt]);
   useEffect(() => { if (expired) forgetAccountlessCheckouts(); }, [expired]);
   return expired;
@@ -89,7 +93,8 @@ export function PayLinkComplete({ cancelled, attempt }: { cancelled: boolean; at
     return <CenteredCardLayout media={cancelled ? { icon: "CircleAlert", tone: "warn" } : { icon: "CheckCircle", tone: "success" }}
       title={cancelled ? t`Payment cancelled` : t`Thank you`} primary={goHome()} state={{ status: "ready" }}
       body={cancelled ? t`Nothing was charged. Use the link in your email to pay online again, or pay the space another way.`
-        : t`If your payment went through, the space has it on record. You can close this page.`} />;
+        // persona-fx-public r5 F1: no mail reaches a pay-link payer, but the link itself shows "Paid" until it expires.
+        : t`If your payment went through, the space has it on record. To check, open the link you paid from again, or see the e-mail about your gift or order.`} />;
   }
   if (cancelled) {
     return <CenteredCardLayout media={{ icon: "CircleAlert", tone: "warn" }} title={t`Payment cancelled`} state={{ status: "ready" }}

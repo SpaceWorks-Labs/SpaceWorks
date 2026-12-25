@@ -55,14 +55,14 @@ describe("the payment return page", () => {
     rememberCheckoutToken("tok-A");
     finance.payLinkRequest.mockResolvedValue(linkA);
     at("/pay/complete?attempt=att-OTHER&checkout=success");
-    expect(await screen.findByText("If your payment went through, the space has it on record. You can close this page.")).toBeVisible();
+    expect(await screen.findByText("If your payment went through, the space has it on record. To check, open the link you paid from again, or see the e-mail about your gift or order.")).toBeVisible();
     expect(screen.queryByText(/Reference/)).toBeNull();
     expect(screen.queryByText(/Paid/)).toBeNull();
   });
 
   it("another tab without an entry shows the neutral page", () => {
     at("/pay/complete?attempt=att-A&checkout=success");
-    expect(screen.getByText("If your payment went through, the space has it on record. You can close this page.")).toBeVisible();
+    expect(screen.getByText("If your payment went through, the space has it on record. To check, open the link you paid from again, or see the e-mail about your gift or order.")).toBeVisible();
     expect(finance.payLinkRequest).not.toHaveBeenCalled();
   });
 
@@ -81,7 +81,7 @@ describe("the payment return page", () => {
     finance.payLinkRequest.mockClear();
     now.mockReturnValue(start + 31 * 60 * 1000);
     at("/pay/complete?attempt=att-A&checkout=success");
-    expect(screen.getByText("If your payment went through, the space has it on record. You can close this page.")).toBeVisible();
+    expect(screen.getByText("If your payment went through, the space has it on record. To check, open the link you paid from again, or see the e-mail about your gift or order.")).toBeVisible();
     expect(screen.queryByText(/Reference/)).toBeNull();
     expect(finance.payLinkRequest).not.toHaveBeenCalled();
     now.mockRestore();
@@ -119,7 +119,7 @@ describe("the payment return page", () => {
 
 describe("persona-fx-public r4 F1: decision 2300 holds for every kind", () => {
   const start = Date.parse("2026-12-24T10:00:00Z");
-  const neutral = "If your payment went through, the space has it on record. You can close this page.";
+  const neutral = "If your payment went through, the space has it on record. To check, open the link you paid from again, or see the e-mail about your gift or order.";
 
   it("a gift entry at 29 minutes still links back; at 31 minutes it is neutral and the key is gone", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(start);
@@ -169,5 +169,41 @@ describe("persona-fx-public r4 F1: decision 2300 holds for every kind", () => {
     expect(screen.getByText(neutral)).toBeVisible();
     expect(window.sessionStorage.getItem(PAY_LINK_CHECKOUT_KEY)).toBeNull();
     vi.useRealTimers();
+  });
+});
+
+describe("persona-fx-public r5", () => {
+  const start = Date.parse("2026-12-25T10:00:00Z");
+  const check = "If your payment went through, the space has it on record. To check, open the link you paid from again, or see the e-mail about your gift or order.";
+
+  it("F1: after 30 minutes, or with storage blocked, the payer is told to open the link again, with no amount", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(start);
+    rememberCheckoutToken("tok-A");
+    now.mockReturnValue(start + 31 * 60 * 1000);
+    at("/pay/complete?attempt=att-A&checkout=success");
+    expect(screen.getByText(check)).toBeVisible();
+    expect(screen.queryByText(/Reference/)).toBeNull();
+    now.mockRestore();
+    cleanup();
+    window.sessionStorage.clear();
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    rememberCheckoutToken("tok-A");
+    at("/pay/complete?attempt=att-A&checkout=success");
+    expect(screen.getByText(check)).toBeVisible();
+    expect(screen.queryByText(/Reference/)).toBeNull();
+    blocked.mockRestore();
+  });
+
+  it("F2: a receipt that stayed open while the laptop slept goes neutral when the page is seen again", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(start);
+    rememberCheckoutToken("tok-A");
+    finance.payLinkRequest.mockResolvedValue(linkA);
+    at("/pay/complete?attempt=att-A&checkout=success");
+    expect(await screen.findByText("Reference #42")).toBeVisible();
+    now.mockReturnValue(start + 2 * 60 * 60 * 1000); // no timer ran meanwhile
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(screen.queryByText(/Reference/)).toBeNull();
+    expect(screen.getByText(check)).toBeVisible();
+    now.mockRestore();
   });
 });

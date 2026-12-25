@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import KEYED, mark_repeat, sent_key
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments import cash_handover, collection_sheet
 from apps.payments.l5_gates import action_space
@@ -47,7 +48,7 @@ class CashHandoverView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
-        tags=["Payments"], summary="Record cash a collector handed over",
+        tags=["Payments"], summary="Record cash a collector handed over", parameters=KEYED,
         description=("Requires record_payment and `billing.collection_sheet`. Lowers that collector's `cash-in-hand` "
                      "report figure; it is a transfer and never counts as spending. A unit-scoped actor may record only "
                      "their own hand-over (404 for another collector)."),
@@ -69,6 +70,7 @@ class CashHandoverView(APIView):
             raise Http404()
         entry = cash_handover.record_cash_handover(
             actor=request.user, space=space, collector=collector, amount=data["amount"],
-            currency=data["currency"], entry_date=data.get("entry_date"), note=data["note"])
-        return Response({"entry_id": entry.pk, "collector_id": collector.pk, "amount": entry.amount,
-                         "currency": entry.currency}, status=201)
+            currency=data["currency"], entry_date=data.get("entry_date"), note=data["note"],
+            idempotency_key=sent_key(request))
+        return mark_repeat(Response({"entry_id": entry.pk, "collector_id": collector.pk, "amount": entry.amount,
+                                     "currency": entry.currency}, status=201), entry)

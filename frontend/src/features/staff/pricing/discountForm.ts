@@ -50,19 +50,21 @@ export function validateDiscount(form: DiscountForm): Record<string, string> {
 }
 
 /** `stored`: the rule being edited. A time left as it was keeps its stored moment (decision 2339). */
-export function toBody(form: DiscountForm, timeZone?: string, stored?: PriceDiscount | null): Partial<PriceDiscount> {
+/** `loaded`: the form as first opened. Untouched means the same text as then, not as the stored time reads in a
+ *  zone that arrived later (space-clock-r3 F4). */
+export function toBody(form: DiscountForm, timeZone?: string, stored?: PriceDiscount | null, loaded?: DiscountForm): Partial<PriceDiscount> {
   const value = form.value.trim();
   const zone = knownZone(timeZone);
-  const instant = (typed: string, kept?: string | null) => !typed ? null
-    : kept && typed === toLocalInput(kept, zone) ? kept : wallTimeToIso(typed, zone) ?? null;
+  const instant = (typed: string, kept?: string | null, first?: string) => !typed ? null
+    : kept && typed === (first ?? toLocalInput(kept, zone)) ? kept : wallTimeToIso(typed, zone) ?? null;
   return {
     name: form.name.trim(), audience: form.audience,
     plan: form.audience === "plan" ? form.plan : null, member: form.audience === "member" ? form.member?.id ?? null : null,
     percent_bps: form.kind === "percent" ? Math.round(Number(value) * 100) : null,
     amount_off: form.kind === "amount" ? value : null,
     domains: form.domains, components: form.components,
-    starts_at: instant(form.starts_at, stored?.starts_at),
-    ends_at: instant(form.ends_at, stored?.ends_at),
+    starts_at: instant(form.starts_at, stored?.starts_at, loaded?.starts_at),
+    ends_at: instant(form.ends_at, stored?.ends_at, loaded?.ends_at),
     is_active: form.is_active,
   };
 }

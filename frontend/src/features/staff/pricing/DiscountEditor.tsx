@@ -21,10 +21,11 @@ export function DiscountEditor({ makerspaceId, rule, currency, domains, membersh
   const client = useQueryClient();
   // The window is typed on the space's clock (space-clock-r2 F5).
   const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
-  const [form, setForm] = useState<DiscountForm>(() => (rule ? toForm(rule, spaceZone) : EMPTY_DISCOUNT));
+  const [loaded] = useState<DiscountForm>(() => (rule ? toForm(rule, spaceZone) : EMPTY_DISCOUNT));
+  const [form, setForm] = useState<DiscountForm>(loaded);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const save = useMutation({
-    mutationFn: () => rule ? pricingApi.updateDiscount(makerspaceId, rule.id, toBody(form, spaceZone, rule))
+    mutationFn: () => rule ? pricingApi.updateDiscount(makerspaceId, rule.id, toBody(form, spaceZone, rule, loaded))
       : pricingApi.createDiscount(makerspaceId, toBody(form, spaceZone)),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["pricing-discounts", makerspaceId] }); onDone(); },
   });

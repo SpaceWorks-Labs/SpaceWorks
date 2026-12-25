@@ -19,3 +19,10 @@ it("opens a stored window on the space's clock and keeps an untouched time as st
   expect(form.starts_at).toBe("2026-10-25T02:30"); // the second 02:30 of the night the clocks go back
   expect(toBody(form, "Europe/Berlin", rule).starts_at).toBe("2026-10-25T01:30:00Z");
 });
+
+it("keeps an untouched time even when the zone arrived after the form opened (space-clock-r3 F4)", () => {
+  const rule = { name: "Winter", audience: "all_members", percent_bps: 1000, domains: [], components: [],
+    starts_at: "2026-12-19T12:30:00Z", ends_at: null, is_active: true } as unknown as PriceDiscount;
+  const loaded = toForm(rule, undefined); // opened before the space's zone was known
+  expect(toBody(loaded, zone, rule, loaded).starts_at).toBe("2026-12-19T12:30:00Z");
+});

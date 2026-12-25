@@ -22,6 +22,21 @@ describe("ImageUploader member sessions", () => {
       expect(staffRequest).not.toHaveBeenCalled();
     } finally { fetchMock.mockRestore(); }
   });
+  it("uploads a large photo shrunk, and tells the presign the smaller size", async () => {
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 4000, height: 3000, close: vi.fn() })));
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as never);
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done, type) => done(new Blob(["ab"], { type })));
+    vi.mocked(publicV1Request).mockResolvedValue({ public_image_max_bytes: 10000 });
+    vi.mocked(staffRequest).mockResolvedValueOnce({ object_key: "items/1/image", url: "https://bucket.test", method: "PUT" }).mockResolvedValueOnce({});
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
+    try {
+      await uploadPublicImage("/admin/items/1/image", new File(["a large original"], "item.png", { type: "image/png" }));
+      expect(JSON.parse(String(vi.mocked(staffRequest).mock.calls[0][1]?.body))).toMatchObject({ content_type: "image/png", size: 2 });
+      expect((fetchMock.mock.calls[0][1]?.body as File).size).toBe(2);
+    } finally {
+      fetchMock.mockRestore(); toBlob.mockRestore(); context.mockRestore(); vi.unstubAllGlobals();
+    }
+  });
   it("clears a project image using the member session", async () => {
     vi.mocked(memberRequest).mockResolvedValue({}); const changed = vi.fn();
     render(<ImageUploader endpoint="/member/makerspaces/3/profile/image" currentUrl="https://image.test" label="Avatar" clearQuery="?project_id=2" request={memberRequest} onChanged={changed} />);

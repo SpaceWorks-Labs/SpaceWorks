@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CameraCapture } from "../../components/ui";
 import { GALLERY_ACCEPT, imageUploadMime } from "../../components/ui/galleryUpload";
 import { publicV1Request, staffRequest } from "../../lib/api";
+import { shrinkImage } from "../../lib/shrinkImage";
 import { uploadToStorage } from "../../lib/storageUpload";
 
 type PresignResponse = {
@@ -48,13 +49,14 @@ async function rejectOversizePublicImage(file: File) {
 
 export async function uploadPublicImage(
   endpoint: string,
-  file: File,
+  picked: File,
   // Extra fields carried on BOTH the presign and the attach — the member profile
   // endpoints use one triple for the avatar and for each project image, discriminated
   // by `project_id`, and the attach needs it as much as the presign does.
   extraBody: Record<string, unknown> = {},
   request: typeof staffRequest = staffRequest,
 ) {
+  const file = await shrinkImage(picked, imageUploadMime(picked) || picked.type);
   await rejectOversizePublicImage(file);
   const presigned = await request<PresignResponse>(endpoint, {
     method: "POST",

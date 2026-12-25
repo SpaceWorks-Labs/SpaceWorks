@@ -6,6 +6,8 @@ import { Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { formatDate, localDateIn } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
+import { amountProblem, normalizeDecimalAmount } from "../../lib/decimalAmount";
+import { currencyExponent } from "../../lib/money";
 import { financeError, type FinanceAccess } from "./financeApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -14,7 +16,6 @@ export type OpeningBalance = { fy_start: string; currency: string; cash_amount: 
 
 const path = (id: number) => `/admin/makerspace/${id}/finance/opening-balances`;
 const key = (id: number, fy: string) => ["finance", id, "opening-balances", fy] as const;
-const MONEY = /^\d{1,10}(\.\d{1,3})?$/;
 
 /**
  * Cash and bank balances a financial year starts from. Only finance staff for every area
@@ -33,11 +34,16 @@ export function OpeningBalances({ makerspaceId, access, timeZone }: {
   const save = useMutation({
     mutationFn: () => staffRequest<OpeningBalance>(path(makerspaceId), { method: "PUT", body: JSON.stringify({
       fy_start: fy || localDateIn(timeZone), currency: form.currency.trim().toLowerCase(),
-      cash_amount: form.cash_amount.trim() || "0", bank_amount: form.bank_amount.trim() || "0" }) }),
+      cash_amount: amounts.cash_amount, bank_amount: amounts.bank_amount }) }),
     onSuccess: () => { setForm({ currency: "", cash_amount: "", bank_amount: "" }); void client.invalidateQueries({ queryKey: ["finance", makerspaceId] }); },
   });
-  const ready = /^[a-zA-Z]{3}$/.test(form.currency.trim())
-    && [form.cash_amount, form.bank_amount].every(value => !value.trim() || MONEY.test(value.trim()));
+  // r4 F4 (decision 2326): each save is a whole new revision, so an empty Cash or Bank is refused, never 0.
+  const currency = form.currency.trim();
+  const amounts = { cash_amount: normalizeDecimalAmount(form.cash_amount, currencyExponent(currency)), bank_amount: normalizeDecimalAmount(form.bank_amount, currencyExponent(currency)) };
+  const problem = (field: "cash_amount" | "bank_amount") => !form[field].trim()
+    ? field === "cash_amount" ? t`Enter the cash amount. Use 0 for none.` : t`Enter the bank amount. Use 0 for none.`
+    : amounts[field] === null ? amountProblem(currency || "USD") : undefined;
+  const ready = /^[a-zA-Z]{3}$/.test(currency) && amounts.cash_amount !== null && amounts.bank_amount !== null;
   return <div className="grid min-w-0 gap-4">
     <p className="text-sm text-muted">{t`What the year started with, in cash and in the bank. Totals elsewhere count from these. A change adds a new revision; the old one stays on record.`}</p>
     <Field label={t`Financial year containing`} hint={t`Any date inside the year. Leave blank for the current year.`}>
@@ -57,9 +63,9 @@ export function OpeningBalances({ makerspaceId, access, timeZone }: {
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t`Currency`}><input className="desk-input uppercase" required maxLength={3} placeholder={t`e.g. INR`} value={form.currency}
           onChange={event => setForm({ ...form, currency: event.target.value })} /></Field>
-        <Field label={t`Cash`}><input className="desk-input" inputMode="decimal" placeholder="0.00" value={form.cash_amount}
+        <Field label={t`Cash`} error={form.cash_amount || form.bank_amount ? problem("cash_amount") : undefined}><input className="desk-input" inputMode="decimal" placeholder="0.00" value={form.cash_amount}
           onChange={event => setForm({ ...form, cash_amount: event.target.value })} /></Field>
-        <Field label={t`Bank`}><input className="desk-input" inputMode="decimal" placeholder="0.00" value={form.bank_amount}
+        <Field label={t`Bank`} error={form.cash_amount || form.bank_amount ? problem("bank_amount") : undefined}><input className="desk-input" inputMode="decimal" placeholder="0.00" value={form.bank_amount}
           onChange={event => setForm({ ...form, bank_amount: event.target.value })} /></Field>
       </div>
       {save.error ? <p role="alert" className="text-sm text-danger">{financeError(save.error)}</p> : null}

@@ -27,11 +27,28 @@ describe("OpeningBalances", () => {
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/3/finance/opening-balances");
     fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "INR" } });
     fireEvent.change(screen.getByLabelText("Cash"), { target: { value: "750.50" } });
+    // r4 F4: an empty Bank is refused now; a balance of nothing is a typed 0.
+    fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Save opening balance" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/3/finance/opening-balances",
       expect.objectContaining({ method: "PUT" })));
     const body = JSON.parse(staffRequest.mock.calls.find(call => call[1]?.method === "PUT")![1].body);
     expect(body).toMatchObject({ currency: "inr", cash_amount: "750.50", bank_amount: "0" });
+  });
+
+  it("r4 F4: correcting only Cash never sets Bank to 0; the empty box says why", async () => {
+    staffRequest.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method === "PUT" ? row : [row]));
+    wrap(<OpeningBalances makerspaceId={3} access={access(true)} />);
+    await screen.findByText("inr");
+    fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "INR" } });
+    fireEvent.change(screen.getByLabelText("Cash"), { target: { value: "750,50" } });
+    expect(screen.getByText("Enter the bank amount. Use 0 for none.")).toBeVisible();
+    fireEvent.submit(screen.getByLabelText("Cash").closest("form")!);
+    expect(staffRequest.mock.calls.filter(call => call[1]?.method === "PUT")).toEqual([]);
+    fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "12000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save opening balance" }));
+    await waitFor(() => expect(staffRequest.mock.calls.some(call => call[1]?.method === "PUT")).toBe(true));
+    expect(JSON.parse(staffRequest.mock.calls.find(call => call[1]?.method === "PUT")![1].body)).toMatchObject({ cash_amount: "750.50", bank_amount: "12000" });
   });
 
   it("is read-only without record authority and filters by year", async () => {

@@ -20,7 +20,9 @@ export function SignInLinkPanel({ token }: { token: string }) {
     // A link made on the server starts a platform session; no password sign-in answers with that surface.
     const platform = (surface as string) === "platform";
     setAccessToken(access, platform ? "platform" : "person");
-    window.location.replace(platform ? "/mfa?context=platform" : "/");
+    // Two fixed paths of this app, written out so each destination is visibly a literal.
+    if (platform) window.location.replace("/mfa?context=platform");
+    else window.location.replace("/");
   };
   const send = async () => {
     setPending(true); setError("");

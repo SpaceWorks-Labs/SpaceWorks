@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
  * Decision 2089: every navigation to a server-supplied address goes through `lib/urlSafety.ts`
  * (`safeExternalUrl` for checkout and identity providers, `safeStorageUrl` for this deployment's
  * signed downloads, `safeAppRedirect` for a registered OAuth redirect). This guard lists every
- * `location.assign/replace(`, `window.open(` and `.location.href =` whose argument is not a string
+ * `location.assign/replace(`, `window.open(`, `.location.href =`, `startDownload(` and `leave(url` whose argument is not a string
  * literal or a `/`-relative template, per file. A new call site fails here until it is reviewed and
  * recorded below with the check it relies on.
  */
@@ -26,6 +26,9 @@ const REVIEWED: Record<string, { sites: number; why: string }> = {
   "features/finance/PayLinkPage.tsx": { sites: 1, why: "safeExternalUrl (checkout)" },
   "features/guestPasses/member/MyGuestPasses.tsx": { sites: 1, why: "safeDownloadOrExternalUrl (wallet pass)" },
   "features/kiosk/KioskReplayResolution.tsx": { sites: 1, why: "same-origin kiosk path checked in place" },
+  "features/kiosk/publicDesk.ts": { sites: 1, why: "the desk's own path, stored by this origin in sessionStorage" },
+  "features/events/ticketing/useLeavingPage.ts": { sites: 1, why: "callers pass a checked address; each `leave(url` call is listed" },
+  "lib/unsavedWork.ts": { sites: 1, why: "startDownload: callers pass a checked address; each call is listed" },
   "features/machine-jobs/MemberJobsShell.tsx": { sites: 1, why: "internal route" },
   "features/members/ArchivedPayments.tsx": { sites: 1, why: "safeExternalUrl (checkout)" },
   "features/members/MemberArea.tsx": { sites: 2, why: "internal route; afterSignIn is safeReturnPath" },
@@ -36,7 +39,7 @@ const REVIEWED: Record<string, { sites: number; why: string }> = {
   "features/members/apiAccess/OAuthConsentPage.tsx": { sites: 1, why: "safeAppRedirect (server-matched redirect URI)" },
   "features/members/certificates/certificateApi.ts": { sites: 1, why: "safeStorageUrl (certificate file)" },
   "features/members/memberCard/api.ts": { sites: 1, why: "a blob: URL this page created" },
-  "features/members/wallet/api.ts": { sites: 1, why: "safeDownloadOrExternalUrl (wallet pass)" },
+  "features/members/wallet/api.ts": { sites: 2, why: "safeDownloadOrExternalUrl (wallet pass)" },
   "features/publicPages/CanonicalPageRedirect.tsx": { sites: 1, why: "both callers parse the URL and refuse non-http(s) and credentials" },
   "features/shop/ShopCheckout.tsx": { sites: 1, why: "safeExternalUrl (checkout)" },
   "features/shop/ShopGuestPayOnline.tsx": { sites: 1, why: "safeExternalUrl (checkout)" },
@@ -69,7 +72,8 @@ const REVIEWED: Record<string, { sites: number; why: string }> = {
  */
 const PENDING_OTHER_LANE: Record<string, number> = {};
 
-const NAVIGATION = /(?:location\.(?:assign|replace)|window\.open)\(\s*(?!["']|`\/|\))|\.location\.href\s*=\s*(?!["'])/g;
+// `startDownload` (lib/unsavedWork) and `useLeavingPage`'s `leave` navigate for their callers, so callers count too.
+const NAVIGATION = /(?:location\.(?:assign|replace)|window\.open|(?<!function )startDownload)\(\s*(?!["']|`\/|\))|(?<![.\w])leave\((?=url\b)|\.location\.href\s*=\s*(?!["'])/g;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

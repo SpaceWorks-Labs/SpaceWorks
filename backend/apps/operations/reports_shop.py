@@ -59,8 +59,11 @@ def charged(order):
 def shop_refunds(space, bounds):
     from apps.payments.models import Refund
 
+    # A refund of a separate capture (money that came in on top, e.g. paid twice) gives back money that was never in
+    # sales, so it is not a shop refund here; the finance report still shows it (line-web-04a-r7 F2).
     rows = Refund.objects.filter(payment__makerspace=space, payment__subject_type="shop_order",
-                                 status=Refund.Status.SUCCEEDED, amended_by__isnull=True).select_related("payment")
+                                 status=Refund.Status.SUCCEEDED, amended_by__isnull=True,
+                                 capture_payment_key="").select_related("payment")
     return apply_range(rows.alias(report_refund_at=Coalesce("settled_at", "created_at")), "report_refund_at", bounds)
 
 

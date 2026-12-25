@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -37,7 +37,7 @@ export function MemberEventCancel({ makerspaceId, makerspaceSlug, registrationId
   if (!["pending_approval", "registered", "waitlisted"].includes(status)) return null;
   if (!canCancel) return <p className="mt-1 text-sm text-muted">{t`The cancellation deadline has passed. Contact staff.`}</p>;
   return <div className="mt-1">
-    {cutoffAt ? <p className="text-xs text-muted"><time dateTime={cutoffAt}>{t`Cancel before ${ph({ cutoffAt: formatDateTime(cutoffAt, { dateStyle: "medium", timeStyle: "short", timeZone: timeZone || undefined }) })}.`}</time></p> : null}
+    {cutoffAt ? <p className="text-xs text-muted"><time dateTime={cutoffAt}>{t`Cancel before ${ph({ cutoffAt: formatEventDateTime(cutoffAt, timeZone || undefined) })}.`}</time></p> : null}
     <button className="desk-button-danger" type="button" disabled={cancel.isPending || cancel.isSuccess} onClick={() => setConfirming(true)}>
       {cancel.isPending ? <><BoxArt size={16} mono />{t`Cancelling...`}</> : cancel.isSuccess ? t`Registration cancelled` : t`Cancel registration`}
     </button>

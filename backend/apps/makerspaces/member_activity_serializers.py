@@ -38,6 +38,7 @@ class MemberEventRegistrationActivitySerializer(serializers.Serializer):
     event_title = serializers.CharField()
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
+    timezone_name = serializers.CharField(help_text="The event's own clock, on which its times are shown.")
     status = serializers.CharField()
     cancellation_cutoff_at = serializers.DateTimeField()
     can_cancel = serializers.BooleanField()

@@ -13,6 +13,7 @@ import { MyCertificates } from "./certificates/MyCertificates";
 import { MemberLoanRenew } from "./MemberLoanRenew";
 import { MemberEventCancel } from "./MemberEventCancel";
 import { registrationStatusLabel } from "./registrationLabels";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { bookingStatusLabel } from "../bookings/bookingStatusLabel";
 import { MemberCalendarLinks } from "./calendarFeeds/MemberCalendarLinks";
 import { MemberGifts } from "../donations/MemberGifts";
@@ -29,6 +30,8 @@ type Registration = {
   event_title: string;
   starts_at: string;
   ends_at?: string;
+  /** The event's own zone: its times read on that clock everywhere (screens-01a-r4 F1). */
+  timezone_name?: string;
   status: string;
   waitlist_position: number | null;
   cancellation_cutoff_at?: string;
@@ -103,7 +106,7 @@ export type MemberTermSummary = { price?: string | null; currency?: string;
  * revoked on unmount and whenever it is replaced -- otherwise every open-and-close leaks a
  * blob for the lifetime of the tab.
  */
-function CheckInQr({ makerspaceId, registrationId, title, startsAt, organisation }: { makerspaceId: number; registrationId: number; title: string; startsAt: string; organisation: string }) {
+function CheckInQr({ makerspaceId, registrationId, title, startsAt, timeZone, organisation }: { makerspaceId: number; registrationId: number; title: string; startsAt: string; timeZone?: string; organisation: string }) {
   const [open, setOpen] = useState(false);
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -145,7 +148,7 @@ function CheckInQr({ makerspaceId, registrationId, title, startsAt, organisation
     {open ? <Modal open title={t`Your event ticket`} onClose={() => setOpen(false)}
       footer={<button type="button" className="desk-button w-full" onClick={() => setOpen(false)}>{t`Done`}</button>}>
       {error ? <div className="grid gap-3"><p role="alert" className="text-sm text-danger">{t`Could not load your check-in QR code.`}</p>
-        <button type="button" className="desk-button w-fit" onClick={() => { setError(false); setAttempt(value => value + 1); }}>{t`Retry`}</button></div> : src ? <TicketCard organisation={organisation} title={title} fields={[{ label: t`When`, value: new Date(startsAt).toLocaleString(formatLocale()) }, { label: t`Registration`, value: registrationId }]} qr={<img src={src} alt={t`Your check-in QR code`} />} caption={t`Show this code at event check-in.`} /> : <LogoLoader label={t`Loading your ticket…`} size={48} className="min-h-16 py-3" />}
+        <button type="button" className="desk-button w-fit" onClick={() => { setError(false); setAttempt(value => value + 1); }}>{t`Retry`}</button></div> : src ? <TicketCard organisation={organisation} title={title} fields={[{ label: t`When`, value: formatEventDateTime(startsAt, timeZone) }, { label: t`Registration`, value: registrationId }]} qr={<img src={src} alt={t`Your check-in QR code`} />} caption={t`Show this code at event check-in.`} /> : <LogoLoader label={t`Loading your ticket…`} size={48} className="min-h-16 py-3" />}
     </Modal> : null}
   </div>;
 }
@@ -177,18 +180,18 @@ export function MemberActivityPanel({ activity, makerspaceId, makerspaceSlug, ma
     {(section === "all" || section === "loans") && modules.includes("request_workflow") ? <OfflineLoansControl key={makerspaceId} space={makerspaceSlug} loans={activity.active_hardware_loans} /> : null}
     {section === "all" || section === "overview" ? <Section title={t`My activity`}><p className="text-sm text-muted">{activity.currently_checked_in ? t`You are currently checked in.` : t`You are not currently checked in.`}</p>{activity.accountability.waiver_acceptance_required ? <p className="text-sm text-danger">{t`Accept the current waiver before making facility requests.`}</p> : null}</Section> : null}
     {(section === "all" || section === "loans") && modules.includes("request_workflow") ? <Section title={t`Active loans`}>{activity.active_hardware_loans.length ? activity.active_hardware_loans.map(loan => <ListRow key={`${loan.label}-${loan.checked_out_at}`} title={loan.label}
-      identity={loan.due_at ? { kind: "date", date: loan.due_at } : { kind: "icon", icon: "Wrench", tone: "info" }}
+      identity={loan.due_at ? { kind: "date", date: loan.due_at, timeZone } : { kind: "icon", icon: "Wrench", tone: "info" }}
       meta={loan.due_at ? <Trans>Due <RelativeTime date={loan.due_at} inline /></Trans> : t`No due date`}
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={loan.overdue ? t`Overdue` : t`On loan`} tone={loan.overdue ? "danger" : "info"} />{loan.can_renew && loan.request_id ? <MemberLoanRenew key={loan.due_at} makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} requestId={loan.request_id} /> : loan.renewal_refusal === "self_renewal_off" ? <span className="text-sm text-muted">{t`Ask staff to renew`}</span> : null}
         {loan.request_id && features.includes("inventory.issue_reporting") ? <ReportProblem source={{ makerspace_id: makerspaceId, loan_id: loan.request_id }} /> : null}</div>} />) : <EmptyState message={t`Nothing out right now. Browse inventory to borrow something.`} action={{ label: t`Browse inventory`, href: tenantPath("inventory") }} />}</Section> : null}
     {(section === "all" || section === "overview") && (modules.includes("machines") || modules.includes("machine_service")) && activity.machine_service_requests ? <>{modules.includes("machine_service") ? <Section title={t`3D print requests`}>{requestRows(printerRequests)}</Section> : null}{otherServiceRequests.length ? <Section title={t`Machine-service requests`}>{requestRows(otherServiceRequests)}</Section> : null}<div className="flex flex-wrap gap-2">{modules.includes("machine_service") ? <Link className="desk-button" to={tenantPath("member/machine-jobs")}>{t`All my machine jobs`}</Link> : null}{modules.includes("machines") && features.includes("machines.sessions") ? <Link className="desk-button" to={tenantPath("member/machine-sessions")}>{t`My machine sessions`}</Link> : null}</div></> : null}
     {(section === "all" || section === "bookings") && modules.includes("bookings") && activity.bookings ? <Section title={t`Bookings`}>{(["upcoming", "past"] as const).map(period => <div key={period} className="grid gap-3"><h3 className="title-section">{period === "upcoming" ? t`Upcoming` : t`Past`}</h3>{activity.bookings![period].length ? activity.bookings![period].map((item, index) => <ListRow key={index} title={item.space_name} identity={{ kind: "date", date: item.starts_at, timeZone }} meta={`${formatZonedDateTime(item.starts_at, timeZone)} – ${formatTime(item.ends_at, { hour: "numeric", minute: "2-digit", timeZone: knownZone(timeZone), timeZoneName: otherZone(knownZone(timeZone)) ? "short" : undefined })}`} right={<StatusPill label={bookingStatusLabel(item.status)} tone={statusTone(item.status)} />} />) : <Empty />}</div>)}</Section> : null}
-    {(section === "all" || section === "events") && modules.includes("events") && activity.event_registrations ? <Section title={t`Event registrations`}><MemberCalendarLinks makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} />{registrations.length ? registrations.map(item => <ListRow key={item.registration_id} title={item.event_title} identity={{ kind: "date", date: item.starts_at }}
-      meta={<><span className="tabular-nums">{new Date(item.starts_at).toLocaleString(formatLocale())}</span>{item.status === "pending_approval" ? t` · No payment until confirmed` : ""}{item.waitlist_position ? t` · Waitlist ${ph({ waitlistPosition: item.waitlist_position })}` : ""}</>}
+    {(section === "all" || section === "events") && modules.includes("events") && activity.event_registrations ? <Section title={t`Event registrations`}><MemberCalendarLinks makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} />{registrations.length ? registrations.map(item => <ListRow key={item.registration_id} title={item.event_title} identity={{ kind: "date", date: item.starts_at, timeZone: item.timezone_name || undefined }}
+      meta={<><span className="tabular-nums">{formatEventDateTime(item.starts_at, item.timezone_name || undefined)}</span>{item.status === "pending_approval" ? t` · No payment until confirmed` : ""}{item.waitlist_position ? t` · Waitlist ${ph({ waitlistPosition: item.waitlist_position })}` : ""}</>}
       right={<div className="grid gap-2"><StatusPill label={registrationStatusLabel(item.status)} tone={statusTone(item.status)} />
         <Link className="desk-button-ghost" to={tenantPath(`member/events/${item.registration_id}/ticket`)}>{t`Open ticket`}</Link>
-        {item.checkin_token ? <CheckInQr makerspaceId={makerspaceId} registrationId={item.registration_id} title={item.event_title} startsAt={item.starts_at} organisation={makerspaceName} /> : null}
-        <MemberEventCancel makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={item.registration_id} status={item.status} canCancel={item.can_cancel} cutoffAt={item.cancellation_cutoff_at} />
+        {item.checkin_token ? <CheckInQr makerspaceId={makerspaceId} registrationId={item.registration_id} title={item.event_title} startsAt={item.starts_at} timeZone={item.timezone_name || undefined} organisation={makerspaceName} /> : null}
+        <MemberEventCancel makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={item.registration_id} status={item.status} canCancel={item.can_cancel} cutoffAt={item.cancellation_cutoff_at} timeZone={item.timezone_name || undefined} />
         <MemberEventFeedback makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={item.registration_id} feedbackPath={item.feedback_path} certificate={item.certificate} /></div>} />) : <EmptyState message={eventPeriod === "past" ? t`No past events yet.` : t`You’re not registered for anything yet. See what’s on.`} action={{ label: t`See events`, href: tenantPath("events") }} />}</Section> : null}
     {(section === "all" || section === "events") && modules.includes("events") ? <Section title={t`Certificates`}><CertificateApprovals makerspaceId={makerspaceId} /><MyCertificates makerspaceId={makerspaceId} /></Section> : null}
     {section === "all" || section === "overview" ? <MemberGifts makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} /> : null}

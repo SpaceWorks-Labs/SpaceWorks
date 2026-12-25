@@ -2,12 +2,13 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, ListRow, SegmentedControl, StatusPill } from "../../components/ui";
 import { formatZonedDateTime } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { bookingStatusLabel } from "../bookings/bookingStatusLabel";
 import type { MemberActivity } from "./MemberActivity";
 import { registrationStatusLabel } from "./registrationLabels";
 
 type Kind = "loans" | "bookings" | "events";
-type Entry = { kind: Kind; key: string; title: string; at: string; status: { label: string; tone: "danger" | "warn" | "info" | "success" } };
+type Entry = { kind: Kind; key: string; title: string; at: string; /** An event's own zone; loans and bookings use the space's. */ timeZone?: string; status: { label: string; tone: "danger" | "warn" | "info" | "success" } };
 
 const SHOWN = 8;
 /** Registrations that still mean "you are going" (or may be: a waitlist place or a pending approval). */
@@ -21,7 +22,8 @@ const GOING = new Set(["registered", "waitlisted", "pending_approval"]);
  */
 export function MemberComingUp({ activity, modules, features = [], memberBase, now = Date.now(), timeZone }: {
   activity: MemberActivity; modules: string[]; features?: readonly string[]; memberBase: string; now?: number;
-  /** The space's zone: due times, bookings and events read on its clock, named when it is not the reader's (decision 2306). */
+  /** The space's zone: due times and bookings read on its clock, named when it is not the reader's (decision 2306).
+   *  An event reads on its own clock, always named (screens-01a-r4 F1). */
   timeZone?: string;
 }) {
   const [params, setParams] = useSearchParams();
@@ -43,8 +45,8 @@ export function MemberComingUp({ activity, modules, features = [], memberBase, n
         options={[{ value: "all", label: t`All` }, ...kinds.map(kind => ({ value: kind, label: labels[kind] }))]} /> : null}
     </div>
     {shown.length ? <ul className="grid gap-2">{shown.slice(0, SHOWN).map(entry => <li key={entry.key}>
-      <ListRow title={entry.title} identity={{ kind: "date", date: entry.at, timeZone }} href={`${memberBase}/${entry.kind}`}
-        meta={`${labels[entry.kind]} · ${formatZonedDateTime(entry.at, timeZone)}`}
+      <ListRow title={entry.title} identity={{ kind: "date", date: entry.at, timeZone: entry.timeZone ?? timeZone }} href={`${memberBase}/${entry.kind}`}
+        meta={`${labels[entry.kind]} · ${entry.timeZone ? formatEventDateTime(entry.at, entry.timeZone) : formatZonedDateTime(entry.at, timeZone)}`}
         right={<StatusPill label={entry.status.label} tone={entry.status.tone} />} />
     </li>)}</ul> : <EmptyState message={t`Nothing coming up. Loans you borrow, rooms you book and events you register for will show here by date.`} />}
     {shown.length > SHOWN ? <p className="text-sm text-muted">{plural(ph({ shownCount: shown.length - SHOWN }), {
@@ -68,7 +70,7 @@ export function comingUp(activity: MemberActivity, modules: string[], features: 
   }
   if (modules.includes("events")) for (const row of activity.event_registrations ?? []) {
     if (!GOING.has(row.status) || new Date(row.ends_at ?? row.starts_at).getTime() < now) continue;
-    out.push({ kind: "events", key: `event:${row.registration_id}`, title: row.event_title, at: row.starts_at,
+    out.push({ kind: "events", key: `event:${row.registration_id}`, title: row.event_title, at: row.starts_at, timeZone: row.timezone_name || undefined,
       status: { label: registrationStatusLabel(row.status), tone: row.status === "registered" ? "success" : "warn" } });
   }
   return out.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());

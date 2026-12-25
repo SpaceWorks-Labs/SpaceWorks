@@ -46,8 +46,8 @@ Turning off **Sell inventory consumables** stops new sales of linked variants an
 | Online hold | 15 minutes | 5–120 minutes |
 | Pay-at-desk hold | 48 hours | 1–720 hours |
 | Returns window | 14 days after payment | 0–365 days; zero means no returns |
-| First pickup reminder | 3 days after ready | 1–90 days |
-| Second pickup reminder | 7 days after ready | 1–180 days, after the first reminder |
+| First pickup reminder | 3 days after payment | 1–90 days |
+| Second pickup reminder | 7 days after payment | 1–180 days, after the first reminder |
 | Cancel uncollected after | 30 days | 1–365 days |
 | Pickup note | Empty | Up to 300 characters: where and when buyers collect |
 | Shop policy | Empty | Up to 2,000 characters, shown before ordering and paying |

@@ -19,7 +19,7 @@ Different keys have different rotation stories. Rotating the wrong one casually 
 | Platform or server backup key | Yes | `backup_keys` |
 | Audit signing key | Yes | `rotate_audit_signing_key` |
 | `PII_MASTER_KEY` (key-encryption key) | Yes, with the previous value kept | `rewrap_pii_keys` |
-| `SECRET_KEY` | Only after a leak | [Steps below](#secret_key); keeps the old value in `SECRET_KEY_FALLBACKS` |
+| `SECRET_KEY` | Only with a reason | [Steps below](#secret_key); a leak and a planned change have different steps |
 | `API_CLIENT_ENC_KEY` | Do not rotate casually | Encrypts integration secrets; changing it strands saved tokens and passwords |
 | `PII_SEARCH_HASH_KEY` | Only with a full reindex | Fenced maintenance, no mixed-key traffic |
 
@@ -41,14 +41,56 @@ Old versions are disabled one by one once no stored value or history needs them.
 
 ## SECRET_KEY
 
-Change it only when somebody else may have seen it.
+There are two ways to change it. If somebody else may have seen the key, take the first one.
+
+### After a leak
+
+The old key stops working at once. Do not put it in `SECRET_KEY_FALLBACKS`.
 
 1. On the server, in the install folder, make a new value: `openssl rand -hex 32`.
-2. Open `.env` with `nano .env`. Copy the present value of `SECRET_KEY` to the front of `SECRET_KEY_FALLBACKS`, with a comma between values, and put the new value in `SECRET_KEY`. Do not copy the quotes twice.
+2. Open `.env` with `nano .env` and change three lines. With more than one value, put a comma between them, inside one pair of quotes.
+   - `MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS`: put the present value of `SECRET_KEY` at the front. If `SECRET_KEY_FALLBACKS` holds values, move them here too.
+   - `SECRET_KEY_FALLBACKS`: leave it empty.
+   - `SECRET_KEY`: put the new value.
 3. Run `bash scripts/apply-settings.sh`.
-4. **You should see** that you can sign in to the staff console. Then store a new copy of `.env` [off the server](../hosting/backups.md#copy-the-keys-off-the-server).
+4. **You should see** that you must sign in to the staff console again. Then store a new copy of `.env` [off the server](../hosting/backups.md#copy-the-keys-off-the-server).
+5. If the whole `.env` was seen, change its other keys and passwords too. Start with the [quick guide](#quick-guide).
 
-What stops working: everybody signs in again, unused invitation, claim and confirmation links must be sent again, printer bridges and webhooks must be connected again, and wallet passes no longer update. Leave the old value in `SECRET_KEY_FALLBACKS`: it is what still recognises phone numbers that opted out of messages.
+If you changed the key after a leak before, and the old value is still in `SECRET_KEY_FALLBACKS`, move it now (steps 2 and 3, without a new key).
+
+### A planned change
+
+Nobody has seen the key. The old one stays valid for two weeks, so links in mails and running kiosks go on working.
+
+1. Make a new value: `openssl rand -hex 32`.
+2. In `.env`, put the present value of `SECRET_KEY` at the front of `SECRET_KEY_FALLBACKS` **and** of `MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS`. Put the new value in `SECRET_KEY`.
+3. Run `bash scripts/apply-settings.sh`, sign in again, and store a new copy of `.env` off the server.
+4. After 14 days, empty `SECRET_KEY_FALLBACKS` and run `bash scripts/apply-settings.sh` again.
+
+Leave the values in `MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS` for good. They only find phone numbers that opted out of messages. Without them those numbers would get messages again.
+
+### What people must do again
+
+After both kinds of change:
+
+- Everybody signs in again.
+- Send unused invitations, claim links and confirmation links again.
+- Guest passes in a phone's wallet are refused at the desk: send them again. Member wallet passes no longer update: people add them again.
+- Store the NFC tags and PINs for door and machine readers again.
+- Connect printer bridges and webhooks again.
+- E-mail addresses that were blocked after a bounce or a complaint are forgotten. They get mail again until the next bounce.
+- If you use ID programmes, run this once. Without it, the same e-mail address can be added to a programme twice:
+
+  ```bash
+  bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py rebuild_programme_email_digests
+  ```
+
+After a leak also (after a planned change: only when you empty `SECRET_KEY_FALLBACKS`):
+
+- Every kiosk and check-in station stops, and work it did offline and has not sent yet is refused. If you can, let it send first. Then open each one again with its link and PIN.
+- Links in mails that were already sent stop working, for example to an order, a receipt or an unsubscribe page.
+
+A backup holds the key of its day. If you restore one from before the change, do the steps again.
 
 ## Backup keys
 

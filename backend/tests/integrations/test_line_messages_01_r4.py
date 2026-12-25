@@ -33,19 +33,24 @@ K1 = "source-hash-key-" + "a" * 48
 K2 = "target-hash-key-" + "b" * 48
 PHONE = "+14155550123"
 NEW = ("MESSAGING_RECIPIENT_HASH_KEY", "SECRET_KEY_FALLBACKS")
+OLD_KEYS = "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS"  # version 4 (persona-fx-backup-r2 F1)
 
 
 def _payload(names, **overrides):
     # Every value a usable 32-byte urlsafe key, as the archive fixtures use.
     values = {name: base64.urlsafe_b64encode(bytes([index + 1]) * 32).decode()
               for index, name in enumerate(contract.CONTINUITY_KEYS)}
-    values.update({"SECRET_KEY": "source-django-key", "SECRET_KEY_FALLBACKS": ""})
+    values.update({"SECRET_KEY": "source-django-key", "SECRET_KEY_FALLBACKS": "", OLD_KEYS: ""})
     values.update(overrides)
     return {name: values[name] for name in names}
 
 
-def _v3(**overrides):
+def _v4(**overrides):
     return _payload(contract.CONTINUITY_KEYS, **overrides)
+
+
+def _v3(**overrides):
+    return _payload(contract.CONTINUITY_KEYS_V3, **overrides)
 
 
 def _v2(**overrides):
@@ -69,13 +74,23 @@ def _restored(payload):
 # F1: the contract and its mirror.
 
 def test_schema_three_adds_the_hash_key_and_fallbacks_and_the_mirror_matches():
-    assert contract.CONTINUITY_SCHEMA_VERSION == 3
+    assert contract.CONTINUITY_SCHEMA_VERSION == 4
     assert set(NEW) <= set(contract.CONTINUITY_KEYS)
-    assert set(contract.CONTINUITY_KEYS_V2) == set(contract.CONTINUITY_KEYS) - set(NEW)
+    assert set(contract.CONTINUITY_KEYS_V3) == set(contract.CONTINUITY_KEYS) - {OLD_KEYS}
+    assert set(contract.CONTINUITY_KEYS_V2) == set(contract.CONTINUITY_KEYS_V3) - set(NEW)
+    assert MERGE.CONTINUITY_KEYS_V3 == contract.CONTINUITY_KEYS_V3
     assert MERGE.CONTINUITY_KEYS == contract.CONTINUITY_KEYS
     assert MERGE.CONTINUITY_KEYS_V2 == contract.CONTINUITY_KEYS_V2
     escrow = json.loads((ROOT / "deploy/contracts/continuity.json").read_text(encoding="utf-8"))["keys"]
-    assert set(NEW) <= set(escrow)
+    assert {*NEW, OLD_KEYS} <= set(escrow)
+
+
+def test_version_four_carries_the_old_opt_out_keys_and_an_older_archive_keeps_the_targets():
+    text = MERGE.merge(TARGET + f"{OLD_KEYS}='mine'\n", MERGE.validated(_v4(**{OLD_KEYS: "leaked,older"})))
+    assert f"{OLD_KEYS}='leaked,older'\n" in text and "SECRET_KEY_FALLBACKS=''\n" in text
+    assert f"{OLD_KEYS}='mine'\n" in MERGE.merge(TARGET + f"{OLD_KEYS}='mine'\n", MERGE.validated(_v3()))
+    with pytest.raises(ValueError):
+        validate_continuity_secrets(_v4(**{OLD_KEYS: "old\\key"}))
 
 
 def test_archive_writer_carries_the_hash_key_and_the_fallbacks(tmp_path, monkeypatch, settings):
@@ -163,7 +178,7 @@ def test_the_deploy_check_hint_never_says_to_copy_secret_key(settings):
     assert issue.id == "integrations.E001"
     assert issue.msg == "MESSAGING_RECIPIENT_HASH_KEY is not set and DEBUG is False."
     assert "current SECRET_KEY" not in issue.hint
-    assert "new random value" in issue.hint and "SECRET_KEY_FALLBACKS permanently" in issue.hint
+    assert "new random value" in issue.hint and OLD_KEYS in issue.hint and "FALLBACKS" not in issue.hint
 
 
 # PostgreSQL: the STOP ledger through the database.

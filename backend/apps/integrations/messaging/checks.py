@@ -8,14 +8,15 @@ from .hash_key import recipient_hash_key_problem
 @register(Tags.security, deploy=True)
 def check_recipient_hash_key(app_configs=None, **kwargs):
     """Suppressions are stored as keyed hashes. Without a pinned key they follow SECRET_KEY, and a
-    rotation that drops the old key from SECRET_KEY_FALLBACKS would let opted-out numbers be messaged."""
+    rotation that does not keep the old key in MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS would let
+    opted-out numbers be messaged."""
     if settings.DEBUG or getattr(settings, "MESSAGING_RECIPIENT_HASH_KEY", ""):
         return []
     return [Error(
         "MESSAGING_RECIPIENT_HASH_KEY is not set and DEBUG is False.",
         hint="Set it once to a new random value (the installer and cloud wizard generate one) and never "
-             "rotate it. Keep every SECRET_KEY used before it in SECRET_KEY_FALLBACKS permanently; see "
-             "docs/environment-reference.md.",
+             "rotate it. Keep every SECRET_KEY used before it in MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS "
+             "permanently; see docs/how-to/rotate-keys.md.",
         id="integrations.E001",
     )]
 

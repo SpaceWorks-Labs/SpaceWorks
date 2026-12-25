@@ -17,7 +17,8 @@
     "EVENT_REGISTRATION_CREDENTIAL_KEYS",
     "TRUSTED_EDGE_INGRESS_SECRET",
     "MESSAGING_RECIPIENT_HASH_KEY",
-    "SECRET_KEY_FALLBACKS"
+    "SECRET_KEY_FALLBACKS",
+    "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS"
   ],
   "provider_credentials": "excluded; escrow separately",
   "free_tick_secret": "deployment-local scheduling authority; rotate after rebuild",

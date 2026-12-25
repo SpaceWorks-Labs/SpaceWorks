@@ -11,10 +11,11 @@ import os
 import re
 import sys
 
-# Must equal backend/cloud_contracts/continuity.py CONTINUITY_KEYS and CONTINUITY_KEYS_V2
+# Must equal backend/cloud_contracts/continuity.py CONTINUITY_KEYS, _V3 and _V2
 # (drift-tested). Version 3 adds the STOP-suppression hash key and SECRET_KEY_FALLBACKS, the
 # latter as the one comma-separated string .env holds; a version-2 archive (without both) is
-# still accepted and leaves the target's own values for the two names in place.
+# still accepted and leaves the target's own values for the two names in place. Version 4 adds the
+# old keys that only find opt-outs, with the same rule for a version-3 archive.
 CONTINUITY_KEYS = (
     "SECRET_KEY", "API_CLIENT_ENC_KEY", "PII_MASTER_KEY", "PII_MASTER_KEY_PREVIOUS",
     "PII_SEARCH_HASH_KEY", "HMAC_SECRET", "PUSH_TOKEN_HMAC_KEY", "CRON_SECRET",
@@ -22,8 +23,10 @@ CONTINUITY_KEYS = (
     "ACCOUNT_PII_MASTER_KEY", "ACCOUNT_PII_MASTER_KEY_PREVIOUS",
     "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY", "EVENT_REGISTRATION_CREDENTIAL_KEYS",
     "MESSAGING_RECIPIENT_HASH_KEY", "SECRET_KEY_FALLBACKS",
+    "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS",
 )
-CONTINUITY_KEYS_V2 = CONTINUITY_KEYS[:-2]
+CONTINUITY_KEYS_V3 = CONTINUITY_KEYS[:-1]
+CONTINUITY_KEYS_V2 = CONTINUITY_KEYS_V3[:-2]
 # An empty archived hash key means the source never set one (its rows are keyed by the restored
 # SECRET_KEY, which every lookup also tries), so the target keeps its own key and its deploy check.
 KEPT_WHEN_EMPTY = ("MESSAGING_RECIPIENT_HASH_KEY",)
@@ -40,7 +43,8 @@ def unique_object(pairs):
 
 
 def validated(values):
-    if not isinstance(values, dict) or set(values) not in (set(CONTINUITY_KEYS), set(CONTINUITY_KEYS_V2)):
+    if not isinstance(values, dict) or set(values) not in (
+            set(CONTINUITY_KEYS), set(CONTINUITY_KEYS_V3), set(CONTINUITY_KEYS_V2)):
         raise ValueError("Continuity names do not match this release.")
     for name, value in values.items():
         # The .env is read as single-quoted dotenv (Compose, and the host readers), never sourced.
@@ -63,7 +67,7 @@ def quoted(value):
 def merge(text, values):
     """Replace continuity assignments in place, append missing ones; keep every other line.
 
-    A name the payload does not carry (a version-2 archive), or an empty KEPT_WHEN_EMPTY value,
+    A name the payload does not carry (an older archive), or an empty KEPT_WHEN_EMPTY value,
     leaves the target's own line untouched.
     """
     values = {name: value for name, value in values.items() if value or name not in KEPT_WHEN_EMPTY}

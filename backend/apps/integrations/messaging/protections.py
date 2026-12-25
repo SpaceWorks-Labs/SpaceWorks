@@ -1,8 +1,9 @@
 """Deployment-keyed recipient hashes and the common suppression lookup.
 
 New hashes use ``MESSAGING_RECIPIENT_HASH_KEY`` (else ``SECRET_KEY``). A suppression is
-also found when it was stored under ``SECRET_KEY`` or any ``SECRET_KEY_FALLBACKS`` entry,
-so rotating Django's key never lets an opted-out number be messaged again.
+also found when it was stored under ``SECRET_KEY`` or an earlier one. Earlier keys are listed in
+``MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS``, which is read only here: a leaked key can stay there
+without being accepted for anything else (persona-fx-backup-r2 F1).
 """
 from django.conf import settings
 from django.db.models import Q
@@ -20,7 +21,8 @@ class RecipientHash(str):
 
 def _keys():
     pinned = getattr(settings, "MESSAGING_RECIPIENT_HASH_KEY", "") or settings.SECRET_KEY
-    keys = [pinned, settings.SECRET_KEY, *getattr(settings, "SECRET_KEY_FALLBACKS", [])]
+    keys = [pinned, settings.SECRET_KEY, *getattr(settings, "SECRET_KEY_FALLBACKS", []),
+            *getattr(settings, "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS", [])]
     return list(dict.fromkeys(key for key in keys if key))
 
 

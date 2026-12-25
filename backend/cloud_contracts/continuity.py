@@ -8,8 +8,12 @@ Version 3 (line-messages-01-r4 F1) adds the STOP-suppression hash key and Django
 (django-environ's list form), so it obeys the same printable, no-backslash rule as every other
 value. A version-2 archive (the set without those two names) is still accepted: its rows were
 hashed under the restored ``SECRET_KEY``, so the target keeps its own values for the two names.
+
+Version 4 (persona-fx-backup-r2 F1) adds ``MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS``: old ``SECRET_KEY``
+values that only find opt-outs, in the same comma-separated form. A version-3 archive leaves the
+target's own value in place.
 """
-CONTINUITY_SCHEMA_VERSION = 3
+CONTINUITY_SCHEMA_VERSION = 4
 CONTINUITY_KEYS = (
     "SECRET_KEY", "API_CLIENT_ENC_KEY", "PII_MASTER_KEY", "PII_MASTER_KEY_PREVIOUS",
     "PII_SEARCH_HASH_KEY", "HMAC_SECRET", "PUSH_TOKEN_HMAC_KEY", "CRON_SECRET",
@@ -19,8 +23,11 @@ CONTINUITY_KEYS = (
     "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY", "EVENT_REGISTRATION_CREDENTIAL_KEYS",
     # Version 3: STOP opt-outs are keyed by these (apps.integrations.messaging.protections._keys).
     "MESSAGING_RECIPIENT_HASH_KEY", "SECRET_KEY_FALLBACKS",
+    "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS",  # version 4
 )
 # Names a version-3 archive adds; a version-2 archive carries exactly the rest.
 CONTINUITY_KEYS_ADDED_IN_V3 = ("MESSAGING_RECIPIENT_HASH_KEY", "SECRET_KEY_FALLBACKS")
-CONTINUITY_KEYS_V2 = tuple(name for name in CONTINUITY_KEYS if name not in CONTINUITY_KEYS_ADDED_IN_V3)
-ACCEPTED_CONTINUITY_KEY_SETS = (frozenset(CONTINUITY_KEYS), frozenset(CONTINUITY_KEYS_V2))
+CONTINUITY_KEYS_V3 = tuple(name for name in CONTINUITY_KEYS if name != "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS")
+CONTINUITY_KEYS_V2 = tuple(name for name in CONTINUITY_KEYS_V3 if name not in CONTINUITY_KEYS_ADDED_IN_V3)
+ACCEPTED_CONTINUITY_KEY_SETS = (
+    frozenset(CONTINUITY_KEYS), frozenset(CONTINUITY_KEYS_V3), frozenset(CONTINUITY_KEYS_V2))

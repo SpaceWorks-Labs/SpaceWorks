@@ -7,7 +7,7 @@ from cloud_contracts.continuity import ACCEPTED_CONTINUITY_KEY_SETS
 
 
 def accepted_continuity_names(payload):
-    """A version-3 set, or a version-2 set (no hash key, no fallbacks) from an older archive."""
+    """The set of this release, or the smaller version-3 or version-2 set of an older archive."""
     return isinstance(payload, dict) and frozenset(payload) in ACCEPTED_CONTINUITY_KEY_SETS
 
 
@@ -28,7 +28,7 @@ def validate_continuity_secrets(payload):
     # fallbacks are one comma-separated string.
     if recipient_hash_key_problem(payload.get("MESSAGING_RECIPIENT_HASH_KEY", "")):
         raise ValueError("The archived recipient hash key is malformed.")
-    if "\\" in payload.get("SECRET_KEY_FALLBACKS", ""):
+    if "\\" in payload.get("SECRET_KEY_FALLBACKS", "") + payload.get("MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS", ""):
         raise ValueError("The archived signing-key fallbacks cannot be restored safely.")
     # Optional legacy values stay optional; an archived nonempty value must be a
     # usable key rather than silently accepted corruption or replacement bytes.

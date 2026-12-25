@@ -389,7 +389,7 @@ def test_audit_round_two_settings_have_nonblocking_policies():
         "SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS", "SPACEWORKS_ALLOW_DEMO_SEED", "WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED",
     ):
         assert POLICIES[name].policy == Policy.EXCLUDED and not POLICIES[name].blocks_restore, name
-    for name in ("SECRET_KEY_FALLBACKS", "MESSAGING_RECIPIENT_HASH_KEY"):
+    for name in ("SECRET_KEY_FALLBACKS", "MESSAGING_RECIPIENT_HASH_KEY", "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS"):
         assert POLICIES[name].policy == Policy.EXCLUDED and POLICIES[name].secret_bearing, name
     for name in (
         "DATA_EXPORT_CONCEAL_FORBIDDEN", "PLATFORM_SETTINGS_REAUTH_REQUIRED", "ADMIN_USER_ACCESS_REAUTH_REQUIRED",

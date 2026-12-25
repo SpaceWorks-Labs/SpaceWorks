@@ -231,14 +231,21 @@ def test_an_application_whose_term_still_runs_is_granted_again(world):
     assert result.back["makerspaces.MembershipRequest", 9]["fields"]["state"] == "awaiting_payment"
 
 
-def test_the_plan_hours_of_a_cancelled_booking_stay_given_back(world):
+@pytest.mark.parametrize("live_rows, comes_back", [
+    ([(5, "consume", None), (6, "reverse", 5)], False), ([], False), ([(5, "consume", None)], True),
+    ([(5, "consume", None), (6, "reverse", 5), (7, "consume", None)], True)],
+    ids=["given back", "restored before", "still used", "used again"])
+def test_the_plan_hours_of_a_cancelled_booking_come_back_only_while_it_uses_them(world, live_rows, comes_back):
+    """After a first restore the live table has no row at all; the hours must not be used up then either."""
     label, kind, archived, live, _name = CASES["booking"]
     result = world({label: {9: archived}, refunds.USED_HOURS: {1: {"booking": 9}, 2: {"booking": 10}}},
                    {label: [_live(label, 9, **live)],
-                    refunds.USED_HOURS: [SimpleNamespace(pk=5, booking_id=9, entry="reverse")]},
+                    refunds.USED_HOURS: [SimpleNamespace(pk=pk, booking_id=9, entry=entry, reverses_id=reverses)
+                                         for pk, entry, reverses in live_rows]},
                    [(1, kind, 9, "succeeded", None)])
-    assert result.back[refunds.USED_HOURS, 1] is None and result.back[refunds.USED_HOURS, 2] is not None
-    assert result.skipped == {refunds.USED_HOURS: 1}
+    assert (result.back[refunds.USED_HOURS, 1] is not None) == comes_back
+    assert result.back[refunds.USED_HOURS, 2] is not None
+    assert result.skipped == ({} if comes_back else {refunds.USED_HOURS: 1})
 
 
 def test_the_units_of_a_loan_that_comes_back_closed_are_freed(monkeypatch):
@@ -367,6 +374,29 @@ def test_the_round_trip_of_an_ended_and_refunded_record(space, case, how):
         assert all(getattr(row, name) == value for name, value in end.items())
     if case == "loan":
         assert stock.values_list("available_quantity", "reserved_quantity").get() == ((5, 0) if how else (3, 2))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_round_trip_of_plan_hours_restored_twice(space):
+    from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipTerm
+    from tests.backup.test_person_projection import _restore
+
+    now, (row, end) = timezone.now(), _seed(space, "booking")
+    term = MembershipTerm.objects.create(
+        membership=MakerspaceMembership.objects.get(makerspace=space.row, user=space.person), status="active",
+        plan=MembershipPlan.objects.create(makerspace=space.row, name="Monthly"),
+        starts_at=now - timedelta(days=1), ends_at=now + timedelta(days=29))
+    hours = apps.get_model(refunds.USED_HOURS).objects
+    facts = {"makerspace": space.row, "term": term, "booking": row, "kind": "booking", "minutes": 60}
+    used, payment = hours.create(**facts, entry="consume"), _paid(space, "booking", row.pk)
+    archive = space.archive()
+    type(row)._base_manager.filter(pk=row.pk).update(**end)
+    hours.create(**facts, entry="reverse", reverses=used)
+    _give_back(space, payment, "refunded")
+    for _time in range(2):
+        _restore(space.row, archive)
+        row.refresh_from_db()
+        assert row.status == "cancelled" and not hours.filter(booking=row).exists()
 
 
 @pytest.mark.django_db(transaction=True)

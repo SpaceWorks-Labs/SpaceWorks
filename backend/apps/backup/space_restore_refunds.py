@@ -124,13 +124,16 @@ def ended_since(makerspace, archive, found):
     for label, ending in ENDINGS.items():
         if asked[label]:
             _end(archive, found, label, ending, asked[label])
-    # The hours a cancelled booking gave back stay given back: its use must not count alone.
-    bookings = list(found.changes.get("bookings.Booking", ()))
+    # An ended booking uses plan hours only if it still does live: an earlier restore of this
+    # backup may have removed the row that gave them back.
+    bookings = set(found.changes.get("bookings.Booking", ()))
     if bookings:
-        given_back = set(apps.get_model(USED_HOURS)._base_manager.filter(
-            booking_id__in=bookings, entry="reverse").values_list("booking_id", flat=True))
+        used = list(apps.get_model(USED_HOURS)._base_manager.filter(booking_id__in=bookings).values_list(
+            "pk", "booking_id", "entry", "reverses_id"))
+        reversed_rows = {reverses for *_row, reverses in used}
+        bookings -= {booking for pk, booking, entry, _reverses in used if entry == "consume" and pk not in reversed_rows}
         found.left_out[USED_HOURS] = {int(row["pk"]) for row in archive.rows(USED_HOURS)
-                                      if int(row["fields"]["booking"]) in given_back}
+                                      if int(row["fields"]["booking"]) in bookings}
 
 
 def _live(label, pks):

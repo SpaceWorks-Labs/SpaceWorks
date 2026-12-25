@@ -8,7 +8,6 @@ import type { Stage } from "./api";
 vi.mock("../../../lib/api", async importOriginal => ({
   ...await importOriginal<typeof import("../../../lib/api")>(), staffRequest: vi.fn(),
 }));
-vi.mock("../eventStaffGrantsApi", () => ({ useEventStaffGrants: () => ({ data: { results: [] } }) }));
 
 const stage = { id: 19, version: 2, panel: [], assignment_seed: "seed", assignment_strategy: "balanced" } as unknown as Stage;
 const base = "/admin/events/3/application-stages/19";
@@ -20,6 +19,21 @@ function show() {
 }
 
 beforeEach(() => { request.mockReset(); });
+
+it("offers a reviewer who is on the second page of the event team (screens-03-r2b F1)", async () => {
+  request.mockImplementation(async path => {
+    if (String(path).includes("staff-grants")) return String(path).endsWith("page=2")
+      ? { count: 25, next: null, results: [{ id: 25, user: 88, user_name: "Second Page Reviewer" }] }
+      : { count: 25, next: "more", results: [{ id: 1, user: 41, user_name: "First Page Reviewer" }] };
+    return [];
+  });
+  show();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Second Page Reviewer" }));
+  expect(screen.getByRole("checkbox", { name: "First Page Reviewer" })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Save panel" }));
+  await waitFor(() => expect(request.mock.calls.some(([path]) => path === `${base}/panel/`)).toBe(true));
+  expect(JSON.parse(String(request.mock.calls.find(([path]) => path === `${base}/panel/`)![1]?.body)).reviewer_ids).toEqual([88]);
+});
 
 it("handles panel 404 not_found without identifying an unavailable account", async () => {
   request.mockImplementation(async path => {

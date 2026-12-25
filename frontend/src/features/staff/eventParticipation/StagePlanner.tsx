@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ActionControl, ErrorBlock, ErrorText } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { commandErrorText } from "../../events/programmeCommandErrors";
-import { useEventStaffGrants } from "../eventStaffGrantsApi";
+import { useAllEventStaffGrants } from "../eventStaffGrantsApi";
 import { SpaceMemberPicker } from "../eventPickers";
 import { toast } from "../../../components/ui/toastStore";
 import { useStaffCommand, useStaffQuery, type Plan, type ProgressRow, type Stage } from "./api";
@@ -15,7 +15,7 @@ import { LiveStatus } from "../../../components/ui/LiveStatus";
  * applications or the panel changed since, so staff always apply exactly what they saw.
  */
 export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage }) {
-  const grants = useEventStaffGrants({ kind: "event", id: eventId }, 1, true);
+  const grants = useAllEventStaffGrants({ kind: "event", id: eventId });
   const command = useStaffCommand<Stage>(eventId);
   const planner = useStaffCommand<Plan>(eventId);
   const progress = useStaffQuery<ProgressRow[]>(eventId, `/application-stages/${stage.id}/progress/`);
@@ -37,7 +37,7 @@ export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage
       setStaged(next); release(next); } });
   const moving = staged?.count ?? advancing.length;
   const people = new Map<number, string>(stage.panel.map(row => [row.reviewer_id, row.label]));
-  (grants.data?.results ?? []).forEach(row => { if (!people.has(row.user)) people.set(row.user, row.user_name || t`Event team member ${ph({ user: row.user })}`); });
+  (grants.data ?? []).forEach(row => { if (!people.has(row.user)) people.set(row.user, row.user_name || t`Event team member ${ph({ user: row.user })}`); });
   chosen.forEach(id => { if (!people.has(id)) people.set(id, added.get(id) ?? t`Reviewer ${id}`); });
   const toggle = (id: number, on: boolean) => setChosen(on ? [...chosen, id] : chosen.filter(value => value !== id));
   const panelPath = `/application-stages/${stage.id}/panel/`;

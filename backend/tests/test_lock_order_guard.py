@@ -1885,6 +1885,10 @@ DISCOVERED_WRITE_TENANTS = {
     },
     ("admin_api/bulk_decisions.py", "prepare"): {"{event.makerspace_id for event in events.values()}"},
     ("event_reimbursements/transactions.py", "command"): {"seed.makerspace_id"},
+    # `space` is `spaces[tenant]`, the row the boundary returned for the one tenant it admits.
+    ("accounts/account_purge_objects.py", "release_quota"): {"tenant"},
+    # The only write is the queued round itself, which carries the space it was queued for.
+    ("events/attendance_confirmation.py", "_deliver_admitted"): {"round_.makerspace_id"},
 }
 EVENT_PARTNER_DISCOVERY = {
     ("events/services_series_lifecycle.py", "publish_series"): "_publish_writes",
@@ -1917,11 +1921,13 @@ def _explicit_write_tenants(calls, bindings):
     """Recognize tenant IDs passed to ORM writes and to their inline filters."""
     tenants = set()
     for call in calls:
-        if _tail(call.func) not in TENANT_WRITES | {"delete"}:
+        # An audit entry is a row of the tenant it names, so `record(..., makerspace=x)` writes x.
+        if _tail(call.func) not in TENANT_WRITES | {"delete", "record"}:
             continue
         while isinstance(call, ast.Call):
             for keyword in call.keywords:
-                if keyword.arg == "makerspace":
+                if keyword.arg == "makerspace" and not (
+                        isinstance(keyword.value, ast.Constant) and keyword.value.value is None):
                     relation = ast.unparse(keyword.value)
                     suffix = "_id" if _tail(keyword.value) == "makerspace" else ".pk"
                     tenants.add(relation + suffix)
@@ -2019,6 +2025,22 @@ def test_write_boundaries_cover_the_tenants_they_mutate():
         if relative in required_paths or "write_boundary" in source:
             findings.extend(_write_admission_findings(ast.parse(source), relative))
     assert not findings, "Admit every tenant written by the transaction:\n" + "\n".join(sorted(findings))
+
+
+def test_write_scope_guard_counts_the_audit_entry_of_a_boundary_as_a_tenant_write():
+    source = """\
+from apps.audit import services as audit
+from apps.core.lock_order import makerspace_write_boundary
+
+def download(actor, event, other):
+    with makerspace_write_boundary((other.makerspace_id,), role="write"):
+        audit.record(actor, "event.downloaded", makerspace=event.makerspace, target=event)
+"""
+    assert list(_write_admission_findings(ast.parse(source), "probe.py")) == [
+        "probe.py:5: download write_tenants missing event.makerspace_id",
+    ]
+    fixed = source.replace("(other.makerspace_id,)", "(event.makerspace_id,)")
+    assert list(_write_admission_findings(ast.parse(fixed), "probe.py")) == []
 
 
 def test_write_scope_guard_detects_a_locked_but_unadmitted_destination():

@@ -71,6 +71,36 @@ it.each([true, false])("P4-1 replaces the member area until password rotation (s
   });
 });
 
+it.each([true, false])("asks again when the check after the password change meets an outage (then signed in: %s; screens-08-r3 F3)", async signedIn => {
+  let rotate = true;
+  let outage = false;
+  vi.mocked(refreshAccessToken).mockImplementation(async () => {
+    if (outage) throw new StructuredApiError(503, { detail: "down" });
+    return rotate || signedIn;
+  });
+  request.mockImplementation(async path => {
+    if (path === "/memberships/me") return memberships;
+    if (path === "/auth/me") return { ...profile, must_change_password: rotate };
+    if (path === "/memberships/invitations") return { invitations: [] };
+    return [];
+  });
+  vi.mocked(staffRequest).mockImplementation(async () => { rotate = false; outage = true; });
+  show();
+  fireEvent.change(await screen.findByLabelText("Current password"), { target: { value: "temporary" } });
+  fireEvent.change(screen.getByLabelText("New password"), { target: { value: "a-new-long-password" } });
+  fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "a-new-long-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+
+  const retry = await screen.findByRole("button", { name: "Retry" });
+  expect(screen.queryByRole("heading", { name: "Set a new password" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Member sign in" })).not.toBeInTheDocument();
+  outage = false;
+  fireEvent.click(retry);
+  if (signedIn) expect(await screen.findByRole("navigation", { name: "Member portal" })).toBeVisible();
+  else expect(await screen.findByRole("heading", { name: "Member sign in" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Set a new password" })).not.toBeInTheDocument();
+});
+
 it.each(["forge", "another-space"])("P4-3 only a same-space waiting invitation replaces the join action (%s)", async (target) => {
   let claimed = false;
   request.mockImplementation(async path => {

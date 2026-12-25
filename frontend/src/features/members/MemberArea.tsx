@@ -18,7 +18,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { ArchivedPaymentSummary, MembershipPolicyEnum } from "../../generated/api";
 import { bootstrapTenant, expireStaffAuthSession, logout, memberRequest, StructuredApiError } from "../../lib/api";
-import { checkSession } from "../auth/sessionCheck";
+import { checkSession, sessionUnknownState } from "../auth/sessionCheck";
 import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 import { ChangePasswordGate } from "../staff/ChangePasswordGate";
@@ -91,6 +91,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   const [showSignIn, setShowSignIn] = useState(hasPendingSocialCallback);
   const [hasPartnerEvents, setHasPartnerEvents] = useState(false);
   const [claimSession, setClaimSession] = useState(hasClaimSession);
+  const [recheck, setRecheck] = useState<"asking" | "unknown" | null>(null); // the check after a forced password change (screens-08-r3 F3)
   useEffect(() => {
     checkSession("person").then(() => { setClaimSession(hasClaimSession()); return client.invalidateQueries({ queryKey: ["member"] }); }).finally(() => setRestoring(false));
   }, [client]);
@@ -178,14 +179,15 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   const error = bootstrap.error ?? (!unauthenticated ? memberships.error : null) ?? (showJoin && membershipModuleOn && admission.data ? null : request.error); // the join form shows its own refusal
   const policy: MembershipPolicyEnum | undefined = bootstrap.data?.makerspace.membership_policy;
   if (restoring || (!claimSession && memberships.isLoading) || profile.isLoading) return <CenteredCardLayout title={t`Your makerspace access`} body={t`Restoring session...`} primary={{ label: t`Back to home`, href: slug ? `/m/${encodeURIComponent(slug)}` : "/" }} state={{ status: "loading" }} />;
-  if (profile.data?.must_change_password) return <ChangePasswordGate username={profile.data.username ?? ""}
-    onChanged={() => {
-      void checkSession("person").then(async answer => {
-        if (answer !== "out") return refresh();
-        await expireStaffAuthSession("person"); client.clear();
-        setShowSignIn(true);
-      });
-    }} onSignOut={() => { void logout("person").catch(() => undefined).finally(() => { client.clear(); setShowSignIn(true); }); }} />;
+  const afterPasswordChange = () => void checkSession("person").then(async answer => {
+    if (answer === "unknown") { setRecheck("unknown"); return; }
+    if (answer === "in") await refresh();
+    else { await expireStaffAuthSession("person"); client.clear(); setShowSignIn(true); }
+    setRecheck(null);
+  });
+  if (recheck) return <CenteredCardLayout title={t`Your makerspace access`} body={null} primary={{ label: t`Back to home`, href: slug ? `/m/${encodeURIComponent(slug)}` : "/" }}
+    state={recheck === "asking" ? { status: "loading" } : sessionUnknownState(() => { setRecheck("asking"); afterPasswordChange(); })} />;
+  if (profile.data?.must_change_password) return <ChangePasswordGate username={profile.data.username ?? ""} onChanged={afterPasswordChange} onSignOut={() => { void logout("person").catch(() => undefined).finally(() => { client.clear(); setShowSignIn(true); }); }} />;
   if (isRestrictedAccount(memberships.error)) return <RestrictedPayments makerspaceId={makerspaceId} name={spaceName} slug={slug} accessError={memberships.error} />;
   if (claimSession && bootstrap.data) return <div style={brandStyle}><MemberClaimSession slug={resolvedSlug} makerspaceId={makerspaceId} modules={bootstrap.data.modules} geofenceEnabled={bootstrap.data.makerspace.geofence_enabled} name={spaceName} logoUrl={spaceLogo} /></div>;
   if (showSignIn) return <div style={brandStyle}><MemberAuthPanel tenantBrand={bootstrap.data ? { name: spaceName, logo: spaceLogo } : undefined} makerspaceSlug={resolvedSlug} initialMode={search.get("mode") === "signup" ? "signup" : "login"} onAuthenticated={() => { const target = afterSignIn(); if (target) { window.location.assign(target); return; } setShowSignIn(false); void client.invalidateQueries({ queryKey: ["member"] }); }} /><div className="px-5 pb-5"><SupportContact branding={bootstrap.data?.branding} /></div></div>;

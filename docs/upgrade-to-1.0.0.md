@@ -285,7 +285,7 @@ New relative to the 0.11.0 candidate tree (the state at the 0.11.0 notes commit)
 | `procurement` | `0011` to `0013` (3 migrations, from `0011_money_three_decimals`) | Three-decimal money; cost currencies (`0012`) and receipt size (`0013`). |
 | `shop` | `0003` to `0008` (6 migrations, from `0003_shop_event_offer`) | Event offers, three-decimal money, order idempotency key, order request fingerprint (`0007`), stock movement delete guard (`0008`). |
 | `space_controls` | `0002` to `0003` (2 migrations, from `0002_schedule_and_announcement_delivery`) | Schedules and platform announcements, each mailed at most once per person (`0003`). |
-| `tenant_migration` | `0016` to `0021` (6 migrations, from `0016_reopened_handoff_history`) | Reopened moves, export and import attempts, archive records, people of an aborted import (`0020`), and a pause for a one-space backup (`0021`). |
+| `tenant_migration` | `0016` to `0022` (7 migrations, from `0016_reopened_handoff_history`) | Reopened moves, export and import attempts, archive records, people of an aborted import (`0020`), a pause for a one-space backup (`0021`), and an index on the keys of imported files (`0022`). |
 
 `machines/0017_seed_machine_type_metering_packs` was also edited so that a fresh database keeps the built-in names; databases that already applied it are corrected by `0034`.
 

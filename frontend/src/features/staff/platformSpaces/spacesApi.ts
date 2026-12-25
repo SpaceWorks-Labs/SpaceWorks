@@ -25,8 +25,6 @@ export type HealthCard = {
   open_issues: number;
   modules: string[];
   managers: SpaceManager[];
-  /** Only for an aborted import: what a purge of this copy takes with it. */
-  import_purge?: { unsettled: { pending_payments: Record<string, string>; open_event_payouts_minor: Record<string, number> }; people_recorded: boolean } | null;
   plan?: { key: string; name: string; trial_ends_at: string | null } | null;
   /** Decision 236: the stored type, and whether limits/plans/billing apply now. */
   hosting_type?: "own" | "hosted";

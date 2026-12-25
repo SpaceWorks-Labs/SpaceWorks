@@ -7,6 +7,7 @@ import { StructuredApiError } from "../../../lib/api/errors";
 import { formatMinorMoney } from "../../../lib/money";
 import { ActionDialog } from "./ActionDialog";
 import { useSpaceAction, type HealthCard } from "./spacesApi";
+import { ConfirmWordInput } from "../../../components/ui/ConfirmWordInput";
 
 /** The outstanding amounts a purge refusal names: pending payments (decimal strings) and open event payouts (minor units), per currency. */
 export function unsettledLines(amounts: unknown): string[] {
@@ -16,6 +17,13 @@ export function unsettledLines(amounts: unknown): string[] {
   for (const [currency, value] of Object.entries(pending ?? {})) { const code = currency.toUpperCase(); lines.push(t`Pending payments: ${value} ${code}`); }
   for (const [currency, minor] of Object.entries(payouts ?? {})) { const money = formatMinorMoney(minor, currency); lines.push(t`Open event payouts: ${money}`); }
   return lines;
+}
+
+/** What the health card of an aborted import says a purge takes with it. Read as unknown until the API types name it. */
+function importPurge(card: object): { unsettled?: unknown; peopleRecorded: boolean } {
+  const told = "import_purge" in card ? card.import_purge : null;
+  if (!told || typeof told !== "object") return { peopleRecorded: true };
+  return { unsettled: "unsettled" in told ? told.unsettled : null, peopleRecorded: !("people_recorded" in told) || told.people_recorded !== false };
 }
 
 /** Purge deletes an archived space, or an aborted import, for good, so the slug must be typed out to confirm. */
@@ -28,14 +36,15 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
   const refusal = mutation.error instanceof StructuredApiError && mutation.error.status === 409 ? mutation.error : null;
   const unsettled = refusal?.code === "purge_refused_unsettled_money";
   const owed = unsettled ? unsettledLines(refusal?.body.amounts) : [];
-  const copied = unsettledLines(card.import_purge?.unsettled);
+  const copy = importPurge(card);
+  const copied = unsettledLines(copy.unsettled);
   const refused = Boolean(refusal) && (unsettled || refusal?.code === "lifecycle_refused");
   return <ActionDialog title={t`Purge this space`} tone="danger" confirmLabel={t`Purge for good`} pending={mutation.isPending}
     error={mutation.error} canSubmit={slug.trim() === card.slug} onCancel={onClose}
     message={<><Trans>Every record, file and account link of <strong className="text-ink">{ph({ cardName: card.name })}</strong> is deleted. This cannot be undone.</Trans>
-      {card.lifecycle_state === "aborted" ? <>{" "}{card.import_purge?.people_recorded === false
-        ? <Trans>This import has no record of the people it created, so they stay.</Trans>
-        : <Trans>People who came only with this import are deleted too.</Trans>}</> : null}</>}
+      {card.lifecycle_state === "aborted" ? <>{" "}{copy.peopleRecorded
+        ? <Trans>People who came only with this import are deleted too.</Trans>
+        : <Trans>This import has no record of the people it created, so they stay.</Trans>}</> : null}</>}
     onSubmit={() => mutation.mutate({ confirm_slug: slug.trim() })}>
     {copied.length ? <div role="note" className="grid gap-1 text-sm text-muted">
       <ul className="list-disc pl-5">{copied.map(line => <li key={line}>{line}</li>)}</ul>
@@ -46,7 +55,7 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
       {owed.length ? <ul className="list-disc pl-5">{owed.map(line => <li key={line}>{line}</li>)}</ul> : null}
     </div> : null}
     <Field label={t`Type ${ph({ cardSlug: card.slug })} to confirm`}>
-      <input className="desk-input" autoComplete="off" autoCapitalize="none" spellCheck={false} value={slug} onChange={event => setSlug(event.target.value)} />
+      <ConfirmWordInput value={slug} onChange={event => setSlug(event.target.value)} />
     </Field>
   </ActionDialog>;
 }

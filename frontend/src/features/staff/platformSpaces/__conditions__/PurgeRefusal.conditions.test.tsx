@@ -41,8 +41,8 @@ describe("purge refused for unsettled money (decision 1132a)", () => {
 });
 
 describe("purge of an aborted import (decision 2305)", () => {
-  const show = (import_purge: HealthCard["import_purge"]) => render(<QueryClientProvider client={new QueryClient()}>
-    <PurgeDialog card={{ ...card, lifecycle_state: "aborted", import_purge }} onClose={vi.fn()} /></QueryClientProvider>);
+  const show = (import_purge: object) => render(<QueryClientProvider client={new QueryClient()}>
+    <PurgeDialog card={{ ...card, lifecycle_state: "aborted", ...{ import_purge } }} onClose={vi.fn()} /></QueryClientProvider>);
   it("shows the money the old server settles, and still lets the purge go through", () => {
     show({ unsettled: { pending_payments: { usd: "12.50" }, open_event_payouts_minor: {} }, people_recorded: true });
     expect(screen.getByText("Pending payments: 12.50 USD")).toBeVisible();

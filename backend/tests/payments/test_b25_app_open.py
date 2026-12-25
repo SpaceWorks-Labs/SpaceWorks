@@ -28,6 +28,7 @@ def test_a_processing_intent_is_never_given_up(monkeypatch, status, abandoned):
     monkeypatch.setattr(gateway_poll, "_abandon", abandon)
     started = Mock()  # decision 2319: a running debit is also noted, so nothing else cancels the charge
     monkeypatch.setattr(debits, "record_started", started)
+    monkeypatch.setattr(debits, "note_failed", Mock(), raising=False)
     gateway_poll._poll_attempt(_row(makerspace_id=1), timezone.now())
     assert abandon.called == abandoned
     assert started.called != abandoned

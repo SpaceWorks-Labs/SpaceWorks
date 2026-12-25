@@ -241,6 +241,45 @@ def test_the_plan_hours_of_a_cancelled_booking_stay_given_back(world):
     assert result.skipped == {refunds.USED_HOURS: 1}
 
 
+def test_the_units_of_a_loan_that_comes_back_closed_are_freed(monkeypatch):
+    """The real function without its transaction: per item, never more than is reserved, other loans untouched."""
+    from apps.inventory.availability_shop_restore import release_closed_loans
+
+    class Items(Table):
+        def values_list(self, name):
+            sums = {}
+            for row in self:
+                sums[getattr(row, name)] = sums.get(getattr(row, name), 0) + row.accepted_quantity
+            return SimpleNamespace(annotate=lambda _sum: list(sums.items()))
+
+        def filter(self, **where):
+            return Items(super().filter(**where))
+
+        order_by = lambda self: self  # noqa: E731
+
+    class Stock(Table):
+        select_for_update = lambda self: self  # noqa: E731
+
+        def filter(self, **where):
+            return Stock(super().filter(**where))
+
+        def update(self, **values):
+            for row in self:
+                vars(row).update(values)
+
+    def item(request, product, units):
+        return SimpleNamespace(request_id=request, product_id=product, accepted_quantity=units)
+
+    drill, saw, other = (SimpleNamespace(pk=pk, available_quantity=3, reserved_quantity=held)
+                         for pk, held in ((1, 4), (2, 1), (3, 2)))
+    for label, rows in (("hardware_requests.HardwareRequestItem", Items(
+            [item(9, 1, 2), item(10, 1, 1), item(9, 2, 5), item(9, 3, 0), item(11, 3, 2), item(11, 1, 1)])),
+            ("inventory.InventoryProduct", Stock([drill, saw, other]))):
+        monkeypatch.setattr(apps.get_model(label)._meta, "base_manager", rows)
+    assert release_closed_loans.__wrapped__([9, 10]) == 4
+    assert [(row.available_quantity, row.reserved_quantity) for row in (drill, saw, other)] == [(6, 1), (4, 0), (3, 2)]
+
+
 @pytest.fixture
 def space(tmp_path):
     from tests.backup.space_restore_helpers import build_space_archive, make_user, seed_space
@@ -263,7 +302,7 @@ def _give_back(space, payment, how):
     if how == "refunded":
         apps.get_model("payments.Refund").objects.create(
             payment=payment, amount=payment.amount, currency="usd", provider="manual", method="cash", status="succeeded",
-            refunded_at=timezone.now(), created_by=space.person)
+            refunded_at=timezone.now(), settled_at=timezone.now(), created_by=space.person)
     elif how:
         apps.get_model("payments.RefundCase").objects.create(
             payment=payment, kind="due", area="events", reason_code="staff_cancelled", due_amount=payment.amount, status=how)

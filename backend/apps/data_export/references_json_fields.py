@@ -98,7 +98,8 @@ JSON_REFERENCE_FIELDS = PROGRAMME_JSON_FIELDS | REIMBURSEMENT_JSON_FIELDS | EQUI
         ("payments.PaymentDocument", "lines"),
         ("payments.PaymentDocument", "tax_breakdown"),
         ("payments.MakerspaceBillingSettings", "reminder_days_after"),
-        # Policy figures plus shares[].item and source facts, remapped by semantic_finance.
+        # Policy figures, shares[].item and source facts, and the due id lists (moved_due_ids, due_ids),
+        # remapped by semantic_finance.
         ("payments.RefundCase", "policy_snapshot"),
         ("tenant_migration.ExternalTenantReference", "snapshot"),
     }

@@ -54,8 +54,12 @@ def remap_ledger_source(row, pk_map):
 
 
 def remap_refund_snapshot(snapshot, pk_map):
-    if not snapshot or "shares" not in snapshot:
+    if not snapshot:
         return snapshot
+    moved = {key: [_historical_pk(pk_map, "events.EventOrderDue", pk) for pk in snapshot[key]]
+             for key in ("moved_due_ids", "due_ids") if key in snapshot}
+    if "shares" not in snapshot:
+        return {**snapshot, **moved}
     shares = []
     for source in snapshot["shares"]:
         share = dict(source)
@@ -67,4 +71,4 @@ def remap_refund_snapshot(snapshot, pk_map):
             if share.get(field) is not None:
                 share[field] = _historical_pk(pk_map, label, share[field])
         shares.append(share)
-    return {**snapshot, "shares": shares}
+    return {**snapshot, **moved, "shares": shares}

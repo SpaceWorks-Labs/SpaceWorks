@@ -41,6 +41,12 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
             driving_request = MembershipRequest.objects.select_for_update().get(pk=request.pk)
         # Invitation/request rows precede User in the account lifecycle lock order.
         user = lock_obligation_owner(user)
+        # Every way in ends here, so a restricted or suspended account is refused here. The person
+        # themselves is not told why; staff are.
+        if user.access_status != "active":
+            if actor is not None and actor.pk == user.pk:
+                raise ValidationError({"detail": gettext("Your account cannot join this makerspace. Ask the space.")})
+            raise ValidationError({"detail": gettext("The applicant needs an unrestricted active account.")})
         if driving_request is not None:
             if driving_request.makerspace_id != makerspace.pk:
                 raise ValidationError({"detail": gettext("Membership request is for another makerspace.")})

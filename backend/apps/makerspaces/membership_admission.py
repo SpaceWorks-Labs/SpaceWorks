@@ -169,7 +169,9 @@ def claim_invitation(user, request_id, application_answers=None):
             raise PermissionDenied()
         from apps.makerspaces.membership_plan_policy import plan_policy
         policy = plan_policy(makerspace, row.selected_plan or policy.default_plan, policy)
-        if not _eligible_user(user) or user.access_status != "active":
+        if user.access_status != "active":  # no reason given to the person
+            raise ValidationError({"detail": gettext("Your account cannot join this makerspace. Ask the space.")})
+        if not _eligible_user(user):
             raise ValidationError({"detail": gettext("An unrestricted account with a verified email is required.")})
         from apps.makerspaces import membership_join_order as join_order
         order = join_order.effective_order(makerspace, policy)

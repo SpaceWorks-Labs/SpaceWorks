@@ -6,11 +6,13 @@ import { StaffApi, blockThirdParty, staffConsole, unique } from "./r2";
 // screens-06-r2 F5, F8, F11: what a class-name test cannot see about the shared components. Where a bulk bar really is
 // after scrolling, whether a long title runs into the close button, whether a row menu is cut off by its table, where
 // the focus goes, and whether the page behind a dialog moves.
+// screens-06-r3 F1 to F4, F6: also focus under the bulk bar, paging, a refused camera and a short page.
 // Needs the seeded stack. All three engines: `E2E_ALL_BROWSERS=1 ./scripts/dev.sh e2e shared-components`.
 
 type Product = { id: number; name: string };
 type Box = { x: number; y: number; width: number; height: number };
 const HEIGHT = 700;
+test.use({ permissions: [] }); // The camera is refused.
 
 test.beforeEach(async ({ page }) => { await blockThirdParty(page); });
 
@@ -75,7 +77,8 @@ async function barStaysUsable(page: Page) {
   expect(button.y).toBeGreaterThanOrEqual(0);
   expect(button.y + button.height).toBeLessThanOrEqual(HEIGHT);
   const topBar = page.locator("[data-app-shell] header").filter({ has: page.getByRole("button", { name: /^Open navigation/ }) });
-  if (await topBar.isVisible()) {
+  if (page.viewportSize()!.width < 1024) {
+    await expect(topBar, "the phone and tablet top bar").toBeVisible();
     const header = await boxOf(topBar);
     expect(button.y, "below the phone top bar").toBeGreaterThanOrEqual(header.y + header.height);
   }
@@ -199,4 +202,150 @@ test("the page behind a dialog does not scroll", async ({ page, request }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+// leave-guard-r3 F6: two moves in the same tick, which only a browser joins into one.
+for (const [answer, stays] of [["Keep editing", true], ["Leave page", false]] as const) {
+  test(`after two quick Backs "${answer}" leaves address and page together`, async ({ page, request }) => {
+    await StaffApi.open(request);
+    await staffConsole(page, "requests");
+    await page.getByRole("link", { name: "Inventory", exact: true }).first().click();
+    await expect(page).toHaveURL(/inventory/);
+    await page.getByRole("link", { name: "Settings", exact: true }).first().click();
+    await expect(page).toHaveURL(/settings/);
+    const name = page.getByRole("main").getByRole("textbox").first();
+    await name.fill("Typed and not saved");
+    const form = page.url();
+    await page.evaluate(() => { history.back(); history.back(); });
+    await page.getByRole("dialog", { name: "Leave without saving?" }).getByRole("button", { name: answer }).click();
+    await page.waitForTimeout(500);
+    if (stays) {
+      expect(page.url()).toBe(form);
+      await expect(name).toHaveValue("Typed and not saved");
+    } else await expect(page).toHaveURL(/inventory|requests/);
+    const heading = await page.getByRole("heading", { level: 1 }).first().textContent();
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText(heading ?? "");
+  });
+}
+
+/** With a row ticked, no control that gets the focus lies under the bar, forwards or backwards. */
+async function focusStaysInView(page: Page) {
+  const ticks = page.getByRole("main").getByRole("checkbox", { name: /^Select (?!all)/ });
+  await ticks.first().check();
+  await expect(page.getByRole("button", { name: "Clear selection" })).toBeVisible();
+  const covered = () => page.evaluate(() => {
+    const active = document.activeElement as HTMLElement;
+    if (!active.closest("main") || active.id === "main-content") return "";
+    const box = active.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    const label = (active as HTMLInputElement).labels?.[0];
+    return hit && (active.contains(hit) || hit.contains(active) && !hit.closest(".sw-selection-bar") || label?.contains(hit)) ? "" : `${active.tagName} ${active.getAttribute("aria-label") ?? active.textContent}`;
+  });
+  const hidden: string[] = [];
+  for (const [key, from] of [["Tab", ticks.first()], ["Shift+Tab", ticks.last()]] as const) {
+    await from.focus();
+    for (let press = 0; press < 20; press += 1) {
+      await page.keyboard.press(key);
+      const name = await covered();
+      if (name) hidden.push(`${key} ${press + 1}: ${name}`);
+    }
+  }
+  expect(hidden, "controls under the bar").toEqual([]);
+  await ticks.last().focus();
+  expect(await isOnTop(ticks.last()), "the last row").toBe(true);
+}
+
+for (const [width, height] of [[375, 667], [640, 360], [375, 360], [1280, 800]]) {
+  test(`the focus is never under the bulk bar at ${width}x${height}`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height });
+    const staff = await StaffApi.open(request);
+    await inventoryOf(page, await item(staff), 24);
+    await focusStaysInView(page);
+    await registerOf(page, staff);
+    await page.getByRole("main").getByRole("checkbox", { name: /^Select (?!all)/ }).first().check();
+    await page.getByLabel("Bulk action", { exact: true }).selectOption({ label: "Give a title" });
+    await focusStaysInView(page);
+  });
+}
+
+/** 60 rows over three pages; page 3 is gone as soon as `gone()` says so. */
+async function pagesOf(page: Page, product: Product, gone: () => boolean) {
+  await page.route(url => url.pathname.endsWith(`/admin/makerspace/${SEED.makerspaceId}/inventory`), async route => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const url = new URL(route.request().url());
+    const at = Number(url.searchParams.get("page") ?? 1);
+    if (at === 3 && gone()) return route.fulfill({ status: 404, json: { detail: "Invalid page.", code: "not_found" } });
+    url.searchParams.delete("page");
+    const response = await route.fetch({ url: url.toString() });
+    const body = await response.json() as { results: Product[] };
+    await new Promise(resolve => setTimeout(resolve, 300)); // Long enough to see the loader.
+    await route.fulfill({ response, json: { ...body, count: 60, next: null, previous: null,
+      results: Array.from({ length: at === 3 ? 12 : 24 }, (_, index) => ({ ...body.results[0], id: at * 100_000 + index, name: `Page ${at} row ${index + 1}` })) } });
+  });
+  await staffConsole(page, `inventory?q=${encodeURIComponent(product.name)}`);
+  await expect(page.getByText("Page 1 row 1", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+}
+
+test("paging keeps the focus on the pager, and a last page that is gone steps back", async ({ page, request }) => {
+  let gone = false;
+  await pagesOf(page, await item(await StaffApi.open(request)), () => gone);
+  const pager = page.getByRole("navigation", { name: "Pagination" });
+  await pager.getByRole("button", { name: "Next" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Page 2 row 1", { exact: true }).first()).toBeVisible();
+  await expect(pager.getByRole("button", { name: "Next" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Page 3 row 1", { exact: true }).first()).toBeVisible();
+  await expect(pager.getByRole("button", { name: "Previous" })).toBeFocused();
+  gone = true;
+  await page.reload();
+  await expect(page.getByText("Page 2 row 1", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/page=2/);
+});
+
+const focusPlace = (page: Page) => page.evaluate(() => document.activeElement?.closest('[role="dialog"]') ? "dialog"
+  : document.activeElement?.id || document.activeElement?.tagName);
+
+test("the focus stays in a dialog after a press on its text, while it saves, and has a place when the row is gone", async ({ page, request }) => {
+  const product = await item(await StaffApi.open(request));
+  let archived = false;
+  await inventoryOf(page, product, 1);
+  await page.route(url => url.pathname.includes("/inventory"), async route => {
+    if (route.request().method() === "GET") return archived ? route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } }) : route.fallback();
+    await new Promise(resolve => setTimeout(resolve, 800));
+    archived = true;
+    return route.continue();
+  });
+  const dialog = await archiveDialog(page, product);
+  for (const key of ["Shift+Tab", "Tab"]) {
+    await dialog.locator("p").first().click();
+    await page.keyboard.press(key);
+    expect(await focusPlace(page), key).toBe("dialog");
+  }
+  await dialog.getByRole("button", { name: /Archive/ }).last().click();
+  await page.waitForTimeout(300);
+  expect(await focusPlace(page), "while it saves").toBe("dialog");
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => focusPlace(page), "after the row went").not.toBe("BODY");
+});
+
+test("a refused camera leaves the focus on Close", async ({ page, request }) => {
+  await StaffApi.open(request);
+  await staffConsole(page, "scan");
+  await page.getByRole("button", { name: /scan/i }).first().click();
+  const dialog = page.getByRole("dialog", { name: "QR scanner" });
+  await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+});
+
+test("a dialog on a short page does not move the page", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 2400 });
+  const product = await item(await StaffApi.open(request));
+  await inventoryOf(page, product, 1);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= document.documentElement.clientHeight), "the page is short").toBe(true);
+  const main = page.locator("#main-content");
+  const before = await boxOf(main);
+  await archiveDialog(page, product);
+  expect((await boxOf(main)).width).toBe(before.width);
 });

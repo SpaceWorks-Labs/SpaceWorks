@@ -95,7 +95,7 @@ export function WalkInMemberForm({
       </LiveStatus> : null}
       {guestPass ? <WalkInGuestPassResult makerspaceId={makerspaceId} result={guestPass} /> : null}
       <button
-        className="desk-button-ghost mt-2 px-0"
+        className="desk-button mt-2 min-h-11"
         type="button"
         onClick={() => { setApplication(null); setGuestPass(null); create.reset(); setOpen(true); }}
       >

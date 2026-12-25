@@ -104,7 +104,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   return <FlowLayout presentation="dialog" open standalone={false} title={t`Guided direct handout`}
     subject={t`Record who borrowed the tools and the evidence of handover.`}
     state={{ status: "ready" }}
-    steps={[t`Borrower card`, t`Scan or select tools`, t`Issue photo`, t`Receipt`].map((label, index) => ({ key: stepKeys[index], label, state: index < step ? "done" : index === step ? "current" : "todo" }))}
+    steps={[t`Who is borrowing?`, t`Scan or select tools`, t`Issue photo`, t`Receipt`].map((label, index) => ({ key: stepKeys[index], label, state: index < step ? "done" : index === step ? "current" : "todo" }))}
     current={stepKeys[step]} compact={compact}
     onCancel={() => { if (!issue.isPending && !compactAction?.pending) onClose(); }}
     leaveGuard={lost ? lostAnswerLeaveText() : receipt ? undefined : evidence ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : compactGuard ?? (entered ? t`Your unsaved changes will be lost.` : undefined)}
@@ -118,13 +118,13 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       {compact ? compactWork : <>
     <fieldset className="grid gap-3" disabled={issue.isPending || lost}><legend className="sr-only">{t`Handout details`}</legend>
       {step === 0 ? <>
-        {canScanCard ? <><button className="desk-button" onClick={() => setScanning("card")}>{t`Scan member card`}</button><label className="grid gap-1">{t`Card payload`}<input className="desk-input w-full" autoComplete="off" value={cardPayload} onChange={event => setCardPayload(event.target.value)} /></label><button className="desk-button" disabled={!cardPayload.trim() || card.isPending} onClick={() => void scanCard(cardPayload)}>{t`Check card`}</button></> : null}
+        {canScanCard ? <><button className="desk-button" onClick={() => setScanning("card")}>{t`Scan member card`}</button><label className="grid gap-1">{t`Type the card code instead`}<input className="desk-input w-full" autoComplete="off" value={cardPayload} onChange={event => setCardPayload(event.target.value)} /></label><button className="desk-button" disabled={!cardPayload.trim() || card.isPending} onClick={() => void scanCard(cardPayload)}>{t`Check card`}</button></> : null}
         <BorrowerPicker makerspaceId={makerspace.id} label={t`Borrower`} value={borrower} onChange={userId => setBorrower(userId)} />
         <DirectLoanBorrowerExtras key={borrower} makerspaceId={makerspace.id} member={chosen} onBorrowerIdChange={setBorrower} />
       </> : null}
       {step === 1 ? <>
         <DirectLoanContainerField {...container.field} />
-        <button className="desk-button" onClick={() => { setRepeated(false); setScanning("items"); }}>{t`Scan tools continuously`}</button><label className="grid gap-1">{t`Tool QR payload`}<input className="desk-input w-full" autoComplete="off" value={qrInput} onChange={event => setQrInput(event.target.value)} /></label><button className="desk-button" disabled={!qrInput.trim()} onClick={() => void scanItem(qrInput)}>{t`Check tool QR`}</button>
+        <button className="desk-button" onClick={() => { setRepeated(false); setScanning("items"); }}>{t`Scan tools continuously`}</button><label className="grid gap-1">{t`Type the tool code instead`}<input className="desk-input w-full" autoComplete="off" value={qrInput} onChange={event => setQrInput(event.target.value)} /></label><button className="desk-button" disabled={!qrInput.trim()} onClick={() => void scanItem(qrInput)}>{t`Check tool QR`}</button>
         <ul>{payloads.map(value => <li key={value} className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{scanned[value] ?? value}<button className="desk-button-ghost" aria-label={t`Remove ${ph({ name: scanned[value] ?? value })}`} onClick={() => setPayloads(payloads.filter(payload => payload !== value))}>{t`Remove`}</button></li>)}</ul>
         <ProductSearchPicker makerspaceId={makerspace.id} label={t`Add a tool by name`} value={null}
           eligible={row => row.tracking_mode !== "individual" && row.available_quantity > 0 && !productRows.some(picked => picked.id === row.id)}

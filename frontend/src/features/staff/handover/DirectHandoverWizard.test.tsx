@@ -47,7 +47,7 @@ it("requires an eligible borrower, whole tool quantities and issue photo before 
 });
 it("refuses revoked or foreign member cards without selecting a borrower", async () => {
   resolveCard.mockResolvedValue({ outcome: "revoked" }); mount();
-  fireEvent.change(screen.getByLabelText("Card payload"), { target: { value: "CARD" } }); fireEvent.click(screen.getByText("Check card"));
+  fireEvent.change(screen.getByLabelText("Type the card code instead"), { target: { value: "CARD" } }); fireEvent.click(screen.getByText("Check card"));
   await screen.findByRole("alert"); blocked("Next");
   resolveCard.mockResolvedValue({ outcome: "ok", membership_id: 99 }); fireEvent.click(screen.getByText("Check card"));
   await waitFor(() => expect(resolveCard).toHaveBeenCalledTimes(2)); expect(chosenBorrower()).toBeNull();
@@ -60,7 +60,7 @@ it("refuses revoked or foreign member cards without selecting a borrower", async
 it("rejects a box QR as a direct-handout tool", async () => {
   request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "box" } }); mount();
   await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
-  fireEvent.change(screen.getByLabelText("Tool QR payload"), { target: { value: "BOX" } }); fireEvent.click(screen.getByText("Check tool QR"));
+  fireEvent.change(screen.getByLabelText("Type the tool code instead"), { target: { value: "BOX" } }); fireEvent.click(screen.getByText("Check tool QR"));
   await screen.findByText("Scan a tool or asset QR in this flow."); blocked("Next");
 });
 
@@ -71,7 +71,7 @@ it("rejects a foreign tool and an unavailable tool and refuses quantities above 
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "5" } });
   blocked("Next");
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "" } });
-  fireEvent.change(screen.getByLabelText("Tool QR payload"), { target: { value: "TOOL" } });
+  fireEvent.change(screen.getByLabelText("Type the tool code instead"), { target: { value: "TOOL" } });
   request.mockResolvedValue({ qr: { makerspace: 2 }, target: { type: "product", id: 2 }, allowed_actions: ["direct_handout"] });
   fireEvent.click(screen.getByText("Check tool QR")); await screen.findByText("Scan a tool from this makerspace.");
   blocked("Next");
@@ -157,7 +157,7 @@ it("names each scanned tool in the list and on the receipt, and warns before los
     ? { qr: { makerspace: 1 }, target: { type: "asset", id: 5, product: "Drill", asset_tag: "DR-05", status: "available" }, allowed_actions: ["direct_handout"] } : { id: 12 });
   mount();
   await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
-  fireEvent.change(screen.getByLabelText("Tool QR payload"), { target: { value: "QR:9f3c" } }); fireEvent.click(screen.getByText("Check tool QR"));
+  fireEvent.change(screen.getByLabelText("Type the tool code instead"), { target: { value: "QR:9f3c" } }); fireEvent.click(screen.getByText("Check tool QR"));
   expect((await screen.findByRole("button", { name: "Remove Drill · DR-05" })).closest("li")).toHaveTextContent("Drill · DR-05");
   fireEvent.click(screen.getByText("Next")); fireEvent.click(screen.getByText("Upload photo"));
   fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
@@ -189,4 +189,11 @@ it("asks before closing once a borrower was chosen, also in the next step (leave
   await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.getByRole("dialog", { name: "Leave this task?" })).toHaveAccessibleDescription("Your unsaved changes will be lost.");
+});
+
+it("persona-fx-borrowers F11: the borrower step speaks plainly", async () => {
+  mount();
+  expect(await screen.findByLabelText("Type the card code instead")).toBeInTheDocument();
+  expect(screen.queryByLabelText(/payload/i)).toBeNull();
+  expect(document.body.textContent).toContain("Who is borrowing?");
 });

@@ -35,6 +35,7 @@ import { DeploymentNotices } from "../deployment/DeploymentNotices";
 import { SelfHostMoveCard } from "./SelfHostMoveCard";
 import { UploadPauseNotice } from "./UploadPauseNotice";
 import { isRetryable } from "../../lib/api/errors";
+import { actionErrorText } from "./platformSpaces/ActionDialog";
 
 /**
  * `makerspaceId` is the space whose console tab this is. The platform's Data & recovery page
@@ -86,15 +87,15 @@ export function BackupRestorePanel({ makerspaceId, isSuperadmin }: { makerspaceI
           <ArchiveDisclosure deployment />
           <p className="text-sm text-muted">{t`One space from a whole-platform backup: restore via host command (see docs). It becomes a restore point of that space here.`}</p>
           <BackupQuery query={settings} resource={t`backup settings`}>{settings.data ? <BackupScheduleSettings deployment={deploymentInfo} key={makerspaceId ?? "platform"} data={settings.data} pending={saveSettings.isPending} onSave={(value, onSaved) => saveSettings.mutate(value, { onSuccess: onSaved })} /> : null}</BackupQuery>
-          {saveSettings.error ? <ErrorText message={saveSettings.error.message} /> : null}
+          {saveSettings.error ? <ErrorText message={actionErrorText(saveSettings.error)} /> : null}
           <BackupQuery query={deployment} resource={t`deployment backups`}><BackupArchiveRows rows={deployment.data ?? []} onDownload={id => download.mutate(id)} downloading={download.isPending ? download.variables : undefined} /></BackupQuery>
-          {createDeployment.error ? <ErrorText message={createDeployment.error.message} /> : null}
+          {createDeployment.error ? <ErrorText message={actionErrorText(createDeployment.error)} /> : null}
           {restoreDetail.data ? <RestoreDecision operation={restoreDetail.data} pending={decision.isPending} onDecide={value => decision.mutate({ id: restoreDetail.data!.id, value })} /> : null}
           {restores.isError ? <ErrorText resource={t`restore operations`} onRetry={isRetryable(restores.error) ? () => { void restores.refetch(); } : undefined} /> : null}
           {restoreDetail.isError ? <ErrorText resource={t`restore report`} onRetry={isRetryable(restoreDetail.error) ? () => { void restoreDetail.refetch(); } : undefined} /> : null}
-          {decision.error ? <ErrorText message={decision.error.message} /> : null}
+          {decision.error ? <ErrorText message={actionErrorText(decision.error)} /> : null}
         </div> }] : []),
-        ...(download.error ? [{ id: "download-error", title: t`Download`, rows: <ErrorText message={download.error.message} /> }] : []),
+        ...(download.error ? [{ id: "download-error", title: t`Download`, rows: <ErrorText message={actionErrorText(download.error)} /> }] : []),
       ]} danger={hostControls && scope === "platform" ? [{ title: t`Restore from a backup`, consequence: t`A restore replaces live deployment data. Review the archive and recovery kind before starting.`,
         action: { label: t`Restore from a backup…`, onClick: () => setRestoreOpen(true), disabled: !available.length, disabledReason: t`Create a full deployment archive before restoring.` } }] : []} />
     {hostControls && restoreOpen ? <BackupRestoreDialog archives={available} pending={startRestore.isPending} error={startRestore.error} onCancel={() => setRestoreOpen(false)} onRestore={(archive, kind) => startRestore.mutate({ archive, kind })} /> : null}

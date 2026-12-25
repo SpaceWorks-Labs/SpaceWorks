@@ -98,11 +98,12 @@ export type Category = {
 
 export type CategoryListResponse = Category[] | { results: Category[] };
 
-export function useStaffGet<T>(key: unknown[], path: string, enabled = true) {
+export function useStaffGet<T>(key: unknown[], path: string, enabled = true, refetchOnWindowFocus: boolean | "always" = false) {
   return useQuery({
     queryKey: key,
     queryFn: () => staffRequest<T>(path),
     enabled,
+    refetchOnWindowFocus,
   });
 }
 

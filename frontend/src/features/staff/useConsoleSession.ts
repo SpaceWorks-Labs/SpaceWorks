@@ -88,7 +88,11 @@ export function useConsoleSession(guestOnly: boolean) {
 
   useEffect(() => { if (authUser.data) hydrateUser(authUser.data); }, [authUser.data, hydrateUser]);
   // A role grant or change refreshes /auth/me so tabs and capabilities recompute at once.
-  const refreshAuthUser = useCallback(() => { void queryClient.invalidateQueries({ queryKey: ["staff", "me"] }); }, [queryClient]);
+  // The person's own rights changed: the spaces list carries their unit limit, so it is read again too.
+  const refreshAuthUser = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["staff", "me"] });
+    void queryClient.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
+  }, [queryClient]);
   const expireSession = useCallback(() => {
     void clearOfflineAttendees(context);
     setUser(null); setSelected(null); setTab(""); setSessionUnknown(false); queryClient.clear();
@@ -135,7 +139,7 @@ export function useConsoleSession(guestOnly: boolean) {
     catch (error) { if (!noteLimited(error)) throw error; }
   };
 
-  const makerspaces = useStaffGet<Makerspace[]>(["staff", "makerspaces"], "/admin/makerspaces", Boolean(user) && !user?.must_change_password);
+  const makerspaces = useStaffGet<Makerspace[]>(["staff", "makerspaces"], "/admin/makerspaces", Boolean(user) && !user?.must_change_password, "always");
   const recovery = useQuery({
     queryKey: ["deployment-recovery-state"], queryFn: () => staffRequest<RecoveryState>("/recovery"),
     enabled: Boolean(user && isSuperadminUser(user)), retry: false,

@@ -1,5 +1,5 @@
-import { MutationCache, QueryClient } from "@tanstack/react-query";
-import { isFormChanged, isVersionConflict } from "./api/errors";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { isFormChanged, isUnitLimited, isVersionConflict } from "./api/errors";
 import { onSessionCleared, type SessionContext } from "./api/sessionContext";
 
 /**
@@ -13,9 +13,23 @@ export function reloadOnVersionConflict(client: QueryClient) {
   };
 }
 
+/**
+ * A refusal that says "limited to one unit" while the console still shows this person as whole-space: their role was
+ * narrowed while it was open, so the list of spaces (which carries the flag) is read again (backend-B15-r5 F2).
+ * Nothing is read again once every space is flagged, so a refusal cannot loop.
+ */
+export function rereadUnitLimit(client: QueryClient) {
+  return (error: unknown) => {
+    if (!isUnitLimited(error)) return;
+    const spaces = client.getQueryData<{ staff_limited?: boolean }[]>(["staff", "makerspaces"]);
+    if (Array.isArray(spaces) && spaces.some(space => !space.staff_limited)) void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
+  };
+}
+
 export const createQueryClient = () => {
   const client: QueryClient = new QueryClient({
-    mutationCache: new MutationCache({ onError: error => reloadOnVersionConflict(client)(error) }),
+    queryCache: new QueryCache({ onError: error => rereadUnitLimit(client)(error) }),
+    mutationCache: new MutationCache({ onError: error => { reloadOnVersionConflict(client)(error); rereadUnitLimit(client)(error); } }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,

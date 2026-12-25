@@ -5,13 +5,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
-from apps.devices.adapter_access import scoped_adapter
 from apps.devices import services_adapter_profile as profiles
 from apps.devices.adapter_access import authorize_staff
 from apps.devices import services_adapter_webhook as push
 from apps.devices.openapi_adapter_staff import RESPONSES as DOC
 from apps.devices.serializers_adapter import TypeProfileSerializer, WebhookWriteSerializer
 from apps.devices.services_adapter_versions import require_profile_unchanged
+from apps.devices.shared_authority import adapter_to_change, require_whole_space
 from apps.devices.views_adapter_admin import ERRORS, TAG
 
 
@@ -42,7 +42,7 @@ class AdapterWebhookView(APIView):
     @extend_schema(tags=[TAG], summary="Create or change the push endpoint; the secret is returned once, on creation",
                    request=WebhookWriteSerializer, responses={200: DOC["webhook"], **ERRORS})
     def put(self, request, pk):
-        scoped_adapter(request.user, pk, whole=True)  # authorize before validating (593/733)
+        adapter_to_change(request.user, pk)  # authorize before validating (593/733)
         hook, secret = push.set_webhook(request.user, pk, **_valid(WebhookWriteSerializer, request.data))
         return Response(_hook(hook, secret))
 
@@ -94,6 +94,7 @@ class AdapterTypeProfileView(APIView):
                    responses={200: DOC["type_profile"], **ERRORS})
     def put(self, request, makerspace_id, machine_type_id):
         authorize_staff(request.user, makerspace_id)  # authorize before validating (593/733)
+        require_whole_space(request.user, makerspace_id)
         data = dict(_valid(TypeProfileSerializer, request.data))
         with transaction.atomic():
             if "expected_updated_at" in data:

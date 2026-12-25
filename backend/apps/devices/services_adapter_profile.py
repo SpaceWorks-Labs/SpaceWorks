@@ -15,6 +15,7 @@ from apps.audit import services as audit
 from apps.devices.adapter_access import authorize_staff
 from apps.devices.models import AdapterTypeProfile
 from apps.devices.services_locks import lock_tenant
+from apps.devices.shared_authority import require_whole_space
 
 
 def _type(makerspace_id, machine_type_id):
@@ -44,12 +45,14 @@ def get_profile(actor, makerspace_id, machine_type_id):
 
 def set_profile(actor, makerspace_id, machine_type_id, config):
     authorize_staff(actor, makerspace_id)
+    require_whole_space(actor, makerspace_id)  # every unit's machines of the type follow it (2296)
     machine_type = _type(makerspace_id, machine_type_id)
     if not _covers(actor, makerspace_id, machine_type):
         raise PermissionDenied(gettext("Machine type is outside your management scope."))
     with transaction.atomic():
         makerspace = lock_tenant(makerspace_id)
         authorize_staff(actor, makerspace.pk)
+        require_whole_space(actor, makerspace.pk)
         machine_type = _type(makerspace_id, machine_type_id)
         if not _covers(actor, makerspace_id, machine_type):
             raise PermissionDenied(gettext("Machine type is outside your management scope."))

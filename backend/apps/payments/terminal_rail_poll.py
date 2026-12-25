@@ -117,11 +117,11 @@ def unverifiable_pages(space_id, opened_at):
 def report_unverifiable(payment, opened_at):
     """An open page whose provider credentials are gone can be neither closed nor asked about,
     and its webhook cannot be verified: finance staff are told how many there are, once per
-    space and not again for a week. A page that has closed by itself needs no notice."""
-    if native_order(payment):
-        return
-    if closed_by_time(payment, opened_at(payment)):
-        record_confirmed_closure(payment.pk)  # a settled charge takes no further turn
+    space and not again for a week. A page that has closed by itself needs no notice.
+
+    Nobody asked the provider, so nothing is recorded as closed: money may have been taken on the
+    page while nobody could hear of it, and it is asked about again once the keys are back."""
+    if native_order(payment) or closed_by_time(payment, opened_at(payment)):
         return
     with transaction.atomic():
         rows = Payment.objects.select_related("makerspace").filter(pk=payment.pk)
@@ -130,11 +130,11 @@ def report_unverifiable(payment, opened_at):
                                    created_at__gt=timezone.now() - REPORT_EVERY).exists():
             return
         count = max(len(unverifiable_pages(locked.makerspace_id, opened_at)), 1)
-        audit.record(None, "payment.checkout_unverifiable", makerspace=locked.makerspace, target=locked,
+        entry = audit.record(None, "payment.checkout_unverifiable", makerspace=locked.makerspace, target=locked,
                      meta={"count": count})
         from apps.payments.notifications_l5 import notify_checkout_unverifiable
 
-        notify_checkout_unverifiable(locked)
+        notify_checkout_unverifiable(locked, entry.pk)  # each report is a notice of its own
 
 
 def close_settled_page(payment, result):

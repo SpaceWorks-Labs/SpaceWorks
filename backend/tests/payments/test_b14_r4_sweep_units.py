@@ -51,14 +51,33 @@ def test_a_page_without_credentials_is_reported_once(monkeypatch):
         objects=SimpleNamespace(select_related=lambda *a: SimpleNamespace(filter=lambda **_: None))))
     monkeypatch.setattr(terminal_rail_poll, "AuditLog", SimpleNamespace(objects=SimpleNamespace(
         filter=lambda **_: SimpleNamespace(exists=lambda: bool(logged)))))
-    monkeypatch.setattr(terminal_rail_poll.audit, "record", lambda *a, **k: logged.append(a[1]))
-    monkeypatch.setattr(notifications_l5, "notify_checkout_unverifiable", told.append)
+    monkeypatch.setattr(terminal_rail_poll.audit, "record",
+                        lambda *a, **k: logged.append(a[1]) or SimpleNamespace(pk=len(logged)))
+    monkeypatch.setattr(notifications_l5, "notify_checkout_unverifiable", lambda payment, report: told.append(report))
     monkeypatch.setattr(terminal_rail_poll, "unverifiable_pages", lambda *a: [page(), page()])
 
     terminal_rail_poll.report_unverifiable(page(), lambda _: timezone.now())
     terminal_rail_poll.report_unverifiable(page(), lambda _: timezone.now())
 
-    assert logged == ["payment.checkout_unverifiable"] and len(told) == 1
+    assert logged == ["payment.checkout_unverifiable"] and told == [1]
+
+    logged_long_ago = logged[:]  # eight days later the week is over
+    monkeypatch.setattr(terminal_rail_poll, "AuditLog", SimpleNamespace(objects=SimpleNamespace(
+        filter=lambda **_: SimpleNamespace(exists=lambda: False))))
+    terminal_rail_poll.report_unverifiable(page(), lambda _: timezone.now())
+    assert logged_long_ago and told == [1, 2]
+
+
+def test_each_report_is_a_notice_of_its_own(monkeypatch):
+    """B14 r6 F7: the same payment reported twice must not look like one notice sent twice."""
+    keys = []
+    monkeypatch.setattr(notifications_l5, "fanout", lambda **kwargs: keys.append(kwargs["revision"]))
+    monkeypatch.setattr(notifications_l5, "_rendered", lambda *a: "")
+    monkeypatch.setattr(notifications_l5, "bag", lambda **_: {})
+    payment = SimpleNamespace(pk=4, makerspace=SimpleNamespace(name="Lab"), member=None)
+    for report in (11, 12, 12):
+        notifications_l5.notify_checkout_unverifiable.__wrapped__(payment, report)
+    assert keys[0] != keys[1] and keys[1] == keys[2]
 
 
 class Sliced(list):
@@ -86,9 +105,10 @@ def test_only_pages_that_can_still_take_money_are_counted(monkeypatch):
     assert terminal_rail_poll.unverifiable_pages(1, lambda _: yesterday) == links
 
 
-def test_an_old_stripe_page_is_closed_without_a_notice(monkeypatch):
-    closed = []
-    monkeypatch.setattr(terminal_rail_poll, "record_confirmed_closure", closed.append)
-    monkeypatch.setattr(notifications_l5, "notify_checkout_unverifiable", lambda _: pytest.fail("notice sent"))
+def test_an_old_page_without_keys_writes_nothing(monkeypatch):
+    """B14 r6 F6: only the provider's own answer ends the turns of a page, so with the keys back
+    it is asked and money taken on it is flagged."""
+    monkeypatch.setattr(terminal_rail_poll, "record_confirmed_closure", lambda _: pytest.fail("closure written"))
+    monkeypatch.setattr(terminal_rail_poll.audit, "record", lambda *a, **k: pytest.fail("audit written"))
+    monkeypatch.setattr(notifications_l5, "notify_checkout_unverifiable", lambda *a: pytest.fail("notice sent"))
     terminal_rail_poll.report_unverifiable(page(), lambda _: timezone.now() - timedelta(days=2))
-    assert closed == [4]

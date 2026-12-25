@@ -98,8 +98,8 @@ def notify_dispute(dispute, *, reopened_at=None):
 
 
 @safe_notification
-def notify_checkout_unverifiable(payment):
-    return _notify(payment, payment, "checkout_unverifiable", payment.created_at)
+def notify_checkout_unverifiable(payment, report_id):
+    return _notify(payment, payment, "checkout_unverifiable", report_id)
 
 
 def register():

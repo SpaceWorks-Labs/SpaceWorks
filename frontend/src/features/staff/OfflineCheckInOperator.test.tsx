@@ -114,6 +114,22 @@ describe("empty and download states", () => {
     expect(store.has(SCOPE)).toBe(false);
     expect(screen.getByText("No attendee list for this event is stored on this device.")).toBeInTheDocument();
   });
+  it("a 404 (no staff role left) removes the names and says why, on Refresh and on a scan of an unknown code (unit-scope-wider-1-r3 F2)", async () => {
+    const why = "You can no longer check guests in for this event. Ask its organizer.";
+    download.mockRejectedValue(new StructuredApiError(404, { detail: "Not found.", code: "not_found" }));
+    seed();
+    const view = await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh roster" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(why);
+    expect(store.has(SCOPE)).toBe(false);
+    expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
+    view.unmount();
+    seed();
+    await mount();
+    await scan("UNKNOWN");
+    expect(await screen.findByText(why)).toBeVisible();
+    expect(store.has(SCOPE)).toBe(false);
+  });
   it("keeps stored data on a transient failure and falls back to a generic message for non-errors", async () => {
     seed();
     download.mockRejectedValueOnce(new Error("Network down"));
@@ -248,10 +264,11 @@ describe("scanning", () => {
 
 describe("confirming attendance", () => {
   it("checks in a guest of another unit offline with the code that was scanned (decision 2330)", async () => {
-    seed({}, { code_salt: "salt", registrations: [{ registration_id: 7, checkin_token: "", checkin_fingerprint: "c719cf3584da9063e7d2dac990fd445567b7e91025d748f42b33c0c865545713", name: "", host_waiver_state: "on_file" }] });
+    seed({}, { code_salt: "salt", registrations: [{ registration_id: 7, checkin_token: "", checkin_fingerprint: "c01859b599df7d40235980d12b03c2f3e5ce522c2908e349fa68d27e3d30487e", name: "", host_waiver_state: "on_file" }] });
     const fetchBadge = vi.fn().mockRejectedValue(new Error("no desk"));
     await mount({ fetchBadge });
     await scan(" SWEC2.FarCode ");
+    expect(await screen.findByText("The ticket is valid. This guest is outside your unit, so no name is shown.")).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: "Confirm attendance" }));
     await waitFor(() => expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(1));
     expect((store.get(SCOPE) as OfflineCheckInState).operations[0].checkin_token).toBe("SWEC2.FarCode");
@@ -366,6 +383,18 @@ describe("synchronize", () => {
     expect(store.get(SCOPE)).toMatchObject({ operations: [queued], roster: { registrations: [] } });
     expect(screen.getByText("1 record on this device has not been sent yet.")).toBeVisible();
     expect(screen.getByText("The server refused the last attempt: Lease unavailable")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
+  });
+  it("a 404 on sync (no staff role left) removes the names, stops scanning and keeps the unsent check-in with the reason (unit-scope-wider-1-r3 F2)", async () => {
+    const why = "You can no longer check guests in for this event. Ask its organizer.";
+    seed({ operations: [queued] });
+    synchronize.mockRejectedValue(new StructuredApiError(404, { detail: "Not found.", code: "not_found" }));
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(why);
+    expect(store.get(SCOPE)).toMatchObject({ operations: [queued], roster: { registrations: [] } });
+    expect(screen.getByText("1 record on this device has not been sent yet.")).toBeVisible();
+    expect(screen.getByText(`The server refused the last attempt: ${why}`)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
   });
   it("a 400 on sync keeps the queue and shows the message", async () => {

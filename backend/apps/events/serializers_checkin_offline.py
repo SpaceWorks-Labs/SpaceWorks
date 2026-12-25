@@ -39,7 +39,7 @@ class OfflineRosterRegistrationSerializer(serializers.Serializer):
                                           "credential (badge desk print on); null when none is live. Empty for a "
                                           "guest outside a unit-limited downloader's unit.")
     checkin_fingerprint = serializers.CharField(required=False, help_text="Instead of the code, for a guest outside the "
-                                                "downloader's unit: hex sha256 of `code_salt:code`, code in lower case.")
+                                                "downloader's unit: hex sha256 of `code_salt:code`, a UUID in lower case.")
     name = serializers.CharField()
     host_waiver_state = serializers.ChoiceField(
         choices=["not_required", "on_file", "missing"]

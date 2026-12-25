@@ -14,5 +14,11 @@ def new_salt():
     return secrets.token_hex(16)
 
 
+def _as_the_sync_reads_it(code):
+    """`services_checkin_sync._registration_for`: a UUID in any case, a `SWEC2.` code only exactly as issued."""
+    code = code.strip()
+    return code if code.lower().startswith("swec2.") else code.lower()
+
+
 def fingerprint(salt, code):
-    return hashlib.sha256(f"{salt}:{code.strip().lower()}".encode()).hexdigest()
+    return hashlib.sha256(f"{salt}:{_as_the_sync_reads_it(code)}".encode()).hexdigest()

@@ -6,7 +6,7 @@ import { findScanned } from "./offlineScanMatch";
 const FAR = "7f1d2c3b-4a59-4687-9a0b-c1d2e3f4a5b6";
 /** The same value is in backend/tests/events/test_unit_scope_wider_1b_roster.py. */
 const FAR_PRINT = "0377d26bfaae37493705b6fc9945347ea057e1d5e5844213d62b26897d670940";
-const V2_PRINT = "f519079a50b9ff0630a29ef97aba0334c192d5286150b57dc871d7be07b48a5a";
+const V2_PRINT = "7f3aa8d0c5cea317d9fca585cb8cfa84aa4fe57866e0cb64d7d4034a7b3d43c1";
 const row = (registration_id: number, checkin_token: string | null, checkin_fingerprint?: string) =>
   ({ registration_id, checkin_token, checkin_fingerprint, name: "", host_waiver_state: "on_file" });
 const roster = (registrations: ReturnType<typeof row>[], code_salt?: string) => ({ registrations, code_salt }) as unknown as OfflineRoster;
@@ -17,6 +17,15 @@ describe("finding the scanned person in the offline roster (decision 2330)", () 
   it("matches a guest of another unit by fingerprint and hands back the scanned code", async () => {
     expect(await findScanned(limited, ` ${FAR.toUpperCase()} `)).toMatchObject({ registration_id: 2, checkin_token: FAR.toUpperCase() });
     expect(await findScanned(limited, "SWEC2.AbCdEf")).toMatchObject({ registration_id: 3, checkin_token: "SWEC2.AbCdEf" });
+  });
+
+  it("refuses a SWEC2 code in the wrong case, as the sync does; a UUID in capitals still matches (wider-1-r3 F3)", async () => {
+    for (const wrong of ["swec2.aBcDeF", "SWEC2.ABCDEF", "swec2.AbCdEf"]) {
+      expect(await findScanned(limited, wrong)).toBeUndefined();
+      expect(await findScanned(roster([row(5, "SWEC2.AbCdEf")]), wrong)).toBeUndefined();
+    }
+    expect(await findScanned(roster([row(5, "SWEC2.AbCdEf")]), "SWEC2.AbCdEf")).toMatchObject({ registration_id: 5 });
+    expect(await findScanned(roster([row(9, FAR)]), FAR.toUpperCase())).toMatchObject({ registration_id: 9 });
   });
 
   it("still matches plain codes, also in a roster downloaded before", async () => {

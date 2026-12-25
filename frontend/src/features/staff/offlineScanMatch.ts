@@ -1,6 +1,9 @@
 import type { OfflineRoster, OfflineRosterRegistration } from "./eventCheckInOfflineApi";
 
-/** The server's `events/checkin_fingerprint.py`: hex sha256 of `salt:code`, the code trimmed and in lower case. */
+/** As the sync reads a code: a UUID in any case, a `SWEC2.` code only exactly as issued (unit-scope-wider-1-r3 F3). */
+const asTheSyncReadsIt = (code: string) => code.toLowerCase().startsWith("swec2.") ? code : code.toLowerCase();
+
+/** The server's `events/checkin_fingerprint.py`: hex sha256 of `salt:code`. */
 async function fingerprint(salt: string, code: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}:${code}`));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -14,9 +17,10 @@ async function fingerprint(salt: string, code: string) {
 export async function findScanned(roster: OfflineRoster, scanned: string): Promise<OfflineRosterRegistration | undefined> {
   const code = scanned.trim();
   if (!code) return undefined;
-  const plain = roster.registrations.find(row => row.checkin_token?.toLowerCase() === code.toLowerCase());
+  const comparable = asTheSyncReadsIt(code);
+  const plain = roster.registrations.find(row => row.checkin_token && asTheSyncReadsIt(row.checkin_token) === comparable);
   if (plain || !roster.code_salt) return plain;
-  const wanted = await fingerprint(roster.code_salt, code.toLowerCase());
+  const wanted = await fingerprint(roster.code_salt, comparable);
   const hidden = roster.registrations.find(row => row.checkin_fingerprint === wanted);
   return hidden && { ...hidden, checkin_token: code };
 }

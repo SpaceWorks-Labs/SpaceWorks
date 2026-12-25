@@ -48,6 +48,13 @@ def test_the_fingerprint_is_the_one_the_device_computes():
     assert new_salt() != new_salt()
 
 
+def test_only_uuid_codes_are_compared_in_any_case():
+    """unit-scope-wider-1-r3 F3: the sync reads a SWEC2 code exactly, so the device must not accept another case."""
+    assert fingerprint("salt", " SWEC2.AbCdEf ") == (
+        "7f3aa8d0c5cea317d9fca585cb8cfa84aa4fe57866e0cb64d7d4034a7b3d43c1")
+    assert len({fingerprint("salt", code) for code in ("SWEC2.AbCdEf", "SWEC2.ABCDEF", "swec2.AbCdEf")}) == 3
+
+
 def test_a_limited_roster_holds_no_code_of_another_unit(event, desk_print):
     near, far, guest = checkin_roster.minimum_roster(event, SimpleNamespace(limited=True), salt="salt")
     assert near["checkin_token"] == NEAR and "checkin_fingerprint" not in near

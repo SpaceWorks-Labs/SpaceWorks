@@ -10,6 +10,7 @@ from apps.machines import access
 from apps.machines.models import ServiceQueue
 from apps.machines.printer_capabilities import resolve_global_printer_type
 from apps.makerspaces.guards import require_module, require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 PUBLIC_QUEUE_NAME = "Public Requests"
@@ -45,6 +46,7 @@ def enable_public_queue(makerspace, actor, *, enabled=True):
     assert_write_allowed(makerspace.pk)
     space = require_module_locked(makerspace, "machine_service")
     printer_type = require_printer_queue_authority(space, actor)
+    require_space_wide(actor, space.pk, rbac.Action.MANAGE_MACHINES)
     queues = _named_queue(space).select_for_update(no_key=True, of=("self",))
     if enabled:
         queue, created = queues.get_or_create(defaults={"machine_type": printer_type},

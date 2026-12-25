@@ -8,6 +8,7 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_any_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines.service_public_queue import enable_public_queue, public_queue_setting, require_printer_queue_authority
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 
 
@@ -54,6 +55,7 @@ class PublicPrinterQueueView(APIView):
     def post(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
         require_printer_queue_authority(space, request.user)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MACHINES)  # one queue for every unit
         payload = PublicPrinterQueueSetupSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         return _response(enable_public_queue(space, request.user, **payload.validated_data))

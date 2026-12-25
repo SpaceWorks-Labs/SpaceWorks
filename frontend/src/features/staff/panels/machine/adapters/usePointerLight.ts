@@ -42,7 +42,7 @@ export function usePointerLight(target = "", name = "", adapterId = "") {
     } finally { starting.current.delete(job); }
   };
 
-  const turnOff = async <T,>(off: (keepalive?: boolean) => Promise<T>): Promise<T> => {
+  const turnOff = async <T,>(off: (keepalive?: boolean) => Promise<T>): Promise<Awaited<T>> => {
     const turn = turns.current;
     const unchanged = () => turns.current === turn;
     const row = await stopLast(off, starting.current, unchanged, () => warnStopFailed("pointer", { key: target, name, adapterId, retry: off }));

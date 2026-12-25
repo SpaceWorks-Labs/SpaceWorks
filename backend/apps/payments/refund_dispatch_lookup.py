@@ -3,6 +3,7 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -78,17 +79,45 @@ def _back_off(refund, actor, now, reason, **marks):
                          meta={"refund_id": refund.pk, "provider": refund.provider, "reason": reason})
 
 
+def _cases_refunds(payment, case_ids=None):
+    """Ids of the refunds staff approved for those cases (for any case of the charge when None)."""
+    rows = AuditLog.objects.filter(
+        makerspace_id=payment.makerspace_id, target_type="payments.payment", target_id=str(payment.pk),
+        action="payment.refund_case_approved")
+    return {meta.get("refund_id") for meta in rows.values_list("meta", flat=True)
+            if case_ids is None or meta.get("case_id") in case_ids}
+
+
 def flag_duplicate_refund(refund, *, actor):
-    """A released refund arrived after all and the same money was sent again: staff are told, against the
-    case that sent it when there is one."""
+    """A released refund arrived after all and the same thing was paid again: staff are told.
+
+    A refund that left a case is paid twice when that case has a later refund, of whatever amount; a
+    refund of another case is no duplicate. Without a case, the same amount sent again outside any
+    case is one. More than the charge is always flagged."""
     from apps.payments.models import RefundCase
+    from apps.payments.refund_places import name_from_case
     from apps.payments.refund_policy import capture_for_refund, refund_principal
+    from apps.payments.services_refund_cases import release_rows
 
     payment = refund.payment
-    again = Refund.objects.filter(
-        payment=payment, capture_payment_key=refund.capture_payment_key, status__in=Refund.COUNTED_STATUSES,
-        amount=refund.amount, created_at__gt=refund.last_sent_at, amended_by__isnull=True,
-    ).exclude(pk=refund.pk).order_by("pk").first() if refund.last_sent_at else None
+    case_ids = {meta.get("case_id") for meta, _when in release_rows(refund)}
+    again = None
+    if refund.last_sent_at:
+        later = Refund.objects.filter(
+            payment=payment, capture_payment_key=refund.capture_payment_key, status__in=Refund.COUNTED_STATUSES,
+            created_at__gt=refund.last_sent_at, amended_by__isnull=True,
+        ).exclude(pk=refund.pk).order_by("pk")
+        if case_ids:
+            theirs = _cases_refunds(payment, case_ids) - {refund.pk}
+            again = later.filter(Q(pk__in=theirs) | Q(amends_id__in=theirs)).first()
+        else:
+            theirs = _cases_refunds(payment)
+            again = later.filter(amount=refund.amount).exclude(Q(pk__in=theirs) | Q(amends_id__in=theirs)).first()
+    case = None
+    if again is not None and case_ids:
+        case = RefundCase.objects.filter(pk__in=case_ids, payment=payment).order_by("pk").first()
+        if case is not None and case.refund_id != refund.pk:
+            name_from_case(refund, case, actor=actor)  # the case points at the newer refund now
     if again is None:
         capture = None
         if refund.capture_payment_key:  # a separate capture is compared with its own money
@@ -97,12 +126,11 @@ def flag_duplicate_refund(refund, *, actor):
                 return
         if Refund.counted_total(payment, capture=capture) <= refund_principal(payment, capture):
             return
-    case_id = RefundCase.objects.filter(refund_id=again.pk).values_list("pk", flat=True).first() if again else None
-    if case_id is None:
+    if case is None:
         audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
                      meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
                            "currency": refund.currency})
         return
     audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
                  meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
-                       "currency": refund.currency, "case_id": case_id})
+                       "currency": refund.currency, "case_id": case.pk})

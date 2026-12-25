@@ -102,3 +102,26 @@ def same_places(payment, refund, seat_ids):
     if seat_ids is None:
         return True
     return set(seat_ids) >= {seat_id for seat_id, _amount in named_places(payment).get(refund.pk, []) if seat_id}
+
+
+def name_from_case(refund, case, *, actor):
+    """Keep the places of the case a refund was approved for, once the case points at a newer one."""
+    from apps.payments.models import Refund, RefundCase
+
+    from .orders_returned import case_parts, named_places
+    payment = refund.payment
+    names = named_places(payment)
+    order = EventOrder.objects.filter(pk=payment.subject_id, makerspace_id=payment.makerspace_id).first()
+    if refund.pk in names or order is None:
+        return
+    refunds = Refund.objects.filter(payment=payment).values_list("pk", "amends_id")
+    cases = list(RefundCase.objects.filter(payment=payment, separate_capture=False).prefetch_related("event_order_dues"))
+    parts = case_parts(case, names=names, amends=dict(refunds), cases=cases, by_registration=dict(
+        order.seats.filter(registration__isnull=False).values_list("registration_id", "pk")))
+    rest, kept = refund.amount, []
+    for seat_id, amount, _lowered in parts:
+        took = min(amount, rest)
+        if took > 0:
+            kept.append((seat_id, took))
+            rest -= took
+    name_places(refund, kept, actor=actor)

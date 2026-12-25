@@ -3,6 +3,8 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 
+import pytest
+
 from apps.payments import refund_dispatch_lookup, services_refund_cases, services_refunds
 from apps.payments.models import Payment, Refund, RefundCase
 
@@ -35,17 +37,40 @@ def test_a_released_case_is_closed_by_the_late_refund(monkeypatch):
     notified.assert_called_once_with([case])
 
 
-def test_the_same_amount_sent_again_is_flagged_against_its_case(monkeypatch):
-    payment = SimpleNamespace(pk=7, makerspace=None)
+@pytest.mark.parametrize(("released_from", "approved", "flagged"), [
+    ([9], [(9, 3), (9, 4)], {"case_id": 9}),  # the same case paid again, with another amount
+    ([9], [(9, 3), (8, 4)], None),  # another ticket's case: both refunds are right
+])
+def test_the_flag_follows_the_case_not_the_amount(monkeypatch, released_from, approved, flagged):
+    payment = SimpleNamespace(pk=7, makerspace=None, makerspace_id=1)
     refund = SimpleNamespace(pk=3, payment=payment, capture_payment_key="", amount=40, currency="usd",
                              last_sent_at="2026-01-01")
-    refunds, cases, record = MagicMock(), MagicMock(), Mock()
-    refunds.filter.return_value.exclude.return_value.order_by.return_value.first.return_value = SimpleNamespace(pk=4)
-    cases.filter.return_value.values_list.return_value.first.return_value = 9
+    refunds, cases, audit_rows, record, named = MagicMock(), MagicMock(), MagicMock(), Mock(), Mock()
+
+    def later(condition):
+        theirs = condition.children[0][1]
+        found = MagicMock()
+        found.first.return_value = SimpleNamespace(pk=4) if 4 in theirs else None
+        return found
+
+    refunds.filter.return_value.exclude.return_value.order_by.return_value.filter.side_effect = later
+    cases.filter.return_value.order_by.return_value.first.return_value = SimpleNamespace(pk=9, refund_id=4)
+    audit_rows.filter.return_value.values_list.return_value = [
+        {"case_id": case_id, "refund_id": refund_id} for case_id, refund_id in approved]
     monkeypatch.setattr(Refund, "objects", refunds)
     monkeypatch.setattr(RefundCase, "objects", cases)
+    monkeypatch.setattr(Refund, "counted_total", classmethod(lambda cls, payment, capture=None: 80))
+    monkeypatch.setattr(refund_dispatch_lookup.AuditLog, "objects", audit_rows)
     monkeypatch.setattr(refund_dispatch_lookup.audit, "record", record)
+    monkeypatch.setattr(services_refund_cases, "release_rows",
+                        lambda _refund: [({"case_id": pk}, None) for pk in released_from])
+    monkeypatch.setattr("apps.payments.refund_places.name_from_case", named)
+    monkeypatch.setattr("apps.payments.refund_policy.refund_principal", lambda *_: 100)
 
     refund_dispatch_lookup.flag_duplicate_refund(refund, actor=None)
 
-    assert record.call_args.kwargs["meta"]["case_id"] == 9
+    if flagged is None:
+        record.assert_not_called()
+    else:
+        assert record.call_args.kwargs["meta"]["case_id"] == flagged["case_id"]
+        named.assert_called_once()

@@ -30,3 +30,9 @@ def same_places(payment, refund, seat_ids):
         return True
     from apps.events.orders_refund_places import same_places as same
     return same(payment, refund, seat_ids)
+
+
+def name_from_case(refund, case, *, actor):
+    if _asks(refund.payment):
+        from apps.events.orders_refund_places import name_from_case as keep
+        keep(refund, case, actor=actor)

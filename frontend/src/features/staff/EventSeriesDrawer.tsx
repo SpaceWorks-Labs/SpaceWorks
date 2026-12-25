@@ -1,4 +1,3 @@
-import { formatDateTime } from "../../lib/format";
 import { formatEventDateTime } from "../events/formatEventDateTime";
 import { ph, plural, t } from "@lingui/core/macro";
 import { SeriesGuestList } from "./eventProgramme/SeriesGuestList";
@@ -162,9 +161,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
       <p>{plural(ph({ cancelledDatesCount: schedule.plan.cancelled_dates.length }), { one: "# occurrence will be cancelled.", other: "# occurrences will be cancelled." })}
         {" "}{plural(ph({ liveRegistrationCount: schedule.plan.live_registration_count }), { one: "# active registration is affected.", other: "# active registrations are affected." })}</p>
       <ul className="mt-2 list-disc pl-5">
-        {schedule.plan.cancelled_dates.map((date, index) => <li key={`${date}:${index}`}>{formatDateTime(date, {
-          dateStyle: "medium", timeStyle: "short", timeZone: query.data?.recurrence_timezone,
-        })}</li>)}
+        {schedule.plan.cancelled_dates.map((date, index) => <li key={`${date}:${index}`}>{formatEventDateTime(date, query.data?.recurrence_timezone)}</li>)}
       </ul>
       {update.error ? <ErrorText message={eventErrorText(update.error)} /> : null}
     </Modal> : null}

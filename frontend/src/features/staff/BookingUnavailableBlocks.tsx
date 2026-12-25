@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorText } from "../../components/ui";
-import { formatLocale, localDateIn, wallTimeToIso } from "../../lib/format";
+import { formatZonedDateTime, localDateIn, wallTimeToIso } from "../../lib/format";
 import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 
@@ -49,13 +49,12 @@ export function BookingUnavailableBlocks({ spaceId }: { spaceId: number }) {
   if (query.isError && !noAccess(query.error)) return <ErrorText message={t`Unavailable times could not be loaded.`} onRetry={() => void query.refetch()} />;
   const blocks = (query.data?.unavailable ?? []).filter(block => block.kind !== "closed");
   if (!blocks.length) return null;
-  const format = new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: query.data?.timezone });
   return <section aria-label={t`Unavailable times`} className="grid gap-2">
     <h3 className="eyebrow">{t`Unavailable in the next two weeks`}</h3>
     <ul className="grid gap-2">{blocks.map(block => <li key={block.kind + block.starts_at}
       className="break-words rounded-lg border border-warn bg-warn-soft px-3 py-2 text-sm text-ink">
       <span className="mr-2 font-semibold">{kindLabel(block)}</span>
-      <time className="tabular-nums" dateTime={block.starts_at}>{format.format(new Date(block.starts_at))} – {format.format(new Date(block.ends_at))}</time>
+      <time className="tabular-nums" dateTime={block.starts_at}>{formatZonedDateTime(block.starts_at, query.data?.timezone)} – {formatZonedDateTime(block.ends_at, query.data?.timezone)}</time>
       {block.reason ? <span className="ml-2 text-muted">{block.reason}</span> : null}
     </li>)}</ul>
   </section>;

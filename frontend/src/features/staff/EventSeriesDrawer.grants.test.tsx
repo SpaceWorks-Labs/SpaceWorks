@@ -1,3 +1,4 @@
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { formatDateTime } from "../../lib/format";
 import { fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -81,7 +82,7 @@ describe("series grant boundaries", () => {
     const dialog = within(screen.getByRole("dialog", { name: "Confirm schedule change" }));
     expect(dialog.getByText(/2 occurrences will be cancelled.*1 active registration is affected/)).toBeVisible();
     expect(dialog.getAllByRole("listitem").map(item => item.textContent)).toEqual(cancelledDates.map(date =>
-      formatDateTime(date, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })));
+      formatEventDateTime(date, "UTC"))); // names its zone (screens-01a-r4)
     fireEvent.click(dialog.getByRole("button", { name: "Save schedule change" }));
     expect(update).toHaveBeenCalledWith({
       recurrence_rule: "FREQ=WEEKLY;COUNT=2;INTERVAL=2", effective_from: expect.any(String),

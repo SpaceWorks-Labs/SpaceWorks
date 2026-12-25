@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../../events/formatEventDateTime";
 import { ph, plural, t } from "@lingui/core/macro";
 import { ActionControl, Card, ErrorBlock, ErrorText, Metric } from "../../../components/ui";
 import { EventTimeZone } from "../../events/EventTimeInput";
@@ -46,7 +46,7 @@ export function AttendancePanel({ eventId, makerspaceId, canConfigure }: { event
       <ActionControl action={{ label: t`Remind people who have not answered`, disabled: send.isPending || waiting || !data?.asked,
         confirm: { title: t`Send a reminder?`, message: unitOnly ? t({ id: "events.attendance.remindUnit", message: "People of your unit who have not answered get another email. It cannot be recalled." }) : plural(ph({ pending: data?.pending ?? 0 }), { one: "# person who has not answered gets another email. It cannot be recalled.", other: "# people who have not answered get another email. It cannot be recalled." }), confirmLabel: t`Send the reminder` },
         onClick: () => send.mutate({ suffix: "/attendance-confirmation/", body: { kind: "reminder" } }) }} />
-      {waiting ? <LiveStatus className="text-sm text-muted">{t`The next email can go out after ${ph({ nextAt: formatDateTime(nextAt!, { dateStyle: "medium", timeStyle: "short", timeZone }) })}.`}</LiveStatus> : null}
+      {waiting ? <LiveStatus className="text-sm text-muted">{t`The next email can go out after ${ph({ nextAt: formatEventDateTime(data!.next_send_at!, timeZone) })}.`}</LiveStatus> : null}
     </div></Card>
     {canConfigure && switches.data ? <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={switches.data.attendance_free_on_no} disabled={save.isPending}

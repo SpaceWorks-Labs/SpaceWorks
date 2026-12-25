@@ -51,3 +51,10 @@ describe("BookingUnavailableBlocks", () => {
       new URLSearchParams(String(path).split("?")[1]).get("starts_at") === spaceWindow("Asia/Kolkata").starts_at)).toBe(true));
   });
 });
+
+it("names the space's zone when it is not the reader's (screens-01a-r4)", async () => {
+  staffRequest.mockResolvedValue({ timezone: "Pacific/Kiritimati", unavailable: [
+    { starts_at: "2026-11-12T11:00:00Z", ends_at: "2026-11-12T13:00:00Z", kind: "room_outage", severity: "warn", reason: "" }] });
+  renderBlocks();
+  expect(await screen.findByText(/Nov 13, 2026.*1:00.*GMT\+14 – .*3:00.*GMT\+14/)).toBeInTheDocument();
+});

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { staffRequest, StructuredApiError } from "../../../lib/api";
+import { EventTimeZone } from "../../events/EventTimeInput";
 import { AttendancePanel } from "./AttendancePanel";
 
 vi.mock("../../../lib/api", async original => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: vi.fn() }));
@@ -43,4 +44,11 @@ it("tells staff of one unit that the email goes to their unit only (unit-scope-w
   fireEvent.click(screen.getByRole("button", { name: "Remind people who have not answered" }));
   expect(screen.getByText(/People of your unit who have not answered get another email/)).toBeVisible();
   expect(screen.queryByText(/2 people who have not answered/)).toBeNull();
+});
+
+it("says on the event's clock, zone named, when the next email can go out (screens-01a-r4)", async () => {
+  request.mockImplementation(async path => String(path).endsWith("/attendance-confirmation/") ? { ...summary, next_send_at: "2099-01-15T11:00:00Z" } : { attendance_free_on_no: false });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><EventTimeZone.Provider value="Pacific/Kiritimati">
+    <AttendancePanel eventId={3} makerspaceId={2} canConfigure={false} /></EventTimeZone.Provider></QueryClientProvider>);
+  expect(await screen.findByText(/The next email can go out after Jan 16, 2099.*1:00.*GMT\+14/)).toBeVisible();
 });

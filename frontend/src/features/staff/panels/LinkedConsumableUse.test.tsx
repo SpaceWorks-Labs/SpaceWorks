@@ -105,7 +105,7 @@ it("names each plan, and falls back to its own number on every page (screens-02a
       { kind: "allocation", id: 3, planned_quantity: 2, used_quantity: 0, label: "#512", starts_at: null }] }));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LinkedConsumableUse tenant={4} product={8} scope="s" owner={new PendingIntake<LinkedUseBody>()} admitted={() => true} acquire={() => () => {}} onLockChange={vi.fn()} timeZone="Asia/Kolkata" /></QueryClientProvider>);
   // 18:30 UTC is already the next day in the space.
-  expect(await screen.findByRole("button", { name: /^Vinyl night · .*11.*2026.* · 10 planned · 0 used$/ })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /^Vinyl night · .*11.*2026.*GMT\+5:30 · 10 planned · 0 used$/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Badge workshop/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Consumable plan #9 · 10 planned · 0 used" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Equipment request #512 · 2 planned · 0 used" })).toBeInTheDocument();

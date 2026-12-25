@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PendingIntake } from "../../inventory/contextualIntake";
-import { formatDateTime } from "../../../lib/format";
+import { formatZonedDateTime } from "../../../lib/format";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { definiteRefusal, submitLinkedUse, fetchLinkedUseSources, type LinkedUseBody, type UseSource } from "./linkedConsumableApi";
 import { PagePager } from "../../../components/ui";
@@ -16,7 +16,7 @@ function sourceLabel(source: UseSource, timeZone?: string) {
   const number = `#${source.id}`;
   if (source.kind === "allocation") return `${t`Equipment request ${ph({ number: source.label || number })}`} · ${amounts}`;
   if (!source.label) return `${t`Consumable plan ${ph({ number })}`} · ${amounts}`;
-  return [source.label, source.starts_at ? formatDateTime(source.starts_at, { dateStyle: "medium", timeStyle: "short", timeZone }) : "", amounts].filter(Boolean).join(" · ");
+  return [source.label, source.starts_at ? formatZonedDateTime(source.starts_at, timeZone) : "", amounts].filter(Boolean).join(" · ");
 }
 
 export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, acquire, onLockChange, onBusyChange, timeZone }: { tenant: number; product: number; scope: string; owner: PendingIntake<LinkedUseBody>; admitted: () => boolean; acquire: () => (() => void) | undefined; onLockChange: (locked: boolean) => void; onBusyChange?: (busy: boolean) => void; timeZone?: string }) {

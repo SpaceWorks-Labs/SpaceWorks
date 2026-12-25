@@ -133,7 +133,7 @@ describe("staff row states", () => {
     const dialog = within(screen.getByRole("dialog"));
     fireEvent.change(dialog.getByLabelText("Reason (optional)"), { target: { value: "Moving away" } });
     fireEvent.click(dialog.getByRole("button", { name: "Revoke" }));
-    expect(await dialog.findByText(/Make someone else Space Manager first/)).toBeInTheDocument();
+    expect(await dialog.findByText(/First make someone else Space Manager/)).toBeInTheDocument();
     expect(dialog.getByLabelText("Reason (optional)")).toHaveValue("Moving away");
   });
 

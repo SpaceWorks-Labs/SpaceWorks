@@ -29,7 +29,7 @@ Space-Leitung und Mitglied werden jeweils allein gehalten. Nur die Plattformverw
 
 In der Zeile einer Person: **Rollen ändern** und dann **Rollen speichern**, **Widerrufen**, **Wiederherstellen** oder **Authenticator zurücksetzen**, falls sie ihr Zwei-Faktor-Gerät verloren hat. Das Widerrufen beendet den Team-Zugang zu diesem Space sofort, behält aber ihr Konto, ihre Mitgliedschaft und alles, was sie getan hat; sie können weiterhin als Mitglieder ausleihen und buchen. Das Wiederherstellen bringt die Rollen zurück. Hatten sie einen Team-Ausweis, endet er mit der Rolle und wird mit derselben Nummer neu ausgestellt, wenn sich ihre Rollen ändern.
 
-Eine E-Mail-Einladung geht nur an die Adresse, die du eingegeben hast, trägt die Rollen und Maschinenauswahl, die du gewählt hast, und wird angenommen, während man mit einem frisch per E-Mail gesendeten Code angemeldet ist. Niemand kann seine eigenen Rollen ändern, und die letzte Space-Leitung kann nicht entfernt werden.
+Eine E-Mail-Einladung geht nur an die Adresse, die du eingegeben hast, trägt die Rollen und Maschinenauswahl, die du gewählt hast, und wird angenommen, während man mit einem frisch per E-Mail gesendeten Code angemeldet ist. Niemand kann seine eigenen Rollen ändern, und die letzte Space-Leitung kann nicht entfernt oder eingeschränkt werden. Eine auf einen Teil des Space beschränkte Leitung zählt nicht als Ersatz, weil sie die Einstellungen nicht ändern kann.
 
 **Team-Ausweise** werden, wenn dein Space sie eingeschaltet hat, auf dem Bildschirm **Mitgliedsausweise** ausgestellt.
 

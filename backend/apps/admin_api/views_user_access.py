@@ -21,6 +21,7 @@ from apps.admin_api.serializers_users import (
 from apps.admin_api.services_user_access import reset_user_password
 from apps.audit import services as audit
 from apps.constants import PRIVATE_NO_STORE_HEADERS
+from apps.makerspaces.whole_space_managers import refuse_suspension
 from apps.openapi import RESTRICT_USER_EXAMPLE
 from apps.openapi_errors import errors
 
@@ -38,9 +39,10 @@ class RestrictUserView(UserAccessMutationView):
     @extend_schema(
         tags=["Admin users"],
         summary="Restrict or suspend a user",
-        description="A changed access status queues a mandatory private security confirmation after commit.",
+        description="A changed access status queues a mandatory private security confirmation after commit. "
+                    "409 `last_manager`: nobody else could change the settings of a space this person manages.",
         request=RestrictUserSerializer,
-        responses={200: UserSerializer, **errors(400, 401, 403, 404)},
+        responses={200: UserSerializer, **errors(400, 401, 403, 404, 409)},
         examples=[RESTRICT_USER_EXAMPLE],
     )
     def post(self, request, pk, *args, **kwargs):
@@ -49,6 +51,7 @@ class RestrictUserView(UserAccessMutationView):
             refuse_anonymous_requester_access_mutation(user)
             serializer = RestrictUserSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
+            refuse_suspension(user, staff_spaces)
             previous = {"from": user.access_status, "previous_reason": user.restriction_reason}
             user.access_status = serializer.validated_data["status"]
             user.restriction_reason = serializer.validated_data["reason"]

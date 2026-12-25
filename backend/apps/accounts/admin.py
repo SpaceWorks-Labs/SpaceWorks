@@ -36,6 +36,7 @@ from apps.accounts.transition_services import (
 )
 from apps.admin_api.services_user_access import reset_user_password
 from apps.audit import services as audit
+from apps.makerspaces.whole_space_managers import refuse_suspension
 from config.admin_access import SuperuserOnlyModelAdmin
 from django.utils.translation import gettext_lazy
 
@@ -231,6 +232,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
                     if not is_person(locked):
                         raise PermissionDenied()
                     refuse_anonymous_requester_access_mutation(locked)
+                    refuse_suspension(locked, staff_spaces)
                     previous = {"from": locked.access_status, "previous_reason": locked.restriction_reason}
                     locked.access_status, locked.restriction_reason = status, reason
                     locked.save(update_fields=["access_status", "restriction_reason"])

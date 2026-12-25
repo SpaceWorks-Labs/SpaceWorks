@@ -24,6 +24,7 @@ from apps.groupings.services import GroupingError, locked_space
 from apps.makerspaces import member_unit_scope as unit_scope
 from apps.makerspaces.membership_features import membership_feature_on, require_membership_feature_locked
 from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.whole_space_managers import refuse_limit
 
 
 def _live_value(space, dimension_id, value_id):
@@ -92,6 +93,8 @@ def set_staff_scope(actor, staff_membership, value_ids):
         before = set(StaffGroupingScope.objects.filter(membership=staff).values_list("value_id", flat=True))
         if before == set(ids):
             return ids
+        if ids:
+            refuse_limit(staff)
         StaffGroupingScope.objects.filter(membership=staff).exclude(value_id__in=ids).delete()
         StaffGroupingScope.objects.bulk_create([
             StaffGroupingScope(makerspace=space, membership=staff, value_id=pk) for pk in ids if pk not in before])

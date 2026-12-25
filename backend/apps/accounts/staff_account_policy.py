@@ -142,8 +142,9 @@ def protect_last_manager(space, membership):
     active = [row for row in managers if row.status == "active" and row.user.is_active
               and row.user.access_status == User.AccessStatus.ACTIVE
               and not row.user.is_tenant_dump_stub and row.user.retired_at is None]
-    if membership.pk in {row.pk for row in active} and len(active) <= 1:
-        raise StaffRoleRefused(LAST_MANAGER, gettext("The last active Space Manager cannot be removed or demoted."))
+    if membership.pk in {row.pk for row in active}:
+        from apps.makerspaces.whole_space_managers import refuse_removal
+        refuse_removal(membership)
 
 
 @contextmanager

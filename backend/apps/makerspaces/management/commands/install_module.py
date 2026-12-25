@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.accounts.staff_account_policy import StaffRoleRefused
 from apps.makerspaces.management.commands.list_modules import resolve_makerspace
 from apps.makerspaces.module_install import ModuleInstallError, install_module
 
@@ -17,6 +18,8 @@ class Command(BaseCommand):
             added = install_module(makerspace, options["module"])
         except ModuleInstallError as exc:
             raise CommandError(str(exc)) from exc
+        except StaffRoleRefused as exc:  # stored limits would confine every manager
+            raise CommandError(exc.detail["detail"]) from exc
         if not added:
             self.stdout.write(f"{options['module']} is already installed for {makerspace.slug}.")
             return

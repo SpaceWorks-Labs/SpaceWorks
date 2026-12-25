@@ -58,7 +58,7 @@ export const listSpaceRoles = (space: number) => staffRequest<StaffRole[]>(`/adm
 
 // Built when the error is shown (never at import), so the copy follows the active language.
 const errorCopy = (): Record<string, string> => ({
-  last_manager: t`A makerspace keeps at least one active Space Manager. Make someone else Space Manager first, then change this one.`,
+  last_manager: t`Someone must stay who can change the settings of the whole space, and a manager with a limit cannot. First make someone else Space Manager, or remove another manager's limit.`,
   self_change: t`You can't change your own staff roles. Ask another Space Manager or the platform administrator.`,
   not_community_member: t`Only community members of this space can be granted a role here. Invite them by email instead.`,
   already_staff: t`This person already has a staff row here. Change or restore it.`,

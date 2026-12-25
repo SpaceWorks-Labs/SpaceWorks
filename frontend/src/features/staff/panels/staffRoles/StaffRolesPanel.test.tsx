@@ -146,7 +146,7 @@ it("shows the mapped copy for a last_manager refusal", async () => {
   mount(); fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Revoke" }));
   // Decision 1121/1122: a blocked edit names its next step, so the copy now says what to do first.
-  expect(await screen.findByText("A makerspace keeps at least one active Space Manager. Make someone else Space Manager first, then change this one.")).toBeInTheDocument();
+  expect(await screen.findByText("Someone must stay who can change the settings of the whole space, and a manager with a limit cannot. First make someone else Space Manager, or remove another manager's limit.")).toBeInTheDocument();
   expect(screen.queryByText("raw server text")).not.toBeInTheDocument();
 });
 

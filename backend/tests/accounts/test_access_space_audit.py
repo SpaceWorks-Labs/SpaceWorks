@@ -33,6 +33,7 @@ def test_the_control_panel_action_writes_the_space_rows_too(monkeypatch):
     monkeypatch.setattr(account_admin.audit, "record", lambda *args, **fields: None)
     monkeypatch.setattr(lifecycle, "record", lambda actor, name, **fields: rows.append((name, fields["makerspace"].pk)))
     monkeypatch.setattr(account_admin, "refuse_anonymous_requester_access_mutation", lambda _: None)
+    monkeypatch.setattr(account_admin, "refuse_suspension", lambda *_: None)
     monkeypatch.setattr(staff_card_hooks, "after_user_access_changed", lambda *_: None)
     page = SimpleNamespace(message_user=lambda *_, **__: None, _refuse_lifecycle_bulk=lambda _: None)
     request = SimpleNamespace(user="root", POST={"apply": "1", "status": "suspended", "reason": "Private note"})

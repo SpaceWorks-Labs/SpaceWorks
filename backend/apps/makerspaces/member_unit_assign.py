@@ -19,6 +19,7 @@ from apps.makerspaces.member_units import UnitError, _locked
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan
 from apps.makerspaces.models_member_units import MemberUnit, MembershipUnit, PlanUnit, StaffUnitScope
+from apps.makerspaces.whole_space_managers import refuse_limit
 
 
 def _live_unit(space, unit_id):
@@ -78,6 +79,7 @@ def set_staff_unit_scope(actor, staff_membership, unit_id):
         previous = current.unit_id if current else None
         if previous == unit.pk:
             return current
+        refuse_limit(membership)
         row = current or StaffUnitScope(makerspace=space, membership=membership)
         row.unit = unit
         row.save()

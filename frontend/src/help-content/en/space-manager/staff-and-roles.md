@@ -29,7 +29,7 @@ Space Manager and Member are each held alone. Only the platform administrator gi
 
 On a person's row: **Change roles** then **Save roles**, **Revoke**, **Restore**, or **Reset authenticator** if they've lost their two-step device. Revoking ends that space's staff access straight away but keeps their account, their membership and everything they did; they can still borrow and book as a member. Restoring brings the roles back. If they had a staff ID card it ends with the role, and it is reissued with the same number when their roles change.
 
-An email invitation goes only to the address you typed, carries the roles and machine choices you picked, and is accepted while signed in with a fresh emailed code. Nobody can change their own roles, and the last Space Manager cannot be removed.
+An email invitation goes only to the address you typed, carries the roles and machine choices you picked, and is accepted while signed in with a fresh emailed code. Nobody can change their own roles, and the last Space Manager cannot be removed or limited. A manager limited to part of the space does not count as a replacement, because they cannot change its settings.
 
 **Staff ID cards**, when your space has them switched on, are issued from the **Member cards** screen.
 

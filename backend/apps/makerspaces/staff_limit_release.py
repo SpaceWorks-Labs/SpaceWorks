@@ -93,7 +93,9 @@ def _agreed(answer, by_kind):
 
 
 def require_staff_limits_confirmed(space, modules, features, confirmed=False):
-    """Refuse switches that lift a staff limit unless confirmed. `space` still holds the stored switches."""
+    """Refuse switches that lift a staff limit unless confirmed, and those that would limit every manager. `space` still holds the stored switches."""
+    from apps.makerspaces.whole_space_managers import refuse_switch_on
+    refuse_switch_on(space, _applied(modules, features) - _applied(space.enabled_modules, space.enabled_features))
     answer = _confirmed.get() if confirmed is False else confirmed
     if answer is True:
         return

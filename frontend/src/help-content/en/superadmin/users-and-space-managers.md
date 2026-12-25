@@ -15,7 +15,7 @@ Only you give, change or remove the Space Manager role.
 
 ![Screenshot: Staff & roles with the space selector](screenshot:sa-users)
 
-A space always keeps at least one active Space Manager, and nobody manages their own roles.
+A space always keeps at least one active Space Manager without a limit, and nobody manages their own roles.
 
 ## Other staff actions
 

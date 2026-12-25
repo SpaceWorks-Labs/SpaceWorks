@@ -15,7 +15,7 @@ Nur du vergibst, änderst oder entziehst die Rolle Space-Leitung.
 
 ![Screenshot: Team & Rollen mit der Space-Auswahl](screenshot:sa-users)
 
-Ein Space behält immer mindestens eine aktive Space-Leitung, und niemand verwaltet die eigenen Rollen.
+Ein Space behält immer mindestens eine aktive Space-Leitung ohne Einschränkung, und niemand verwaltet die eigenen Rollen.
 
 ## Weitere Team-Aktionen
 

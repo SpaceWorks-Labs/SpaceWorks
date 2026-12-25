@@ -11,6 +11,7 @@ from rest_framework.exceptions import APIException
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.whole_space_managers import missing_after
 
 
 class StaffRoleCreateSerializer(serializers.Serializer):
@@ -121,9 +122,7 @@ class StaffRoleSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer
         except APIException:
             allowed = False
         active = obj.status == "active"
-        last = active and "space_manager" in self.get_roles(obj) and not MakerspaceMembership.staff_tracks.filter(
-            makerspace=space, status="active", assigned_role__slug="space_manager", user__is_active=True,
-            user__access_status="active").exclude(pk=obj.pk).exists()
+        last = allowed and active and "space_manager" in self.get_roles(obj) and bool(missing_after(obj))
         return {"change_roles": allowed and active and not last, "revoke": allowed and active and not last,
                 "restore": allowed and not active,
                 "reset_mfa": active and mfa_reset.rule_for(actor, obj.user, space) is not None}

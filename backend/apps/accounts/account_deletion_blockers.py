@@ -55,6 +55,16 @@ _DETAILS = {
 }
 
 
+_LAST_MANAGER = {
+    "any": gettext_noop(
+        "You are the last manager of this space. Ask the platform administrator to make someone else Space Manager, "
+        "then delete your account."),
+    "whole": gettext_noop(
+        "Only managers with a limit would be left, and they cannot change the settings of this space. Remove the limit "
+        "of one of them, or ask the platform administrator to make someone else Space Manager, then delete your account."),
+}
+
+
 def _counts(label, ids, filters, tenant="makerspace_id", owner="member", ownership=None):
     """Counter of (makerspace id, account id) over one kind of open row."""
     try:
@@ -139,7 +149,8 @@ def collect(user, *, now=None, gated=(), organizations=None):
                               detail=gettext_noop("Ask staff to resolve the account restriction.")))
     result.extend(_manager_blockers(user))
     result.extend(_governor_blockers(user, organizations))
-    waiting = gettext_noop("This makerspace is temporarily unavailable for account changes.")
+    waiting = gettext_noop("This makerspace is temporarily unavailable for account changes. "
+                           "If this lasts longer than a day, ask the operator of this platform.")
     result.extend(blocker("makerspace_gated", makerspace_id=pk, detail=waiting) for pk in sorted(gated))
     if user.is_superuser or user.role == User.Role.SUPERADMIN:
         result.append(blocker("superadmin",
@@ -150,20 +161,15 @@ def collect(user, *, now=None, gated=(), organizations=None):
 
 
 def _manager_blockers(user):
-    # Exactly the leave_makerspace action-holder rule, including active account,
-    # restriction and dump-stub filters for replacement managers. Makerspace authority
-    # is held on staff-track rows only; community rows never confer it.
+    # Makerspace authority is held on staff-track rows only; community rows never confer it.
+    from apps.makerspaces.whole_space_managers import missing_after
     memberships = MakerspaceMembership.staff_tracks.filter(user=user, status="active").select_related("assigned_role")
     for membership in memberships.prefetch_related(additional_roles_prefetch()):
         if rbac.Action.MANAGE_MAKERSPACE not in rbac.actions_for_membership(membership):
             continue
-        others = MakerspaceMembership.staff_tracks.filter(
-            makerspace_id=membership.makerspace_id, status="active", user__is_active=True,
-            user__access_status="active", user__is_tenant_dump_stub=False,
-        ).exclude(pk=membership.pk).select_related("assigned_role").prefetch_related(additional_roles_prefetch())
-        if not any(rbac.Action.MANAGE_MAKERSPACE in rbac.actions_for_membership(row) for row in others):
-            yield blocker("last_manager", makerspace_id=membership.makerspace_id,
-                          detail=gettext_noop("Assign another makerspace manager before deleting your account."))
+        missing = missing_after(membership)
+        if missing:
+            yield blocker("last_manager", makerspace_id=membership.makerspace_id, detail=_LAST_MANAGER[missing])
 
 
 def _governor_blockers(user, organizations):

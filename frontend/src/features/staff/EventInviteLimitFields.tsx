@@ -1,21 +1,22 @@
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
-import { StructuredApiError, staffRequest } from "../../lib/api";
+import { StructuredApiError } from "../../lib/api";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { formatEventDateTime } from "../events/formatEventDateTime";
+import { eventOptions } from "./eventTicketingApi";
 
 /** Decision 221(i): an invitation limited to tracks and/or a time window. Empty = the inviter's own limit.
  *  Both times are UTC instants; the fields show them on the event's clock. */
 export type InviteLimit = { track_ids: number[]; valid_from: string; valid_until: string };
 export const emptyInviteLimit: InviteLimit = { track_ids: [], valid_from: "", valid_until: "" };
 type Track = { id: number; name: string };
-type TrackPage = { results: Track[] };
 
+/** Every track, not the first 24: a person cannot be limited to a track that is not offered. */
 export function useEventTracks(eventId: number, enabled = true) {
   return useQuery({ queryKey: ["event-staff-access", "event", eventId, "tracks"], retry: false, enabled,
-    queryFn: () => staffRequest<TrackPage>(`/admin/events/${eventId}/tracks/?page=1`),
-    select: (data) => ({ results: (data?.results ?? []).filter((row) => typeof row?.id === "number" && typeof row?.name === "string") }) });
+    queryFn: () => eventOptions<Track>(`/admin/events/${eventId}/tracks/`),
+    select: (data) => ({ results: data.filter((row) => typeof row?.id === "number" && typeof row?.name === "string") }) });
 }
 
 /** Decision 221(i): a limited co-organizer's form starts from their own limit (`event.my_limit`), so the

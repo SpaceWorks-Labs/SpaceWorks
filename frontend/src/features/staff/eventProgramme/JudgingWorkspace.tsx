@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { staffRequest } from '../../../lib/api'
+import { eventOptions } from '../eventTicketingApi'
 import { sessionScope } from './sessionScope'
 import { ErrorBlock, Tabs, Field } from '../../../components/ui'
 import { JudgingPanel } from '../hackathonJudging/JudgingPanel'
@@ -16,8 +16,8 @@ export function JudgingWorkspace({ scope, manager, judge, sponsor, timezone, gal
   const [tab, setTab] = useState(manager ? 'manage' : judge ? 'judge' : 'sponsor')
   const [sponsorId, setSponsorId] = useState(sponsorIds[0] ?? 0)
   const assignedSponsors = useQuery({ queryKey: ['assigned-event-sponsors', scope.eventId, ...sessionScope()], gcTime: 0,
-    queryFn: () => staffRequest<{ results: { id: number; label: string }[] }>(`/admin/events/${scope.eventId}/assigned-sponsors/`), enabled: sponsor, retry: false })
-  const options = assignedSponsors.data?.results ?? sponsorIds.map(id => ({ id, label: t`Sponsor ${id}` }))
+    queryFn: () => eventOptions<{ id: number; label: string }>(`/admin/events/${scope.eventId}/assigned-sponsors/`), enabled: sponsor, retry: false })
+  const options = assignedSponsors.data ?? sponsorIds.map(id => ({ id, label: t`Sponsor ${id}` }))
   return <Tabs label={t`Judging tools`} activeKey={tab} onChange={setTab} tabs={[
     ...(manager ? [{ key: 'manage', label: t`Rounds and results` }] : []), ...(judge ? [{ key: 'judge', label: t`My judging assignments` }] : []),
     ...(sponsor ? [{ key: 'sponsor', label: t`Sponsor projects` }] : []),

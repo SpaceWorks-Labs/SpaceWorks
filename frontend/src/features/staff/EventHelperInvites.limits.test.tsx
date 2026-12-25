@@ -86,3 +86,15 @@ it("leaves an empty limit to the server's inheritance", () => {
   expect(inviteLimitInput({ track_ids: [], valid_from: "", valid_until: "" })).toEqual({});
   expect(inviteLimitText({ track_ids: [], valid_from: null, valid_until: null })).toBe("");
 });
+
+it("offers and names a track from the second page of the event's tracks (screens-03-r2b F2)", async () => {
+  request.mockImplementation(async (path: string) => {
+    if (path.endsWith("/tracks/?page=2")) return page([{ id: 11, name: "Hardware" }]);
+    if (path.includes("/tracks/")) return { ...page([{ id: 12, name: "Software" }]), count: 25, next: "more" };
+    return page(path.includes("staff-grants") ? [] : [limited]);
+  });
+  show();
+  expect(await screen.findByRole("checkbox", { name: "Hardware" })).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Software" })).toBeInTheDocument();
+  expect(await screen.findByText(/Tracks: Hardware/)).toBeInTheDocument();
+});

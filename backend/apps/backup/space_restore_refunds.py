@@ -36,7 +36,7 @@ AFTER_REFUND = {
     "machine_session": (NAMED, "charged after the machine was used; nothing is left to use"),
     "event_venue_fee": (NAMED, "charged to the organiser; a cancelled event stays cancelled with its refunds"),
     "submission_fee": (ENDS, "a withdrawn or disqualified project must not be judged again"),
-    "team_registration": (GATED, "events team_payments holds a team whose charge was given back"),
+    "team_registration": (GATED, "events team_payments holds the project, not the door: staff reject or charge the team again"),
     "donation": (KEPT, "the gift is itself a money record"),
     "sponsorship": (KEPT, "the agreement is itself a money record"),
     "shop_order": (KEPT, "the order is itself a money record"),

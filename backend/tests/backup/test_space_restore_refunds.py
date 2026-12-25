@@ -42,13 +42,9 @@ def test_every_ending_is_a_real_state_of_a_record_that_rolls_back():
         assert parent in refunds.ENDINGS, label
 
 
-def test_the_two_gated_kinds_still_have_their_gate():
-    from apps.events.hackathons.team_payments import team_payment_settled
-    from apps.machines.job_money_gate import require_runnable
-
+def test_only_two_kinds_rely_on_a_gate():
     assert {kind for kind, (rule, _why) in refunds.AFTER_REFUND.items() if rule == refunds.GATED} == {
         "machine_service_request", "team_registration"}
-    assert callable(team_payment_settled) and callable(require_runnable)
 
 
 class Table(list):
@@ -72,9 +68,58 @@ class Table(list):
     select_related = lambda self, *_names: self  # noqa: E731
     order_by = lambda self, *_names: Table(sorted(self, key=lambda row: row.pk))  # noqa: E731
     exists = lambda self: bool(self)  # noqa: E731
+    all = lambda self: self  # noqa: E731
+    first = lambda self: self[0] if self else None  # noqa: E731
+    get = lambda self, **where: self.filter(**where)[0]  # noqa: E731
+    aggregate = lambda self, total: {"total": sum(row.amount for row in self)}  # noqa: E731
 
     def values_list(self, *names, flat=False):
         return [getattr(row, names[0]) if flat else tuple(getattr(row, name) for name in names) for row in self]
+
+
+# money given back -> (refund amount and status, case status, reason and due amount, job held back, team held back)
+GATES = {
+    "nothing": (None, None, False, False),
+    "refund": ((5, "succeeded"), None, True, True),
+    "refund on its way": ((5, "pending"), None, True, True),
+    "failed refund": ((5, "failed"), None, False, False),
+    "case approved": (None, ("approved", "job_cancelled", 5), True, False),
+    "job case open": (None, ("open", "job_cancelled", 5), True, False),
+    "team case open": (None, ("open", "team_rejected", 5), True, True),
+    "case declined": (None, ("declined", "team_rejected", 5), False, False),
+    "price drop": ((2, "succeeded"), ("approved", "price_drop", 2), False, True),
+}
+
+
+@pytest.mark.parametrize("money", sorted(GATES))
+def test_the_two_gates_hold_what_was_given_back(monkeypatch, money):
+    """The real gates. A partly refunded team is held as well: that gate asks for the whole fee."""
+    from apps.audit.models import AuditLog
+    from apps.events.hackathons.team_payments import _team_balance_is_settled
+    from apps.machines.job_money_gate import refunded, require_runnable
+    from apps.machines.service_errors import ServiceInvalidTransition
+    from apps.payments.models import Refund, RefundCase
+
+    refund, case, job_held, team_held = GATES[money]
+    payment = Payment(pk=1, makerspace_id=1, subject_type="machine_service_request", subject_id=9,
+                      amount=Decimal("5.00"), currency="usd", status="paid_offline")
+    shared = {"payment": payment, "separate_capture": False, "policy_snapshot": {}, "capture_payment_key": "",
+              "amended_by": None}
+    rows = {Payment: [payment], AuditLog: [],
+            Refund: [SimpleNamespace(**shared, pk=1, amount=Decimal(refund[0]), status=refund[1])] if refund else [],
+            RefundCase: [SimpleNamespace(**shared, pk=1, status=case[0], reason_code=case[1],
+                                         due_amount=Decimal(case[2]))] if case else []}
+    for model, found in rows.items():
+        monkeypatch.setattr(model, "objects", Table(found))
+    monkeypatch.setattr(Payment, "capture_flags", Table())
+    job = SimpleNamespace(pk=9, makerspace_id=1, prepay=True, reprint_of=None, reprint_of_id=None)
+    assert refunded(job) is job_held
+    if job_held:
+        with pytest.raises(ServiceInvalidTransition):
+            require_runnable(job)
+    else:
+        require_runnable(job)
+    assert _team_balance_is_settled(payment) is not team_held
 
 
 def _live(label, pk, **fields):
@@ -410,6 +455,25 @@ def test_the_round_trip_of_a_refunded_ticket_that_is_still_valid(space):
     report = _restore(space.row, archive)
     (listed,) = report["payments_without_subject"]["rows"]
     assert listed["outcome"] == subjects.REFUNDED and not report["tickets_cancelled"]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("how", ["refunded", "open", ""])
+def test_the_gates_read_the_money_that_stayed_after_the_restore(space, how):
+    """Both gates only ask the payment, so the charge of a registration stands in for theirs."""
+    from apps.events.hackathons.team_payments import _team_balance_is_settled
+    from apps.machines.service_reprint_money import money_still_held
+    from tests.backup.test_person_projection import _restore
+
+    row, _end = _seed(space, "registration")
+    payment = _paid(space, "event_registration", row.pk)
+    archive = space.archive()
+    _give_back(space, payment, how)
+    if how == "open":
+        payment.refund_cases.update(reason_code="team_rejected")
+    _restore(space.row, archive)
+    payment = Payment.objects.get(pk=payment.pk)
+    assert money_still_held(payment) is _team_balance_is_settled(payment) is (not how)
 
 
 @pytest.mark.django_db(transaction=True)

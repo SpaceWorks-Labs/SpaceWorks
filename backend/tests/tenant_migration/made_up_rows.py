@@ -9,9 +9,10 @@ from decimal import Decimal
 from uuid import uuid4
 
 from django.apps import apps
-from django.core.exceptions import ValidationError
-from django.db import DatabaseError, models, transaction
+from django.db import models, transaction
 from django.utils import timezone
+
+from tests.tenant_migration.made_up_shapes import SHAPES
 
 ATTEMPTS = 40
 
@@ -27,7 +28,7 @@ def _text(field, rng):
     if isinstance(field, models.URLField):
         return f"https://example.test/{uuid4().hex[:8]}"
     if field.name.endswith("currency"):
-        return "INR"
+        return rng.choice(["inr", "INR"])
     if "sha256" in field.name or "digest" in field.name or "fingerprint" in field.name:
         return (uuid4().hex * 2)[:limit]
     return rng.choice([uuid4().hex, "0" + uuid4().hex])[:limit]
@@ -63,10 +64,12 @@ def _scalar(field, rng):
     return _text(field, rng)
 
 
-def _values(model, made, rng):
-    values = {}
+def _values(model, made, rng, columns):
+    values = dict(columns)
     for field in model._meta.local_concrete_fields:
         if field.auto_created or getattr(field, "generated", False) or isinstance(field, models.AutoField):
+            continue
+        if field.attname in columns:
             continue
         if field.is_relation:
             row = made.get(field.related_model._meta.label)
@@ -84,20 +87,36 @@ def _values(model, made, rng):
     return values
 
 
+def _save(label, made, rng, **columns):
+    model = apps.get_model(label)
+
+    def another(other, **values):
+        return _save(other, made, rng, **values)
+
+    if label in SHAPES and not columns:
+        columns = SHAPES[label](made, another)
+    values = _values(model, made, rng, columns)
+    marks = {name: values.pop(name) for name in list(values) if name.startswith("_")}
+    row = model(**values)
+    for name, value in marks.items():
+        setattr(row, name, value)
+    row.save(force_insert=True)
+    return row
+
+
 def make_rows(labels, made):
     """Add a row to `made` for each label in order; answer {label: last refusal} for the rest."""
     refused = {}
     for label in labels:
         if label in made:
             continue
-        model, rng = apps.get_model(label), random.Random(label)
+        rng = random.Random(label)
         for _attempt in range(ATTEMPTS):
             try:
                 with transaction.atomic():
-                    row = model(**_values(model, made, rng))
-                    row.save(force_insert=True)
-            except (DatabaseError, ValidationError, LookupError, TypeError, ValueError, KeyError) as exc:
-                refused[label] = f"{type(exc).__name__}: {str(exc).splitlines()[0][:160]}"
+                    row = _save(label, made, rng)
+            except Exception as exc:  # whatever a model raises: the walk goes on and names the reason
+                refused[label] = f"{type(exc).__name__}: {(str(exc).splitlines() or [''])[0][:160]}"
             else:
                 made[label] = row
                 refused.pop(label, None)

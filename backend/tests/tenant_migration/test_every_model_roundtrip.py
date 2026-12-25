@@ -4,6 +4,7 @@ The two faults this lane found (a pointer the insert guard refuses, a label of a
 the whole import, and each had passed because no test held a row of that model. Needs PostgreSQL 16.
 """
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,8 @@ from django.apps import apps
 
 from apps.data_export.models import EXPORTED_MODELS
 from apps.encryption.preparation import prepare_tenants
+from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context
+from apps.tenant_migration.archive_envelope import FORMAT_VERSION
 from apps.tenant_migration.dependency_order import exported_models_in_dependency_order
 from apps.tenant_migration.materialization import materialize_tenant
 from apps.tenant_migration.object_export import capture_tenant_objects
@@ -21,9 +24,10 @@ from tests.tenant_migration.materialization_helpers import portable_import_case
 from tests.tenant_migration.object_helpers import memory_objects  # noqa: F401 - fixture
 from tests.tenant_migration.test_insert_order_roundtrip import _corrected_scan, _published_project
 
-# Models no made-up row fits, each with the test that carries a real one. The first PostgreSQL run
-# names every model that is missing here; add it with a reason, or teach `made_up_rows` its shape.
-WITHOUT_A_MADE_UP_ROW = {}
+# Models no made-up row fits, each with the reason. Teach `made_up_shapes` a kind before adding it here.
+_NO_ORGANIZATION = "Belongs to an organization, which is shared by the whole server and never travels with one space."
+WITHOUT_A_MADE_UP_ROW = dict.fromkeys(
+    ("id_programmes.IdProgramme", "id_programmes.IdProgrammeCard", "id_programmes.IdProgrammeImport"), _NO_ORGANIZATION)
 
 
 def _labels():
@@ -61,17 +65,22 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
         # Rows sealed by a digest, or naming another row by number, are real ones.
         _published_project(event, user)
         _corrected_scan(event, event.registrations.get(), user)
-        for model in apps.get_app_config("events").get_models():
-            if model._meta.label in EXPORTED_MODELS and (row := model._base_manager.last()) is not None:
-                made.setdefault(model._meta.label, row)
-        with prepare_tenants((space.pk,)):
+        for label in _labels():
+            if (row := apps.get_model(label)._base_manager.last()) is not None:
+                made.setdefault(label, row)
+        # Both ways a command holds the keys of the space: tax and payout details take only the second.
+        with prepare_tenants((space.pk,)), tenant_key_context(prepare_tenant_key(space.pk)):
             refused.update(make_rows([label for label in _labels() if label not in WITHOUT_A_MADE_UP_ROW], made))
 
     with enabled_encryption():
         user, source = make_user("every-model"), make_space("every-model")
         with portable_import_case(source, user, prepare_source=prepare) as case:
-            assert refused == {}, "Models without a made-up row:\n" + "\n".join(
-                f"{label}: {why}" for label, why in sorted(refused.items()))
+            # Said before the import, so one run tells both what got no row and what did not travel.
+            missing = "\n".join(f"{label}: {why}" for label, why in sorted(refused.items()))
+            print(f"Models without a made-up row:\n{missing}")
+            # The exporter's own counts are compared with its files, as in a real move (B08-r3 F4).
+            Path(case.root, "migration-manifest.json").write_text(json.dumps(
+                {"format_version": FORMAT_VERSION, "row_counts": case.manifest["row_counts"]}), encoding="utf-8")
             case.decide_walk_in(user)
             capture_tenant_objects(case.root, source, {"private": "versioned", "public_image": "versioned"})
             case.release_non_regenerable_identities()
@@ -80,3 +89,4 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
     accounted = set(result.imported) | set(result.resolved) | set(result.dropped)
     assert sorted(set(made) - accounted - {"accounts.User"}) == []  # people are decided one by one
     assert apps.get_model("makerspaces.Makerspace").objects.filter(pk=result.target_makerspace_id).exists()
+    assert refused == {}, f"Models without a made-up row:\n{missing}"

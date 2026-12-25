@@ -91,35 +91,37 @@ def _cases_refunds(payment, case_ids=None):
 def flag_duplicate_refund(refund, *, actor):
     """A released refund arrived after all and the same thing was paid again: staff are told.
 
-    A refund that left a case is paid twice when that case has a later refund, of whatever amount; a
-    refund of another case is no duplicate. Without a case, the same amount sent again outside any
-    case is one. More than the charge is always flagged."""
+    A refund that left a case is paid twice when that case has any other refund that counts, of
+    whatever amount and however old; a refund of another case is no duplicate. Without a case, the same
+    amount sent again outside any case is one. More than the charge is always flagged."""
     from apps.payments.models import RefundCase
     from apps.payments.refund_places import name_from_case
     from apps.payments.refund_policy import capture_for_refund, refund_principal
     from apps.payments.services_refund_cases import release_rows
 
     payment = refund.payment
-    case_ids = {meta.get("case_id") for meta, _when in release_rows(refund)}
+    releases = {}
+    for meta, when in release_rows(refund):
+        releases.setdefault(meta.get("case_id"), (meta, when))
+    case_ids = set(releases)
+    others = Refund.objects.filter(
+        payment=payment, capture_payment_key=refund.capture_payment_key, status__in=Refund.COUNTED_STATUSES,
+        amended_by__isnull=True,
+    ).exclude(pk=refund.pk).order_by("pk")
     again = None
-    if refund.last_sent_at:
-        later = Refund.objects.filter(
-            payment=payment, capture_payment_key=refund.capture_payment_key, status__in=Refund.COUNTED_STATUSES,
-            created_at__gt=refund.last_sent_at, amended_by__isnull=True,
-        ).exclude(pk=refund.pk).order_by("pk")
-        if case_ids:
-            theirs = _cases_refunds(payment, case_ids) - {refund.pk}
-            again = later.filter(Q(pk__in=theirs) | Q(amends_id__in=theirs)).first()
-        else:
-            theirs = _cases_refunds(payment)
-            again = later.filter(amount=refund.amount).exclude(Q(pk__in=theirs) | Q(amends_id__in=theirs)).first()
+    if case_ids:
+        theirs = _cases_refunds(payment, case_ids) - {refund.pk}
+        again = others.filter(Q(pk__in=theirs) | Q(amends_id__in=theirs)).first()
+    elif refund.last_sent_at:
+        theirs = _cases_refunds(payment)
+        again = others.filter(amount=refund.amount, created_at__gt=refund.last_sent_at).exclude(
+            Q(pk__in=theirs) | Q(amends_id__in=theirs)).first()
     case = None
     if again is not None and case_ids:
         case = RefundCase.objects.filter(pk__in=case_ids, payment=payment).order_by("pk").first()
         if case is not None and case.refund_id != refund.pk:
             # The case points at the newer refund now.
-            release = next(row for row in release_rows(refund) if row[0].get("case_id") == case.pk)
-            name_from_case(refund, case, release, actor=actor)
+            name_from_case(refund, case, releases[case.pk], actor=actor)
     if again is None:
         capture = None
         if refund.capture_payment_key:  # a separate capture is compared with its own money
@@ -133,6 +135,14 @@ def flag_duplicate_refund(refund, *, actor):
                      meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
                            "currency": refund.currency})
         return
+    # A case still open for this very refund asks for money that has now gone back: say so.
+    waiting = RefundCase.objects.filter(payment=payment, refund_id=refund.pk,
+                                        status__in=RefundCase.ACTIVE_STATUSES).values_list("pk", flat=True).first()
+    if waiting is None:
+        audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
+                     meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
+                           "currency": refund.currency, "case_id": case.pk})
+        return
     audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
                  meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
-                       "currency": refund.currency, "case_id": case.pk})
+                       "currency": refund.currency, "case_id": case.pk, "open_case_id": waiting})

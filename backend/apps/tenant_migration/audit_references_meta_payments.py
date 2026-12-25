@@ -53,7 +53,7 @@ PAYMENT_AUDIT_EDGES = {
     # Dispatch recovery names the blocked refund; the payment is the audit target, not meta.
     **_edges("payments.Refund", [("payment.refund_dispatch_blocked", "refund_id")]),
     **_edges("payments.RefundCase", [(action, "case_id") for action in _CASE_ACTIONS]),
-    **_edges("payments.RefundCase", [("payment.refund_duplicate", "case_id")]),
+    **_edges("payments.RefundCase", [("payment.refund_duplicate", "case_id"), ("payment.refund_duplicate", "open_case_id")]),
     **_edges("makerspaces.MembershipPlan", [("payment.refund_policy_updated", "plan_id")]),
     **_edges("payments.Payment", [(action, "payment_id") for action in _CASE_ACTIONS]),
     **_edges("payments.Refund", [(action, "refund_id") for action in

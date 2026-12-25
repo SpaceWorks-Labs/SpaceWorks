@@ -37,11 +37,12 @@ def test_a_released_case_is_closed_by_the_late_refund(monkeypatch):
     notified.assert_called_once_with([case])
 
 
-@pytest.mark.parametrize(("released_from", "approved", "flagged"), [
-    ([9], [(9, 3), (9, 4)], {"case_id": 9}),  # the same case paid again, with another amount
-    ([9], [(9, 3), (8, 4)], None),  # another ticket's case: both refunds are right
+@pytest.mark.parametrize(("released_from", "approved", "flagged", "waiting"), [
+    ([9], [(9, 3), (9, 4)], {"case_id": 9}, None),  # the same case paid again, with another amount
+    ([9], [(9, 3), (8, 4)], None, None),  # another ticket's case: both refunds are right
+    ([9], [(9, 3), (9, 4)], {"case_id": 9, "open_case_id": 12}, 12),  # and a rest case still asks for it
 ])
-def test_the_flag_follows_the_case_not_the_amount(monkeypatch, released_from, approved, flagged):
+def test_the_flag_follows_the_case_not_the_amount(monkeypatch, released_from, approved, flagged, waiting):
     payment = SimpleNamespace(pk=7, makerspace=None, makerspace_id=1)
     refund = SimpleNamespace(pk=3, payment=payment, capture_payment_key="", amount=40, currency="usd",
                              last_sent_at="2026-01-01")
@@ -55,6 +56,7 @@ def test_the_flag_follows_the_case_not_the_amount(monkeypatch, released_from, ap
 
     refunds.filter.return_value.exclude.return_value.order_by.return_value.filter.side_effect = later
     cases.filter.return_value.order_by.return_value.first.return_value = SimpleNamespace(pk=9, refund_id=4)
+    cases.filter.return_value.values_list.return_value.first.return_value = waiting
     audit_rows.filter.return_value.values_list.return_value = [
         {"case_id": case_id, "refund_id": refund_id} for case_id, refund_id in approved]
     monkeypatch.setattr(Refund, "objects", refunds)
@@ -72,5 +74,8 @@ def test_the_flag_follows_the_case_not_the_amount(monkeypatch, released_from, ap
     if flagged is None:
         record.assert_not_called()
     else:
-        assert record.call_args.kwargs["meta"]["case_id"] == flagged["case_id"]
+        meta = record.call_args.kwargs["meta"]
+        assert {key: meta[key] for key in meta if key.endswith("case_id")} == flagged
         named.assert_called_once()
+        # A refund of the same case counts however old: two released ones can both arrive.
+        assert all("created_at__gt" not in call.kwargs for call in refunds.filter.call_args_list)

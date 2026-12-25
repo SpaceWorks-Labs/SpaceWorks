@@ -1,10 +1,13 @@
 """backend-B21 r3 F4: a member card keeps a code for why it was revoked, never somebody's words."""
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from importlib import import_module
+from io import StringIO
 from types import SimpleNamespace
 
 import pytest
 from django.apps import apps as live_apps
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management import CommandError, call_command
 from django.db import connection
 
 from apps.audit.models import AuditLog
@@ -133,17 +136,18 @@ def upgrade(monkeypatch, settings):
     monkeypatch.setattr("apps.audit.services.record",
                         lambda actor, action, makerspace, meta, using: written.append((action, makerspace.pk, meta)))
     editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
+    keys = migration.Keys(None, editor)
 
     def add(pk, reason, note="", space=4, audited=None):
         tables["MemberCard"].append({"pk": pk, "makerspace_id": space, "revoked_reason": reason,
-                                     "revoked_note": migration.sealed(None, editor, pk, space, note)})
+                                     "revoked_note": migration.sealed(keys, pk, space, note)})
         if audited is not None:
             tables["AuditLog"].append({"action": "member_card.revoked", "target_id": str(pk), "meta": {"reason": audited}})
 
     return SimpleNamespace(
         cards=tables["MemberCard"], keys=tables["MakerspaceEncryptionKey"], written=written, add=add,
         close=lambda: migration.close_reasons(None, editor), restore=lambda: migration.restore_reasons(None, editor),
-        read=lambda row: migration.opened(None, editor, row["pk"], row["makerspace_id"], row["revoked_note"]))
+        read=lambda row: migration.opened(migration.Keys(None, editor), row["pk"], row["makerspace_id"], row["revoked_note"]))
 
 
 def test_the_old_words_move_to_the_note_encrypted_and_come_back(upgrade):
@@ -189,6 +193,61 @@ def test_words_that_cannot_be_encrypted_are_counted_and_never_stored_or_shown(up
     assert [(row["revoked_reason"], row["revoked_note"]) for row in upgrade.cards] == [("other", ""), ("Hit a guest", "")]
     said = capsys.readouterr().out
     assert said.count("WARNING 1 revoked member card(s)") == 2 and "tools" not in said and "guest" not in said
+
+
+@pytest.mark.parametrize(("spaces", "asked"), [([9, 9, 9], 1), ([5, 6, 7, 8, 9, 9], 3)])
+def test_a_key_service_that_is_down_is_not_asked_for_every_card(upgrade, monkeypatch, settings, capsys, spaces, asked):
+    """r6 F2: each question can take 14 seconds."""
+    settings.PII_KEY_BROKER = "aws_kms"
+    calls = []
+
+    class Down:
+        def create_dek(self, space, version):
+            calls.append(space)
+            raise ImproperlyConfigured("AWS KMS PII broker is unavailable.")
+
+    monkeypatch.setattr("apps.encryption.services.configured_broker", Down)
+    for pk, space in enumerate(spaces, 1):
+        upgrade.add(pk, "Took tools home", space=space)
+    upgrade.close()
+    assert len(calls) == asked
+    assert {row["revoked_reason"] for row in upgrade.cards} == {"Took tools home"}
+    said = capsys.readouterr().out
+    assert f"WARNING {len(spaces)} revoked member card(s)" in said and "manage.py finish_card_reasons" in said
+
+
+def test_a_service_that_answers_again_starts_the_count_again_and_lost_local_keys_do_not_count(monkeypatch, settings):
+    monkeypatch.setattr(migration.transaction, "atomic", lambda using: nullcontext())
+    editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
+
+    def answer(good):
+        def ask(_apps, _editor, space):
+            if space not in good:
+                raise ImproperlyConfigured("no")
+            return b"k" * 32, 1
+        return ask
+
+    def tried(broker, spaces, good):
+        settings.PII_KEY_BROKER = broker
+        monkeypatch.setattr(migration, "active_key", answer(good))
+        keys, got = migration.Keys(None, editor), []
+        for space in spaces:
+            with suppress(Exception):
+                got.append((space, keys.active(space))[0])
+        return got
+    assert tried("aws_kms", [1, 2, 3, 4, 5, 6], {3, 6}) == [3, 6]
+    assert tried("aws_kms", [1, 2, 3, 4], {4}) == []
+    assert tried("local", [1, 2, 3, 4], {4}) == [4]
+
+
+def test_the_command_finishes_the_kept_reasons(monkeypatch):
+    monkeypatch.setattr(migration, "close_reasons", lambda apps, editor: 2)
+    with pytest.raises(CommandError, match="2 card"):
+        call_command("finish_card_reasons")
+    monkeypatch.setattr(migration, "close_reasons", lambda apps, editor: 0)
+    out = StringIO()
+    call_command("finish_card_reasons", stdout=out)
+    assert "No typed reason is left" in out.getvalue()
 
 
 def test_the_next_key_number_skips_tables_that_do_not_exist_yet(monkeypatch):
@@ -248,7 +307,7 @@ def test_an_archived_space_without_a_key_keeps_the_old_words(settings):
     migration.close_reasons(live_apps, editor)
     reason, stored = MemberCard.objects.values_list("revoked_reason", "revoked_note").get(pk=card.pk)
     assert reason == "other" and "Bob" not in stored
-    assert migration.opened(live_apps, editor, card.pk, card.makerspace_id, stored) == "stole from Bob"
+    assert migration.opened(migration.Keys(live_apps, editor), card.pk, card.makerspace_id, stored) == "stole from Bob"
 
 
 @pytest.mark.django_db

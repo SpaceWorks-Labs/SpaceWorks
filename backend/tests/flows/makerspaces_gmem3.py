@@ -120,6 +120,9 @@ SPEC = {
     ("command", "erase_purged_card_details"): _cmd(
         ["tests/card_designs/test_card_erasure_backfill.py::test_the_upgrade_step_erases_once_and_reports_counts_only"],
         ["tests/card_designs/test_card_erasure_backfill.py::test_the_upgrade_step_erases_once_and_reports_counts_only"]),
+    ("command", "finish_card_reasons"): _cmd(
+        ["tests/makerspaces/test_member_card_revoke_reason_b21.py::test_the_command_finishes_the_kept_reasons"],
+        ["tests/makerspaces/test_member_card_revoke_reason_b21.py::test_the_command_finishes_the_kept_reasons"]),
     ("command", "reconcile_selfhost_domains"): _cmd(
         ["tests/test_frontend_domain.py::test_reconcile_command_promotes_selfhost_domains"],
         [_CM + "test_reconcile_selfhost_domains_twice_is_stable"]),

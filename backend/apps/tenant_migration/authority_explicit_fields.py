@@ -43,6 +43,14 @@ EXPLICIT_AUTHORITY_FIELDS = {
     ("makerspaces.MakerspaceMembership", "role"): "Legacy fallback authority is reduced to Member/CUSTOM.",
     ("makerspaces.MakerspaceMembership", "assigned_role"): "Remapped only to the target Member role.",
     ("makerspaces.MakerspaceMembership", "status"): "Preserved only as inert pending-membership evidence until target proof.",
+    ("makerspaces.MakerspaceMembership", "accepted_waiver"): (
+        "The member's own acceptance of the tenant's waiver, remapped within the same space; it grants no membership "
+        "or staff authority, applies only after target proof, and is cleared for a walk-in identity."
+    ),
+    ("makerspaces.MakerspaceMembership", "witnessed_waiver"): (
+        "A witnessed acceptance of the tenant's waiver, remapped within the same space; it grants no membership "
+        "or staff authority, applies only after target proof, and is cleared for a walk-in identity."
+    ),
     ("makerspaces.MakerspaceRole", "makerspace"): "Target-seeded role ownership boundary.",
     ("makerspaces.MakerspaceRole", "slug"): "Identifies the target-seeded Member role.",
     ("makerspaces.MakerspaceRole", "granted_actions"): "Archived role rows are dropped; target grants are kept.",

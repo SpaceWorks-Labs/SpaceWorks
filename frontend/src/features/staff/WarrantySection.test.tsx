@@ -84,7 +84,7 @@ describe("editing", () => {
     fireEvent.change(dateInput("Purchased"), { target: { value: "" } });
     fireEvent.change(screen.getByDisplayValue("sales@hakko.test"), { target: { value: " help@weller.test " } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(api.saveWarranty).toHaveBeenCalledWith("asset", 9, { purchased_on: null, warranty_expires_on: "2027-01-05", vendor_name: "Weller", vendor_contact: "help@weller.test" }));
+    await waitFor(() => expect(api.saveWarranty).toHaveBeenCalledWith("asset", 9, { purchased_on: null, vendor_name: "Weller", vendor_contact: "help@weller.test" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
   });
   it("discard restores the saved values", async () => {

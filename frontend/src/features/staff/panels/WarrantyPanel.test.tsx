@@ -85,9 +85,7 @@ describe("WarrantyPanel (IN-14)", () => {
     fireEvent.change(within(screen.getByRole("group", { name: "Vendor" })).getByRole("textbox"), { target: { value: " Acme " } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByLabelText("Add warranty documents")).toBeInTheDocument();
-    expect(request.mock.calls).toEqual([[path], [path, { method: "PUT", body: JSON.stringify({
-      purchased_on: null, warranty_expires_on: null, vendor_name: "Acme", vendor_contact: "",
-    }) }]]);
+    expect(request.mock.calls).toEqual([[path], [path, { method: "PUT", body: JSON.stringify({ vendor_name: "Acme" }) }]]);
   });
 
   it("shows an error state when the warranties cannot load", async () => {

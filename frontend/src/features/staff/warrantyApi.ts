@@ -72,7 +72,7 @@ export function getWarranty(hostKind: WarrantyHostKind, hostId: number) {
   return staffRequest<Warranty | null>(warrantyHostPath(hostKind, hostId));
 }
 
-export function saveWarranty(hostKind: WarrantyHostKind, hostId: number, payload: WarrantyPayload) {
+export function saveWarranty(hostKind: WarrantyHostKind, hostId: number, payload: Partial<WarrantyPayload>) {
   return staffRequest<Warranty>(warrantyHostPath(hostKind, hostId), {
     method: "PUT",
     body: JSON.stringify(payload),

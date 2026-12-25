@@ -731,6 +731,7 @@ admin_api.views_machines_actions.MachineUnretireView.post
 """
 
 WIDER_6_SETTINGS_READ = """
+admin_api.views_setup_areas.MakerspaceSetupAreasView.get
 admin_api.views_community_minors.CommunityPolicyView.get
 admin_api.views_community_minors.GuardianTermsView.get
 admin_api.views_guest_pass_settings.DayPassProductListView.get

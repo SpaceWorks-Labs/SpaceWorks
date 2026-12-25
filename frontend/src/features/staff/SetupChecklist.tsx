@@ -39,7 +39,10 @@ export function SetupChecklist({ makerspace, owner, allowedTabs, guestOnly, sing
   const nounTitle = nounTitleOf(makerspace);
   if (steps.length && done === steps.length && !wizardOpen) return null;
   const next = steps.find(step => !step.complete && allowedTabs.includes(step.tab));
-  const href = (tab: string, section = "") => consoleSessionHref(staffTabPath(tab, guestOnly, makerspace.slug, singleTenantLocked, section));
+  const href = (step: (typeof steps)[number]) => {
+    const path = staffTabPath(step.tab, guestOnly, makerspace.slug, singleTenantLocked, "section" in step ? step.section : "");
+    return consoleSessionHref("query" in step ? `${path}?${step.query}` : path);
+  };
   return <section className="rounded-xl border border-warn bg-warn-soft p-5 text-warn-ink" aria-labelledby="setup-heading">
     {wizardOpen ? <FirstRunWizard makerspace={makerspace} owner={owner} state={query.data} onClose={() => setWizardOpen(false)} /> : null}
     <div className="flex flex-wrap items-start gap-3">
@@ -58,13 +61,13 @@ export function SetupChecklist({ makerspace, owner, allowedTabs, guestOnly, sing
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="desk-button-primary" onClick={() => setWizardOpen(true)}>
           {progress.started && !progress.finished ? t`Continue guided setup` : t`Start guided setup`}</button>
-        {next ? <Link className="w-fit rounded-control text-sm underline focus-visible:outline-2 focus-visible:outline-focus" to={href(next.tab, "section" in next ? next.section : "")}>{next.label} →</Link> : null}
+        {next ? <Link className="w-fit rounded-control text-sm underline focus-visible:outline-2 focus-visible:outline-focus" to={href(next)}>{next.label} →</Link> : null}
       </div>
       <div>
         <button type="button" aria-expanded={expanded} aria-controls="setup-steps" onClick={() => setExpanded(value => !value)} className="min-h-11 cursor-pointer rounded-control py-2 text-sm focus-visible:outline-2 focus-visible:outline-focus">{t`All setup steps`}</button>
         {expanded ? <ul id="setup-steps" className="grid gap-2">{steps.map(step => <li key={step.key} className="flex items-center gap-3 text-sm">
           <span>{step.complete ? t`Done` : t`To do`}</span>
-          {allowedTabs.includes(step.tab) ? <Link className="rounded-control underline focus-visible:outline-2 focus-visible:outline-focus" to={href(step.tab, "section" in step ? step.section : "")}>{step.label}</Link> : <span>{t`${ph({ stepLabel: step.label })} · ask an administrator`}</span>}
+          {allowedTabs.includes(step.tab) ? <Link className="rounded-control underline focus-visible:outline-2 focus-visible:outline-focus" to={href(step)}>{step.label}</Link> : <span>{t`${ph({ stepLabel: step.label })} · ask an administrator`}</span>}
         </li>)}</ul> : null}
       </div>
     </div> : null}

@@ -57,6 +57,7 @@ FIXED = (
     "admin_api.views_security_settings.SecuritySettingLockView.put",
     "admin_api.views_security_settings.SecuritySettingsView.get",
     "admin_api.views_security_settings.SecuritySettingsView.patch",
+    "admin_api.views_setup_areas.MakerspaceSetupAreasView.post",
     "admin_api.views_space_packs.SpacePackView.post",
     "admin_api.views_user_access.ResetUserPasswordView.post",
     "admin_api.views_walk_in.WalkInMemberCreateView.post",

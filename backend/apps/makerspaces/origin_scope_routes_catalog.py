@@ -50,6 +50,7 @@ MAKERSPACE_KWARG_ROUTES = {
     "website-origins": "makerspace_id",
     'admin-booking-machine-types': 'makerspace_id',
     'admin-makerspace-setup-state': 'makerspace_id',
+    'admin-makerspace-setup-areas': 'makerspace_id',
     'admin-maintenance-overdue': 'makerspace_id',
     'admin-makerspace-profile': 'makerspace_id',
     'admin-makerspace-domain-settings': 'makerspace_id',

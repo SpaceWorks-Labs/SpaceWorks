@@ -6,7 +6,7 @@ export type WeeklyHours = Record<(typeof weekdays)[number], Interval[]>;
 export type OpeningHours = { weekly: WeeklyHours | Record<string, never>; exceptions: Record<string, Interval[]> } | Record<string, never>;
 export type HoursDraft = { configured: boolean; weekly: WeeklyHours; exceptions: { date: string; intervals: Interval[] }[] };
 export type MakerspaceProfile = {
-  timezone: string; country: string; default_currency: string; opening_hours: OpeningHours;
+  timezone: string; country: string; default_currency: string; support_email?: string; opening_hours: OpeningHours;
   timezone_choices: string[]; country_choices: string[];
 };
 

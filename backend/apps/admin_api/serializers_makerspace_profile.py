@@ -16,6 +16,9 @@ class MakerspaceProfileSerializer(serializers.Serializer):
     country = serializers.CharField(max_length=2, allow_blank=True, validators=[validate_country])
     opening_hours = OpeningHoursField(validators=[validate_opening_hours, MaxItemsValidator(2)])
     default_currency = serializers.CharField(max_length=3)
+    support_email = serializers.EmailField(
+        max_length=254, allow_blank=True,
+        help_text="Contact address on the space's public pages; also where data requests go. Blank removes it.")
     confirm_reprice = serializers.BooleanField(
         required=False, write_only=True,
         help_text="Confirms a currency change while prices are stored (409 currency_change_confirmation_required).")
@@ -31,7 +34,7 @@ class MakerspaceProfileSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
-        unknown = set(self.initial_data) - {"timezone", "country", "opening_hours", "default_currency", "confirm_reprice"}
+        unknown = set(self.initial_data) - {"timezone", "country", "opening_hours", "default_currency", "support_email", "confirm_reprice"}
         if unknown:
             raise serializers.ValidationError({name: ["Unknown profile field."] for name in sorted(unknown)})
         return attrs
@@ -55,6 +58,7 @@ def profile_payload(makerspace, payment_settings):
         "country": makerspace.country,
         "opening_hours": makerspace.opening_hours,
         "default_currency": payment_settings.default_currency,
+        "support_email": (makerspace.branding_config or {}).get("support_email", ""),
         "timezone_choices": sorted(available_timezones()),
         "country_choices": COUNTRY_CODES,
     }

@@ -62,7 +62,7 @@ export function MakerspaceProfileSettings({ makerspaceId }: { makerspaceId: numb
         if (JSON.stringify(openingHours) !== JSON.stringify(serializeHours(hoursDraft(baseline?.opening_hours ?? {})))) {
           body.opening_hours = openingHours;
         }
-        for (const field of ["timezone", "country", "default_currency"] as const) {
+        for (const field of ["timezone", "country", "default_currency", "support_email"] as const) {
           if (draft[field] !== baseline?.[field]) body[field] = draft[field];
         }
         mutation.mutate({ id: makerspaceId, body });
@@ -83,6 +83,9 @@ export function MakerspaceProfileSettings({ makerspaceId }: { makerspaceId: numb
         </SettingsRow>
         <SettingsRow label={t`Default currency`} htmlFor="profile-currency" helper={t`Used by payment settings. Existing charges keep their currency.`}>
           <input id="profile-currency" className="desk-input" maxLength={3} value={draft.default_currency} onChange={event => { changed(); setDraft({ ...draft, default_currency: event.target.value.toLowerCase() }); }} />
+        </SettingsRow>
+        <SettingsRow label={t`Contact email`} htmlFor="profile-support-email" helper={t`Shown on your public pages. Visitors and data requests reach you here.`}>
+          <input id="profile-support-email" className="desk-input" type="email" maxLength={254} value={draft.support_email ?? ""} onChange={event => { changed(); setDraft({ ...draft, support_email: event.target.value.trim() }); }} />
         </SettingsRow>
         <SettingsRow label={t`Opening hours`} helper={t`Set weekly hours and dated exceptions in the makerspace timezone.`}>
           <MakerspaceHoursEditor value={hours} onChange={value => { changed(); setHours(value); }} />

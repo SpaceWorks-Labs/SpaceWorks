@@ -27,7 +27,7 @@ class SettingsCreatedDuringLock(Exception):
 
 
 def validate_answers(answers):
-    if not isinstance(answers, dict) or set(answers) - {"areas", "settings", "request_access", "without", "configure_areas", "enable_area_features"}:
+    if not isinstance(answers, dict) or set(answers) - {"areas", "settings", "request_access", "without", "configure_areas", "enable_area_features", "keep"}:
         raise ValidationError(gettext("Use an object with areas, settings, request_access and optional without."))
     if "enable_area_features" in answers and type(answers["enable_area_features"]) is not bool:
         raise ValidationError({"enable_area_features": gettext("Use a boolean.")})
@@ -105,7 +105,8 @@ def apply_areas(actor, space, answers):
         raise SettingsCreatedDuringLock()
     previous_features = set(space.enabled_features)
     previous_modules = set(space.enabled_modules) | core_module_keys()
-    wanted = modules_for(areas) - without
+    # `keep` (setup wizard only): installed modules that belong to no area and stay as they are.
+    wanted = (modules_for(areas) | (set(answers.get("keep", ())) & previous_modules)) - without
     anchors = {"inventory": "request_workflow", "machines": "machines", "events": "events", "membership": "membership"}
     initial = {area for area in configuring if anchors.get(area) is None or anchors[area] in wanted}
     settings = initial_settings(initial, settings, first_setup="configure_areas" not in answers,

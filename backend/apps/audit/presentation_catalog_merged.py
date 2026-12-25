@@ -62,6 +62,7 @@ ENTRIES = (
     P("makerspace.pack_configuration_updated", gettext_noop("Makerspace pack configuration updated")),
     P("makerspace.profile_updated", gettext_noop("Makerspace profile updated")),
     P("makerspace.publication_changed", gettext_noop("Makerspace publication changed")),
+    P("makerspace.setup_areas_applied", gettext_noop("Areas of the space chosen")),
     P("makerspace.space_pack_applied", gettext_noop("Makerspace space pack applied")),
     P("member.walk_in_application_created", gettext_noop("Member walk in application created")),
     P("membership.admission_settings_updated", gettext_noop("Membership admission settings updated")),

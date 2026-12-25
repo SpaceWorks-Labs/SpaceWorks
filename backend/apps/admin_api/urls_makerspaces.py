@@ -4,6 +4,7 @@ from apps.admin_api import views
 from apps.admin_api.views_hosting import MakerspaceProvisionSubdomainView
 from apps.admin_api.views_subdomain_requests import SubdomainRequestListCreateView
 from apps.admin_api.views_makerspace_profile import MakerspaceProfileView
+from apps.admin_api.views_setup_areas import MakerspaceSetupAreasView
 from apps.admin_api.views_setup_state import MakerspaceSetupStateView
 from apps.admin_api.views_domain_settings import MakerspaceDomainSettingsView
 from apps.makerspaces.closed_notice import PublicClosedNoticeView
@@ -20,6 +21,7 @@ urlpatterns = [
     path("makerspace/<int:makerspace_id>/space-pack", SpacePackView.as_view(), name="admin-space-pack"),
     path("space-pack-profiles", SpacePackProfileListView.as_view(), name="admin-space-pack-profiles"),
     path("makerspace/<int:makerspace_id>/setup-state", MakerspaceSetupStateView.as_view(), name="admin-makerspace-setup-state"),
+    path("makerspace/<int:makerspace_id>/setup-areas", MakerspaceSetupAreasView.as_view(), name="admin-makerspace-setup-areas"),
     path("makerspace/<int:makerspace_id>/profile", MakerspaceProfileView.as_view(), name="admin-makerspace-profile"),
     path("makerspace/<int:makerspace_id>/email/test", MakerspaceEmailTestView.as_view(), name="admin-makerspace-email-test"),
     path("makerspace/<int:makerspace_id>/legal-pages/<slug:slug>", SpaceLegalPageView.as_view(), name="admin-makerspace-legal-page"),

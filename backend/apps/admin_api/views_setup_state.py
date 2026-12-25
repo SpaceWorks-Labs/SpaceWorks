@@ -10,6 +10,8 @@ from apps.accounts.models_staff_invitations import StaffInvitation
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit.models import AuditLog
 from apps.inventory.models import InventoryProduct
+from apps.makerspaces.models import MakerspaceWaiver, MembershipPlan
+from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
@@ -21,6 +23,10 @@ class SetupStateSerializer(serializers.Serializer):
     first_item_added = serializers.BooleanField()
     staff_invited = serializers.BooleanField()
     modules_chosen = serializers.BooleanField()
+    contact_email_set = serializers.BooleanField()
+    public_page_published = serializers.BooleanField()
+    plan_created = serializers.BooleanField(allow_null=True, help_text="Null while Membership is off.")
+    waiver_published = serializers.BooleanField(allow_null=True, help_text="Null while Membership is off.")
 
 
 def invitations_of_others(user):
@@ -48,10 +54,18 @@ class MakerspaceSetupStateView(APIView):
             "first_item_added": scoped(InventoryProduct.objects.all()).exists(),
             "staff_invited": scoped(invitations_of_others(request.user)).exists(),
             # Defaults are installed automatically: they do not prove a choice.
-            "modules_chosen": scoped(AuditLog.objects.filter(
+            "modules_chosen": scoped(AuditLog.objects.filter(action="makerspace.setup_areas_applied")).exists()
+            or scoped(AuditLog.objects.filter(
                 action="makerspace.capabilities_changed", meta__before__has_key="modules", meta__after__has_key="modules",
             ).exclude(meta__before__modules=F("meta__after__modules"))).exists(),
         }
+        members = module_enabled(space, "membership")
+        data.update(
+            contact_email_set=bool((space.branding_config or {}).get("support_email")),
+            public_page_published=space.public_site_enabled,
+            plan_created=scoped(MembershipPlan.objects.filter(is_active=True)).exists() if members else None,
+            waiver_published=scoped(MakerspaceWaiver.objects.filter(is_active=True)).exists() if members else None,
+        )
         response = Response(SetupStateSerializer(data).data)
         response["Cache-Control"] = "no-store"
         return response

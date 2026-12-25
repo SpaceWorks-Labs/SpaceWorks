@@ -9,7 +9,7 @@ from apps.accounts.models_staff_invitations import StaffInvitation
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.makerspaces import member_card_services as cards
-from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole, MakerspaceWaiver, MembershipPlan
 from tests.return_helpers import authenticated_client, make_member, make_product, make_space
 
 pytestmark = pytest.mark.django_db
@@ -29,7 +29,8 @@ def test_setup_reads_real_state_without_modules_or_writing_rows():
     assert response.status_code == 200
     assert response["Cache-Control"] == "no-store"
     assert response.data == dict(profile_set=False, logo_set=False, hours_set=False, first_item_added=False,
-                                 staff_invited=False, modules_chosen=False)
+                                 staff_invited=False, modules_chosen=False, contact_email_set=False,
+                                 public_page_published=space.public_site_enabled, plan_created=None, waiver_published=None)
     assert AuditLog.objects.count() == before
 
 
@@ -51,6 +52,15 @@ def test_setup_progress_is_tenant_scoped_and_derived():
                                    expires_at=timezone.now() + timedelta(days=1))
     audit.record(manager, "makerspace.capabilities_changed", makerspace=space, target=space,
                  meta={"before": {"modules": []}, "after": {"modules": ["machines"]}})
+    space.refresh_from_db()
+    space.enabled_modules = sorted({*space.enabled_modules, "membership", "member_accounts"})
+    space.public_site_enabled = True
+    space.branding_config = {**space.branding_config, "support_email": "help@lab.test"}
+    space.save(update_fields=["enabled_modules", "public_site_enabled", "branding_config"])
+    waiting = client.get(setup_url(space)).data  # persona-fx-setup F2: asked for until they exist
+    assert (waiting["plan_created"], waiting["waiver_published"]) == (False, False)
+    MembershipPlan.objects.create(makerspace=space, name="Monthly", interval="monthly", amount="20.00")
+    MakerspaceWaiver.objects.create(makerspace=space, body="Take care.", version="1")
     response = client.get(setup_url(space))
     assert response.status_code == 200
     assert all(response.data.values())

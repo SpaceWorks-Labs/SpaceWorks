@@ -1,21 +1,21 @@
 import { ph, t } from "@lingui/core/macro";
-import { Suspense, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { Modal, ProgressBar, StatusPill } from "../../../components/ui";
 import type { Makerspace } from "../panels/shared";
 import type { SetupState } from "../setupChecklistState";
-import { ModulesPanel } from "../StaffTabLoaders";
+import { AreasStep } from "./AreasStep";
+import { PlaceStep } from "./PlaceStep";
 import { HoursStep, LogoStep, NameStep, StaffStep, type StepStatus } from "./FirstRunSteps";
 import {
   WIZARD_STEPS, readWizardProgress, wizardStepDone, wizardStepHint, wizardStepTitle, writeWizardProgress,
   type WizardStepKey,
 } from "./firstRunWizardState";
-import { LogoLoader } from "../../../components/LogoLoader";
 
 /** Steps whose primary button saves the step's form before moving on. */
-const SAVES: readonly WizardStepKey[] = ["name", "hours"];
+const SAVES: readonly WizardStepKey[] = ["name", "place", "hours", "areas"];
 
 /**
- * Guided first-run setup (decision 235): name, logo, hours, areas, staff. Every step can be
+ * Guided first-run setup (decision 235): name, place, logo, hours, areas, staff. Every step can be
  * skipped; closing keeps your place, and reopening resumes at the same step.
  */
 export function FirstRunWizard({ makerspace, owner, state, onClose }: {
@@ -54,9 +54,10 @@ export function FirstRunWizard({ makerspace, owner, state, onClose }: {
       </div>
       <p className="text-sm text-muted">{wizardStepHint(key)}</p>
       {key === "name" ? <NameStep makerspace={makerspace} onStatus={onStatus} onSaved={() => go(step + 1)} /> : null}
+      {key === "place" ? <PlaceStep makerspace={makerspace} onStatus={onStatus} onSaved={() => go(step + 1)} /> : null}
       {key === "logo" ? <LogoStep makerspace={makerspace} onSaved={() => go(step + 1)} /> : null}
       {key === "hours" ? <HoursStep makerspace={makerspace} onStatus={onStatus} onSaved={() => go(step + 1)} /> : null}
-      {key === "areas" ? <Suspense fallback={<LogoLoader label={t`Loading areas…`} size={48} className="min-h-16 py-3" />}><ModulesPanel makerspaceId={makerspace.id} /></Suspense> : null}
+      {key === "areas" ? <AreasStep makerspace={makerspace} onStatus={onStatus} onSaved={() => go(step + 1)} /> : null}
       {key === "staff" ? <StaffStep makerspace={makerspace} onSaved={() => go(step + 1)} /> : null}
     </div>
   </Modal>;

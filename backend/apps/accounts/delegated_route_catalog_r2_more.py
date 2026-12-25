@@ -60,3 +60,9 @@ MEMBERSHIP_ROUTES |= frozenset({"admin-membership-request-hold", "admin-membersh
 # Decision 2329: the sensitive answers of one registration re-check view_finance, the unit scope and the personal-data
 # window, and audit each look; not delegable.
 MEMBERSHIP_ROUTES |= {"admin-event-registration-private-answers"}
+# The setup wizard's areas (persona-fx-setup F1) re-check manage_makerspace and, to write, the unit limit; not delegable.
+MEMBERSHIP_ROUTES |= {"admin-makerspace-setup-areas"}
+# Decision 2125: a person's data export or erasure request entered by staff re-checks manage_members and the unit scope;
+# not delegable.
+MEMBERSHIP_ROUTES |= frozenset({"admin-member-data-export", "admin-member-data-export-download",
+                                "admin-member-erasure-record"})

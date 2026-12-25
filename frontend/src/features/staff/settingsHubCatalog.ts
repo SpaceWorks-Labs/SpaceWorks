@@ -145,7 +145,7 @@ export function setupChecklist(space: Makerspace, options: { channelsReady?: boo
   return [
     { id: "location", label: t`Add your address`, done: Boolean(space.location?.trim()), target: { section: "general" } },
     { id: "logo", label: t`Upload your logo`, done: Boolean(space.logo_url), target: { section: "branding" } },
-    { id: "support", label: t`Add a support email`, done: Boolean(space.branding_config?.support_email), target: { section: "branding" } },
+    { id: "support", label: t`Add a support email`, done: Boolean(space.branding_config?.support_email), target: { section: "general" } },
     { id: "features", label: t`Turn on the features you use`, done: Boolean(space.enabled_features?.length), target: { section: "features" } },
     ...(options.channelsReady !== undefined
       ? [{ id: "channels", label: t`Choose how people get notified`, done: options.channelsReady, target: { section: "channels" } }] : []),

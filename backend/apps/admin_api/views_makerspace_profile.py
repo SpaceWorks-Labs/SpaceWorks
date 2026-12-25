@@ -97,7 +97,7 @@ class MakerspaceProfileView(APIView):
         description=("Requires manage_makerspace for the whole space (a role limited to one unit gets 403 "
                      "`unit_scope_forbids`). Empty hours mean always open. "
                      "Dated exceptions replace weekly hours. Currency updates the existing "
-                     "payment default, never currencies on existing charges."),
+                     "payment default, never currencies on existing charges. `support_email` is public."),
         request=MakerspaceProfileSerializer,
         responses={200: MakerspaceProfileSerializer, 400: ProfileErrorSerializer,
                    409: OpenApiResponse(description="`currency_change_confirmation_required`: prices are stored; "

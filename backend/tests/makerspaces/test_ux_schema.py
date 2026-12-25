@@ -41,7 +41,8 @@ def test_ux_read_routes_document_authentication_and_actual_response_shapes(ux_sc
     for operation in (overdue, card):
         assert "400" in operation["responses"]
     setup_body = resolve(schema, setup["responses"]["200"]["content"]["application/json"]["schema"])
-    assert set(setup_body["properties"]) == {"profile_set", "logo_set", "hours_set", "first_item_added", "staff_invited", "modules_chosen"}
+    assert set(setup_body["properties"]) == {"profile_set", "logo_set", "hours_set", "first_item_added", "staff_invited", "modules_chosen",
+                                            "contact_email_set", "public_page_published", "plan_created", "waiver_published"}
     page = resolve(schema, overdue["responses"]["200"]["content"]["application/json"]["schema"])
     assert {"count", "next", "previous", "results"} <= set(page["properties"])
     row = resolve(schema, page["properties"]["results"]["items"])

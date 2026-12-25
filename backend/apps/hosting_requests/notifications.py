@@ -12,13 +12,13 @@ from urllib.parse import urlencode
 
 from django.db import transaction
 from django.urls import reverse
-from django.utils.formats import date_format
 from django.utils.translation import gettext
 
 from apps.accounts.models import User
 from apps.hosting_requests.availability import public_base_url
 from apps.integrations.delivery_sources import DeliverySource, register
 from apps.integrations.dispatch import dispatch_email
+from apps.makerspaces.local_time import clock_text
 from config.locale_resolution import override_for
 
 logger = logging.getLogger(__name__)
@@ -202,7 +202,7 @@ def send_invitation(row, raw_token, inviter_name):
                 inviter_name=inviter_name),
             "",
             gettext("Open the invitation: {link}").format(link=link),
-            gettext("It expires on {expires_on}.").format(expires_on=date_format(row.invite_expires_at)),
+            gettext("It expires on {expires_on}.").format(expires_on=clock_text("UTC", row.invite_expires_at)),
         ]
         if row.invite_note:
             lines += ["", gettext("Their note: {note}").format(note=row.invite_note)]

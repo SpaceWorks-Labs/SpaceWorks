@@ -32,6 +32,7 @@ it("confirms withdrawal with a reason and refreshes the roster and payments", as
   let withdrawn = false;
   let resolve: () => void = () => { throw new Error("Withdrawal has not started"); };
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
+    if (path === `${base}/invitations` && !options) return [];
     if (path === list && !options) return { count: 1, results: [withdrawn ? { ...pass, status: "revoked" } : pass] };
     if (path === base + "/11/revoke" && options?.method === "POST") return new Promise((done) => {
       resolve = () => { withdrawn = true; done({}); };
@@ -65,6 +66,7 @@ it("confirms withdrawal with a reason and refreshes the roster and payments", as
 it("explains a missing waiver at the desk without recording acceptance or offering Retry", async () => {
   const error = new StructuredApiError(400, { code: "no_waiver_published", detail: "This space has no waiver to accept." });
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
+    if (path === `${base}/invitations` && !options) return [];
     if (path === list && !options) return { count: 1, results: [pass] };
     if (path === base + "/11/waiver" && options?.method === "POST") throw error;
     throw new Error("Unexpected request: " + path);

@@ -10,6 +10,7 @@ import { memberRequest } from "../../../lib/api";
 import { useCopyText } from "../../../lib/useCopyText";
 import { useUpiQr } from "../../members/MemberPaymentOffline";
 import { PayNextStep } from "../../payments/PayNextStep";
+import { GuestInvitations } from "./GuestInvitations";
 import { guestErrorText, guestKeys, guestMemberApi, type HolderPass, type MemberWaiver } from "../api";
 import { entitlementSummary, passKindLabel, passStatusLabel, passStatusTone, passWindow } from "../labels";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -21,11 +22,16 @@ const WALLET_LABELS: Record<string, string> = { apple: t`Add to Apple Wallet`, g
 
 /**
  * The holder's own passes (decision 223): what each allows, the waiver step, wallet buttons and,
- * after enough visits, the invitation to join. Renders nothing for someone with no passes.
+ * after enough visits, the invitation to join; above them the passes staff offer them. Renders nothing for someone
+ * with neither.
  */
-export function MyGuestPasses({ makerspaceId, paymentsHref, joinSlot }: {
-  makerspaceId: number; paymentsHref: string; joinSlot?: (passId: number) => ReactNode;
-}) {
+type Props = { makerspaceId: number; paymentsHref: string; joinSlot?: (passId: number) => ReactNode };
+
+export function MyGuestPasses(props: Props) {
+  return <><GuestInvitations makerspaceId={props.makerspaceId} /><HeldPasses {...props} /></>;
+}
+
+function HeldPasses({ makerspaceId, paymentsHref, joinSlot }: Props) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   // The page is the last key part, so invalidating `guestKeys.mine` still refreshes every page (F9).

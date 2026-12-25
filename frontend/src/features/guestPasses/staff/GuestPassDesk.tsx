@@ -11,6 +11,7 @@ import {
   entitlementSummary, passKindLabel, passStatusLabel, passStatusTone, passWindow, paymentStatusLabel,
 } from "../labels";
 import { GuestPassIssueDialog } from "./GuestPassIssueDialog";
+import { StaffInvitations } from "./StaffInvitations";
 import { GuestPassScan } from "./GuestPassScan";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -64,6 +65,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
       </div> : null}
     </div>
     <GuestPassScan makerspaceId={makerspaceId} />
+    <StaffInvitations makerspaceId={makerspaceId} />
     <div className="flex flex-wrap gap-3">
       <label className="grid min-w-0 gap-1 text-xs text-muted">{t`Guest or sponsor`}
         <SearchField className="desk-input min-h-11" value={search} onChange={(event) => { setSearch(event.target.value); setQueue({ pass_page: "1", pass_id: "" }); }} /></label>
@@ -120,6 +122,7 @@ function GuestPassRow({ row, stamping, onStamp, onRevoke }: { row: StaffPass; st
       <p className="title-section break-words">{row.holder_name || row.holder_email}</p>
       <p className="text-sm text-muted [overflow-wrap:anywhere]">{row.holder_email}{row.sponsor_name ? ` · ${t`Guest of ${ph({ sponsorName: row.sponsor_name })}`}` : ""}</p>
       <p className="mt-1 text-sm text-muted">{passWindow(row.valid_from, row.valid_until)} · {entitlementSummary(row.entitlements)}</p>
+      {row.holder_is_walk_in && row.holder_email ? <p className="text-sm text-warn-ink">{t({ id: "members.email.unconfirmed", message: "E-mail not confirmed" })}</p> : null}
       {row.revoked_reason ? <p className="mt-1 text-sm text-muted">{t`Reason: ${ph({ revokedReason: row.revoked_reason })}`}</p> : null}
     </div>
     <div className="flex flex-wrap items-center gap-2">

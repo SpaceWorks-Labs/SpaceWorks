@@ -7,7 +7,7 @@ modules: membership
 features: membership.guest_passes, membership.day_passes
 actions: manage_members
 ---
-Ein Gastpass ist eine datierte Erlaubnis für ein bestehendes Konto. Er ist nie eine Mitgliedschaft: nicht im Verzeichnis, nicht als Mitglied gezählt und ohne Mitgliedsausweis. Ein Tagespass ist ein Gastpass, den der Space für einen Tag verkauft.
+Ein Gastpass ist eine datierte Erlaubnis für eine Person. Er ist nie eine Mitgliedschaft: nicht im Verzeichnis, nicht als Mitglied gezählt und ohne Mitgliedsausweis. Ein Tagespass ist ein Gastpass, den der Space für einen Tag verkauft.
 
 ## Die Regeln festlegen
 
@@ -27,10 +27,10 @@ Wähle unter **Haftungsverzicht für Besuchende** die Option **Den Haftungsverzi
 ## Den Schalter betreiben
 
 1. Öffne **Mitglieder**, dann **Gäste**.
-2. **Einen Pass ausstellen**: Gib die E-Mail oder Kontonummer des Gasts ein, optional das einladende Mitglied und ein Datum, und drücke dann **Pass ausstellen**. Der Gast braucht ein Konto; füge ein Gast ohne Konto über **Direkte Ausgabe** hinzu, falls er keines hat.
-3. **Einen Tagespass verkaufen**: Wähle den Pass, dann **Verkauf erfassen**. Ein Pass mit Preis erfasst einen offenen Betrag; nimm die Zahlung entgegen und erfasse sie unter **Zahlungen**, und der Pass wird aktiv, sobald er bezahlt oder erlassen ist.
+2. **Einen Pass ausstellen**: Gib die E-Mail oder Kontonummer des Gasts ein, optional das einladende Mitglied und ein Datum, und drücke dann **Pass ausstellen**. Wen euer Space schon kennt, bekommt den Pass sofort. Jede andere E-Mail-Adresse wird eingeladen, und die Antwort verrät nie, ob sie ein Konto hat: Die Person meldet sich mit dieser Adresse an, öffnet ihre Gastpässe und nimmt an. Bis dahin steht die Adresse unter **Wartet auf die Annahme durch den Gast**; dort kannst du die Einladung **Zurücknehmen**. Sie wird gelöscht, wenn ihr Tag endet. Es wird keine Nachricht verschickt, sag der Person also selbst Bescheid. Steht jemand ohne Konto am Schalter, füge die Person über **Direkte Ausgabe** als Gast ohne Konto hinzu. Eine Kontonummer geht nur bei Leuten, die euer Space schon kennt.
+3. **Einen Tagespass verkaufen**: Wähle den Pass, dann **Verkauf erfassen**. Ein Pass mit Preis erfasst einen offenen Betrag; nimm die Zahlung entgegen und erfasse sie unter **Zahlungen**, und der Pass wird aktiv, sobald er bezahlt oder erlassen ist. Eine eingeladene Adresse schuldet nichts, bis die Person den Preis annimmt.
 4. **Gastpass prüfen**: Scanne den QR-Code des Gasts im Tab **Scanner** oder füge den Code ein, dann **Pass prüfen**. Es steht dort **Gültiger Pass**, **Ungültig**, oder der Grund: noch nicht begonnen, abgelaufen, zurückgezogen oder unbezahlt.
-5. **Pass zurückziehen** mit Begründung. Das einladende Mitglied wird informiert, und im Datensatz dieses Mitglieds wird ein Vorfall vermerkt.
+5. **Pass zurückziehen** mit Begründung. Im Datensatz des einladenden Mitglieds wird ein Vorfall vermerkt.
 
 ![Screenshot: der Schalter für Gäste](screenshot:sm-guest-pass-desk)
 

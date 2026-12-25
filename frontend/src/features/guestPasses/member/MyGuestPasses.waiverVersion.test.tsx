@@ -15,6 +15,7 @@ it("sends the displayed version, shows the new text on waiver_changed and accept
   const accepts: unknown[] = [];
   vi.mocked(memberRequest).mockImplementation(async (path: string, options?: RequestInit) => {
     if (path.endsWith("/guest-passes")) return { passes: [pass], visits_30d: 1, join_threshold: 3, should_prompt_join: false };
+    if (path.endsWith("/guest-passes/invitations")) return [];
     if (path.endsWith("/waiver")) return { has_waiver: true, version: "v2", body: "Wear goggles." };
     accepts.push(JSON.parse(String(options?.body)));
     if (accepts.length === 1) {

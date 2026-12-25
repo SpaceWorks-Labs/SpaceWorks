@@ -168,6 +168,7 @@ it.each([
   const error = new StructuredApiError(status, { code });
   const stamp = passPath + "/21/accept-waiver";
   vi.mocked(memberRequest).mockImplementation(async (path, options) => {
+    if (path === passPath + "/invitations" && !options) return [];
     if (path === passPath && !options) return { passes: [pass], visits_30d: 1, join_threshold: 3, should_prompt_join: false };
     if (path === base + "/waiver" && !options) return { has_waiver: true, version: "v2", body: "Wear goggles." };
     if (path === stamp && options?.method === "POST") throw error;
@@ -186,6 +187,7 @@ it.each([
 it("withholds waiver acceptance when the current text is missing or concealed", async () => {
   const error = new StructuredApiError(404, { code: "not_found", detail: "Not found." });
   vi.mocked(memberRequest).mockImplementation(async (path, options) => {
+    if (path === passPath + "/invitations" && !options) return [];
     if (path === passPath && !options) return { passes: [pass], visits_30d: 1, join_threshold: 3, should_prompt_join: false };
     if (path === base + "/waiver" && !options) throw error;
     throw new Error("Unexpected request: " + path);
@@ -206,6 +208,7 @@ it("accepts one owned pass waiver while saving and refreshes both passes and pre
   let accepted = false;
   let resolve: () => void = () => { throw new Error("Waiver acceptance has not started"); };
   vi.mocked(memberRequest).mockImplementation(async (path, options) => {
+    if (path === passPath + "/invitations" && !options) return [];
     if (path === passPath && !options) return { passes: [{ ...pass, waiver_accepted: accepted }],
       visits_30d: 1, join_threshold: 3, should_prompt_join: false };
     if (path === base + "/waiver" && !options) return { has_waiver: true, version: "v2", body: "Wear goggles." };
@@ -233,6 +236,7 @@ it("requests a link only for the selected wallet platform and owned pass", async
   try {
     const wallet = passPath + "/21/wallet/apple";
     vi.mocked(memberRequest).mockImplementation(async (path, options) => {
+      if (path === passPath + "/invitations" && !options) return [];
       if (path === passPath && !options) return { passes: [{ ...pass, waiver_accepted: true }],
         visits_30d: 1, join_threshold: 3, should_prompt_join: false };
       if (path === wallet && options?.method === "POST") return {

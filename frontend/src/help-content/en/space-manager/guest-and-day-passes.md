@@ -7,7 +7,7 @@ modules: membership
 features: membership.guest_passes, membership.day_passes
 actions: manage_members
 ---
-A guest pass is a dated permit for an existing account. It is never a membership: not on the roster, not counted as a member, and no member card. A day pass is a guest pass the space sells for a day.
+A guest pass is a dated permit for one person. It is never a membership: not on the roster, not counted as a member, and no member card. A day pass is a guest pass the space sells for a day.
 
 ## Set the rules
 
@@ -27,10 +27,10 @@ Under **Visitor waiver**, choose **Require the waiver** so a non-member must acc
 ## Run the desk
 
 1. Open **Members**, then **Guests**.
-2. **Issue a pass**: enter the guest's e-mail or account number, optionally the sponsoring member and a date, then press **Issue pass**. The guest needs an account; add a walk-in from **Direct handout** if they have none.
-3. **Sell a day pass**: choose the pass, then **Record sale**. A priced pass records an amount owed; take payment and record it under **Payments**, and the pass goes live once it is paid or waived.
+2. **Issue a pass**: enter the guest's e-mail or account number, optionally the sponsoring member and a date, then press **Issue pass**. Someone your space already knows gets the pass at once. Any other e-mail address is invited, and the answer never says whether it has an account: the person signs in with that address, opens their guest passes and accepts. Until then the address is listed under **Waiting for the guest to accept**, where you can **Take back** the invitation; it is deleted when its day ends. No message is sent, so tell the person yourself. For someone at the desk without an account, add a walk-in from **Direct handout**. An account number works only for people your space already knows.
+3. **Sell a day pass**: choose the pass, then **Record sale**. A priced pass records an amount owed; take payment and record it under **Payments**, and the pass goes live once it is paid or waived. An address you invite owes nothing until the person accepts the price.
 4. **Check a guest pass**: scan the guest's QR in the **Scanner** tab or paste the code, then **Check pass**. It reads **Valid pass**, **Not valid**, or says why: not started, ended, withdrawn or unpaid.
-5. **Withdraw pass** with a reason. The sponsor is told, and an incident is noted on the sponsor's record.
+5. **Withdraw pass** with a reason. An incident is noted on the sponsor's record.
 
 ![Screenshot: the Guests desk](screenshot:sm-guest-pass-desk)
 

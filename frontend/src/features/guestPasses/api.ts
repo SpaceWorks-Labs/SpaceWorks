@@ -15,7 +15,7 @@ export type Paged<T> = { count: number; next: string | null; previous: string | 
 
 export type StaffPass = {
   id: number; kind: PassKind; status: PassStatus; valid_from: string; valid_until: string;
-  holder_id: number; holder_name: string; holder_email: string; sponsor_id: number | null; sponsor_name: string;
+  holder_id: number; holder_name: string; holder_email: string; holder_is_walk_in?: boolean; sponsor_id: number | null; sponsor_name: string;
   product_id: number | null; entitlements: Entitlements; waiver_version: string | null; waiver_accepted_at: string | null;
   payment_status: string | null; revoked_at: string | null; revoked_reason: string; converted_membership_id: number | null;
   created_at: string;
@@ -30,6 +30,14 @@ export type HolderPass = {
 /** The standard page of the holder's passes, newest first (line-web-02-r3 F9); `passes` repeats `results` for older clients. */
 export type HolderPasses = Paged<HolderPass> & { passes: HolderPass[]; visits_30d: number; join_threshold: number; should_prompt_join: boolean };
 export type SponsoredGuest = { id: number; guest_name: string; pass_date: string; status: PassStatus; items_outstanding: boolean };
+/** An address this member invited today that still uses one of their places (decision 2290). */
+export type SponsorInvite = { email: string; invited_at: string; ends_at: string };
+type OpenInvitation = { id: number; day: string; valid_until: string; sponsor_name: string; product_name: string };
+/** An address staff invited; nothing says whether it has an account (decision 2292b). */
+export type StaffInvitation = OpenInvitation & { email: string; created_at: string };
+export type StaffInvited = { detail: string; invitation: StaffInvitation };
+/** The same invitation as the invited person sees it. */
+export type GuestInvitation = OpenInvitation & { amount: string; currency: string };
 export type DayPassOffer = { id: number; name: string; amount: string; currency: string };
 /** persona-fx-public F9: the signed-in list also says what the pass allows (the public list never does). */
 export type MemberDayPassOffer = DayPassOffer & { entitlements?: Entitlements };
@@ -58,8 +66,12 @@ export const guestKeys = {
   roster: (id: number, filters: Record<string, string>) => ["guest-passes", id, "roster", filters] as const,
   policy: (id: number) => ["guest-passes", id, "policy"] as const,
   products: (id: number) => ["guest-passes", id, "products"] as const,
+  staffInvitations: (id: number) => ["guest-passes", id, "invitations"] as const,
+  invitations: (id: number) => ["member", "guest-passes", id, "invitations"] as const,
   mine: (id: number) => ["member", "guest-passes", id, "mine"] as const,
   sponsored: (id: number) => ["member", "guest-passes", id, "sponsored"] as const,
+  /** Below `sponsored`, so refreshing the guests refreshes the open invitations too. */
+  sponsorInvites: (id: number) => ["member", "guest-passes", id, "sponsored", "invitations"] as const,
   offers: (id: number) => ["member", "guest-passes", id, "day-passes"] as const,
   publicOffers: (slug: string) => ["public", slug, "day-passes"] as const,
   waiver: (id: number) => ["member", "guest-waiver", id] as const,
@@ -85,9 +97,12 @@ export const guestStaffApi = {
   roster: (id: number, filters: Record<string, string>) =>
     staffRequest<Paged<StaffPass>>(`${admin(id)}/guest-passes?${new URLSearchParams(filters)}`),
   issue: (id: number, input: PersonRef & { sponsor_id?: number; day?: string; operation_id?: string }) =>
-    staffRequest<StaffPass>(`${admin(id)}/guest-passes`, json("POST", input)),
+    staffRequest<StaffPass | StaffInvited>(`${admin(id)}/guest-passes`, json("POST", input)),
   sell: (id: number, input: PersonRef & { product_id: number; day?: string; operation_id?: string }) =>
-    staffRequest<PurchaseResult>(`${admin(id)}/guest-passes/sell`, json("POST", input)),
+    staffRequest<PurchaseResult | StaffInvited>(`${admin(id)}/guest-passes/sell`, json("POST", input)),
+  invitations: (id: number) => staffRequest<StaffInvitation[]>(`${admin(id)}/guest-passes/invitations`),
+  withdrawInvitation: (id: number, invitationId: number) =>
+    staffRequest<void>(`${admin(id)}/guest-passes/invitations/${invitationId}/withdraw`, json("POST")),
   revoke: (id: number, passId: number, reason: string) =>
     staffRequest<StaffPass>(`${admin(id)}/guest-passes/${passId}/revoke`, json("POST", { reason })),
   stampWaiver: (id: number, passId: number) => staffRequest<StaffPass>(`${admin(id)}/guest-passes/${passId}/waiver`, json("POST")),
@@ -120,6 +135,13 @@ export const guestMemberApi = {
     memberRequest<{ detail: string }>(`${member(id)}/guest-passes/sponsored`, json("POST", { email, operation_id: operationId })),
   revokeSponsored: (id: number, passId: number, reason: string) =>
     memberRequest<SponsoredGuest>(`${member(id)}/guest-passes/sponsored/${passId}/revoke`, json("POST", { reason })),
+  sponsorInvites: (id: number) => memberRequest<SponsorInvite[]>(`${member(id)}/guest-passes/sponsored/invitations`),
+  /** The answer is the same for every address, invited or not. */
+  takeBackInvite: (id: number, email: string) =>
+    memberRequest<{ detail: string }>(`${member(id)}/guest-passes/sponsored/invitations/withdraw`, json("POST", { email })),
+  invitations: (id: number) => memberRequest<GuestInvitation[]>(`${member(id)}/guest-passes/invitations`),
+  acceptInvitation: (id: number, invitationId: number) =>
+    memberRequest<HolderPass>(`${member(id)}/guest-passes/invitations/${invitationId}/accept`, json("POST")),
   offers: (id: number) => memberRequest<MemberDayPassOffer[]>(`${member(id)}/day-passes`),
   purchase: (id: number, productId: number, input: { day?: string; operation_id: string }) =>
     memberRequest<PurchaseResult>(`${member(id)}/day-passes/${productId}/purchase`, json("POST", input)),

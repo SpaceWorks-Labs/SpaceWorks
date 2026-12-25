@@ -14,11 +14,15 @@ Ein Gastpass ist eine datierte Erlaubnis für eine Person, die kein Mitglied ist
 2. Gib die **E-Mail des Gasts** ein. Der Gast braucht hier ein Konto. Die Antwort ist für jede Adresse gleich und nennt keinen Grund, sie verrät also nie, ob jemand ein Konto hat. Steht der Gast danach nicht in der Liste, teile die Registrierungsseite, die der Bildschirm anbietet, oder er kommt zum Empfang.
 3. Drücke **Gast mitbringen**.
 
+Jede Adresse, die du heute einlädst, belegt einen deiner Plätze, auch eine falsche, bis du sie zurücknimmst oder der Tag endet. Falsche Adresse eingegeben? Drücke **Falsche Adresse? Zurücknehmen** oder unter **Heute eingeladen** neben der Adresse **Zurücknehmen**. Ein Gast, der schon eingecheckt hat, behält seinen Pass; zieh ihn in der Liste deiner Gäste zurück.
+
 ![Screenshot: the Bring a guest panel on Home](screenshot:member-bring-a-guest)
 
 Dein Space verlangt eventuell, dass du zuvor einige Tage Mitglied warst, dass du eingecheckt bist und dass du nicht mehr als eine bestimmte Anzahl Gäste gleichzeitig hast. Wenn ein Gast etwas falsch macht, wirst du informiert und ein Vorfall wird in deinen Unterlagen vermerkt, weil du für ihn gebürgt hast.
 
 ## Deine Pässe
+
+Bietet dir das Team einen Pass per E-Mail an, wartet er unter **Dir angebotene Pässe**, für die Adresse, die dein Konto bestätigt hat. Der Space sieht deinen Namen erst, wenn du **Pass annehmen** drückst. Ein Tagespass mit Preis ist ab dann zu zahlen.
 
 **Meine Pässe** listet jeden Pass, den du hast oder für den du bürgst, mit seinem Status: **Ausgegeben**, **Aktiv**, **Abgelaufen**, **Zurückgezogen** oder **Als Mitglied beigetreten**, und **Zahlung fällig**, solange ein Tagespass unbezahlt ist. Ein Pass kann zu Apple Wallet oder Google Wallet hinzugefügt werden, wo der Space das anbietet.
 

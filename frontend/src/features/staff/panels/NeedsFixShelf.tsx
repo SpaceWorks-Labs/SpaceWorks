@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
-import { toast } from "../../../components/ui/toastStore";
-import { useEffect, useState } from "react";
+import { toast, toastSession } from "../../../components/ui/toastStore";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ListLayout } from "../../../components/layouts";
 import { ConfirmDialog, ErrorText, ListRow, OverflowMenu, StatusPill } from "../../../components/ui";
@@ -13,6 +13,7 @@ import { type Makerspace, useStaffGet } from "./shared";
 import type { ProblemReportsNav } from "./ProblemReportsQueue";
 import { inventoryRefusalText } from "./inventoryRefusals";
 import { isStaleCount, LostStockAnswer, useLostStockAnswers } from "./lostStockAnswer";
+import { tellStockElsewhere } from "./stockNotice";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { useCrossLink } from "../crossLinks/staffHref";
 
@@ -26,7 +27,10 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
   const [qty, setQty] = useState<Record<number, string>>({});
   const [scrapId, setScrapId] = useState<number | null>(null);
   const send = useLostStockAnswers<ShelfItem>(makerspace.id);
+  const onScreen = useRef(true);
+  useEffect(() => { onScreen.current = true; return () => { onScreen.current = false; }; }, []);
   const act = useMutation({
+    onMutate: () => toastSession(),
     mutationFn: ({ item, action, quantity }: { item: ShelfItem; action: "repair" | "scrap"; quantity: number }) => send({ id: item.id, name: item.name,
       change: action === "repair" ? t`Repair ${ph({ quantity })}` : t`Scrap ${ph({ quantity })}`,
       seen: { available_quantity: item.available_quantity, needs_fix_quantity: item.needs_fix_quantity },
@@ -35,16 +39,17 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
         method: "POST", body: JSON.stringify({ action, quantity,
           expected_available: expected.available_quantity, expected_needs_fix: expected.needs_fix_quantity }),
       }) }),
-    onSuccess: ({ saved }, variables) => {
+    onSuccess: ({ saved }, variables, session) => {
       setScrapId(null);
       const { item } = variables;
       // After a lost answer the field stays empty: the remaining units must not be one more press away.
       setQty(({ [item.id]: _done, ...rest }) => saved ? { ...rest, [item.id]: "" } : rest);
-      toast(saved ?? (variables.action === "repair" ? (item?.name ? t`${ph({ variablesQuantity: variables.quantity })} × ${ph({ name: item.name })} back in stock.` : t`${ph({ variablesQuantity: variables.quantity })} × Item back in stock.`) : t`Units scrapped.`));
+      if (session === toastSession()) toast(saved ?? (variables.action === "repair" ? (item?.name ? t`${ph({ variablesQuantity: variables.quantity })} × ${ph({ name: item.name })} back in stock.` : t`${ph({ variablesQuantity: variables.quantity })} × Item back in stock.`) : t`Units scrapped.`));
       invalidateInventoryViews(client, makerspace.id, makerspace.slug);
     },
     // screens-02a-r2 F1: load the new counts before the refusal is shown, so the next press sends them.
-    onError: (error, { item, quantity: pressed }) => {
+    onError: (error, { item, quantity: pressed }, session) => {
+      if (!onScreen.current) tellStockElsewhere(error, item.name, session);
       const lost = error instanceof LostStockAnswer;
       // The amount must not follow the row while the change may be saved, and must be typed again once the numbers moved.
       if (lost) setQty(current => ({ ...current, [item.id]: error.now ? "" : String(pressed) }));

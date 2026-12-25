@@ -1,10 +1,11 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { toast } from "../../../components/ui/toastStore";
+import { toast, toastSession } from "../../../components/ui/toastStore";
 import { staffRequest } from "../../../lib/api";
 import { adjustPayload, emptyAdjust, type AdjustmentForm, type AdminProduct } from "./InventoryPanelShared";
 import { isStaleCount, LostStockAnswer, useLostStockAnswers, type StockCounts } from "./lostStockAnswer";
+import { tellStockElsewhere } from "./stockNotice";
 
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const countsOf = (item: AdminProduct): StockCounts => ({ available_quantity: item.available_quantity, needs_fix_quantity: item.needs_fix_quantity,
@@ -28,10 +29,9 @@ export function useStockWrites({ makerspaceId, editing, invalidate, onAdjusted }
   const openItem = useRef<number | null>(null);
   const openFixItem = useRef<number | null>(null);
   useEffect(() => { openItem.current = editing?.id ?? null; openFixItem.current = fixTarget?.id ?? null; }, [editing?.id, fixTarget?.id]);
-  const tellElsewhere = (error: unknown, name: string) => {
-    toast(error instanceof LostStockAnswer ? error.message : t`The stock change for ${ph({ name })} was not saved. Open the item and try again.`, { tone: "error" });
-    void invalidate();
-  };
+  // screens-02a-r5 F3: once the screen is left, no item is open, so a late refusal is told on the next screen.
+  useEffect(() => () => { openItem.current = null; openFixItem.current = null; }, []);
+  const tellElsewhere = (error: unknown, name: string, session: number | undefined) => { tellStockElsewhere(error, name, session); void invalidate(); };
 
   const reload = async (id: number) => {
     const [fresh] = await Promise.all([
@@ -49,12 +49,13 @@ export function useStockWrites({ makerspaceId, editing, invalidate, onAdjusted }
         method: "POST", body: JSON.stringify({ ...change, expected_available: expected.available_quantity,
           expected_damaged: expected.damaged_quantity, expected_lost: expected.lost_quantity, expected_needs_fix: expected.needs_fix_quantity }),
       }) }),
-    onSuccess: ({ item, saved }) => {
+    onMutate: () => toastSession(),
+    onSuccess: ({ item, saved }, _sent, session) => {
       if (openItem.current === item.id) { clearAdjust(); onAdjusted(item); } else void invalidate();
-      if (saved) toast(saved);
+      if (saved && session === toastSession()) toast(saved);
     },
-    onError: async (error, { seen }) => {
-      if (openItem.current !== seen.id) { tellElsewhere(error, seen.name); return; }
+    onError: async (error, { seen }, session) => {
+      if (openItem.current !== seen.id) { tellElsewhere(error, seen.name, session); return; }
       if (isStaleCount(error)) { const fresh = await reload(seen.id); if (openItem.current === seen.id) setAdjustFrom(fresh); }
       else if (error instanceof LostStockAnswer && error.now) { clearAdjust(); onAdjusted(error.now); }
     },
@@ -69,9 +70,10 @@ export function useStockWrites({ makerspaceId, editing, invalidate, onAdjusted }
             expected_available: expected.available_quantity, expected_needs_fix: expected.needs_fix_quantity }),
         }) });
     },
-    onSuccess: ({ saved }, { target }) => { if (openFixItem.current === target?.id) openFix(null); invalidate(); if (saved) toast(saved); },
-    onError: async (error, { target }) => {
-      if (target && openFixItem.current !== target.id) { tellElsewhere(error, target.name); return; }
+    onMutate: () => toastSession(),
+    onSuccess: ({ saved }, { target }, session) => { if (openFixItem.current === target?.id) openFix(null); invalidate(); if (saved && session === toastSession()) toast(saved); },
+    onError: async (error, { target }, session) => {
+      if (target && openFixItem.current !== target.id) { tellElsewhere(error, target.name, session); return; }
       const lost = error instanceof LostStockAnswer ? error.now as AdminProduct | null : null;
       if (!target || !(lost || isStaleCount(error))) return;
       const fresh = lost ?? await reload(target.id);

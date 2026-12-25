@@ -59,6 +59,8 @@ describe('DirtySaveBar', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/elsewhere'))
     expect(screen.queryByRole('dialog')).toBeNull()
     clean.unmount()
+    // "Leave page" in the test before this one counts for 500 ms (leave-guard F2).
+    await new Promise(resolve => setTimeout(resolve, 520))
     const { unmount } = render(<DirtySaveBar {...base} />)
     expect(unload()).toBe(true)
     unmount()

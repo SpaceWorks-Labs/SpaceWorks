@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const SRC = join(__dirname, "..");
 const BASELINE = join(__dirname, "unsavedWork.baseline.json");
 /** The list may never be longer than this. Lower it when forms are fixed; raising it needs a reason in the commit. */
-const LONGEST = 184;
+const LONGEST = 183;
 function sources(directory: string, out: string[] = []): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const full = join(directory, entry.name);
@@ -37,7 +37,40 @@ export const misses = (text: string) => {
 /** Shared stations clear themselves for the next person, and sign-in screens hold nothing worth a question. */
 const EXEMPT = /^features\/(?:kiosk|auth)\/|^features\/inventory\/Public(?:SelfCheckoutPage|ToolScanPanel)\.tsx$/;
 
+/** Editors that stay on screen after a save. In a dialog they must be marked `data-unwatched`, else the dialog's own watching
+ *  sees the saved text as typed and asks for nothing (leave-guard-r3 F1). */
+const STAYS = /\buseServerDraft\b|<(?:SettingsActions|SettingsEditorActions|DirtySaveBar)\b/;
+/** A bar of buttons holds no field of its own; the editor around it is the one to mark. */
+const DRAWS = /\buseServerDraft\b|<(?:form|input|select|textarea)\b/;
+type Source = { name: string; text: string };
+export function watchedEditors(all: Source[]): string[] {
+  const parts = all.filter(file => file.name.endsWith(".tsx") && !file.name.startsWith("components/"));
+  const home = new Map(parts.flatMap(file => [...file.text.matchAll(/export (?:default )?(?:function|const) ([A-Z]\w+)/g)].map(hit => [hit[1], file] as const)));
+  const used = (text: string) => [...text.matchAll(/<([A-Z]\w+)/g)].flatMap(hit => home.get(hit[1]) ?? []);
+  const found = new Set<string>();
+  for (const file of parts) for (const [dialog] of file.text.matchAll(DIALOG)) {
+    const seen = new Set<Source>([file]);
+    const queue = used(dialog);
+    for (let part = queue.pop(); part; part = queue.pop()) {
+      if (seen.has(part)) continue;
+      seen.add(part);
+      if (STAYS.test(part.text) && DRAWS.test(part.text) && !/data-unwatched/.test(part.text)) found.add(part.name);
+      queue.push(...used(part.text.replace(DIALOG, "")));
+    }
+  }
+  return [...found].sort();
+}
+
 describe("unsaved work", () => {
+  it("an editor that stays open in a dialog after a save is not watched by the dialog", () => {
+    expect(watchedEditors(files)).toEqual([]);
+    const editor = (mark: string) => ({ name: "Rules.tsx", text: `export function Rules() { useServerDraft(a); return <form${mark}><input /></form>; }` });
+    const page = { name: "Page.tsx", text: '<Modal open title="x"><Middle /></Modal>' }, middle = { name: "Middle.tsx", text: "export function Middle() { return <Rules />; }" };
+    expect(watchedEditors([page, middle, editor("")])).toEqual(["Rules.tsx"]);
+    expect(watchedEditors([page, middle, editor(' data-unwatched=""')])).toEqual([]);
+    expect(watchedEditors([{ ...page, text: '<Modal open guardTyping={false} title="x"><Rules /></Modal>' }, editor("")])).toEqual([]);
+  });
+
   it("is asked about only by the shared guard, never by the browser's own confirm box or a second listener", () => {
     // The superadmin's "continue with this change?" is about a write in a paused space, not about leaving; it must answer at once.
     expect(offenders(CONFIRM, ["features/platformNotices/SuperadminSpaceGuard.tsx"])).toEqual([]);

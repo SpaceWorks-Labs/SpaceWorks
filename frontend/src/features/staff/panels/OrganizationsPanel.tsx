@@ -93,7 +93,7 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
         ? [{ id: "org-review", title: t`Review status`, rows: <OrganizationReviewStatus organization={detail.data} /> }] : []),
       { id: "org-profile", title: t`Profile`, rows: <OrganizationProfileForm organization={detail.data} /> },
       ...(detail.data.governance_actions.includes("manage_organization_profile") || isSuperadmin
-        ? [{ id: "org-email-sender", title: t`Event email sender`, rows: <OrganizationEmailSender organizationId={detail.data.id} /> }] : []),
+        ? [{ id: "org-email-sender", title: t`Event email sender`, rows: <OrganizationEmailSender key={detail.data.id} organizationId={detail.data.id} /> }] : []),
       // Open item B13: read-only hours balance for organization admins (renders nothing when no space gave one).
       // Parity E-F3 (A21): the organisation's hosted events, across spaces where events.space_insights is on. Counts only.
       ...(detail.data.governance_actions.length ? [{ id: "org-event-insights", title: t`Event insights`, rows: <EventInsightsCard path={organizationInsightsPath(detail.data.id)} /> }] : []),

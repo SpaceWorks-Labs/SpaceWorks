@@ -56,7 +56,7 @@ function MemberContent({ publicToken, accountId }: { publicToken: string; accoun
         <Route path="team" element={<TeamPage context={current} accountId={accountId} inviteUrl={(teamId, token, version) =>
           `${window.location.origin}${base}/invitation/${teamId}?version=${version}#token=${token}`} />} />
         <Route path="invitation/:teamId" element={<TakeTeamInvitation context={current} base={base} />} />
-        {current.programme.finder_enabled ? <Route path="finder" element={<TeamFinderPage context={current} accountId={accountId} />} /> : null}
+        {current.programme.finder_enabled ? <Route path="finder" element={<TeamFinderPage key={current.event.id} context={current} accountId={accountId} />} /> : null}
         {['project', 'help', 'office-hours', 'sharing'].map(section => <Route key={section} path={`${section}/*`}
           element={<TeamJourney context={current} scope={scope} section={section} base={base} />} />)}
       </> : null}

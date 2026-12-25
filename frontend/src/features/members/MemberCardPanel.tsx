@@ -20,7 +20,13 @@ import { useServerDraft } from "../../lib/useServerDraft";
 
 /** The member's own ID card: the printed name they control, their photo, and a
  *  watermarked preview of what the front desk will print. */
-export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compact = false, cardHref = "/member/account-portal?section=card", features }: { makerspaceId: number; spaceName?: string; compact?: boolean; cardHref?: string; /** The space's switches; "Use my profile photo" shows unless `cards.profile_photo` is known to be off. */ features?: readonly string[] }) {
+export function MemberCardPanel(props: PanelProps) {
+  return <CardPanel key={props.makerspaceId} {...props} />; // another space, another card: a typed name never moves along (screens-04-r4 F2)
+}
+
+type PanelProps = { makerspaceId: number; spaceName?: string; compact?: boolean; cardHref?: string; /** The space's switches; "Use my profile photo" shows unless `cards.profile_photo` is known to be off. */ features?: readonly string[] };
+
+function CardPanel({ makerspaceId, spaceName: givenSpaceName, compact = false, cardHref = "/member/account-portal?section=card", features }: PanelProps) {
   const spaceName = givenSpaceName ?? t`Your makerspace`; // ID-6: translated default
   const card = useMyMemberCard(makerspaceId);
   const rename = useRenameCard(makerspaceId);

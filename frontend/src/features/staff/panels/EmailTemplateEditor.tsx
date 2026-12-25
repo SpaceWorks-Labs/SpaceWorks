@@ -42,17 +42,20 @@ type FocusedField = "subject" | "text_body" | "html_body";
 export type Preview = Pick<Draft, "subject" | "text_body" | "html_body">;
 const emptyDraft: Draft = { subject: "", text_body: "", html_body: "", is_active: true };
 
-export function EmailTemplateEditor({
-  makerspaceId,
-  selected,
-  onSelectMachineType,
-  onBack,
-}: {
+type EditorProps = {
   makerspaceId: number;
   onBack?: () => void;
   selected: SelectedTemplate;
   onSelectMachineType: (machineType: MachineTypeOption | null) => void;
-}) {
+};
+
+/** One editor per text: a save that ends after another text was opened must not reach that text's draft (screens-04-r4 F2). */
+export function EmailTemplateEditor(props: EditorProps) {
+  const { stream, audience, key, machineType } = props.selected;
+  return <TemplateEditor key={[props.makerspaceId, stream, audience, key, machineType?.id ?? "space"].join("/")} {...props} />;
+}
+
+function TemplateEditor({ makerspaceId, selected, onSelectMachineType, onBack }: EditorProps) {
   const queryClient = useQueryClient();
   const [debouncedDraft, setDebouncedDraft] = useState<Draft>(emptyDraft);
   const [search, setSearch] = useSearchParams();
@@ -79,7 +82,6 @@ export function EmailTemplateEditor({
   });
   const server = useMemo(() => detail.data ? detailToDraft(detail.data) : emptyDraft, [detail.data]);
   const { value: draft, loaded, set: setDraft, saved, reset: followServer } = useServerDraft(server);
-  useEffect(() => { followServer(); }, [path, followServer]); // Another template: what was typed belonged to the last one.
   useEffect(() => { setDebouncedDraft(server); }, [server]);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedDraft(draft), 400);

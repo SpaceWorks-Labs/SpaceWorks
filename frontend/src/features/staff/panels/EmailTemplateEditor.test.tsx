@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { activatePseudoLocale, pseudo } from "../../../test/pseudoLocale";
@@ -58,4 +58,34 @@ it("tells staff why the stored template is not the one being sent", async () => 
   open();
   expect(await screen.findByText(/Invalid block tag: lorem\./)).toBeVisible();
   expect(screen.getByText("Built-in text is sent")).toBeVisible();
+});
+
+it("a save that ends after another machine type was opened leaves that type's text alone (screens-04-r4 F2)", async () => {
+  const types = [{ id: 1, name: "Laser", is_active: true, is_overridden: true }, { id: 2, name: "Printer", is_active: true, is_overridden: true }];
+  const text = (name: string) => ({ ...detail, subject: `${name} subject`, text_body: `${name} text`, html_body: "" });
+  let answer!: (value: unknown) => void;
+  request.mockImplementation((url: string, init?: RequestInit) => url.endsWith("/preview") ? Promise.resolve({ subject: "", text_body: "", html_body: "" })
+    : init?.method === "PATCH" && url.endsWith("/types/1") ? new Promise(resolve => { answer = resolve; })
+    : Promise.resolve(text(url.endsWith("/types/1") ? "Laser" : "Printer")));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const editor = (index: number) => <QueryClientProvider client={client}><MemoryRouter>
+    <EmailTemplateEditor makerspaceId={7} selected={{ stream: "machines", audience: "members", key: "accepted", machineType: types[index], canEditSpaceDefault: true, overridableTypes: types }} onSelectMachineType={() => {}} />
+  </MemoryRouter></QueryClientProvider>;
+  const view = render(editor(0));
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("Laser subject"));
+  fireEvent.change(screen.getByRole("textbox", { name: "Subject" }), { target: { value: "Laser new" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+  await waitFor(() => expect(answer).toBeDefined());
+
+  view.rerender(editor(1));
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("Printer subject"));
+  fireEvent.change(screen.getByRole("textbox", { name: "Plain text body" }), { target: { value: "Printer new" } });
+  await act(async () => { answer({ ...text("Laser"), subject: "Laser new" }); });
+  expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("Printer subject");
+  expect(screen.getByRole("textbox", { name: "Plain text body" })).toHaveValue("Printer new");
+  fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+  const patches = () => request.mock.calls.filter(([, init]) => init?.method === "PATCH");
+  await waitFor(() => expect(patches()).toHaveLength(2));
+  expect(patches()[1][0]).toMatch(/\/types\/2$/);
+  expect(JSON.parse(patches()[1][1].body)).toEqual({ text_body: "Printer new" });
 });

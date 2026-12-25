@@ -142,7 +142,7 @@ function AssetQrRow({ asset, canEditInventory, warrantyEnabled }: { asset: { id:
         {qrId ? <div className="basis-full"><div className="w-40 max-w-full"><QrImage qrId={qrId} label={asset.asset_tag} /></div></div> : null}
         {show.error instanceof Error ? <span className="text-danger">{show.error.message}</span> : null}
       </div>
-      {showWarranty && warrantyEnabled ? <div className="mt-2"><WarrantySection hostKind="asset" hostId={asset.id} disabled={!canEditInventory} /></div> : null}
+      {showWarranty && warrantyEnabled ? <div className="mt-2"><WarrantySection key={asset.id} hostKind="asset" hostId={asset.id} disabled={!canEditInventory} /></div> : null}
     </div>
   );
 }

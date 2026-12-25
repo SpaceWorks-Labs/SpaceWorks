@@ -32,7 +32,7 @@ describe("a second payment on a hosting invoice", () => {
   it("offers no second button while the provider has not finished", () => {
     const sent = { ...invoice, extra_payments: [{ ...invoice.extra_payments![0], pending: true }] };
     renderWithProviders(<InvoiceExtraPayments invoice={sent} />);
-    expect(screen.getByText("Refund sent, waiting for the provider")).toBeTruthy();
+    expect(screen.getByText("Refund sent. The result is not known yet.")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 

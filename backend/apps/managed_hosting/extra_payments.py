@@ -188,4 +188,7 @@ def _read(settings_row, item):
         return "done"
     if any(_outcome(row.get("status")) == "pending" for row in rows):
         return "pending"
-    return "failed" if rows else "none"
+    failures = sum(_outcome(row.get("status")) == "failed" for row in rows)
+    if failures == len(rows) and failures <= item["failures"]:
+        return "none"  # nothing but earlier attempts: this one is not there (yet)
+    return "failed"

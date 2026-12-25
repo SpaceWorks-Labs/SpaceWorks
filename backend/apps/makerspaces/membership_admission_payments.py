@@ -33,26 +33,13 @@ def charge_admission(row, actor, policy):
         raise AdmissionError("membership_plan_unavailable", gettext("The admission plan is no longer available."))
     from apps.makerspaces.membership_plan_policy import joining_fee_for
     fee, fee_currency = joining_fee_for(row.makerspace, policy, plan, row.user, rejoining=row.rejoining)
-    row.first_term_amount = plan.amount if plan else 0
-    row.joining_fee = fee
     row.charge_currency = plan.currency if plan else fee_currency
-    if plan and row.joining_fee > 0 and plan.currency != fee_currency:
-        raise AdmissionError("membership_currency_mismatch", gettext("The joining fee and plan must use the same currency."))
-    from apps.makerspaces.membership_plan_payment_mode import is_free, rail_allowed
-    if is_free(plan) or not charge_tracking_enabled(row.makerspace, "membership"):
-        # #184 G8: membership money is not tracked here, so joining is free whatever the
-        # payment timing -- nothing is recorded as owed, and the first term carries no price.
-        row.first_term_amount, row.joining_fee = 0, 0
-    from types import SimpleNamespace
-    from apps.payments.pricing import quote
-    from apps.payments.pricing.rates import Rate
-    # The effective admission policy already resolved fee/rejoin overrides. Give those
-    # rates to the kernel so it rounds each component before summing the debt.
-    card = SimpleNamespace(currency=row.charge_currency, mode="paid",
-        default=lambda component: Rate(amount=row.joining_fee if component == "joining_fee" else 0,
-                                       source="default"))
-    current = quote(row.makerspace, "membership", target=plan if row.first_term_amount else None,
-                    params={"joining": True}, discounts=False, card=card)
+    from apps.makerspaces.membership_admission_pricing import admission_quote
+    from apps.makerspaces.membership_plan_payment_mode import rail_allowed
+    # #184 G8: when membership money is not tracked here, joining is free whatever the
+    # payment timing -- nothing is recorded as owed, and the first term carries no price.
+    current = admission_quote(row.makerspace, plan, fee, fee_currency,
+                              free=not charge_tracking_enabled(row.makerspace, "membership"))
     row.first_term_amount = sum((line.net for line in current.lines if line.component == "dues"), 0)
     row.joining_fee = sum((line.net for line in current.lines if line.component == "joining_fee"), 0)
     row.save(update_fields=["first_term_amount", "joining_fee", "charge_currency"])
@@ -258,12 +245,27 @@ def _release_stranded(*, limit, counts, failure_count):
                 logger.warning("membership_admission_release_failed", extra={"request_id": row.pk})
 
 
+def refuse_while_payment_checked(actor, row):
+    """Cancelling a charge while staff decide a recorded payment of it would keep the money and give
+    nothing back (decision 2356). Every way of ending an application or a membership passes here."""
+    from apps.payments.checkout_coordination import settlement_in_progress
+
+    payment = row.admission_payment if row.admission_payment_id else None
+    if payment is None or payment.status != Payment.Status.PENDING or not settlement_in_progress(payment):
+        return
+    if actor is not None and actor.pk == row.user_id:
+        raise AdmissionError("membership_payment_being_checked",
+                             gettext("The space is checking your payment. Do not pay again."))
+    raise AdmissionError("membership_payment_being_checked", gettext("Confirm or reject the recorded payment first."))
+
+
 def close_admission(actor, row, state="canceled"):
     """Caller holds makerspace/request locks; a settled charge is never altered."""
     from apps.makerspaces.membership_admission import OPEN_STATES, transition
     from apps.payments.reconciliation import cancel_pending
     if row.state not in OPEN_STATES:
         raise AdmissionError("membership_request_terminal", gettext("This application is no longer open."))
+    refuse_while_payment_checked(actor, row)
     transition(actor, row, state)
     if row.admission_payment_id:
         payment = cancel_pending(makerspace=row.makerspace, subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST,
@@ -284,6 +286,7 @@ def cancel_for_admitted_member(actor, membership):
     # Revocation and all its charge cancellations commit together. This is not
     # scheduled discovery and must not inherit another member's sweep cursor.
     for row in rows:
+        refuse_while_payment_checked(actor, row)
         cancel_pending(makerspace=membership.makerspace,
                        subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST,
                        subject_id=row.pk, actor=actor)

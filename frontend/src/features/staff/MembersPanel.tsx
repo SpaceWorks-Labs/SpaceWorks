@@ -22,6 +22,7 @@ import { ListViewControls } from "./ListViewControls";
 import { Panel } from "./panels/shared";
 import { invalidateRefundViews } from "./refunds/refundsApi";
 import { MembershipReasonDialog } from "./MembershipReasonDialog";
+import { useCrossLink } from "./crossLinks/staffHref";
 import { MembershipPagination } from "./MembershipPagination";
 import { MembershipPlanPicker } from "./MembershipPlanPicker";
 import { MembershipWaiverPanel } from "./MembershipWaiverPanel";
@@ -60,6 +61,7 @@ export const membershipErrorText = (error: unknown) =>
 // the module off (`invite_membership` discriminates on the role's granted actions).
 export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled = false, machinesEnabled = false, canManageMakerspace = true, canViewFinance = false, canRecordPayment = false, actorActions, isSuperadmin, onAuthRefresh, enabledFeatures = [], makerspaceSlug = "", currentUserId }: { makerspaceId: number; membershipEnabled: boolean; presenceEnabled?: boolean; machinesEnabled?: boolean; canManageMakerspace?: boolean; canViewFinance?: boolean; canRecordPayment?: boolean; actorActions: string[]; isSuperadmin: boolean; onAuthRefresh: () => void; enabledFeatures?: string[]; makerspaceSlug?: string; currentUserId?: number }) {
   const client = useQueryClient();
+  const link = useCrossLink();
   const [params, setParams] = useSearchParams();
   const requestedSection = params.get("section") ?? "members";
   // Decision 223: Guests, Minors and Volunteering sit beside the lifecycle tabs, each behind its capability.
@@ -233,7 +235,7 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
     <FlowLayout presentation="dialog" open={inviteOpen} title={t`Invite member`} state={{ status: "ready" }} steps={[{ key: "invite", label: t`Invitation`, state: "current" }]} current="invite" onCancel={() => setInviteOpen(false)}
       footer={{ next: { label: t`Invite`, pending: invite.isPending, disabled: !inviteEmail || !selectedRole, disabledReason: t`Enter an email and choose a role.`, onClick: () => invite.mutate(undefined, { onSuccess: () => setInviteOpen(false) }) } }}
       work={<div className="grid gap-4"><Field label={t`Invite role`}><select className="desk-input max-w-full" value={selectedRole ?? ""} onChange={event => setRoleId(Number(event.target.value))}>{grantableRoles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}</select></Field><Field label={t`Invite email`} hint={t({ id: "members.invite.acceptHint", message: "We send an invitation. The person joins when they accept it." })}><input className="desk-input" type="email" value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} /></Field>{invite.error ? <p role="alert" className="text-danger">{membershipErrorText(invite.error)}</p> : null}</div>} />
-    {decision ? <MembershipReasonDialog key={`${decision.kind}-${decision.id}`} title={decision.title} pending={revoke.isPending || revokeRequest.isPending} error={(decision.kind === "member" ? revoke.error : revokeRequest.error) ? membershipErrorText(decision.kind === "member" ? revoke.error : revokeRequest.error) : null} onClose={() => setDecision(null)} onConfirm={(reason) => (decision.kind === "member" ? revoke : revokeRequest).mutate({ id: decision.id, reason })} /> : null}
+    {decision ? <MembershipReasonDialog key={`${decision.kind}-${decision.id}`} title={decision.title} paymentsHref={((decision.kind === "member" ? revoke.error : revokeRequest.error) as { code?: string } | null)?.code === "membership_payment_being_checked" ? link("payments") : undefined} pending={revoke.isPending || revokeRequest.isPending} error={(decision.kind === "member" ? revoke.error : revokeRequest.error) ? membershipErrorText(decision.kind === "member" ? revoke.error : revokeRequest.error) : null} onClose={() => setDecision(null)} onConfirm={(reason) => (decision.kind === "member" ? revoke : revokeRequest).mutate({ id: decision.id, reason })} /> : null}
     {termsMember ? <MemberTermsDialog key={termsMember.id} makerspaceId={makerspaceId} features={enabledFeatures} membershipId={termsMember.id} userId={termsMember.user.id} memberName={termsMember.user.display_name || termsMember.user.username} onClose={() => setTermsMember(null)} /> : null}
   </>} />}</>;
 }

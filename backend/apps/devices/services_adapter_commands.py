@@ -26,6 +26,7 @@ from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, 
 from apps.devices.services_adapter_core import AdapterError, audit_adapter, check
 from apps.devices.services_locks import lock_tenant
 from apps.devices.stop_commands import is_cancelled_by, is_stop
+from apps.space_controls.machine_stops import only_stops, refuse_a_start
 
 COMMAND_TTL_SECONDS = 600
 ACK = obj({"lease_token": text(128, minLength=32), "outcome": {"type": "string", "enum": ["succeeded", "failed"]},
@@ -45,6 +46,7 @@ def enqueue(actor, binding_id, capability, command, params, *, idempotency_key=N
                                      payload={"capability": capability, "command": command, "params": params})
     with transaction.atomic():
         makerspace = lock_tenant(binding.makerspace_id)
+        refuse_a_start(makerspace.pk, capability, command, params)
         device = Device.objects.select_for_update().get(pk=binding.device_id)
         from django.shortcuts import get_object_or_404
         binding = get_object_or_404(AdapterBinding.objects.select_for_update(), pk=binding.pk, makerspace=makerspace,
@@ -120,11 +122,14 @@ def _release_expired(device, now):
         status=Status.QUEUED, lease_token_digest=None, lease_expires_at=None)
 
 
-def _next_queued(device, now):
-    return AdapterCommand.objects.select_for_update(skip_locked=True, of=("self",)).select_related("binding").filter(
+def _next_queued(device, now, *, stops_only=False):
+    waiting = AdapterCommand.objects.select_for_update(skip_locked=True, of=("self",)).select_related("binding").filter(
         device=device, status=Status.QUEUED, device_key_version=device.key_version, binding__enabled=True,
         expires_at__gt=now,
-    ).order_by("created_at", "id").first()
+    ).order_by("created_at", "id")
+    if stops_only:
+        return next((row for row in waiting if is_stop(row.capability, row.command, row.params)), None)
+    return waiting.first()
 
 
 def _undeliverable(device, command):
@@ -150,10 +155,12 @@ def lease(principal):
     with transaction.atomic():
         device = adapter_device(principal, lock=True)
         _release_expired(device, now)
-        command = _next_queued(device, now)
+        # A space that is closed for writes hands out stops and nothing else; the rest waits or expires.
+        stops_only = only_stops(device.makerspace_id)
+        command = _next_queued(device, now, stops_only=stops_only)
         while command is not None and (refusal := _undeliverable(device, command)):
             _fail_delivery(device, command, refusal, now)
-            command = _next_queued(device, now)
+            command = _next_queued(device, now, stops_only=stops_only)
         if command is None:
             return {"command": None}
         token = secrets.token_urlsafe(32)

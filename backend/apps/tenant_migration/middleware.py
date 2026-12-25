@@ -94,9 +94,11 @@ class SourceMigrationGateMiddleware:
         if targets:
             request.source_gate_tenant_targets = frozenset(targets)
         from apps.space_controls import superadmin_bypass
+        from apps.space_controls.machine_stops import http_context as machine_stop_context
         from apps.space_controls.write_policy import http_context
         bypass = superadmin_bypass.for_request(request, match.url_name or "")
-        with http_context(request.path_info, match.url_name or ""), superadmin_bypass.scope(bypass):
+        with (http_context(request.path_info, match.url_name or ""), superadmin_bypass.scope(bypass),
+              machine_stop_context(request, match.url_name or "")):
             if bulk:
                 # Bulk views take tenant locks after authenticated per-row admission.
                 mark_dispatched()

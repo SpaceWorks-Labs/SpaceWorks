@@ -19,6 +19,7 @@ from apps.makerspaces.models import Makerspace
 ACTIVE = Makerspace.LifecycleState.ACTIVE
 SUSPENDED = Makerspace.LifecycleState.SUSPENDED
 _superadmin_admitted = ContextVar("servability_superadmin_admitted", default=False)
+_stop_admitted = ContextVar("servability_machine_stop_admitted", default=False)
 
 
 @contextmanager
@@ -43,8 +44,18 @@ def superadmin_admitted() -> bool:
     return _superadmin_admitted.get()
 
 
+@contextmanager
+def admitting_paused():
+    """Stopping a machine works in a paused space, for the people who may run it (decision 2328)."""
+    token = _stop_admitted.set(True)
+    try:
+        yield
+    finally:
+        _stop_admitted.reset(token)
+
+
 def servable_states():
-    return (ACTIVE, SUSPENDED) if _superadmin_admitted.get() else (ACTIVE,)
+    return (ACTIVE, SUSPENDED) if _superadmin_admitted.get() or _stop_admitted.get() else (ACTIVE,)
 
 
 def is_servable(makerspace: Makerspace, *, allow_archived: bool = False) -> bool:

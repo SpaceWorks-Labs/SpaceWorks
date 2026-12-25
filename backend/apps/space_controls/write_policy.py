@@ -6,6 +6,7 @@ passes through: the HTTP gate middleware and the late DRF guard, every service's
 ``tenant_write``, every Celery task bound to a tenant, every fan-out sweep and email /
 notification delivery. So no view, task or message needs its own patch.
 
+* STOPPING a machine passes in every state (``machine_stops``, decision 2328), and nothing else does with it.
 * SUSPENDED refuses writes except the permits below, including settlement, privacy
   retention and the superadmin's own controls.
 * A space made read-only BECAUSE a hosting invoice is overdue may still open that invoice's
@@ -27,6 +28,7 @@ BOTH = frozenset({READ_ONLY, SUSPENDED})
 ARCHIVED_SETTLEMENT = "archived_settlement"
 PAUSED_RETENTION = "paused_retention"
 HOSTING_PAYMENT = "hosting_payment"
+MACHINE_STOP = "machine_stop"  # space_controls.machine_stops: stopping a machine (decision 2328)
 
 _enforce_read_only = ContextVar("space_controls_enforce_read_only", default=False)
 _permits = ContextVar("space_controls_permits", default=frozenset())
@@ -82,6 +84,8 @@ READ_ONLY_OPERATIONS = SETTLEMENT_OPERATIONS | PAUSED_RETENTION_OPERATIONS | fro
     "devices.adapter_webhook", "devices.adapter_retention", "devices.adapter_safety",
     # A card photo batch stalled past its expiry is closed and its temporary photos deleted (retention).
     "card_photo_batch_expiry",
+    # Tells the wallets what a card already says (renewed, ended); a wrongly valid pass must not outlive a read-only space.
+    "wallet_pass_refresh",
     # The machine-access "ends within a week" reminder delivers a notice about an existing grant.
     "machine_access_expiry",
 })
@@ -94,6 +98,20 @@ def permitted(kinds):
         yield
     finally:
         _permits.reset(token)
+
+
+@contextmanager
+def without_permits():
+    """Ask what an ordinary request may do, inside one that holds a permit."""
+    token = _permits.set(frozenset())
+    try:
+        yield
+    finally:
+        _permits.reset(token)
+
+
+def machine_stop_permitted():
+    return not _require_open.get() and MACHINE_STOP in _permits.get()
 
 
 @contextmanager

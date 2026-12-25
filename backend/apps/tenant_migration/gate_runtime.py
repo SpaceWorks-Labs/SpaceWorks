@@ -58,6 +58,9 @@ def _assert_source_gate_state(makerspace_id):
         and gate.lease_expires_at > timezone.now()
     ):
         return
+    from apps.space_controls.write_policy import machine_stop_permitted
+    if gate.purpose == SourceMigrationGate.Purpose.BACKUP and machine_stop_permitted():
+        return  # a backup only needs still files; the database is copied from one snapshot
     raise SourceMigrationGateClosed(
         _closed_text(gate),
         purpose=gate.purpose,

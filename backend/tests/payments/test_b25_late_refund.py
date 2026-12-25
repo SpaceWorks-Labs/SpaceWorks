@@ -61,7 +61,7 @@ def test_a_released_razorpay_refund_is_booked_only_once_processed(monkeypatch, n
 @pytest.mark.parametrize(("again", "flagged"), [("40.00", 1), ("10.00", 0)])
 def test_the_same_amount_sent_again_is_flagged_below_the_charge(monkeypatch, again, flagged):
     space, actor = stripe_space(f"b25-late-again-{flagged}", monkeypatch, [])
-    payment = paid_deposit(space, actor, intent="pi_late")
+    payment = paid_deposit(space, actor, intent="pi_late", amount="100.00")
     refund = Refund.objects.create(payment=payment, amount=Decimal("40.00"), currency=payment.currency,
                                    provider="stripe", created_by=actor, dispatch_requested=True, status="failed",
                                    settled_at=timezone.now(), last_sent_at=timezone.now())

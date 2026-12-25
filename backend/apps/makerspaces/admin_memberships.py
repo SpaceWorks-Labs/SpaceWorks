@@ -20,7 +20,7 @@ class MakerspaceMembershipAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, M
     # Actor snapshots carry a staff member's display name (#114: staff are masked too).
     pii_extra_fields = (
         "verified_actor_snapshot", "activated_actor_snapshot",
-        "revoked_actor_snapshot", "witnessed_actor_snapshot",
+        "revoked_actor_snapshot", "witnessed_actor_snapshot", "revocation_reason",
     )
 
     def formfield_for_choice_field(self, db_field, request, **kwargs):

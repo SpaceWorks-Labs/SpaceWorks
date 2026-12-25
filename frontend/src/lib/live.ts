@@ -9,8 +9,9 @@ import { currentSessionContext } from "./api/sessionContext";
 //
 // `EventSource` cannot send an Authorization header and staff auth is a bearer token, so the
 // stream is read with `fetch` and a small SSE parser instead. Reconnects use exponential
-// backoff; auth failures stop the client (the session layer handles re-login); a 503 means
-// the deployment has no Redis and polling stays the only mechanism.
+// backoff; auth failures stop the client (the session layer handles re-login). Whenever no
+// stream is open (503 where the deployment has none, refused, or unreachable) the screen is
+// polled at a calm interval instead, here and nowhere else.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { API_V1_URL, authHeaders, getAccessToken } from "./api/client";
@@ -70,6 +71,30 @@ export function parseSseChunk(buffer: string): { events: string[]; rest: string 
   return { events, rest };
 }
 
+/** Without a stream: how often the screen is looked at, and how many lists one look may refetch. */
+export const FALLBACK_INTERVAL_MS = 60_000;
+export const FALLBACK_BATCH = 6;
+/** How long after a 503 the stream is tried again. */
+export const STREAM_RETRY_MS = 5 * 60_000;
+
+/**
+ * Refetch the lists on screen that nothing has refreshed lately, oldest first and at most `FALLBACK_BATCH`, so a
+ * screen costs a handful of requests a minute however many lists it has. A list with its own interval stays
+ * younger than `olderThanMs` and is left alone.
+ */
+export function refreshStaleScreen(queryClient: QueryClient, olderThanMs: number): void {
+  const touched = (state: { dataUpdatedAt: number; errorUpdatedAt: number }) =>
+    Math.max(state.dataUpdatedAt, state.errorUpdatedAt);
+  const cutoff = Date.now() - olderThanMs;
+  const due = new Set(
+    queryClient.getQueryCache().findAll({ type: "active", fetchStatus: "idle" })
+      .filter((query) => touched(query.state) <= cutoff)
+      .sort((a, b) => touched(a.state) - touched(b.state))
+      .slice(0, FALLBACK_BATCH),
+  );
+  if (due.size) void queryClient.invalidateQueries({ predicate: (query) => due.has(query) });
+}
+
 export type LiveOptions = {
   fetchImpl?: typeof fetch;
   debounceMs?: number;
@@ -90,6 +115,22 @@ export function connectLiveUpdates(queryClient: QueryClient, options: LiveOption
   let pendingKinds = new Set<string>();
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+  const startPolling = () => {
+    if (stopped || pollTimer) return;
+    pollTimer = setInterval(() => {
+      if (document.visibilityState !== "hidden") refreshStaleScreen(queryClient, FALLBACK_INTERVAL_MS / 2);
+    }, FALLBACK_INTERVAL_MS);
+  };
+
+  const stopPolling = () => {
+    if (!pollTimer) return;
+    clearInterval(pollTimer);
+    pollTimer = null;
+    refreshStaleScreen(queryClient, FALLBACK_INTERVAL_MS / 2); // catch up on what the gap missed
+  };
 
   const flush = () => {
     flushTimer = null;
@@ -127,12 +168,21 @@ export function connectLiveUpdates(queryClient: QueryClient, options: LiveOption
         signal: controller.signal,
         credentials: "include",
       });
-      if (response.status === 401 || response.status === 403) return; // session layer re-logins
-      if (response.status === 503) return; // no live transport on this deployment
+      if (response.status === 401 || response.status === 403) {
+        startPolling(); // no retry: the session layer re-logins, and the polls go through it
+        return;
+      }
+      if (response.status === 503) { // no live transport here, or no free slot
+        startPolling();
+        if (!stopped) reconnectTimer = setTimeout(() => void connect(), STREAM_RETRY_MS);
+        return;
+      }
       if (!response.ok || !response.body) {
+        startPolling();
         scheduleReconnect();
         return;
       }
+      stopPolling();
       const connectedAt = Date.now();
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -150,6 +200,7 @@ export function connectLiveUpdates(queryClient: QueryClient, options: LiveOption
       if (Date.now() - connectedAt >= 10_000) backoff = 1000;
       scheduleReconnect();
     } catch {
+      startPolling();
       if (!stopped) scheduleReconnect();
     }
   };
@@ -161,5 +212,6 @@ export function connectLiveUpdates(queryClient: QueryClient, options: LiveOption
     controller?.abort();
     if (flushTimer) clearTimeout(flushTimer);
     if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (pollTimer) clearInterval(pollTimer);
   };
 }

@@ -1,7 +1,7 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectLiveUpdates, keyMatchesKind, parseSseChunk } from "./live";
+import { connectLiveUpdates, FALLBACK_BATCH, keyMatchesKind, parseSseChunk, STREAM_RETRY_MS } from "./live";
 
 vi.mock("./api/client", () => ({
   API_V1_URL: "http://api.test/api/v1",
@@ -93,6 +93,48 @@ describe("connectLiveUpdates", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  // backend-B09-r6 F3: where the stream answers 503 an open list still updates.
+  async function watchLists(count: number) {
+    const queryClient = new QueryClient();
+    const fetches = vi.fn(async () => "row");
+    const unsubscribe = Array.from({ length: count }, (_, index) =>
+      new QueryObserver(queryClient, { queryKey: ["list", index], queryFn: fetches, staleTime: 30_000 }).subscribe(() => {}));
+    await vi.advanceTimersByTimeAsync(10);
+    fetches.mockClear();
+    return { queryClient, fetches, close: () => unsubscribe.forEach((stop) => stop()) };
+  }
+
+  it("polls the lists on screen after a 503, a handful a minute, until it is stopped", async () => {
+    const { queryClient, fetches, close } = await watchLists(FALLBACK_BATCH + 4);
+    const fetchImpl = vi.fn(async () => new Response("", { status: 503 }));
+    const stop = connectLiveUpdates(queryClient, { fetchImpl: fetchImpl as unknown as typeof fetch });
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(fetches).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(fetches).toHaveBeenCalledTimes(FALLBACK_BATCH);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetches).toHaveBeenCalledTimes(FALLBACK_BATCH * 2); // the four left over are the oldest now
+    await vi.advanceTimersByTimeAsync(STREAM_RETRY_MS);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    stop();
+    fetches.mockClear();
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(fetches).not.toHaveBeenCalled();
+    close();
+  });
+
+  it("does not poll while the page is hidden", async () => {
+    const { queryClient, fetches, close } = await watchLists(1);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const fetchImpl = vi.fn(async () => new Response("", { status: 503 }));
+    const stop = connectLiveUpdates(queryClient, { fetchImpl: fetchImpl as unknown as typeof fetch });
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(fetches).not.toHaveBeenCalled();
+    stop();
+    visibility.mockRestore();
+    close();
   });
 
   it("reconnects with backoff after a dropped stream", async () => {

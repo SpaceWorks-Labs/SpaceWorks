@@ -100,13 +100,17 @@ def resume_command(value):
     """The one command that continues the unfinished install in this folder, whichever release is newest.
 
     A folder of root is continued as root. sudo drops settings given before it, so env sets them after it.
+    Empty for a prepared free profile: the installer has nothing left to do there.
     """
+    free = value.get("profile") == "free"
+    if free and value["phase"] == "complete":
+        return ""
     repository = value["repository"]
     folder = "" if value["root"] == "/opt/spaceworks" else f" SPACEWORKS_DIR={shlex.quote(value['root'])}"
     fork = "" if repository == "SpaceWorks-Labs/SpaceWorks" else f" --repo {repository}"
     by_sudo = value.get("owner") == 0 and (os.environ.get("SUDO_USER") or (hasattr(os, "getuid") and os.getuid() != 0))
     return (f"curl -fsSL https://github.com/{repository}/releases/latest/download/install.sh | {'sudo env ' if by_sudo else ''}"
-            f"SPACEWORKS_VERSION={value['release']}{folder} sh -s -- --resume{fork}")
+            f"SPACEWORKS_VERSION={value['release']}{folder} sh -s -- --resume{fork}{' --profile free' if free else ''}")
 
 
 def identify(root, repository, release):
@@ -242,6 +246,8 @@ def main():
             raise ValueError("Verified source metadata is missing or differs.")
         value.update({key: metadata[key] for key in ("commit", "archive_sha256")})
         value["private"] = private_digests(source)
+        if os.environ.get("SPACEWORKS_DEPLOYMENT_PROFILE") == "free":
+            value["profile"] = "free"
         if (source / ".spaceworks-answers").is_file():
             value["answers_b64"] = base64.b64encode((source / ".spaceworks-answers").read_bytes()).decode()
     else:

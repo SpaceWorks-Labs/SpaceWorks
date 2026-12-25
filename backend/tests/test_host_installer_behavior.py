@@ -509,6 +509,17 @@ def test_full_profile_ignores_free_tick_secret_and_keeps_full_install_flow(insta
     assert (installer[0] / "installed/.spaceworks-version").read_text().strip() == VERSION
 
 
+def test_a_prepared_free_profile_is_finished_and_a_second_run_says_what_is_next(installer):
+    folder = installer[0] / "installed"
+    assert fresh(installer, SPACEWORKS_DEPLOYMENT_PROFILE="free")[0].returncode == 0
+    before = {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+    for args in (("--non-interactive", "--profile", "free"), ("--non-interactive", "--resume")):
+        result, _ = run(installer, *args)
+        assert result.returncode == 0, result.stderr
+        assert "The free profile is prepared in this folder; follow docs/deploy/cloud-free.md." in result.stdout
+        assert before == {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
 def test_free_profile_is_an_explicit_opt_in_that_starts_no_full_stack(installer):
     # Owner decision: the VPS installer OFFERS the free profile; full stays the default.
     result, log = fresh(installer, SPACEWORKS_DEPLOYMENT_PROFILE="free")

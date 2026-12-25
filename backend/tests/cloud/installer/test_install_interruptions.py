@@ -164,6 +164,19 @@ def test_an_install_that_sudo_began_is_continued_with_sudo(folders, owner, sudo_
     assert f"SPACEWORKS_VERSION={RELEASE} SPACEWORKS_DIR=" in result.stdout
 
 
+def test_a_free_profile_is_continued_as_free_and_ends_when_it_is_prepared(folders):
+    _, target = folders
+    marker = target / ".spaceworks-install.json"
+    journal = json.loads(marker.read_text())
+    marker.write_text(json.dumps({**journal, "profile": "free"}))
+    assert state(target, "resume-command").stdout.rstrip().endswith(" --profile free")
+    marker.write_text(json.dumps({**journal, "profile": "free", "phase": "complete"}))
+    assert state(target, "resume-command").stdout.strip() == ""
+    # A full install that stopped between its last step and the version marker is still continued.
+    marker.write_text(json.dumps({**journal, "phase": "complete"}))
+    assert "--resume" in state(target, "resume-command").stdout
+
+
 def test_a_damaged_journal_never_says_to_move_the_folder(folders):
     _, target = folders
     marker = target / ".spaceworks-install.json"

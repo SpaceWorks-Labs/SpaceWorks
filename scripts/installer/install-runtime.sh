@@ -95,8 +95,11 @@ elif ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -e "$INSTALL_DIR"; then
     if [[ "$HOST_KIND" == linux && "$(id -u)" != 0 && "$(stat -c %u "$INSTALL_DIR")" == 0 ]]; then root_owned=1; reader=(${SUDO[@]+"${SUDO[@]}"}); fi
     if ${reader[@]+"${reader[@]}"} test -f "$INSTALL_DIR/.spaceworks-install.json"; then
       # An install that sudo began is continued with sudo: the command the journal names says so.
-      if [[ "${INSTALL_RESUME:-0}" != 1 || "$root_owned" == 1 ]]; then
-        resume_command="$(${reader[@]+"${reader[@]}"} python3 "$STAGE_DIR/scripts/installer/state.py" resume-command --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION")" || exit 1
+      resume_command="$(${reader[@]+"${reader[@]}"} python3 "$STAGE_DIR/scripts/installer/state.py" resume-command --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION")" || exit 1
+      if [[ -z "$resume_command" ]]; then
+        say 'The free profile is prepared in this folder; follow docs/deploy/cloud-free.md.'
+        exit 0
+      elif [[ "${INSTALL_RESUME:-0}" != 1 || "$root_owned" == 1 ]]; then
         die "$INSTALL_DIR holds an unfinished install. Continue it with: $resume_command"
       fi
       hold_install_folder

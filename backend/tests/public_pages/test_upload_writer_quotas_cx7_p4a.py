@@ -97,9 +97,10 @@ def test_legacy_page_writers_race_for_one_last_file(key, status, code, page_owne
 
 def test_typed_page_upload_switch_off_keeps_data_and_on_restores(page_owner, settings, monkeypatch):
     space, actor, provider = prepare(page_owner, "storage", settings, monkeypatch)
-    # Typed pages are core; turning off the old public-site module keeps editing available.
+    # Typed pages are core: turning off a module whose content they can show keeps editing available.
     original = list(space.enabled_modules)
-    space.enabled_modules = [key for key in original if key != "public_site"]
+    assert "events" in original
+    space.enabled_modules = [key for key in original if key != "events"]
     space.save(update_fields=["enabled_modules"])
     state = read_editor("makerspace", space.pk, actor=actor)
     assert state["version"] == 0

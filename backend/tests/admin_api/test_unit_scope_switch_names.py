@@ -54,13 +54,18 @@ FIELDS = ("enabled_features", "enabled_modules")
 
 def _named(tree):
     """(field, key) for each key in a list, set or tuple written into a space's `enabled_features` or `enabled_modules`,
-    or filtered there (`[key for key in ... if key != "events"]`), by an assignment or as an argument."""
+    or filtered there (`[key for key in ... if key != "events"]`), by an assignment (`=`, `+=`), as an
+    argument, or added with `.append`, `.add` or `.extend`."""
     for node in ast.walk(tree):
         written = []
         if isinstance(node, ast.Assign):
             written = [(target.attr, node.value) for target in node.targets if isinstance(target, ast.Attribute)]
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Attribute):
+            written = [(node.target.attr, node.value)]
         elif isinstance(node, ast.Call):
             written = [(word.arg, word.value) for word in node.keywords]
+            if isinstance(node.func, ast.Attribute) and node.func.attr in ("append", "add", "extend"):
+                written.append((getattr(node.func.value, "attr", ""), ast.Tuple(elts=node.args)))
         for field, value in written:
             if field in FIELDS:
                 for part in ast.walk(value):
@@ -87,7 +92,6 @@ ON_PURPOSE = {
     "makerspaces/test_membership_payment_module.py": {"custom"},
     "makerspaces/test_module_install.py": {"legacy_thing"},
     "makerspaces/test_remove_in_app_updates.py": {"updates"},
-    "public_pages/test_upload_writer_quotas_cx7_p4a.py": {"public_site"},
     "test_machine_service_models.py": {"custom"},
 }
 
@@ -105,6 +109,8 @@ def test_every_switch_written_in_a_test_is_in_the_registry():
 
 
 def test_a_wrong_name_is_noticed_wherever_it_is_written():
+    for added in (".append('inventory.to_buy')", ".add('inventory.to_buy')", ".extend(['inventory.to_buy'])", " += ['inventory.to_buy']"):
+        assert _unknown(f"space.enabled_features{added}") == {"inventory.to_buy"}, added
     assert _unknown("space.enabled_features = sorted(set(space.enabled_features) | {'inventory.to_buy', 'inventory.tobuy'})\n"
                     "Makerspace(enabled_modules=['printing', 'inventory'])\n"
                     "space.enabled_modules = [key for key in space.enabled_modules if key != 'event']") == {

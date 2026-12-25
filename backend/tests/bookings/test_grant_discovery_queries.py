@@ -34,19 +34,13 @@ def discover(user, consumer):
 
 @pytest.mark.parametrize("consumer", ["grants", "entries", "payload", "authority", "mfa"])
 def test_discovery_query_count_is_constant_across_tenants(consumer, django_assert_num_queries):
-    tenant, _, user, resource, _, _ = grant_fixture(slug="query-one")
-    tenant.enabled_features.append("security.staff_mfa_required")
-    # Security keys change only through the security service; write the fixture row directly.
-    type(tenant).objects.filter(pk=tenant.pk).update(enabled_features=tenant.enabled_features)
+    _, _, user, resource, _, _ = grant_fixture(slug="query-one")
     expected = {resource.pk}
     discover(user, consumer)  # S-A: the first payload opens the person's staff-MFA grace (one write)
     with CaptureQueriesContext(connection) as queries:
         assert discover(user, consumer) == (True if consumer in {"authority", "mfa"} else expected)
     for index in range(5):
-        tenant, _, _, resource, grant, _ = grant_fixture(slug=f"query-many-{index}")
-        tenant.enabled_features.append("security.staff_mfa_required")
-        # Security keys change only through the security service; write the fixture row directly.
-        type(tenant).objects.filter(pk=tenant.pk).update(enabled_features=tenant.enabled_features)
+        _, _, _, resource, grant, _ = grant_fixture(slug=f"query-many-{index}")
         grant.user = user
         grant.save(update_fields=["user"])
         expected.add(resource.pk)

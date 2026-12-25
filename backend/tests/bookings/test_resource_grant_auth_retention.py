@@ -43,9 +43,6 @@ def test_sign_in_payload_refresh_and_mfa_use_live_booking_source():
     assert response.data["user"]["booking_grants"][0]["space_id"] == resource.pk
     assert response.data["user"]["booking_grants"][0]["source"] == "booking_grant"
     assert not rbac.effective_actions(user, tenant.pk)
-    tenant.enabled_features.append("security.staff_mfa_required")
-    # Security keys change only through the security service; write the fixture row directly.
-    type(tenant).objects.filter(pk=tenant.pk).update(enabled_features=tenant.enabled_features)
     assert mfa_policy.required(user)
     enrollment = APIClient().post(reverse("auth-login"), {
         "username": user.username, "password": "Grant-password-123!", "surface": "delegated",

@@ -21,6 +21,7 @@ from apps.devices.services_locks import lock_tenant
 logger = logging.getLogger(__name__)
 ENDING_SOON_SECONDS = 300
 OFF_COOLDOWN_SECONDS = 600
+FRESH_SECONDS = 300
 
 
 def own_config(binding):
@@ -214,9 +215,33 @@ def _safety_step(binding, step, operation, *args, **kwargs):
         return None
 
 
+def _may_be_in_use(binding, now):
+    """A backup refuses status reports while people go on working, so an older "idle" says nothing about now.
+
+    In a paused space nobody can start a session, so there the last report stands.
+    """
+    paused = binding.makerspace.lifecycle_state == binding.makerspace.LifecycleState.SUSPENDED
+    return not paused and now - binding.status.received_at > timedelta(seconds=FRESH_SECONDS)
+
+
+def _sweep_binding(binding, now, counts, *, closed):
+    if closed:  # only the idle power off: ending a session there would write records and could cut a person's time
+        if _may_be_in_use(binding, now):
+            return
+    else:
+        ended, warned = _safety_step(binding, "session_limits", enforce_session_limits, binding, now) or (0, 0)
+        counts["session_ended"] += ended
+        counts["ending_soon"] += warned
+    counts["auto_off"] += bool(_safety_step(binding, "idle_power_off", power_off_if_idle, binding, now))
+
+
 def sweep_safety(*, now=None):
-    """Periodic server-side safety pass. Returns counters; each binding is isolated from the others' failures."""
+    """Periodic server-side safety pass. Returns counters; each binding is isolated from the others' failures.
+
+    The idle power off also runs in a paused, read-only or backed-up space (decision 2352); a move stays closed.
+    """
     from apps.devices.adapter_access import adapters_enabled
+    from apps.space_controls.machine_stops import only_stops, stops_context
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     now = now or timezone.now()
     counts = {"auto_off": 0, "ending_soon": 0, "session_ended": 0, "skipped": 0}
@@ -225,14 +250,13 @@ def sweep_safety(*, now=None):
     for space_id in space_ids:
         if not adapters_enabled(space_id):
             continue
-        with fanout_tenant_write(space_id, operation="devices.adapter_safety", counts=counts) as should_process:
+        with stops_context(), fanout_tenant_write(
+                space_id, operation="devices.adapter_safety", counts=counts) as should_process:
             if not should_process:
                 continue
+            closed = only_stops(space_id)
             bindings = AdapterBinding.objects.select_related("device", "status", "machine", "makerspace").filter(
                 makerspace_id=space_id, enabled=True, status__isnull=False, device__status="active")
             for binding in bindings:
-                ended, warned = _safety_step(binding, "session_limits", enforce_session_limits, binding, now) or (0, 0)
-                counts["session_ended"] += ended
-                counts["ending_soon"] += warned
-                counts["auto_off"] += bool(_safety_step(binding, "idle_power_off", power_off_if_idle, binding, now))
+                _sweep_binding(binding, now, counts, closed=closed)
     return counts

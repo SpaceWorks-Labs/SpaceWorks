@@ -212,8 +212,10 @@ type (`schemas/safety.profile.json`: `auto_off_idle_minutes`, `require_area_clea
 clean (completed) report goes straight through the workflow, and a failed one still goes to review. The setting is audited.
 The sweep warns the member five minutes before `max_session_minutes`, then ends the session through the session service
 (stop reason `max_length`) and queues `control power off`, exactly like idle auto-off. The sweep also runs in a
-read-only space (it only powers a machine off or ends a session, which protects people); in a
-paused space the sweep does not run. **People can always stop a machine**: `pause`, `cancel`, power off and `clear` are
+read-only space (it only powers a machine off or ends a session, which protects people). In a paused space and during a
+backup only idle auto-off runs, and no session is ended. Your status reports are refused there, so a paused space goes by
+your last report and a backup only by one of the last five minutes. A machine that somebody switches on again gets the full
+idle time first. **People can always stop a machine**: `pause`, `cancel`, power off and `clear` are
 accepted, leased and acknowledged while a space is paused, read-only or being backed up, and nothing else is. A bridge
 therefore keeps polling `commands/lease` in every state. Only a space frozen for a move to another server refuses them;
 go to the machine then.

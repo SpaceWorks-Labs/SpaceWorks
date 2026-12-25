@@ -14,6 +14,7 @@ from apps.events.views_admin_events import _manageable_event, _manageable_regist
 from apps.events.views_admin_registrations import _RegistrationActionView
 from apps.events.registration_answers_read import RegistrationAnswersReadSerializer, editable_answers
 from apps.events.registration_view_errors import REGISTRATION_ACTION_ERRORS
+from apps.events.throttles import StaffAnswerChangeThrottle
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff
@@ -38,6 +39,7 @@ class EventDuplicateView(APIView):
 
 class EventRegistrationAnswersView(APIView):
     permission_classes = [IsActiveStaff]
+    throttle_classes = [*APIView.throttle_classes, StaffAnswerChangeThrottle]
 
     @extend_schema(tags=["Admin events"], summary="Read a registration's answers to correct them",
                    description="A sensitive answer and an age are named in `stored`, never returned.",
@@ -49,7 +51,8 @@ class EventRegistrationAnswersView(APIView):
         return Response(RegistrationAnswersReadSerializer(editable_answers(registration, for_staff=True)).data)
 
     @extend_schema(tags=["Admin events"], summary="Edit validated custom registration answers",
-                   description="For a version 2 form only the answers sent change; an answer sent as null is cleared.",
+                   description="For a version 2 form only the answers sent change; an answer sent as null is cleared. "
+                               "A birth date staff do not see is refused with `owner_consent_required`, right or wrong.",
                    request=RegistrationAnswersSerializer,
                    responses={200: EventRegistrationAdminSerializer, **REGISTRATION_ACTION_ERRORS})
     def patch(self, request, pk):

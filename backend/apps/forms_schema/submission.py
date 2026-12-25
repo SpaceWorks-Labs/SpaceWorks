@@ -121,7 +121,7 @@ def _saves(payload, mapped, derivations, sensitive_keys=()):
     return effective, {key: versions[key] for key in effective if key in versions}
 
 
-def validate_submission(*, schema, payload, subject=None, context=None, file_resolver=None):
+def validate_submission(*, schema, payload, subject=None, context=None, file_resolver=None, uncompared=()):
     if not isinstance(payload, dict):
         error("invalid_form_input")
     if context == "stage" and payload.get("derivations"):
@@ -196,9 +196,11 @@ def validate_submission(*, schema, payload, subject=None, context=None, file_res
             if key:
                 profile_value = value.get("option_id", value.get("option_ids")) if kind in {"single_choice", "multi_choice"} else value
                 profile_value = normalize_profile_value(key, profile_value)
-                if key in mapped and mapped[key] != profile_value:
+                # `uncompared`: stored answers the sender does not see; the comparison would tell what they say.
+                if key in mapped and qid not in uncompared and mapped[key] != profile_value:
                     error("duplicate_profile_mapping", {qid: [gettext("This answer differs from the same detail given in another question.")]})
-                mapped[key] = profile_value
+                if qid not in uncompared:
+                    mapped[key] = profile_value
         except ProfileValueError as exc:
             errors[qid] = exc.fields if exc.fields is not None else [str(exc)]
             continue

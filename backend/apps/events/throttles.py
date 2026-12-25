@@ -41,6 +41,15 @@ class AnswerChangeThrottle(MemberPrincipalRateThrottle):
         return request.method != "PATCH" or super().allow_request(request, view)
 
 
+class StaffAnswerChangeThrottle(CredentialRenderThrottle):
+    """Corrections of other people's answers, per staff account; reading them keeps the general limits."""
+    scope = "event_answer_correction"
+    rate = "120/hour"
+
+    def allow_request(self, request, view):
+        return request.method != "PATCH" or super().allow_request(request, view)
+
+
 class CollaborativeRegistrationThrottle(ClientTierRateThrottle):
     """New registrations share the create budget; repair retries get their own.
 

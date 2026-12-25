@@ -74,7 +74,8 @@ def saved_dob(*, actor_id, version):
     return open_value(row, "value_envelope")
 
 
-def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers=None, keep_ages=False):
+def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers=None, keep_ages=False,
+            uncompared=()):
     """`keep_ages`: a stored age that this edit does not send stays as it is, instead of being worked out again."""
     from apps.events.models_event import Event
     event = Event.objects.select_related("makerspace").get(pk=subject.event_id)
@@ -146,7 +147,7 @@ def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers
         for question in questions or []:
             question["required"] = False
         data["save_choices"] = {key: False for key in data.get("save_choices", {})}
-    validated = validate_submission(schema=validation_schema, payload=data, subject=subject)
+    validated = validate_submission(schema=validation_schema, payload=data, subject=subject, uncompared=uncompared)
     # Draft validation relaxes requiredness only; bind the actual authored schema.
     form_hash = digest(original)
     provisional = validated.snapshot_with_derivations({qid: 1 for qid in validated.derivations}) if validated.derivations else validated.snapshot

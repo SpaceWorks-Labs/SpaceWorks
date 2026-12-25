@@ -10,6 +10,7 @@ promises the person ("Only you and finance can see this answer", `forms_schema/s
 
 Version 1 forms have no private questions, so their answers pass unchanged.
 """
+from apps.forms_schema.questions import form_questions
 from apps.forms_schema.sensitive_policy import permitted_questions
 
 from .programme.answer_merge import snapshot_rows
@@ -105,3 +106,17 @@ def sensitive_answers(event, snapshot):
             rows.append({**{key: row[key] for key in ("id", "label", "type", "display_labels") if key in row},
                          "value": _finance_value(row), "sensitive": True})
     return rows
+
+
+def hidden_answers(event, snapshot):
+    """The questions whose stored answer staff do not see, and so never compare with one they send (decision 2331)."""
+    questions = form_questions(event.custom_form)
+    return withheld_ids(event, snapshot) | {question["id"] for question in questions if question.get("sensitive")}
+
+
+def hidden_births(event, snapshot):
+    """The birth date questions a guess could be tested on: beside an age, or where a birth date is stored unseen."""
+    questions = form_questions(event.custom_form)
+    births = {question["id"] for question in questions if question.get("type") == "date_of_birth"}
+    aged = any(question.get("type") == "age_at_event" for question in questions)
+    return births if aged or births & hidden_answers(event, snapshot) else set()

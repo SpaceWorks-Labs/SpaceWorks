@@ -88,17 +88,22 @@ def ordinary_form(function):
             # to the member, even when staff may edit ordinary raw event answers.
             if any(payload.get("save_choices", {}).values()) or payload.get("derivations"):
                 raise ValidationError({"code": "owner_consent_required"})
+            if function.__name__ in EDITS:
+                refuse_birth_guess(existing, target, payload, actor)
         subject = AnswerSubject(event_id=target.pk, owner_member_id=member.pk,
             kind=SubjectKind.REGISTRATION, **({"subject_id": existing.pk} if existing else {"creation_operation_id": operation}))
+        from .answer_disclosure import hidden_answers
         from .programme.prepared_forms import owning_admission, prepare
-        base, edit = {}, {}
+        base, edit, unseen = {}, {}, set()
         if function.__name__ in EDITS:
             # Only the answers sent change; the rest, and a private birth date, stay as stored (api-contract-r2 F3).
             def stored():
                 row = EventRegistration.objects.get(pk=existing.pk, event=target)
                 base["base_version"] = row.version
+                if function.__name__ != OWN_EDIT:
+                    unseen.update(hidden_answers(target, row.custom_answers) - set(payload["answers"]))
                 return row.custom_answers or {}
-            edit = {"previous_answers": stored, "keep_ages": True}
+            edit = {"previous_answers": stored, "keep_ages": True, "uncompared": unseen}
         with owning_admission(revalidate=revalidate, **values):
             prepared = prepare(actor_id=member.pk, subject=subject, schema=schema, payload=payload, **edit)
         if base:
@@ -110,6 +115,17 @@ def ordinary_form(function):
             _prepared.reset(token)
     from apps.encryption.events_admission import strict_entry
     return strict_entry(wrapped)
+
+
+def refuse_birth_guess(registration, event, payload, actor):
+    """A right and a wrong guess of a birth date staff do not see get this same refusal, before anything is read."""
+    from .answer_disclosure import hidden_births
+    from .services_core import _audit
+    answers = payload["answers"]
+    if isinstance(answers, dict) and set(answers) & hidden_births(event, registration.custom_answers):
+        _audit(event, actor, "event.registration.birth_date_refused", registration)
+        raise ValidationError({"code": "owner_consent_required", "detail": gettext(
+            "Only the member can enter or change this birth date.")})
 
 
 def canonical_answers(event, raw):

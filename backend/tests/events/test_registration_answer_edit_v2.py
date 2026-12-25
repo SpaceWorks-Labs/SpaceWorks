@@ -109,3 +109,21 @@ def test_registering_again_keeps_the_first_answers_and_says_so(world):
     assert again.data["already_registered"] is True and again.data["registration_id"] == row.pk
     assert _values(row)["team"]["value"] == "Otters"
     assert client.post(url, body, format="json").data["already_registered"] is True
+
+
+def test_staff_learn_nothing_from_a_guessed_birth_date(world):
+    """api-contract-r3 F2: the right and the wrong date get one answer, and both tries are audited."""
+    from apps.events.models import Event
+    from apps.forms_schema.validation import validate_form_schema
+    space, event, _member, row = world
+    born = {"id": "born", "type": "date_of_birth", "label": "Date of birth", "required": False}
+    Event.objects.filter(pk=event.pk).update(
+        custom_form=validate_form_schema({**FORM, "questions": [*FORM["questions"], AGE, born]}))
+    staff = client_for(make_staff(space, "answers-v2-guess"))
+    url = reverse("admin-event-registration-answers", args=[row.pk])
+    before = _values(row)
+    replies = [staff.patch(url, _body({"born": guess}), format="json") for guess in ("2004-05-12", "1999-01-01")]
+    assert [reply.status_code for reply in replies] == [400, 400]
+    assert replies[0].data == replies[1].data and "owner_consent_required" in str(replies[0].data)
+    assert _values(row) == before and _edits(row) == 0
+    assert AuditLog.objects.filter(action="event.registration.birth_date_refused", target_id=str(row.pk)).count() == 2

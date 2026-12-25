@@ -50,6 +50,13 @@ def _finance_space(space, key):
     return both(space, key, lambda user: finance_space(ns(user=user), space.pk))
 
 
+def _local_space(space, key):
+    # The categories list and create read public_inventory only through this shared gate (f45b43960, 2d4979959).
+    from apps.accounts import rbac
+    from apps.admin_api.permissions import gate_local_space
+    return both(space, key, lambda user: gate_local_space(user, rbac.Action.VIEW_INVENTORY, space.pk, key))
+
+
 def _staff_desk(space, key):
     from apps.events.equipment_desk import staff_desk
     return both(space, key, lambda user: staff_desk(user, space.pk, space._d13_event.pk))
@@ -96,6 +103,8 @@ CASES = {
         seed=seed_member_staff) for name in BILLING},
     'r18_finance_space': dual_case(APPS + 'payments/l5_gates.py', 'finance_space', ('feature:finance.ledger',),
                                    _finance_space, features=('finance.ledger',), seed=seed_member_staff),
+    'r18_local_space': dual_case(APPS + 'admin_api/permissions.py', 'gate_local_space', ('public_inventory',),
+                                 _local_space, seed=seed_member_staff),
     'r18_staff_desk': dual_case(APPS + 'events/equipment_desk.py', 'staff_desk', LOANS, _staff_desk,
                                 modules=('events', 'request_workflow'), features=('loans.enabled',),
                                 seed=seed_event_staff),

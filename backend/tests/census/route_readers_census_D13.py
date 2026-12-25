@@ -5,8 +5,6 @@ ROUTE_READERS = (
      'admin-inventory', 'space', 'paged_product'),
     ('views_inventory_products', 'InventoryDetailView.get_object', 'public_inventory',
      'admin-inventory-detail', 'product', 'product'),
-    ('views_categories', 'CategoryListCreateView.get_queryset', 'public_inventory',
-     'admin-categories', 'space', 'paged_category'),
     ('views_categories', 'CategoryDetailView.get_object', 'public_inventory',
      'admin-category-detail', 'category', 'category'),
     ('views_assets', 'InventoryAssetListView.get_queryset', 'public_inventory',

@@ -35,11 +35,6 @@ def _perform_create(view_class):
     return call
 
 
-def _category_create(space, key):
-    from apps.admin_api.views_categories import CategoryListCreateView
-    return _perform_create(CategoryListCreateView)(space, key)
-
-
 def _product_create(space, key):
     from apps.admin_api.views_inventory_products import InventoryListCreateView
     return _perform_create(InventoryListCreateView)(space, key)
@@ -166,8 +161,6 @@ def _machines_now(space, key):
 CASES = {
     'r16_membership_admission': space_case(APPS + 'admin_api/views_membership_admission.py',
                                            'AdminMembershipAdmissionView._space', ('membership',), _admission_space),
-    'r16_category_create': space_case(APPS + 'admin_api/views_categories.py', 'CategoryListCreateView.perform_create',
-                                      ('public_inventory',), _category_create),
     'r16_product_create': space_case(APPS + 'admin_api/views_inventory_products.py',
                                      'InventoryListCreateView.perform_create', ('public_inventory',), _product_create),
     'r16_payment_settings': space_case(APPS + 'admin_api/views_payment_settings.py',

@@ -19,6 +19,8 @@ export type MinorProfile = {
   consent_state: "valid" | "none"; consent_valid_until: string | null; consent_terms_version: string | null;
   /** The live consent (1.0.0): the one staff may revoke from the list. */
   current_consent_id: number | null; current_consent_version: string | null; current_consent_signed_at: string | null;
+  /** The name written as the signature; blank when several signatures differ. */
+  current_consent_signer?: string;
   cleared_at: string | null; created_at: string;
   /** The owner of `guardian_email` said they are not the guardian: no link is ever sent to it for this record. */
   guardian_refused?: boolean;
@@ -28,7 +30,7 @@ export type MinorProfile = {
 export type MinorInput = {
   user_email?: string; user_id?: number; date_of_birth?: string; declared_under_age?: boolean;
   guardian_user_id?: number; guardian_name?: string; guardian_email?: string; guardian_phone?: string;
-  /** The answer to a new e-mail (or a new number or name next to only a phone): the same guardian, or somebody else (decision 2291). */
+  /** The answer to a changed name, e-mail or phone, or an added one once somebody signed: the same guardian, or somebody else (decision 2324). */
   guardian_change?: "correction" | "another_person";
   /** Takes the guardian off and ends the consent; sent on its own. */
   remove_guardian?: boolean;

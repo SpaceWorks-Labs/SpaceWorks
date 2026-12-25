@@ -20,7 +20,7 @@ from apps.audit import services as audit
 from apps.makerspaces.community_policy import CommunityError, policy_for
 from apps.makerspaces.guardian_change import (
     ANOTHER_PERSON, CORRECTION, audit_correction, disconnect, guardian_after_edit, only_disconnects, require_current,
-    same_guardian,
+    same_guardian, signed_by,
 )
 from apps.makerspaces.guardian_link import address_key, due_after_save
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
@@ -93,13 +93,13 @@ def current_consent(profile, now=None):
         profile=profile, terms=terms, revoked_at__isnull=True, valid_until__gt=now).order_by("-signed_at").first()
 
 
-def _revoke_for_new_guardian(actor, profile, guardian, change=None):
+def _revoke_for_new_guardian(actor, profile, guardian, change=None, signer=None):
     """FLOW-MEMBER: a consent is one guardian's signature, so naming a DIFFERENT guardian ends it.
 
     `same_guardian` says who counts as the same person; anyone else must sign again. Returns how many live
     consents were revoked (the caller holds the profile lock inside its transaction).
     """
-    if change != ANOTHER_PERSON and same_guardian(profile, guardian, change):
+    if change != ANOTHER_PERSON and same_guardian(profile, guardian, change, signer):
         return 0
     return _revoke_live(actor, profile, "guardian_changed")
 
@@ -150,13 +150,14 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         address = "" if profile.cleared_at is not None else address_key(profile.guardian_email)
         guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone,
                                        guardian_change)
+        signer = None if created else signed_by(profile)
         if not created and guardian_change == CORRECTION and same_guardian(profile, guardian, guardian_change):
             audit_correction(actor, profile, guardian)
         if only_disconnects(profile, guardian, guardian_change):
             disconnect(actor, profile, "address_corrected")
             revoked = 0
         else:
-            revoked = 0 if created else _revoke_for_new_guardian(actor, profile, guardian, guardian_change)
+            revoked = 0 if created else _revoke_for_new_guardian(actor, profile, guardian, guardian_change, signer)
         profile.guardian_user, profile.guardian_name, profile.guardian_email, profile.guardian_phone = guardian
         profile.recorded_by, profile.cleared_at = actor, None
         profile.save()

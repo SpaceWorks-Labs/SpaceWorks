@@ -7,7 +7,7 @@ no model attribute is exposed by accident. The date of birth is NEVER serialized
 from rest_framework import serializers
 
 from apps.makerspaces.community_policy import POLICY_FIELDS
-from apps.makerspaces.guardian_change import ANOTHER_PERSON, GUARDIAN_CHANGES, record_version
+from apps.makerspaces.guardian_change import ANOTHER_PERSON, GUARDIAN_CHANGES, record_version, signed_by
 from apps.makerspaces.minors import age_of, current_consent
 from apps.makerspaces.models import (
     CommunityPolicy, GuardianConsentTerms, MinorProfile, VolunteerCredit, VolunteerHourEntry,
@@ -61,7 +61,7 @@ class MinorRecordInputSerializer(serializers.Serializer):
     guardian_phone = serializers.CharField(required=False, allow_blank=True, max_length=32)
     guardian_change = serializers.ChoiceField(
         choices=GUARDIAN_CHANGES, required=False,
-        help_text="Is a changed guardian name, e-mail or phone a correction of the same guardian's details, or another "
+        help_text="Is a changed or, once somebody signed, added guardian name, e-mail or phone a correction of the same guardian's details, or another "
                   "person? One answer covers the whole save. A correction keeps the consents and the connected account; "
                   "only a new e-mail that is not that account's disconnects it and ends the consents it signed, and there an "
                   "answer is required. Another person, or no answer, ends every consent.")
@@ -148,6 +148,8 @@ class MinorProfileSerializer(serializers.Serializer):
     current_consent_id = serializers.IntegerField(allow_null=True, help_text="The live consent a staff member may revoke.")
     current_consent_version = serializers.CharField(allow_null=True)
     current_consent_signed_at = serializers.DateTimeField(allow_null=True)
+    current_consent_signer = serializers.CharField(
+        allow_blank=True, help_text="Name written as the signature; blank without a current consent or when signatures differ.")
     cleared_at = serializers.DateTimeField(allow_null=True)
     created_at = serializers.DateTimeField()
     guardian_link_sent = serializers.BooleanField(
@@ -189,6 +191,7 @@ def staff_minor_payload(profile):
             "current_consent_id": consent.pk if consent else None,
             "current_consent_version": consent.terms_version if consent else None,
             "current_consent_signed_at": consent.signed_at if consent else None,
+            "current_consent_signer": (signed_by(profile) or "") if consent else "",
             "cleared_at": profile.cleared_at, "created_at": profile.created_at}
 
 

@@ -40,13 +40,17 @@ TABLE = [
     ("connected: the account's own address", {**LINKED, "guardian_email": "old@example.org"}, {"guardian_email": "pat@example.org"}, None, "stays", "stays", True, None),
     ("connected: the account's own name", LINKED, {"guardian_name": "Ada Account"}, None, "stays", "stays", False, None),
     # a guardian recorded without a name, or nobody
-    ("only an e-mail: a name is added", MAIL_ONLY, NAME, None, "stays", "none", False, None),
+    ("only an e-mail: a name is added, same person", MAIL_ONLY, NAME, SAME, "stays", "none", False, ["name"]),
+    ("only an e-mail: a name is added, no answer", MAIL_ONLY, NAME, None, "ends", "none", False, None),
     ("only an e-mail: corrected", MAIL_ONLY, MAIL, SAME, "stays", "none", True, ["email"]),
     ("only an e-mail: replaced, no answer", MAIL_ONLY, MAIL, None, "ends", "none", True, None),
     ("only a phone: a name is added, same person", PHONE_ONLY, NAME, SAME, "stays", "none", False, ["name"]),
     ("only a phone: a name is added, no answer", PHONE_ONLY, NAME, None, "ends", "none", False, None),
     ("nobody: a name is added", NOBODY, NAME, None, "ends", "none", False, None),
-    ("a phone is filled in", {**NAMED, "guardian_phone": ""}, PHONE, None, "stays", "none", False, None),
+    ("nobody: a phone is added, no answer", NOBODY, PHONE, None, "ends", "none", False, None),
+    ("a phone is filled in, same person", {**NAMED, "guardian_phone": ""}, PHONE, SAME, "stays", "none", False, ["phone"]),
+    ("a phone is filled in, no answer", {**NAMED, "guardian_phone": ""}, PHONE, None, "ends", "none", False, None),
+    ("connected: a phone is filled in, no answer", {**LINKED, "guardian_phone": ""}, PHONE, None, "ends", "stays", False, None),
     ("only the birth date", NAMED, {"date_of_birth": "2014-03-01"}, None, "stays", "none", False, None),
 ]
 
@@ -87,3 +91,50 @@ def test_another_account_is_another_person_whatever_the_answer(world):  # noqa: 
     world.save(guardian_user=_account(8, "Lee Other", "lee@example.org"), guardian_change=SAME)
     assert world.profile.guardian_user_id == 8 and world.revoked == [1]
     assert "membership.minor_guardian_corrected" not in world.audited
+
+
+# screens-07 r6 F1: several saves in a row. The consent was signed by "Pat Young"; each step is (what staff add or change,
+# their answer), and the last column is the number of the step that ends the consent, or None.
+SIGNER = {"guardian_name": " pat young "}
+STEPS = [
+    ("phone, e-mail, name: never answered", PHONE_ONLY, [(MAIL, None), ({"guardian_name": "Lee Other"}, None)], 1),
+    ("phone, e-mail, name: only the name unanswered", PHONE_ONLY, [(MAIL, SAME), ({"guardian_name": "Lee Other"}, None)], 2),
+    ("phone, e-mail, name: same person", PHONE_ONLY, [(MAIL, SAME), ({"guardian_name": "Patricia Young"}, SAME)], None),
+    ("phone, e-mail, name as signed", PHONE_ONLY, [(MAIL, SAME), (SIGNER, None)], None),
+    ("nobody, phone, e-mail, name: never answered", NOBODY, [(PHONE, None), (MAIL, None), ({"guardian_name": "Lee Other"}, None)], 1),
+    ("nobody, phone, e-mail, name: only the name unanswered", NOBODY, [(PHONE, SAME), (MAIL, SAME), ({"guardian_name": "Lee Other"}, None)], 3),
+    ("nobody, phone, e-mail, name: same person", NOBODY, [(PHONE, SAME), (MAIL, SAME), ({"guardian_name": "Patricia Young"}, SAME)], None),
+    ("nobody, name as signed, phone, e-mail", NOBODY, [(SIGNER, None), (PHONE, SAME), (MAIL, SAME)], None),
+    ("another number after the name as signed", PHONE_ONLY, [(SIGNER, None), (PHONE, None)], 2),
+    ("contact taken away, then another one", {"guardian_name": "Pat Young", "guardian_email": ""},
+     [({"guardian_name": "Pat Young", "guardian_phone": ""}, None), (MAIL, None)], 2),
+    ("corrected name, then a contact", {"guardian_name": "Pat Yong", "guardian_email": "", "guardian_phone": ""}, [(SIGNER, None), (MAIL, SAME), (PHONE, OTHER)], 3),
+]
+
+
+@pytest.mark.parametrize("on_record, steps, ends_at", [row[1:] for row in STEPS], ids=[row[0] for row in STEPS])
+def test_small_steps_never_pass_the_consent_to_somebody_else(world, on_record, steps, ends_at):  # noqa: F811
+    world.signer = "Pat Young"
+    world.profile = _profile(**on_record)
+    for number, (changed, answer) in enumerate(steps, start=1):
+        world.save(**changed, guardian_change=answer, record_version=guardian_change.record_version(world.profile))
+        assert bool(world.revoked) == (ends_at is not None and number >= ends_at), number
+
+
+def test_before_anybody_signed_an_added_detail_asks_nothing(world):  # noqa: F811
+    world.signer, world.profile = None, _profile(**PHONE_ONLY)
+    world.save(**MAIL)
+    world.save(guardian_name="Lee Other")
+    assert world.signed == [] and world.profile.guardian_name == "Lee Other"
+
+
+@pytest.mark.parametrize("current, names, signer", [
+    (None, ["Pat Young"], None), (object(), ["Pat Young"], "Pat Young"), (object(), [" Pat Young", "pat young "], "Pat Young"),
+    (object(), ["Pat Young", "Lee Other"], "")], ids=["no-current-consent", "one", "signed-twice", "two-people"])
+def test_who_signed_the_consents_on_file(monkeypatch, current, names, signer):
+    from types import SimpleNamespace
+    from apps.makerspaces import minors
+    monkeypatch.setattr(minors, "current_consent", lambda profile: current)
+    monkeypatch.setattr(guardian_change, "GuardianConsent", SimpleNamespace(objects=SimpleNamespace(
+        filter=lambda **kw: [SimpleNamespace(signed_name=name) for name in names])))
+    assert guardian_change.signed_by(_profile()) == signer

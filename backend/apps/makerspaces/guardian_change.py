@@ -90,41 +90,49 @@ def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phon
             sent_phone if sent_phone or (named and phone is not None) else profile.guardian_phone)
 
 
-def _replaced(profile, guardian):
-    """Did a recorded name, e-mail or phone make way for another one? Filling in an empty one is no change of person,
-    and neither are the connected account's own name and address (decision 2324)."""
+def signed_by(profile):
+    """Who signed the consents on file, as they wrote their name: None without a current consent, blank when several differ.
+
+    An expired signature that nobody revoked is compared too. That can only ask staff once more than needed.
+    """
+    from .minors import current_consent
+    if current_consent(profile) is None:
+        return None
+    names = [row.signed_name.strip() for row in GuardianConsent.objects.filter(profile=profile, revoked_at__isnull=True)]
+    return names[0] if len({_folded(name) for name in names}) == 1 else ""
+
+
+def _changed(profile, guardian, signer):
+    """Does a name, e-mail or phone say something new about who the guardian is? (decision 2324)
+
+    The connected account's own name and address do not, nor does the name of the only person who signed. An empty
+    detail that is filled in does once somebody has signed: else a phone, then an e-mail, then a name would hand the
+    consent to another person step by step (screens-07 r6 F1).
+    """
     from .serializers_community import user_name
     account, name, email, phone = guardian
-    linked = profile.guardian_user
+    linked, signed = profile.guardian_user, signer is not None
     on_record = _folded(profile.guardian_name) or _folded(user_name(linked) if linked else "")
     own_name, own_email = (_folded(user_name(account)), _folded(account.email)) if account is not None else ("", "")
+    known = {on_record, own_name, _folded(signer) if linked is None else ""}
     return bool(
-        (on_record and name and _folded(name) not in {on_record, own_name})
-        or (profile.guardian_email and email and _folded(email) not in {_folded(profile.guardian_email), own_email})
-        or (profile.guardian_phone and phone and _dialled(phone) != _dialled(profile.guardian_phone)))
+        ((on_record or signed) and name and _folded(name) not in known)
+        or ((profile.guardian_email or signed) and email and _folded(email) not in {_folded(profile.guardian_email), own_email})
+        or ((profile.guardian_phone or signed) and phone and _dialled(phone) != _dialled(profile.guardian_phone)))
 
 
-def same_guardian(profile, guardian, change=None):
+def same_guardian(profile, guardian, change=None, signer=None):
     """Is the guardian after this save the person on record, whose consents then stay? (decision 2324)
 
-    Staff say so with `correction`; it covers every detail of the save. Without an answer a replaced name, e-mail or
-    phone is somebody else, and so is another account. Who had no name is known by the e-mail, else the phone: adding a
-    name while the e-mail stays completes the record, but a phone is often a family's (screens-07 r4 F4).
+    Staff say so with `correction`; it covers every detail of the save. Without an answer a changed name, e-mail or
+    phone is somebody else, and so is another account. `signer` is what `signed_by` says before the save.
     """
-    account, name, email, phone = guardian
+    account = guardian[0]
     if account is not None and account.pk != profile.guardian_user_id:
         return False
     if change == CORRECTION:
         return True
-    if (account is None and profile.guardian_user_id is not None) or _replaced(profile, guardian):
-        return False
-    if account is not None or profile.guardian_name:
-        return True
-    if profile.guardian_email:
-        return bool(email)
-    if profile.guardian_phone:
-        return bool(phone) and not name
-    return not name  # nobody was on record: contact details alone name no one new
+    return not ((account is None and profile.guardian_user_id is not None) or _changed(profile, guardian, signer))
 
 
 def only_disconnects(profile, guardian, change):

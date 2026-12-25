@@ -301,3 +301,20 @@ def test_an_old_list_does_not_close_a_record_whose_age_was_corrected(mails):
     assert profile.cleared_at is None
     now = {"record_version": late.data["current"]["record_version"]}
     assert _staff(staff).post(_url("admin-minor-clear", space, profile.pk), now, format="json").status_code == 200
+
+
+# screens-07 r6 F1: a phone, then an e-mail, then a name carried the first parent's signature to somebody else.
+@pytest.mark.parametrize("name, kept", [("Lee Other", False), ("Pat Signer", True)])
+def test_a_name_added_later_is_compared_with_who_signed(mails, name, kept):
+    space, staff, child = _setup(f"guardian-steps-{kept}".lower())
+    _connect(space, child)
+    profile = minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_phone="+14155550123")
+    minors.sign_consent(staff, profile, "Pat Signer", accepted=True, method="staff_recorded")
+    row = _staff(staff).get(_url("admin-minors", space)).data["results"][0]
+    assert row["current_consent_signer"] == "Pat Signer"
+    mail = _staff(staff).post(_url("admin-minors", space), {"user_id": child.pk, "record_version": row["record_version"],
+                              "guardian_email": "lee@example.org", "guardian_change": "correction"}, format="json")
+    assert mail.data["consent_state"] == "valid" and mail.data["guardian_link_sent"] is False
+    named = _staff(staff).post(_url("admin-minors", space), {"user_id": child.pk, "record_version": mail.data["record_version"],
+                               "guardian_name": name}, format="json")
+    assert named.data["consent_state"] == ("valid" if kept else "none")

@@ -50,6 +50,8 @@ def world(monkeypatch):
     monkeypatch.setattr(minors.audit, "record", lambda actor, action, **kw: state.audited.append(action) or state.metas.append(kw.get("meta")))
     monkeypatch.setattr(notifications_guardian, "notify_requested", lambda profile: None)
     monkeypatch.setattr(guardian_link, "connected_addresses", lambda profile: ["digest"])
+    state.signer = "Ida Signer"  # who signed the consent on file, until a save ends it
+    monkeypatch.setattr(minors, "signed_by", lambda profile: None if state.revoked else state.signer)
     state.mailed = []
     monkeypatch.setattr(minors, "due_after_save", lambda actor, profile: not state.mailed.append(profile.guardian_email))
     state.save = lambda **values: minors.record_minor(SimpleNamespace(pk=9), SimpleNamespace(pk=1), SimpleNamespace(pk=40), **values)
@@ -176,8 +178,9 @@ def test_the_connected_account_can_leave_and_staff_are_told(world, monkeypatch):
     ({"guardian_email": ""}, {"guardian_phone": "001 (555) 01-00"}),
     ({"guardian_email": ""}, {"guardian_phone": "+1 555 0199", "guardian_change": "correction"}),
     ({"guardian_phone": ""}, {"guardian_email": "pat.l@example.org", "guardian_change": "correction"}),
-], ids=["same-email", "same-person-named", "same-number-written-otherwise", "number-corrected", "said-to-be-a-correction"])
+], ids=["named-like-the-signature", "same-person-named", "same-number-written-otherwise", "number-corrected", "said-to-be-a-correction"])
 def test_completing_an_unnamed_guardian_keeps_the_consent(world, contact, sent):
+    world.signer = "Pat Young"
     world.profile = _profile(guardian_name="", **contact)
     world.save(**sent)
     assert world.revoked == []

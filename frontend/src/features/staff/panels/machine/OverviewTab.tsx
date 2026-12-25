@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { DangerZone, SettingsRow, SettingsSection, SettingsActions, StatCard } from "../../../../components/ui";
 import { PublicMachineDisclosure } from "./PublicMachineDisclosure";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -20,6 +20,8 @@ import { MachinePublicSettings } from "../MachinePublicSettings";
 import { PriceOverrideCard } from "../../pricing/PriceOverrideCard";
 import { machineRefusalText } from "../../machineRefusals";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { knownZone, wallTimeToIso } from "../../../../lib/format";
+import { StaffListContext } from "../../StaffListContext";
 
 const MACHINE_STATUSES: MachineStatus[] = ["idle", "running", "reserved", "maintenance", "offline"];
 type MachineForm = Pick<Machine, "name" | "location" | "notes" | "firmware_version" | "camera_feed_url">;
@@ -63,9 +65,11 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
   // Going down for maintenance or offline opens a downtime period; its reason and expected-back time ride along.
   const [downReason, setDownReason] = useState("");
   const [downBack, setDownBack] = useState("");
+  // Typed on the space's clock, as in the downtime panel (space-clock-r2 F1).
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const goingDown = status === "maintenance" || status === "offline";
   const setStatusMutation = useMachineStatus(machine.id, makerspaceId, status, goingDown
-    ? { reason: downReason.trim() || undefined, expected_back_at: downBack ? new Date(downBack).toISOString() : undefined } : undefined);
+    ? { reason: downReason.trim() || undefined, expected_back_at: downBack ? wallTimeToIso(downBack, spaceZone) : undefined } : undefined);
   const lifecycle = useMutation({
     mutationFn: (action: "retire" | "unretire") =>
       action === "retire" ? retireMachine(machine.id) : unretireMachine(machine.id),
@@ -114,7 +118,7 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
         </div>
         {goingDown && canOperate && status !== machine.status ? <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <label className="eyebrow grid gap-1">{t`Reason (optional)`}<input className="desk-input" maxLength={300} value={downReason} onChange={event => setDownReason(event.target.value)} /></label>
-          <label className="eyebrow grid gap-1">{t`Expected back (optional)`}<input className="desk-input w-full min-w-0" type="datetime-local" value={downBack} onChange={event => setDownBack(event.target.value)} /></label>
+          <label className="eyebrow grid gap-1">{spaceZone ? t`Expected back (space time, ${ph({ spaceZone })})` : t`Expected back (optional)`}<input className="desk-input w-full min-w-0" type="datetime-local" value={downBack} onChange={event => setDownBack(event.target.value)} /></label>
         </div> : null}
         {setStatusMutation.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(setStatusMutation.error)}</p> : null}
         {lifecycle.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(lifecycle.error)}</p> : null}

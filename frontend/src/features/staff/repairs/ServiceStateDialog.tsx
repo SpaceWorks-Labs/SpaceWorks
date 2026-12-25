@@ -1,5 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { ErrorBlock, Modal, SegmentedControl } from "../../../components/ui";
 import { AffectedBookingRow, AffectedBookings } from "./AffectedBookings";
@@ -7,15 +7,20 @@ import { useRoomOutageImpact, useServiceState, type IssueDetail, type ServiceSta
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { knownZone, wallTimeToIso } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
 
-function iso(value: string) {
-  const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+/** The typed time on the space's clock (space-clock-r2 F1); without a known zone, the browser's. */
+function iso(value: string, timeZone?: string) {
+  return value ? wallTimeToIso(value, timeZone) ?? null : null;
 }
+
+const useSpaceZone = () => knownZone(useContext(StaffListContext).makerspace?.timezone);
 
 /** Before saving: the bookings and linked events the outage would meet (read-only; nothing is cancelled). */
 export function OutageImpact({ makerspaceId, roomId, back }: { makerspaceId: number; roomId: number; back: string }) {
-  const impact = useRoomOutageImpact(makerspaceId, roomId, iso(back));
+  const spaceZone = useSpaceZone();
+  const impact = useRoomOutageImpact(makerspaceId, roomId, iso(back, spaceZone));
   if (impact.isPending) return <LogoLoader label={t`Checking bookings and events in this time…`} size={48} className="min-h-16 py-3" />;
   if (impact.isError) return <div className="grid gap-1"><p className="text-sm font-semibold text-ink">{t`We could not check bookings. You can still save, but look for affected bookings yourself.`}</p>
     <ErrorBlock error={impact.error} resource={t`the bookings in this time`} onRetry={() => { void impact.refetch(); }} /></div>;
@@ -41,6 +46,7 @@ export function ServiceStateDialog({ issue, makerspaceId, onClose }: { issue: Is
   const [direction, setDirection] = useState("out");
   const [reason, setReason] = useState(issue.title);
   const [back, setBack] = useState("");
+  const spaceZone = useSpaceZone();
   const [mode, setMode] = useState<"block" | "warn">("block");
   const [quantity, setQuantity] = useState("1");
   const [result, setResult] = useState<ServiceStateResult | null>(null);
@@ -57,14 +63,14 @@ export function ServiceStateDialog({ issue, makerspaceId, onClose }: { issue: Is
     </div> : <form className="grid gap-3" onSubmit={event => {
       event.preventDefault();
       change.mutate({ subject_type: issue.subject_type, subject_id: issue.subject_id, in_service: direction === "in", issue_id: issue.id,
-        reason: reason.trim(), expected_back_at: back ? new Date(back).toISOString() : null, mode,
+        reason: reason.trim(), expected_back_at: iso(back, spaceZone), mode,
         quantity: counted ? Number(quantity) : null }, { onSuccess: setResult });
     }}>
       <SegmentedControl label={t`Direction`} value={direction} onChange={setDirection} fullWidth
         options={[{ value: "out", label: t`Out of service` }, { value: "in", label: t`Back in service` }]} />
       {direction === "out" ? <>
         <label className="eyebrow grid gap-1">{t`Reason`}<input className="desk-input" maxLength={300} value={reason} onChange={event => setReason(event.target.value)} /></label>
-        <label className="eyebrow grid gap-1">{t`Expected back (optional)`}<input className="desk-input w-full min-w-0" type="datetime-local" value={back}
+        <label className="eyebrow grid gap-1">{spaceZone ? t`Expected back (space time, ${ph({ spaceZone })})` : t`Expected back (optional)`}<input className="desk-input w-full min-w-0" type="datetime-local" value={back}
           onChange={event => setBack(event.target.value)} /></label>
         {room ? <SegmentedControl label={t`New bookings`} value={mode} onChange={value => setMode(value as "block" | "warn")}
           options={[{ value: "block", label: t`Block new bookings` }, { value: "warn", label: t`Only warn` }]} /> : null}

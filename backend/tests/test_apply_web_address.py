@@ -4,7 +4,7 @@ import subprocess
 import pytest
 
 from tests.test_control_plane_apply_rollback import record_refresh_and_compose, run_toggle
-from tests.test_control_plane_apply_settings import BASH, assert_no_refresh, installation, write_script  # noqa: F401
+from tests.test_control_plane_apply_settings import BASH, ROOT, assert_no_refresh, installation, write_script  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
 TRIAL = b"""SPACEWORKS_RUN_FRONTEND=yes
@@ -104,3 +104,59 @@ def test_only_the_old_address_is_replaced(server, current, expected):
     result = subprocess.run([BASH, "-euo", "pipefail", "-c", 'source scripts/installer/domain.sh; replace_in_list "$1" old.org new.org',
                              "list", current], cwd=root, env=env, capture_output=True, text=True, timeout=15)
     assert result.stdout == expected, result.stderr
+
+
+def test_the_layer_is_written_before_the_settings(server):
+    """A run cut off between the two writes must not look finished (persona-fx-backup-r2 F5)."""
+    root, _ = server
+    with (root / "scripts/installer/domain.sh").open("a", newline="\n") as script:
+        script.write('\nenv_file_update() { cp "$ROOT/.spaceworks-layer" "$ROOT/layer-at-write"; return 1; }\n')
+    result = run_toggle(server, original=TRIAL, args=DOMAIN)
+    assert result.returncode == 1 and "The settings were not changed." in result.stderr
+    assert (root / "layer-at-write").read_text() == "tls\n"
+    # The refused write puts the layer back as well.
+    assert (root / ".spaceworks-layer").read_text() == "none\n" and (root / ".env").read_bytes() == TRIAL
+
+
+def test_a_run_that_was_cut_off_can_be_started_again(server):
+    root, _ = server
+    record_refresh_and_compose(root)
+    result = run_toggle(server, original=TRIAL, layer="tls", args=DOMAIN)  # the layer is new, the settings are old
+    assert result.returncode == 72, result.stderr
+    assert values(root / "refresh-1.env")["PUBLIC_DOMAIN"] == "tools.example.org"
+
+
+def test_an_address_that_does_not_open_is_a_warning_and_the_change_stays(server):
+    root, _ = server
+    record_refresh_and_compose(root)
+    write_script(root / "scripts/spaceworks-compose.sh", "exit 0\n")
+    write_script(root / "bin/sleep", "exit 0\n")
+    write_script(root / "bin/curl", """
+printf '%s\\n' "$*" >> "$SPACEWORKS_UPDATE_INSTALL_DIR/curl.log"
+case "$*" in
+  *https://files.*) exit 60 ;;
+  *health/readiness*) printf 200 ;;
+  *control/login*) printf 404 ;;
+esac
+""")
+    docker = root / "bin/docker"
+    docker.write_text(docker.read_text().replace(
+        '    elif [[ "$container" == backend-cid ]]',
+        "    elif [[ \"$3\" == '{{.Image}}' ]]; then echo \"sha256:${container%-cid}\"\n    elif [[ \"$container\" == backend-cid ]]", 1),
+        newline="\n")
+    result = run_toggle(server, original=TRIAL, args=DOMAIN)
+    assert result.returncode == 0, result.stderr
+    assert "https://files.tools.example.org does not open" in result.stdout
+    assert "DNS" in result.stdout and "ports 80 and 443" in result.stdout
+    assert "https://tools.example.org does not open" not in result.stdout
+    public = [line for line in (root / "curl.log").read_text().splitlines() if "--resolve" not in line]
+    assert public and not any(" -k" in line for line in public)  # the certificate is really checked
+    assert values(root / ".env")["PUBLIC_DOMAIN"] == "tools.example.org"
+    assert (root / ".spaceworks-layer").read_text() == "tls\n"
+
+
+def test_the_wizard_and_the_guide_name_what_keeps_the_old_address():
+    for path in ("scripts/change-web-address.sh", "docs/self-hosting.md"):
+        text = " ".join((ROOT / path).read_text(encoding="utf-8").split())
+        assert "Printed QR codes" in text and "station codes" in text, path
+    assert "CORS rule" in text

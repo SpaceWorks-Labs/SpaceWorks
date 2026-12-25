@@ -117,6 +117,21 @@ def test_settings_are_applied_while_the_app_is_stopped(server):
     assert server.wrapper().returncode == 0
 
 
+@pytest.mark.parametrize("layer", ["saas", "build", "build-tls", "build-saas"])
+def test_the_command_in_the_message_works_for_every_layer(server, layer):
+    """A server with a subdomain for each space, and one that builds its own images (r5 F1)."""
+    script(server.root / "bin/curl", "echo 200\n")
+    (server.root / ".spaceworks-layer").write_text(layer + "\n", encoding="utf-8")
+    server.environment["SPACEWORKS_COMPOSE_LAYER"] = ""
+    with server.settings.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write("PLATFORM_DOMAIN=example.org\nPUBLIC_DOMAIN=example.org\n")
+    refused = server.wrapper()
+    assert refused.returncode != 0
+    result = server.bash("-c", refused.stderr.strip().partition(" Run: ")[2])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert server.wrapper().returncode == 0
+
+
 @pytest.mark.parametrize("left", [".spaceworks-import-pending.json", ".spaceworks-rollback-active", "restore"])
 def test_an_app_that_an_unfinished_recovery_stopped_is_not_started(server, left):
     if left == "restore":

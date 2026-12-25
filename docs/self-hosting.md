@@ -855,6 +855,14 @@ writes a new `spaceworks-proxy.nginx.conf` for you to install.
 Afterwards everybody signs in again at the new address. A passkey belongs to the old address, so people sign in with their
 password and add a new passkey. At Google, GitHub or another sign-in provider, change the callback address to the new name.
 
+Printed QR codes, member cards and certificates, station codes and links in mails that were already sent hold the old
+address. Keep the old name and let your domain provider or proxy forward it, with the path, to the new one. Otherwise print
+and send them again. If your files are in an outside bucket, also allow the new address in the bucket's CORS rule, or
+uploads stop.
+
+At the end the command opens the new address the way a browser does. If that fails, it warns and keeps the new settings:
+check DNS and ports 80 and 443.
+
 ## Custom domain (self-host)
 
 On a self-hosted instance (the default — `PLATFORM_DOMAIN_SUFFIX` is **blank**) you own both DNS and
@@ -896,7 +904,8 @@ every variable the backend reads, with its default — is
 | `POSTGRES_PASSWORD` | yes | Maintenance/owner database password; never used by application processes |
 | `POSTGRES_APP_PASSWORD` | yes | Separate non-owner runtime database password used by backend/worker/beat/cron |
 | `SECRET_KEY` | yes | Django cryptographic secret |
-| `MESSAGING_RECIPIENT_HASH_KEY` | yes (production) | Never-rotated STOP-suppression hash key; its own random value, generated once by the installer (fresh install and upgrade) and never a copy of `SECRET_KEY` (suppressions stored under `SECRET_KEY`/`SECRET_KEY_FALLBACKS` still match, so every `SECRET_KEY` used before it, or before a later rotation, stays in `SECRET_KEY_FALLBACKS` permanently and is escrowed with it; removing one lets opted-out numbers be messaged) |
+| `MESSAGING_RECIPIENT_HASH_KEY` | yes (production) | Never-rotated STOP-suppression hash key; its own random value, generated once by the installer (fresh install and upgrade) and never a copy of `SECRET_KEY` |
+| `MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS` | no | Every earlier `SECRET_KEY`, comma separated. They only find numbers that opted out under them, and stay for good; see [Rotate encryption and secret keys](how-to/rotate-keys.md#secret_key) |
 | `ALLOWED_HOSTS` | yes | Comma-separated hostnames the backend will serve |
 | `DATABASE_URL` | no | Never put this in static `.env`; the atomic ops pointer is its only Compose source |
 | `CORS_ALLOWED_ORIGINS` | no | Browser origins allowed to call the API |

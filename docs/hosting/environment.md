@@ -33,7 +33,8 @@ object per log line that carries the request's `X-Request-ID`.
 2. Edit the value.
 3. Apply it without changing the release: `bash scripts/apply-settings.sh`. It takes the update lock, checks
    running containers still match their local images, refreshes the Compose trust records, restarts what
-   changed and probes the result. It needs Linux or WSL2.
+   changed and probes the result. It needs Linux or WSL2. It also works on a server with a subdomain for each space
+   and with images that were built on the server.
 
 Apply an edited `.env` this way before the next update, or the updater refuses the changed file. To show or hide
 the SpaceWorks product page at the front page (`HUB_LANDING_ENABLED`, on by default), run

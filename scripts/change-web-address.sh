@@ -25,6 +25,8 @@ if [[ -z "$(deployment_value TLS_EMAIL)" ]]; then
 fi
 echo 'What changes for people: they sign in again at the new address. A passkey belongs to the old address, so they'
 echo 'sign in with their password and add a passkey again. Update the callback address at Google or other sign-in providers.'
+echo 'Printed QR codes, cards and certificates, station codes and links in sent mails keep the old address. Keep the old'
+echo 'name and let it forward to the new one, or print them again.'
 question CONFIRM 'Apply now? Services restart briefly; the database is not touched.' Y choices:Y,y,yes,YES,N,n,no,NO
 if [[ ! "$CONFIRM" =~ ^[Yy] ]]; then echo 'Nothing changed.'; exit 0; fi
 exec 3<&-

@@ -2,27 +2,6 @@
 # Apply host proxy settings while keeping the running release and database pointer.
 set -euo pipefail
 
-control_plane_probe_target() {
-  local layer="${1:-${LAYER:-none}}" domain port
-  domain="$(deployment_value PUBLIC_DOMAIN)"
-  if [[ "$layer" == tls ]]; then
-    port="$(deployment_value TLS_HTTPS_PORT)"; port="${port:-443}"
-    printf '%s\n' "https://$domain:$port" --resolve "$domain:$port:127.0.0.1" -k
-    return 0
-  fi
-  # API-only installs publish the api-edge listener (API_PORT), not the website's.
-  if [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" == no ]]; then
-    port="$(deployment_value API_PORT)"
-  else
-    port="$(deployment_value HTTP_PORT)"
-  fi
-  if [[ "$layer" == none && "$(deployment_value ENABLE_HTTPS)" == true ]]; then
-    printf '%s\n' "http://127.0.0.1:${port:-80}" -H "Host: $domain" -H 'X-Forwarded-Proto: https'
-  else
-    printf '%s\n' "http://127.0.0.1:${port:-80}" -H 'Host: 127.0.0.1'
-  fi
-}
-
 probe() {
   local url="$1" expected="$2" attempt code; shift 2
   for attempt in {1..6}; do
@@ -40,7 +19,7 @@ probe() {
   die "Probe failed: $url (HTTP $code; expected $expected)."
 }
 
-# Keep the URL/header builder available to callers without applying configuration.
+# Callers may source this file for its functions without applying anything.
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 APPLY_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${SPACEWORKS_UPDATE_INSTALL_DIR:-$(cd "$APPLY_SCRIPT_DIR/.." && pwd)}"
@@ -92,6 +71,11 @@ source "$APPLY_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
 LAYER=none
 [[ ! -f "$ROOT/.spaceworks-layer" ]] || LAYER="$(tr -d '[:space:]' < "$ROOT/.spaceworks-layer")"
+refuse_single_box_layer "$LAYER" || exit $?
+[[ "$LAYER" =~ ^(none|tls|saas|build|build-tls|build-saas)$ ]] \
+  || refuse 'Unknown layer in .spaceworks-layer: use none, tls or saas, with build, build-tls or build-saas for images built here.'
+[[ "$LAYER" != *saas || ( -z "$CP_MODE" && "$(deployment_value CONTROL_PLANE_PROXY)" != true ) ]] \
+  || refuse 'A server with subdomains does not offer the control plane on its websites. Set CONTROL_PLANE_PROXY=false.'
 changes=()
 if [[ -n "$NEW_DOMAIN" ]]; then
   source "$APPLY_SCRIPT_DIR/installer/domain.sh"
@@ -171,15 +155,16 @@ if [[ -n "$CP_MODE" || -n "$LANDING_MODE" || -n "$NEW_DOMAIN" ]]; then
     if [[ -n "$NEW_CIDRS" ]]; then changes+=("CONTROL_PLANE_ALLOW_CIDRS=$NEW_CIDRS"); else changes+=(-CONTROL_PLANE_ALLOW_CIDRS); fi
     if [[ -n "$NEW_PORT" ]]; then changes+=("CONTROL_PLANE_TUNNEL_PORT=$NEW_PORT"); else changes+=(-CONTROL_PLANE_TUNNEL_PORT); fi
   fi
-  env_file_update "$ROOT/.env" "${changes[@]}" || die 'The settings were not changed.'
-  chmod 600 "$ROOT/.env"
+  # The layer first: a run that is cut off in between can then simply be started again. The other order left
+  # HTTPS settings without the HTTPS layer, and the second run was refused with "already" (r2 F5).
   ENV_REWRITTEN=1
   if [[ -n "$NEW_LAYER" && "$NEW_LAYER" != "$LAYER" ]]; then
     OLD_LAYER="$LAYER"; LAYER="$NEW_LAYER"
     printf '%s\n' "$LAYER" > "$ROOT/.spaceworks-layer"
   fi
+  env_file_update "$ROOT/.env" "${changes[@]}" || die 'The settings were not changed.'
+  chmod 600 "$ROOT/.env"
 fi
-case "$LAYER" in none|tls) ;; *) refuse 'Settings apply supports bundled release layers none and tls; build layers and saas are not supported.' ;; esac
 export SPACEWORKS_COMPOSE_LAYER="$LAYER"
 unset SPACEWORKS_COMPOSE_BUILD_LAYER
 CONTROL_PLANE_PROXY="$(deployment_value CONTROL_PLANE_PROXY)"
@@ -193,8 +178,8 @@ case "$CONTROL_PLANE_PROXY" in true|false|'') ;; *) refuse 'CONTROL_PLANE_PROXY 
 # record is rewritten: a refusal halfway through would leave records out of step with .env.
 control_plane_settings_valid tls || exit 64
 frontend="$(deployment_value SPACEWORKS_RUN_FRONTEND)"
-[[ "$CONTROL_PLANE_PROXY" != true || "$frontend" != no || "$LAYER" == tls ]] || refuse 'API-only control-plane access needs the tls layer; api-edge has no control-plane route.'
-if [[ "$LAYER" == tls && -n "$CONTROL_PLANE_TUNNEL_PORT" ]]; then require_tunnel_engine || exit 64; fi
+[[ "$CONTROL_PLANE_PROXY" != true || "$frontend" != no || "$LAYER" == *tls ]] || refuse 'API-only control-plane access needs the tls layer; api-edge has no control-plane route.'
+if [[ "$LAYER" == *tls && -n "$CONTROL_PLANE_TUNNEL_PORT" ]]; then require_tunnel_engine || exit 64; fi
 command -v curl >/dev/null 2>&1 || refuse 'curl is required to verify the applied settings.'
 deployment_services
 running_container() {
@@ -211,8 +196,11 @@ container="$(running_container "$APP_SERVICE")"
 if [[ -z "$container" ]]; then
   # A stopped app is started again with the new settings, on the release that is recorded as installed.
   APP_STOPPED=1
-  tag="$(installed_release_tag)" || refuse "The $APP_SERVICE service must be running, because this server has no record of its installed release."
   container="$(running_container "$APP_SERVICE" -a)"
+  # Images built on this server have no release record; the stopped container names its image.
+  tag="$(installed_release_tag)" || { [[ -n "$container" ]] && tag="$(docker inspect --format '{{.Config.Image}}' "$container")" \
+    && tag="${tag##*/}" && [[ "$tag" == *:* && "$tag" != *@* ]] && tag="${tag##*:}"; } \
+    || refuse "The $APP_SERVICE service must be running, because this server has no record of its installed release."
 fi
 if [[ -n "$container" ]]; then
   PROJECT="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$container")"
@@ -276,17 +264,20 @@ expected=off
 if [[ "$CONTROL_PLANE_PROXY" == true ]]; then expected=on
 elif [[ "$frontend" == no ]]; then expected=missing; fi
 probe "${target[0]}/control/login/" "$expected" "${target[@]:1}"
-if [[ "$LAYER" == tls && -n "$CONTROL_PLANE_TUNNEL_PORT" ]]; then
+if [[ "$LAYER" == *tls && -n "$CONTROL_PLANE_TUNNEL_PORT" ]]; then
   probe "https://localhost:$CONTROL_PLANE_TUNNEL_PORT/control/login/" tunnel -k
 fi
 if [[ "$CONTROL_PLANE_PROXY" == true ]]; then say "Control plane: $(deployment_value PUBLIC_APP_BASE_URL)/control/"
 else say "Control plane: off (see docs/self-hosting.md, 'Reaching the control plane')"; fi
-if [[ "$LAYER" == tls && -n "$CONTROL_PLANE_TUNNEL_PORT" ]]; then
+if [[ "$LAYER" == *tls && -n "$CONTROL_PLANE_TUNNEL_PORT" ]]; then
   say "SSH tunnel: ssh -L 8443:127.0.0.1:$CONTROL_PLANE_TUNNEL_PORT <you>@<this server>, then https://localhost:8443/control/"
 fi
 if [[ -n "$NEW_DOMAIN" ]]; then
   say "Web address: https://$NEW_DOMAIN"
-  if [[ "$LAYER" == none ]]; then
+  if [[ "$LAYER" == tls ]]; then
+    say 'Opening the new address the way a browser does. This can take a minute.'
+    check_public_https "${names[@]}"
+  else
     source "$APPLY_SCRIPT_DIR/setup-proxy-config.sh"
     WEBHOST="$NEW_DOMAIN"; STORAGE=1; [[ "$(deployment_value SPACEWORKS_STORAGE)" != external ]] || STORAGE=2
     if write_proxy_nginx_config; then say 'Your own proxy must forward the new name too: see spaceworks-proxy.nginx.conf.'

@@ -199,3 +199,31 @@ refuse_unfinished_recovery() {
     || { echo 'The app is stopped because a restore did not finish. Finish it first: docs/runbooks/restore.md.' >&2; return 64; }
   return "$status"
 }
+
+# The address and curl options that reach this deployment's own front door from the server itself.
+control_plane_probe_target() {
+  local layer="${1:-${LAYER:-none}}" domain port
+  domain="$(deployment_value PUBLIC_DOMAIN)"
+  if [[ "$layer" == *saas ]]; then
+    # docker/compose.saas.yml always publishes 443, and the platform's own name has a site block of its own.
+    domain="$(deployment_value PLATFORM_DOMAIN)"
+    printf '%s\n' "https://$domain:443" --resolve "$domain:443:127.0.0.1" -k
+    return 0
+  fi
+  if [[ "$layer" == *tls ]]; then
+    port="$(deployment_value TLS_HTTPS_PORT)"; port="${port:-443}"
+    printf '%s\n' "https://$domain:$port" --resolve "$domain:$port:127.0.0.1" -k
+    return 0
+  fi
+  # API-only installs publish the api-edge listener (API_PORT), not the website's.
+  if [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" == no ]]; then
+    port="$(deployment_value API_PORT)"
+  else
+    port="$(deployment_value HTTP_PORT)"
+  fi
+  if [[ "$layer" != single && "$(deployment_value ENABLE_HTTPS)" == true ]]; then
+    printf '%s\n' "http://127.0.0.1:${port:-80}" -H "Host: $domain" -H 'X-Forwarded-Proto: https'
+  else
+    printf '%s\n' "http://127.0.0.1:${port:-80}" -H 'Host: 127.0.0.1'
+  fi
+}

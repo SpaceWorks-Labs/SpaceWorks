@@ -38,6 +38,25 @@ check_domain_dns() {
   [[ "$missing" == 0 ]]
 }
 
+# Ask the public address the way a browser does: real DNS and a real certificate. The probes of apply-settings.sh
+# ask this machine only, so they pass while nobody outside can open the site. Any answer counts. Waits a minute.
+check_public_https() {
+  local attempt name open=("$@") failed=()
+  for attempt in {1..7}; do
+    failed=()
+    for name in "${open[@]}"; do
+      curl --silent --max-time 5 -o /dev/null "https://$name/" || failed+=("$name")
+    done
+    [[ ${#failed[@]} -gt 0 ]] || return 0
+    open=("${failed[@]}")
+    [[ "$attempt" == 7 ]] || sleep 5
+  done
+  for name in "${failed[@]}"; do echo "  WARNING: https://$name does not open yet, or has no valid certificate."; done
+  echo '  The new settings stay. Check that DNS points here and that TCP ports 80 and 443 are open, in the firewall of this'
+  echo '  server and of your provider. Then wait some minutes: Caddy tries again for the certificate by itself.'
+  echo '  Some networks do not let a server open its own public address. Try the address on a phone too.'
+}
+
 # Someone who works over SSH cannot open a site that listens on localhost only. sudo drops SSH_CONNECTION,
 # so ask who is signed in as well; "(:0)" is the desktop of this computer.
 remote_session() {

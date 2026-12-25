@@ -141,7 +141,7 @@ def test_release_note_names_the_backup_the_guided_control_plane_apply_keeps():
     assert "keeps `.env.before-control-plane`" not in line
     assert "`backups/`" in line
     assert "env-before-" in line
-    assert "env-$1-" in read("scripts/apply-settings.sh")
+    assert "env-$1-" in read("scripts/installer/env-file.sh")
     assert "backup_env before" in read("scripts/apply-settings.sh")
     # line-install-01-r3 F1: a successful rollback prints no path; only a failed rollback names the copy.
     assert "names the copy in its message" not in line

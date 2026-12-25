@@ -101,10 +101,12 @@ def assert_no_refresh(root):
 
 
 @pytest.mark.parametrize("layer,env_settings,message", [
-    ("build", "", "build layers"), ("build-tls", "", "build layers"), ("saas", "", "saas"),
+    ("everything", "", "Unknown layer in .spaceworks-layer"),
+    # The subdomain platform has no control-plane route on its websites (docs/self-hosting.md).
+    ("saas", "CONTROL_PLANE_PROXY=true\n", "Set CONTROL_PLANE_PROXY=false"),
     ("none", "SPACEWORKS_RUN_FRONTEND=no\nCONTROL_PLANE_PROXY=true\n", "API-only"),
-    # The single-box layer was removed; it is refused like any other unsupported layer.
-    ("single", "", "release layers none and tls"),
+    # The single-box layer was removed; the message says how to leave it.
+    ("single", "", "single-box install shape"),
     ("none", "CONTROL_PLANE_PROXY=yes\n", "CONTROL_PLANE_PROXY"),
     ("none", "CONTROL_PLANE_ALLOW_CIDRS=01.2.3.4\n", "CONTROL_PLANE_ALLOW_CIDRS"),
     ("none", "CONTROL_PLANE_TUNNEL_PORT=08080\n", "CONTROL_PLANE_TUNNEL_PORT"),
@@ -171,6 +173,9 @@ def test_matching_image_identity_reaches_refresh_and_preserves_recovery_backup(i
     ("tls", "PUBLIC_DOMAIN=tools.example.org\nTLS_HTTPS_PORT=8443\n", ["https://tools.example.org:8443", "--resolve", "tools.example.org:8443:127.0.0.1", "-k"]),
     ("none", "PUBLIC_DOMAIN=tools.example.org\nENABLE_HTTPS=true\nHTTP_PORT=8080\n", ["http://127.0.0.1:8080", "-H", "Host: tools.example.org", "-H", "X-Forwarded-Proto: https"]),
     ("none", "ENABLE_HTTPS=false\n", ["http://127.0.0.1:80", "-H", "Host: 127.0.0.1"]),
+    ("build", "PUBLIC_DOMAIN=tools.example.org\nENABLE_HTTPS=true\n", ["http://127.0.0.1:80", "-H", "Host: tools.example.org", "-H", "X-Forwarded-Proto: https"]),
+    ("build-tls", "PUBLIC_DOMAIN=tools.example.org\n", ["https://tools.example.org:443", "--resolve", "tools.example.org:443:127.0.0.1", "-k"]),
+    ("saas", "PUBLIC_DOMAIN=lab.example.org\nPLATFORM_DOMAIN=example.org\nSPACEWORKS_RUN_FRONTEND=no\n", ["https://example.org:443", "--resolve", "example.org:443:127.0.0.1", "-k"]),
     ("single", "ENABLE_HTTPS=false\nHTTP_PORT=8081\n", ["http://127.0.0.1:8081", "-H", "Host: 127.0.0.1"]),
     ("none", "PUBLIC_DOMAIN=api.example.org\nSPACEWORKS_RUN_FRONTEND=no\nENABLE_HTTPS=true\nAPI_PORT=9080\nHTTP_PORT=8080\n", ["http://127.0.0.1:9080", "-H", "Host: api.example.org", "-H", "X-Forwarded-Proto: https"]),
 ])

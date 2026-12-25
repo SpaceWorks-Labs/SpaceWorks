@@ -7,6 +7,7 @@ import { deleteDetail, saveDetail } from "./api";
 import { fields, textValue, typedValue } from "./fieldPresentation";
 import { savedDetailsKey, type SavedField } from "./types";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedDraft } from "../../lib/unsavedWork";
 
 export function SavedDetailEditor({ actorId, presentation, saved, version }: {
   actorId: number; presentation: typeof fields[number]; saved?: SavedField; version: number;
@@ -15,6 +16,8 @@ export function SavedDetailEditor({ actorId, presentation, saved, version }: {
   const client = useQueryClient();
   const [text, setText] = useState(textValue(saved?.value));
   const [contact, setContact] = useState(() => saved?.value && typeof saved.value === "object" && "name" in saved.value ? saved.value : { name: "", relationship: "", phone: "" });
+  const [touched, setTouched] = useState(false);
+  useUnsavedDraft(touched, [text, contact]);
   const [consent, setConsent] = useState(!presentation.sensitive);
   const [deleted, setDeleted] = useState(false);
   const [baseVersion, setBaseVersion] = useState(version);
@@ -30,16 +33,16 @@ export function SavedDetailEditor({ actorId, presentation, saved, version }: {
     setNeedsReview(true);
     return refresh();
   };
-  const update = useMutation({ mutationFn: () => saveDetail(presentation.key, presentation.key === "emergency_contact" ? contact : typedValue(presentation.key, text), { operation_id: operationId, expected_version: baseVersion }), onSuccess: result => { setBaseVersion(result.version); setOperationId(crypto.randomUUID()); setDeleteOperationId(crypto.randomUUID()); return refresh(); }, onError: reloadIfStale });
-  const remove = useMutation({ mutationFn: () => deleteDetail(presentation.key, { operation_id: deleteOperationId, expected_version: baseVersion }), onSuccess: result => { setBaseVersion(result.version); setDeleteOperationId(crypto.randomUUID()); setDeleted(true); setText(""); setContact({ name: "", relationship: "", phone: "" }); return refresh(); }, onError: reloadIfStale });
+  const update = useMutation({ mutationFn: () => saveDetail(presentation.key, presentation.key === "emergency_contact" ? contact : typedValue(presentation.key, text), { operation_id: operationId, expected_version: baseVersion }), onSuccess: result => { setTouched(false); setBaseVersion(result.version); setOperationId(crypto.randomUUID()); setDeleteOperationId(crypto.randomUUID()); return refresh(); }, onError: reloadIfStale });
+  const remove = useMutation({ mutationFn: () => deleteDetail(presentation.key, { operation_id: deleteOperationId, expected_version: baseVersion }), onSuccess: result => { setBaseVersion(result.version); setDeleteOperationId(crypto.randomUUID()); setDeleted(true); setTouched(false); setText(""); setContact({ name: "", relationship: "", phone: "" }); return refresh(); }, onError: reloadIfStale });
   const pending = update.isPending || remove.isPending;
-  const changed = () => { setOperationId(crypto.randomUUID()); update.reset(); setDeleted(false); };
+  const changed = () => { setTouched(true); setOperationId(crypto.randomUUID()); update.reset(); setDeleted(false); };
   const stale = version > baseVersion || needsReview;
   const valueError = update.error instanceof StructuredApiError && update.error.status === 400
     && update.error.code === "invalid_field_type" ? update.error.message : undefined;
   const generalError = remove.error ?? (valueError ? null : update.error);
   return <form className="grid gap-3 rounded-card border border-line p-4" onSubmit={event => { event.preventDefault(); if (!pending && consent && !stale) update.mutate(); }}>
-    {version > baseVersion && !pending ? <LiveStatus as="div"><p>{t`This saved value changed. Your draft is still here.`}</p><button className="desk-button" type="button" onClick={() => { setText(textValue(saved?.value)); setContact(saved?.value && typeof saved.value === "object" && "name" in saved.value ? saved.value : { name: "", relationship: "", phone: "" }); setBaseVersion(version); setNeedsReview(false); setDeleteOperationId(crypto.randomUUID()); remove.reset(); changed(); }}>{t`Review current saved value`}</button></LiveStatus> : null}
+    {version > baseVersion && !pending ? <LiveStatus as="div"><p>{t`This saved value changed. Your draft is still here.`}</p><button className="desk-button" type="button" onClick={() => { setText(textValue(saved?.value)); setContact(saved?.value && typeof saved.value === "object" && "name" in saved.value ? saved.value : { name: "", relationship: "", phone: "" }); setBaseVersion(version); setNeedsReview(false); setDeleteOperationId(crypto.randomUUID()); remove.reset(); changed(); setTouched(false); }}>{t`Review current saved value`}</button></LiveStatus> : null}
     {presentation.key === "emergency_contact" ? <fieldset className="grid gap-3"><legend className="font-semibold text-ink">{t`Emergency contact`}</legend>
       {valueError ? <p className="text-sm text-danger" role="alert">{valueError}</p> : null}
       {(["name", "relationship", "phone"] as const).map(key => <Field key={key} label={key === "name" ? t`Contact name` : key === "phone" ? t`Contact phone` : t`Relationship`}>

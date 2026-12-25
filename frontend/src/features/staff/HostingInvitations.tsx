@@ -19,6 +19,7 @@ import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
 import { UnitLimitNote, useUnitLimited } from "./units/unitLimit";
+import { anyFilled, useUnsavedWork } from "../../lib/unsavedWork";
 
 const PAGE_SIZE = 24;
 const EMPTY = { invitee_email: "", space_name: "", note: "" };
@@ -84,6 +85,7 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
   const [created, setCreated] = useState<HostingInvitationCreated | null>(null);
   const [alreadyInvited, setAlreadyInvited] = useState(false);
   const submitting = useRef(false);
+  useUnsavedWork(anyFilled(form));
   const invitations = useHostingInvitations(scope, page, available);
   useStepBackPage(invitations, page, setPage);
   const create = useCreateHostingInvitation(scope);

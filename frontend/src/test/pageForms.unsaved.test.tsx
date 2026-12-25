@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { SavedDetailEditor } from "../features/accountSavedDetails/SavedDetailEditor";
+import { fields } from "../features/accountSavedDetails/fieldPresentation";
 import { PublicBookingForm } from "../features/bookings/PublicBookingForm";
 import type { PublicBookableSpace } from "../features/bookings/publicBookingsApi";
 import { NoticeForm } from "../features/community/notices/NoticeForm";
@@ -12,22 +14,30 @@ import type { Incident } from "../features/incidents/api";
 import { IncidentTriage } from "../features/incidents/IncidentTriage";
 import { EventRegistrationForm } from "../features/inventory/EventRegistrationForm";
 import { PublicEventFeedbackPage } from "../features/inventory/PublicEventFeedbackPage";
+import { InvitationRequestForm } from "../features/members/InvitationRequestForm";
 import { MemberEventFeedback } from "../features/members/MemberEventFeedback";
+import type { Programme } from "../features/organizations/idProgrammes/api";
+import { ProgrammeSettings } from "../features/organizations/idProgrammes/ProgrammeSettings";
 import { StaffClaimForm } from "../features/staff/eventReimbursements/StaffClaimForm";
 import { ReviewWorkbench } from "../features/staff/hackathonAdmission/ReviewWorkbench";
+import { HostingInvitations } from "../features/staff/HostingInvitations";
 import { PostingEditor } from "../features/staff/mentorDesk/PostingEditor";
 import { ChatTemplateForm } from "../features/staff/platformParity/ChatTemplateForm";
 import { AnnouncementForm } from "../features/staff/platformSpaces/AnnouncementForm";
+import { PlanForm } from "../features/staff/platformSpaces/PlanForm";
+import { ShopSettingsForm } from "../features/staff/shop/ShopSettingsForm";
+import { TechnicianForm } from "../features/staff/technicians/TechnicianForm";
 import { hasUnsavedWork } from "../lib/unsavedWork";
 
 // leave-guard-r2 F3: the page forms with long text. Untouched: no question. Typed: one. Put back: none again.
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../lib/api", async original => ({ ...await original<typeof import("../lib/api")>(), staffRequest: request, memberRequest: request,
+vi.mock("../lib/api", async original => ({ ...await original<typeof import("../lib/api")>(), staffRequest: request, memberRequest: request, publicV1Request: request,
   tenantMemberRequest: (_slug: string, path: string, init?: RequestInit) => request(path, init), tenantPublicRequest: (_slug: string, path: string, init?: RequestInit) => request(path, init),
   getAccessToken: () => null, refreshAccessToken: () => Promise.resolve(false) }));
 vi.mock("../lib/tenant", async original => ({ ...await original<typeof import("../lib/tenant")>(),
   useTenantPath: () => (path = "") => `/${path}`, useTenant: () => ({ mode: "single", makerspaceId: 1, bootstrap: { makerspace: { id: 1, name: "Lab" }, branding: {}, theme: {}, modules: [], features: [], charges_tracked: {} } }) }));
 vi.mock("../features/payments/PricePreview", () => ({ PricePreview: () => null }));
+vi.mock("../features/staff/DomainSettingsSection", () => ({ DomainSettingsSection: () => null }));
 vi.mock("../features/help/PageHelp", () => ({ PageHelp: () => null }));
 
 const survey = { event: { title: "Wood workshop", starts_at: "2026-11-01T10:00:00Z", ends_at: "2026-11-01T12:00:00Z" }, mode: "anonymous", requires_auth: false, certificate: null,
@@ -39,8 +49,16 @@ const review = { id: 81, event_id: 42, version: 1, state: "assigned", round: 1, 
 const scope = { accountId: 1, actorId: 1, makerspaceId: 2, eventId: 3 };
 const incident = { id: 7, status: "reported", severity: "high", area: "machines", resolution_note: "First look." } as unknown as Incident;
 const room = { public_token: "room", name: "Bay", kind: "bench", approval_mode: "instant", custom_form: null, timezone: "UTC" } as unknown as PublicBookableSpace;
+const programme = { id: 3, organization: 1, organization_slug: "org", makerspace: 1, name: "Student ID", slug: "student", description: "For students", status: "draft",
+  registration_open: false, requires_approval: true, id_prefix: "ST", next_sequence: 1, validity_mode: "none", valid_until: null, validity_days: null, photo_mode: "none",
+  form_schema: [{ key: "size", label: "Size", type: "choice", options: ["S", "M"], required: false, placement: "hidden" }], public_verify: false, email_daily_cap: 0,
+  counts: { all: 0, pending: 0, approved: 0, rejected: 0, revoked: 0 }, can_manage: true, created_at: "", updated_at: "" } as Programme;
 beforeEach(() => {
   request.mockReset().mockImplementation(async (path: string) => {
+    if (path === "/config") return { hosting_requests: { enabled: true } };
+    if (path.includes("settings-authority")) return { modules: [{ module: "shop", space_manager: false, grant_id: null, keys: ["shop_policy_text", "shop_pickup_note"].map(key => ({ key, editable: true, via: null, locked: false, code: null, lock_note: "" })) }] };
+    if (path.includes("shop") && path.endsWith("/settings/")) return { policy_text: "No returns.", pickup_note: "" };
+    if (path.includes("machine-types")) return [{ id: 5, name: "Laser" }];
     if (path.includes("my-application-reviews")) return [{ id: 1, event_id: 7, event_title: "Workshop", name: "Review", criteria: [] }];
     if (path.includes("my-reviews")) return { assignments: [{ id: 2, state: "assigned", allowed_actions: ["submit"], application: { id: 4, alias: "A", answers: [] } }] };
     if (path.includes("application-reviews")) return review;
@@ -67,6 +85,13 @@ const cases: Case[] = [
   ["a ticket order", <EventTicketShop key="11" makerspaceSlug="lab" makerspaceId={1} publicToken="tok" ordersHref={() => "/"} />, /^Emails of the other people/],
   ["public event feedback", <PublicEventFeedbackPage key="12" />, /What did you learn/],
   ["a member's event feedback", <MemberEventFeedback key="13" makerspaceId={1} makerspaceSlug="lab" registrationId={9} feedbackPath="/feedback" certificate={null} />, /What did you learn/, "Leave feedback"],
+  ["a hosting plan", <PlanForm key="14" onDone={vi.fn()} />, /^Description/],
+  ["the shop settings", <ShopSettingsForm key="15" makerspaceId={2} />, /^Shop policy/],
+  ["a hosting invitation", <HostingInvitations key="16" scope={{ organizationId: 1 }} />, /^Note \(optional\)/],
+  ["an ID programme", <ProgrammeSettings key="17" programme={programme} />, /^Description/],
+  ["the options of a join question", <ProgrammeSettings key="18" programme={programme} />, /^Options, one per line/],
+  ["a request for an invitation", <InvitationRequestForm key="19" slug="lab" />, /^Message/],
+  ["a saved detail", <SavedDetailEditor key="20" actorId={1} version={1} saved={undefined} presentation={fields.find(row => row.key === "dietary_needs")!} />, /^Dietary needs/],
 ];
 it.each(cases)("%s: untouched holds nothing, typed text does, put back it does not", async (_name, tree, label, open, value = "A long text") => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -80,5 +105,17 @@ it.each(cases)("%s: untouched holds nothing, typed text does, put back it does n
   fireEvent.change(field, { target: { value } });
   expect(hasUnsavedWork()).toBe(true);
   fireEvent.change(field, { target: { value: loaded } });
+  await waitFor(() => expect(hasUnsavedWork()).toBe(false));
+});
+
+// leave-guard-r3 F3: the dialog sees typed text by itself, but no choice; a ticked channel was lost without a question.
+it("a technician's ticked channel is unsaved work, ticked back it is not", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter><TechnicianForm makerspaceId={2} technician={null} canSetCoverage onClose={vi.fn()} /></MemoryRouter></QueryClientProvider>);
+  const channel = (await screen.findAllByRole<HTMLInputElement>("checkbox")).find(box => !box.disabled && !box.checked)!;
+  expect(hasUnsavedWork()).toBe(false);
+  fireEvent.click(channel);
+  expect(hasUnsavedWork()).toBe(true);
+  fireEvent.click(channel);
   await waitFor(() => expect(hasUnsavedWork()).toBe(false));
 });

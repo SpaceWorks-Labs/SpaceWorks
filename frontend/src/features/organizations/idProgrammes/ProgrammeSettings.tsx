@@ -9,6 +9,7 @@ import { useUpdateProgramme, type Programme, type Question } from "./api";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { keepTyped } from "../../../lib/keepTyped";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** The programme as it is now, from a 409 `stale_version` (someone saved first), else null. */
 function staleCurrent(error: unknown): Programme | null {
@@ -40,6 +41,8 @@ function ProgrammeSettingsForm({ programme }: { programme: Programme }) {
   const set =<K extends keyof Programme>(key: K, value: Programme[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const setQuestion = (index: number, patch: Partial<Question>) =>
     set("form_schema", draft.form_schema.map((question, i) => (i === index ? { ...question, ...patch } : question)));
+  useUnsavedWork(Object.entries({ ...draft, form_schema: withOptions(draft.form_schema, optionDrafts) })
+    .some(([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline[key as keyof Programme])));
   const input = "desk-input min-h-11";
   const label = "grid gap-1 text-xs font-semibold text-muted";
   const usesDays = draft.validity_mode === "days";

@@ -62,7 +62,10 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
   }
   if (!technician && kind === "in_house") body.person_id = Number(person);
   const ready = (kind === "in_house" && !technician ? !!person : !!form.name.trim()) && Object.keys(body).length > 0;
-  return <Modal open title={technician ? technician.name : t`Add technician`} onClose={onClose}>
+  // The dialog notices typed text by itself, but not a ticked channel, a covered machine type or a chosen person.
+  const changed = technician ? Object.keys(body).length > 0
+    : Boolean(person) || JSON.stringify([form, channels, coverage]) !== JSON.stringify([initial.fields, initial.channels, initial.coverage]);
+  return <Modal open confirmDiscard={changed ? t`Your unsaved changes will be lost.` : undefined} title={technician ? technician.name : t`Add technician`} onClose={onClose}>
     <form className="grid gap-3" onSubmit={event => {
       event.preventDefault();
       if (!ready || save.isPending) return;

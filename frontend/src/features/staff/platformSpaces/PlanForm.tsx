@@ -10,6 +10,7 @@ import { currencyExponent, minorToDecimal } from "../../../lib/money";
 import { moduleKeys, moduleLabel, moduleList } from "../../../lib/moduleLabels";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { boxText, readTypedNumber } from "../../../lib/typedNumber";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const MIB = 1024 * 1024;
 const PLAN_FIELDS = ["name", "key", "price_minor", "currency", "billing_period", "trial_days", "description"];
@@ -37,11 +38,15 @@ export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => v
   const save = useSavePlan(plan?.id ?? null);
   const dry = useDryRunPlan(plan?.id ?? 0);
   const [preview, setPreview] = useState<{ body: PlanBody; spaces: OverLimitSpace[]; total?: number } | null>(null);
-  const [draft, setDraft] = useState(() => draftOf(plan));
+  const [loaded] = useState(() => draftOf(plan));
+  const [draft, setDraft] = useState(loaded);
   // The form takes the place of the plan list, so the keyboard would otherwise be left on a button that is gone.
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => { first.current?.focus(); }, []);
   const [over, setOver] = useState<{ spaces: OverLimitSpace[]; total?: number } | null>(null);
+  // A feature ticked off and on again moves to the end of the list, which is no change.
+  const content = (row: Draft) => JSON.stringify({ ...row, modules: [...row.modules].sort() });
+  useUnsavedWork(!over && content(draft) !== content(loaded));
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(current => ({ ...current, [key]: value }));
   // r4 F3 (decision 2326): every box is read by the one reader. These are type="number" boxes, whose text uses a point
   // ("en-US"); text the browser could not read arrives as boxText's mark and is refused, never "no limit".

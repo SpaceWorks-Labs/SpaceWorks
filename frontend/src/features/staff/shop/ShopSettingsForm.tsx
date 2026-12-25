@@ -13,6 +13,7 @@ import { SHOP_NUMBER_FIELDS, SHOP_SETTING_DEFAULTS, shopSettingsPatch, shopSetti
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Shop policy and switches reuse the same per-key authority as every other module. */
 export function ShopSettingsForm({ makerspaceId }: { makerspaceId: number }) {
@@ -25,6 +26,7 @@ export function ShopSettingsForm({ makerspaceId }: { makerspaceId: number }) {
   const [values, setValues] = useState<ShopSettingValues | null>(null);
   useEffect(() => { if (query.data) setValues({ ...SHOP_SETTING_DEFAULTS, ...query.data }); }, [query.data]);
   const patch = values && query.data ? shopSettingsPatch(values, query.data, editable) : {};
+  useUnsavedWork(Object.keys(patch).length > 0);
   const problem = values ? shopSettingsProblem(values) : "";
   const save = useMutation({ mutationFn: () => saveSettings(makerspaceId, patch),
     onSuccess: saved => client.setQueryData(staffShopKeys.settings(makerspaceId), saved),

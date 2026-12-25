@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const SRC = join(__dirname, "..");
 const BASELINE = join(__dirname, "unsavedWork.baseline.json");
 /** The list may never be longer than this. Lower it when forms are fixed; raising it needs a reason in the commit. */
-const LONGEST = 183;
+const LONGEST = 176;
 function sources(directory: string, out: string[] = []): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const full = join(directory, entry.name);
@@ -22,7 +22,7 @@ const files = sources(SRC).map(full => ({ name: relative(SRC, full).split("\\").
 const offenders = (pattern: RegExp, allowed: string[]) => files.filter(file => pattern.test(file.text) && !allowed.includes(file.name)).map(file => file.name);
 
 /** The ways a file tells the guard about its unsaved text, directly or through a shared part that does. */
-const REGISTERS = /\buse(?:UnsavedWork|UnsavedDraft|UnsavedChanges|ServerDraft)(?:<[^;()]*>)?\(|<(?:UnsavedWork|SettingsActions|SettingsEditorActions|DirtySaveBar)\b|\bconfirmDiscard=|\bleaveGuard=/;
+const REGISTERS = /\buse(?:UnsavedWork|UnsavedDraft|UnsavedGuard|UnsavedChanges|ServerDraft)(?:<[^;()]*>)?\(|<(?:UnsavedWork|SettingsActions|SettingsEditorActions|DirtySaveBar)\b|\bconfirmDiscard=|\bleaveGuard=/;
 const TYPED = /<textarea\b|<input\b(?![^>]*type="(?:checkbox|radio|file|hidden|search|range|color)")|<(?:MarkdownEditor|RichTextEditor|FormBuilderV2|CustomFormFields|FormV2Fields)\b/;
 const HOLDER = /<form\b|<FormPageLayout\b|<textarea\b|<(?:Modal|ConfirmDialog)\b/;
 /** Fields that only draw a parent's draft are the parent's to report: a file counts when it keeps state or has its own form. */

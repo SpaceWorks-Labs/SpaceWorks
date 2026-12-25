@@ -7,6 +7,7 @@ import { StructuredApiError, tenantPublicRequest } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { anyFilled, useUnsavedWork } from "../../lib/unsavedWork";
 
 type Ack = { detail: string };
 
@@ -20,6 +21,7 @@ const EMPTY = { name: "", email: "", phone: "", message: "", website: "" };
  */
 export function InvitationRequestForm({ slug }: { slug: string }) {
   const [form, setForm] = useState(EMPTY);
+  useUnsavedWork(anyFilled({ ...form, website: "" }));
   const submit = useMutation({
     mutationFn: () =>
       tenantPublicRequest<Ack>(slug, `/public/${slug}/invitation-requests`, {

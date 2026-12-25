@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest, memberRequestBlob } from "../../../lib/api";
 import { requireUrl, safeStorageUrl } from "../../../lib/urlSafety";
+import { startDownload } from "../../../lib/unsavedWork";
 
 export type HolderCertificate = { id: number; event_id: number; event_title: string; event_date: string; issuer_name: string;
   kind: string; kind_title: string; award: string; status: "pending" | "rendering" | "active" | "failed" | "revoked";
@@ -50,7 +51,7 @@ export function useCertificateImage(makerspaceId: number) {
 export function useCertificatePdf(makerspaceId: number) {
   const client = useQueryClient();
   return useMutation({ mutationFn: (id: number) => memberRequest<{ url: string }>(`/member/makerspaces/${makerspaceId}/event-certificates/${id}/download/`),
-    onSuccess: async (result) => { await client.invalidateQueries({ queryKey: holderKey(makerspaceId) }); window.location.assign(requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`)); } });
+    onSuccess: async (result) => { await client.invalidateQueries({ queryKey: holderKey(makerspaceId) }); startDownload(requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`)); } });
 }
 
 /** LinkedIn's "Add to profile" link, built in the browser. Only offered when the certificate is publicly verifiable. */

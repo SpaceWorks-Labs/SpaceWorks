@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { post, type Page } from "./parityRequest";
 import { requireUrl, safeStorageUrl } from "../../../lib/urlSafety";
+import { startDownload } from "../../../lib/unsavedWork";
 
 export type MoveStatus = "requested" | "approved" | "exporting" | "exported" | "rejected" | "failed" | "cancelled";
 export type SelfhostMove = {
@@ -43,6 +44,6 @@ export function useMoveAction(id: string, action: MoveAction) {
 export function useMoveDownload() {
   return useMutation({
     mutationFn: (id: string) => post<{ url: string; expires_at: string }>(`${BASE}/${id}/download-url`),
-    onSuccess: link => window.location.assign(requireUrl(safeStorageUrl(link.url), t`The download address is invalid.`)),
+    onSuccess: link => startDownload(requireUrl(safeStorageUrl(link.url), t`The download address is invalid.`)),
   });
 }

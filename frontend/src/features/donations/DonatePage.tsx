@@ -22,6 +22,7 @@ import { NonprofitNote } from "./NonprofitNote";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { usePageRestored } from "../../lib/usePageRestored";
+import { agreeToLeave } from "../../lib/unsavedWork";
 
 type Frequency = "once" | Interval;
 
@@ -84,7 +85,7 @@ export function DonatePage() {
       }
       if (result.checkout_url) {
         const url = safeExternalUrl(result.checkout_url);
-        if (url) { rememberGiftCheckout(result.status_token); window.location.assign(url); return; }
+        if (url) { rememberGiftCheckout(result.status_token); agreeToLeave(); window.location.assign(url); return; }
         setBadCheckout(true);
         setDone(result);
         return;

@@ -14,6 +14,7 @@ import { OfflinePayment, type OfflineCollection } from "../members/MemberPayment
 import { payLinkRequest } from "./financeApi";
 import { isRetryable } from "../../lib/api/errors";
 import { PayLinkComplete, payLinkHome, rememberCheckoutToken, settledPayment } from "./PayLinkComplete";
+import { agreeToLeave } from "../../lib/unsavedWork";
 
 export type PayLink = OfflineCollection & {
   makerspace: string; label: string; amount: string; currency: string; status: string; expires_at: string;
@@ -40,7 +41,7 @@ export function PayLinkPage() {
       if (!url) throw new Error(t`The checkout address is invalid.`);
       return url;
     },
-    onSuccess: url => { rememberCheckoutToken(token); setLeaving(true); window.location.assign(url); },
+    onSuccess: url => { rememberCheckoutToken(token); setLeaving(true); agreeToLeave(); window.location.assign(url); },
   });
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {

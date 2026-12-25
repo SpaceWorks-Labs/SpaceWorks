@@ -57,7 +57,7 @@ export function BackupRestorePanel({ makerspaceId, isSuperadmin }: { makerspaceI
   const restoreDetail = useQuery({ queryKey: ["restore-operation", activeRestore?.id], queryFn: () => getRestore(activeRestore!.id), enabled: Boolean(activeRestore), refetchInterval: 1000 });
   const createDeployment = useMutation({ onMutate: getJobSession, mutationFn: requestDeploymentBackup, onSuccess: (job, _variables, session) => { trackJob({ key: `backup:${job.id}`, label: t`Deployment backup`, makerspaceId: 0, status: job.status, endpoint: "/admin/platform/backups", collectionId: job.id }, session); return client.invalidateQueries({ queryKey: deploymentKey }); } });
   const saveSettings = useMutation({ mutationFn: updateBackupSettings, onSuccess: (data) => { client.setQueryData(["backup-settings"], data); toast(t`Backup settings saved.`); } });
-  const download = useMutation({ mutationFn: issueBackupDownload, onSuccess: ({ url }) => window.location.assign(requireUrl(safeStorageUrl(url), t`The download address is invalid.`)) });
+  const download = useMutation({ mutationFn: issueBackupDownload, onSuccess: ({ url }) => startDownload(requireUrl(safeStorageUrl(url), t`The download address is invalid.`)) });
   const startRestore = useMutation({ mutationFn: ({ archive, kind }: { archive: string; kind: "rollback_in_place" | "disaster" }) => requestRestore(archive, kind), onSuccess: () => { setRestoreOpen(false); return client.invalidateQueries({ queryKey: ["restore-operations"] }); } });
   const decision = useMutation({ mutationFn: ({ id, value }: { id: string; value: "proceed" | "reset" | "abort" }) => decideRestore(id, value), onSuccess: () => client.invalidateQueries({ queryKey: ["restore-operations"] }) });
 
@@ -103,6 +103,7 @@ export function BackupRestorePanel({ makerspaceId, isSuperadmin }: { makerspaceI
 
 import { QueryContent } from "../../components/layouts/LayoutFrame";
 import type { ReactNode } from "react";
+import { startDownload } from "../../lib/unsavedWork";
 function BackupQuery({ query, resource, children }: { query: Parameters<typeof adminQueryState>[0]; resource: string; children: ReactNode }) {
   return <QueryContent state={adminQueryState(query, resource)}>{children}</QueryContent>;
 }

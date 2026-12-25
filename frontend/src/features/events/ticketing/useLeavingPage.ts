@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { agreeToLeave } from "../../../lib/unsavedWork";
 
 const GIVE_UP_MS = 10_000;
 
@@ -13,5 +14,5 @@ export function useLeavingPage() {
     window.addEventListener("pageshow", stay);
     return () => { window.clearTimeout(timer); window.removeEventListener("pageshow", stay); };
   }, [leaving]);
-  return { leaving, leave: (href: string) => { setLeaving(true); window.location.assign(href); } };
+  return { leaving, leave: (href: string) => { setLeaving(true); agreeToLeave(); window.location.assign(href); } };
 }

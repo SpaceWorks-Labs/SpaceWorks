@@ -9,6 +9,7 @@ import { uploadCardPhoto as uploadMemberPhoto } from "../memberCard/api";
 import { photoConsentRecord } from "../memberCard/photoConsentVersion";
 import { requireUrl, safeDownloadOrExternalUrl } from "../../../lib/urlSafety";
 import { uploadToStorage } from "../../../lib/storageUpload";
+import { startDownload } from "../../../lib/unsavedWork";
 
 // A staff card has no photo, e-mail or extras (those routes answer 404), so the page hides those actions.
 export type CardKind = "member_card" | "programme_card" | "event_card" | "staff_card";
@@ -130,7 +131,7 @@ export function useWalletPass(card: MyCard) {
     }
     if (job.state !== "succeeded") throw new Error(t`The wallet pass isn't ready. Try again in a minute.`);
     const target = job.save_url || (await memberRequest<{ url: string }>(`/member/card-jobs/${job.id}/result`)).url;
-    window.location.assign(requireUrl(safeDownloadOrExternalUrl(target), t`The download address is invalid.`));
+    startDownload(requireUrl(safeDownloadOrExternalUrl(target), t`The download address is invalid.`));
   } });
 }
 

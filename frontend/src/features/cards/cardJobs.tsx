@@ -11,6 +11,7 @@ import { staffRequest } from "../../lib/api";
 import { isRetryable } from "../../lib/api/errors";
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
+import { startDownload } from "../../lib/unsavedWork";
 
 export type CardJobKind = "bulk_sheet" | "bulk_per_person" | "zip" | "email" | "programme_invites";
 
@@ -57,7 +58,7 @@ export function useCancelCardJob(listPath: string) {
 
 export async function openJobResult(id: number) {
   const link = await staffRequest<{ url: string }>(`/admin/card-jobs/${id}/result`);
-  window.location.assign(requireUrl(safeStorageUrl(link.url), t`The download address is invalid.`));
+  startDownload(requireUrl(safeStorageUrl(link.url), t`The download address is invalid.`));
 }
 
 const STATE_LABELS: Record<CardJob["state"], string> = {

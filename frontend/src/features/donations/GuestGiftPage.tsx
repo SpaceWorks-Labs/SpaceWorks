@@ -14,6 +14,7 @@ import { GiftStatusView } from "./GiftStatusView";
 import { GuestPaidClaim } from "./GuestPaidClaim";
 import { isRetryable } from "../../lib/api/errors";
 import { usePageRestored } from "../../lib/usePageRestored";
+import { agreeToLeave } from "../../lib/unsavedWork";
 
 /** A guest's own gift, reached only by the signed link they were given (or emailed with the receipt). */
 export function GuestGiftPage() {
@@ -32,7 +33,7 @@ export function GuestGiftPage() {
     },
     onSuccess: result => {
       const url = safeExternalUrl(result.checkout_url);
-      if (url) { rememberGiftCheckout(token); window.location.assign(url); }
+      if (url) { rememberGiftCheckout(token); agreeToLeave(); window.location.assign(url); }
       else client.setQueryData(donationKeys.gift(token), result);
     },
   });

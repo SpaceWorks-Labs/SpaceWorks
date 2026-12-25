@@ -8,6 +8,7 @@ import {
   type CertificateSummary,
 } from "./eventFeedbackApi";
 import { eventErrorText } from "./eventUi";
+import { startDownload } from "../../lib/unsavedWork";
 
 export function EventCertificateActions({ certificate, eventId, makerspaceId }: {
   certificate: CertificateSummary;
@@ -27,7 +28,7 @@ export function EventCertificateActions({ certificate, eventId, makerspaceId }: 
       {certificate.status === "active" || certificate.status === "pending" || certificate.status === "failed" ? <button className="desk-button" type="button" disabled={download.isPending} onClick={() => download.mutate(certificate.id, {
         // line-web-02-r4 F8: useCertificateDownload already ran safeStorageUrl and threw on a refusal, so it
         // reaches the alert below instead of doing nothing.
-        onSuccess: (result) => window.location.assign(result.url),
+        onSuccess: (result) => startDownload(result.url),
       })}>{downloadLabel}</button> : null}
       {certificate.status === "active" ? <button className="desk-button-danger" type="button" disabled={revoke.isPending} onClick={() => setConfirmRevoke(true)}>{t`Revoke`}</button> : null}
       {certificate.status === "revoked" ? <button className="desk-button-success" type="button" disabled={reissue.isPending} onClick={() => reissue.mutate(certificate.id)}>{t`Reissue`}</button> : null}

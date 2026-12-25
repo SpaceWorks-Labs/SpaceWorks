@@ -11,6 +11,7 @@ import { savePng, useIssued, type IssuedRow } from "./issueApi";
 import { EventPanelPager } from "../EventPanelPager";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { eventErrorText } from "../eventUi";
+import { startDownload } from "../../../lib/unsavedWork";
 
 const REASONS = [{ value: "staff_revoked", label: t`Withdrawn by organisers` }, { value: "attendance_corrected", label: t`Records corrected` },
   { value: "event_cancelled", label: t`Event cancelled` }];
@@ -23,7 +24,7 @@ function Row({ row, eventId, onChanged }: { row: IssuedRow; eventId: number; onC
     if (action === "png") return savePng(eventId, row);
     if (action === "download") {
       const result = await staffRequest<{ url: string }>(`/admin/event-certificates/${row.id}/download/`);
-      window.location.assign(requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`)); return;
+      startDownload(requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`)); return;
     }
     await staffRequest(`/admin/event-certificates/${row.id}/${action}/`, { method: "POST", body: JSON.stringify(action === "revoke" ? { reason } : {}) });
   }, onSuccess: (_value, action) => { if (action === "revoke" || action === "reissue" || action === "download") onChanged(); } });

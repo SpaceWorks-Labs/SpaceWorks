@@ -16,6 +16,7 @@ import { ServerReportViews } from "./ServerReportViews";
 import { ReportHubFilters } from "./ReportHubFilters";
 import { filterReports } from "./reportGroups";
 import { usePinnedReports } from "./usePinnedReports";
+import { presetRange } from "./reportPeriods";
 import type { ReportViewState } from "./reportViewsApi";
 import { PAYMENT_STATUSES, PAYMENT_SUBJECTS } from "../paymentsApi";
 import { isRetryable } from "../../../lib/api/errors";
@@ -105,9 +106,8 @@ export function OperationsReports({
   const setPreset = (value: string) => {
     setRangePreset(value);
     if (value === "custom") return;
-    const end = new Date(); const start = new Date(); start.setDate(start.getDate() - Number(value) + 1);
-    const date = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-    setStartDate(date(start)); setEndDate(date(end));
+    const { start, end } = presetRange(value, makerspace.timezone || "UTC");
+    setStartDate(start); setEndDate(end);
   };
   const selectReport = (key: string) => { setSelectedReport(key); setColumns([]); };
 
@@ -132,7 +132,7 @@ export function OperationsReports({
           query={query} group={group} onQuery={setQuery} onGroup={setGroup} />
         <OperationsReportPicker reports={shownReports} selected={selectedReport} onSelect={selectReport} pinned={pinned} />
         <div className="mb-5"><SegmentedControl label={t`Date range`} value={rangePreset} onChange={setPreset}
-          options={[{ value: "7", label: t`7 days` }, { value: "30", label: t`30 days` }, { value: "90", label: t`Quarter` }, { value: "custom", label: t`Custom` }]} /></div>
+          options={[{ value: "7", label: t`7 days` }, { value: "30", label: t`30 days` }, { value: "90", label: t`90 days` }, { value: "month", label: t`This month` }, { value: "last_month", label: t`Last month` }, { value: "custom", label: t`Custom` }]} /></div>
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0 flex-1 basis-64">

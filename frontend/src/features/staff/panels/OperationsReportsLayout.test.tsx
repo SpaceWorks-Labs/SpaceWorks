@@ -46,6 +46,15 @@ it("applies a seven-day range while keeping custom date fields available", async
   fireEvent.change(screen.getByLabelText("Start"), { target: { value: "2026-01-01" } });
   expect(screen.getByRole("radio", { name: "Custom" })).toHaveAttribute("aria-checked", "true");
 });
+it("asks for the whole previous month (persona-fx-setup F5)", async () => {
+  panel();
+  fireEvent.click(await screen.findByRole("radio", { name: "Last month" }));
+  const start = (screen.getByLabelText("Start") as HTMLInputElement).value;
+  const end = (screen.getByLabelText("End") as HTMLInputElement).value;
+  expect(start.slice(8)).toBe("01");
+  expect(new Date(new Date(end).getTime() + 86400000).toISOString().slice(8, 10)).toBe("01");
+  expect(start.slice(0, 7)).toBe(end.slice(0, 7));
+});
 it("groups the report navigation and hides reports whose module is off (#183B)", () => {
   const onSelect = vi.fn();
   render(<OperationsReportNavigation reports={[report, { ...report, key: "booking-utilization", title: "Booking utilization", available: false, unavailable_reason: "Needs Bookings module" }]} selected="summary" onSelect={onSelect} />);

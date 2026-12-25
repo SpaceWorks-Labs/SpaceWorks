@@ -3,7 +3,7 @@ import type { BadgeReceipt } from "./eventBadges/deskBadgeApi";
 import type { OfflineRoster, QueuedCheckIn, SyncOutcome } from "./eventCheckInOfflineApi";
 import { expired as isExpired } from "../../lib/encryptedIndexedDb";
 import {
-  allRecords, assemble, commit, hasLeftovers, onlyNames, onlyUnsentGuests, openDatabase, readRecords, unsentCount, withoutNames,
+  allRecords, assemble, commit, hasLeftovers, onlyLostGuests, onlyNames, onlyUnsentGuests, openDatabase, readRecords, unsentCount, withoutNames,
   type OfflineCheckInState, type Records,
 } from "./eventCheckInOfflineRecords";
 
@@ -36,13 +36,18 @@ const split = (state: OfflineCheckInState | null) => ({
   work: hasLeftovers(state) ? withoutNames(state!) : null,
 });
 
-/** Take the attendee list off this device. Only a record from before the split needs a write for that. */
-async function dropNames(db: IDBDatabase, scope: string) {
+type NameRecord = "names" | "again";
+/** The attendee list, and the guests to check in again. */
+const ALL_NAMES: NameRecord[] = ["names", "again"];
+
+/** Take the attendee list, or all names, off this device. Only a record from before the split needs a write for that. */
+async function dropNames(db: IDBDatabase, scope: string, which: NameRecord[] = ["names"]) {
   for (;;) {
     const records = await readRecords(db, scope);
-    if (!records.names) return;
-    const next = records.names.split ? { names: null } : { ...split(await assemble(db, records)), names: null };
-    if (await commit(db, scope, records, next)) return;
+    const there = which.filter(name => records[name]);
+    if (!there.length) return;
+    const old = there.includes("names") && !records.names!.split ? split(await assemble(db, records)) : {};
+    if (await commit(db, scope, records, { ...old, ...Object.fromEntries(there.map(name => [name, null])) })) return;
   }
 }
 
@@ -51,8 +56,8 @@ async function leftovers(db: IDBDatabase, scope: string): Promise<OfflineCheckIn
   for (;;) {
     const records = await readRecords(db, scope);
     const state = await assemble(db, records);
-    if (state || !records.work) return state;
-    if (await commit(db, scope, records, { work: null })) return null;
+    if (state || !(records.work || records.again)) return state;
+    if (await commit(db, scope, records, { work: null, again: null })) return null;
   }
 }
 
@@ -63,11 +68,13 @@ async function update(scope: string, change: (state: OfflineCheckInState) => voi
       const records = await readRecords(db, scope);
       const state = await assemble(db, records);
       if (!state || (!sendOnlyToo && isSendOnly(state))) return null;
+      const { lost } = state;
       change(state);
+      const again = state.lost === lost ? {} : { again: onlyLostGuests(state) };
       const work = hasLeftovers(state) || !isSendOnly(state) ? withoutNames(state) : null;
       const next = records.names && !records.names.split ? { ...split(state), work }
         : state.namesRemoved && state.roster.registrations.length ? { names: onlyUnsentGuests(state), work } : { work };
-      if (await commit(db, scope, records, next)) return state;
+      if (await commit(db, scope, records, { ...next, ...again })) return state;
     }
   });
 }
@@ -85,8 +92,11 @@ export async function saveOfflineRoster(scope: string, roster: OfflineRoster, is
       const stored = await assemble(db, records);
       if (stored && unsentCount(stored)) throw new UnsentCheckInsError(stored);
       // Refusals nobody has noted yet stay beside the new list.
-      const next: OfflineCheckInState = { ...onlyNames(roster), conflicts: stored?.conflicts ?? [], ...(stored?.lost ? { lost: stored.lost } : {}) };
-      if (await commit(db, scope, records, { names: onlyNames(roster), work: hasLeftovers(next) ? withoutNames(next) : null }, isCurrent)) return next;
+      // So do the guests to check in again: the new list leaves out whoever is checked in already (decision 2341).
+      const again = stored && onlyLostGuests(stored, roster);
+      const next: OfflineCheckInState = { ...onlyNames(roster), conflicts: stored?.conflicts ?? [],
+        ...(stored?.lost ? { lost: stored.lost, lostGuests: again?.roster.registrations } : {}) };
+      if (await commit(db, scope, records, { names: onlyNames(roster), work: hasLeftovers(next) ? withoutNames(next) : null, again }, isCurrent)) return next;
     }
     return null;
   });
@@ -144,7 +154,7 @@ async function adoptUnsent(db: IDBDatabase, scope: string): Promise<OfflineCheck
       badgeReceipts: union(mine?.badgeReceipts, left.state.badgeReceipts), conflicts: union(mine?.conflicts, left.state.conflicts) });
     if (!await commit(db, scope, own, { work: state })) continue;
     taken = state;
-    if (await commit(db, left.scope, left.records, { names: null, work: null })) return state;
+    if (await commit(db, left.scope, left.records, { names: null, work: null, again: null })) return state;
   }
 }
 
@@ -154,9 +164,9 @@ export async function countUnsentOfOtherAccounts(scope: string) {
     (await leftInOtherSessions(db, scope, false)).reduce((sum, item) => sum + unsentCount(item.state), 0));
 }
 
-/** Offline check-in was switched off for the event: the attendee list goes, unsent work stays. */
+/** Offline check-in was switched off for the event: every name goes, unsent work stays. */
 export async function removeOfflineNames(scope: string) {
-  await withDatabase(db => dropNames(db, scope));
+  await withDatabase(db => dropNames(db, scope, ALL_NAMES));
 }
 
 /** The attendee list goes, except the names of the guests whose check-ins were not sent (decision 2341). */
@@ -166,13 +176,13 @@ async function keepUnsentGuests(scope: string, change: (state: OfflineCheckInSta
       const records = await readRecords(db, scope);
       const state = await assemble(db, records);
       if (!state || !hasLeftovers(state)) {
-        if (await commit(db, scope, records, { names: null, work: null })) return null;
+        if (await commit(db, scope, records, { names: null, work: null, again: null })) return null;
         continue;
       }
       change(state);
-      const names = onlyUnsentGuests(state), work = withoutNames(state);
-      const shown = { ...work, roster: { ...work.roster, registrations: names?.roster.registrations ?? [] } };
-      const written = await commit(db, scope, records, { names, work }).catch(() => null);
+      const names = onlyUnsentGuests(state), again = onlyLostGuests(state), work = withoutNames(state);
+      const shown = { ...work, lostGuests: again?.roster.registrations, roster: { ...work.roster, registrations: names?.roster.registrations ?? [] } };
+      const written = await commit(db, scope, records, { names, work, again }).catch(() => null);
       if (written) return shown;
       if (written === null) {
         // Full storage: the list still goes, and the names are at least shown now.
@@ -244,17 +254,18 @@ export async function noteConflicts(scope: string, noted: SyncOutcome[]) {
 /** Everything of this event goes, unsent work included: only on the person's word. */
 export async function wipeOfflineState(scope: string) {
   await withDatabase(async db => {
-    while (!await commit(db, scope, await readRecords(db, scope), { names: null, work: null })) { /* another tab wrote: again */ }
+    while (!await commit(db, scope, await readRecords(db, scope), { names: null, work: null, again: null })) { /* another tab wrote: again */ }
   });
 }
 
 /** Names first and each event by itself, so one that fails keeps no other event's names here. */
-async function sweep(chosen: (scope: string, records: Records) => boolean) {
+async function sweep(chosen: (scope: string, records: Records) => NameRecord[]) {
   await withDatabase(async db => {
     const failures: unknown[] = [];
     for (const [scope, records] of await allRecords(db)) {
-      if (!chosen(scope, records)) continue;
-      await dropNames(db, scope).catch((cause: unknown) => { failures.push(cause); });
+      const which = chosen(scope, records);
+      if (!which.length) continue;
+      await dropNames(db, scope, which).catch((cause: unknown) => { failures.push(cause); });
       await leftovers(db, scope).catch(() => null);
     }
     if (failures.length) throw failures[0];
@@ -263,7 +274,7 @@ async function sweep(chosen: (scope: string, records: Records) => boolean) {
 
 /** Sign-out and session expiry: attendee names go, unsent work waits for the same account (decision 2271). */
 export async function wipeOfflineScopes(prefix: string) {
-  await sweep(scope => scope.startsWith(prefix));
+  await sweep(scope => scope.startsWith(prefix) ? ALL_NAMES : []);
 }
 
 /** Runs when the app starts and in the service worker. A record from before the split is split here, while there is room. */
@@ -275,5 +286,5 @@ export async function pruneExpiredOfflineStates() {
       if (state) await commit(db, scope, records, split(state)).catch(() => false);
     }
   });
-  await sweep((_scope, records) => Boolean(records.names && isExpired(records.names.expiresAt)));
+  await sweep((_scope, records) => ALL_NAMES.filter(name => records[name] && isExpired(records[name].expiresAt)));
 }

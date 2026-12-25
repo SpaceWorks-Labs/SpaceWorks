@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
 import { openEncryptedDatabase, transactionDone, encryptBytes, requestValue } from "../../lib/encryptedIndexedDb";
-import { UnsentCheckInsError, countUnsentOfOtherAccounts, noteConflicts, refuseOfflineState, removeOfflineNames, loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster } from "./eventCheckInOfflineStore";
+import { UnsentCheckInsError, countUnsentOfOtherAccounts, noteConflicts, refuseOfflineState, removeOfflineNames, loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster, startNewStationSignIn, tickOffLost, wipeOfflineState } from "./eventCheckInOfflineStore";
 import type { OfflineRoster } from "./eventCheckInOfflineApi";
 
 const roster: OfflineRoster = {
@@ -189,6 +189,72 @@ describe("unsent work outlives the roster and the session (screens-01b-r2 F1, de
     expect(await loadOfflineState("session:person:5%3Athree%3Aweb:staff:8")).toBeNull();
     expect(await countUnsentOfOtherAccounts(other)).toBe(1);
     expect(await loadOfflineState(scope)).toMatchObject({ operations: [op] });
+  });
+});
+
+describe("the guests to check in again keep their names (journeys-leads-2-r4 F1)", () => {
+  const scope = "station:door";
+  const at = (time: string) => vi.setSystemTime(new Date(time));
+  const person = (registration_id: number, name: string) => ({ registration_id, name, checkin_token: `CODE-${registration_id}`, host_waiver_state: "on_file" as const });
+  const lease = { ...roster, expires_at: "2026-10-10T08:00:00Z", sync_deadline: "2026-10-11T00:00:00Z",
+    registrations: [person(1, "Asha Rao"), person(2, "Bo Lee"), person(3, "Cleo Unrelated")] };
+  const op = (id: string, checkin_token: string) => ({ operation_id: id, checkin_token, reported_occurred_at: "2026-10-10T01:00:00Z" });
+  const text = async () => JSON.stringify(await loadOfflineState(scope));
+  const keys = async () => {
+    const db = await openEncryptedDatabase("spaceworks-event-checkin-v1", 1, []);
+    try { return await requestValue(db.transaction("blobs").objectStore("blobs").getAllKeys()); } finally { db.close(); }
+  };
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); at("2026-10-10T01:00:00Z");
+    await saveOfflineRoster(scope, lease);
+    await queueOfflineCheckIn(scope, op("a", "CODE-1"));
+    await queueOfflineCheckIn(scope, op("b", "CODE-2"));
+    await startNewStationSignIn(scope);
+    // The next list holds only who is not checked in yet.
+    await saveOfflineRoster(scope, { ...lease, lease_token: "new", registrations: [person(3, "Cleo Unrelated")] });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("beside a list without them, after another download, sign-in and refusal, and after the list expired", async () => {
+    const lostGuests = [{ name: "Asha Rao" }, { name: "Bo Lee" }];
+    expect(await loadOfflineState(scope)).toMatchObject({ lostGuests, roster: { registrations: [{ name: "Cleo Unrelated" }] } });
+    expect(await saveOfflineRoster(scope, { ...lease, registrations: [] })).toMatchObject({ lostGuests, roster: { registrations: [] } });
+    await saveOfflineRoster(scope, { ...lease, registrations: [person(3, "Cleo Unrelated")] });
+    at("2026-10-10T09:00:00Z");
+    await pruneExpiredOfflineStates();
+    expect(await loadOfflineState(scope)).toMatchObject({ lostGuests, namesRemoved: true });
+    expect(await text()).not.toContain("Cleo Unrelated");
+    await startNewStationSignIn(scope);
+    expect(await refuseOfflineState(scope, "Refused")).toMatchObject({ lostGuests });
+    expect(await loadOfflineState(scope)).toMatchObject({ lostGuests });
+    at("2026-10-11T00:00:01Z");
+    await pruneExpiredOfflineStates();
+    expect((await loadOfflineState(scope))?.lost).toHaveLength(2);
+    expect(await text()).not.toMatch(/Asha|Bo Lee/);
+    expect(await keys()).toEqual([`unsent|${scope}`]);
+  });
+  it("until each is ticked off, and a scan of a named guest's code finds nobody on the list", async () => {
+    await tickOffLost(scope, "a");
+    expect(await text()).not.toContain("Asha Rao");
+    expect(await text()).toContain("Bo Lee");
+    expect((await loadOfflineState(scope))?.roster.registrations.map(row => row.name)).toEqual(["Cleo Unrelated"]);
+    await tickOffLost(scope, "b");
+    expect(await text()).not.toContain("Bo Lee");
+    // The record with their names is gone; the list and the work record, which names nobody, stay.
+    expect((await keys()).sort()).toEqual([scope, `unsent|${scope}`]);
+  });
+  it.each([
+    ["signed out", () => wipeOfflineScopes("station:")],
+    ["switched off", () => removeOfflineNames(scope)],
+  ])("not on a device that is %s, by a plain delete", async (_how, leave) => {
+    await leave();
+    expect(await keys()).toEqual([`unsent|${scope}`]);
+    expect((await loadOfflineState(scope))?.lost).toHaveLength(2);
+    expect(await text()).not.toMatch(/Asha|Bo Lee|Cleo/);
+  });
+  it("not after everything was discarded", async () => {
+    await wipeOfflineState(scope);
+    expect(await keys()).toEqual([]);
   });
 });
 

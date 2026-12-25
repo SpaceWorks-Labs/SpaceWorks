@@ -6,13 +6,14 @@ import { formatLocale } from "../../lib/format";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { offlineSyncOutcomeLabel } from "./checkInLabels";
 import type { SyncOutcome } from "./eventCheckInOfflineApi";
-import { unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineStore";
+import { findGuest } from "./eventCheckInOfflineRecords";
+import { isSendOnly, unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineStore";
 
 /** What is left once the attendee list is gone: never removed without a word (decision 2271). */
 export function UnsentWork({ state, tooLate, switchedOff }: { state: OfflineCheckInState; tooLate: boolean; switchedOff: boolean }) {
   const deadline = new Date(state.roster.sync_deadline).toLocaleString(formatLocale());
   if (!unsentCount(state)) return switchedOff || state.lost?.length ? null : <p className="text-muted">{t`Everything on this device was sent. Download the roster to scan again.`}</p>;
-  const names = guestNames(state);
+  const names = (item: { checkin_token: string }) => findGuest(state.roster.registrations, item)?.name ?? "";
   const named = state.operations.some(item => names(item));
   return <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-2 text-warn-ink">
     <p className="font-semibold">{tooLate
@@ -27,16 +28,9 @@ export function UnsentWork({ state, tooLate, switchedOff }: { state: OfflineChec
   </div>;
 }
 
-/** The name of a record's guest, from whichever attendee list is on this device. */
-function guestNames({ roster }: OfflineCheckInState) {
-  return (item: { checkin_token?: string; registration_id?: number }) => roster.registrations.find(row => item.checkin_token
-    ? row.checkin_token === item.checkin_token : row.registration_id === item.registration_id)?.name ?? "";
-}
-
 /** What an earlier PIN sign-in did not send: staff check these guests in again and tick them off (decision 2341). */
 export function CheckInAgain({ state, onDone }: { state: OfflineCheckInState; onDone: (operationId: string) => Promise<void> }) {
   const heading = useRef<HTMLParagraphElement>(null);
-  const names = guestNames(state);
   const lost = state.lost ?? [];
   if (!lost.length) return null;
   return <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-2 text-warn-ink">
@@ -45,10 +39,12 @@ export function CheckInAgain({ state, onDone }: { state: OfflineCheckInState; on
       one: "# record from before the PIN was entered again can no longer be sent.", other: "# records from before the PIN was entered again can no longer be sent." })}</LiveStatus>
     <p>{t`Check these guests in again with their ticket, then tick them off here.`}</p>
     <ul className="grid gap-2">{lost.map(item => {
-      const guest = names(item) || t`Name no longer on this device`;
+      const listed = findGuest(state.roster.registrations, item);
+      const guest = (listed ?? findGuest(state.lostGuests ?? [], item))?.name || t`Name no longer on this device`;
       const recordedAt = new Date(item.occurred_at).toLocaleString(formatLocale());
       return <li key={item.operation_id} className="flex flex-wrap items-center justify-between gap-2 border-t border-warn pt-2">
-        <span className="min-w-0 break-words"><strong>{guest}</strong><br />{item.checkin_token ? t`Checked in ${ph({ recordedAt })}` : t`Badge printed ${ph({ recordedAt })}`}</span>
+        <span className="min-w-0 break-words"><strong>{guest}</strong><br />{item.checkin_token ? t`Checked in ${ph({ recordedAt })}` : t`Badge printed ${ph({ recordedAt })}`}
+          {listed || isSendOnly(state) ? null : <span className="block">{t`Not on the current list: already checked in, or cancelled.`}</span>}</span>
         <button type="button" className="desk-button" aria-label={t`Tick off ${ph({ guest })}, ${ph({ recordedAt })}`}
           onClick={() => { void onDone(item.operation_id).then(() => heading.current?.focus()); }}>{t`Tick off`}</button>
       </li>; })}</ul>

@@ -1,18 +1,20 @@
 import type { BadgeReceipt } from "./eventBadges/deskBadgeApi";
-import type { OfflineRoster, QueuedCheckIn, SyncOutcome } from "./eventCheckInOfflineApi";
+import type { OfflineRoster, OfflineRosterRegistration, QueuedCheckIn, SyncOutcome } from "./eventCheckInOfflineApi";
 import { openEncryptedDatabase, requestValue, transactionDone, keyFor, encryptBytes, decryptBytes, expired as isExpired } from "../../lib/encryptedIndexedDb";
 
 /**
- * How an event's offline check-in lies on the device (screens-01b-r3 F2). One event has two records: the attendee
- * list under `scope` (after a refusal only the guests of unsent check-ins), and what was never sent under
- * `unsent|scope`, which holds no name. So taking the names away is
- * always a delete and needs no storage. A record without `split` was written before that and holds both.
+ * How an event's offline check-in lies on the device (screens-01b-r3 F2). One event has up to three records: the
+ * attendee list under `scope` (after a refusal only the guests of unsent check-ins); the guests to check in again under
+ * `again|scope`, who outlive that list until the server's deadline; and what was never sent under `unsent|scope`, which
+ * holds no name. So taking names away is always a delete and needs no storage. A record without `split` was written
+ * before that and holds list and work.
  */
 const DB_NAME = "spaceworks-event-checkin-v1";
 const DB_VERSION = 1;
 const KEY_STORE = "keys";
 const BLOB_STORE = "blobs";
 const WORK = "unsent|";
+const AGAIN = "again|";
 
 /** A check-in or badge print that no sign-in can send any more: that guest has to be checked in again (decision 2341). */
 export type LostCheckIn = { operation_id: string; checkin_token?: string; registration_id?: number; occurred_at: string };
@@ -27,6 +29,8 @@ export type OfflineCheckInState = {
   badgeReceipts?: BadgeReceipt[];
   /** Left by an earlier PIN sign-in of this station; listed until staff tick each guest off. */
   lost?: LostCheckIn[];
+  /** The guests of `lost`, by name. Never part of the list, so nobody is scanned against them. */
+  lostGuests?: OfflineRosterRegistration[];
   /**
    * The attendee list is gone (roster expired, signed out, or refused); only unsent work is left (decision 2271).
    * After a refusal `roster.registrations` still names the guests of that work, and nobody else.
@@ -37,7 +41,8 @@ export type OfflineCheckInState = {
 };
 
 type StoredBlob = { scope: string; expiresAt: string; iv: ArrayBuffer; ciphertext: ArrayBuffer; split?: true };
-export type Records = { names?: StoredBlob; work?: StoredBlob };
+export type Records = { names?: StoredBlob; work?: StoredBlob; again?: StoredBlob };
+type Changes = { names?: OfflineCheckInState | null; work?: OfflineCheckInState | null; again?: OfflineCheckInState | null };
 
 export function openDatabase() {
   return openEncryptedDatabase(DB_NAME, DB_VERSION, [{ name: KEY_STORE }, { name: BLOB_STORE, keyPath: "scope" }]);
@@ -51,29 +56,34 @@ export function unsentCount(state: OfflineCheckInState | null) {
 export const hasLeftovers = (state: OfflineCheckInState | null) => unsentCount(state) > 0 || Boolean(state?.conflicts?.length || state?.lost?.length);
 
 export const withoutNames = (state: OfflineCheckInState): OfflineCheckInState => ({
-  ...state, namesRemoved: true, roster: { ...state.roster, registrations: [], badges: undefined },
+  ...state, lostGuests: undefined, namesRemoved: true, roster: { ...state.roster, registrations: [], badges: undefined },
 });
 export const onlyNames = (roster: OfflineRoster): OfflineCheckInState => ({ roster, operations: [], conflicts: [], lastSyncedAt: null });
 
-/** The guests of what was not sent, without anybody else. */
-function unsentGuests(state: OfflineCheckInState) {
-  const codes = new Set([...state.operations, ...state.lost ?? []].map(item => item.checkin_token));
-  const people = new Set([...state.badgeReceipts ?? [], ...state.lost ?? []].map(item => item.registration_id));
-  return state.roster.registrations.filter(row => (row.checkin_token && codes.has(row.checkin_token)) || people.has(row.registration_id))
-    .map(({ registration_id, checkin_token, name, host_waiver_state }) => ({ registration_id, checkin_token, name, host_waiver_state }));
+type GuestRef = { checkin_token?: string; registration_id?: number };
+export const findGuest = (rows: OfflineRosterRegistration[], item: GuestRef) => rows.find(row =>
+  item.checkin_token ? row.checkin_token === item.checkin_token : row.registration_id === item.registration_id);
+
+/** A record of these guests and nobody else: it goes at the server's deadline, and at once when the names must leave. */
+function onlyGuests(rows: OfflineRosterRegistration[], items: GuestRef[], roster: OfflineRoster): OfflineCheckInState | null {
+  const found = new Map(items.map(item => findGuest(rows, item)).filter(row => row !== undefined).map(row => [row.registration_id, row]));
+  const registrations = [...found.values()].map(({ registration_id, checkin_token, name, host_waiver_state }) => ({ registration_id, checkin_token, name, host_waiver_state }));
+  return registrations.length ? { namesRemoved: true, ...onlyNames({
+    ...roster, registrations, badges: undefined, expires_at: roster.sync_deadline }) } : null;
 }
 
-/** The list record after a refusal: it goes at the server's deadline, and at once when the names must leave. */
-export function onlyUnsentGuests(state: OfflineCheckInState): OfflineCheckInState | null {
-  const registrations = unsentGuests(state);
-  return registrations.length ? { namesRemoved: true, ...onlyNames({
-    ...state.roster, registrations, badges: undefined, expires_at: state.roster.sync_deadline }) } : null;
-}
+/** The list record after a refusal. */
+export const onlyUnsentGuests = (state: OfflineCheckInState) =>
+  onlyGuests(state.roster.registrations, [...state.operations, ...state.badgeReceipts ?? []], state.roster);
+
+/** The guests to check in again, whatever becomes of the list; `roster` is a new list whose deadline counts from now on. */
+export const onlyLostGuests = (state: OfflineCheckInState, roster = state.roster) =>
+  onlyGuests([...state.lostGuests ?? [], ...state.roster.registrations], state.lost ?? [], roster);
 
 export async function readRecords(db: IDBDatabase, scope: string): Promise<Records> {
   const store = db.transaction(BLOB_STORE).objectStore(BLOB_STORE);
-  const [names, work] = await Promise.all([requestValue(store.get(scope)), requestValue(store.get(WORK + scope))]) as [StoredBlob?, StoredBlob?];
-  return { names, work };
+  const [names, work, again] = await Promise.all([scope, WORK + scope, AGAIN + scope].map(id => requestValue(store.get(id)))) as [StoredBlob?, StoredBlob?, StoredBlob?];
+  return { names, work, again };
 }
 
 /** Every event on this device: `[scope, records]`. */
@@ -81,9 +91,9 @@ export async function allRecords(db: IDBDatabase): Promise<Array<[string, Record
   const blobs = await requestValue(db.transaction(BLOB_STORE).objectStore(BLOB_STORE).getAll()) as StoredBlob[];
   const found = new Map<string, Records>();
   for (const blob of blobs) {
-    const work = blob.scope.startsWith(WORK);
-    const scope = work ? blob.scope.slice(WORK.length) : blob.scope;
-    found.set(scope, { ...found.get(scope), [work ? "work" : "names"]: blob });
+    const prefix = [WORK, AGAIN].find(start => blob.scope.startsWith(start)) ?? "";
+    const scope = blob.scope.slice(prefix.length);
+    found.set(scope, { ...found.get(scope), [prefix === WORK ? "work" : prefix === AGAIN ? "again" : "names"]: blob });
   }
   return [...found];
 }
@@ -100,8 +110,15 @@ async function decode(db: IDBDatabase, blob?: StoredBlob): Promise<OfflineCheckI
   } catch { return undefined; }
 }
 
-/** The two records as one state: with the attendee list while it is valid, else only what is left to send or note. */
+/** The records as one state, with the names of the guests to check in again until the server's deadline. */
 export async function assemble(db: IDBDatabase, records: Records): Promise<OfflineCheckInState | null> {
+  const state = await listAndWork(db, records);
+  const again = state?.lost?.length ? await decode(db, records.again) : undefined;
+  return state && again && !isExpired(again.roster.expires_at) ? { ...state, lostGuests: again.roster.registrations } : state;
+}
+
+/** With the attendee list while it is valid, else only what is left to send or note. */
+async function listAndWork(db: IDBDatabase, records: Records): Promise<OfflineCheckInState | null> {
   const names = await decode(db, records.names);
   const work = await decode(db, records.work) ?? (names && !records.names?.split ? names : undefined);
   if (names && !names.namesRemoved && !isExpired(names.roster.expires_at)) {
@@ -118,14 +135,13 @@ const sameBlob = (left?: StoredBlob, right?: StoredBlob) =>
   !left || !right ? left === right : String(new Uint8Array(left.iv)) === String(new Uint8Array(right.iv));
 
 /**
- * Write or delete (`null`) one or both records, only if nobody replaced what was read. Encryption cannot run inside
+ * Write or delete (`null`) one or more records, only if nobody replaced what was read. Encryption cannot run inside
  * an IndexedDB transaction, so a second tab may write between our read and our write; every write has a fresh IV,
  * which makes the IV a version number. False means: read again and start over.
  */
-export async function commit(db: IDBDatabase, scope: string, previous: Records,
-  next: { names?: OfflineCheckInState | null; work?: OfflineCheckInState | null }, allowed: () => boolean = () => true) {
+export async function commit(db: IDBDatabase, scope: string, previous: Records, next: Changes, allowed: () => boolean = () => true) {
   const changes: Array<{ id: string; key?: CryptoKey; blob?: StoredBlob }> = [];
-  for (const [id, state] of [[scope, next.names], [WORK + scope, next.work]] as const) {
+  for (const [id, state] of [[scope, next.names], [WORK + scope, next.work], [AGAIN + scope, next.again]] as const) {
     if (state === undefined) continue;
     if (state === null) { changes.push({ id }); continue; }
     const key = await keyFor(db, id);
@@ -135,11 +151,10 @@ export async function commit(db: IDBDatabase, scope: string, previous: Records,
   const transaction = db.transaction([KEY_STORE, BLOB_STORE], "readwrite");
   const done = transactionDone(transaction);
   const keys = transaction.objectStore(KEY_STORE), blobs = transaction.objectStore(BLOB_STORE);
-  const names = blobs.get(scope) as IDBRequest<StoredBlob | undefined>;
-  const work = blobs.get(WORK + scope) as IDBRequest<StoredBlob | undefined>;
+  const [names, work, again] = [scope, WORK + scope, AGAIN + scope].map(id => blobs.get(id) as IDBRequest<StoredBlob | undefined>);
   let written = false;
-  work.onsuccess = () => {
-    if (!sameBlob(names.result, previous.names) || !sameBlob(work.result, previous.work) || !allowed()) return;
+  again.onsuccess = () => {
+    if (!sameBlob(names.result, previous.names) || !sameBlob(work.result, previous.work) || !sameBlob(again.result, previous.again) || !allowed()) return;
     for (const { id, key, blob } of changes) {
       // The key goes in with its record: another tab may have deleted both since we read the key.
       if (key && blob) { keys.put(key, id); blobs.put(blob); } else { keys.delete(id); blobs.delete(id); }

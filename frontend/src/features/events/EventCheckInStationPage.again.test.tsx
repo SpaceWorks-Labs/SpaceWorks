@@ -80,8 +80,9 @@ it("names the guests to check in again after a new PIN, stores nobody else, and 
   expect(await loadOfflineState(SCOPE)).toBeNull();
 });
 
-it("downloads a new list at once, so the guests can be scanned while the names stay listed", async () => {
-  vi.mocked(downloadStationRoster).mockResolvedValue({ ...roster, lease_token: "new", lease_id: "next" });
+it("names the guests to check in again also when the new list leaves one out, until staff tick them off", async () => {
+  // The server's list holds only who is not checked in yet: Asha's first check-in had arrived, only its answer was lost.
+  vi.mocked(downloadStationRoster).mockResolvedValue({ ...roster, lease_token: "new", lease_id: "next", registrations: roster.registrations.slice(1) });
   await queueBadgeReceipt(SCOPE, { operation_id: "print", registration_id: 2, method: "offline", printed_at: "2026-10-10T01:01:00Z" });
   vi.mocked(resumeStationSession).mockReset().mockRejectedValue(refused);
   render(<MemoryRouter initialEntries={["/event-check-in/token"]}><Routes><Route path="/event-check-in/:stationToken" element={<EventCheckInStationPage />} /></Routes></MemoryRouter>);
@@ -91,11 +92,28 @@ it("downloads a new list at once, so the guests can be scanned while the names s
   expect(downloadStationRoster).toHaveBeenCalledTimes(1);
   const rows = screen.getAllByRole("listitem").filter(row => within(row).queryByRole("button", { name: /^Tick off/ }));
   expect(rows.map(row => row.textContent?.replace(/\d.*/, ""))).toEqual(["Asha RaoChecked in ", "Bo LeeChecked in ", "Bo LeeBadge printed "]);
+  const sentence = "Not on the current list: already checked in, or cancelled.";
+  expect(rows.map(row => within(row).queryByText(sentence) !== null)).toEqual([true, false, false]);
   expect(screen.queryByText("Cleo Unrelated")).toBeNull();
   expect((await loadOfflineState(SCOPE))?.lost).toHaveLength(3);
 
+  // She is named, not scannable: her ticket queues nothing.
+  fireEvent.click(screen.getByRole("button", { name: "Scan offline" }));
+  fireEvent.change(await screen.findByLabelText("Find an offline check-in code"), { target: { value: "CODE-1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find" }));
+  expect(await screen.findByText("That is not a check-in code for this event.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Confirm attendance" })).toBeNull();
+  expect((await loadOfflineState(SCOPE))?.operations).toEqual([]);
+  // That scan downloaded the list once more; her name is still there, and goes with the tick-off.
+  expect(downloadStationRoster).toHaveBeenCalledTimes(2);
+  expect(await stored()).toContain("Asha Rao");
+  fireEvent.click(screen.getByRole("button", { name: /^Tick off Asha Rao, / }));
+  await screen.findByText("2 records from before the PIN was entered again can no longer be sent.", { ignore: IGNORE_ANNOUNCER });
+  expect(await stored()).not.toContain("Asha Rao");
+  expect(await stored()).toContain("Bo Lee");
+
   fireEvent.click(screen.getByRole("button", { name: "Lock station" }));
-  expect(await screen.findByText("3 records of guests to check in again have not been ticked off yet.")).toBeVisible();
+  expect(await screen.findByText("2 records of guests to check in again have not been ticked off yet.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Discard and lock" }));
   await waitFor(async () => expect(await loadOfflineState(SCOPE)).toBeNull());
 });

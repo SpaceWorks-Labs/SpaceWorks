@@ -23,16 +23,21 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   const [pending, setPending] = useState<Pending | null>(null);
   const [sent, setSent] = useState("");
   const [seconds, setSeconds] = useState(10);
-  const operationId = useOperationId();
+  // A lost answer to a start or an unlock is asked for again under the same key. A stop is a new command each time (screens-02b-r4 F2).
+  const startId = useOperationId();
+  const unlockId = useOperationId();
+  const idOf = (action: Pending) => action.capability === "door.access" ? unlockId : startId;
   // A stop that failed is still said after this screen is left, also when the answer comes later (screens-02b L3).
   const stopFailed = useRef(false);
   const left = useRef(false);
   useEffect(() => { left.current = false; return () => { left.current = true; if (stopFailed.current) warnStopFailed("machine"); }; }, []);
   // "always": offline, a command must fail now, not wait and act on the machine when the connection returns.
-  const run = useMutation({ networkMode: "always", mutationFn: ({ capability, command, params }: Pending) => adaptersApi.command(
-    binding.id, capability, command, params, operationId({ binding: binding.id, capability, command, params }),
-  ),
-    onSuccess: (_row, action) => { stopFailed.current = false; operationId(null); setSent(t`${ph({ actionLabel: action.label })} sent to ${name}.`); setPending(null);
+  const run = useMutation({ networkMode: "always", mutationFn: (action: Pending) => {
+    const { capability, command, params } = action;
+    if (stops(action)) startId(null); // the stop ended every earlier start, so the next one is new too
+    return adaptersApi.command(binding.id, capability, command, params, stops(action) ? crypto.randomUUID() : idOf(action)({ binding: binding.id, capability, command, params }));
+  },
+    onSuccess: (_row, action) => { stopFailed.current = false; if (!stops(action)) idOf(action)(null); setSent(t`${ph({ actionLabel: action.label })} sent to ${name}.`); setPending(null);
       void client.invalidateQueries({ queryKey: adapterKeys.commands(makerspaceId, adapterId) }); },
     onError: (_error, action) => { setPending(null); if (!stops(action)) return; stopFailed.current = true; if (left.current) warnStopFailed("machine"); } });
   const control = binding.capabilities.includes("control");

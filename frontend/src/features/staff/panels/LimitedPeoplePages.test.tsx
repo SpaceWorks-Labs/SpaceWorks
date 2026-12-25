@@ -35,18 +35,18 @@ describe("LimitedPeopleTab", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows the limited ID programmes entry only while its switch is on", () => {
+  it("shows the limited ID programmes entry only while its switch is on", async () => {
     const off = show("cards", ["view_id_programmes"]);
     expect(screen.getByText("No card pages are switched on for your role in this space.")).toBeInTheDocument();
     expect(screen.queryByText("programmes")).toBeNull();
     off.unmount();
     show("cards", ["view_id_programmes"], ["membership.id_programmes"]);
-    expect(screen.getByText("programmes")).toBeInTheDocument();
+    expect(await screen.findByText("programmes")).toBeInTheDocument();
   });
 
-  it("shows the card design page to an approver", () => {
+  it("shows the card design page to an approver", async () => {
     show("cards", ["approve_card_designs"]);
-    expect(screen.getByText("design")).toBeInTheDocument();
+    expect(await screen.findByText("design")).toBeInTheDocument();
   });
 
   it("leaves Cards to the full panel for a card manager, and ignores tabs the actor may not open", () => {

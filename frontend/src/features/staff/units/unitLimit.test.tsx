@@ -114,7 +114,8 @@ describe("a role limited to one unit", () => {
 
   it("does not see ID programmes offered", async () => {
     wrap(<CardProgrammesPage makerspaceId={7} enabledFeatures={["membership.id_programmes"]} canViewProgrammes canApproveDesigns={false} />);
-    expect(await screen.findByText("ID programmes cover the whole space, and your role is limited to one unit.")).toBeVisible();
+    // The card page code is loaded on first use (aud-webperf F1), which can take longer than the default wait.
+    expect(await screen.findByText("ID programmes cover the whole space, and your role is limited to one unit.", {}, { timeout: 15_000 })).toBeVisible();
   });
 
   it("posts notices to its unit, and cannot edit a whole-space one", async () => {

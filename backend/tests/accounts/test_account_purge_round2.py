@@ -63,8 +63,9 @@ def test_an_invitation_request_is_blanked_without_any_other_tie_to_the_space(arc
 
 
 def test_an_invitation_request_stays_when_the_address_was_never_confirmed(archived):  # noqa: F811
-    tenant, other = f.space(), f.identity()
-    type(other).objects.filter(pk=other.pk).update(email=archived.email)
+    tenant = f.space()
+    type(archived).objects.filter(pk=archived.pk).update(email_verified_at=None)  # the fixture confirms it
+    archived.refresh_from_db()
     InvitationRequest.objects.create(makerspace=tenant, name="Someone", email=archived.email)
     assert tenant.pk not in tenant_ids(archived)
 

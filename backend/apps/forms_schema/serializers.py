@@ -67,3 +67,13 @@ class CustomFormSubmissionMixin(metaclass=serializers.SerializerMetaclass):
             file_resolver=self.custom_file_resolver,
         )
         return attrs
+
+
+class PrivateAnswerSerializer(serializers.Serializer):
+    """One sensitive answer, as finance staff open it (decision 2329)."""
+    id = serializers.CharField()
+    label = serializers.CharField()
+    type = serializers.CharField()
+    value = serializers.JSONField(allow_null=True)
+    display_labels = serializers.ListField(child=serializers.CharField(), required=False)
+    sensitive = serializers.BooleanField()

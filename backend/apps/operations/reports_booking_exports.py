@@ -4,6 +4,7 @@ from django.utils.translation import gettext
 import json
 
 from apps.accounts import rbac
+from apps.bookings.answer_disclosure import listed_answers
 from apps.bookings.models import Booking
 from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from rest_framework.exceptions import ValidationError
@@ -46,5 +47,6 @@ def build_answers(makerspace_id, *, subject_kind, subject_id, limit=None, date_r
         "ends_at": row.ends_at, "status": row.status,
         # Preserve the stored answer/schema snapshot; a later form edit does not
         # relabel historical answers. No token, note or payment fields are read.
-        "answers": json.dumps(row.custom_answers, ensure_ascii=False),
+        # A private answer is named, never quoted (decision 2329).
+        "answers": json.dumps(listed_answers(row), ensure_ascii=False),
     } for row in rows])

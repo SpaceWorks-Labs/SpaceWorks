@@ -21,6 +21,7 @@ from apps.admin_api.views_member_memberships import (
     AdminRequestRevokeView,
     AdminWaiverView,
 )
+from apps.admin_api.views_member_request_answers import AdminRequestPrivateAnswersView
 from apps.admin_api.views_member_request_files import AdminRequestFileView
 from apps.admin_api.views_memberships import (
     MembershipListCreateView,
@@ -52,6 +53,7 @@ roster_urlpatterns = [
     path("makerspace/<int:makerspace_id>/membership-invitations", AdminInvitationView.as_view(), name="admin-membership-invitations"),
     path("membership-requests/<int:pk>/approve", AdminRequestApproveView.as_view(), name="admin-membership-request-approve"),
     path("membership-requests/<int:pk>/revoke", AdminRequestRevokeView.as_view(), name="admin-membership-request-revoke"),
+    path("membership-requests/<int:pk>/private-answers", AdminRequestPrivateAnswersView.as_view(), name="admin-membership-request-private-answers"),
     path("membership-requests/<int:pk>/files/<int:asset_id>", AdminRequestFileView.as_view(), name="admin-membership-request-file"),
     path("memberships/<int:pk>/revoke", AdminMembershipRevokeM2View.as_view(), name="admin-membership-revoke-m2"),
     path("memberships/<int:pk>/role", AdminMembershipRoleM2View.as_view(), name="admin-membership-role-m2"),

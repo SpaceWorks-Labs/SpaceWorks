@@ -1,0 +1,334 @@
+{
+  "booking": {
+    "finance_row": {
+      "id": 12,
+      "public_token": "00000000-0000-0000-0000-00000000000c",
+      "space_id": 3,
+      "member_id": 5,
+      "name": "Asha",
+      "email": "asha@example.test",
+      "phone": "",
+      "starts_at": "2036-11-01T10:00:00Z",
+      "ends_at": "2036-11-01T11:00:00Z",
+      "status": "confirmed",
+      "arrived_at": null,
+      "note": "",
+      "custom_answers": {
+        "version": 2,
+        "form_id": "room-3",
+        "form_revision": 1,
+        "answers": [
+          {
+            "id": "purpose",
+            "label": "Purpose",
+            "type": "short_text",
+            "value": "Build a chair"
+          },
+          {
+            "id": "access",
+            "label": "Access needs",
+            "type": "multi_choice",
+            "withheld": true,
+            "sensitive": true
+          },
+          {
+            "id": "rating",
+            "label": "Note for reviewers",
+            "type": "short_text",
+            "withheld": true
+          }
+        ]
+      },
+      "private_answers": "readable",
+      "cancelled_at": null,
+      "status_before_cancel": "",
+      "restore_until": null,
+      "created_at": "2036-11-01T10:00:00Z",
+      "payment": null,
+      "space_name": "Room",
+      "decision_reason": "",
+      "departed_at": null,
+      "departures": [],
+      "open_issue_id": null,
+      "requested_price": null,
+      "linked_event": null,
+      "is_house": false,
+      "organization_name": null,
+      "event": null
+    },
+    "staff_row": {
+      "id": 12,
+      "public_token": "00000000-0000-0000-0000-00000000000c",
+      "space_id": 3,
+      "member_id": 5,
+      "name": "Asha",
+      "email": "asha@example.test",
+      "phone": "",
+      "starts_at": "2036-11-01T10:00:00Z",
+      "ends_at": "2036-11-01T11:00:00Z",
+      "status": "confirmed",
+      "arrived_at": null,
+      "note": "",
+      "custom_answers": {
+        "version": 2,
+        "form_id": "room-3",
+        "form_revision": 1,
+        "answers": [
+          {
+            "id": "purpose",
+            "label": "Purpose",
+            "type": "short_text",
+            "value": "Build a chair"
+          },
+          {
+            "id": "access",
+            "label": "Access needs",
+            "type": "multi_choice",
+            "withheld": true,
+            "sensitive": true
+          },
+          {
+            "id": "rating",
+            "label": "Note for reviewers",
+            "type": "short_text",
+            "withheld": true
+          }
+        ]
+      },
+      "private_answers": "stored",
+      "cancelled_at": null,
+      "status_before_cancel": "",
+      "restore_until": null,
+      "created_at": "2036-11-01T10:00:00Z",
+      "payment": null,
+      "space_name": "Room",
+      "decision_reason": "",
+      "departed_at": null,
+      "departures": [],
+      "open_issue_id": null,
+      "requested_price": null,
+      "linked_event": null,
+      "is_house": false,
+      "organization_name": null,
+      "event": null
+    },
+    "form": {
+      "schema_version": 2,
+      "form_id": "room-3",
+      "revision": 1,
+      "questions": [
+        {
+          "id": "purpose",
+          "type": "short_text",
+          "label": "Purpose",
+          "required": true,
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "access",
+          "type": "multi_choice",
+          "label": "Access needs",
+          "required": true,
+          "sensitive": true,
+          "options": [
+            {
+              "id": "ramp",
+              "label": "Ramp"
+            },
+            {
+              "id": "quiet",
+              "label": "Quiet room"
+            }
+          ],
+          "bounds": {},
+          "disclosure": {
+            "organizer": false,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "rating",
+          "type": "short_text",
+          "label": "Note for reviewers",
+          "required": false,
+          "disclosure": {
+            "organizer": false,
+            "reviewer": false,
+            "judge": false
+          },
+          "sensitive": false,
+          "bounds": {}
+        }
+      ]
+    },
+    "detail": {
+      "booking_id": 12,
+      "answers": [
+        {
+          "id": "access",
+          "label": "Access needs",
+          "type": "multi_choice",
+          "value": {
+            "option_ids": [
+              "ramp"
+            ]
+          },
+          "display_labels": [
+            "Ramp"
+          ],
+          "sensitive": true
+        }
+      ]
+    }
+  },
+  "application": {
+    "finance_row": {
+      "id": 21,
+      "kind": "request",
+      "state": "requested",
+      "invite_email": "",
+      "user": null,
+      "assigned_role": null,
+      "decision_note": "",
+      "created_at": "2036-11-01T10:00:00Z",
+      "decided_at": null,
+      "application_answers": {
+        "version": 2,
+        "form_id": "room-3",
+        "form_revision": 1,
+        "answers": [
+          {
+            "id": "purpose",
+            "label": "Purpose",
+            "type": "short_text",
+            "value": "Build a chair"
+          },
+          {
+            "id": "access",
+            "label": "Access needs",
+            "type": "multi_choice",
+            "withheld": true,
+            "sensitive": true
+          },
+          {
+            "id": "rating",
+            "label": "Note for reviewers",
+            "type": "short_text",
+            "withheld": true
+          },
+          {
+            "id": "cv",
+            "label": "CV",
+            "type": "file",
+            "sensitive": true,
+            "value": [
+              {
+                "asset_id": 5,
+                "name": "cv.pdf"
+              }
+            ]
+          }
+        ]
+      },
+      "private_answers": "readable",
+      "vouches": [],
+      "admission_payment": null,
+      "expires_at": null,
+      "changes_note": "",
+      "changes_requested_at": null,
+      "changes_rounds": 0,
+      "form_due_at": null,
+      "form_completed_at": null,
+      "hold_note": "",
+      "hold_until": null,
+      "via_invite": false
+    },
+    "staff_row": {
+      "id": 21,
+      "kind": "request",
+      "state": "requested",
+      "invite_email": "",
+      "user": null,
+      "assigned_role": null,
+      "decision_note": "",
+      "created_at": "2036-11-01T10:00:00Z",
+      "decided_at": null,
+      "application_answers": {
+        "version": 2,
+        "form_id": "room-3",
+        "form_revision": 1,
+        "answers": [
+          {
+            "id": "purpose",
+            "label": "Purpose",
+            "type": "short_text",
+            "value": "Build a chair"
+          },
+          {
+            "id": "access",
+            "label": "Access needs",
+            "type": "multi_choice",
+            "withheld": true,
+            "sensitive": true
+          },
+          {
+            "id": "rating",
+            "label": "Note for reviewers",
+            "type": "short_text",
+            "withheld": true
+          },
+          {
+            "id": "cv",
+            "label": "CV",
+            "type": "file",
+            "sensitive": true,
+            "value": [
+              {
+                "asset_id": 5,
+                "name": "cv.pdf"
+              }
+            ]
+          }
+        ]
+      },
+      "private_answers": "stored",
+      "vouches": [],
+      "admission_payment": null,
+      "expires_at": null,
+      "changes_note": "",
+      "changes_requested_at": null,
+      "changes_rounds": 0,
+      "form_due_at": null,
+      "form_completed_at": null,
+      "hold_note": "",
+      "hold_until": null,
+      "via_invite": false
+    },
+    "detail": {
+      "request_id": 21,
+      "answers": [
+        {
+          "id": "access",
+          "label": "Access needs",
+          "type": "multi_choice",
+          "value": {
+            "option_ids": [
+              "ramp"
+            ]
+          },
+          "display_labels": [
+            "Ramp"
+          ],
+          "sensitive": true
+        }
+      ]
+    }
+  }
+}

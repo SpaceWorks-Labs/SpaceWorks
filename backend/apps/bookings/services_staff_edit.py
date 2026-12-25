@@ -7,9 +7,8 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.forms_schema.validation import validate_answers
-
 from . import booking_authority
+from .answer_disclosure import edited_answers
 from .admission import require_feature, validate_admission
 from .exceptions import BookingInvalidTransition
 from .services_bookings import _audit, _locked_booking, _refresh
@@ -36,7 +35,7 @@ def edit_booking_details(booking, *, actor, **changes):
             raise ValidationError({"note": gettext("Must be a string of at most 5000 characters.")})
         locked.note = note.strip()
     if "custom_answers" in changes:
-        locked.custom_answers = validate_answers(space.custom_form, changes["custom_answers"])
+        locked.custom_answers = edited_answers(space.custom_form, locked, changes["custom_answers"])
     locked.save(update_fields=sorted(changes))
     _audit(space, actor, "booking.details_edited", locked, {"changed_fields": sorted(changes)})
     return _refresh(locked)

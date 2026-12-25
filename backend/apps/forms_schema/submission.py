@@ -220,7 +220,7 @@ def validate_submission(*, schema, payload, subject=None, context=None, file_res
                     or derivation["reviewed_as_of_date"] != context["as_of_date"]):
                 raise FormContextConflict("event_date_changed", gettext("Review age at the revised event start."),
                     event_date_revision=context["event_date_revision"], as_of_date=context["as_of_date"])
-    explicit_dobs = {row["value"] for row in answers if row["type"] == "date_of_birth"}
+    explicit_dobs = {row["value"] for row in answers if row["type"] == "date_of_birth" and row["id"] not in uncompared}
     inline_dobs = {item["source"]["date_of_birth"] for item in derivations.values()
                    if item["source"]["kind"] == "inline_dob"}
     if len(explicit_dobs | inline_dobs) > 1:

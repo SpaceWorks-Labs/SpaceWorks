@@ -10,10 +10,10 @@ from rest_framework import serializers
 from apps.audit import services as audit
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.bookings import notifications
+from apps.bookings.answer_disclosure import stored_form_answers
 from apps.bookings.exceptions import BookingInvalidTransition
 from apps.bookings.models import BookableSpace, Booking
 from apps.core.lock_order import lock_domain_parent
-from apps.forms_schema.validation import validate_answers
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
 from apps.bookings.submission_replay import matching_pending, replay_booking, save_result
@@ -146,9 +146,7 @@ def create_booking(
     )
     validate_admission(locked_space, booking, now=now, actor=actor,
                        override_reason=certification_override_reason)
-    booking.custom_answers = validate_answers(
-        locked_space.custom_form, custom_answers
-    )
+    booking.custom_answers = stored_form_answers(locked_space.custom_form, custom_answers)
     require_module_locked(locked_space.makerspace, 'bookings')
     if not house and (actor is None or (member is not None and actor.pk == member.pk)):  # decision 977: Who can use
         from apps.groupings.eligibility import require as require_eligible

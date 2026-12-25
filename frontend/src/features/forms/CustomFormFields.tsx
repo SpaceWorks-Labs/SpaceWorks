@@ -14,17 +14,19 @@ type V2FieldsProps = Omit<LegacyFieldsProps, "schema" | "answers" | "onChange" |
   uploadFiles?: React.ComponentProps<typeof FormV2Fields>["uploadFiles"];
   openFile?: React.ComponentProps<typeof FormV2Fields>["openFile"];
 };
+/** Questions whose answer is stored but private (version 2 forms only). */
+type Stored = { stored?: readonly string[] };
 type AnyFieldsProps = Omit<LegacyFieldsProps, "schema"> & { schema: VersionedCustomFormSchema };
 export function CustomFormFields(props: LegacyFieldsProps): React.JSX.Element | null;
-export function CustomFormFields(props: V2FieldsProps): React.JSX.Element;
-export function CustomFormFields(props: AnyFieldsProps): React.JSX.Element | null;
+export function CustomFormFields(props: V2FieldsProps & Stored): React.JSX.Element;
+export function CustomFormFields(props: AnyFieldsProps & Stored): React.JSX.Element | null;
 export function CustomFormFields(props: LegacyFieldsProps | V2FieldsProps | AnyFieldsProps) {
-  if (props.schema && !Array.isArray(props.schema)) return <V2Bridge {...props as V2FieldsProps} />;
+  if (props.schema && !Array.isArray(props.schema)) return <V2Bridge {...props as V2FieldsProps & Stored} />;
   return <LegacyCustomFormFields {...props as LegacyFieldsProps} />;
 }
-function V2Bridge(props: V2FieldsProps) {
+function V2Bridge(props: V2FieldsProps & Stored) {
   const [local, setLocal] = useState<FormState>({ answers: props.answers, derivations: {}, save_choices: {}, saved_detail_versions: {} });
-  return <fieldset disabled={props.disabled}><FormV2Fields schema={props.schema} errors={props.errors} renderAsset={props.renderAsset} context={props.context} uploadFiles={props.uploadFiles} openFile={props.openFile} value={props.formState ?? { ...local, answers: props.answers }} onChange={state => { setLocal(state); props.onChange(state.answers); props.onFormStateChange?.(state); }} /></fieldset>;
+  return <fieldset disabled={props.disabled}><FormV2Fields schema={props.schema} errors={props.errors} renderAsset={props.renderAsset} context={props.context} uploadFiles={props.uploadFiles} openFile={props.openFile} stored={props.stored} value={props.formState ?? { ...local, answers: props.answers }} onChange={state => { setLocal(state); props.onChange(state.answers); props.onFormStateChange?.(state); }} /></fieldset>;
 }
 
 function LegacyCustomFormFields({ schema, answers, onChange, errors = {}, disabled = false, yesNoAsCheckbox = false }: {

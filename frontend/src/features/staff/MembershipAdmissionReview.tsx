@@ -8,6 +8,7 @@ import { ActionControl, ListRow, RelativeTime, StatusPill } from "../../componen
 import { CustomAnswersView } from "../forms/CustomAnswersView";
 import type { AdmissionRequest, AdmissionVouch } from "../members/membershipAdmissionApi";
 import { admissionStateLabel } from "../members/membershipLabels";
+import { PrivateAnswers } from "./eventRoster/PrivateAnswers";
 import { PaymentReconcileActions, type PaymentSummary } from "./PaymentReconcileActions";
 import { RequestChangesDialog } from "./membershipLifecycle/RequestChangesDialog";
 import { HoldRequestDialog } from "./HoldRequestDialog";
@@ -56,6 +57,7 @@ export function MembershipAdmissionReview({ row, makerspaceId, manageable, canVi
         <button className="desk-button" disabled={declinePending} onClick={onDecline}>{row.state === "invited" ? t`Cancel invitation` : row.state === "awaiting_payment" ? t`Cancel application` : t`Decline`}</button>
       </div> : null}</div>} />
     {row.application_answers?.answers.length ? <details><summary className="cursor-pointer text-sm font-semibold text-ink">{t`Application answers`}</summary><div className="mt-3"><CustomAnswersView snapshot={row.application_answers} viewer="reviewer" renderFiles={(answer) => <ApplicationFileLinks value={answer.value} open={async (file) => openFileLink(await reviewApplicationFileLink(row.id, file.asset_id))} />} /></div></details> : null}
+    <PrivateAnswers kind="application" row={row} name={name} />
     {row.changes_note ? <p className="text-sm text-muted">{row.state === "changes_requested"
       ? t`Sent back for changes. Waiting for the applicant to edit and resubmit. Your note: “${ph({ changesNote: row.changes_note })}”`
       : t`Resubmitted after changes. Your note was: “${ph({ changesNote: row.changes_note })}”`}</p> : null}

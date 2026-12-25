@@ -4,13 +4,12 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.bookings.serializers_admin import (
     BookingAdminSerializer,
     EmptyActionSerializer,
 )
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
+from apps.bookings.serializers_reservation import booking_context
 from apps.bookings import services
 from apps.bookings.services_decisions import BookingDecisionSerializer, BookingRejectSerializer
 from apps.bookings.models import Booking
@@ -21,7 +20,6 @@ from apps.hardware_requests.view_helpers import (
     ERROR_404,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.payments.models import Payment
 
 
 BOOKING_409 = OpenApiResponse(ErrorSerializer, description=(
@@ -67,12 +65,7 @@ class _BookingActionView(APIView):
         serializer = self.body(data=request.data)
         serializer.is_valid(raise_exception=True)
         booking = self.operation(booking, actor=request.user, **serializer.validated_data)
-        context = scoped_payment_context(
-            request.user,
-            rbac.Action.MANAGE_BOOKINGS,
-            Payment.SubjectType.BOOKING,
-            [booking.pk],
-        )
+        context = booking_context(request.user, booking.space.makerspace_id, [booking])
         return Response(BookingAdminSerializer(booking, context=context).data)
 
 

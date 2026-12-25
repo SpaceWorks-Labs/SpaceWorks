@@ -58,8 +58,10 @@ export type CustomAnswerSnapshot = {
 };
 export type CustomAnswerSnapshotV2 = {
   version: 2; form_id: string; form_revision: number;
-  answers: { id: string; label: string; type: QuestionType; value?: unknown; derivation_id?: number; sensitive?: boolean; display_labels?: string[] }[];
+  answers: { id: string; label: string; type: QuestionType; value?: unknown; derivation_id?: number; sensitive?: boolean; display_labels?: string[]; withheld?: boolean }[];
 };
+/** A list names a private answer without its words (decision 2329). */
+export const isWithheld = (answer: object) => "withheld" in answer && answer.withheld === true;
 
 export const CHOICE_QUESTION_TYPES = new Set<CustomQuestionType>([
   "single_choice",

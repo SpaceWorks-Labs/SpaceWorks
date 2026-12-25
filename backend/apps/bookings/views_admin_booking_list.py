@@ -2,7 +2,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
 from apps.admin_api.list_options import ORDER_PAGE_PARAMETERS, order_list
 from apps.admin_api.permissions import IsActiveStaff
 from apps.bookings.serializers_admin import (
@@ -10,14 +9,12 @@ from apps.bookings.serializers_admin import (
     BookingListFilterSerializer,
     BookingListResponseSerializer,
 )
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.bookings.views_admin_spaces import manageable_space
 from apps.bookings.models import Booking
-from apps.payments.models import Payment
 
 from .views_admin_booking_actions import _BookingPagination, VALIDATED_ERROR_RESPONSES
 from .views_admin_booking_create import StaffBookingCreateMixin
-from .serializers_reservation import with_admin_booking_details
+from .serializers_reservation import booking_context, with_admin_booking_details
 
 
 class SpaceBookingListView(StaffBookingCreateMixin, APIView):
@@ -50,12 +47,7 @@ class SpaceBookingListView(StaffBookingCreateMixin, APIView):
         queryset = order_list(queryset, request.query_params, {"starts_at", "status", "created_at"}, "starts_at")
         paginator = _BookingPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
-        context = scoped_payment_context(
-            request.user,
-            rbac.Action.MANAGE_BOOKINGS,
-            Payment.SubjectType.BOOKING,
-            [booking.pk for booking in page],
-        )
+        context = booking_context(request.user, space.makerspace_id, page)
         from .event_labels import event_labels
         context['event_labels'] = event_labels(request.user, space.makerspace, [booking.pk for booking in page])
         return Response(

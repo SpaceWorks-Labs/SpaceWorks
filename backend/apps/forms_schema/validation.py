@@ -15,11 +15,11 @@ def validate_application_schema(value):
     return validate_form_schema(value, context="application")
 
 
-def validate_answers(schema, raw_answers, *, context=None, file_resolver=None):
+def validate_answers(schema, raw_answers, *, context=None, file_resolver=None, uncompared=()):
     if isinstance(schema, dict):
         from .submission import validate_submission
         from .profile_fields import PROFILE_FIELDS
-        return validate_submission(schema=schema, context=context, file_resolver=file_resolver, payload={"answers": raw_answers,
+        return validate_submission(schema=schema, context=context, file_resolver=file_resolver, uncompared=uncompared, payload={"answers": raw_answers,
             "save_choices": {key: False for key, field in PROFILE_FIELDS.items() if field.persistable}}).snapshot
     from .legacy import validate_answers as legacy
     return legacy(schema, raw_answers)

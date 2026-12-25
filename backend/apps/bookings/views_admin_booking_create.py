@@ -11,10 +11,10 @@ from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.bookings import services
 from apps.machines import event_use
 from apps.bookings.serializers_admin import BookingAdminSerializer
+from apps.bookings.serializers_reservation import booking_context
 from apps.bookings.serializers_staff_booking import (
     BookingEligibleMemberListSerializer, BookingEligibleMemberSerializer,
     StaffSingleBookingInputSerializer,
@@ -26,7 +26,6 @@ from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, Su
 from apps.makerspaces.member_search import person_search_q, search_term
 from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
-from apps.payments.models import Payment
 from apps.presence.guard import require_active_member
 
 
@@ -71,9 +70,7 @@ class StaffBookingCreateMixin:
         event_id = values.pop('event_id', None)
         with transaction.atomic():
             booking = self._create(request, space, values, event_id, submission)
-        context = scoped_payment_context(
-            request.user, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING, [booking.pk],
-        )
+        context = booking_context(request.user, space.makerspace_id, [booking])
         return Response(BookingAdminSerializer(booking, context=context).data, status=201)
 
     def _create(self, request, space, values, event_id, submission=None):

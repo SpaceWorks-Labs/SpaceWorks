@@ -12,6 +12,7 @@ ENTRIES = (
     P("booking.space_photo_removed", gettext_noop("Space photo removed")),
     P("booking.space_photos_reordered", gettext_noop("Space photos reordered")),
     P("booking.departure_recorded", gettext_noop("Booking departure recorded")),
+    P("booking.private_answers_viewed", gettext_noop("Private booking answers viewed")),
     P("booking.issue_resolved", gettext_noop("Booking issue resolved")),
     P("booking.replacement_created", gettext_noop("Replacement booking created")),
     P("booking.included_hours_consumed", gettext_noop("Plan included hours used")),

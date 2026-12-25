@@ -5,15 +5,13 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.hardware_requests.view_helpers import ERROR_400, ERROR_401, ERROR_403, ERROR_404, ERROR_409, ERROR_429, ERROR_503
-from apps.payments.models import Payment
 
 from . import booking_authority
 from .serializers_admin import BookingAdminSerializer, BookableSpaceAdminSerializer, EmptyActionSerializer
+from .serializers_reservation import booking_context
 from .serializers_staff_tools import (
     BookingCloneInputSerializer, BookingDetailsInputSerializer, BookingTimeInputSerializer, BookingTimeResultSerializer,
 )
@@ -60,8 +58,7 @@ class _BookingToolsView(APIView):
         serializer = serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         booking = operation(booking, actor=request.user, **serializer.validated_data)
-        context = scoped_payment_context(request.user, rbac.Action.MANAGE_BOOKINGS,
-                                         Payment.SubjectType.BOOKING, [booking.pk])
+        context = booking_context(request.user, booking.space.makerspace_id, [booking])
         return Response(result_class(booking, context=context).data)
 
 

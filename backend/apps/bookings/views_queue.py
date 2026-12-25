@@ -12,13 +12,11 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.accounts.bare_lookup import get_or_bare_404
 from apps.admin_api.permissions import IsActiveStaff, deny_local
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.models import Makerspace
-from apps.payments.models import Payment
 
 from .queue_filters import queue_search, queue_status_counts, queue_window
 
@@ -33,7 +31,7 @@ from .serializers_departure import (
     BookingQueueFilterSerializer, DepartureInputSerializer, IssueResolveSerializer,
 )
 from .serializers_member import MemberBookingSerializer
-from .serializers_reservation import with_admin_booking_details
+from .serializers_reservation import booking_context, with_admin_booking_details
 from .services_departure import record_departure, resolve_issue, staff_may_record
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer, description=label) for code, label in (
@@ -88,8 +86,7 @@ class BookingQueueView(APIView):
             rows = rows.filter(status=data["status"])
         rows = with_admin_booking_details(rows.order_by(data["ordering"], "id"))
         return _paged(self, request, rows, BookingAdminSerializer, extra={"status_counts": counts},
-                      context=lambda page: scoped_payment_context(
-                          request.user, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING, [row.pk for row in page]))
+                      context=lambda page: booking_context(request.user, makerspace_id, page))
 
 
 class BookingIssueListView(APIView):

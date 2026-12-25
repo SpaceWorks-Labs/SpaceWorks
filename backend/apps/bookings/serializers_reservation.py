@@ -4,11 +4,22 @@ from django.db.models import Prefetch
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.admin_api.serializers_payment_summary import PaymentSummaryMixin
+from .answer_disclosure import listed_answers, private_answers_state
 from .event_labels import LINKED_EVENT_FIELD
 from apps.machines.serializers_sessions import MachineEventSummarySerializer
 from .models import Booking
 from .models_departure import BookingDepartureEvent
 from .serializers_departure import BookingDepartureSerializer
+
+
+def booking_context(actor, makerspace_id, rows):
+    """What the caller may read beside each row: payment summaries, and whether the private answers open for them."""
+    from apps.accounts import rbac
+    from apps.admin_api.serializers_payment_summary import scoped_payment_context
+    from apps.payments.models import Payment
+    return {**scoped_payment_context(actor, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING,
+                                     [row.pk for row in rows]),
+            "reads_private_answers": rbac.can(actor, rbac.Action.VIEW_FINANCE, makerspace_id)}
 
 
 def with_admin_booking_details(rows):
@@ -25,6 +36,10 @@ def with_admin_booking_details(rows):
 
 class BookingAdminSerializer(PaymentSummaryMixin, serializers.ModelSerializer):
     space_id = serializers.IntegerField(read_only=True)
+    custom_answers = serializers.SerializerMethodField(
+        help_text="Decision 2329: a private answer keeps its question and says `withheld`, without its text.")
+    private_answers = serializers.SerializerMethodField(
+        help_text="`stored`: a sensitive answer exists; `readable`: this caller may read it, one booking at a time.")
     payment = serializers.SerializerMethodField()
 
     cancelled_at = serializers.DateTimeField(read_only=True, allow_null=True)
@@ -39,6 +54,14 @@ class BookingAdminSerializer(PaymentSummaryMixin, serializers.ModelSerializer):
     requested_price = serializers.SerializerMethodField()
     linked_event = serializers.SerializerMethodField()
     organization_name = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.JSONField(allow_null=True))
+    def get_custom_answers(self, obj):
+        return listed_answers(obj)
+
+    @extend_schema_field(serializers.ChoiceField(choices=("none", "stored", "readable")))
+    def get_private_answers(self, obj):
+        return private_answers_state(listed_answers(obj), can_read=self.context.get("reads_private_answers", False))
 
     @extend_schema_field(serializers.CharField(allow_null=True, help_text=(
         "Decision 223 (k): the organization a partner-event booking was made for; null otherwise.")))
@@ -115,7 +138,7 @@ class BookingAdminSerializer(PaymentSummaryMixin, serializers.ModelSerializer):
             'status',
             'arrived_at',
             'note',
-            'custom_answers',
+            'custom_answers', 'private_answers',
             'cancelled_at', 'status_before_cancel', 'restore_until',
             'created_at',
             'payment',

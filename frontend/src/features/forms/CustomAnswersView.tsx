@@ -2,6 +2,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { formatMinorMoney } from "../../lib/money";
 import { formatDateTime } from "../../lib/format";
 import type { CustomAnswerSnapshot, CustomAnswerSnapshotV2, CustomAnswerValue } from "./customFormTypes";
+import { isWithheld } from "./customFormTypes";
 import type { ReactNode } from "react";
 
 const ANSWER_TONES = [
@@ -21,9 +22,6 @@ function displayValue(value: CustomAnswerValue) {
   if (Array.isArray(value)) return value.join(", ");
   return String(value);
 }
-
-/** A list names a private answer without its words (decision 2329). */
-const isWithheld = (answer: object) => "withheld" in answer && answer.withheld === true;
 
 export function CustomAnswersView({ snapshot, viewer, renderFiles }: {
   snapshot: CustomAnswerSnapshot | CustomAnswerSnapshotV2 | null | undefined;

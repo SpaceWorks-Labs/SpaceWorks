@@ -6,7 +6,7 @@ import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 import { knownZone, wallTimeToIso } from "../../lib/format";
 import { StaffListContext } from "./StaffListContext";
-import type { CustomAnswerSnapshot, VersionedCustomFormSchema } from "../forms/customFormTypes";
+import type { CustomAnswerSnapshot, CustomAnswerSnapshotV2, VersionedCustomFormSchema } from "../forms/customFormTypes";
 import type { PaymentSummary } from "./PaymentReconcileActions";
 import type { BookingDeparture } from "../bookings/DepartureForm";
 
@@ -70,7 +70,9 @@ export type Booking = {
   status: BookingStatus;
   arrived_at?: string | null;
   note: string;
-  custom_answers: CustomAnswerSnapshot | null;
+  /** Version 2 answers may be `withheld`: a private answer is named without its words (decision 2329). */
+  custom_answers: CustomAnswerSnapshot | CustomAnswerSnapshotV2 | null;
+  private_answers?: "none" | "stored" | "readable";
   payment: PaymentSummary | null;
   cancelled_at?: string | null;
   status_before_cancel?: string;

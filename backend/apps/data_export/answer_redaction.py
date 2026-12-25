@@ -18,8 +18,24 @@ def _event_registration(row, value, memo):
     return listed_answers(memo[key], value, memo)
 
 
+def _booking(row, value, memo):
+    from apps.bookings.answer_disclosure import listed_answers
+    key = ("space", row.space_id)
+    if key in memo:
+        row.space = memo[key]
+    memo[key] = row.space  # read once for a whole file
+    return listed_answers(row)
+
+
+def _application(row, value, memo):
+    from apps.makerspaces.membership_answer_disclosure import listed_answers
+    listed = listed_answers(row, memo)
+    return value if listed is None else {**value, "answers": listed["answers"]}  # the rest of the file as before
+
+
 #: The forms that can be made private after an answer was given: the rule of their staff lists applies here too.
-LISTED = {"events.EventRegistration": _event_registration}
+LISTED = {"events.EventRegistration": _event_registration, "bookings.Booking": _booking,
+          "makerspaces.MembershipRequest": _application}
 
 
 def listed_for_export(model, row, value, memo):

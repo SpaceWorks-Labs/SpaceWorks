@@ -8,6 +8,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { ListRow, OverflowMenu, Pagination, StatusBadge } from "../../components/ui";
 import { QueryContent } from "../../components/layouts/LayoutFrame";
 import { CustomAnswersView } from "../forms/CustomAnswersView";
+import { PrivateAnswers } from "./eventRoster/PrivateAnswers";
 import { PaymentReconcileActions } from "./PaymentReconcileActions";
 import { BookingReservationEditor } from "./BookingReservationEditor";
 import { opsQueryState, opsStatusLabel } from "./opsPresentation";
@@ -79,6 +80,7 @@ export function BookingRequests({ makerspaceId, spaceId, space, canReconcile, bo
           <EquipmentSubjectReport tenant={makerspaceId} kind="booking" id={booking.id} />
           <RelatedFactsPanel tenant={makerspaceId} kind="booking" id={booking.id} />
           <BookingAnswers booking={booking} />
+          <PrivateAnswers kind="booking" row={booking} name={booking.name} />
           <RequestedPrice booking={booking} />
           {/* Decision 216 item 4: what review would meet now, for a booking still ahead. */}
           {booking.status === "pending" || (booking.status === "confirmed" && new Date(booking.ends_at) > new Date())

@@ -1,0 +1,71 @@
+"""Who reads the sensitive answers of a booking and of a membership application, and what a look leaves behind
+(decision 2329, api-contract-r4 F1)."""
+import json
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts import rbac
+from apps.audit.models import AuditLog
+from apps.bookings.answer_disclosure import stored_form_answers
+from apps.bookings.models import BookableSpace, Booking
+from apps.forms_schema.validation import validate_answers
+from apps.makerspaces.models import MembershipRequest
+from tests.answer_contracts.test_private_answers_elsewhere import FORM, GIVEN, PRIVATE_WORDS
+from tests.events.checkin_helpers import client_for, make_member, make_space, make_staff
+
+pytestmark = [pytest.mark.django_db, pytest.mark.area_bookings, pytest.mark.area_audit]
+
+
+def _booking(space, member):
+    room = BookableSpace.objects.create(makerspace=space, name="Room", custom_form=FORM)
+    start = timezone.now() + timedelta(days=2)
+    row = Booking.objects.create(space=room, member=member, name="Asha", email="asha@example.test", status="confirmed",
+                                 starts_at=start, ends_at=start + timedelta(hours=1),
+                                 custom_answers=stored_form_answers(FORM, GIVEN))
+    return row, reverse("admin-booking-private-answers", args=[row.pk]), "booking.private_answers_viewed"
+
+
+def _application(space, member):
+    row = MembershipRequest.objects.create(makerspace=space, user=member, kind="request", state="requested",
+                                           application_schema=FORM, application_answers=json.dumps(validate_answers(FORM, GIVEN)))
+    return row, reverse("admin-membership-request-private-answers", args=[row.pk]), "membership.private_answers_viewed"
+
+
+@pytest.mark.parametrize("make", [_booking, _application])
+def test_finance_staff_read_one_record_and_the_look_is_audited(make):
+    space = make_space("private-elsewhere")
+    staff = make_staff(space, "private-finance")
+    row, url, action = make(space, make_member(space, "private-owner"))
+    answer = client_for(staff).get(url)
+    assert answer.status_code == 200, answer.data
+    assert [(item["id"], item["display_labels"]) for item in answer.data["answers"]] == [("access", ["Ramp"])]
+    assert answer["Cache-Control"] == "private, no-store"
+    look = AuditLog.objects.get(action=action, target_id=str(row.pk))
+    assert look.actor_id == staff.pk and look.meta == {"count": 1}
+
+
+@pytest.mark.parametrize("make", [_booking, _application])
+def test_a_stranger_a_member_and_staff_without_finance_are_refused(make, monkeypatch):
+    space = make_space("private-elsewhere")
+    owner = make_member(space, "private-owner")
+    _row, url, action = make(space, owner)
+    assert client_for(make_staff(make_space("private-away"), "private-stranger")).get(url).status_code == 404
+    assert client_for(owner).get(url).status_code == 404
+    staff, can = client_for(make_staff(space, "private-desk")), rbac.can
+    monkeypatch.setattr(rbac, "can", lambda actor, wanted, *args, **kwargs: (
+        wanted != rbac.Action.VIEW_FINANCE and can(actor, wanted, *args, **kwargs)))
+    refused = staff.get(url)
+    assert (refused.status_code, refused.data["code"]) == (403, "finance_required")
+    assert not AuditLog.objects.filter(action=action).exists()
+
+
+def test_the_staff_list_names_them_only():
+    space = make_space("private-elsewhere")
+    row, _url, _action = _booking(space, make_member(space, "private-owner"))
+    listed = client_for(make_staff(space, "private-desk")).get(reverse("admin-space-booking-list", args=[row.space_id]))
+    assert listed.status_code == 200, listed.data
+    text = json.dumps(listed.data, default=str)
+    assert "Access needs" in text and not any(word in text for word in PRIVATE_WORDS)

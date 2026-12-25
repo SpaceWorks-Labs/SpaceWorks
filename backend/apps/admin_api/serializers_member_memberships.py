@@ -12,7 +12,7 @@ from apps.admin_api.serializers_payment_summary import PaymentSummaryMixin
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest, MembershipVouch
 from apps.makerspaces.waiver_state import active_waiver_for, current_acceptance
 from apps.makerspaces.serializers_admission import AdmissionPaymentSerializer, VouchSerializer
-from apps.makerspaces.membership_admission_forms import answers_for
+from apps.makerspaces.membership_answer_disclosure import listed_answers, private_answers_state
 
 
 def _active_vouches(actor, makerspace_id, user_ids):
@@ -141,14 +141,17 @@ class MembershipCapabilitiesSerializer(serializers.Serializer):
 class MembershipRequestSerializer(serializers.ModelSerializer):
     user = serializers.SerializerMethodField()
     assigned_role = serializers.SerializerMethodField()
-    application_answers = serializers.SerializerMethodField()
+    application_answers = serializers.SerializerMethodField(
+        help_text="Decision 2329: a private answer keeps its question and says `withheld`, without its text.")
+    private_answers = serializers.SerializerMethodField(
+        help_text="`stored`: a sensitive answer exists; `readable`: this caller may read it, one application at a time.")
     vouches = VouchSerializer(many=True)
     admission_payment = serializers.SerializerMethodField()
 
     class Meta:
         model = MembershipRequest
         fields = ("id", "kind", "state", "invite_email", "user", "assigned_role", "decision_note", "created_at", "decided_at",
-                  "application_answers", "vouches", "admission_payment", "expires_at",
+                  "application_answers", "private_answers", "vouches", "admission_payment", "expires_at",
                   "changes_note", "changes_requested_at", "changes_rounds",
                   "form_due_at", "form_completed_at", "hold_note", "hold_until", "via_invite")
 
@@ -164,7 +167,12 @@ class MembershipRequestSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_application_answers(self, obj):
-        return answers_for(obj)
+        return listed_answers(obj, self.context.get("application_forms"))
+
+    @extend_schema_field(serializers.ChoiceField(choices=("none", "stored", "readable")))
+    def get_private_answers(self, obj):
+        return private_answers_state(listed_answers(obj, self.context.get("application_forms")),
+                                     can_read=self.context.get("reads_private_answers", False))
 
     @extend_schema_field(inline_serializer("MembershipRequestUser", {
         "id": serializers.IntegerField(),

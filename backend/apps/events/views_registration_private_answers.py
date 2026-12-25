@@ -8,6 +8,7 @@ from apps.accounts import rbac
 from apps.accounts.pii_presentation import require_pii_access
 from apps.audit.services import record
 from apps.core.lock_order import makerspace_write_boundary
+from apps.forms_schema.serializers import PrivateAnswerSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.payments.event_payouts.authority import authorize
@@ -18,15 +19,6 @@ from .judging.prize_access import admit_finance_read
 from .models import EventRegistration
 from .staged_forms.http import PrivateView
 from .staged_forms.serializers import ERRORS
-
-
-class PrivateAnswerSerializer(serializers.Serializer):
-    id = serializers.CharField()
-    label = serializers.CharField()
-    type = serializers.CharField()
-    value = serializers.JSONField(allow_null=True)
-    display_labels = serializers.ListField(child=serializers.CharField(), required=False)
-    sensitive = serializers.BooleanField()
 
 
 class RegistrationPrivateAnswersSerializer(serializers.Serializer):

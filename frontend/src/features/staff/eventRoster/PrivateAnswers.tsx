@@ -20,15 +20,21 @@ export function readPrivateAnswers(answer: unknown): PrivateAnswer[] {
   throw new Error(t`The answers could not be read.`);
 }
 
+const READ = {
+  registration: (id: string) => staffRequest<unknown>(`/admin/event-registrations/${id}/private-answers/`),
+  booking: (id: string) => staffRequest<unknown>(`/admin/bookings/${id}/private-answers/`),
+  application: (id: string) => staffRequest<unknown>(`/admin/membership-requests/${id}/private-answers`),
+};
+
 /** Decision 2329: a list only says that private answers exist. Finance staff open them here, one person at a time,
  * and each look is recorded. */
-export function PrivateAnswers({ row, name }: { row: object; name: string }) {
+export function PrivateAnswers({ row, name, kind = "registration" }: { row: object; name: string; kind?: keyof typeof READ }) {
   const [open, setOpen] = useState(false);
   const id = "registration_id" in row ? row.registration_id : "id" in row ? row.id : null;
   const state = "private_answers" in row ? row.private_answers : "none";
   const answers = useQuery({
-    queryKey: ["event-registration-private-answers", id], enabled: open,
-    queryFn: async () => readPrivateAnswers(await staffRequest<unknown>(`/admin/event-registrations/${String(id)}/private-answers/`)),
+    queryKey: ["private-answers", kind, id], enabled: open,
+    queryFn: async () => readPrivateAnswers(await READ[kind](String(id))),
     // Not kept after the window closes, and never asked twice for one look: each request is a line in the audit log.
     gcTime: 0, staleTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });

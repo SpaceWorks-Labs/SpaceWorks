@@ -41,6 +41,7 @@ from apps.bookings.views_admin_spaces import (
 
 from .views_recurrence import StaffRecurringBookingView
 
+from .views_booking_private_answers import BookingPrivateAnswersView
 from .views_staff_tools import BookingCloneView, BookingDetailsEditView, BookingTimeEditView, BookingRestoreView
 
 from .urls_arrival import urlpatterns as arrival_patterns
@@ -59,6 +60,7 @@ urlpatterns = [
     path("makerspace/<int:makerspace_id>/requests/<int:request_id>/booking-context", BookingLoanContextView.as_view(), name="admin-request-booking-context"),
     path("makerspace/<int:makerspace_id>/direct-loans/<int:loan_id>/booking-context", BookingLoanContextView.as_view(), name="admin-direct-loan-booking-context"),*p2_patterns, *staff_grant_patterns, *arrival_patterns, *pass_patterns, *broadcast_patterns, *website_patterns,
     path("spaces/<int:pk>/clone/", BookingCloneView.as_view(), name="admin-bookable-space-clone"),
+    path("bookings/<int:pk>/private-answers/", BookingPrivateAnswersView.as_view(), name="admin-booking-private-answers"),
     path("bookings/<int:pk>/details/", BookingDetailsEditView.as_view(), name="admin-booking-details-edit"),
     path("bookings/<int:pk>/time/", BookingTimeEditView.as_view(), name="admin-booking-time-edit"),
     path("bookings/<int:pk>/restore/", BookingRestoreView.as_view(), name="admin-booking-restore"),

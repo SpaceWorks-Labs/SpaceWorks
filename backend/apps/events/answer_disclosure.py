@@ -10,17 +10,11 @@ promises the person ("Only you and finance can see this answer", `forms_schema/s
 
 Version 1 forms have no private questions, so their answers pass unchanged.
 """
+from apps.forms_schema import answer_listing
+from apps.forms_schema.answer_listing import private_answers_state, snapshot_rows
 from apps.forms_schema.questions import form_questions
-from apps.forms_schema.sensitive_policy import permitted_questions
 
-from .programme.answer_merge import snapshot_rows
-
-
-def _version(snapshot):
-    """The stored document, or None when it is not a version 2 one."""
-    import json
-    value = json.loads(snapshot) if isinstance(snapshot, str) and snapshot else snapshot
-    return value if isinstance(value, dict) and value.get("version") == 2 else None
+__all__ = ["hidden_answers", "hidden_births", "listed_answers", "private_answers_state", "sensitive_answers", "withheld_ids"]
 
 
 def _revisions(event, document, memo):
@@ -54,58 +48,26 @@ def _policy(event, document, memo):
     for number in sorted(revisions):
         known.update({question["id"]: question for question in revisions[number]["questions"]})
     answered = revisions.get(document.get("form_revision"), {"questions": []})["questions"]
-    earlier = {"questions": list({**known, **{question["id"]: question for question in answered}}.values())}
-    today = {"questions": list(known.values())}
-    return tuple({question["id"] for question in permitted_questions(earlier, viewer=viewer, current_schema=today)}
-                 for viewer in ("organizer", "finance"))
+    earlier = {**known, **{question["id"]: question for question in answered}}
+    return answer_listing.reading_rights(earlier.values(), known.values())
 
 
 def listed_answers(event, snapshot, memo=None):
     """The answers for a list: a private one keeps its question and says `withheld`, without its text."""
-    document = _version(snapshot)
+    document = answer_listing.versioned(snapshot)
     if document is None:
         return snapshot
-    (shared, private), rows = _policy(event, document, {} if memo is None else memo), []
-    for row in snapshot_rows(document):
-        sensitive = bool(row.get("sensitive")) or row.get("id") in private
-        if row.get("id") in shared and not sensitive and "derivation_id" not in row:
-            rows.append(row)
-            continue
-        rows.append({**{key: row[key] for key in ("id", "label", "type") if key in row}, "withheld": True,
-                     **({"sensitive": True} if sensitive else {})})
-    return {**document, "answers": rows}
+    return answer_listing.listed(document, _policy(event, document, {} if memo is None else memo))
 
 
 def withheld_ids(event, snapshot):
-    listed = listed_answers(event, snapshot)
-    return {row["id"] for row in snapshot_rows(listed) if row.get("withheld")}
-
-
-def private_answers_state(listed, *, can_read):
-    """What a row says about its sensitive answers: `none`, `stored`, or `readable` by this caller."""
-    if not any(row.get("withheld") and row.get("sensitive") for row in snapshot_rows(listed)):
-        return "none"
-    return "readable" if can_read else "stored"
-
-
-def _finance_value(row):
-    """A file is named, not opened: its own routes decide who may read the bytes."""
-    if row.get("type") == "file":
-        return [{} for _reference in row.get("value") or []]
-    return bool(row.get("value")) if row.get("type") == "asset_reference" else row.get("value")
+    return answer_listing.withheld_ids(listed_answers(event, snapshot))
 
 
 def sensitive_answers(event, snapshot):
     """The text of the sensitive answers of ONE registration. The caller authorizes finance and audits the look."""
-    document = _version(snapshot)
-    if document is None:
-        return []
-    (_shared, private), rows = _policy(event, document, {}), []
-    for row in snapshot_rows(document):
-        if "value" in row and (row.get("sensitive") or row.get("id") in private):
-            rows.append({**{key: row[key] for key in ("id", "label", "type", "display_labels") if key in row},
-                         "value": _finance_value(row), "sensitive": True})
-    return rows
+    document = answer_listing.versioned(snapshot)
+    return [] if document is None else answer_listing.finance_rows(document, _policy(event, document, {}))
 
 
 def hidden_answers(event, snapshot):

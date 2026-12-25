@@ -57,9 +57,10 @@ admin-quiz-version-diff admin-quiz-results admin-quiz-attempts admin-quiz-attemp
 MEMBERSHIP_ROUTES |= frozenset({"admin-member-register-bulk", "admin-membership-request-changes"})
 # Decision 975: hold / resume a join request re-check manage_members, the unit scope and (hold) its own switch.
 MEMBERSHIP_ROUTES |= frozenset({"admin-membership-request-hold", "admin-membership-request-unhold"})
-# Decision 2329: the sensitive answers of one registration re-check view_finance, the unit scope and the personal-data
+# Decision 2329: the sensitive answers of one registration, booking or application re-check view_finance, the unit scope and the personal-data
 # window, and audit each look; not delegable.
-MEMBERSHIP_ROUTES |= {"admin-event-registration-private-answers"}
+MEMBERSHIP_ROUTES |= {"admin-event-registration-private-answers", "admin-booking-private-answers",
+                      "admin-membership-request-private-answers"}
 # The setup wizard's areas (persona-fx-setup F1) re-check manage_makerspace and, to write, the unit limit; not delegable.
 MEMBERSHIP_ROUTES |= {"admin-makerspace-setup-areas"}
 # Decision 2125: a person's data export or erasure request entered by staff re-checks manage_members and the unit scope;

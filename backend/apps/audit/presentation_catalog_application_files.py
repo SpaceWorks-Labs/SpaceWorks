@@ -10,4 +10,5 @@ ENTRIES = (
       ("question", "by_staff")),
     P("membership.application_file_removed", gettext_noop("An application file was removed"), ("question", "reason")),
     P("membership.application_file_viewed", gettext_noop("Reviewer opened an application file"), ("question",)),
+    P("membership.private_answers_viewed", gettext_noop("Private application answers viewed"), ("count",)),
 )

@@ -11,16 +11,14 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.bookings.organization_booking import book_for_organization, organization_bookings_on
 from apps.bookings.serializers_admin import BookingAdminSerializer
+from apps.bookings.serializers_reservation import booking_context
 from apps.bookings.views_admin_booking_create import ERRORS, _members
 from apps.bookings.views_admin_spaces import manageable_space
 from apps.makerspaces.guards import feature_off
-from apps.payments.models import Payment
 from django.utils.translation import gettext
 from apps.core.input_bounds import MaxItemsValidator
 
@@ -103,6 +101,5 @@ class OrganizationBookingCreateView(APIView):
         if contact is None:
             raise ValidationError({"contact_member_id": gettext("The contact must be an active member of the organization.")})
         booking = book_for_organization(request.user, space, organization, contact, **values)
-        context = scoped_payment_context(
-            request.user, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING, [booking.pk])
+        context = booking_context(request.user, space.makerspace_id, [booking])
         return Response(BookingAdminSerializer(booking, context=context).data, status=201)

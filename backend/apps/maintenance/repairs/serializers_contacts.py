@@ -38,7 +38,7 @@ class TechnicianContactSerializer(PiiMaskingSerializerMixin, serializers.ModelSe
         read_only_fields = fields
 
     def get_outside_my_unit(self, row) -> bool:
-        """A person the reader's unit limit does not reach: named, with no contact details and no changes."""
+        """A person the reader's unit limit does not reach: named, with no contact details, no notes and no changes."""
         reach = self.context.get("reach")
         return reach is not None and bool(row.person_id) and row.person_id not in reach
 
@@ -46,6 +46,7 @@ class TechnicianContactSerializer(PiiMaskingSerializerMixin, serializers.ModelSe
         data = super().to_representation(row)
         if data["outside_my_unit"]:
             data.update({name: MASK for name in ("email", "phone", "telegram_handle") if data[name]})
+            data["notes"] = ""  # free text: it may hold a number or an address
         return data
 
     @extend_schema_field(TechnicianCoverageRowSerializer(many=True))

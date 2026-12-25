@@ -82,8 +82,6 @@ prepare_free_profile() {
       || die 'This directory already holds a full-server installation; prepare the free profile in a new directory.'
     say 'Found an existing free-profile .env - keeping your settings and secrets.'
   else
-    source "$ROOT/scripts/installer/setup-lock.sh"
-    clear_settings_leftovers
     write_free_profile_environment
     say 'Wrote the private free-profile .env with generated secrets.'
   fi

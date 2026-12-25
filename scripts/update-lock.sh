@@ -36,7 +36,7 @@ acquire_update_lock() {
   fi
   printf '%s %s\n' "$$" "$now" > "$LOCK_DIR/owner"
   UPDATE_LOCK_HELD=1
-  clear_settings_leftovers
+  clear_settings_leftovers "$ROOT"
 
   # Pre-H1 has no shared authority directory yet. Its transition verifies the
   # old release/DB and makes the backup before provisioning that root-owned lock.

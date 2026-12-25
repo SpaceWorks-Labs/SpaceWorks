@@ -178,12 +178,36 @@ env_setting() {
   [[ -z "${SETTINGS_FILE:-}" ]] || SETTINGS_LINES+=("$ENV_QUOTED")
 }
 
+# Our scripts end a temporary name with six random characters from mktemp, or 16 hexadecimal ones from
+# root-files.py. A word ("backup", "Before") or a number ("251225") there was given by a person and stays.
+has_random_end() {
+  local end="${1##*.}"
+  [[ "$end" =~ ^[0-9a-f]{16}$ ]] \
+    || [[ "$end" =~ ^[[:alnum:]]{6}$ && ! "$end" =~ ^([[:alpha:]][[:lower:]]+|[[:upper:]]+|[0-9]+)$ ]]
+}
+
+# A run that was killed while it saved the settings leaves its private copy of them. Only the holder of
+# the lock may write settings, so any such copy it finds in FOLDER is a leftover.
+clear_settings_leftovers() {
+  local copy mode folder="$1"
+  for copy in "$folder"/.env.{new,building,control-plane}.?????? "$folder"/.env.new.???????????????? \
+    "$folder/.env.before-services.new"; do
+    [[ -f "$copy" && ! -L "$copy" ]] || continue
+    [[ "$copy" == *.before-services.new ]] || has_random_end "$copy" || continue
+    # Ours are private; Windows has no such mode.
+    mode="$(stat -c %a -- "$copy" 2>/dev/null)" || continue
+    [[ "$mode" == *0 || "$(uname -s)" != Linux ]] || continue
+    rm -f -- "$copy" 2>/dev/null || true
+  done
+}
+
 # Make the first settings file: run BUILDER, whose settings go to a private file beside it
 # (SETTINGS_FILE), read that file back, then give it its name in one rename. A run that is refused or
 # killed half-way therefore leaves no settings file, and the next run starts again from the answers.
 build_settings_file() {
   local builder="$1" line at=0 SETTINGS_FILE STATIC_ENV SETTINGS_LINES=()
   [[ ! -e .env && ! -L .env ]] || die 'A settings file is already here; it was not replaced.'
+  clear_settings_leftovers "$PWD"
   SETTINGS_FILE="$(umask 077; mktemp "$PWD/.env.building.XXXXXX")" || die 'The settings file could not be written.'
   STATIC_ENV="$SETTINGS_FILE"
   eval "set -- $(trap -p EXIT)"

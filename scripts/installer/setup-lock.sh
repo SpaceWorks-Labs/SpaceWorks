@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/env-file.sh"
 # A lock from before the last start of the server belongs to nobody, even when its number is in use again.
 # LOCK_OWNER_ALIVE PID STARTED; without a readable time only the number counts.
 lock_is_from_before_start() {
@@ -16,29 +17,6 @@ lock_owner_alive() {
   ! lock_is_from_before_start "${2:-}" || return 1
   message="$(LC_ALL=C kill -0 "$1" 2>&1)" && return 0
   [[ "$message" == *'not permitted'* || -d "/proc/$1" ]]
-}
-
-# Our scripts end a temporary name with six random characters from mktemp, or 16 hexadecimal ones from
-# root-files.py. A word ("backup", "Before") or a number ("251225") there was given by a person and stays.
-has_random_end() {
-  local end="${1##*.}"
-  [[ "$end" =~ ^[0-9a-f]{16}$ ]] \
-    || [[ "$end" =~ ^[[:alnum:]]{6}$ && ! "$end" =~ ^([[:alpha:]][[:lower:]]+|[[:upper:]]+|[0-9]+)$ ]]
-}
-
-# A run that was killed while it saved the settings leaves its private copy of them. Only the holder of
-# the lock may write settings, so any such copy it finds is a leftover.
-clear_settings_leftovers() {
-  local copy mode
-  for copy in "$ROOT"/.env.{new,building,control-plane}.?????? "$ROOT"/.env.new.???????????????? \
-    "$ROOT/.env.before-services.new"; do
-    [[ -f "$copy" && ! -L "$copy" ]] || continue
-    [[ "$copy" == *.before-services.new ]] || has_random_end "$copy" || continue
-    # Ours are private; Windows has no such mode.
-    mode="$(stat -c %a -- "$copy" 2>/dev/null)" || continue
-    [[ "$mode" == *0 || "$(uname -s)" != Linux ]] || continue
-    rm -f -- "$copy" 2>/dev/null || true
-  done
 }
 
 # A killed update or rollback also leaves its downloaded release, half-copied files (one can be a copy of the
@@ -76,7 +54,7 @@ acquire_setup_lock() {
     mkdir -m 700 "$SETUP_LOCK_DIR" || return
   fi
   printf '%s %s\n' "$$" "$(date +%s)" > "$SETUP_LOCK_DIR/owner" || return
-  clear_settings_leftovers
+  clear_settings_leftovers "$ROOT"
 }
 
 lock_setup_operation() {

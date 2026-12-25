@@ -53,7 +53,7 @@ class StaffCardSettingsView(APIView):
 
     @extend_schema(tags=TAGS, summary="Save the staff card number scheme",
                    description="Separate from the member-card schemes. Tokens: {PREFIX}, {SEQ:n} once, {YYYY}, {YY}. "
-                               "An empty pattern restores the default `STF-0001`. Audited.",
+                               "An empty pattern restores the default `STF-0001`. A field that is left out keeps its value. Audited.",
                    request=StaffCardNumberingSerializer, responses={200: StaffCardSettingsSerializer, **errors(400, 401, 404)})
     @transaction.atomic
     def put(self, request, makerspace_id):
@@ -61,7 +61,7 @@ class StaffCardSettingsView(APIView):
         space = space_for(request.user, makerspace_id)
         data = StaffCardNumberingSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        row = staff_card_numbering.save(space, data.validated_data["prefix"], data.validated_data["pattern"])
+        row = staff_card_numbering.save(space, data.validated_data.get("prefix"), data.validated_data.get("pattern"))
         audit.record(request.user, "staff_card.numbering_changed", makerspace=space, target=space,
                      meta={"prefix": row.prefix, "pattern": row.pattern})
         return Response(_settings(space))

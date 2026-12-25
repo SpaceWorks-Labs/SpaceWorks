@@ -86,7 +86,7 @@ class EventRefundPolicyInputSerializer(serializers.Serializer):
     partial_before_minutes = serializers.IntegerField(min_value=0, max_value=525600)
     partial_percent = serializers.IntegerField(min_value=0, max_value=100)
     cancellation_fee = MoneyField(max_digits=13, decimal_places=3, min_value=0)
-    policy_text = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+    policy_text = serializers.CharField(max_length=2000, required=False, allow_blank=True)
 
 
 class EventRefundPolicySerializer(serializers.Serializer):

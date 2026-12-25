@@ -33,11 +33,13 @@ def current(makerspace_id):
 
 
 @transaction.atomic
-def save(makerspace, prefix, pattern):
+def save(makerspace, prefix=None, pattern=None):
+    """Save the scheme; what is left out keeps the value in use."""
     from apps.core.lock_order import lock_makerspaces
 
-    prefix, pattern = validate(prefix, pattern)
     lock_makerspaces((makerspace.pk,), role="write")
+    used = current(makerspace.pk)
+    prefix, pattern = validate(used[0] if prefix is None else prefix, used[1] if pattern is None else pattern)
     row, _created = StaffCardNumbering.objects.update_or_create(
         makerspace=makerspace, defaults={"prefix": prefix, "pattern": pattern})
     return row

@@ -81,11 +81,13 @@ def configure(event, *, actor, **values):
     from .services import _locked_event
     event = _locked_event(event.pk)
     require_feature(event, "events.venue_fees")
+    fee = EventVenueFee.objects.select_for_update().filter(event=event).first()
+    if fee is not None:
+        values = {**{key: getattr(fee, key) for key in FIELDS}, **values}  # what is left out keeps its value
     _require_billing_parties(event, values["payer"], values.get("organization"))
     require_member_account(values["payer"])
     if EventBookingDecision.objects.filter(event_id=event.pk).exists():
         raise OrderRefused("venue_owned_by_booking", gettext("The booking owns this venue charge."))
-    fee = EventVenueFee.objects.select_for_update().filter(event=event).first()
     if fee is not None and fee.status == EventVenueFee.Status.CHARGED:
         raise OrderRefused("venue_fee_charged", gettext("The venue fee was already charged; settle or waive that charge."))
     room = values.get("room")

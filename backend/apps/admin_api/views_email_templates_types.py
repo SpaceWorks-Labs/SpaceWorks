@@ -8,6 +8,7 @@ from apps.audit import services as audit
 from apps.integrations.models import MachineTypeEmailTemplate
 from apps.openapi_errors import errors
 
+from .serializers_email_templates import with_stored_text
 from .views_email_templates_common import (
     EmailTemplateDetailSerializer,
     EmailTemplateUpdateSerializer,
@@ -49,7 +50,8 @@ class MachineTypeEmailTemplateDetailView(TypeTemplateMixin, APIView):
             request, makerspace_id, stream, audience, key, machine_type_id
         )
         require_template_write(request.user, makerspace, stream)
-        payload = EmailTemplateUpdateSerializer(data=request.data, context={
+        payload = EmailTemplateUpdateSerializer(data=with_stored_text(
+            request.data, _type_detail_payload(makerspace, machine_type, stream, audience, key)), context={
             "stream": stream, "audience": audience, "key": key
         })
         payload.is_valid(raise_exception=True)

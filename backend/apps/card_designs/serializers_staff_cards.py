@@ -58,8 +58,8 @@ class StaffCardReasonSerializer(serializers.Serializer):
 
 
 class StaffCardNumberingSerializer(serializers.Serializer):
-    prefix = serializers.CharField(allow_blank=True, max_length=6, required=False, default="")
-    pattern = serializers.CharField(allow_blank=True, max_length=40, required=False, default="")
+    prefix = serializers.CharField(allow_blank=True, max_length=6, required=False)
+    pattern = serializers.CharField(allow_blank=True, max_length=40, required=False)
 
 
 class StaffCardSettingsSerializer(serializers.Serializer):

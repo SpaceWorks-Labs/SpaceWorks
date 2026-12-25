@@ -47,10 +47,10 @@ class OrganizationEmailSenderView(APIView):
                    responses={200: OrganizationEmailSenderSerializer, **WRITE_ERRORS},
                    description="Set the display name and Reply-To used on event email when this organisation "
                                "co-hosts. The From address and mail provider stay the hosting space's. Audited "
-                               "as organization.email_sender_updated.")
+                               "as organization.email_sender_updated. A field that is left out keeps its value.")
     def put(self, request, pk):
         organization = _organization(request.user, pk)
-        payload = OrganizationEmailSenderSerializer(data=request.data)
+        payload = OrganizationEmailSenderSerializer(data=request.data, partial=True)
         payload.is_valid(raise_exception=True)
         update_sender(organization, request.user, **payload.validated_data)
         return Response(OrganizationEmailSenderSerializer(_payload(organization)).data)

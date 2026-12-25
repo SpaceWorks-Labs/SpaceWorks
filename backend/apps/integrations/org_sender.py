@@ -60,7 +60,8 @@ def apply(log, msg):
         logger.warning("organization_sender_apply_failed", extra={"email_log_id": getattr(log, "pk", None)})
 
 
-def update_sender(organization, actor, *, sender_name, reply_to):
+def update_sender(organization, actor, *, sender_name=None, reply_to=None):
+    """Change what is given; what is left out keeps its value."""
     from django.db import transaction
     from apps.audit.services import record
     from apps.organizations.access import lock_governance_membership
@@ -71,9 +72,11 @@ def update_sender(organization, actor, *, sender_name, reply_to):
         locked = Organization.objects.select_for_update().get(pk=organization.pk)
         lock_governance_membership(actor, locked, MANAGE_ORGANIZATION_PROFILE)
         row, _ = lock_domain_parent((), OrganizationEmailSender.objects.all(), role="lock_only", tenant_field=None).get_or_create(organization=locked)
-        row.sender_name, row.reply_to, row.updated_by = sender_name, reply_to, actor
+        row.sender_name = row.sender_name if sender_name is None else sender_name
+        row.reply_to = row.reply_to if reply_to is None else reply_to
+        row.updated_by = actor
         row.save()
         record(actor, "organization.email_sender_updated", target=locked,
-               meta={"organization_id": locked.pk, "sender_name_set": bool(sender_name),
-                     "reply_to_set": bool(reply_to)})
+               meta={"organization_id": locked.pk, "sender_name_set": bool(row.sender_name),
+                     "reply_to_set": bool(row.reply_to)})
     return row

@@ -73,16 +73,16 @@ class EventRefundPolicyView(APIView):
 
     @extend_schema(tags=["Admin events"], summary="Set this event's own refund policy",
                    description="After the first sale the policy may only become more generous; anything else "
-                               "answers 409 `policy_less_generous`.",
+                               "answers 409 `policy_less_generous`. A field that is left out keeps its stored value.",
                    request=EventRefundPolicyInputSerializer, responses={200: EventRefundPolicySerializer, **ERRORS})
     def post(self, request, pk):
         from .cancellation_policy import OVERRIDE_FIELDS, set_override
         event = money_event(request.user, pk)
-        body = EventRefundPolicyInputSerializer(data=request.data)
+        body = EventRefundPolicyInputSerializer(data=request.data, partial=True)
         body.is_valid(raise_exception=True)
         values = body.validated_data
-        set_override(event, actor=request.user, enabled=values["enabled"],
-                     values={key: values[key] for key in OVERRIDE_FIELDS}, policy_text=values.get("policy_text", ""))
+        set_override(event, actor=request.user, enabled=values.get("enabled"),
+                     values={key: values[key] for key in OVERRIDE_FIELDS if key in values}, policy_text=values.get("policy_text"))
         return Response(_policy(event))
 
 
@@ -98,7 +98,8 @@ class EventVenueFeeView(APIView):
 
     @extend_schema(tags=["Admin events"], summary="Set who pays the venue fee and how much",
                    description="The payer must have standing in the event's makerspace. An organization must be "
-                               "linked to that makerspace. Missing and out-of-scope IDs return 404.",
+                               "linked to that makerspace. Missing and out-of-scope IDs return 404. Once a fee is "
+                               "stored, a field that is left out keeps its value.",
                    request=VenueFeeInputSerializer, responses={200: VenueFeeSerializer, **ERRORS})
     def put(self, request, pk):
         from apps.accounts.models import User
@@ -106,18 +107,23 @@ class EventVenueFeeView(APIView):
         from apps.organizations.models import Organization
         from .venue_fees import configure
         event = money_event(request.user, pk, feature="events.venue_fees")
-        body = VenueFeeInputSerializer(data=request.data)
+        # A stored fee may be sent in part; the first save needs the payer and the mode.
+        stored = list(EventVenueFee.objects.filter(event=event).values_list("payer_id", flat=True))
+        body = VenueFeeInputSerializer(data=request.data, partial=bool(stored))
         body.is_valid(raise_exception=True)
-        values = body.validated_data
-        payer = get_or_bare_404(User.objects.filter(is_active=True), pk=values["payer_id"])
-        room = (get_or_bare_404(BookableSpace, pk=values["room_id"], makerspace=event.makerspace)
-                if values.get("room_id") else None)
-        organization = (get_or_bare_404(Organization, pk=values["organization_id"], makerspace_links__makerspace=event.makerspace)
-                        if values.get("organization_id") else None)
-        for person in (payer.pk, *EventVenueFee.objects.filter(event=event).values_list("payer_id", flat=True)):
+        values = dict(body.validated_data)
+        changes = {key: values[key] for key in ("mode", "basis", "amount") if key in values}
+        if "payer_id" in values:
+            changes["payer"] = get_or_bare_404(User.objects.filter(is_active=True), pk=values["payer_id"])
+        if "room_id" in values:
+            changes["room"] = (get_or_bare_404(BookableSpace, pk=values["room_id"], makerspace=event.makerspace)
+                               if values["room_id"] else None)
+        if "organization_id" in values:
+            changes["organization"] = (get_or_bare_404(Organization, pk=values["organization_id"], makerspace_links__makerspace=event.makerspace)
+                                       if values["organization_id"] else None)
+        for person in (*([changes["payer"].pk] if "payer" in changes else []), *stored):
             unit_scope.require(request.user, event.makerspace_id, person)  # new and present payer (2237)
-        fee = configure(event, actor=request.user, payer=payer, organization=organization, room=room,
-                        mode=values["mode"], basis=values["basis"], amount=values.get("amount"))
+        fee = configure(event, actor=request.user, **changes)
         return Response(VenueFeeSerializer(fee, context={"request": request}).data)
 
 

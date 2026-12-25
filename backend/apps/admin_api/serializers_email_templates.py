@@ -7,6 +7,8 @@ without the submodules ever depending on each other -- the barrel-split cycle th
 keep that module under the ~300-line ceiling.
 """
 
+from collections.abc import Mapping
+
 import hashlib
 import json
 import logging
@@ -94,6 +96,13 @@ class EmailTemplateListItemSerializer(serializers.Serializer):
     problem = serializers.CharField(read_only=True, allow_null=True)
     can_edit_space_default = serializers.BooleanField(read_only=True)
     overridable_types = MachineTypeOptionSerializer(many=True, read_only=True)
+
+
+def with_stored_text(data, current):
+    """A save may hold only the changed fields (screens-04-r3): the others stay as the editor showed them."""
+    if not isinstance(data, Mapping):
+        return data
+    return {**{key: current[key] for key in ("subject", "text_body", "html_body", "is_active")}, **{key: data[key] for key in data}}
 
 
 class EmailTemplateUpdateSerializer(serializers.Serializer):

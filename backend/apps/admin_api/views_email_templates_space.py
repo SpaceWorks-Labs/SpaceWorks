@@ -16,6 +16,7 @@ from apps.openapi_errors import errors
 
 from .serializers_email_templates import EmailTemplateErrorSerializer
 
+from .serializers_email_templates import with_stored_text
 from .views_email_templates_common import (
     EmailTemplateDetailSerializer,
     EmailTemplateListItemSerializer,
@@ -101,7 +102,8 @@ class EmailTemplateDetailView(SpaceTemplateMixin, APIView):
         require_template_write(request.user, makerspace, stream)
         from apps.integrations.notification_catalog_money import assert_template_write
         assert_template_write(request.user, makerspace, stream, key)
-        payload = EmailTemplateUpdateSerializer(data=request.data, context={
+        payload = EmailTemplateUpdateSerializer(data=with_stored_text(
+            request.data, _space_detail_payload(makerspace, stream, audience, key)), context={
             "stream": stream, "audience": audience, "key": key
         })
         payload.is_valid(raise_exception=True)

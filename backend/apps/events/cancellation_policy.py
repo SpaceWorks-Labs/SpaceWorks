@@ -112,8 +112,8 @@ def current_terms(event, row):
 
 
 @transaction.atomic
-def set_override(event, *, actor, enabled, values, policy_text=""):
-    """Write the override; refuse a less generous one after the first sale."""
+def set_override(event, *, actor, values, enabled=None, policy_text=None):
+    """Write the override; refuse a less generous one after the first sale. What is left out keeps its stored value."""
     from apps.audit.services import record
     from rest_framework.exceptions import ValidationError
     from apps.makerspaces.guards import require_module_locked
@@ -124,6 +124,8 @@ def set_override(event, *, actor, enabled, values, policy_text=""):
     require_feature(event, "events.refund_override")
     row, _ = EventSalesSettings.objects.select_for_update().get_or_create(
         event=event, defaults={"makerspace": event.makerspace})
+    values = {field: values.get(field, getattr(row, field)) for field in OVERRIDE_FIELDS}
+    enabled = row.refund_override if enabled is None else enabled
     if values["full_before_minutes"] < values["partial_before_minutes"]:
         raise ValidationError({"partial_before_minutes": gettext("The partial window must end before the full window.")})
     if has_sales(event):
@@ -138,7 +140,8 @@ def set_override(event, *, actor, enabled, values, policy_text=""):
     row.refund_override = bool(enabled)
     for field in OVERRIDE_FIELDS:
         setattr(row, field, values[field])
-    row.policy_text = (policy_text or "").strip()[:2000]
+    if policy_text is not None:
+        row.policy_text = policy_text.strip()[:2000]
     row.updated_by = actor
     row.save()
     record(actor, "event.refund_policy_overridden", makerspace=event.makerspace, target=event,

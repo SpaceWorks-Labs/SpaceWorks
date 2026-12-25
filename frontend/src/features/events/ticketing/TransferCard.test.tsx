@@ -96,3 +96,25 @@ it("a typed address counts as unsaved until it is sent (leave-guard, decision 22
   expect(await screen.findByText(/Offered to friend@example\.com/)).toBeVisible();
   expect(hasUnsavedWork()).toBe(false);
 });
+
+it("offers a new transfer when the offer it sent ended somewhere else (screens-05-r3 F4)", async () => {
+  serve(null);
+  const client = new QueryClient();
+  const card = (offer: OpenTransferOffer | null) => <QueryClientProvider client={client}>
+    <TransferCard makerspaceId={7} registrationId={31} timeZone="Asia/Kolkata" offer={offer} canOffer /></QueryClientProvider>;
+  const view = render(card(null));
+  const send = async (address: string) => {
+    fireEvent.change(screen.getByLabelText("Their email address"), { target: { value: address } });
+    fireEvent.click(screen.getByRole("button", { name: "Send the transfer offer" }));
+    expect(await screen.findByText(/Offer sent\./)).toBeVisible();
+  };
+  await send("friend@example.com");
+  view.rerender(card({ to_email: "friend@example.com", expires_at: ENDS }));
+  view.rerender(card(null));
+  expect(screen.queryByText(/Offer sent\./)).toBeNull();
+  expect(screen.getByLabelText("Their email address")).toBeEnabled();
+  await send("friend@example.com");
+  const keys = writes("POST").map(([, init]) => new Headers(init.headers).get("Idempotency-Key"));
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(2); // the same address again is a new offer, not the answer to the ended one
+});

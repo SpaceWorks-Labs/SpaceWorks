@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -49,6 +49,13 @@ export function TransferCard({ makerspaceId, registrationId, timeZone, offer, ca
     onSuccess: () => { startOver(); refresh(null); heading.current?.focus(); },
     // Refused as not found: the ticket went to the other person meanwhile. Ask the server for the present state.
     onError: () => { void client.invalidateQueries({ queryKey: ["event-ticket", makerspaceId] }); } });
+  // The offer this card sent can end elsewhere (another tab, a cancelled place): then a new one can be sent (screens-05-r3 F4).
+  const shown = useRef(offer);
+  useEffect(() => {
+    const ended = Boolean(shown.current) && !offer;
+    shown.current = offer;
+    if (ended && transfer.isSuccess) startOver();
+  });
   const showForm = canOffer && (!offer || replacing);
   useUnsavedWork(showForm && !transfer.isSuccess && email.trim() !== "");
   const sent = transfer.data;

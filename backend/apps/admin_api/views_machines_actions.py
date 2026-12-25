@@ -29,9 +29,15 @@ def _resolved_machine(user, pk):
 
 
 def narrow_usage(rows, actor, space_id):
-    """Usage rows a unit-limited actor may read: those of their own members, and those that name nobody."""
+    """Usage rows a unit-limited actor may read: those of their own members, and those that name nobody.
+
+    A row without a member still names someone when it belongs to a job, so it follows the job's requester."""
     named = narrow_user_queryset(rows, actor, space_id, 'member_id', 'manage_machines')
-    return rows if named is rows else named | rows.filter(member__isnull=True)
+    if named is rows:
+        return rows
+    nobody = rows.filter(member__isnull=True)
+    jobs = narrow_user_queryset(nobody, actor, space_id, 'service_request__requester_id', 'manage_machines')
+    return named | nobody.filter(service_request__isnull=True) | jobs
 
 
 class MachineSetStatusView(APIView):

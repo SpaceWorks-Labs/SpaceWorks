@@ -36,7 +36,7 @@ from apps.machines.service_consumable_pools import (
     set_pool_visibility,
 )
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.member_unit_scope import require_user_in_scope
+from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_user_in_scope
 from apps.makerspaces.models import Makerspace
 
 
@@ -264,14 +264,14 @@ class MachineServiceTypedManualUsageView(APIView):
                 )
             )
             service_request = get_object_or_404(
-                role_scope.scoped_service_requests(
+                narrow_user_queryset(role_scope.scoped_service_requests(
                     request.user,
                     MachineServiceRequest.objects.filter(
                         compatible,
                         makerspace=space,
                     ),
                     [space.pk],
-                ),
+                ), request.user, space.pk, "requester_id", "manage_machines"),
                 pk=request_id,
             )
         row = log_typed_manual_usage(machine, request.user, pool=pool, service_request=service_request, **data)

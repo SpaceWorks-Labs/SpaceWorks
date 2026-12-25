@@ -13,12 +13,14 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { useServerDraft } from "../../../lib/useServerDraft";
+import { useUnitLimited, WholeSpaceFieldset } from "../units/unitLimit";
 
 type Policy = { blind_default: boolean; variance_threshold: number | null };
 type Schedule = { id: number; name: string; next_due: string; interval_days: number; blind: boolean; is_active: boolean };
 
 export function StocktakeDiscipline({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
+  const limited = useUnitLimited(makerspaceId);
   const base = `/admin/makerspace/${makerspaceId}`;
   const policy = useQuery({ queryKey: ["stocktake-policy", makerspaceId], queryFn: () => staffRequest<Policy>(`${base}/stocktake-policy`) });
   const schedules = usePaginatedQuery<Schedule>({ key: ["stocktake-schedules", makerspaceId], path: `${base}/stocktake-schedules`, resetKey: String(makerspaceId) });
@@ -30,11 +32,11 @@ export function StocktakeDiscipline({ makerspaceId }: { makerspaceId: number }) 
   const create = useMutation({ mutationFn: () => staffRequest(`${base}/stocktake-schedules`, { method: "POST", body: JSON.stringify({ name, interval_days: days, next_due: due, blind: draft.blind_default }) }), onSuccess: () => { setName(t`Cycle count`); setDays(30); setDue(""); toast(t`Count schedule updated.`); client.invalidateQueries({ queryKey: ["stocktake-schedules", makerspaceId] }); } });
   const toggle = useMutation({ mutationFn: (row: Schedule) => staffRequest(`${base}/stocktake-schedules/${row.id}`, { method: "PATCH", body: JSON.stringify({ is_active: !row.is_active }) }), onSuccess: () => { toast(t`Count schedule updated.`); client.invalidateQueries({ queryKey: ["stocktake-schedules", makerspaceId] }); } });
   return <SettingsLayout header={{ title: t`Count policy and schedule`, subtitle: t`Choose how counts are checked and when the next one is due.` }} state={inventoryQueryState(policy, "count policy")}
-    sections={[{ id: "policy", title: t`Count policy`, rows: <>
+    sections={[{ id: "policy", title: t`Count policy`, rows: <WholeSpaceFieldset makerspaceId={makerspaceId}>
       <SettingsRow label={t`Blind counts by default`} helper={t`Counters enter what they find without seeing expected quantities.`}><label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={draft.blind_default} onChange={event => setDraft({ ...draft, blind_default: event.target.checked })} />{t`Blind counts by default`}</label></SettingsRow>
       <SettingsRow label={t`Variance threshold`} helper={t`Leave blank to require approval for every count.`}><Field label={t`Variance units allowed without approval`}><input className="desk-input" type="number" min={0} value={draft.variance_threshold ?? ""} onChange={event => setDraft({ ...draft, variance_threshold: event.target.value === "" ? null : Number(event.target.value) })} /></Field></SettingsRow>
-    </>, save: { dirty: JSON.stringify(draft) !== JSON.stringify(policy.data), pending: save.isPending, disabled: !policy.data, onSave: () => save.mutate(), onDiscard: reset, error: save.error?.message } },
-    { id: "schedules", title: t`Schedules`, rows: <div className="grid gap-6">
+    </WholeSpaceFieldset>, save: { dirty: JSON.stringify(draft) !== JSON.stringify(policy.data), pending: save.isPending, disabled: !policy.data || limited, onSave: () => save.mutate(), onDiscard: reset, error: save.error?.message } },
+    { id: "schedules", title: t`Schedules`, rows: <WholeSpaceFieldset makerspaceId={makerspaceId}><div className="grid gap-6">
       <form className="grid gap-4" onSubmit={event => { event.preventDefault(); create.mutate(); }}>
         <SettingsRow label={t`Next count`}><Field label={t`Count name`}><input required className="desk-input" value={name} onChange={event => setName(event.target.value)} /></Field></SettingsRow>
         <SettingsRow label={t`Repeat interval`}><Field label={t`Days between counts`}><NumberInput required min={1} className="desk-input" value={days} onChange={next => setDays(next)} /></Field></SettingsRow>
@@ -46,5 +48,5 @@ export function StocktakeDiscipline({ makerspaceId }: { makerspaceId: number }) 
         right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={row.is_active ? t`Active` : t`Paused`} tone={row.is_active ? "success" : "neutral"} /><button className="desk-button-ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(row)}>{toggle.isPending && toggle.variables?.id === row.id ? t`Updating…` : row.is_active ? t`Pause schedule` : t`Enable schedule`}</button></div>} />)}
       <Pagination page={schedules.page} totalPages={schedules.totalPages} count={schedules.count} pageSize={schedules.pageSize} onChange={schedules.setPage} />
       {schedules.error ? <ErrorBlock error={schedules.error} resource={t`schedules`} onRetry={isRetryable(schedules.error) ? () => { void schedules.refetch(); } : undefined} /> : null}{toggle.error ? <ErrorBlock error={toggle.error} /> : null}
-    </div> }]} />;
+    </div></WholeSpaceFieldset> }]} />;
 }

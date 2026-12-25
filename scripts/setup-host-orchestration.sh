@@ -2,6 +2,7 @@
 # Sourced by setup.sh; prepares root-owned host orchestration state.
 HOST_ORCHESTRATION_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HOST_ORCHESTRATION_SCRIPTS/compose-deployment.sh"
+source "$HOST_ORCHESTRATION_SCRIPTS/spaceworks-repository.sh"
 
 record_compose_config() {
   local action=record-config stdin=()
@@ -35,6 +36,9 @@ record_compose_config() {
 
 refresh_compose_config() {
   local tunnel
+  # Save the new organisation name here, where the digest below covers it at once. Recovery runs
+  # as root in a folder of another account and leaves the file as it is.
+  [[ -n "${SPACEWORKS_RECOVERY_CODE_ROOT:-}" ]] || migrate_renamed_release_owner || return
   tunnel="$(deployment_value SPACEWORKS_TUNNEL)"
   if [[ "$tunnel" != cloudflare ]]; then
     record_compose_config compose-topology.json || return

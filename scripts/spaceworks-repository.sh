@@ -19,31 +19,49 @@ renamed_release_value() {
   return 0
 }
 
-# Rewrite saved and exported release coordinates that still name the old org, persist the
-# saved ones to the env file (one atomic rename that keeps owner and mode), and log each change.
+# Save the new names in the settings file (one atomic rename that keeps owner and mode) and log each
+# change. The file is checked against a recorded digest before every Compose call, so this is only for a
+# step that makes the new record right after it (refresh_compose_config, and update.sh before that call).
 migrate_renamed_release_owner() {
-  local file="${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}" key saved renamed current
+  local file="${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}" key saved renamed changes=()
   for key in SPACEWORKS_REPOSITORY MAKERSPACE_BACKEND_IMAGE MAKERSPACE_FRONTEND_IMAGE; do
     saved="$(repository_env_value "$key")" || return
     renamed="$(renamed_release_value "$key" "$saved")"
-    if [[ -n "$renamed" && -f "$file" && -w "$file" ]]; then
-      env_file_update "$file" "$key=$renamed" || return
-      printf 'NOTICE: %s changed from %s to %s in %s (GitHub org SpaceWorks-HQ is now SpaceWorks-Labs).
-'         "$key" "$saved" "$renamed" "$file" >&2
-    fi
-    current="${!key:-}"
-    renamed="$(renamed_release_value "$key" "$current")"
-    if [[ -n "$renamed" ]]; then
-      printf 'NOTICE: %s %s is now %s (GitHub org SpaceWorks-HQ is now SpaceWorks-Labs).
-'         "$key" "$current" "$renamed" >&2
-      printf -v "$key" '%s' "$renamed"
-    fi
+    [[ -n "$renamed" ]] || continue
+    changes+=("$key=$renamed")
+    printf 'NOTICE: %s changed from %s to %s in %s (GitHub org SpaceWorks-HQ is now SpaceWorks-Labs).\n' \
+      "$key" "$saved" "$renamed" "$file" >&2
+  done
+  ((${#changes[@]} == 0)) || env_file_update "$file" "${changes[@]}"
+}
+
+# The images of the release that is already here still carry the old name on this server. Give them the
+# new one as well, so that nothing depends on downloading that old release again.
+alias_renamed_release_images() {
+  local tag="$1" key new old
+  [[ -n "$tag" ]] || return 0
+  for key in MAKERSPACE_BACKEND_IMAGE MAKERSPACE_FRONTEND_IMAGE; do
+    new="${!key}"; old="ghcr.io/spaceworks-hq/${new#ghcr.io/spaceworks-labs/}"
+    [[ "$new" == ghcr.io/spaceworks-labs/* ]] || continue
+    docker image inspect "$new:$tag" >/dev/null 2>&1 && continue
+    docker image inspect "$old:$tag" >/dev/null 2>&1 || continue
+    docker tag "$old:$tag" "$new:$tag" || return
   done
 }
 
+# Resolve and export the release names. The old organisation name becomes the new one in memory only;
+# the settings file is never written here.
 configure_release_repository() {
-  local owner key value
-  if [[ "${1:-}" != read-only ]]; then migrate_renamed_release_owner || return 1; fi
+  local owner key value renamed
+  for key in SPACEWORKS_REPOSITORY MAKERSPACE_BACKEND_IMAGE MAKERSPACE_FRONTEND_IMAGE; do
+    value="${!key:-}"
+    [[ -n "$value" ]] || value="$(repository_env_value "$key")" || return
+    renamed="$(renamed_release_value "$key" "$value")"
+    [[ -n "$renamed" ]] || continue
+    [[ -z "${!key:-}" ]] || printf 'NOTICE: %s %s is now %s (GitHub org SpaceWorks-HQ is now SpaceWorks-Labs).\n' \
+      "$key" "$value" "$renamed" >&2
+    printf -v "$key" '%s' "$renamed"
+  done
   SPACEWORKS_REPOSITORY="${SPACEWORKS_REPOSITORY:-$(repository_env_value SPACEWORKS_REPOSITORY)}"
   SPACEWORKS_REPOSITORY="${SPACEWORKS_REPOSITORY:-SpaceWorks-Labs/SpaceWorks}"
   [[ "$SPACEWORKS_REPOSITORY" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}$ ]] \

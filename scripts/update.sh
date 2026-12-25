@@ -19,7 +19,7 @@ LOCK_DIR="$ROOT/.spaceworks-update.lock"
 VERSION_FILE="$ROOT/.spaceworks-version"
 RETENTION_PENDING="$ROOT/.spaceworks-retention-pending"
 source "$UPDATE_SCRIPT_DIR/spaceworks-repository.sh"
-if [[ "${1:-}" == --rollback ]]; then configure_release_repository read-only; else configure_release_repository; fi
+configure_release_repository
 source "$UPDATE_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
 export SPACEWORKS_OPS_HOST_DIR="$OPS_DIR"
@@ -128,8 +128,11 @@ acquire_update_lock
 if [[ "$RELEASE_ROLLBACK" == 1 ]]; then restore_previous_release; exit 0; fi
 [[ ! -e "$ROOT/.spaceworks-rollback-active" && ! -L "$ROOT/.spaceworks-rollback-active" ]] \
   || die 'A release rollback is incomplete. Resume --rollback before updating or changing modules.'
+# The installed release was pulled under the old organisation name on older servers.
+alias_renamed_release_images "$(cat "$VERSION_FILE" 2>/dev/null)" || die 'Could not give the installed images their new name.'
 source "$UPDATE_SCRIPT_DIR/installer/pre-h1.sh"
 transition_pre_h1
+[[ -n "${PRE_H1_BACKUP:-}" ]] || require_applied_settings
 source "$UPDATE_SCRIPT_DIR/retire-update-polling.sh"
 retire_update_polling
 if [[ "$MODULE_REQUESTED" == 1 ]]; then
@@ -187,11 +190,14 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   plan_key_backfill
   host_configuration_started=1
   prepare_host_bundle_snapshot
+  # From here to the new record below, only this program changes the files that the record covers.
+  require_applied_settings
   source "$UPDATE_SCRIPT_DIR/retire-update-tombstone.sh"
   retire_update_tombstone
   install_staged_host_bundle "$(cd "$UPDATE_SCRIPT_DIR/.." && pwd)"
   # Keep future runner and manual runs on the same configured repository.
   if [[ -f "$ROOT/.env" ]]; then
+    migrate_renamed_release_owner || die 'Could not save the new release names.'
     env_file_update "$ROOT/.env" "SPACEWORKS_REPOSITORY=$SPACEWORKS_REPOSITORY"
     chmod 600 "$ROOT/.env"
   fi

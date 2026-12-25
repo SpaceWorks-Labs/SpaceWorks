@@ -15,6 +15,24 @@ finally:
 exit(0 if ready else 1)
 '
 
+# The installed wrapper compares the settings and the server files with the digests that were recorded when
+# they were last applied. A server from 0.9.x has no apply-settings.sh; there the record is made by
+# init-host-orchestration.sh for the installed release.
+require_applied_settings() {
+  local message installed remedy='bash scripts/apply-settings.sh'
+  message="$("${COMPOSE[@]}" version 2>&1 >/dev/null)" && return 0
+  case "$message" in
+    *'digest drifted'*|*'changed since they were last applied'*) ;;
+    *) printf '%s\n' "$message" >&2; die 'The installed Compose setup could not be checked. Nothing was changed.' ;;
+  esac
+  if [[ ! -f "$ROOT/scripts/apply-settings.sh" ]]; then
+    installed="$(tr -d '[:space:]' < "$VERSION_FILE")"
+    remedy="env MAKERSPACE_BACKEND_IMAGE=$MAKERSPACE_BACKEND_IMAGE MAKERSPACE_IMAGE_TAG=$installed bash scripts/init-host-orchestration.sh"
+    [[ "$(id -u)" != 0 ]] || remedy="sudo $remedy"
+  fi
+  die "The settings or a server file changed since they were last applied. Run: $remedy"
+}
+
 wait_for_backend() {
   local _
   for _ in $(seq 1 60); do

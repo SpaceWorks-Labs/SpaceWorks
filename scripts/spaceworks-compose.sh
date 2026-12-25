@@ -9,10 +9,9 @@ source "$WRAPPER_SCRIPT_DIR/spaceworks-repository.sh"
 source "$WRAPPER_SCRIPT_DIR/compose-deployment.sh"
 if [[ -n "${SPACEWORKS_RECOVERY_CODE_ROOT:-}" ]]; then
   [[ "$SPACEWORKS_RECOVERY_CODE_ROOT/scripts" == "$WRAPPER_SCRIPT_DIR" ]] || exit 64
-  configure_release_repository read-only
-else
-  configure_release_repository
 fi
+# In memory only: this script checks the settings file, so it must never write it.
+configure_release_repository
 TOPOLOGY="${1:-}"
 [[ "$TOPOLOGY" == "bundled" || "$TOPOLOGY" == "cloud" ]] || {
   echo "usage: scripts/spaceworks-compose.sh <bundled|cloud> [compose arguments...]" >&2

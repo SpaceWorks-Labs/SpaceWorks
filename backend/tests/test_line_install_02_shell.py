@@ -619,7 +619,8 @@ class InstallerShellTests(unittest.TestCase):
         original = (self.root / "scripts/switch-services.sh").read_text(encoding="utf-8")
         functions = original.rsplit('case "$COMPONENT" in', 1)[0]
         self.stub("scripts/switch-test.sh", functions)
-        self.stub("scripts/spaceworks-compose.sh", "echo backend-fixture")
+        # Like the real wrapper, refuse once the settings differ from what was applied.
+        self.stub("scripts/spaceworks-compose.sh", "grep -q retired-fixture .env || exit 78; echo backend-fixture")
         self.stub("bin/docker", '[[ "$1" == inspect ]] || exit 90; echo backend-image')
         self.stub("scripts/apply-settings.sh", '[[ "$TEST_FAIL" != apply ]]')
         for failure in ("probe", "apply", ""):
@@ -640,6 +641,24 @@ class InstallerShellTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("Done. Check the site", result.stdout)
                 self.assertFalse(backup.exists())
+
+    def test_an_installed_image_is_tested_without_a_download(self):
+        """A service switch names the running image by its ID, which Docker cannot pull."""
+        self.copy("scripts/installer/outside-checks.sh")
+        self.stub("scripts/installer/probe-external.py", "")
+        self.stub("scripts/installer/host-paths.sh", 'resolve_host_paths() { OPS_DIR="$ROOT/ops"; }')
+        self.stub("bin/docker", 'echo "$1" >> docker.log; [[ "$1" == run || "${*: -1}" != sha256:* ]]')
+        for image, calls in (("sha256:" + "a" * 64, ["run"]), ("example/backend:1", ["pull", "run"])):
+            (self.root / "docker.log").unlink(missing_ok=True)
+            self.env["HOST_CONFIG_IMAGE"] = image
+            result = self.bash("-c", """
+                ROOT="$PWD"; say() { :; }
+                deployment_value() { [[ "$1" != EMAIL_HOST ]] || echo smtp.example.org; }
+                source scripts/installer/outside-checks.sh
+                run_outside_checks
+                """)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((self.root / "docker.log").read_text(encoding="utf-8").split(), calls)
 
     def test_uninstall_errors_point_to_help(self):
         self.copy("scripts/uninstall.sh")
@@ -666,6 +685,8 @@ class InstallerShellTests(unittest.TestCase):
               SPACEWORKS_REPOSITORY=SpaceWorks-Labs/SpaceWorks
               MAKERSPACE_BACKEND_IMAGE=example/backend
             }
+            alias_renamed_release_images() { :; }
+            migrate_renamed_release_owner() { :; }
             """)
         self.stub("scripts/compose-deployment.sh", """
             deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); IMAGE_SERVICES=(backend worker); }
@@ -686,6 +707,7 @@ class InstallerShellTests(unittest.TestCase):
             update_recovery_ready() { :; }
             """)
         self.stub("scripts/installer/update-backup.sh", """
+            require_applied_settings() { :; }
             create_update_backup() { backup_name=pre-update-fixture.dump; }
             prepare_update_runtime() { :; }
             start_update_runtime() { echo deploy >> "$ROOT/actions"; }

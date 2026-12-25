@@ -104,7 +104,8 @@ class RestoreDrillListView(RecentReauthenticationMixin, GenericAPIView):
         body.is_valid(raise_exception=True)
         space = get_object_or_404(Makerspace, pk=body.validated_data["makerspace_id"])
         if not drills_configured():
-            raise DrillConflict(gettext("Restore drills need this server's restore identity (TENANT_MIGRATION_AGE_*)."))
+            raise DrillConflict(gettext(
+                "This server has no restore key yet. Run the installer again and choose Update to add it."))
         archive = latest_restorable_archive(space.pk)
         if archive is None:
             raise DrillConflict(gettext("This space has no backup a drill can open yet. Back it up first."))

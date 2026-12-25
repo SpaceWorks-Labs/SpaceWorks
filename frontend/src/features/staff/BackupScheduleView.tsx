@@ -6,6 +6,8 @@ import { getBackupSchedule } from "./spaceRestoreApi";
 import { isRetryable } from "../../lib/api/errors";
 import { ScrollRegion } from "../../components/ui/ScrollRegion";
 
+const UPDATE_GUIDE = "https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/install-and-update.md";
+
 /** One schedule view: the whole-platform nightly backup and every space's nightly backup. */
 export function BackupScheduleView({ onPickSpace }: { onPickSpace: (makerspaceId: number) => void }) {
   const schedule = useQuery({ queryKey: ["backup-schedule"], queryFn: getBackupSchedule });
@@ -13,8 +15,9 @@ export function BackupScheduleView({ onPickSpace }: { onPickSpace: (makerspaceId
   const data = schedule.data;
   if (!data) return <LogoLoader label={t`Loading the schedule…`} />;
   return <div className="grid gap-3 text-sm">
-    <p>{t`Automatic backups are `}<strong>{data.automatic_backups_enabled ? t`on` : t`off`}</strong>{t`. Whole platform: ${ph({ platformNightly: data.platform_nightly })}. Each space: ${ph({ spacesNightly: data.spaces_nightly })}. Nightly backups keep ${ph({ dailyKeepDays: data.daily_keep_days })} days plus ${ph({ weeklyKeepWeeks: data.weekly_keep_weeks })} weekly copies; “Back up now” keeps ${ph({ onDemandKeepDays: data.on_demand_keep_days })} days.`}</p>
-    {!data.server_restore_key_configured ? <p className="text-danger">{t`This server has no restore key, so one-space backups cannot be restored in the app.`}</p> : null}
+    <p><strong>{data.automatic_backups_enabled ? t`Automatic backups are on.` : t`Automatic backups are off.`}</strong>{" "}{t`Whole platform: ${ph({ platformNightly: data.platform_nightly })}. Each space: ${ph({ spacesNightly: data.spaces_nightly })}. Nightly backups keep ${ph({ dailyKeepDays: data.daily_keep_days })} days plus ${ph({ weeklyKeepWeeks: data.weekly_keep_weeks })} weekly copies; “Back up now” keeps ${ph({ onDemandKeepDays: data.on_demand_keep_days })} days.`}</p>
+    {!data.server_restore_key_configured ? <p className="text-danger">{t`This server has no restore key yet, so one-space backups cannot be restored in the app. Run the installer again and choose Update to add it.`}{" "}
+      <a className="desk-link" href={UPDATE_GUIDE} target="_blank" rel="noreferrer">{t`How to update ↗`}</a></p> : null}
     {data.spaces_missed ? <p className="text-danger">{plural(ph({ missed: data.spaces_missed }), {
       one: "# space has no finished automatic backup from the last night. The table shows when each space was last backed up.",
       other: "# spaces have no finished automatic backup from the last night. The table shows when each space was last backed up.",

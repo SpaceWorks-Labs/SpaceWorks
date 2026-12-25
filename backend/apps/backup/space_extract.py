@@ -29,6 +29,7 @@ from . import age_recipients, storage
 from .digests import SUPPORTED_ARCHIVE_FORMATS, build_content_ledger, sha256_file
 from .models import BackupArchive, PlatformBackupSettings
 from .space_restore_plan import FORMAT, SpaceRestoreError, safe_object_path
+from .space_restore_staging import NO_RESTORE_KEY
 
 AGE_IDENTITY_MARKER = "AGE-SECRET-KEY-"
 
@@ -49,7 +50,7 @@ def extract_space_restore_point(actor, source_dir, makerspace, *, unification_ac
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     recipients = age_recipients.selection_for(BackupArchive(scope=BackupArchive.Scope.MAKERSPACE))
     if len(recipients) != 2:
-        raise SpaceRestoreError("server_identity_missing", "TENANT_MIGRATION_AGE_RECIPIENT is not configured.")
+        raise SpaceRestoreError("server_identity_missing", NO_RESTORE_KEY)
     with tempfile.TemporaryDirectory(prefix="spaceworks-space-extract-") as workdir:
         bundle = Path(workdir, "bundle")
         object_keys = _slice_from_scratch(root / "database.dump", makerspace.pk, bundle / "tenant",

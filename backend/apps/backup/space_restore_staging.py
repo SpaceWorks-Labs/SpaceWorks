@@ -17,13 +17,16 @@ from apps.tenant_migration.insertion_errors import ArchiveFormatError
 from . import storage
 from .space_restore_plan import READABLE_FORMATS, SpaceArchive, SpaceRestoreError
 
+NO_RESTORE_KEY = (  # an update makes the key where it is missing (scripts/installer/restore-key.sh)
+    "This server has no restore key yet, so it cannot open a one-space backup. "
+    "Run the installer again and choose Update to add it.")
+
 
 def require_server_identity():
     if not (settings.TENANT_MIGRATION_AGE_IDENTITY_FILE and settings.TENANT_MIGRATION_AGE_RECIPIENT):
         raise SpaceRestoreError(
             "server_identity_missing",
-            "This server has no restore key (TENANT_MIGRATION_AGE_IDENTITY_FILE and "
-            "TENANT_MIGRATION_AGE_RECIPIENT), so it cannot open a one-space backup.",
+            NO_RESTORE_KEY,
         )
 
 

@@ -5,6 +5,7 @@ import { type ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { clearToasts, toastStore } from "../../../components/ui/toastStore";
+import { StructuredApiError } from "../../../lib/api/errors";
 import { ShopStockDialog } from "../shop/ShopStockDialog";
 import { StaffListContext } from "../StaffListContext";
 import { ConsumablesPanel } from "./ConsumablesPanel";
@@ -122,3 +123,19 @@ it.each<[string, () => Promise<ReturnType<typeof show>>]>([["a move", moveToShel
       if (!signedOut) resetRequests();
     }
   });
+
+it("remembers a move that is still being sent after Back and coming back (screens-02a-r6 F1)", async () => {
+  const posts = () => request.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init.body)));
+  const view = await moveToShelf();
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  view.unmount();
+  const saved = { ...drill, available_quantity: 8, needs_fix_quantity: 2 };
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method === "POST") throw new StructuredApiError(409, { code: "stale_count", detail: "Refresh and try again." });
+    return path.includes("/inventory?") ? { count: 1, results: [saved] } : { count: 0, results: [] };
+  });
+  await moveToShelf();
+  expect(await screen.findByText(/^Your earlier change to Drill was saved: Move 1 to the repair shelf\./)).toBeInTheDocument();
+  expect(posts()[1]).toEqual(posts()[0]);
+  expect(posts()[0]).toMatchObject({ expected_available: 9, expected_needs_fix: 1 });
+});

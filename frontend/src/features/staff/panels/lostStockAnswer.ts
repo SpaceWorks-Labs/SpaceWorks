@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { toastSession } from "../../../components/ui/toastStore";
 import { staffRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { definiteRefusal } from "./linkedConsumableApi";
@@ -30,28 +30,36 @@ export class LostStockAnswer<Item> extends Error {
 const pick = (from: StockCounts, like: StockCounts) => Object.fromEntries((Object.keys(like) as (keyof StockCounts)[]).map(key => [key, from[key]])) as StockCounts;
 
 /**
+ * Kept outside the screen, so a change is still held after Back and coming back (screens-02a-r6 F1). The key starts with
+ * the session: its number changes when somebody signs out and is never used again, so the next person meets nothing here.
+ */
+const heldChanges = new Map<string, Held>();
+
+/**
  * Sends a stock write so that it is never booked twice (screens-02a-r3 F1). A change is held BEFORE it is sent and dropped
  * only by a clear answer to that very press (screens-02a-r5 F1). While one is held, every press for that item sends the
  * counts of the first press, so the server accepts at most one of them. New counts are used only after the person has seen
  * them, and then the amount has to be typed again.
  */
 export function useLostStockAnswers<Item extends StockCounts & { id: number }>(makerspaceId: number) {
-  const [held] = useState(() => new Map<number, Held>());
   const load = (id: number) => staffRequest<{ results: Item[] }>(`/admin/makerspace/${makerspaceId}/inventory?id=${id}&archived=all`)
     .then(page => page.results.find(item => item.id === id) ?? null).catch(() => null);
 
   /** `saved` says so when the answer was lost but the stock shows this very change; it is empty after an ordinary answer. */
   async function send({ id, name, change, seen, delta, post }: { id: number; name: string; change: string; seen: StockCounts;
     delta: Partial<StockCounts>; post: (expected: StockCounts) => Promise<Item> }): Promise<{ item: Item; saved?: string }> {
-    const entry = held.get(id) ?? { before: seen, sent: [] };
+    const session = toastSession();
+    // The repair shelf checks two counts and the inventory screen four, so each keeps its own first counts.
+    const place = [session, makerspaceId, id, Object.keys(seen).length].join(":");
+    const entry = heldChanges.get(place) ?? { before: seen, sent: [] };
     const { before } = entry;
     const after = Object.fromEntries((Object.keys(before) as (keyof StockCounts)[])
       .map(key => [key, (before[key] ?? 0) + (delta[key] ?? 0)])) as StockCounts;
     const mine: Sent = { change, after, running: true };
     entry.sent.push(mine);
-    held.set(id, entry);
+    heldChanges.set(place, entry);
     // Another press may have settled this entry, or begun a new one, while this press waited: touch only this one.
-    const settle = () => { if (held.get(id) === entry) held.delete(id); };
+    const settle = () => { if (heldChanges.get(place) === entry) heldChanges.delete(place); };
     try {
       const item = await post(before);
       settle();
@@ -64,7 +72,8 @@ export function useLostStockAnswers<Item extends StockCounts & { id: number }>(m
         entry.sent.splice(earlier.length, 1);
         if (!entry.sent.length) settle();
         if (!earlier.length || !isStaleCount(error)) throw error;
-      } else if (!held.has(id)) held.set(id, entry);
+      } else if (!heldChanges.has(place)) heldChanges.set(place, entry);
+      if (session !== toastSession()) throw error;
       const now = await load(id);
       if (!now) throw new LostStockAnswer<Item>(t`The answer for ${ph({ name })} was lost, so your change may already be saved. Press again when you are connected: it will not be booked twice.`);
       const [was, is] = [countsText(before), countsText(pick(now, before))];

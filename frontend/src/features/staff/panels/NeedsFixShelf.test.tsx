@@ -1,10 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { clearToasts } from "../../../components/ui/toastStore";
 import { NeedsFixShelf } from "./NeedsFixShelf";
 import type { Makerspace } from "./shared";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+// A lost change stays held for the session, so every case starts a new one.
+beforeEach(() => clearToasts());
 it("confirms the named quantity before scrapping units", async () => {
  request.mockImplementation(async (_path, init) => init?.method === "POST" ? {} : { results: [{ id: 4, name: "Multimeter", needs_fix_quantity: 2, available_quantity: 3, total_quantity: 5 }] });
  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);

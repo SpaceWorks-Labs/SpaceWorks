@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Link, MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
+import { clearToasts } from "../../../components/ui/toastStore";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { Inventory } from "./InventoryWorkspace";
 import type { Makerspace } from "./shared";
@@ -40,7 +41,8 @@ const mount = (search = "") => {
 };
 const sent = (end: string) => staffRequest.mock.calls.filter(([path, init]) => String(path).endsWith(end) && init?.method === "POST").map(([, init]) => JSON.parse(String(init.body)));
 const changed = "The stock changed. The new numbers are shown; check and try again.";
-beforeEach(() => { current = item; staffRequest.mockReset().mockImplementation(answer); });
+// A lost change stays held for the session, so every case starts a new one.
+beforeEach(() => { clearToasts(); current = item; staffRequest.mockReset().mockImplementation(answer); });
 
 it("sends a correction again with the new counts and keeps what was typed", async () => {
   mount("?item=27&itemTab=stock");

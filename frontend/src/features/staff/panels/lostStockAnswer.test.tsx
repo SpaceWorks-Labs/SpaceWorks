@@ -1,6 +1,7 @@
 /** screens-02a-r5 F1: every stock change is held before it is sent, and only a clear answer to that press releases it. */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { clearToasts } from "../../../components/ui/toastStore";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { LostStockAnswer, useLostStockAnswers, type StockCounts } from "./lostStockAnswer";
 
@@ -12,7 +13,7 @@ const first: Item = { id: 27, available_quantity: 9, needs_fix_quantity: 3 };
 const all: Item = { ...first, damaged_quantity: 0, lost_quantity: 0 };
 const stale = () => new StructuredApiError(409, { code: "stale_count", detail: "Refresh and try again." });
 let stock: Item;
-beforeEach(() => { staffRequest.mockReset().mockImplementation(async () => ({ results: [stock] })); });
+beforeEach(() => { clearToasts(); staffRequest.mockReset().mockImplementation(async () => ({ results: [stock] })); });
 
 function deferred() {
   let resolve!: (item: Item) => void; let reject!: (error: unknown) => void;
@@ -69,4 +70,20 @@ it("releases a change that was clearly refused", async () => {
   const now = { ...first, needs_fix_quantity: 2 };
   await press(send, "Scrap 1", now, { needs_fix_quantity: -1 }, async counts => { sent.push(counts); return now; });
   expect(sent[0].needs_fix_quantity).toBe(2);
+});
+
+it("still holds a change after the screen was left, and drops it with the session (screens-02a-r6 F1)", async () => {
+  const expected: StockCounts[] = [];
+  const slow = deferred();
+  const left = press(hook(), "Scrap 1", first, { needs_fix_quantity: -1 }, counts => { expected.push(counts); return slow.promise; }).catch(error => error);
+  stock = { ...first, needs_fix_quantity: 2 };
+  void press(hook(), "Scrap 1", stock, { needs_fix_quantity: -1 }, counts => { expected.push(counts); return new Promise<Item>(() => {}); });
+  expect(expected[1]).toEqual(expected[0]);
+  clearToasts();
+  void press(hook(), "Scrap 1", stock, { needs_fix_quantity: -1 }, counts => { expected.push(counts); return new Promise<Item>(() => {}); });
+  expect(expected[2].needs_fix_quantity).toBe(2);
+  // An answer of the person who left asks the server for nothing and holds nothing for the next one.
+  slow.reject(new TypeError("Failed to fetch"));
+  expect(await left).toBeInstanceOf(TypeError);
+  expect(staffRequest).not.toHaveBeenCalled();
 });

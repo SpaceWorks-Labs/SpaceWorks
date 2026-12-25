@@ -17,6 +17,8 @@ from apps.tenant_migration.import_job_cleanup import cleanup_expired_import_jobs
 from apps.tenant_migration.models import MigratedOutHandoff, MigrationReceipt, SourceMigrationGate, TenantImportJob
 from apps.tenant_migration.models_import_job import ImportIdentityDecision
 from apps.tenant_migration.protocol_errors import ImportStateError, ReceiptReplayError, TransitionConflictError
+from apps.tenant_migration.models_protocol import ReceiptConsumption
+from apps.tenant_migration.receipts import verify_and_persist_peer_receipt
 from tests.accounts.reauth_helpers import session_token
 from tests.tenant_migration.protocol_helpers import (
     DIGEST, import_job, signed_envelope, source_pairing, superadmin, target_pairing,
@@ -127,6 +129,16 @@ def test_no_abort_while_another_copy_of_the_archive_is_live_or_running(own_space
         assert cutover.abort_target(pairing=pairing, import_job=job, actor=actor)
 
 
+def test_an_archived_copy_blocks_the_abort_and_the_message_names_the_way_on():
+    actor = superadmin("undo-archived")
+    pairing, _source, _key = target_pairing(actor)
+    copy = Makerspace.objects.create(name="Copy", slug="undo-archived", archived_at=timezone.now())
+    TenantImportJob.objects.create(source_archive_digest=pairing.archive_digest, target_makerspace=copy,
+                                   status=Status.COMPLETED, expires_at=timezone.now() + timedelta(days=1))
+    with pytest.raises(TransitionConflictError, match="Archive it and delete it for good"):
+        cutover.abort_target(pairing=pairing, import_job=_spaceless(pairing, Status.FAILED), actor=actor)
+
+
 def test_an_expired_paired_import_drops_its_private_data_but_can_still_be_aborted(tmp_path):
     actor = superadmin("undo-expired")
     pairing, _source, _key = target_pairing(actor)
@@ -184,6 +196,13 @@ def test_the_pairing_list_says_where_an_abort_receipt_can_be_signed_or_shown():
     assert shown() == {str(here.pk): (True, False), str(away.pk): (False, False)}
     cutover.abort_target(pairing=here, import_job=None, actor=actor)
     assert shown()[str(here.pk)] == (True, True)
+
+    live, source, key = target_pairing(actor)
+    receipt = verify_and_persist_peer_receipt(
+        live, signed_envelope(live, "source_cutover", source, key), MigrationReceipt.Operation.SOURCE_CUTOVER)
+    ReceiptConsumption.objects.create(receipt=receipt, purpose="activate_target", consumed_by=actor)
+    rows = {str(row["id"]): row["activated_here"] for row in client.get(reverse("tenant-migration-pairings")).data}
+    assert rows == {str(here.pk): False, str(away.pk): False, str(live.pk): True}
 
 
 def test_an_import_deleted_before_it_was_paired_can_still_be_aborted():

@@ -17,7 +17,7 @@ import type {
   PairingCreate,
   PendingClosure,
   ReceiptEnvelope,
-  VerificationReport,
+  VerificationReport as GeneratedVerificationReport,
 } from "../../generated/api";
 
 export type {
@@ -28,7 +28,6 @@ export type {
   ImportIdentityDecision,
   PendingClosure,
   ReceiptEnvelope,
-  VerificationReport,
 } from "../../generated/api";
 
 // Compatible both before and after the upload fields/status are regenerated.
@@ -42,6 +41,13 @@ export type Pairing = GeneratedPairing & {
   /** This server is the new one, so it can sign the abort receipt. */
   target_here?: boolean;
   abort_signed?: boolean;
+  /** The switch-over receipt was used here: the move succeeded, so nothing is left to sign. */
+  activated_here?: boolean;
+};
+
+export type VerificationReport = GeneratedVerificationReport & {
+  /** Rows of the old space that named a record deleted there before the move; absent on older imports. */
+  deleted_record_references?: { record: string; deleted_record: string; count: number }[];
 };
 
 // Compatible both before and after the write-freeze fields are regenerated.

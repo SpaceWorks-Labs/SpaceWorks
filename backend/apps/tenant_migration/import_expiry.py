@@ -10,7 +10,7 @@ from django.utils.translation import gettext
 
 from .archive_retention import schedule_import_archive_unlink
 from .models_import_job import TenantImportJob
-from .models_protocol import DeploymentSigningKey, MigrationPairing, MigrationReceipt
+from .models_protocol import DeploymentSigningKey, MigrationPairing, MigrationReceipt, ReceiptConsumption
 
 GIVEN_UP = Q(status__in=TenantImportJob.TERMINAL_STATUSES, archive_path="")
 
@@ -29,6 +29,8 @@ def with_abort_state(pairings):
     here = DeploymentSigningKey.objects.values_list("deployment_id", flat=True).first()
     return pairings.annotate(
         abort_signed=Exists(signed),
+        activated_here=Exists(ReceiptConsumption.objects.filter(
+            receipt__pairing=OuterRef("pk"), purpose=ReceiptConsumption.Purpose.ACTIVATE_TARGET)),
         target_here=ExpressionWrapper(Q(target_deployment_id=str(here or "")), output_field=BooleanField()))
 
 

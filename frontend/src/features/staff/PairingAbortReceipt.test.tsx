@@ -50,6 +50,13 @@ it("reads the receipt again when it was signed before", async () => {
   expect(calls).toEqual(["GET p7/receipt"]);
 });
 
+it("offers nothing for a move that succeeded, however old its import is", async () => {
+  imports = [{ ...abandoned, id: "another" }];
+  mount({ ...pairing, activated_here: true });
+  await screen.findByText("Import another");
+  expect(screen.queryByRole("button", { name: /^Sign the abort receipt/ })).toBeNull();
+});
+
 it("offers nothing on the old server", async () => {
   imports = [{ ...abandoned, id: "another" }];
   mount({ ...pairing, target_here: false });

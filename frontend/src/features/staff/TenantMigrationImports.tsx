@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DangerZone } from "../../components/ui";
 import { useMigrationConfirmation } from "./MigrationConfirmation";
@@ -58,7 +58,7 @@ export function TenantMigrationImports({ pairings, active = true, phase = "impor
         {(imports.data ?? []).map((job) => (
           <ImportJobCard job={job} key={job.id} drivingUpload={activeJobId === job.id} pairing={pairings.find((item) => item.migration_id === job.id)} active={active} phase={phase} />
         ))}
-        {active && phase === "cutover" && imports.data ? pairings.filter((pairing) => pairing.target_here && !imports.data.some((job) => job.id === pairing.migration_id))
+        {active && phase === "cutover" && imports.data ? pairings.filter((pairing) => pairing.target_here && !pairing.activated_here && !imports.data.some((job) => job.id === pairing.migration_id))
           .map((pairing) => <PairingAbortReceipt key={pairing.id} pairing={pairing} />) : null}
       </div>
     </>
@@ -207,6 +207,7 @@ function StopForGood({ tenantName, pending, disabled = false, confirm, onStop }:
 }
 
 function VerificationReportView({ report, loading, error }: { report?: VerificationReport; loading: boolean; error: unknown }) {
+  const deletedBefore = (report?.deleted_record_references ?? []).reduce((sum, row) => sum + row.count, 0);
   return (
     <section className="mt-3 rounded-md border border-line bg-accent-soft p-3" aria-label={t`Import verification report`}>
       <h4 className="title-section">{t`Verification report`}</h4>
@@ -217,6 +218,10 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
         <div className="mt-2 grid gap-2 @2xl:grid-cols-3">
           {(["imported", "resolved", "dropped"] as const).map((key) => <div className="rounded border border-line bg-bg p-2" key={key}><p className="eyebrow">{{ imported: t`imported`, resolved: t`resolved`, dropped: t`dropped` }[key]}</p><ReportCounts counts={report[key]} /></div>)}
         </div>
+        {deletedBefore ? <p className="mt-2 text-sm text-muted">{plural(ph({ deletedBefore }), {
+          one: "# reference in the old space named a record already deleted there, so it leads nowhere here either; nothing the old space still had is missing.",
+          other: "# references in the old space named records already deleted there, so they lead nowhere here either; nothing the old space still had is missing.",
+        })}</p> : null}
       </> : null}
     </section>
   );

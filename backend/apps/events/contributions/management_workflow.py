@@ -40,6 +40,13 @@ def _opens(before, row, closing):
         before[2] != "open" or before[3] <= timezone.now() < getattr(row, closing))
 
 
+def _refills(old_capacity, row, booked, waiting):
+    """Does this save add places to a full shift? That opens it again, also with approval on when somebody waits: they
+    get the place by themselves (2371). A shift with sign-ups can change neither its state nor its times."""
+    return row.state == "open" and 0 < old_capacity <= booked and not 0 < row.capacity <= booked and (
+        waiting or not row.approval_required)
+
+
 def save_posting(*, actor, event_id, payload, posting_id=None):
     if posting_id is None:
         missing = {key: gettext("This field is required.") for key in ("role", "title", "opens_at", "closes_at") if key not in payload}
@@ -134,6 +141,7 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
         if shift_id and "kind" in payload and payload["kind"] != row.kind and (row.signups.exists() or row.bookings.exists()):
             raise ValidationError({"kind": gettext("A slot with participation history cannot change kind.")})
         before, old_posting = _before(row, "signup_deadline") if shift_id else None, row.posting_id
+        old_capacity = row.capacity
         for key, value in payload.items():
             if key not in ("operation_id", "expected_version", "cancel_bookings", "reason"):
                 setattr(row, key, value)
@@ -150,6 +158,9 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
             raise ValidationError({"starts_at": gettext("Choose an interval inside the event.")})
         booked = (row.bookings.filter(state="booked").count() if row.kind == "office_hours" else
                   row.signups.filter(state="approved").count()) if shift_id else 0
+        if shift_id and row.kind == "volunteer" and row.permission_preset and _refills(
+                old_capacity, row, booked, row.signups.filter(state="waitlisted").exists()):
+            require_whole_space_issuer(actor, event.makerspace_id)
         require_capacity_edit(row, capacity=row.capacity, booked=booked)
         if shift_id:
             row.version += 1

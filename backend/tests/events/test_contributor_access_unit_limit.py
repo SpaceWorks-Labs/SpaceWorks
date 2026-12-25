@@ -198,7 +198,14 @@ def _saved(monkeypatch, command, **row):
         kind, version, state, requirements, capacity = "volunteer", 1, "open", {}, 5
         opens_at, closes_at, signup_deadline = NOW - 3 * DAY, NOW + DAY, NOW + DAY
         starts_at, ends_at = NOW + 5 * DAY, NOW + 6 * DAY
-        signups = bookings = NS(exists=lambda: False, filter=lambda **kwargs: NS(count=lambda: 0, exists=lambda: False))
+        approved = waitlisted = 0
+        bookings = NS(exists=lambda: False, filter=lambda **kwargs: NS(count=lambda: 0, exists=lambda: False))
+
+        @property
+        def signups(self):
+            def rows(state):
+                return NS(count=lambda: getattr(self, state), exists=lambda: bool(getattr(self, state)))
+            return NS(exists=lambda: bool(self.approved + self.waitlisted), filter=rows)
 
         def save(self):
             saved.append(self)
@@ -316,6 +323,37 @@ def test_a_limited_organiser_opens_no_access_with_a_shift(limits, monkeypatch, s
         assert caught.value.detail["code"] == "unit_scope_forbids" and not saved
         limits.narrow = set()
     call(fields, **ids)
+    assert len(saved) == 1
+
+
+FULL = {**OPEN_SHIFT, "capacity": 1, "approved": 1}
+ASKED, WAITING = {"approval_required": True}, {"waitlisted": 1}
+
+
+@pytest.mark.parametrize("stored,fields,allowed", [
+    (FULL, {"capacity": 2}, False),
+    (FULL, {"capacity": 0}, False),
+    ({**FULL, **WAITING}, {"capacity": 2}, False),
+    ({**FULL, **ASKED, **WAITING}, {"capacity": 2}, False),
+    ({**FULL, **WAITING}, {"capacity": 2, "approval_required": True}, False),
+    ({**FULL, **ASKED}, {"capacity": 2}, True),
+    ({**FULL, "capacity": 2}, {"capacity": 3}, True),
+    ({**FULL, **WAITING, "capacity": 2}, {"capacity": 3}, True),
+    ({**FULL, "capacity": 0}, {"capacity": 3}, True),
+    ({**FULL, **WAITING}, {"task": "Desk", "capacity": 1}, True),
+    ({**FULL, **WAITING, "permission_preset": []}, {"capacity": 2}, True),
+])
+def test_a_limited_organiser_adds_no_place_that_gives_access_to_a_full_shift(
+        limits, monkeypatch, stored, fields, allowed):  # noqa: F811
+    """wider-4-r6 F2 (decision 2371): one person has the place of the shift, or one of its places."""
+    call, saved = _saved(monkeypatch, management_workflow.save_shift, **stored)
+    limits.narrow = {Action.MANAGE_EVENTS}
+    if not allowed:
+        with pytest.raises(ProgrammeError) as caught:
+            call(fields, shift_id=1)
+        assert caught.value.detail["code"] == "unit_scope_forbids" and not saved
+        limits.narrow = set()
+    call(fields, shift_id=1)
     assert len(saved) == 1
 
 
@@ -444,3 +482,11 @@ def test_a_colleagues_posting_gives_no_access_that_a_limited_organiser_opened(mo
     second.refresh_from_db()
     assert second.state == "applied"
     assert [given.shift_signup_id for given in EventGrantEntitlement.objects.all()] == [first.pk]
+    assert places(lead, 1).status_code == 200  # one of the two is free, so this only takes it away
+    assert approve(boss, second).status_code == 200
+    second.refresh_from_db()
+    assert second.state == "waitlisted"
+    assert refused(places(lead, 2))  # wider-4-r6 F2
+    assert EventGrantEntitlement.objects.count() == 1
+    assert places(boss, 2).status_code == 200
+    assert {given.shift_signup_id for given in EventGrantEntitlement.objects.all()} == {first.pk, second.pk}

@@ -80,3 +80,33 @@ it("hides tax registrations with finance.tax_exempt_receipts off", async () => {
   show({ taxOn: true });
   expect(await screen.findByRole("button", { name: "Add a registration" })).toBeVisible();
 });
+
+describe("DonationSettingsForm: suggested amounts (line-web-04b r4 lead)", () => {
+  const puts = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init.body)));
+  it("keeps one amount per box, so a decimal comma is one amount, never two", async () => {
+    show();
+    const first = await screen.findByRole("textbox", { name: "Suggested amount 1" });
+    expect(first).toHaveValue("500");
+    fireEvent.click(screen.getByRole("button", { name: "Add an amount" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Suggested amount 2" }), { target: { value: "10,50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0].suggested_amounts).toEqual(["500", "10.50"]);
+  });
+
+  it("refuses an amount that could be read two ways, and leaves out an emptied box", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Add an amount" }));
+    const second = screen.getByRole("textbox", { name: "Suggested amount 2" });
+    fireEvent.change(second, { target: { value: "1,500" } });
+    expect(second).toHaveAccessibleDescription("Enter an amount like 12.50.");
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+    fireEvent.submit(second.closest("form")!);
+    expect(puts()).toEqual([]);
+    fireEvent.change(second, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove suggested amount 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0].suggested_amounts).toEqual([]);
+  });
+});

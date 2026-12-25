@@ -19,10 +19,12 @@ def _twice(url, taker, action):
     assert client.get(url).data["registration_id"] is None
     first = client.post(url, {}, format="json")
     assert first.status_code == 201, first.data
+    before = AuditLog.objects.filter(action=action).count()  # the buyer's own seat of the same order is in here too
+    assert before
     again, page = client.post(url, {}, format="json"), client.get(url)
     assert (again.status_code, again.data) == (201, first.data)
     assert (page.status_code, page.data["registration_id"], page.data["email_matches"]) == (200, first.data["registration_id"], True)
-    assert AuditLog.objects.filter(action=action).count() == 1  # nothing happened a second time
+    assert AuditLog.objects.filter(action=action).count() == before  # nothing happened a second time
     for answer in (stranger.get(url), stranger.post(url, {}, format="json")):
         assert (answer.status_code, answer.data["code"]) == (404, "claim_invalid")
     return EventRegistration.objects.get(pk=first.data["registration_id"])

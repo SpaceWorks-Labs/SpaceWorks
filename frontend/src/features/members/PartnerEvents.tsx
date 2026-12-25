@@ -33,6 +33,15 @@ type CollaborativeEventWithPolicy = CollaborativeEvent & {
   timezone_name?: string;
 };
 
+/** When registration closes or closed, on the event's own clock. Silent when that time does not explain the state: seats
+ *  still being filled after it, or an event closed for another reason (screens-01a-r5 L1). */
+function closingLine(event: CollaborativeEventWithPolicy) {
+  const cutoff = event.effective_registration_cutoff_at;
+  if (!cutoff || (new Date(cutoff).getTime() > Date.now()) !== event.registration_open) return null;
+  const effectiveRegistrationCutoffAt = formatEventDateTime(cutoff, event.timezone_name || undefined);
+  return event.registration_open ? t`Registration closes at ${effectiveRegistrationCutoffAt}` : t`Closed at ${effectiveRegistrationCutoffAt}`;
+}
+
 /** Events hosted by makerspaces that have accepted a collaboration with this one.
  *
  * Discovery has its own member-scoped endpoint rather than widening the public event list:
@@ -188,9 +197,10 @@ export function PartnerEvents({
                   {!event.registration_open ? t`Registration closed` : mustExpand && !open ? (event.registration_requires_approval ? t`Apply…` : t`Register…`) : event.registration_requires_approval ? t`Apply` : t`Register`}
                 </button>
           );
+          const closing = closingLine(event);
           return (
             <li key={event.id} className={`border-l-2 ${EVENT_TONES[event.id % EVENT_TONES.length]} py-2 pl-3`}>
-              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at, timeZone: event.timezone_name || undefined }} meta={t`Hosted by ${ph({ hostName: event.host_name })}`}
+              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at, timeZone: event.timezone_name || undefined }} meta={<>{t`Hosted by ${ph({ hostName: event.host_name })}`}{closing ? <span className="mt-1 block">{closing}</span> : null}</>}
                 right={registrationStatus ? <StatusBadge status={registrationStatus} label={registrationStatusLabel(registrationStatus)} /> : open ? undefined : registrationButton} />
               {open ? <Modal open title={t`Register for ${ph({ title: event.title })}`} onClose={() => { setOpenId(null); setAcceptedWaiver(null); }} footer={registrationButton}>
               <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />
@@ -212,7 +222,7 @@ export function PartnerEvents({
                   <input className="desk-input" autoCapitalize="characters" spellCheck={false} value={promoCode} onChange={e => setPromoCode(e.target.value)} />
                 </Field> : null}
               </div> : null}
-              {!event.registration_open && event.effective_registration_cutoff_at ? <p className="mt-2 text-xs text-muted">{t`Closed at ${ph({ effectiveRegistrationCutoffAt: formatEventDateTime(event.effective_registration_cutoff_at, event.timezone_name || undefined) })}`}</p> : null}
+              {!event.registration_open && closing ? <p className="mt-2 text-xs text-muted">{closing}</p> : null}
               {/* Unmounted when closed rather than hidden, so keyboard users cannot tab
                   into fields for an event they are not registering for. */}
               {open && waiver ? (

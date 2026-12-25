@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { PartnerEvents } from "./PartnerEvents";
 
@@ -31,7 +31,7 @@ it.each([["Pacific/Kiritimati", "January 16, 2027"], ["Pacific/Pago_Pago", "Janu
   });
 
 it("says on the partner event's own clock when registration closed while the form was open (screens-01a-r4 F2)", async () => {
-  const row = { ...event, promo_codes_enabled: true, effective_registration_cutoff_at: "2027-01-15T11:00:00Z", timezone_name: "Pacific/Kiritimati" };
+  const row = { ...event, promo_codes_enabled: true, effective_registration_cutoff_at: "2026-01-15T11:00:00Z", timezone_name: "Pacific/Kiritimati" };
   request.mockResolvedValue([row]);
   const client = new QueryClient();
   render(<QueryClientProvider client={client}><PartnerEvents makerspaceId={2} slug="partner" /></QueryClientProvider>);
@@ -39,5 +39,26 @@ it("says on the partner event's own clock when registration closed while the for
   expect(await screen.findByRole("dialog")).toBeVisible();
   request.mockResolvedValue([{ ...row, registration_open: false }]);
   await client.invalidateQueries();
-  expect(await screen.findByText(/^Closed at Jan 16, 2027.*1:00.*GMT\+14/)).toBeVisible();
+  expect(await within(screen.getByRole("dialog")).findByText(/^Closed at Jan 16, 2026.*1:00.*GMT\+14/)).toBeVisible();
+});
+
+// screens-01a-r5 L1: the line stands in the list, where a member sees it without opening a form.
+it.each([
+  { state: "open", registration_open: true, cutoff: "2099-01-15T11:00:00Z", line: /^Registration closes at Jan 16, 2099.*1:00.*GMT\+14/ },
+  { state: "closed", registration_open: false, cutoff: "2026-01-15T11:00:00Z", line: /^Closed at Jan 16, 2026.*1:00.*GMT\+14/ },
+])("names the closing time in the list while registration is $state", async ({ registration_open, cutoff, line }) => {
+  request.mockResolvedValue([{ ...event, registration_open, effective_registration_cutoff_at: cutoff, timezone_name: "Pacific/Kiritimati" }]);
+  render(<QueryClientProvider client={new QueryClient()}><PartnerEvents makerspaceId={2} slug="partner" /></QueryClientProvider>);
+  expect(await screen.findByText(line)).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it.each([
+  { why: "seats are still being filled after it", registration_open: true, cutoff: "2026-01-15T11:00:00Z" },
+  { why: "the event closed for another reason", registration_open: false, cutoff: "2099-01-15T11:00:00Z" },
+])("leaves the closing time out when $why", async ({ registration_open, cutoff }) => {
+  request.mockResolvedValue([{ ...event, registration_open, effective_registration_cutoff_at: cutoff }]);
+  render(<QueryClientProvider client={new QueryClient()}><PartnerEvents makerspaceId={2} slug="partner" /></QueryClientProvider>);
+  expect(await screen.findByText("Hosted by Host")).toBeVisible();
+  expect(screen.queryByText(/clos(es|ed) at/i)).toBeNull();
 });

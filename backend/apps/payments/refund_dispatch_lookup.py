@@ -80,11 +80,15 @@ def _back_off(refund, actor, now, reason, **marks):
 
 def flag_duplicate_refund(refund, *, actor):
     """A released refund arrived after all and a second one was sent meanwhile: staff are told."""
-    from apps.payments.refund_policy import refund_principal
+    from apps.payments.refund_policy import capture_for_refund, refund_principal
 
     payment = refund.payment
-    returned = Refund.counted_total(payment)
-    if refund.capture_payment_key or returned <= refund_principal(payment):
+    capture = None
+    if refund.capture_payment_key:  # a separate capture is compared with its own money
+        capture = capture_for_refund(payment, refund.capture_payment_key)
+        if capture is None:
+            return
+    if Refund.counted_total(payment, capture=capture) <= refund_principal(payment, capture):
         return
     audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
                  meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),

@@ -1,12 +1,13 @@
 """backend-B25-r3 F2: a refund that arrives after it was released is booked, and a second one is flagged."""
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.payments.models import Refund
-from apps.payments.services_refund_webhooks import apply_stripe_refund_event
+from apps.payments.models import Payment, Refund
+from apps.payments.services_refund_webhooks import apply_razorpay_refund_event, apply_stripe_refund_event
 from tests.payments.test_refunds import paid_deposit, stripe_space
 
 pytestmark = pytest.mark.django_db
@@ -35,3 +36,23 @@ def test_a_released_refund_that_arrives_is_booked(monkeypatch, sent, second, boo
     refund.refresh_from_db()
     assert refund.status == ("succeeded" if booked else "failed")
     assert AuditLog.objects.filter(action="payment.refund_duplicate").exists() == second
+
+
+@pytest.mark.parametrize(("name", "status", "booked"), [("refund.processed", "processed", True),
+                                                        ("refund.created", "pending", False)])
+def test_a_released_razorpay_refund_is_booked_only_once_processed(monkeypatch, name, status, booked):
+    space, actor = stripe_space(f"b25-late-rzp-{status}", monkeypatch, [])
+    payment = paid_deposit(space, actor, intent="pi_rzp")
+    Payment.objects.filter(pk=payment.pk).update(provider="razorpay", external_payment_id="pay_late")
+    refund = Refund.objects.create(payment=payment, amount=payment.amount, currency=payment.currency,
+                                   provider="razorpay", created_by=actor, dispatch_requested=True,
+                                   status="failed", settled_at=timezone.now(), last_sent_at=timezone.now())
+    event = SimpleNamespace(event_id=f"evt_{name}", event_type=name, refund_id="rfnd_1", payment_id="pay_late",
+                            refund_status="succeeded" if status == "processed" else status,
+                            refund_amount_minor=int(refund.amount * 100),
+                            refund_metadata={"refund_id": str(refund.pk), "payment_id": str(payment.pk)})
+
+    apply_razorpay_refund_event(space, event)
+
+    refund.refresh_from_db()
+    assert refund.status == ("succeeded" if booked else "failed")

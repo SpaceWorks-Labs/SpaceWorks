@@ -119,6 +119,9 @@ class Refund(models.Model):
             rows = rows.exclude(pk=exclude_pk)
         return rows.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
+    #: Set by `save` for the one change a released refund may make; its money has already left.
+    _booking_late = False
+
     def clean(self):
         self.currency = (self.currency or "").lower()
         currency_validator(self.currency)
@@ -151,19 +154,32 @@ class Refund(models.Model):
                     capture = capture_for_refund(payment, self.capture_payment_key)
                     if capture is None or self.provider != payment.provider:
                         raise ValidationError(gettext("The refund must match a captured payment."))
+                if self._booking_late:
+                    return
                 total = self.counted_total(payment, capture=capture, exclude_pk=self.pk, replacing=self.amends_id)
                 if total + self.amount > refund_principal(payment, capture):
                     raise ValidationError({"amount": gettext("Refunds exceed the payment amount.")})
 
+    def _is_late_success(self, original):
+        """Released as never made, then made after all: the provider's own id arrives for the first time,
+        for exactly the amount and currency that were asked (decision 2274)."""
+        return (original["status"] == self.Status.FAILED and self.status == self.Status.SUCCEEDED
+                and original["provider"] == self.provider and not original["external_refund_id"]
+                and bool(self.external_refund_id) and original["amount"] == self.amount
+                and original["currency"] == self.currency)
+
     def save(self, *args, **kwargs):
+        self._booking_late = False
         if self.pk:
             original = (
                 type(self).objects.filter(pk=self.pk).values(
-                    "status", "amount", "payment_id", "provider", "capture_payment_key", "request_key_hash").first()
+                    "status", "amount", "currency", "external_refund_id", "payment_id", "provider",
+                    "capture_payment_key", "request_key_hash").first()
             )
             if original and original["provider"] == self.Provider.MANUAL:
                 raise ValidationError(gettext("Manual refunds are append-only."))
-            if original and original["status"] != self.Status.PENDING and (
+            self._booking_late = bool(original) and self._is_late_success(original)
+            if original and not self._booking_late and original["status"] != self.Status.PENDING and (
                 original["status"] != self.status or original["amount"] != self.amount
             ):
                 raise ValidationError(gettext("Settled refunds are immutable."))

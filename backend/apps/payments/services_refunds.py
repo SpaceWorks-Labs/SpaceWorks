@@ -231,7 +231,8 @@ def outcome_unknown(exc):
 
 def settle_refund(refund, *, external_refund_id, status, actor, only_current_attempt=False):
     """Settle a PENDING refund once, with the same receipt from dispatch or webhook."""
-    from apps.payments.services_refund_cases import approved_cases_for_refund, mark_approval_failed, notify_approved
+    from apps.payments.services_refund_cases import (approved_cases_for_refund, mark_approval_failed, notify_approved,
+                                                    void_exhausted_cases)
     with transaction.atomic():
         space = lock_makerspace(refund.payment.makerspace_id, role="write")
         Payment.objects.select_for_update().get(pk=refund.payment_id, makerspace=space)
@@ -278,6 +279,7 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
             notify_payment(locked.payment, "refund_issued", refund=locked)
             notify_approved(cases)
             if late:
+                void_exhausted_cases(locked.payment, actor=actor)
                 flag_duplicate_refund(locked, actor=actor)
         else:
             # Synchronous refusal or a later webhook: the approved case goes back to

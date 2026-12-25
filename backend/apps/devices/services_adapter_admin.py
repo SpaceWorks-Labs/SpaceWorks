@@ -8,10 +8,7 @@ An adapter's bindings decide whose jobs it runs. Staff limited to one unit may o
 that no working adapter serves; every other binding change is whole-space only (decision 2311).
 """
 from django.db import IntegrityError, transaction
-from django.utils.translation import gettext
-from rest_framework.exceptions import PermissionDenied
 
-from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.core.lock_order import lock_domain_parent
 from apps.devices.adapter_access import authorize_staff
@@ -21,26 +18,7 @@ from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_adapter_hello import binding_payload, bump_config
 from apps.devices.services_adapter_safety import config_view
 from apps.devices.services_locks import lock_tenant
-from apps.makerspaces.member_unit_scope import require_space_wide
-
-
-def require_binding_change(actor, makerspace_id):
-    require_space_wide(actor, makerspace_id, rbac.Action.MANAGE_DEVICES)
-
-
-def require_bind_in_unit(actor, makerspace_id, machine):
-    """A machine belongs to the unit of the person who added it; one without that person has no unit."""
-    from apps.makerspaces.staff_limits import visible_user_ids
-
-    people = visible_user_ids(actor, makerspace_id, rbac.Action.MANAGE_DEVICES)
-    if people is None:
-        return
-    if machine is None or machine.created_by_id not in people or AdapterBinding.objects.filter(
-            machine=machine, device__status=Device.Status.ACTIVE).exists():
-        error = PermissionDenied()
-        error.detail = {"code": "unit_scope_forbids", "detail": gettext(
-            "You can only bind a machine that your unit added and that no working adapter serves.")}
-        raise error
+from apps.devices.shared_authority import require_bind_in_unit, require_whole_space
 
 
 def bind(actor, device, *, target_type, machine_id=None, target_id="", external_ref="", capabilities=()):
@@ -97,7 +75,7 @@ def bind(actor, device, *, target_type, machine_id=None, target_id="", external_
 def unbind(actor, binding):
     with transaction.atomic():
         makerspace = lock_tenant(binding.makerspace_id)
-        require_binding_change(actor, makerspace.pk)
+        require_whole_space(actor, makerspace.pk)
         device = Device.objects.select_for_update().get(pk=binding.device_id, makerspace=makerspace)
         locked = AdapterBinding.objects.select_for_update().get(pk=binding.pk, makerspace=makerspace, device=device)
         authorize_staff(actor, makerspace.pk, locked.machine)
@@ -156,7 +134,7 @@ def set_config(actor, binding_id, config):
     binding = scoped_binding(actor, binding_id)
     with transaction.atomic():
         makerspace = lock_tenant(binding.makerspace_id)
-        require_binding_change(actor, makerspace.pk)
+        require_whole_space(actor, makerspace.pk)
         device = Device.objects.select_for_update().get(pk=binding.device_id, makerspace=makerspace)
         locked = AdapterBinding.objects.select_for_update().get(pk=binding.pk, makerspace=makerspace, device=device)
         authorize_staff(actor, makerspace.pk, locked.machine)

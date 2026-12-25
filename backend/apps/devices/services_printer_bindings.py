@@ -10,6 +10,7 @@ from apps.devices.models import Device, DeviceCommand, PrinterDeviceBinding, Pri
 from apps.devices.printer_access import authorize_staff, scope_printers
 from apps.devices.services_locks import lock_tenant
 from apps.devices.services_printer_events import record
+from apps.devices.shared_authority import require_bind_in_unit, require_whole_space
 from apps.machines.access import scope_manageable_machines_for_actor
 from apps.machines.models import Machine
 
@@ -35,6 +36,7 @@ def create_binding(actor, makerspace_id, *, device_id, machine_id, enabled=True,
             if device is None or machine is None:
                 raise ValidationError(gettext("Device and machine must belong to this management scope."))
             authorize_staff(actor, makerspace_id, machine)
+            require_bind_in_unit(actor, makerspace_id, machine)  # decision 2325
             if device.kind != Device.Kind.PRINTER or device.status != Device.Status.ACTIVE or not machine.is_active:
                 raise ValidationError(gettext("An active printer device and machine are required."))
             binding = PrinterDeviceBinding.objects.create(makerspace=makerspace, device=device, machine=machine,
@@ -55,6 +57,7 @@ def update_binding(actor, binding_id, changes):
         raise NotFound()
     with transaction.atomic():
         makerspace = lock_tenant(identity["makerspace_id"])
+        require_whole_space(actor, makerspace.pk)  # a bound printer works like a working adapter (2325)
         device = Device.objects.select_for_update().filter(pk=identity["device_id"], makerspace=makerspace).first()
         binding = PrinterDeviceBinding.objects.select_for_update().filter(pk=binding_id, makerspace=makerspace, device=device).first()
         if device is None or binding is None:
@@ -92,6 +95,7 @@ def delete_binding(actor, binding_id):
         raise NotFound()
     with transaction.atomic():
         makerspace = lock_tenant(identity["makerspace_id"])
+        require_whole_space(actor, makerspace.pk)  # a bound printer works like a working adapter (2325)
         device = Device.objects.select_for_update().filter(pk=identity["device_id"], makerspace=makerspace).first()
         binding = PrinterDeviceBinding.objects.select_for_update().filter(pk=binding_id, makerspace=makerspace, device=device).first()
         if device is None or binding is None:

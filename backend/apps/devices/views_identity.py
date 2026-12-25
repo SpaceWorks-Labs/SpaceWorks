@@ -59,7 +59,8 @@ class DeviceListCreateView(generics.ListAPIView):
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
         authorize(self.request.user, makerspace_id)
-        return scoped_devices(self.request.user).filter(makerspace_id=makerspace_id).order_by("name", "id")
+        return scoped_devices(self.request.user).filter(
+            makerspace_id=makerspace_id).select_related("printer_binding").order_by("name", "id")
 
     @extend_schema(summary="List a makerspace's devices", responses={200: DeviceSerializer(many=True), **ERRORS})
     def get(self, request, *args, **kwargs):

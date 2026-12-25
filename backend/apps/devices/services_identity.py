@@ -13,11 +13,11 @@ from apps.devices.models import AdapterCommand, AdapterWatch, Device, DeviceComm
 from apps.devices.services_enrollment import (
     _device_makerspace_id,
     open_enrollment,
-    require_key_authority,
     revoke_open_enrollments,
 )
 from apps.devices.services_events import EventType, record_device_event
 from apps.devices.services_locks import lock_tenant, require_staff_device_management
+from apps.devices.shared_authority import require_device_authority
 
 UPDATABLE_FIELDS = ("name", "offline_threshold_seconds")
 
@@ -74,7 +74,7 @@ def revoke_device(actor, device_id):
         device = Device.objects.select_for_update().get(pk=device_id, makerspace=makerspace)
         if device.status == Device.Status.REVOKED:
             return device
-        require_key_authority(actor, device)
+        require_device_authority(actor, device)
         now = timezone.now()
         revoke_open_enrollments(actor, device, now)
         previous = device.status

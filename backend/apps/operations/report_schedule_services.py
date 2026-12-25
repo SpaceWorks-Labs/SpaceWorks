@@ -9,12 +9,14 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
-from apps.accounts import pii_presentation, rbac
+from apps.accounts import rbac
+from apps.operations import report_schedule_holders as holders
 from apps.audit import services as audit
 from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.integrations.dispatch import dispatch_email
 from apps.integrations.dispatch_destination import deliver_text_to_destination
 from apps.integrations.transient_mail import accepted
+from apps.makerspaces.local_time import to_local
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.operations import reports
 from apps.operations.models_report_schedules import ReportDelivery, ReportSchedule, advance_next_run
@@ -108,8 +110,8 @@ def _claim(schedule_id, now, force, counts, *, actor=None):
         if schedule is None:
             return None
         definition = REPORT_REGISTRY.get(schedule.report_key)
-        reason = _source_skip_reason(schedule, definition)
-        if reason and force:
+        reason = _skip_reason(schedule, definition)
+        if force and _source_skip_reason(schedule, definition):
             counts["skipped"] += 1
             return None
         if schedule.next_run_at <= now:
@@ -119,6 +121,7 @@ def _claim(schedule_id, now, force, counts, *, actor=None):
             schedule.save(update_fields=["next_run_at", "updated_at"])
             audit.record(actor, "report_schedule.skipped", makerspace=schedule.makerspace, target=schedule,
                          meta={"schedule_id": schedule.pk, "reason": reason})
+            holders.tell_managers(schedule, reason)
             counts["skipped"] += 1
             return None
         schedule.last_run_at = now
@@ -137,10 +140,9 @@ def _skip_reason(schedule, definition):
         return reason
     creator = schedule.created_by
     from apps.admin_api.permissions import active_user
-    if (creator is None or not active_user(creator) or not rbac.can(creator, definition.required_action, schedule.makerspace_id)
-            or not pii_presentation.pii_visible(creator, schedule.makerspace_id)):
+    if creator is None or not active_user(creator) or not rbac.can(creator, definition.required_action, schedule.makerspace_id):
         return "creator_lacks_action"
-    return ""
+    return holders.paused_reason(schedule, definition)
 
 
 def _source_skip_reason(schedule, definition):
@@ -157,6 +159,12 @@ def _source_skip_reason(schedule, definition):
     return ""
 
 
+def _previous_month(makerspace, now):
+    # The whole calendar month before `now`, as the space's own calendar has it.
+    last = to_local(makerspace, now).date().replace(day=1) - timedelta(days=1)
+    return last.replace(day=1), last
+
+
 def schedule_inputs(schedule, now):
     """Translate the stored filters into exactly what the manual export view passes."""
     filters = dict(schedule.filters or {})
@@ -167,11 +175,10 @@ def schedule_inputs(schedule, now):
     else:
         # Keep calendar labels for builders to resolve in the source space,
         # exactly as the preview/download and organization paths do.
+        bounds = (_previous_month(schedule.makerspace, now) if filters.get("period") == "previous_month"
+                  else [parse_date(filters[key]) if filters.get(key) else None for key in ("start", "end")])
         date_range = date_range_from_dates(
-            parse_date(filters.get("start") or "") if filters.get("start") else None,
-            parse_date(filters.get("end") or "") if filters.get("end") else None,
-            makerspace=schedule.makerspace if schedule.report_key in MACHINE_REPORT_KEYS else None,
-        )
+            *bounds, makerspace=schedule.makerspace if schedule.report_key in MACHINE_REPORT_KEYS else None)
     report_filters = {}
     if schedule.report_key in {"payment-reconciliation", "payments-ledger", "revenue-over-time", "cash-book", "accounting-journal"}:
         report_filters = {key: filters[key] for key in PAYMENT_FILTER_KEYS if filters.get(key)}

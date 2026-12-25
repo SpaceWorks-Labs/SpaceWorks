@@ -10,11 +10,12 @@ from rest_framework.views import APIView
 
 from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
-from apps.accounts.pii_presentation import require_pii_access
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_space_wide
+from apps.operations import report_schedule_holders as holders
 from apps.operations.models_report_schedules import ReportSchedule
 from apps.operations.report_delivery_retention import delete_schedule
 from apps.operations.report_registry import REPORT_DEFINITIONS, REPORT_REGISTRY
@@ -115,7 +116,7 @@ class ReportScheduleListCreateView(RecentReauthenticationMixin, generics.ListCre
         makerspace = self._makerspace()
         definition = REPORT_REGISTRY[serializer.validated_data["report_key"]]
         require_action(self.request.user, definition.required_action, makerspace.id)
-        require_pii_access(self.request.user, makerspace.id)  # its files are mailed out with names, as an export is
+        holders.require_holder(self.request.user, makerspace.id, definition)  # decision 2337
         if is_payout_report(definition):  # 224(c): a token must not schedule payee money out
             require_full_session(self.request)
         from apps.managed_hosting.extra_quotas import check_extra_quota_locked
@@ -143,7 +144,8 @@ class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
         serializer.is_valid(raise_exception=True)
         new_key = serializer.validated_data.get("report_key", schedule.report_key)
         require_action(request.user, REPORT_REGISTRY[new_key].required_action, schedule.makerspace_id)
-        require_pii_access(request.user, schedule.makerspace_id)
+        if serializer.validated_data != {"is_active": False}:  # pausing is always open
+            holders.require_holder(request.user, schedule.makerspace_id, REPORT_REGISTRY[new_key])
         old = REPORT_REGISTRY.get(schedule.report_key)
         if is_payout_report(REPORT_REGISTRY[new_key]) or (old is not None and is_payout_report(old)):
             require_full_session(request)  # 224(c)
@@ -186,7 +188,7 @@ class ReportScheduleRunNowView(APIView):
         if definition is None:
             raise ValidationError({"report_key": [gettext("Report is unavailable on this deployment.")]})
         require_action(request.user, definition.required_action, schedule.makerspace_id)
-        require_pii_access(request.user, schedule.makerspace_id)
+        holders.require_holder(request.user, schedule.makerspace_id, definition)
         from apps.makerspaces.guards import require_feature
         from .report_sources import require_source
         if definition.required_feature:
@@ -202,3 +204,31 @@ class ReportScheduleRunNowView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         return Response(ReportDeliverySerializer(delivery, context={"request": request}).data)
+
+
+class ReportScheduleTakeOverView(APIView):
+    permission_classes = [IsActiveStaff]
+    serializer_class = ReportScheduleSerializer
+
+    @extend_schema(
+        tags=["Reports"], summary="Take over a report schedule", request=None,
+        description="A space manager becomes the schedule's owner, so later runs use their reach (decision 2337).",
+        responses={200: ReportScheduleSerializer, **ERROR_RESPONSES},
+    )
+    def post(self, request, pk, *args, **kwargs):
+        schedule = _scoped_schedule(request.user, pk)
+        definition = REPORT_REGISTRY.get(schedule.report_key)
+        if definition is None:
+            raise ValidationError({"report_key": [gettext("Report is unavailable on this deployment.")]})
+        require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, schedule.makerspace_id)
+        require_space_wide(request.user, schedule.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
+        require_action(request.user, definition.required_action, schedule.makerspace_id)
+        holders.require_holder(request.user, schedule.makerspace_id, definition)
+        if is_payout_report(definition):
+            require_full_session(request)  # 224(c)
+        with transaction.atomic():
+            lock_makerspaces((schedule.makerspace_id,), role="write")
+            holders.take_over(ReportSchedule.objects.select_for_update().get(pk=schedule.pk), request.user)
+        schedule.refresh_from_db()
+        context = {"request": request, "makerspace": schedule.makerspace}
+        return Response(ReportScheduleSerializer(schedule, context=context).data)

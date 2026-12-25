@@ -53,3 +53,15 @@ it("clears report-specific pinned filters when choosing a different report", () 
   fireEvent.click(screen.getByRole("button", { name: "Save schedule" }));
   expect(submit).toHaveBeenCalledWith(expect.objectContaining({ report_key: "member-retention", filters: { start: "2026-01-01" } }));
 });
+
+it("schedules the previous calendar month instead of a number of days (persona-fx-setup F5)", () => {
+  const submit = vi.fn();
+  render(<ReportScheduleForm reports={reports} destinations={[]} initial={{ ...emptyScheduleForm(reports), role_slugs: "treasurer" }} editing={false} pending={false} onSubmit={submit} />);
+  fireEvent.change(screen.getByRole("combobox", { name: /Period/ }), { target: { value: "previous_month" } });
+  expect(screen.queryByRole("textbox", { name: /Window/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Create schedule" }));
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ filters: { period: "previous_month" } }));
+  const saved = { ...submit.mock.calls[0][0], id: 1 } as ReportSchedule;
+  expect(scheduleToForm(saved).period).toBe("previous_month");
+  expect(formToInput({ ...scheduleToForm(saved), period: "", window_days: "7" }).filters).toEqual({ window_days: 7 });
+});

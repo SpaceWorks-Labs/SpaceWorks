@@ -12,6 +12,7 @@ S = AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT
 _SCHEDULE_ACTIONS = (
     "report_schedule.created", "report_schedule.updated", "report_schedule.deleted",
     "report_schedule.skipped", "report_schedule.delivered", "report_schedule.failed",
+    "report_schedule.paused", "report_schedule.taken_over",
 )
 
 REPORT_SCHEDULE_AUDIT_EDGES = {

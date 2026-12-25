@@ -28,6 +28,7 @@ from apps.operations.views_report_schedules import (
     ReportScheduleDetailView,
     ReportScheduleListCreateView,
     ReportScheduleRunNowView,
+    ReportScheduleTakeOverView,
 )
 
 from .views_stocktake_discipline import StocktakePolicyView, StocktakeScheduleListView, StocktakeScheduleDetailView
@@ -64,6 +65,8 @@ urlpatterns = [
     path("admin/makerspaces/<int:makerspace_id>/report-schedules", ReportScheduleListCreateView.as_view(), name="report-schedules"),
     path("admin/report-schedules/<int:pk>", ReportScheduleDetailView.as_view(), name="report-schedule-detail"),
     path("admin/report-schedules/<int:pk>/run-now", ReportScheduleRunNowView.as_view(), name="report-schedule-run-now"),
+    path("admin/report-schedules/<int:pk>/take-over", ReportScheduleTakeOverView.as_view(),
+         name="report-schedule-take-over"),
     path("health/", views.HealthView.as_view(), name="health"),
     path("health/readiness/", views.ReadinessView.as_view(), name="readiness"),
     path("metrics/", MetricsView.as_view(), name="metrics"),

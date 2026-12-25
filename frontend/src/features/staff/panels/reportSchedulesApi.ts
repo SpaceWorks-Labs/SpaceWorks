@@ -11,13 +11,14 @@ export type ReportDelivery = {
   created_at: string;
   expires_at: string | null;
   download_url: string | null;
+  download_withheld?: "" | "window_needed" | "built_with_other_access";
 };
 
 export type ReportSchedule = {
   id: number;
   makerspace: number;
   report_key: string;
-  filters: { window_days?: number; start?: string; end?: string; status?: string; subject_type?: string; months?: number };
+  filters: { window_days?: number; period?: "previous_month"; start?: string; end?: string; status?: string; subject_type?: string; months?: number };
   grain: string;
   format: "csv" | "xlsx";
   cadence: "daily" | "weekly" | "monthly";
@@ -33,6 +34,8 @@ export type ReportSchedule = {
   created_at: string;
   updated_at: string;
   last_delivery: ReportDelivery | null;
+  blocked_reason?: string;
+  can_take_over?: boolean;
 };
 
 export type ReportScheduleInput = {
@@ -95,6 +98,11 @@ export function deleteSchedule(id: number) {
 
 export function runScheduleNow(id: number) {
   return staffRequest<ReportDelivery>(`/admin/report-schedules/${id}/run-now`, { method: "POST" });
+}
+
+/** A space manager becomes the owner of a paused schedule. */
+export function takeOverSchedule(id: number) {
+  return staffRequest<ReportSchedule>(`/admin/report-schedules/${id}/take-over`, { method: "POST" });
 }
 
 /** Chat rooms only: the serializer rejects any destination outside the chat channels. */

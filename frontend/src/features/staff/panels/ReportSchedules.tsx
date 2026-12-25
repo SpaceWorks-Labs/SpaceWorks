@@ -14,6 +14,7 @@ import {
   listChatDestinations,
   reportScheduleKeys,
   runScheduleNow,
+  takeOverSchedule,
   scheduleErrorText,
   schedulesPath,
   updateSchedule,
@@ -22,6 +23,7 @@ import {
   type ReportScheduleInput,
 } from "./reportSchedulesApi";
 import { reportFieldLabel } from "./reportFieldLabels";
+import { pausedReasonText, withheldText } from "./reportScheduleNotes";
 import { Panel } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -62,6 +64,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
       refresh();
     },
   });
+  const takeOver = useMutation({ mutationFn: (id: number) => takeOverSchedule(id), onSuccess: refresh });
   const run = useMutation({
     mutationFn: (id: number) => runScheduleNow(id),
     onSuccess: (delivery, id) => {
@@ -72,12 +75,13 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
   const title = (key: string) => reports.find((report) => report.key === key)?.title ?? key;
   const destinationLabel = (id: number | null) =>
     id == null ? null : destinations.data?.find((destination) => destination.id === id)?.label ?? t`destination #${id}`;
-  const error = save.error ?? toggle.error ?? run.error;
+  const error = save.error ?? toggle.error ?? run.error ?? takeOver.error;
   const canRetrySave = (creating || editing) && save.variables?.id === (editing?.id ?? null);
   const retry = () => {
     if (save.error && save.variables && canRetrySave) save.mutate(save.variables);
     else if (toggle.error && toggle.variables) toggle.mutate(toggle.variables);
     else if (run.error && run.variables !== undefined) run.mutate(run.variables);
+    else if (takeOver.error && takeOver.variables !== undefined) takeOver.mutate(takeOver.variables);
   };
   const chatDestinations = (destinations.data ?? []).filter((destination) => destination.is_active);
 
@@ -96,6 +100,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               <p className="font-semibold text-ink">{title(schedule.report_key)}</p>
               <p className="text-xs text-muted">
                 {[cadences().find(([value]) => value === schedule.cadence)?.[1], schedule.format.toUpperCase(), reportFieldLabel(schedule.grain)].filter(Boolean).join(" · ")}
+                {schedule.filters?.period ? ` · ${t`previous calendar month`}` : ""}
                 {schedule.filters?.window_days ? ` · ${plural(ph({ windowDays: Number(schedule.filters.window_days) }), { one: "last day", other: "last # days" })}` : ""}
                 {destinationLabel(schedule.destination) ? ` · ${destinationLabel(schedule.destination)}` : ""}
                 {schedule.recipient_emails.length ? ` · ${schedule.recipient_emails.join(", ")}` : ""}
@@ -108,10 +113,17 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               {schedule.last_delivery?.download_url ? (
                 <a className="text-xs underline" href={schedule.last_delivery.download_url} target="_blank" rel="noreferrer">
                   {t`Download last delivery`}</a>
+              ) : withheldText(schedule.last_delivery?.download_withheld) ? (
+                <p className="text-xs text-muted">{withheldText(schedule.last_delivery?.download_withheld)}</p>
               ) : null}
+              {schedule.blocked_reason ? <p className="text-xs text-ink">{pausedReasonText(schedule.blocked_reason)}</p> : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <StatusPill tone={schedule.is_active ? "success" : "neutral"} label={schedule.is_active ? t`Active` : t`Paused`} />
+              <StatusPill tone={schedule.is_active && !schedule.blocked_reason ? "success" : "neutral"}
+                label={schedule.is_active && !schedule.blocked_reason ? t`Active` : t`Paused`} />
+              {schedule.can_take_over ? (
+                <button className="desk-button" type="button" disabled={takeOver.isPending} onClick={() => takeOver.mutate(schedule.id)}>{t`Take over`}</button>
+              ) : null}
               <button className="desk-button" type="button" disabled={run.isPending && run.variables === schedule.id} onClick={() => run.mutate(schedule.id)}>{run.isPending && run.variables === schedule.id ? t`Running…` : t`Run now`}</button>
               <OverflowMenu label={t`Actions for ${ph({ title: title(schedule.report_key) })}`} actions={[
                 { label: t`Edit`, disabled: save.isPending, onClick: () => { save.reset(); setCreating(false); setEditing(schedule); } },
@@ -126,7 +138,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               {deliveryStatusLabel(runResult.delivery.status)}{" · "}
               {runResult.delivery.download_url ? (
                 <a className="underline" href={runResult.delivery.download_url} target="_blank" rel="noreferrer">{t`Download the file`}</a>
-              ) : runResult.delivery.error || t`No file was produced.`}
+              ) : withheldText(runResult.delivery.download_withheld) ?? (runResult.delivery.error || t`No file was produced.`)}
             </LiveStatus>
           ) : null}
           {editing?.id === schedule.id ? (

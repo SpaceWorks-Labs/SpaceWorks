@@ -22,6 +22,7 @@ export type ScheduleFormValues = {
   destination: string;
   recipients: string;
   window_days: string;
+  period?: "" | "previous_month";
   role_slugs?: string;
   actions?: string;
   non_empty?: boolean;
@@ -54,6 +55,7 @@ export function scheduleToForm(schedule: ReportSchedule): ScheduleFormValues {
     destination: schedule.destination == null ? "" : String(schedule.destination),
     recipients: schedule.recipient_emails.join(", "),
     window_days: schedule.filters?.window_days == null ? "" : String(schedule.filters.window_days),
+    period: schedule.filters?.period ?? "",
     role_slugs: (schedule.recipient_roles ?? []).join(", "), actions: (schedule.recipient_actions ?? []).join(", "),
     non_empty: schedule.condition?.non_empty ?? false, metric: schedule.condition?.metric ?? "",
     comparison: schedule.condition?.operator ?? "gt", threshold: schedule.condition?.value ?? "0",
@@ -69,7 +71,7 @@ export function validateScheduleForm(form: ScheduleFormValues): string | null {
   if (!form.destination && !emails.length && !form.role_slugs?.trim() && !form.actions?.trim()) return t`Choose a chat destination or add at least one email address.`;
   if (emails.length > MAX_RECIPIENT_EMAILS) return t`At most ${MAX_RECIPIENT_EMAILS} recipient emails are allowed.`;
   if (emails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return t`One of the recipient emails is not valid.`;
-  if (form.window_days.trim() && !/^\d+$/.test(form.window_days.trim())) return t`Window days must be a whole number.`;
+  if (!form.period && form.window_days.trim() && !/^\d+$/.test(form.window_days.trim())) return t`Window days must be a whole number.`;
   if (form.metric && (!form.threshold?.trim() || !Number.isFinite(Number(form.threshold)))) return t`Enter a numeric threshold.`;
   if (form.currency && !/^[a-z]{3}$/.test(form.currency)) return t`Currency must be three lowercase letters.`;
   return null;
@@ -77,7 +79,7 @@ export function validateScheduleForm(form: ScheduleFormValues): string | null {
 
 export function formToInput(form: ScheduleFormValues): ReportScheduleInput {
   const windowDays = form.window_days.trim();
-  const { window_days: _oldWindow, start, end, ...otherFilters } = form.pinned_filters ?? {};
+  const { window_days: _oldWindow, period: _oldPeriod, start, end, ...otherFilters } = form.pinned_filters ?? {};
   return {
     report_key: form.report_key,
     grain: form.grain,
@@ -85,7 +87,7 @@ export function formToInput(form: ScheduleFormValues): ReportScheduleInput {
     cadence: form.cadence,
     destination: form.destination ? Number(form.destination) : null,
     recipient_emails: parseRecipientEmails(form.recipients),
-    filters: windowDays ? { ...otherFilters, window_days: Number(windowDays) } : { ...otherFilters, ...(start ? { start } : {}), ...(end ? { end } : {}) },
+    filters: form.period ? { ...otherFilters, period: form.period } : windowDays ? { ...otherFilters, window_days: Number(windowDays) } : { ...otherFilters, ...(start ? { start } : {}), ...(end ? { end } : {}) },
     recipient_roles: parseRecipientEmails(form.role_slugs ?? ""),
     recipient_actions: parseRecipientEmails(form.actions ?? ""),
     condition: {
@@ -182,9 +184,15 @@ export function ReportScheduleForm({
           ))}
         </select>
       </Field>
-      <Field label={t`Window (days)`} hint={t`How far back each run looks; blank keeps the report's default range.`}>
-        <input className="desk-input" inputMode="numeric" value={form.window_days} onChange={(event) => set("window_days", event.target.value)} />
+      <Field label={t`Period`} hint={t`A calendar month is counted in your space's time zone.`}>
+        <select className="desk-input max-w-full" value={form.period ?? ""} onChange={(event) => set("period", event.target.value as ScheduleFormValues["period"])}>
+          <option value="">{t`A number of days before each run`}</option>
+          <option value="previous_month">{t`The previous calendar month`}</option>
+        </select>
       </Field>
+      {form.period ? null : <Field label={t`Window (days)`} hint={t`How far back each run looks; blank keeps the report's default range.`}>
+        <input className="desk-input" inputMode="numeric" value={form.window_days} onChange={(event) => set("window_days", event.target.value)} />
+      </Field>}
       <Field label={t`Recipient emails`} hint={t`External recipients only, up to ${MAX_RECIPIENT_EMAILS}. Use roles or actions for staff.`} className="sm:col-span-3">
         <textarea className="desk-input min-h-16" value={form.recipients} onChange={(event) => set("recipients", event.target.value)} />
       </Field>

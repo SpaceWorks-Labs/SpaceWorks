@@ -6,6 +6,7 @@ from rest_framework import serializers
 from apps.accounts import pii_presentation, rbac
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.core.input_bounds import MaxItemsValidator
+from apps.operations import report_schedule_holders as holders
 from apps.operations.report_schedule_reach import reach_matches
 from apps.operations.report_schedule_rules import ReportConditionField, validate_condition, validate_roles
 
@@ -29,11 +30,14 @@ class ReportScheduleFiltersSerializer(serializers.Serializer):
 
     `window_days` is the recurring-report shape ("the last 7 days, every Monday"); fixed
     `start`/`end` reproduce the same file each run and are mutually exclusive with it.
+    `period` is a calendar period, worked out on each run in the makerspace's time zone.
     """
 
     start = serializers.DateField(required=False)
     end = serializers.DateField(required=False)
     window_days = serializers.IntegerField(required=False, min_value=1, max_value=366)
+    period = serializers.ChoiceField(choices=["previous_month"], required=False,
+                                     help_text="previous_month: the whole calendar month before the run.")
     status = serializers.ChoiceField(choices=Payment.Status.choices, required=False)
     subject_type = serializers.ChoiceField(choices=Payment.SubjectType.choices, required=False)
     months = serializers.IntegerField(required=False, min_value=1, max_value=120)
@@ -52,6 +56,8 @@ class ReportScheduleFiltersSerializer(serializers.Serializer):
         subject.is_valid(raise_exception=True)
         if attrs.get("window_days") and (attrs.get("start") or attrs.get("end")):
             raise serializers.ValidationError(gettext("Use either window_days or start/end, not both."))
+        if attrs.get("period") and any(attrs.get(key) for key in ("window_days", "start", "end")):
+            raise serializers.ValidationError(gettext("Use period on its own, without window_days or start/end."))
         if attrs.get("start") and attrs.get("end") and attrs["start"] > attrs["end"]:
             raise serializers.ValidationError({"end": gettext("End date must be on or after start date.")})
         return attrs
@@ -60,28 +66,43 @@ class ReportScheduleFiltersSerializer(serializers.Serializer):
 @extend_schema_field(ReportScheduleFiltersSerializer)
 class ReportScheduleFiltersField(serializers.JSONField):
     """Typed filter schema with JSON storage and nested boundary validation."""
-    default_validators = [MaxItemsValidator(8)]  # ReportScheduleFiltersSerializer declares eight keys
+    default_validators = [MaxItemsValidator(9)]  # ReportScheduleFiltersSerializer declares nine keys
 
 
 class ReportDeliverySerializer(serializers.ModelSerializer):
     download_url = serializers.SerializerMethodField()
+    download_withheld = serializers.SerializerMethodField(
+        help_text="Why this reader gets no link although a file is kept: window_needed or built_with_other_access.")
 
     class Meta:
         model = ReportDelivery
-        fields = ("id", "status", "error", "created_at", "expires_at", "download_url")
+        fields = ("id", "status", "error", "created_at", "expires_at", "download_url", "download_withheld")
         read_only_fields = fields
+
+    @staticmethod
+    def _kept(delivery):
+        return bool(delivery.object_key) and not (delivery.expires_at and delivery.expires_at <= timezone.now())
+
+    def get_download_withheld(self, delivery) -> str:
+        request = self.context.get("request")
+        if request is None or not self._kept(delivery):
+            return ""
+        definition = REPORT_REGISTRY.get(delivery.schedule.report_key)
+        if holders.holds_names(definition) and not pii_presentation.pii_visible(
+                request.user, delivery.schedule.makerspace_id):
+            return "window_needed"
+        return "" if reach_matches(request.user, delivery, definition) else "built_with_other_access"
 
     @extend_schema_field(OpenApiTypes.URI)
     def get_download_url(self, delivery):
-        if not delivery.object_key or (delivery.expires_at and delivery.expires_at <= timezone.now()):
+        if not self._kept(delivery):
             return None
         request = self.context.get("request")
         definition = REPORT_REGISTRY.get(delivery.schedule.report_key)
         if request is not None and definition is not None and is_payout_report(definition) and not full_session(request):
             return None  # 224(c): no presigned payout file for a token or OAuth client
-        if request is not None and not (pii_presentation.pii_visible(request.user, delivery.schedule.makerspace_id)
-                                        and reach_matches(request.user, delivery, definition)):
-            return None  # built with another reach than this reader has now
+        if self.get_download_withheld(delivery):
+            return None
         try:
             return signed_download_url(delivery.object_key, delivery.created_at.date())
         except StorageUnavailable:
@@ -102,6 +123,8 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
         queryset=NotificationDestination.objects.none(), required=False, allow_null=True,
     )
     last_delivery = serializers.SerializerMethodField()
+    blocked_reason = serializers.SerializerMethodField(help_text="Why no run can happen; empty when runs can.")
+    can_take_over = serializers.SerializerMethodField()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -119,9 +142,19 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
             "id", "makerspace", "report_key", "filters", "grain", "format", "cadence",
             "next_run_at", "last_run_at", "is_active", "destination", "recipient_emails",
             "created_by", "created_at", "updated_at", "last_delivery",
-            "condition", "recipient_roles", "recipient_actions",
+            "condition", "recipient_roles", "recipient_actions", "blocked_reason", "can_take_over",
         )
         read_only_fields = ("id", "makerspace", "last_run_at", "created_by", "created_at", "updated_at")
+
+    def get_blocked_reason(self, schedule) -> str:
+        from apps.operations.report_schedule_services import _skip_reason
+        return _skip_reason(schedule, REPORT_REGISTRY.get(schedule.report_key))
+
+    def get_can_take_over(self, schedule) -> bool:
+        request = self.context.get("request")
+        definition = REPORT_REGISTRY.get(schedule.report_key)
+        return bool(request and definition and holders.paused_reason(schedule, definition)
+                    and holders.may_take_over(request.user, schedule, definition))
 
     @extend_schema_field(ReportDeliverySerializer(allow_null=True))
     def get_last_delivery(self, schedule):
@@ -189,7 +222,7 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
             date.fromisoformat(filters["end"]) if filters.get("end") else None,
             report_key,
         )
-        if set(filters) - (allowed_report_filters(report_key) | {"window_days"}):
+        if set(filters) - (allowed_report_filters(report_key) | {"window_days", "period"}):
             raise serializers.ValidationError({"filters": gettext("Unsupported filters for this report.")})
         condition = attrs.get("condition", getattr(current, "condition", {}))
         try:

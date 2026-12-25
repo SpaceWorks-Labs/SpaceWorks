@@ -11,6 +11,7 @@ from rest_framework.exceptions import PermissionDenied
 from apps.accounts import pii_presentation
 
 WINDOW, NONE = "window", "no window"
+HOLDER = "space staff only for a report with names (decision 2337)"
 # One row per credential or link that may open names later, without the holder passing a name page.
 CREDENTIALS = [
     # (credential, decision, code that decides it, why)
@@ -18,15 +19,15 @@ CREDENTIALS = [
      "the PIN opens the whole roster, names and badge photos"),
     ("event station PIN: rotate or create", WINDOW, "apps.events.views_checkin_station_admin:EventStationRotateView.post",
      "the answer carries the new PIN"),
-    ("report subscription: create", WINDOW, "apps.operations.views_report_schedules:ReportScheduleListCreateView.perform_create",
+    ("report subscription: create", HOLDER, "apps.operations.views_report_schedules:ReportScheduleListCreateView.perform_create",
      "files with names are mailed out later"),
-    ("report subscription: change", WINDOW, "apps.operations.views_report_schedules:ReportScheduleDetailView.patch",
+    ("report subscription: change", HOLDER, "apps.operations.views_report_schedules:ReportScheduleDetailView.patch",
      "may change the report or its recipients"),
-    ("report subscription: run now", WINDOW, "apps.operations.views_report_schedules:ReportScheduleRunNowView.post",
+    ("report subscription: run now", HOLDER, "apps.operations.views_report_schedules:ReportScheduleRunNowView.post",
      "builds a file at once"),
-    ("report subscription: later runs and mail", WINDOW, "apps.operations.report_schedule_services:_skip_reason",
-     "a superadmin's schedule builds and mails nothing once the window is shut, as an export job"),
-    ("report subscription: file link", WINDOW, "apps.operations.serializers_report_schedules:ReportDeliverySerializer.get_download_url",
+    ("report subscription: later runs and mail", HOLDER, "apps.operations.report_schedule_services:_skip_reason",
+     "a superadmin who is not space staff: paused, nothing built or mailed"),
+    ("report subscription: file link", WINDOW, "apps.operations.serializers_report_schedules:ReportDeliverySerializer.get_download_withheld",
      "the link downloads the file"),
     ("analytics database login: create and rotate", WINDOW, "apps.analytics.services:_set_login",
      "the password reads member names and emails when the space shows them"),
@@ -84,6 +85,16 @@ CREDENTIALS = [
      "same staff only"),
     ("adapter push webhook", NONE, "apps.devices.views_adapter_push:AdapterWebhookView",
      "ids, types and command names only"),
+    ("Grafana public dashboard link", WINDOW, "apps.analytics.grafana_live:embed",
+     "names while member details are on"),
+    ("Grafana rendered dashboard", WINDOW, "apps.analytics.grafana_live:render",
+     "same"),
+    ("Grafana dashboards: save", WINDOW, "apps.analytics.grafana_services:update",
+     "creates the public links"),
+    ("backup download link", NONE, "apps.backup.views_archives:BackupDownloadUrlView",
+     "owner decision #111 Q2: a backup is taken without a window"),
+    ("backup archive download", NONE, "apps.backup.views_archives:BackupArchiveDownloadView",
+     "owner decision #111 Q2"),
 ]
 
 
@@ -99,8 +110,10 @@ def _code(path):
 def test_every_credential_is_decided_as_the_table_says(credential, decision, path, why):
     source = _code(path)
     asks = any(call in source for call in ("require_pii_access(", "pii_visible(", "require_window(",
-                                          "require_for_scopes(", "require_for_change("))
+                                          "require_for_scopes(", "require_for_change(",
+                                          "require_window_for_names("))
     assert asks == (decision == WINDOW) and why
+    assert any(call in source for call in ("require_holder(", "paused_reason(")) == (decision == HOLDER)
 
 
 @pytest.fixture
@@ -139,23 +152,11 @@ def test_analytics_login_is_not_created_without_a_window(shut):
         _refused(lambda: services.rotate_login(scope, object()))
 
 
-def test_a_report_schedule_stops_while_its_creator_has_no_window(shut):
-    from apps.operations import report_schedule_services as services
-
-    schedule = SimpleNamespace(filters={}, format="csv", created_by=object(), makerspace_id=4, makerspace=None)
-    definition = SimpleNamespace(platform_only=False, exportable=True, schedulable=True, allowed_formats=("csv",),
-                                 required_action="view_reports")
-    with patch.object(services, "_source_skip_reason", return_value=""), \
-            patch.object(services.rbac, "can", return_value=True), \
-            patch("apps.admin_api.permissions.active_user", return_value=True):
-        assert services._skip_reason(schedule, definition) == "creator_lacks_action"
-
-
 def test_a_report_file_link_needs_a_window(shut):
     from apps.operations import serializers_report_schedules as serializers
 
     delivery = SimpleNamespace(object_key="k", expires_at=None, created_at=None, reach="",
-                               schedule=SimpleNamespace(makerspace_id=4, report_key="none"))
+                               schedule=SimpleNamespace(makerspace_id=4, report_key="none"))  # unknown report: names
     request = SimpleNamespace(user=object())
     with patch.object(serializers, "reach_matches", return_value=True), \
             patch.object(serializers, "signed_download_url", return_value="link") as link:

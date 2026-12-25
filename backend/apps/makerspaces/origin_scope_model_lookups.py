@@ -240,6 +240,7 @@ BASE_MODEL_LOOKUPS.update({
     'admin-invitation-request-decline': ('makerspaces.InvitationRequest', 'makerspace_id'),
     'report-schedule-detail': ('operations.ReportSchedule', 'makerspace_id'),
     'report-schedule-run-now': ('operations.ReportSchedule', 'makerspace_id'),
+    'report-schedule-take-over': ('operations.ReportSchedule', 'makerspace_id'),
     'admin-asset-warranty': ('inventory.InventoryAsset', 'makerspace_id'),
     'asset-generate': ('inventory.InventoryProduct', 'makerspace_id'),
 })

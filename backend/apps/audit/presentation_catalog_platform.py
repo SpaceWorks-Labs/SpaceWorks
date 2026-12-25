@@ -130,6 +130,8 @@ ENTRIES = (
           "source_module",
       )),
     P("report_schedule.created", gettext_noop("Report schedule created"), ("report_key", "schedule_id")),
+    P("report_schedule.paused", gettext_noop("Report schedule paused"), ("reason", "schedule_id")),
+    P("report_schedule.taken_over", gettext_noop("Report schedule taken over"), ("report_key", "schedule_id")),
     P("report_schedule.deleted", gettext_noop("Report schedule deleted"), ("report_key", "schedule_id")),
     P("report_schedule.delivered", gettext_noop("Report schedule delivered")),
     P("report_schedule.failed", gettext_noop("Report schedule failed")),

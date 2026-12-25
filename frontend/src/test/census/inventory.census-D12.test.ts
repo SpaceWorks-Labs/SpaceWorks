@@ -67,11 +67,17 @@ describe("D12 source-derived route and exemption drift guards", () => {
       .toContain("Your team must be ready before this step.");
   });
   it("refuses a new router-construction mechanism until the census supports it", () => {
+    // leave-guard F2 (36c1262ef): a data router is needed to hold a Back press while LeaveGuard asks. Its one
+    // catch-all route renders App's own tree, so every route the census walks still comes from App's <Routes>.
+    // Any other argument is a route table the census cannot see, and fails here.
+    const reviewed = new Map([[resolve(ROOT, "src/lib/appRouter.tsx"),
+      `createBrowserRouter([{ path: "*", element: <><LeaveGuard />{tree}</>, errorElement: <PassRouteError /> }])`]]);
     const unknown: string[] = [];
     for (const file of sourceFiles()) {
       const sf = source(file);
       const walk = (node: ts.Node) => {
-        if (ts.isCallExpression(node) && /^(createBrowserRouter|createHashRouter|useRoutes|createRoutesFromElements)$/.test(node.expression.getText()))
+        if (ts.isCallExpression(node) && /^(createBrowserRouter|createHashRouter|useRoutes|createRoutesFromElements)$/.test(node.expression.getText())
+            && reviewed.get(file) !== node.getText())
           unknown.push(`${file}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
         ts.forEachChild(node, walk);
       };

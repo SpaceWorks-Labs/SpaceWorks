@@ -6,6 +6,13 @@ _SR = "tests/flows/test_sweep_events.py::test_roles_sweep_%s[%s]"  # EVT-GAP-A s
 _ST = "tests/flows/test_sweep_events.py::test_tenancy_sweep_foreign_id_equals_missing_id[%s]"
 
 EDIT_FLOW_MATRIX = {
+    ("admin-event-order-seat-give-back", "POST"): E(
+        "generic",
+        states={"live": ["tests/events/test_paid_place_money_back.py::test_staff_give_back_only_the_empty_place"],
+                "closed_or_archived": ["tests/events/test_paid_place_money_back.py::test_a_place_of_an_event_that_is_over_can_still_be_given_back"]},
+        roles=["tests/events/test_paid_place_money_back.py::test_only_the_event_team_may_give_a_place_back"],
+        tenancy=["tests/events/test_paid_place_money_back.py::test_event_staff_of_another_space_get_the_answer_for_a_missing_order"],
+    ),
     ("admin-event-publish", "POST"): E(
         'generic',
         states={'live': ['tests/events/test_admin_api.py::test_all_mutations_emit_audit_rows', 'tests/events/test_admin_api.py::test_lifecycle_errors_are_typed_and_service_failures_do_not_persist', 'tests/events/test_admin_api.py::test_managers_and_visible_superadmins_succeed', 'tests/events/test_states_lifecycle_evtgb.py::test_event_lifecycle_action_in_every_state'], 'closed_or_archived': ['tests/events/test_states_lifecycle_evtgb.py::test_event_lifecycle_action_in_every_state']},

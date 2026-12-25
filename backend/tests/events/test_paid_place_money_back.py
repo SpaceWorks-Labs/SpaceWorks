@@ -13,7 +13,7 @@ from apps.events.reminders_payments import sweep_order_checkouts_task
 from apps.payments.models import Payment, Refund, RefundCase
 from apps.payments.services_refunds_offline import record_offline_refund
 from tests.events.collab_helpers import client_for
-from tests.events.orders_helpers import order_payment, place, settle_offline, ticketed_event, verified
+from tests.events.orders_helpers import l6_space, make_staff, order_payment, place, settle_offline, ticketed_event, verified
 
 pytestmark = pytest.mark.django_db
 
@@ -125,6 +125,26 @@ def test_only_the_event_team_may_give_a_place_back(empty_place):
     assert _give_back(verified("stranger"), order, seat).status_code == 404
     seat.refresh_from_db()
     assert seat.status == "unclaimed"
+
+
+def test_event_staff_of_another_space_get_the_answer_for_a_missing_order(empty_place):
+    _event, _staff, order, seat = empty_place()
+    foreign = make_staff(l6_space("foreign-orders"))
+    missing = client_for(foreign).post(reverse("admin-event-order-seat-give-back", kwargs={
+        "pk": order.pk + 999, "seat_id": seat.pk}), {}, format="json")
+    refused = _give_back(foreign, order, seat)
+    assert (refused.status_code, refused.data) == (missing.status_code, missing.data)
+    assert refused.status_code == 404
+    seat.refresh_from_db()
+    assert seat.status == "unclaimed"
+
+
+def test_a_place_of_an_event_that_is_over_can_still_be_given_back(empty_place):
+    event, staff, order, seat = empty_place()
+    type(event).objects.filter(pk=event.pk).update(
+        status="completed", starts_at=timezone.now() - timedelta(days=2), ends_at=timezone.now() - timedelta(days=1))
+    assert _give_back(staff, order, seat).status_code == 200
+    assert RefundCase.objects.get().due_amount == Decimal("10")
 
 
 def test_a_place_given_back_while_somebody_claims_it_ends_in_one_of_the_two(empty_place):

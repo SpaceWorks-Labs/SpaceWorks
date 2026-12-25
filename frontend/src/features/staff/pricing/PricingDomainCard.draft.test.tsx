@@ -1,6 +1,6 @@
 /** screens-04 F9: a neighbouring setting refetches the rate card; typed prices stay. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { createQueryClient } from "../../../lib/queryClient";
@@ -48,4 +48,36 @@ it("a colleague's change to another line shows after a reload and is not put bac
   fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
   await waitFor(() => expect(JSON.parse(String(staffRequest.mock.calls.filter(([, init]) => init?.method).at(-1)![1].body)))
     .toMatchObject({ expected_version: "v2", lines: [{ component: "slot", amount: "7.50" }, { component: "night", amount: "8.00" }] }));
+});
+
+// screens-02b-r4 F11: the window listed what the old prices would change, and a second press saved over the new ones.
+it("a save refused by a colleague's save closes the window, and the next save shows a new preview", async () => {
+  let version = "v1"; let changed = 1; const saves: unknown[] = [];
+  const line = { component: "slot", label: "Slot", unit: "booking", has_cap: false, has_grace: false, has_increment: false, has_minimum: false, discountable: true,
+    staff_set: false, prefill_only: false, read_only: false, amount: "2.00", cap: null };
+  const card = () => ({ domain: "events", label: "Events", enabled: true, currency: "usd", mode: "paid", stored: true, editable: true, via: "space_manager",
+    locked: false, refusal: null, lending: null, version, lines: [line] });
+  staffRequest.mockReset();
+  staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (!init?.method) return card();
+    if (String(path).endsWith("/impact")) return { domain: "events", currency: "usd", items_checked: 3, changed, truncated: false, changes: [] };
+    saves.push(JSON.parse(String(init.body)).expected_version);
+    if (saves.at(-1) !== version) throw new StructuredApiError(409, { code: "stale_version", detail: "Someone changed these prices." });
+    return card();
+  });
+  render(<QueryClientProvider client={createQueryClient()}><PricingDomainCard makerspaceId={7} domain="events" /></QueryClientProvider>);
+  fireEvent.change(await screen.findByLabelText("Slot amount (USD)"), { target: { value: "7.50" } });
+  fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+  const dialog = await screen.findByRole("dialog");
+  version = "v2"; changed = 2;
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save prices" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await screen.findByText(/Someone changed this/)).toBeVisible();
+  expect(screen.getByLabelText("Slot amount (USD)")).toHaveValue("7.50");
+  const previews = () => staffRequest.mock.calls.filter(([path]) => String(path).endsWith("/impact")).length;
+  expect([previews(), saves]).toEqual([1, ["v1"]]);
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Save/ })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+  await screen.findByRole("dialog");
+  expect([previews(), saves]).toEqual([2, ["v1"]]);
 });

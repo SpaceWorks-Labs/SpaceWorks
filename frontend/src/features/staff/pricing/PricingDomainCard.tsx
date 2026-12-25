@@ -16,6 +16,7 @@ import { REFUSALS, pricingApi, pricingError, pricingKeys, type PricingDefault, t
 import { flattenDraft, toDraft, toWrite, unflattenDraft, validateDraft, type DraftProblems, type FlatDraft, type PricingDraft } from "./pricingDraft";
 import { workedExample } from "./pricingMath";
 import { ChangedElsewhereNote } from "../../../components/ui/ChangedElsewhereNote";
+import { isVersionConflict } from "../../../lib/api/errors";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { SpokenAfterPause } from "../../../components/ui/SpokenAfterPause";
@@ -41,6 +42,8 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
   const save = useMutation({
     mutationFn: (data: PricingDefault) => pricingApi.save(makerspaceId, domain, body(data)),
     onSuccess: data => { client.setQueryData(key, data); resetDraft(); setImpact(null); invalidateRefundViews(client, makerspaceId); },
+    // The window lists what the old prices would change. A new save shows a new list (screens-02b-r4 F11).
+    onError: error => { if (isVersionConflict(error)) setImpact(null); },
   });
   const drop = usePriceDropCheck(makerspaceId);
 

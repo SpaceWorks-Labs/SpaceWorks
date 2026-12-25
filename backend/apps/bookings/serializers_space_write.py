@@ -49,6 +49,8 @@ class BookableSpaceWriteSerializer(serializers.Serializer):
     machine_type = serializers.IntegerField(allow_null=True, min_value=1, required=False)
     # Machine time booking (`machines.time_booking`): this resource is one machine's time.
     machine = serializers.IntegerField(allow_null=True, min_value=1, required=False)
+    expected_updated_at = serializers.DateTimeField(
+        required=False, help_text="Updates only: the `updated_at` you read. 409 `stale_version` when it is no longer the stored one.")
 
     def to_internal_value(self, data):
         # Keep DRF's established read-only behavior for these server-owned

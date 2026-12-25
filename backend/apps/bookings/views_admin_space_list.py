@@ -56,7 +56,7 @@ class BookableSpaceListCreateView(APIView):
         space = services.create_space(
             makerspace=makerspace,
             actor=request.user,
-            **serializer.validated_data,
+            **{key: value for key, value in serializer.validated_data.items() if key != "expected_updated_at"},
         )
         return Response(
             BookableSpaceAdminSerializer(space, context={"actor": request.user}).data,

@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from rest_framework.exceptions import APIException
 
 
@@ -54,6 +55,16 @@ class SpaceHasLiveBookings(APIException):
     def __init__(self, booking_ids, total):
         self.detail = {'detail': self.default_detail, 'code': self.default_code,
                        'booking_ids': list(booking_ids), 'count': total}
+
+
+class SpaceStale(APIException):
+    """The room was changed after the sender read it (screens-04-r3)."""
+    status_code = 409
+    default_code = 'stale_version'
+
+    def __init__(self):
+        super().__init__({'code': 'stale_version', 'detail': gettext(
+            'Someone changed this space while you were editing. Check the latest values, then save again.')}, 'stale_version')
 
 
 class OrganizationHoursConflict(APIException):

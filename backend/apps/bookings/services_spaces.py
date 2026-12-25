@@ -11,6 +11,7 @@ from apps.bookings.exceptions import (
     BookerNamesRequiresAvailability,
     BookingInvalidTransition,
     SpaceHasLiveBookings,
+    SpaceStale,
 )
 from apps.bookings.models import BookableSpace
 from apps.forms_schema.validation import validate_form_schema
@@ -183,7 +184,7 @@ def create_space(
 
 
 @transaction.atomic
-def update_space(space, *, actor, audit_service, **changes):
+def update_space(space, *, actor, audit_service, expected_updated_at=None, **changes):
     parents = BookableSpace.objects.select_related("makerspace")
     locked = lock_domain_parent((space.makerspace_id,), parents, role="write", strength="update").get(pk=space.pk)
     from .booking_authority import require
@@ -197,6 +198,8 @@ def update_space(space, *, actor, audit_service, **changes):
         raise BookingInvalidTransition(gettext("Inactive spaces cannot be updated."), code="space_inactive")
     if "payment_amount" in changes and changes["payment_amount"] != locked.payment_amount:
         _require_price_authority(actor, locked.makerspace_id)
+    if expected_updated_at is not None and expected_updated_at != locked.updated_at:
+        raise SpaceStale()
     unknown = set(changes) - SPACE_FIELDS
     if unknown:
         raise serializers.ValidationError(

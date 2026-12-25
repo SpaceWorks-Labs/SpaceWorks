@@ -1,10 +1,11 @@
 import { useStepBackPage } from "../../lib/useStepBackPage";
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { StaffListContext } from "../staff/StaffListContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { EmptyState, PagePager, StatusPill } from "../../components/ui";
-import { formatDate } from "../../lib/format";
+import { formatDate, knownZone } from "../../lib/format";
 import { accessKeys, listAccess, revokeAccess, type AccessStatus, type MachineAccessGrant } from "./api";
 import { MachineAccessGrantForm, type AccessTarget } from "./MachineAccessGrantForm";
 import { RevokeAccessDialog } from "./RevokeAccessDialog";
@@ -39,6 +40,7 @@ export function MachineAccessPanel(props: PanelProps) {
 
 function ScopedMachineAccessPanel({ makerspaceId, targets, machineId, machineTypeId, memberId, preselected, showForm = true }: PanelProps) {
   const client = useQueryClient();
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone); // an end day is the space's (space-clock-r3 F1)
   const [status, setStatus] = useState<AccessStatus | "all">("live");
   const [page, setPage] = useState(1);
   const [convertedOnly, setConvertedOnly] = useState(false);
@@ -56,7 +58,7 @@ function ScopedMachineAccessPanel({ makerspaceId, targets, machineId, machineTyp
   return <section className="grid gap-3" aria-label={t`Machine access`}>
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div><h3 className="title-panel">{t`Machine access`}</h3>
-        <p className="text-sm text-muted">{t`Members can use a machine only when a space manager has given them access, unless the machine is open to all members.`}</p></div>
+        <p className="text-sm text-muted">{t`Members can use a machine only when the machine's manager has given them access, unless the machine is open to all members.`}</p></div>
       <label className="grid gap-1 text-sm">{t`Show`}<select className="desk-input" value={status} onChange={event => { setStatus(event.target.value as AccessStatus | "all"); setPage(1); }}>
         <option value="live">{t`Has access`}</option><option value="expired">{t`Expired`}</option><option value="revoked">{t`Revoked`}</option><option value="all">{t`Everything`}</option></select></label>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={convertedOnly} onChange={event => { setConvertedOnly(event.target.checked); setPage(1); }} />
@@ -69,7 +71,7 @@ function ScopedMachineAccessPanel({ makerspaceId, targets, machineId, machineTyp
         <span className="flex flex-wrap gap-1">{row.source === "migration" ? <StatusPill label={t`Carried over`} tone="info" /> : null}
           {machineId && row.machine === null ? <StatusPill label={t({ id: "machineAccess.viaType", message: "Via type" })} tone="info" /> : null}
           <StatusPill label={statusLabel(row.status)} tone={row.status === "live" ? "success" : "warn"} /></span></div>
-      <p className="text-muted">{targetName(row)} · {t`Given ${ph({ grantedAt: formatDate(row.granted_at) })}`}{row.granted_by_name ? t` by ${ph({ grantedByName: row.granted_by_name })}` : ""} · {row.expires_at ? t`Ends ${ph({ expiresAt: formatDate(row.expires_at) })}` : t`No end date`}</p>
+      <p className="text-muted">{targetName(row)} · {t`Given ${ph({ grantedAt: formatDate(row.granted_at) })}`}{row.granted_by_name ? t` by ${ph({ grantedByName: row.granted_by_name })}` : ""} · {row.expires_at ? t`Ends ${ph({ expiresAt: formatDate(row.expires_at, { dateStyle: "medium", timeZone: spaceZone }) })}` : t`No end date`}</p>
       {row.note ? <p>{row.note}</p> : null}
       {row.status !== "revoked" && row.can_revoke !== false ? <div><button className="desk-button-danger min-h-11" disabled={revoke.isPending} onClick={() => setRevoking(row)}>{t`Revoke access`}</button></div> : null}
     </li>)}</ul>

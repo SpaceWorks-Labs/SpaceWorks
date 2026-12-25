@@ -1,5 +1,7 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { knownZone } from "../../lib/format";
+import { StaffListContext } from "../staff/StaffListContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Modal } from "../../components/ui";
@@ -18,6 +20,8 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState("");
   const [expires, setExpires] = useState("");
+  // "Access ends" is a day of the space: access runs to its 23:59 there (space-clock-r3 F1).
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const [note, setNote] = useState("");
   const [remaining, setRemaining] = useState<number[] | null>(null);
   const machines = useQuery({ queryKey: machineKeys.list(makerspaceId), queryFn: () => getMachines(makerspaceId), enabled: open });
@@ -25,7 +29,7 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
   const save = useMutation({
     mutationFn: () => {
       const [kind, id] = target.split(":");
-      return grantAccess(makerspaceId, { ...(remaining ? { member_ids: remaining } : { membership_ids: selected }), note, expires_at: expires ? accessEndIso(expires) : null,
+      return grantAccess(makerspaceId, { ...(remaining ? { member_ids: remaining } : { membership_ids: selected }), note, expires_at: expires ? accessEndIso(expires, spaceZone) : null,
         ...(kind === "machine" ? { machine_id: Number(id) } : { machine_type_id: Number(id) }) });
     },
     onSuccess: async (result) => {
@@ -52,7 +56,7 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
             <optgroup label={t`Every machine of a type`}>{collectionResults(types.data).map(row => <option key={row.id} value={`type:${row.id}`}>{row.name}</option>)}</optgroup>
             <optgroup label={t`One machine`}>{(machines.data?.results ?? []).map(row => <option key={row.id} value={`machine:${row.id}`}>{row.name}</option>)}</optgroup>
           </select></label>
-        <label className="grid gap-1 text-sm">{t`Access ends (optional)`}<input className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
+        <label className="grid gap-1 text-sm">{spaceZone ? t`Access ends (optional; through that day in ${ph({ spaceZone })})` : t`Access ends (optional)`}<input className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
         <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
         <button className="desk-button-primary w-fit" disabled={!target || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>
         {save.data?.failed.length ? <div role="alert" className="text-sm text-danger">

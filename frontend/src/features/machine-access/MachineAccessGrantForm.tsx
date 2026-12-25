@@ -1,5 +1,7 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { knownZone } from "../../lib/format";
+import { StaffListContext } from "../staff/StaffListContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { accessKeys, findCandidates, grantAccess, type Candidate } from "./api";
@@ -24,6 +26,8 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<Candidate[]>(preselected);
   const [expires, setExpires] = useState("");
+  // "Access ends" is a day of the space: access runs to its 23:59 there (space-clock-r3 F1).
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const [note, setNote] = useState("");
   // Who the last save was for: the chosen list shrinks to the people who failed.
   const [names, setNames] = useState(new Map<number, string>());
@@ -32,7 +36,7 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
   const save = useMutation({
     mutationFn: () => {
       const [kind, id] = effectiveTarget.split(":");
-      return grantAccess(makerspaceId, { member_ids: chosen.map(row => row.user_id), expires_at: expires ? accessEndIso(expires) : null, note,
+      return grantAccess(makerspaceId, { member_ids: chosen.map(row => row.user_id), expires_at: expires ? accessEndIso(expires, spaceZone) : null, note,
         ...(kind === "machine" ? { machine_id: Number(id) } : { machine_type_id: Number(id) }) });
     },
     onSuccess: async (result) => {
@@ -65,7 +69,7 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
       <li key={row.user_id} className="flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm">{row.name}
         <button type="button" className="min-h-11 px-1 text-muted" aria-label={t`Remove ${ph({ name: row.name })}`} onClick={() => setChosen(chosen.filter(item => item.user_id !== row.user_id))}>×</button></li>)}</ul> : null}
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm">{t`Access ends (optional)`}<input className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm">{spaceZone ? t`Access ends (optional; through that day in ${ph({ spaceZone })})` : t`Access ends (optional)`}<input className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
       <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
     </div>
     <button className="desk-button-primary w-fit" disabled={!effectiveTarget || !chosen.length || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>

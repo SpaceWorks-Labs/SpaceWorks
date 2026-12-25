@@ -92,7 +92,7 @@ it("closes the scrap dialog and says why when fewer units are left than typed (s
  fireEvent.click(screen.getByRole("menuitem", { name: "Scrap…" }));
  onShelf = 1;
  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Scrap" }));
- expect(await screen.findByText("The stock changed. The new numbers are shown; check and try again.")).toBeInTheDocument();
+ expect(await screen.findByText("Drill: The stock changed. The new numbers are shown; check and try again.")).toBeInTheDocument();
  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
  expect(screen.getByRole("spinbutton")).toHaveValue(2);
 });
@@ -127,4 +127,35 @@ it("never scraps twice after a lost answer, even when the shelf was read again (
  expect(request.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init!.body)).expected_needs_fix)).toEqual([5, 5]);
  expect(screen.getByRole("spinbutton")).toHaveValue(null);
  expect(screen.getByRole("button", { name: "Repaired" })).toBeDisabled();
+});
+
+it("says which change was saved when a different one follows a lost answer (screens-02a-r4 F2)", async () => {
+ const { StructuredApiError } = await import("../../../lib/api/errors");
+ let onShelf = 5; let ready = 5; let online = true;
+ request.mockReset().mockImplementation(async (path, init) => {
+   if (init?.method === "POST") {
+     const body = JSON.parse(String(init.body));
+     if (body.expected_needs_fix !== onShelf) throw new StructuredApiError(409, { code: "stale_count", detail: "Refresh and try again." });
+     onShelf -= body.quantity;
+     if (body.action === "scrap") { online = false; throw new TypeError("Failed to fetch"); }
+     ready += body.quantity; return {};
+   }
+   if (!online && String(path).includes("id=4")) throw new TypeError("Failed to fetch");
+   return { count: 1, results: [{ id: 4, name: "Drill", needs_fix_quantity: onShelf, available_quantity: ready, total_quantity: 10 }] };
+ });
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ fireEvent.change(await screen.findByRole("spinbutton"), { target: { value: "2" } });
+ fireEvent.click(screen.getByRole("button", { name: "Actions for Drill" }));
+ fireEvent.click(screen.getByRole("menuitem", { name: "Scrap…" }));
+ fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Scrap" }));
+ await within(screen.getByRole("dialog")).findByText(/^The answer for Drill was lost, so your change may/);
+ online = true;
+ fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+ const repair = () => { fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } }); fireEvent.click(screen.getByRole("button", { name: "Repaired" })); };
+ repair();
+ expect(await screen.findByText(/^Your earlier change to Drill was saved: Scrap 2\..*Now: 5 available, 3 to fix\. This change was not saved: Repair 1\./)).toBeInTheDocument();
+ expect(screen.getByRole("spinbutton")).toHaveValue(null);
+ repair();
+ await waitFor(() => expect(ready).toBe(6));
+ expect(onShelf).toBe(2);
 });

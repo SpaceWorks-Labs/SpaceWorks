@@ -1,11 +1,12 @@
-import { t } from "@lingui/core/macro";
-import { useState, type SetStateAction } from "react";
+import { ph, t } from "@lingui/core/macro";
+import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "../../../components/ui/toastStore";
 import { staffRequest } from "../../../lib/api";
 import { adjustPayload, emptyAdjust, type AdjustmentForm, type AdminProduct } from "./InventoryPanelShared";
 import { isStaleCount, LostStockAnswer, useLostStockAnswers, type StockCounts } from "./lostStockAnswer";
 
+const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const countsOf = (item: AdminProduct): StockCounts => ({ available_quantity: item.available_quantity, needs_fix_quantity: item.needs_fix_quantity,
   damaged_quantity: item.damaged_quantity, lost_quantity: item.lost_quantity });
 
@@ -23,6 +24,14 @@ export function useStockWrites({ makerspaceId, editing, invalidate, onAdjusted }
   const [fixTarget, setFixTarget] = useState<AdminProduct | null>(null);
   const [fixQty, setFixQty] = useState("1");
   const send = useLostStockAnswers<AdminProduct>(makerspaceId);
+  // screens-02a-r4 F1: an answer may come after another item was opened. It may only touch the form of its own item.
+  const openItem = useRef<number | null>(null);
+  const openFixItem = useRef<number | null>(null);
+  useEffect(() => { openItem.current = editing?.id ?? null; openFixItem.current = fixTarget?.id ?? null; }, [editing?.id, fixTarget?.id]);
+  const tellElsewhere = (error: unknown, name: string) => {
+    toast(error instanceof LostStockAnswer ? error.message : t`The stock change for ${ph({ name })} was not saved. Open the item and try again.`, { tone: "error" });
+    void invalidate();
+  };
 
   const reload = async (id: number) => {
     const [fresh] = await Promise.all([
@@ -33,29 +42,36 @@ export function useStockWrites({ makerspaceId, editing, invalidate, onAdjusted }
   };
   // The variables hold the counts and the amount of the press, so a write that waits for the connection cannot pick up newer ones.
   const adjust = useMutation({
-    mutationFn: ({ seen, change }: { seen: AdminProduct; change: ReturnType<typeof adjustPayload> }) => send(seen.id, countsOf(seen),
-      { available_quantity: change.delta_available, damaged_quantity: change.delta_damaged, lost_quantity: change.delta_lost },
-      expected => staffRequest<AdminProduct>(`/admin/inventory/${seen.id}/adjust-quantity`, {
+    mutationFn: ({ seen, change }: { seen: AdminProduct; change: ReturnType<typeof adjustPayload> }) => send({ id: seen.id, name: seen.name, seen: countsOf(seen),
+      change: t`Correction: ${ph({ available: signed(change.delta_available) })} available, ${ph({ damaged: signed(change.delta_damaged) })} damaged, ${ph({ lost: signed(change.delta_lost) })} lost`,
+      delta: { available_quantity: change.delta_available, damaged_quantity: change.delta_damaged, lost_quantity: change.delta_lost },
+      post: expected => staffRequest<AdminProduct>(`/admin/inventory/${seen.id}/adjust-quantity`, {
         method: "POST", body: JSON.stringify({ ...change, expected_available: expected.available_quantity,
           expected_damaged: expected.damaged_quantity, expected_lost: expected.lost_quantity, expected_needs_fix: expected.needs_fix_quantity }),
-      })),
-    onSuccess: ({ item, saved }) => { clearAdjust(); onAdjusted(item); if (saved) toast(saved); },
+      }) }),
+    onSuccess: ({ item, saved }) => {
+      if (openItem.current === item.id) { clearAdjust(); onAdjusted(item); } else void invalidate();
+      if (saved) toast(saved);
+    },
     onError: async (error, { seen }) => {
-      if (isStaleCount(error)) setAdjustFrom(await reload(seen.id));
+      if (openItem.current !== seen.id) { tellElsewhere(error, seen.name); return; }
+      if (isStaleCount(error)) { const fresh = await reload(seen.id); if (openItem.current === seen.id) setAdjustFrom(fresh); }
       else if (error instanceof LostStockAnswer && error.now) { clearAdjust(); onAdjusted(error.now); }
     },
   });
   const moveToFix = useMutation({
     mutationFn: ({ target, quantity }: { target: AdminProduct | null; quantity: number }) => {
       if (!target) return Promise.reject(new Error(t`Select an item first.`));
-      return send(target.id, countsOf(target), { available_quantity: -quantity, needs_fix_quantity: quantity },
-        expected => staffRequest<AdminProduct>(`/admin/inventory/${target.id}/needs-fix`, {
+      return send({ id: target.id, name: target.name, seen: countsOf(target), change: t`Move ${ph({ quantity })} to the repair shelf`,
+        delta: { available_quantity: -quantity, needs_fix_quantity: quantity },
+        post: expected => staffRequest<AdminProduct>(`/admin/inventory/${target.id}/needs-fix`, {
           method: "POST", body: JSON.stringify({ action: "shelve", quantity,
             expected_available: expected.available_quantity, expected_needs_fix: expected.needs_fix_quantity }),
-        }));
+        }) });
     },
-    onSuccess: ({ saved }) => { openFix(null); invalidate(); if (saved) toast(saved); },
+    onSuccess: ({ saved }, { target }) => { if (openFixItem.current === target?.id) openFix(null); invalidate(); if (saved) toast(saved); },
     onError: async (error, { target }) => {
+      if (target && openFixItem.current !== target.id) { tellElsewhere(error, target.name); return; }
       const lost = error instanceof LostStockAnswer ? error.now as AdminProduct | null : null;
       if (!target || !(lost || isStaleCount(error))) return;
       const fresh = lost ?? await reload(target.id);
@@ -64,6 +80,8 @@ export function useStockWrites({ makerspaceId, editing, invalidate, onAdjusted }
     },
   });
 
+  useEffect(() => { clearAdjust(); if (!adjust.isPending) adjust.reset(); }, [editing?.id]);
+  const adjustError = adjust.variables?.seen.id === editing?.id ? adjust.error : null;
   function clearAdjust() { setAdjustForm(emptyAdjust); setAdjustFrom(null); }
   function changeAdjust(next: SetStateAction<AdjustmentForm>) { setAdjustFrom(current => current?.id === editing?.id ? current : editing); setAdjustForm(next); }
   function applyAdjust(item: AdminProduct) { adjust.mutate({ seen: adjustFrom?.id === item.id ? adjustFrom : item, change: adjustPayload(adjustForm) }); }
@@ -73,5 +91,5 @@ export function useStockWrites({ makerspaceId, editing, invalidate, onAdjusted }
     setFixTarget(item);
     setFixQty(!item || item.available_quantity > 0 ? "1" : "0");
   }
-  return { adjustForm, changeAdjust, clearAdjust, adjust, applyAdjust, fixTarget, openFix, fixQty, setFixQty, moveToFix, applyFix };
+  return { adjustForm, changeAdjust, clearAdjust, adjust, adjustError, applyAdjust, fixTarget, openFix, fixQty, setFixQty, moveToFix, applyFix };
 }

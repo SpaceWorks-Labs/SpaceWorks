@@ -27,13 +27,14 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
   const [scrapId, setScrapId] = useState<number | null>(null);
   const send = useLostStockAnswers<ShelfItem>(makerspace.id);
   const act = useMutation({
-    mutationFn: ({ item, action, quantity }: { item: ShelfItem; action: "repair" | "scrap"; quantity: number }) => send(item.id,
-      { available_quantity: item.available_quantity, needs_fix_quantity: item.needs_fix_quantity },
-      { available_quantity: action === "repair" ? quantity : 0, needs_fix_quantity: -quantity },
-      expected => staffRequest<ShelfItem>(`/admin/inventory/${item.id}/needs-fix`, {
+    mutationFn: ({ item, action, quantity }: { item: ShelfItem; action: "repair" | "scrap"; quantity: number }) => send({ id: item.id, name: item.name,
+      change: action === "repair" ? t`Repair ${ph({ quantity })}` : t`Scrap ${ph({ quantity })}`,
+      seen: { available_quantity: item.available_quantity, needs_fix_quantity: item.needs_fix_quantity },
+      delta: { available_quantity: action === "repair" ? quantity : 0, needs_fix_quantity: -quantity },
+      post: expected => staffRequest<ShelfItem>(`/admin/inventory/${item.id}/needs-fix`, {
         method: "POST", body: JSON.stringify({ action, quantity,
           expected_available: expected.available_quantity, expected_needs_fix: expected.needs_fix_quantity }),
-      })),
+      }) }),
     onSuccess: ({ saved }, variables) => {
       setScrapId(null);
       const { item } = variables;
@@ -79,7 +80,8 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
         <button className="desk-button self-end" disabled={act.isPending || !valid(item)} onClick={() => run(item, "repair")}>{act.isPending && act.variables?.item.id === item.id ? t`Repairing…` : t`Repaired`}</button>
         <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[{ label: t`Scrap`, confirms: true, tone: "danger", onClick: () => { act.reset(); setScrapId(item.id); }, disabled: act.isPending || !valid(item), disabledReason: act.isPending || !valid(item) ? t`Choose an eligible quantity.` : undefined }]} />
       </div>} />) }}
-    detail={<><ErrorText message={scrapTarget ? undefined : inventoryRefusalText(act.error)} />
+    detail={<><ErrorText message={scrapTarget || !act.error ? undefined
+      : act.error instanceof LostStockAnswer ? act.error.message : `${act.variables.item.name}: ${inventoryRefusalText(act.error)}`} />
       <ConfirmDialog open={Boolean(scrapTarget)} title={scrapTarget ? t`Scrap ${ph({ quantity: quantity(scrapTarget) })} × ${ph({ scrapTargetName: scrapTarget.name })}?` : t`Scrap units?`}
         message={t`They're removed from inventory for good.`} confirmLabel={t`Scrap`} tone="danger" pending={act.isPending} error={act.error ? new Error(inventoryRefusalText(act.error)) : undefined}
         onCancel={() => { setScrapId(null); act.reset(); }} onConfirm={() => { if (scrapTarget) run(scrapTarget, "scrap"); }} /></>} />;

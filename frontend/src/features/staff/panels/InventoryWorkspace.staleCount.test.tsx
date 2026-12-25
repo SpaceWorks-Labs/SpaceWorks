@@ -1,7 +1,7 @@
 /** screens-02a-r2 F1: a stock change refused as out of date shows the new counts and can be sent again. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { Inventory } from "./InventoryWorkspace";
@@ -20,6 +20,7 @@ const item = {
   show_public_count: false, public_availability_mode: "status_only", public_self_checkout_enabled: false, is_archived: false,
   updated_at: "2026-10-10T10:00:00Z",
 };
+const clamp = { ...item, id: 28, name: "Clamp", available_quantity: 4, total_quantity: 5 };
 let current: typeof item;
 /** The server compares each expected count with the item as it is now, like `check_expected_counts`. */
 const answer = async (path: string, init?: RequestInit) => {
@@ -28,12 +29,13 @@ const answer = async (path: string, init?: RequestInit) => {
     if (body.expected_available !== current.available_quantity) throw new StructuredApiError(409, { code: "stale_count", detail: "Refresh and try again." });
     return current;
   }
-  return path.includes("/inventory?") ? { count: 1, results: [current] } : { count: 0, results: [] };
+  if (path.includes("id=28")) return { count: 1, results: [clamp] };
+  return path.includes("/inventory?") ? { count: 2, results: [current, clamp] } : { count: 0, results: [] };
 };
 const mount = (search = "") => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/admin/inventory${search}`]}>
-    <Inventory makerspace={space} canEditInventory /></MemoryRouter></QueryClientProvider>);
+    <Link to="/admin/inventory?item=28&itemTab=stock">Go to Clamp</Link><Inventory makerspace={space} canEditInventory /></MemoryRouter></QueryClientProvider>);
   return client;
 };
 const sent = (end: string) => staffRequest.mock.calls.filter(([path, init]) => String(path).endsWith(end) && init?.method === "POST").map(([, init]) => JSON.parse(String(init.body)));
@@ -107,7 +109,7 @@ it("asks to look first when the stock cannot tell whether the correction was sav
   await correctByTwo();
   loseAnswer({ ...item, available_quantity: 6 });
   apply();
-  expect(await screen.findByText(/^The answer was lost\. Before: 9 available.*Now: 6 available.*check before you enter it again\.$/)).toBeInTheDocument();
+  expect(await screen.findByText(/^The answer for Drill was lost\. Before: 9 available.*Now: 6 available.*check before you enter it again\.$/)).toBeInTheDocument();
   expect(screen.getByLabelText("± Available")).toHaveValue(0);
 });
 
@@ -132,4 +134,33 @@ it("empties the amount of a move to the repair shelf that may be saved (screens-
   expect(await within(dialog).findByText(/check before you enter it again/)).toBeInTheDocument();
   expect(within(dialog).getByRole("spinbutton")).toHaveValue(null);
   expect(within(dialog).getByRole("button", { name: "Move to repair shelf" })).toBeDisabled();
+});
+
+/** Opens Clamp the way a link or the Back button does: only the address changes. */
+const openClamp = async () => {
+  fireEvent.click(screen.getByRole("link", { name: "Go to Clamp" }));
+  await waitFor(() => expect(screen.getByRole("dialog", { name: /Clamp/ })).toBeInTheDocument());
+};
+
+it("never shows the lost answer of one item on the next one (screens-02a-r4 F1)", async () => {
+  await correctByTwo();
+  loseAnswer({ ...item, available_quantity: 6 });
+  apply();
+  expect(await screen.findByText(/^The answer for Drill was lost/)).toBeInTheDocument();
+  await openClamp();
+  await waitFor(() => expect(screen.queryByText(/The answer for Drill was lost/)).not.toBeInTheDocument());
+  expect(screen.getByLabelText("± Available")).toHaveValue(0);
+});
+
+it("keeps what is typed for the next item when a slow answer arrives (screens-02a-r4 F1)", async () => {
+  await correctByTwo();
+  let release: (value: unknown) => void = () => {};
+  staffRequest.mockImplementation((path: string, init?: RequestInit) => init?.method === "POST" ? new Promise(resolve => { release = resolve; }) : answer(path, init));
+  apply();
+  await waitFor(() => expect(sent("/adjust-quantity")).toHaveLength(1));
+  await openClamp();
+  fireEvent.change(screen.getByLabelText("± Available"), { target: { value: "3" } });
+  await act(async () => { release({ ...item, available_quantity: 7 }); });
+  expect(screen.getByLabelText("± Available")).toHaveValue(3);
+  expect(screen.getByRole("dialog", { name: /Clamp/ })).toBeInTheDocument();
 });

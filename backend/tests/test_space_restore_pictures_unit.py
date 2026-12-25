@@ -6,11 +6,14 @@ Outside ``tests/backup`` on purpose: the fixture of that folder needs ``os.O_NOF
 import hashlib
 import json
 from contextlib import nullcontext
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.utils import timezone
 
-from apps.backup import space_restore_objects as objects, space_restore_pictures as pictures, storage
+from apps.backup import (space_restore_leftovers as leftovers, space_restore_objects as objects,
+                         space_restore_pictures as pictures, storage)
 from apps.backup.archive_objects import capture_objects
 from apps.backup.archive_pictures import capture_space_objects
 from apps.backup.space_restore_plan import SpaceArchive
@@ -54,7 +57,8 @@ def test_a_file_that_another_row_names_is_never_deleted(monkeypatch, store):
     mine, account = ("public_image", "inventory/1/drill.png"), ("public_image", "member/1/new.png")
     store.update({mine: b"a", account: b"b"})
     _named(monkeypatch, account)
-    assert objects.delete_unreferenced({mine, account}, set()) == {"objects_deleted": 1, "object_deletes_failed": 0}
+    counts, failed = objects.delete_unreferenced({mine, account}, set())
+    assert (counts, failed) == ({"objects_deleted": 1, "object_deletes_failed": 0}, set())
     assert set(store) == {account}
 
 
@@ -94,14 +98,72 @@ def test_a_picture_no_row_names_any_more_is_not_uploaded(monkeypatch, store, tmp
     assert store == {}
 
 
-def test_a_file_whose_retention_ended_is_not_wanted_back(monkeypatch):
-    def collect(_rows, model, result):
-        if model._meta.label == "evidence.EvidencePhoto":
-            result["private"].update({"evidence/live": {}, "evidence/over": {"retention_state": "expired"}})
+class _Live(list):
+    """The live rows of one type; the module asks for some columns and reads them in blocks."""
 
-    monkeypatch.setattr(objects, "collect_model_objects", collect)
-    monkeypatch.setattr(objects, "live_queryset", lambda _label, _space: None)
-    assert objects.referenced_keys(1) == {("private", "evidence/live")}
+    def values(self, *names):
+        return _Live({name: row.get(name) for name in names} for row in self)
+
+    def iterator(self, chunk_size):
+        return iter(self)
+
+
+def test_a_file_at_its_deadline_or_in_clean_up_does_not_stop_the_others(monkeypatch):
+    """aud-security r6 R1: such a file is not uploaded and raises nothing; one whose retention ended is not wanted."""
+    from apps.makerspaces.models import Makerspace
+
+    past, sha = timezone.now() - timedelta(minutes=1), "a" * 64
+    status, over = "object_retention_state__status", "object_retention_state__object_expired_at"
+    live = {
+        "evidence.EvidencePhoto": [
+            {"object_key": "evidence/live"}, {"object_key": "evidence/going", status: "expiring"},
+            {"object_key": "evidence/over", status: "expired", over: past},
+            {"object_key": "evidence/refused", status: "unusable"}],
+        "events.SubmissionAsset": [
+            {"object_key": "event/late", "state": "ready", "expires_at": past, "actual_bytes": 1, "sha256": sha},
+            {"object_key": "event/good", "state": "ready", "actual_bytes": 1, "sha256": sha}]}
+    monkeypatch.setattr(objects, "live_queryset", lambda label, _space: _Live(live.get(label, ())))
+    monkeypatch.setattr(Makerspace, "objects", SimpleNamespace(filter=lambda **_query: "the space"))
+    monkeypatch.setattr(objects, "collect_model_objects", lambda rows, _model, result: result["public_image"].update(
+        {"makerspace/1/logo.png": {}} if rows == "the space" else {}))
+    wanted, resting = objects.named_files(1)
+    assert wanted == {("private", "evidence/live"), ("private", "event/good"), ("public_image", "makerspace/1/logo.png")}
+    assert resting == {("private", "evidence/going"), ("private", "evidence/refused"), ("private", "event/late")}
+
+
+class _Operations:
+    """The part of ``Op.objects`` that keeps the list."""
+
+    def __init__(self):
+        self.saved = None
+
+    def filter(self, **_query):
+        return self
+
+    def update(self, files_to_delete):
+        self.saved = files_to_delete
+
+
+def test_a_retry_deletes_the_files_of_removed_rows_and_keeps_an_account_s(monkeypatch, store):
+    """aud-security r6 R2: the first copy failed, so the list saved with the rows is all that names these files."""
+    request, avatar, stuck = ("private", "request/1/id.pdf"), ("public_image", "account/1/me.png"), ("private", "request/2/x")
+    store.update({request: b"a", avatar: b"b", stuck: b"c"})
+    _named(monkeypatch, avatar)
+    delete = object_storage.delete_object
+
+    def storage_down_for_one(kind, key):
+        if (kind, key) == stuck:
+            raise object_storage.TenantObjectStorageError("offline")
+        delete(kind, key)
+
+    monkeypatch.setattr(object_storage, "delete_object", storage_down_for_one)
+    monkeypatch.setattr(leftovers, "named_files", lambda _pk: (set(), set()))
+    operations = _Operations()
+    monkeypatch.setattr(leftovers, "Op", SimpleNamespace(objects=operations))
+    op = SimpleNamespace(pk="op", makerspace_id=1, files_to_delete=leftovers.as_list({request, avatar, stuck}))
+    assert leftovers.delete_files_of_removed_rows(op) == {"objects_deleted": 1, "object_deletes_failed": 1}
+    assert set(store) == {avatar, stuck}
+    assert operations.saved == op.files_to_delete == [list(stuck)]
 
 
 class _Rows:
@@ -169,7 +231,8 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     from apps.makerspaces import loan_context_generations
     from apps.tenant_migration import gate_runtime, source_gate
 
-    steps, seen = [], iter([{("public_image", "before.png")}, {("public_image", "named.png")}, set()])
+    before, named = {("private", "before")}, {("public_image", "named.png")}
+    steps, saved = [], []
     done = {"objects_restored": 1, "archived": {("public_image", "named.png")}}
     monkeypatch.setattr(source_gate, "quiesced_snapshot", lambda *_a, **_k: nullcontext())
     monkeypatch.setattr(gate_runtime, "http_boundary_tenant_write", lambda _pk: nullcontext())
@@ -178,7 +241,7 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     monkeypatch.setattr(runner, "DeploymentRecoveryState",
                         SimpleNamespace(load=lambda: state, Mode=SimpleNamespace(NORMAL="normal")))
     monkeypatch.setattr(runner, "lock_makerspace", lambda *_a, **_k: SimpleNamespace(pk=7))
-    monkeypatch.setattr(runner, "_progress", lambda *_a, **_k: True)
+    monkeypatch.setattr(runner, "_progress", lambda *_a, **fields: saved.append(fields) or True)
     monkeypatch.setattr(space_restore_preview, "live_fingerprint", lambda _space: "same")
     monkeypatch.setattr(space_restore_preview, "rows_after_restore_point", lambda *_a: [])
     monkeypatch.setattr(space_restore_apply, "apply_space_restore", lambda *_a: steps.append("rows") or {})
@@ -186,18 +249,20 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     monkeypatch.setattr(loan_context_generations, "rotate", lambda _space: None)
     monkeypatch.setattr(station_revocation, "revoke_station_credentials", lambda **_k: 0)
     monkeypatch.setattr(pictures, "follow_account_pictures", lambda _pk: steps.append("pictures") or 2)
-    monkeypatch.setattr(objects, "referenced_keys", lambda _pk: next(seen))
+    monkeypatch.setattr(objects, "named_files", lambda _pk: (named, before))
+    monkeypatch.setattr(objects, "referenced_keys", lambda _pk: named)
     monkeypatch.setattr(objects, "restore_objects",
                         lambda *_a, allowed_keys: steps.append(("upload", allowed_keys)) or dict(done))
-    monkeypatch.setattr(objects, "delete_unreferenced",
-                        lambda before, after: steps.append(("delete", before, after)) or {"objects_deleted": 0})
+    monkeypatch.setattr(leftovers, "delete_files_of_removed_rows", lambda op, uploaded: steps.append(
+        ("delete", op.files_to_delete, uploaded)) or {"objects_deleted": 1})
     op = SimpleNamespace(pk="op", makerspace=SimpleNamespace(pk=7), makerspace_id=7, archive=None, confirmed_by=None,
-                         preview_fingerprint="same", snapshot_at=None, report={})
-    before, named = {("public_image", "before.png")}, {("public_image", "named.png")}
+                         preview_fingerprint="same", snapshot_at=None, report={}, files_to_delete=[["private", "before"]])
     if retry:
-        next(seen)
-        assert runner._retry_object_copy(op) == {"objects_restored": 1}
-        assert steps == ["pictures", ("upload", named)]
+        assert runner._retry_object_copy(op) == {"objects_restored": 1, "objects_deleted": 1}
+        assert steps == ["pictures", ("upload", named), ("delete", [["private", "before"]], named)]
     else:
+        op.files_to_delete = []
         assert runner._apply_and_restore_objects(op)["account_pictures_followed"] == 2
-        assert steps == ["rows", "pictures", ("upload", named), ("delete", before | named, set())]
+        assert steps == ["rows", "pictures", ("upload", named), ("delete", [["private", "before"]], named)]
+        assert saved[-1]["files_to_delete"] == [["private", "before"]]
+        assert "before" not in str(saved[-1]["report"])  # people read the report

@@ -94,3 +94,34 @@ def test_a_backup_with_a_missing_picture_is_made_and_restored(restore_keys, monk
 
         assert _rows(space)["person"] == ""
         assert not public_image_storage.object_size(key)
+
+
+def test_a_retry_after_a_failed_copy_deletes_the_files_of_removed_rows(restore_keys, monkeypatch):  # noqa: F811
+    """aud-security r6 R2: storage fails after the rows are back; the retry still knows the file of the removed row."""
+    from apps.backup import space_restore_objects
+    from apps.inventory.models import InventoryProduct
+    from apps.tenant_migration.object_storage import TenantObjectStorageError
+
+    with enabled_encryption():
+        root = _superadmin()
+        space, _request = seed_space("restore-leftovers", make_user("leftovers-first"))
+        archive = _backup(space, root)
+        key = f"inventory/{space.pk}/after.png"
+        put_public(key, b"after")
+        InventoryProduct.objects.create(makerspace=space, name="After the backup", image_key=key)
+        kept = _show(_join(space, "leftovers-joined"), "mine")
+        real = space_restore_objects.restore_objects
+        monkeypatch.setattr(space_restore_objects, "restore_objects",
+                            lambda *_a, **_k: (_ for _ in ()).throw(TenantObjectStorageError("offline")))
+        op = services.request_restore(root, space, archive)
+        runner.run_preview(op.pk)
+        op.refresh_from_db()
+        services.confirm_restore(root, op, space.slug)
+        failed = runner.run_apply(op.pk)
+        assert failed.error_code == "objects_incomplete" and ["public_image", key] in failed.files_to_delete
+        assert read_public(key) == b"after"
+
+        monkeypatch.setattr(space_restore_objects, "restore_objects", real)
+        done = runner.retry_space_objects(op.pk)
+        assert done.stage == "completed" and done.files_to_delete == []
+        assert not public_image_storage.object_size(key) and read_public(kept) == b"mine"

@@ -51,6 +51,8 @@ class MakerspaceRestoreOperation(models.Model):
     preview_fingerprint = models.CharField(max_length=64, blank=True)
     progress = models.JSONField(default=dict, blank=True)
     report = models.JSONField(default=dict, blank=True)
+    # [[bucket kind, key]] of removed rows, until the files are deleted. Never shown: a key can name a person's file.
+    files_to_delete = models.JSONField(default=list, blank=True, editable=False)
     error_code = models.CharField(max_length=48, blank=True)
     error_detail = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

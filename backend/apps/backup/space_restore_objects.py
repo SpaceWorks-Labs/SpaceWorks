@@ -9,31 +9,70 @@ Evidence photos are kept as rows, so their bytes are never in the removed set.
 
 import uuid
 
+from django.apps import apps
+from django.utils import timezone
+
 from apps.tenant_migration import object_storage
 from apps.tenant_migration.object_storage import TenantObjectStorageError
 
 from .archive_objects import collect_model_objects
+from .build_errors import BackupBuildError
 from .digests import sha256_file
 from .object_ownership_registry import FIELD_OBJECT_RULES, ReferencePolicy
+from .object_reference_retention import RetentionProjection, adapter_for
 from .slice_rows import SLICE_ROW_SPECS
 from .space_restore_org_cards import left_out_files
 from .space_restore_plan import KEPT_LIVE, SpaceRestoreError, live_queryset, restorable_labels
 
 
-def referenced_keys(makerspace_id):
-    """Every (bucket kind, key) the space's live dataset rows reference now.
+def named_files(makerspace_id):
+    """``(wanted, resting)``: the (bucket kind, key) pairs that the space's live dataset rows name now.
 
-    A file whose retention ended is not one of them: its row stays, but an older backup must not bring it back.
+    ``resting`` are files a restore leaves to their own clean-up: one past its deadline, one being cleaned up, one not
+    accepted yet. A backup refuses to run beside those; a restore whose rows are back must go on with the others
+    (aud-security r6 R1). A file whose retention ended is in neither set: an older backup must not bring it back.
     """
-    from django.apps import apps
-
-    result = {"private": {}, "public_image": {}}
-    for label in (*restorable_labels(), *KEPT_LIVE):
-        collect_model_objects(live_queryset(label, makerspace_id), apps.get_model(label), result)
     from apps.makerspaces.models import Makerspace
+
+    result, resting = {"private": {}, "public_image": {}}, set()
+    for label in (*restorable_labels(), *KEPT_LIVE):
+        model, rows = apps.get_model(label), live_queryset(label, makerspace_id)
+        if any(rule.retention_aware for rule in _rules_of(label)):
+            _collect_kept_for_a_time(rows, label, result, resting)
+        else:
+            collect_model_objects(rows, model, result)
     collect_model_objects(Makerspace.objects.filter(pk=makerspace_id), Makerspace, result)
-    return {(kind, key) for kind, keys in result.items() for key, facts in keys.items()
-            if facts.get("retention_state") != "expired"}
+    return {(kind, key) for kind, keys in result.items() for key in keys}, resting
+
+
+def referenced_keys(makerspace_id):
+    """The files a restore wants in the store."""
+    return named_files(makerspace_id)[0]
+
+
+def _rules_of(label):
+    return [rule for rule in FIELD_OBJECT_RULES
+            if rule.model_label == label and rule.policy != ReferencePolicy.COORDINATION_ONLY]
+
+
+def _collect_kept_for_a_time(rows, label, result, resting):
+    now = timezone.now()
+    for rule in _rules_of(label):
+        adapter, kind = adapter_for(rule), rule.bucket.value
+        columns = dict.fromkeys((rule.field_name, *(adapter.query_fields if adapter else ())))
+        for row in rows.values(*columns).iterator(chunk_size=500):
+            key = row[rule.field_name]
+            if not key:
+                continue
+            try:
+                facts = adapter.project(row, now) if adapter else RetentionProjection()
+            except BackupBuildError:
+                resting.add((kind, str(key)))
+                continue
+            if not facts.capture:
+                resting.add((kind, str(key)))
+            elif facts.retention_state != "expired":
+                result[kind][str(key)] = {}
 
 
 def validate_archive_objects(archive):
@@ -95,7 +134,7 @@ def restore_objects(archive, operation_id, *, allowed_keys=None):
 
 
 def delete_unreferenced(before, after):
-    """Delete bytes only removed rows referenced; failures are reported, never raised.
+    """Delete bytes only removed rows referenced; answer the counts and the files that could not be deleted.
 
     A file that any other row names stays: an account's picture or project, another space's file (aud-security r5 R1).
     """
@@ -103,7 +142,7 @@ def delete_unreferenced(before, after):
 
     unused = before - after
     held = held_objects({(object_storage.bucket_name(kind), key) for kind, key in unused})
-    deleted, failed = 0, 0
+    deleted, failed = 0, set()
     for kind, key in sorted(unused):
         if (object_storage.bucket_name(kind), key) in held:
             continue
@@ -111,8 +150,8 @@ def delete_unreferenced(before, after):
             object_storage.delete_object(kind, key)
             deleted += 1
         except TenantObjectStorageError:
-            failed += 1
-    return {"objects_deleted": deleted, "object_deletes_failed": failed}
+            failed.add((kind, key))
+    return {"objects_deleted": deleted, "object_deletes_failed": len(failed)}, failed
 
 
 def _matches(kind, key, sha256):

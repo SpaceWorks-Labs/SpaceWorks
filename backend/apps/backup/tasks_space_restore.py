@@ -3,7 +3,8 @@
 Requests dispatch the preview and apply steps straight away. The sweep picks up any
 step whose dispatch was lost (and runs them brokerless on the free profile), one
 operation per tick, and fails a step that was interrupted mid-way so the operator sees
-it instead of a restore that never moves. It also reopens a space whose restore worker was
+it instead of a restore that never moves. It deletes files of removed rows that a finished
+restore could not delete. It also reopens a space whose restore worker was
 killed while the space was closed to writes, and one that a killed one-space backup left closed.
 """
 
@@ -49,6 +50,8 @@ def resume_space_restores_task(self):
         error = objects_incomplete() if op.report.get("objects_pending") else SpaceRestoreError(
             "apply_interrupted", "The restore was interrupted; check the space and its safety backup.")
         fail(op.pk, (Op.Stage.APPLYING,), error)
+    from .space_restore_leftovers import delete_what_was_left
+    delete_what_was_left()
     queued = Op.objects.filter(stage=Op.Stage.REQUESTED, created_at__lt=now - timedelta(minutes=2)).first()
     if queued is not None:
         return bool(run_preview(queued.pk))

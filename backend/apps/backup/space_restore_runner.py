@@ -102,7 +102,8 @@ def _apply_and_restore_objects(op):
     """ONE transaction inside the closed source gate, then the bytes after it commits."""
     from apps.tenant_migration.source_gate import quiesced_snapshot
     from .space_restore_apply import apply_space_restore
-    from .space_restore_objects import delete_unreferenced, referenced_keys, restore_objects
+    from .space_restore_objects import named_files, referenced_keys, restore_objects
+    from .space_restore_leftovers import as_list, delete_files_of_removed_rows
     from .space_restore_pictures import follow_account_pictures
     from .space_restore_plan import MONEY_LABELS
     from .space_restore_preview import live_fingerprint, rows_after_restore_point
@@ -121,7 +122,8 @@ def _apply_and_restore_objects(op):
                 if live_fingerprint(locked) != op.preview_fingerprint:
                     raise SpaceRestoreError("live_drift", "The space changed after the preview; preview it again.")
                 money = rows_after_restore_point(locked, MONEY_LABELS, op.snapshot_at)
-                keys_before = referenced_keys(space.pk)
+                wanted, resting = named_files(space.pk)
+                files_before = wanted | resting
                 report = apply_space_restore(locked, archive)
                 from apps.data_export.loan_context_integrity import validate_loan_context_import
                 validate_loan_context_import(locked.pk)
@@ -131,17 +133,16 @@ def _apply_and_restore_objects(op):
                 report["station_credentials_revoked"] = revoke_station_credentials(
                     makerspace=locked, actor=op.confirmed_by)
                 report.update(money_after_restore_point=money, rows_restored=True, objects_pending=True)
-                if not _progress(op.pk, "objects", 80, report=report):
+                # Saved with the rows: a retry after a failed file copy must know them too (aud-security r6 R2).
+                op.files_to_delete = as_list(files_before - referenced_keys(space.pk))
+                if not _progress(op.pk, "objects", 80, report=report, files_to_delete=op.files_to_delete):
                     raise SpaceRestoreError("stage_conflict", gettext("The restore is no longer applying."))
         finally:
             for lease in leases:
                 _reopen_own_gate(space, lease, op.confirmed_by)
         report["account_pictures_followed"] = follow_account_pictures(space.pk)
         restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(space.pk))
-        # Asked again: a picture removed while the files were copied back must not stay behind.
-        keys_before |= restored.pop("archived")
-        report.update(restored)
-        report.update(delete_unreferenced(keys_before, referenced_keys(space.pk)))
+        report.update(delete_files_of_removed_rows(op, restored.pop("archived")), **restored)
     return report
 
 
@@ -188,6 +189,7 @@ def retry_space_objects(op_id):
 
 def _retry_object_copy(op):
     from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
+    from .space_restore_leftovers import delete_files_of_removed_rows
     from .space_restore_objects import referenced_keys, restore_objects
     from .space_restore_pictures import follow_account_pictures
     from .space_restore_staging import opened_space_archive
@@ -199,8 +201,8 @@ def _retry_object_copy(op):
         with opened_space_archive(op.archive, op.makerspace) as archive:
             follow_account_pictures(op.makerspace_id)
             restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(op.makerspace_id))
-    restored.pop("archived")
-    return {**op.report, **restored}
+        deleted = delete_files_of_removed_rows(op, restored.pop("archived"))
+    return {**op.report, **restored, **deleted}
 
 
 def _progress(op_id, step, percent, **fields):

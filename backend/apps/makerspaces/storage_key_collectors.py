@@ -103,6 +103,14 @@ def collect_public_image_keys(makerspace, *, include_coordination=True, account_
     return without_account_held(keys)
 
 
+def _left_by_restores(makerspace, bucket_kind):
+    """Files of rows a restore removed that are not deleted yet (``backup.space_restore_leftovers``)."""
+    from apps.backup.models import MakerspaceRestoreOperation
+
+    lists = MakerspaceRestoreOperation.objects.filter(makerspace=makerspace).exclude(files_to_delete=[])
+    return [key for files in lists.values_list("files_to_delete", flat=True) for kind, key in files if kind == bucket_kind]
+
+
 def _collect_private_coordination_keys(makerspace, add):
     from apps.admin_api.models import BulkImportJob
     from apps.backup.models import RestoreRollbackObject
@@ -121,6 +129,8 @@ def _collect_private_coordination_keys(makerspace, add):
         makerspace=makerspace,
         bucket_kind=RestoreRollbackObject.BucketKind.PRIVATE,
     ).exclude(copy_key="").values_list("copy_key", flat=True):
+        add(key)
+    for key in _left_by_restores(makerspace, "private"):
         add(key)
     # Purge deletes both receipt keys immediately but never the FK-free receipt itself,
     # which keeps repairing a late upload after the tenant row is gone.
@@ -160,6 +170,7 @@ def _public_coordination_keys(makerspace):
             bucket_kind=TenantImportObject.BucketKind.PUBLIC_IMAGE,
         ).exclude(target_key="").values_list("target_key", flat=True)
     )
+    keys.extend(_left_by_restores(makerspace, "public_image"))
     # Profiles may already be gone while durable account image deletion retries.
     # Break-glass tenant purge must still collect those source-only keys.
     keys.extend(AccountPurgeObject.objects.filter(makerspace=makerspace, deleted_at__isnull=True)

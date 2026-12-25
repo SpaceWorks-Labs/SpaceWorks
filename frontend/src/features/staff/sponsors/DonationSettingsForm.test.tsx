@@ -23,7 +23,7 @@ function show(props: { taxOn?: boolean; canEdit?: boolean } = {}) {
 beforeEach(() => {
   staffRequest.mockReset();
   staffRequest.mockImplementation((_path: string, init?: RequestInit) =>
-    Promise.resolve(init?.method === "PUT" ? JSON.parse(String(init.body)) : stored));
+    Promise.resolve(init?.method === "PUT" ? { ...stored, ...JSON.parse(String(init.body)) } : stored));
 });
 
 describe("DonationSettingsForm: the non-profit profile (decision 242 m)", () => {

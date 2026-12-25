@@ -8,6 +8,7 @@ import { donationStaffApi, donationStaffKeys, type DonationSettings } from "./st
 import { TaxExemptionsEditor } from "./TaxExemptionsEditor";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 function settingsError(error: unknown) {
@@ -28,11 +29,12 @@ export function DonationSettingsForm({ makerspaceId, taxOn, canEdit = true }: {
   const client = useQueryClient();
   const settings = useQuery({ queryKey: donationStaffKeys.settings(makerspaceId), queryFn: () => donationStaffApi.settings(makerspaceId) });
   const toForm = (data: DonationSettings) => ({ ...data, tax_exemptions: data.tax_exemptions ?? [] });
-  const { value: form, set: setForm, saved: savedForm, edited: formEdited } = useServerDraft<DonationSettings | null>(settings.data ? toForm(settings.data) : null);
-  const { value: amounts, set: setAmounts, saved: savedAmounts, edited: amountsEdited } = useServerDraft(settings.data?.suggested_amounts.join(", ") ?? "");
+  const { value: form, loaded, set: setForm, saved: savedForm, edited: formEdited } = useServerDraft<DonationSettings | null>(settings.data ? toForm(settings.data) : null);
+  const { value: amounts, loaded: loadedAmounts, set: setAmounts, saved: savedAmounts, edited: amountsEdited } = useServerDraft(settings.data?.suggested_amounts.join(", ") ?? "");
+  const listOf = (text: string) => text.split(",").map(value => value.trim()).filter(Boolean);
   const save = useMutation({
-    mutationFn: () => donationStaffApi.saveSettings(makerspaceId, { ...form!,
-      suggested_amounts: amounts.split(",").map(value => value.trim()).filter(Boolean) }),
+    mutationFn: () => donationStaffApi.saveSettings(makerspaceId, changedOnly(
+      { ...form!, suggested_amounts: listOf(amounts) }, { ...loaded!, suggested_amounts: listOf(loadedAmounts) })),
     onMutate: () => ({ form, amounts }),
     onSuccess: (data, _sent, sent) => { client.setQueryData(donationStaffKeys.settings(makerspaceId), data); savedForm(sent.form, toForm(data)); savedAmounts(sent.amounts); },
   });

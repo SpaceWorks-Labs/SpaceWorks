@@ -101,6 +101,7 @@ def test_a_reminder_is_not_sent_for_a_charge_nobody_may_pay(monkeypatch, refused
     monkeypatch.setattr(reminders, "_steps", lambda _space, _payment: (now, (0,)))
     monkeypatch.setattr(reminders, "to_local", lambda _space, at: at)
     monkeypatch.setattr(checkout_subject, "subject_is_cancelled", lambda _payment: refused)
+    monkeypatch.setattr(checkout_coordination, "settlement_in_progress", lambda _payment: False)
     reminder = SimpleNamespace(subject="3", due_at=now, offset_seconds=0, remind_at=now, kind="day:0")
     assert reminders._current_payment(None, reminder, now) is (None if refused else payment)
 
@@ -117,6 +118,7 @@ def test_an_applicant_cannot_cancel_while_staff_check_their_payment(monkeypatch)
     monkeypatch.setattr(views_admission, "get_object_or_404", Mock(return_value=row))
     monkeypatch.setattr(views_admission, "MembershipRequest", MagicMock())
     monkeypatch.setattr(views_admission.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(debits, "pending", lambda _payment: False)
     monkeypatch.setattr(checkout_coordination, "settlement_in_progress", lambda _payment: True)
     monkeypatch.setattr(admission, "close_admission", close)
     with pytest.raises(Exception, match="checking your payment"):
@@ -128,3 +130,22 @@ def test_the_release_sweep_runs_wherever_admissions_expire():
     from apps.space_controls.write_policy import READ_ONLY_OPERATIONS
 
     assert {"membership_admission_expiry", "membership_admission_release"} <= READ_ONLY_OPERATIONS
+
+
+def test_an_applicant_cannot_cancel_while_their_bank_payment_runs(monkeypatch):
+    from apps.makerspaces import views_admission
+
+    space = SimpleNamespace(pk=1)
+    row = SimpleNamespace(state="awaiting_payment", admission_payment_id=3, admission_payment=SimpleNamespace(pk=3))
+    close = Mock()
+    monkeypatch.setattr(views_admission, "own_admission_space", lambda _user, _pk: space)
+    monkeypatch.setattr(views_admission, "lock_makerspace", Mock(return_value=space))
+    monkeypatch.setattr(views_admission, "require_module", Mock())
+    monkeypatch.setattr(views_admission, "get_object_or_404", Mock(return_value=row))
+    monkeypatch.setattr(views_admission, "MembershipRequest", MagicMock())
+    monkeypatch.setattr(views_admission.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(debits, "pending", lambda _payment: True)
+    monkeypatch.setattr(admission, "close_admission", close)
+    with pytest.raises(Exception, match="bank payment is on its way"):
+        views_admission.MemberAdmissionCancelView().post(SimpleNamespace(user=None), 1, 5)
+    close.assert_not_called()

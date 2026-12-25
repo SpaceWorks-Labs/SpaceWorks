@@ -46,12 +46,14 @@ def own_admission_space(user, makerspace_id):
 
 
 def public_admission_payload(space):
+    from apps.makerspaces.membership_admission_pricing import new_joiner_fee
     from apps.makerspaces.membership_admission_settings import plan_feature_needs, vouching_on
     from apps.makerspaces.membership_join_order import effective_order
     policy = settings_for(space)
     plan = policy.default_plan
     # Members can vouch when the space or any live plan joins by vouches.
     vouching = vouching_on(space, policy) or (feature_enabled(space, "membership.vouching") and plan_feature_needs(space)[0])
+    fee, fee_currency = new_joiner_fee(policy, plan)  # the default plan's own fee, as it will be charged
     rule = plan_policy(space, plan, policy)  # what applies to someone who picks no plan
     return {
         "join_mode": "approval" if policy.join_mode == "vouch" and not vouching_on(space, policy) else policy.join_mode,
@@ -59,8 +61,10 @@ def public_admission_payload(space):
         # X9: staff-only (`visibility: server`) questions never reach the public form.
         "application_schema": public_schema(application_schema_for(space, policy)),
         "default_plan": {"id": plan.pk, "name": plan.name, "amount": str(plan.amount), "currency": plan.currency,
+                         "plan_type": plan.plan_type, "interval": plan.interval, "custom_days": plan.custom_days,
+                         "fixed_end_date": plan.fixed_end_date.isoformat() if plan.fixed_end_date else None,
                          "join_mode": "approval" if rule.join_mode == "vouch" and not vouching_on(space, rule) else rule.join_mode} if plan else None,
-        "joining_fee": policy.joining_fee, "joining_fee_currency": policy.joining_fee_currency,
+        "joining_fee": fee, "joining_fee_currency": fee_currency,
         "payment_timing": policy.payment_timing,
         "join_order": effective_order(space, policy),  # decision 975
         "invite_only": policy.join_mode == "invite_only",
@@ -137,7 +141,11 @@ class MemberAdmissionCancelView(APIView):
             from apps.makerspaces.membership_admission_payments import close_admission
             from apps.makerspaces.membership_admission_settings import AdmissionError
             from apps.payments.checkout_coordination import settlement_in_progress
+            from apps.payments import debits
             from django.utils.translation import gettext
+            if row.state == "awaiting_payment" and row.admission_payment_id and debits.pending(row.admission_payment):
+                raise AdmissionError("membership_bank_payment_pending",
+                                     gettext("Your bank payment is on its way. Do not pay again."))
             if row.state == "awaiting_payment" and row.admission_payment_id and settlement_in_progress(row.admission_payment):
                 # Cancelling now would cancel a charge the space may hold the money for.
                 raise AdmissionError("membership_payment_being_checked",

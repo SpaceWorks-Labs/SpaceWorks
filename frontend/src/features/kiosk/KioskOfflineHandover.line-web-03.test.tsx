@@ -96,6 +96,10 @@ it("refuses offline what the server would refuse at sync", () => {
   expect(offlineRefusal("reviewed_issue", of({ box: null, issue_blocked_reason: "deposit_due" }), [], 2)).toBe("The deposit is not paid yet. Reconnect to check it again.");
   expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "overdue" }), [], 2)).toMatch(/overdue loan/);
   expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "guest_pass" }), [], 2)).toMatch(/guest pass/);
+  expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "borrow_limit" }), [], 2)).toMatch(/over the loan limit/);
+  // A restricted borrower reads like any other refusal: bystanders see this screen (screens-09-r4 F1).
+  expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "borrower_blocked" }), [], 2))
+    .toBe("This request can't be issued right now. Reconnect to check it again.");
   expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "something_new" }), [], 2)).toMatch(/can't be issued right now/);
   expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "" }), [], 2)).toBeUndefined();
   expect(offlineRefusal("assign_box", of({ issue_blocked_reason: "deposit_due" }), [], 0)).toBeUndefined();

@@ -3,12 +3,14 @@
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
-from apps.hardware_requests import issue_blocks
+from apps.hardware_requests import handover_workflow, issue_blocks
 from apps.hardware_requests.loan_eligibility import OverdueLoanBlock
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.guest_pass_policy import GuestPassError
@@ -22,12 +24,15 @@ def _raise(error):
 
 
 def test_each_refusal_of_the_issue_is_named_in_the_workflows_order(monkeypatch):
-    request = SimpleNamespace(status="accepted", requester=object(), makerspace=object(),
+    borrower = SimpleNamespace(pk=7, is_active=True, access_status="active", deletion_requested_at=None,
+                               AccessStatus=SimpleNamespace(ACTIVE="active"))
+    request = SimpleNamespace(status="accepted", requester=borrower, makerspace=SimpleNamespace(anonymous_requester_id=9),
                               anonymous_idempotency_key_fingerprint="", anonymous_payload_fingerprint="")
     state = {"blocking": False, "unpaid": True, "borrow": "full"}
     monkeypatch.setattr(issue_blocks, "blocking_deposit_unpaid", lambda _: state["blocking"])
     monkeypatch.setattr(issue_blocks, "deposit_unpaid", lambda _: state["unpaid"])
     monkeypatch.setattr(issue_blocks, "require_no_overdue_block", lambda *_, **__: None)
+    monkeypatch.setattr(issue_blocks.availability, "enforce_request_borrow_limits", lambda *_, **__: None)
     lending = issue_blocks.guest_lending
     monkeypatch.setattr(lending, "guest_issue_pass", lambda _: object())
     monkeypatch.setattr(lending, "require_deposit_possible", lambda *_: None)
@@ -35,8 +40,18 @@ def test_each_refusal_of_the_issue_is_named_in_the_workflows_order(monkeypatch):
     reason = issue_blocks.issue_blocked_reason
 
     assert reason(request) == ""
+    monkeypatch.setattr(issue_blocks.availability, "enforce_request_borrow_limits", _raise(ValidationError({"code": "loan_limit"})))
+    assert reason(request) == "borrow_limit"
     monkeypatch.setattr(issue_blocks, "require_no_overdue_block", _raise(OverdueLoanBlock()))
     assert reason(request) == "overdue"
+    for field, stopped, fine in (("access_status", "restricted", "active"), ("access_status", "suspended", "active"),
+                                 ("is_active", False, True), ("deletion_requested_at", timezone.now(), None)):
+        setattr(borrower, field, stopped)
+        assert reason(request) == "borrower_blocked", field
+        setattr(borrower, field, fine)
+    borrower.is_active, request.makerspace.anonymous_requester_id = False, borrower.pk
+    assert reason(request) == "overdue"  # the shared contact account is inactive on purpose
+    borrower.is_active = True
     state["borrow"] = "full_with_deposit"
     assert reason(request) == "deposit_due"
     state["unpaid"] = False
@@ -47,6 +62,36 @@ def test_each_refusal_of_the_issue_is_named_in_the_workflows_order(monkeypatch):
     assert reason(request) == "deposit_due"
     request.status = "issued"
     assert reason(request) == ""
+
+
+def test_the_issue_runs_every_gate_the_kiosk_asks_in_the_same_order(monkeypatch):
+    """The issue is run up to its last gate; a gate left out of either side, or in another order, fails here (r4 F1)."""
+    ran, stop = [], RuntimeError("the last gate")
+    last = issue_blocks.ISSUE_BLOCKS[-1]
+
+    def gate(reason):
+        def run(_request, actor, _lines):
+            ran.append((reason, actor))
+            if actor is not None and reason == last:
+                raise stop
+        return run
+
+    monkeypatch.setattr(issue_blocks, "_GATES", {reason: gate(reason) for reason in issue_blocks._GATES})
+    assert set(issue_blocks.ISSUE_BLOCKS) == set(issue_blocks._GATES)
+    request = SimpleNamespace(pk=1, status="accepted", makerspace_id=1, makerspace=object())
+    for name in ("EvidencePhoto", "storage", "transaction", "lock_makerspace", "lock_issue_box", "charge_storage_once",
+                 "mark_consumed", "lock_evidence_for_attachment"):
+        monkeypatch.setattr(handover_workflow, name, MagicMock())
+    monkeypatch.setattr(handover_workflow.storage, "EvidenceObjectValidationError", ValueError)
+    handover_workflow.transaction.atomic.return_value.__exit__.return_value = False
+    monkeypatch.setattr(handover_workflow, "locked_request", lambda _: request)
+    monkeypatch.setattr(handover_workflow, "prepare_issue", lambda *_: ([{"issued": 1, "released": 0}], [], "", []))
+    with pytest.raises(RuntimeError, match="the last gate"):
+        handover_workflow.issue_request("operator", request, 4)
+    issued = [reason for reason, actor in ran if actor == "operator"]
+    ran.clear()
+    assert issue_blocks.issue_blocked_reason(request) == ""
+    assert tuple(dict.fromkeys(issued)) == tuple(reason for reason, _ in ran) == issue_blocks.ISSUE_BLOCKS
 
 
 @pytest.fixture
@@ -97,3 +142,28 @@ def test_the_package_names_an_overdue_borrower(desk):
         makerspace=space, requester=request.requester, requester_username=request.requester_username,
         status=HardwareRequest.Status.ISSUED, requested_for="x", return_due_at=timezone.now() - timedelta(days=3))
     assert reason() == "overdue"
+
+
+@pytest.mark.django_db
+def test_the_package_names_a_restricted_borrower(desk):
+    _space, request, reason = desk
+    borrower = request.requester
+    assert reason() == ""
+    borrower.access_status = borrower.AccessStatus.RESTRICTED
+    borrower.save(update_fields=["access_status"])
+    assert reason() == "borrower_blocked"
+
+
+@pytest.mark.django_db
+def test_the_package_names_a_full_borrow_limit(desk):
+    from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
+
+    space, request, reason = desk
+    space.enabled_features = [*space.enabled_features, "loans.limits"]
+    space.save(update_fields=["enabled_features"])
+    MakerspaceLoanPolicy.objects.update_or_create(makerspace=space, defaults={"loan_max_active": 1, "loan_max_items": 0})
+    assert reason() == ""
+    HardwareRequest.objects.create(
+        makerspace=space, requester=request.requester, requester_username=request.requester_username,
+        status=HardwareRequest.Status.ISSUED, requested_for="x")
+    assert reason() == "borrow_limit"

@@ -1,13 +1,19 @@
 from django.utils.translation import gettext
 
 from apps.core.lock_order import lock_related_makerspaces
-from apps.accounts.account_obligations import lock_obligation_owner
+from apps.accounts.account_obligations import AccountDeletionPending, lock_obligation_owner
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import RequesterBlocked
 
 
 def lock_active_borrower(makerspace, borrower):
-    borrower = lock_obligation_owner(borrower)
+    return require_active_borrower(makerspace, lock_obligation_owner(borrower))
+
+
+def require_active_borrower(makerspace, borrower):
+    """The same refusals as `lock_active_borrower`, without its lock: for a question, not for a change."""
+    if borrower.deletion_requested_at is not None:
+        raise AccountDeletionPending()
     # The confirmed-contact principal is deliberately inactive. Its standing is
     # handled by the contact admission path and keyed to the verified contact.
     if borrower.pk != makerspace.anonymous_requester_id and (

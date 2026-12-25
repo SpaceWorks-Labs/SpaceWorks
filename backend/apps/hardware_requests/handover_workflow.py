@@ -21,7 +21,7 @@ from apps.hardware_requests.handover_boxes import (
 )
 from apps.hardware_requests.handover_issue_helpers import prepare_issue, record_issue_assets
 from apps.hardware_requests.due_policy import effective_due
-from apps.hardware_requests.loan_eligibility import require_no_overdue_block
+from apps.hardware_requests.issue_blocks import BEFORE_EVIDENCE, WITH_LOCKS, WITH_QUANTITIES, require_issue_gates
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.hardware_requests.workflow_errors import (
@@ -31,7 +31,7 @@ from apps.hardware_requests.workflow_errors import (
     InvalidTransition,
     RequestValidationError,
 )
-from apps.hardware_requests.workflow_utils import constraint_name, lock_active_borrower, locked_request
+from apps.hardware_requests.workflow_utils import constraint_name, locked_request
 from apps.inventory import availability
 from apps.makerspaces.local_time import add_local_days
 from apps.makerspaces.loan_policy import loan_days
@@ -97,8 +97,8 @@ def issue_request(
     # Payment gate FIRST, then the QR/evidence Hard Rules: an unpaid blocking deposit is
     # reported before a missing photo, so staff are not asked for evidence of a handover
     # that cannot happen yet. It never refuses unless the makerspace opted into blocking.
-    loan_payments.require_deposit_settled(request, actor)
-    guest_lending.guest_issue_gate(request, actor)  # decision 223 (c): a pass holder's mode, waiver, deposit
+    # The kiosk asks the same gates before it goes offline: `issue_blocks.py`.
+    require_issue_gates(request, actor, BEFORE_EVIDENCE)
     evidence = EvidencePhoto.objects.filter(
         pk=evidence_id,
         makerspace_id=request.makerspace_id,
@@ -131,11 +131,7 @@ def issue_request(
                 gettext("Cannot issue hardware request with status {status}.").format(
                     status=gettext(locked.get_status_display()).lower()), replay_code="request_state_changed",
             )
-        lock_active_borrower(locked.makerspace, locked.requester)
-        guest_lending.guest_issue_gate(locked, actor)
-        # Decision 2189: the borrower may have fallen overdue since submitting; refuse before anything changes.
-        require_no_overdue_block(None if locked.anonymous_idempotency_key_fingerprint else locked.requester,
-                                 locked.makerspace, contact_key=locked.anonymous_payload_fingerprint)
+        require_issue_gates(locked, actor, WITH_LOCKS)
         assigned_box = lock_issue_box(locked, expected_box_id)
         if not lock_evidence_for_attachment(evidence.pk):
             raise RequestValidationError(gettext("Evidence has expired under the retention policy."),
@@ -161,7 +157,7 @@ def issue_request(
                 gettext("Provide a short-issue reason of up to 500 characters."),
                 code="short_reason_required",
             )
-        availability.enforce_request_borrow_limits(locked, lines=lines)
+        require_issue_gates(locked, actor, WITH_QUANTITIES, lines=lines)
         availability.issue_items(
             locked, lines=lines, rejections=rejections,
             asset_moves=[(asset, status) for _item, _qr, asset, status in assets],

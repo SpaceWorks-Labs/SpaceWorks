@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from apps.hardware_requests import handover_workflow
+from apps.hardware_requests import handover_workflow, issue_blocks
 from apps.hardware_requests.management.commands.send_return_reminders import Command
 from apps.hardware_requests.models import HardwareRequest
 
@@ -18,14 +18,14 @@ class LoanLeadTests(SimpleTestCase):
         actor = object()
         refusal = GuestPassError("guest_pass_required", "Pass required.", status_code=403)
         with (
-            patch.object(handover_workflow.loan_payments, "require_deposit_settled"),
+            patch.object(issue_blocks.loan_payments, "require_deposit_settled"),
             patch.object(handover_workflow.guest_lending, "guest_issue_gate", side_effect=[None, refusal]) as admit,
             patch.object(handover_workflow.EvidencePhoto.objects, "filter") as photos,
             patch.object(handover_workflow.storage, "finalize_upload", return_value=object()) as finalize,
             patch.object(handover_workflow.transaction, "atomic", return_value=nullcontext()),
             patch.object(handover_workflow, "lock_makerspace"),
             patch.object(handover_workflow, "locked_request", return_value=locked),
-            patch.object(handover_workflow, "lock_active_borrower"),
+            patch.object(issue_blocks, "lock_active_borrower"),
             patch.object(handover_workflow, "lock_issue_box") as inventory,
             self.assertRaises(GuestPassError) as raised,
         ):

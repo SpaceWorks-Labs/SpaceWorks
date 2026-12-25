@@ -17,6 +17,8 @@ function borrowerRefusal(reason: string) {
   if (reason === "deposit_due") return t`The deposit is not paid yet. Reconnect to check it again.`;
   if (reason === "overdue") return t`The borrower has an overdue loan, so nothing more can be handed out. Reconnect to check it again.`;
   if (reason === "guest_pass") return t`The borrower's guest pass does not allow this. Reconnect to check it again.`;
+  if (reason === "borrow_limit") return t`This would take the borrower over the loan limit. Reconnect to check it again.`;
+  // Also for `borrower_blocked`: people at the desk can read this screen, so a restriction is not named (screens-09-r4 F1).
   return t`This request can't be issued right now. Reconnect to check it again.`;
 }
 

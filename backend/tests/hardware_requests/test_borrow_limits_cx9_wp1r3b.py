@@ -23,7 +23,7 @@ EXPECTED = {
     ("request_submission_locked.py", "submit_locked"): ("request_workflow.py", "submit_request"),
     ("direct_loan_workflow.py", "issue_direct_loan"): ("direct_loan_workflow.py", "issue_direct_loan"),
     ("self_checkout_issue.py", "checkout_tool"): ("self_checkout_issue.py", "checkout_tool"),
-    ("handover_workflow.py", "issue_request"): None,
+    ("issue_blocks.py", "_limit"): None,  # the gate `handover_workflow.issue_request` runs
 }
 
 

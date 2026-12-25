@@ -176,13 +176,17 @@ def test_the_purge_waits_for_the_restore_mail(monkeypatch, hours, kept):
 @pytest.mark.parametrize("returns, email, promised", [(False, "x@y.test", False), (True, "", True), (None, "", False),
                                                       (None, "x@y.test", True)])
 def test_the_page_knows_beforehand_whether_a_mail_can_go_out(monkeypatch, returns, email, promised):
+    from datetime import timedelta
+
     from django.db.models.query import QuerySet
 
     from apps.accounts import email_change_undo, security_not_me
 
-    user = User(pk=7, username="u", email=email, deletion_requested_at=timezone.now())
+    user = User(pk=7, username="u", email=email, deletion_requested_at=timezone.now(), is_active=False,
+                deletion_purge_after=timezone.now() + timedelta(days=9))
+    monkeypatch.setattr("apps.accounts.account_restore.is_anonymous_requester", lambda account: False)
     monkeypatch.setattr(security_not_me, "_payload", lambda token: (4, "nonce"))
-    monkeypatch.setattr(security_not_me, "_live", lambda *a: SimpleNamespace(user_id=7))
+    monkeypatch.setattr(security_not_me, "_live", lambda *a: SimpleNamespace(user_id=7, previous_email="old@y.test"))
     monkeypatch.setattr(QuerySet, "first", lambda rows: user)
     monkeypatch.setattr(email_change_undo, "undo_link", lambda row: row if returns is not None else None)
     monkeypatch.setattr(email_change, "can_return", lambda account, undo: returns)
@@ -190,3 +194,36 @@ def test_the_page_knows_beforehand_whether_a_mail_can_go_out(monkeypatch, return
     monkeypatch.setattr(security_not_me.security_sign_in_link, "needed", lambda account, found: True)
     answer = security_not_me.preview("t")
     assert answer["password_reset_requested"] is promised and answer["sign_in_link"] is False
+
+
+@pytest.mark.parametrize("fields, link, answer", [
+    ({}, False, (False, True)), ({"access_status": "restricted"}, False, (False, True)),
+    ({"access_status": "suspended"}, False, (False, True)), ({"access_status": "restricted"}, True, (True, False)),
+    ({"is_active": False}, False, (False, False)), ({"is_active": False}, True, (False, False)),
+    ({"is_walk_in": True}, False, (False, False)),
+])
+def test_what_goes_out_follows_whether_the_person_may_come_back(monkeypatch, fields, link, answer):
+    from apps.accounts import security_not_me
+
+    monkeypatch.setattr("apps.accounts.principal_guards.is_anonymous_requester", lambda account: False)
+    monkeypatch.setattr("apps.accounts.account_restore.is_anonymous_requester", lambda account: False)
+    monkeypatch.setattr(security_not_me.security_sign_in_link, "needed", lambda account, found: link)
+    user = User(pk=7, username="u", email="x@y.test", **fields)
+    assert security_not_me._way_back(user, {}, None, "x@y.test", None) == answer
+
+
+@pytest.mark.parametrize("fields, allowed", [
+    ({}, False), ({"access_status": "restricted"}, False), ({"deletion": True}, True),
+    ({"deletion": True, "access_status": "restricted"}, False)])
+def test_restoring_a_deleted_account_still_needs_a_clear_one(monkeypatch, fields, allowed):
+    from datetime import timedelta
+
+    from apps.accounts.password_reset_context import reset_allowed
+
+    monkeypatch.setattr("apps.accounts.principal_guards.is_anonymous_requester", lambda account: False)
+    monkeypatch.setattr("apps.accounts.account_restore.is_anonymous_requester", lambda account: False)
+    now, fields = timezone.now(), dict(fields)
+    if fields.pop("deletion", False):
+        fields.update(deletion_requested_at=now, deletion_purge_after=now + timedelta(days=9))
+    user = User(pk=7, username="u", email="x@y.test", is_active=False, **fields)
+    assert reset_allowed(user, context="member", now=now) is allowed

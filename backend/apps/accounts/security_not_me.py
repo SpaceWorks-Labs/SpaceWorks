@@ -140,7 +140,25 @@ def mfa_reset_contacts(user):
     return {"superadmin": True, "space_managers_of": spaces}
 
 
-def preview(token):
+def _way_back(user, found, returns, address, request):
+    """``(sign-in link, reset mail)``: what goes to ``address`` once the link was used. Neither for a disabled account."""
+    from apps.accounts.password_reset_context import recovery_origin, reset_allowed
+
+    pending = user.deletion_requested_at is not None
+    if not user.is_active and not pending:
+        return False, False
+    # A one-time link refuses an account waiting for deletion; the reset request restores it.
+    if not pending and (returns is False or security_sign_in_link.needed(user, found)):
+        return True, False
+    user.email = address
+    return False, reset_allowed(user, context=_context(user), origin=recovery_origin(request) if request else "")
+
+
+def _context(user):
+    return "platform" if user.is_superuser or user.role == type(user).Role.SUPERADMIN else "member"
+
+
+def preview(token, request=None):
     """What using this link would remove. Reads only: nothing is revoked, spent or audited."""
     from apps.accounts.models import User
 
@@ -162,11 +180,12 @@ def preview(token):
     undo = email_change_undo.undo_link(row)
     found = plan(user, row, undo=undo)
     returns = email_change.can_return(user, undo) if undo else None
+    address = "" if returns is False else undo.previous_email if returns else (user.email or "").strip()
     pending = user.deletion_requested_at is not None
-    link = not pending and (returns is False or security_sign_in_link.needed(user, found))
+    link, reset = _way_back(user, found, returns, address, request)
     return {"preview": True, "removed": summary(found),
             "sign_in_link": link, "email_restored": returns, "deletion_pending": pending,
-            "password_reset_requested": not link and (bool((user.email or "").strip()) if returns is None else returns)}
+            "password_reset_requested": reset}
 
 
 def _keep_for_the_restore(user, now):
@@ -221,8 +240,6 @@ def use(token, request):
         email_restored = email_change.restore(locked, undo) if undo else None
         found = remove_added_methods(locked, row, undo=undo)
         removed = {**summary(found), "browser_alerts": ended["browser_alerts"]}
-        # A one-time link refuses an account waiting for deletion; the reset request restores it.
-        link_needed = not pending and (email_restored is False or security_sign_in_link.needed(locked, found))
         check_spaces = has_elevated_authority(locked) or locked.is_superuser
         if check_spaces:
             transaction.on_commit(lambda: account_secured(locked), robust=True)
@@ -232,19 +249,20 @@ def use(token, request):
         audit_events.record_auth_event(locked, "auth.not_me_used", target=locked,
                                        meta={"kind": row.kind, "removed": removed})
         email = (locked.email or "").strip()
-        platform = bool(locked.is_superuser or locked.role == User.Role.SUPERADMIN)
+        platform = _context(locked) == "platform"
+        link_needed, reset = _way_back(locked, found, email_restored, email, request)
         link_sent = []
         mailbox = email or (undo.previous_email if email_restored is False else "")
         if link_needed and mailbox:
             # A reset password would be refused here (or has no address to go to), so the link gets them back in.
             raw = security_sign_in_link.create(locked, row.pk)
             transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(locked, raw, to=mailbox)))
-        else:
+        elif reset:
             # Whoever asked for a code a moment ago must not keep the owner's own from leaving.
             PasswordResetEnvelope.objects.filter(user=locked).update(requested_at=now - RESEND_COOLDOWN)
             transaction.on_commit(lambda: _request_reset(email, platform, request))
     return {"signed_out": True, "email_restored": email_restored,
-            "password_reset_requested": bool(email) and not link_needed, "removed": removed,
+            "password_reset_requested": reset, "removed": removed,
             "sign_in_link": ("sent" if any(link_sent) else "failed") if link_needed else None,
             "deletion_pending": pending, "linked_elsewhere": False, "check_spaces": check_spaces,
             "mfa_reset": mfa_reset_contacts(locked) if not platform else {"superadmin": True, "space_managers_of": []}}

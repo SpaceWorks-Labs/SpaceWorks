@@ -7,7 +7,8 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.accounts.models import User
-from apps.accounts.staff_identity import context_label, account_q, platform_q
+from apps.accounts.restricted_admission import state_may_sign_in
+from apps.accounts.staff_identity import context_label, account_q, is_person, platform_q
 
 
 def recovery_origin(request):
@@ -56,7 +57,7 @@ def recoverable(user, *, context, makerspace=None, origin=""):
     if not (user and context_label(user) == context and context in {"member", "platform"}
             and user.is_active and user.retired_at is None and not user.is_tenant_dump_stub
             and getattr(user, "merged_into_id", None) is None
-            and user.access_status == User.AccessStatus.ACTIVE
+            and state_may_sign_in(user)  # decision 361: a restricted person signs in to pay
             and not user.is_walk_in and user.email):
         return False
     from apps.accounts.principal_guards import is_anonymous_requester
@@ -67,6 +68,19 @@ def recoverable(user, *, context, makerspace=None, origin=""):
     if not isinstance(origin, str) or len(origin) > 512:
         return False
     return origin in settings.PLATFORM_STAFF_ORIGINS
+
+
+def reset_allowed(user, *, context, origin="", now=None):
+    """Whether asking for a reset of this account mails anything: a reset code, or the link that restores it.
+
+    ``request_password_reset`` decides by it, and so does whoever tells a person beforehand that a mail will come.
+    """
+    if context != "member":
+        return bool(mail_available(context) and recoverable(user, context=context, origin=origin))
+    from apps.accounts.account_restore import restorable
+
+    return bool(is_person(user) and user.email and (
+        restorable(user, now=now) or user.deletion_requested_at is None and recoverable(user, context=context)))
 
 
 def mail_available(context):

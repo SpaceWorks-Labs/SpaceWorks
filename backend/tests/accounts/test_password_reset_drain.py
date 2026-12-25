@@ -115,7 +115,10 @@ def test_mail_unconfigured_at_issuance_mints_nothing(monkeypatch):
 
 UNRECOVERABLE = {
     "inactive": {"is_active": False},
-    "suspended": {"access_status": User.AccessStatus.SUSPENDED},
+    # Decision 361 lets a suspended person reset; a suspended account waiting for deletion is still not restored.
+    "suspended_deletion": {"access_status": User.AccessStatus.SUSPENDED, "is_active": False,
+                           "deletion_requested_at": timezone.now(),
+                           "deletion_purge_after": timezone.now() + timedelta(days=90)},
     "walk_in": {"is_walk_in": True},
 }
 
@@ -132,6 +135,17 @@ def test_unrecoverable_account_request_queues_nothing_and_sends_no_mail(monkeypa
     drain_password_reset_envelopes(owner="worker")
     assert not PasswordResetEnvelope.objects.exists()
     assert sent == []
+
+
+@pytest.mark.parametrize("state", [User.AccessStatus.RESTRICTED, User.AccessStatus.SUSPENDED])
+def test_a_restricted_or_suspended_person_gets_the_code(monkeypatch, state):
+    user = member()
+    sent = []
+    enable_mail(monkeypatch, lambda recipient, code, **kwargs: sent.append(recipient) or 1)
+    User.objects.filter(pk=user.pk).update(access_status=state)
+    request_password_reset(EMAIL)
+    drain_password_reset_envelopes(owner="worker")
+    assert sent == [EMAIL] and PasswordResetEnvelope.objects.get().status == PasswordResetEnvelopeStatus.ISSUED
 
 
 @pytest.mark.parametrize("kind", list(UNRECOVERABLE))

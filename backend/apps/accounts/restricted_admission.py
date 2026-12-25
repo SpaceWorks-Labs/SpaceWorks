@@ -21,7 +21,7 @@ The exception is deliberately narrow:
 Everything else keeps the typed 401 `account_restricted` / `account_suspended`
 (`account_status_refusal.py`).
 
-Decision 361: such a PERSON may also sign in and refresh (every factor and MFA rule unchanged),
+Decision 361: such a PERSON may also sign in, reset a password they cannot use any more, and refresh (every factor and MFA rule unchanged),
 because the resulting session is held to this same admission on every request. Issuance asks
 `state_may_sign_in`; the request gate (`surface_policy.enforce_request`, `validated_device_grant`)
 asks `restricted_route_admitted`. A platform account, and any staff or event grant, still needs

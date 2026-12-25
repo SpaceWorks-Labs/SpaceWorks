@@ -65,7 +65,8 @@ class NotMeResultSerializer(serializers.Serializer):
                                    "the old address is back, false when another account confirmed it by now (this "
                                    "account then has no address, and the one-time sign-in link goes to the old one).")
     password_reset_requested = serializers.BooleanField(
-        help_text="A reset code was requested for the account email (sent unless recovery mail is off).")
+        help_text="A reset code was requested for the account email (sent unless recovery mail is off). False without an "
+                  "address and for a disabled account: only the platform administrator can help then.")
     mfa_reset = MfaResetContactsSerializer()
     removed = NotMeRemovedSerializer(help_text="The sign-in methods this use removed from the account.")
     sign_in_link = serializers.ChoiceField(
@@ -127,7 +128,7 @@ class SecurityAlertNotMeView(APIView):
             response["Cache-Control"] = "no-store"
             return response
         if serializer.validated_data["preview"]:
-            response = Response(security_not_me.preview(serializer.validated_data["token"]))
+            response = Response(security_not_me.preview(serializer.validated_data["token"], request))
             response["Cache-Control"] = "no-store"
             return response
         response = Response(security_not_me.use(serializer.validated_data["token"], request))

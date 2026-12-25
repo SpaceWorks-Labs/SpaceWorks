@@ -11,9 +11,8 @@ from apps.accounts.password_reset_crypto import (
     new_dummy_digest,
     normalize_email,
 )
-from apps.accounts.staff_identity import is_person
 from apps.accounts.password_reset_context import (
-    lock_recovery_account, resolve_account, recoverable, mail_available, recovery_transaction,
+    lock_recovery_account, resolve_account, reset_allowed, recovery_transaction,
 )
 from .services_password_reset_confirmation import (
     confirm_password_reset as confirm_password_reset,
@@ -62,15 +61,8 @@ def request_password_reset(email, *, context="member", makerspace=None, origin="
     with recovery_transaction(user):
         if user:
             user = lock_recovery_account(user)
-        if context != "member" and (not mail_available(context) or not recoverable(
-                user, context=context, makerspace=makerspace, origin=origin)):
+        if user and not reset_allowed(user, context=context, origin=origin, now=requested_at):
             user = None
-        if context == "member" and user:
-            from apps.accounts.account_restore import recovery_eligible, restorable
-            if not (is_person(user) and recovery_eligible(user)
-                    and user.email and (restorable(user, now=requested_at)
-                    or user.is_active and user.deletion_requested_at is None)):
-                user = None
         if user:
             normalized = normalize_email(user.email)
         envelope, created = _lock_or_create(user, normalized, requested_at, context=context, origin=origin) if user else (None, False)

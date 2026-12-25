@@ -126,6 +126,20 @@ describe("NotMePage", () => {
     await expectNoA11yViolations(container);
   });
 
+  it.each([null, false])("sends the person to the administrator when nothing can be mailed (address back: %s)", async restored => {
+    const answer = { password_reset_requested: false, sign_in_link: null, deletion_pending: false, email_restored: restored };
+    fetchMock.mockImplementation((_url, init) => json(200, JSON.parse(init.body).preview
+      ? { preview: true, ...answer, sign_in_link: false } : { ...RESULT, ...answer }));
+    const { container } = render(<NotMePage />);
+    expect(await screen.findByText(/so only the platform administrator can help you back in/)).toBeVisible();
+    expect(container).not.toHaveTextContent(/email you a code to choose|email a link|until you set a new one/);
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    expect(await screen.findByText(/Ask the platform administrator to help you back in/)).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Choose a new password" })).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/We emailed you|After you sign in/);
+    await expectNoA11yViolations(container);
+  });
+
   it("never calls an account that was linked to another one secured", async () => {
     answers(200, { preview: true, linked_elsewhere: true });
     const { container } = render(<NotMePage />);

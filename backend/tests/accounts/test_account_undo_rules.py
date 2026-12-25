@@ -187,6 +187,8 @@ def test_an_account_waiting_for_deletion_gets_no_sign_in_link(monkeypatch, linke
     monkeypatch.setattr("apps.accounts.email_change.can_return", lambda user, undo: True)
     monkeypatch.setattr(security_not_me, "plan", lambda *a, **k: {"passkeys": [], "providers": []})
     monkeypatch.setattr(security_not_me.security_sign_in_link, "needed", lambda user, found: True)
+    monkeypatch.setattr("apps.accounts.principal_guards.is_anonymous_requester", lambda user: False)
+    monkeypatch.setattr("apps.accounts.account_restore.is_anonymous_requester", lambda user: False)
     answer = security_not_me.preview("t")
     assert answer["deletion_pending"] is True and answer["sign_in_link"] is False and answer["email_restored"] is True
     linked.deletion_requested_at = None

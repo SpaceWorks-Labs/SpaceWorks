@@ -145,6 +145,16 @@ def test_confirmation_is_not_gated_when_mail_becomes_unavailable(monkeypatch):
     assert user.check_password(RECOVERED_PASSWORD)
 
 
+@pytest.mark.parametrize("state", [User.AccessStatus.RESTRICTED, User.AccessStatus.SUSPENDED])
+def test_a_person_restricted_after_the_code_went_out_may_still_use_it(monkeypatch, state):
+    user = make_user(f"confirm-{state}")
+    code = issue_otp(user, monkeypatch)
+    User.objects.filter(pk=user.pk).update(access_status=state)
+    assert post_confirm(user.email, code).status_code == 200
+    user.refresh_from_db()
+    assert user.check_password(RECOVERED_PASSWORD) and user.access_status == state
+
+
 def test_all_otp_failures_are_byte_identical_and_unknown_has_no_envelope(monkeypatch):
     now = timezone.now()
     unknown_email = "failure-unknown@example.org"
@@ -169,11 +179,12 @@ def test_all_otp_failures_are_byte_identical_and_unknown_has_no_envelope(monkeyp
     PasswordResetEnvelope.objects.filter(user=exhausted).update(attempts=PASSWORD_RESET_MAX_ATTEMPTS)
     cases.append((exhausted.email, exhausted_code, RECOVERED_PASSWORD))
 
-    suspended = make_user("failure-suspended")
-    suspended_code = issue_otp(suspended, monkeypatch, now=now)
-    suspended.access_status = User.AccessStatus.SUSPENDED
-    suspended.save(update_fields=["access_status"])
-    cases.append((suspended.email, suspended_code, RECOVERED_PASSWORD))
+    # Switched off after the code went out. A suspended person may use theirs (decision 361).
+    disabled = make_user("failure-disabled")
+    disabled_code = issue_otp(disabled, monkeypatch, now=now)
+    disabled.is_active = False
+    disabled.save(update_fields=["is_active"])
+    cases.append((disabled.email, disabled_code, RECOVERED_PASSWORD))
 
     walk_in = make_user("failure-walk-in")
     walk_in_code = issue_otp(walk_in, monkeypatch, now=now)

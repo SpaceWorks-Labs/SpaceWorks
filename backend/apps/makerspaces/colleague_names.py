@@ -3,9 +3,43 @@
 Staff limited to one unit do not see staff of other units (decision 2240). A history keeps such an entry, and says
 "A colleague" where the name would stand.
 """
+from django.db.models import Q
 from django.utils.translation import gettext
 
+from apps.accounts import rbac
+from apps.makerspaces.models import MakerspaceMembership
+
 from .staff_limits import visible_user_ids
+
+
+def _staff_ids(space_id):
+    return set(MakerspaceMembership.staff_tracks.filter(makerspace_id=space_id).values_list("user_id", flat=True))
+
+
+class Colleagues:
+    """Whom one reader may name in a list of area work (decision 2344); the unit question is asked once, here.
+
+    `actions`: the ones that open the list; the first the reader holds decides. `members_named`: the list also names
+    members, who stay named (963), so only this space's staff are hidden.
+    """
+
+    def __init__(self, actor, space_id, actions, *, members_named=False):
+        action = next((action for action in actions if rbac.can(actor, action, space_id)), None)
+        allowed = visible_user_ids(actor, space_id, action)
+        self.limited = allowed is not None
+        self._ids = allowed | {actor.pk} if self.limited else set()
+        self._hidden = _staff_ids(space_id) - self._ids if self.limited and members_named else None
+
+    def knows(self, user_id):
+        if not self.limited or user_id is None:
+            return True
+        return user_id in self._ids if self._hidden is None else user_id not in self._hidden
+
+    def q(self, lookup):
+        """The rows whose `lookup` (an account id) the reader may know, so that a search tells no hidden name."""
+        if not self.limited:
+            return Q()
+        return Q(**{f"{lookup}__in": self._ids}) if self._hidden is None else ~Q(**{f"{lookup}__in": self._hidden})
 
 
 def knower(actor, space_id, action):

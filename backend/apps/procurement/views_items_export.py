@@ -8,7 +8,7 @@ from apps.admin_api.exports import csv_response, xlsx_response
 from apps.admin_api.permissions import IsActiveStaff, gate_local_any_action
 from apps.accounts.rbac import Action
 from apps.makerspaces.servability import servable_queryset
-from apps.procurement import access
+from apps.procurement import access, staff_names
 from apps.procurement.models import ToBuyItem
 from apps.procurement.serializers import ToBuyItemSerializer
 from apps.procurement.views_common import (
@@ -58,7 +58,9 @@ class ToBuyExportView(APIView):
             "estimated_unit_cost", "estimated_currency", "vendor_name", "actual_unit_cost", "actual_currency", "purchaser",
             "ordered_at", "received_at", "added_by", "created_at",
         ]]
+        cache = {}
         for item in items:
+            known = staff_names.colleagues(request.user, item, cache)
             rows.append([
                 item.kind,
                 item.machine_type.name if item.machine_type else "Unassigned",
@@ -71,10 +73,10 @@ class ToBuyExportView(APIView):
                 item.vendor_name,
                 item.actual_unit_cost if item.actual_unit_cost is not None else "",
                 item.actual_currency,
-                item.purchaser.username if item.purchaser else "",
+                staff_names.username(known, item.purchaser),
                 item.ordered_at.isoformat() if item.ordered_at else "",
                 item.received_at.isoformat() if item.received_at else "",
-                item.created_by.username if item.created_by else "",
+                staff_names.username(known, item.created_by),
                 item.created_at.isoformat(),
             ])
         if fmt == "xlsx":

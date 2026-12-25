@@ -44,9 +44,11 @@ class Source:
     # The title itself is personal data (a lead's own name): masked with the requester for a superadmin
     # who has no open PII window on this space.
     title_is_pii: bool = False
-    # The requester is a staff member: staff limited to one unit for this action read "A colleague" for the
-    # staff of other units (decision 2304).
-    staff_requester: str | None = None
+    # The requester is a staff member: staff limited to one unit read "A colleague" for the staff of other units
+    # (decisions 2304, 2344). The actions that open this type; the first one the reader holds decides.
+    staff_requester: tuple = ()
+    # The requester may also be a member, who stays named (963).
+    member_requester: bool = False
     # Optional `(queryset, mode, actor) -> queryset` for an assignment that is not a single FK (repairs).
     assign_filter: Callable | None = None
     # The requester displayed when the primary relation is unset.

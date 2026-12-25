@@ -122,7 +122,7 @@ class ToBuyReceiptListCreateView(APIView):
     def get(self, request, pk, *args, **kwargs):
         item = resolve_item(request.user, pk)
         receipts = item.receipts.select_related("uploaded_by").order_by("-created_at", "-id")
-        return Response(ToBuyReceiptSerializer(receipts, many=True).data)
+        return Response(ToBuyReceiptSerializer(receipts, many=True, context={"request": request}).data)
 
     @extend_schema(
         summary="Finalize an uploaded procurement receipt",

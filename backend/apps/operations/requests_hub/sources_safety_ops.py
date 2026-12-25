@@ -14,11 +14,14 @@ None of them offers an inline decision: triage, approval and the work itself hap
 """
 
 from apps.accounts import rbac
+from apps.audit.areas import READER_ACTIONS
 from apps.makerspaces.platform import feature_enabled
 
 from .registry import Source, hub_row
 
 A = rbac.Action
+#: What opens the incident register (`incidents.scope.is_staff_reader`).
+READERS = (A.MANAGE_MAKERSPACE, *READER_ACTIONS)
 
 
 def _incident_available(actor, space):
@@ -35,7 +38,7 @@ def _incidents(actor, space, now):
 
 INCIDENT = Source(
     key="incident_triage", area="safety", statuses=("reported", "triaged"), created="created_at",
-    requester="reporter", search=("title",),
+    requester="reporter", search=("title",), staff_requester=READERS, member_requester=True,
     available=_incident_available, queryset=_incidents,
     project=lambda row, now: hub_row(INCIDENT, row, title=row.title, status=row.status, created_at=row.created_at,
                                      requester=row.reporter, subtitle=row.severity, now=now,
@@ -57,6 +60,7 @@ def _to_buy(actor, space, now):
 
 TO_BUY = Source(
     key="to_buy_proposal", area="lending", statuses=("requested",), requester="created_by", search=("name",),
+    staff_requester=(A.EDIT_INVENTORY, A.MANAGE_PRINTING),
     available=_to_buy_available, queryset=_to_buy,
     project=lambda row, now: hub_row(TO_BUY, row, title=row.name, status=row.status, created_at=row.created_at,
                                      requester=row.created_by, now=now, tab="tobuy", filters={"id": row.pk}),
@@ -79,6 +83,7 @@ def _work_orders(actor, space, now):
 WORK_ORDER = Source(
     key="work_order", area="repairs", statuses=("open", "in_progress", "on_hold"), due="due_on", due_is_date=True,
     requester="created_by", assignee="assignee", search=("title",),
+    staff_requester=(A.MANAGE_MACHINES, A.EDIT_INVENTORY, A.MANAGE_BOOKINGS, A.WORK_REPAIRS),
     available=_work_order_available, queryset=_work_orders,
     project=lambda row, now: hub_row(WORK_ORDER, row, title=row.title, status=row.status, created_at=row.created_at,
                                      requester=row.created_by, assignee=row.assignee, due_at=row.due_on,

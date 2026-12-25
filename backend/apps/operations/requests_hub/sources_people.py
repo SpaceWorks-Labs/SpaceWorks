@@ -135,7 +135,7 @@ def _design_row(design, now):
 CARD_DESIGN = Source(
     key="card_design", area="people", statuses=("pending_approval",), created="hub_created_at",
     available=lambda actor, space: rbac.can(actor, A.APPROVE_CARD_DESIGNS, space.pk),
-    queryset=_card_designs, project=_design_row, search=("name",), staff_requester=A.APPROVE_CARD_DESIGNS,
+    queryset=_card_designs, project=_design_row, search=("name",), staff_requester=(A.APPROVE_CARD_DESIGNS,),
 )
 
 SOURCES = (MEMBERSHIP_APPLICATION, INVITATION_REQUEST, ERASURE_REQUEST, VOLUNTEER_HOURS, CARD_DESIGN)

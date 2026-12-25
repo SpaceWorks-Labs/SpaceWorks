@@ -18,6 +18,7 @@ from apps.evidence.storage import StorageUnavailable
 from . import areas, authority, photos, service_state
 from .serializers_actions import IssuePhotoUploadResponseSerializer, IssuePhotoUploadSerializer, ServiceStateChangeSerializer
 from .serializers_issues import IssueReportListSerializer
+from .staff_names import named
 from .views_common import (
     ERRORS, TAGS, IssuePagination, issue_rows, manageable_or_covered_machines, require_issues, space_for,
 )
@@ -66,7 +67,8 @@ class MyRepairJobsView(APIView):
         paginator = IssuePagination()
         page = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response(
-            IssueReportListSerializer(page, many=True, context={"request": request, "actor": request.user}).data)
+            named(request.user, space.pk, page, IssueReportListSerializer(
+                page, many=True, context={"request": request, "actor": request.user}).data))
 
 
 class AffectedBookingSerializer(serializers.Serializer):

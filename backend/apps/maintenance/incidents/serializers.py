@@ -6,9 +6,16 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.accounts import rbac
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.audit.areas import READER_ACTIONS
+from apps.makerspaces.colleague_names import Colleagues
 
 from .models import Incident, IncidentAction
+
+
+#: What opens the register (`scope.is_staff_reader`).
+READERS = (rbac.Action.MANAGE_MAKERSPACE, *READER_ACTIONS)
 
 
 def _name(user):
@@ -48,6 +55,18 @@ class IncidentSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
                   "sponsor_user", "machine", "room", "event", "loan", "booking", "repair_issue", "guest_pass",
                   "triaged_by", "resolution_note", "closed_at", "created_at", "updated_at", "actions"]
         read_only_fields = fields
+
+    def to_representation(self, obj):
+        data, request = super().to_representation(obj), self.context.get("request")
+        if request is not None and obj.reporter_id:
+            known = self.context.setdefault("_colleagues", {})
+            if obj.makerspace_id not in known:
+                known[obj.makerspace_id] = Colleagues(request.user, obj.makerspace_id, READERS, members_named=True)
+            # Decision 2344: staff of another unit, unless a follow-up is theirs.
+            if not known[obj.makerspace_id].knows(obj.reporter_id) \
+                    and obj.reporter_id not in {action["assignee"] for action in data["actions"]}:
+                data.update(reporter=None, reporter_name=gettext("A colleague"))
+        return data
 
     def get_reporter_name(self, obj) -> str:
         return _name(obj.reporter)

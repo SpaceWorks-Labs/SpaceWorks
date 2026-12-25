@@ -69,5 +69,5 @@ class ReorderDraftView(APIView):
         serializer = ReorderDraftSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         item, created = create_reorder_draft(request.user, space, serializer.validated_data["product_id"])
-        return Response(ToBuyItemSerializer(item).data,
+        return Response(ToBuyItemSerializer(item, context={"request": request}).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

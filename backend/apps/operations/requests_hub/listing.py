@@ -17,7 +17,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from apps.makerspaces.colleague_names import knower
+from apps.makerspaces.colleague_names import Colleagues
 
 logger = logging.getLogger(__name__)
 PAGE_SIZE = 24
@@ -76,8 +76,11 @@ def _requester_match(source, lookup, value):
     return match
 
 
-def filtered(source, queryset, params, actor, now):
-    """Apply the hub filters through the source's declared ORM paths. Never widens the scoped queryset."""
+def filtered(source, queryset, params, actor, now, nameable=Q()):
+    """Apply the hub filters through the source's declared ORM paths. Never widens the scoped queryset.
+
+    `nameable`: the rows whose requester the reader may know; a filter by person finds no others.
+    """
     if params.status:
         queryset = queryset.filter(**{source.status_field: params.status})
     if params.created_after:
@@ -87,13 +90,13 @@ def filtered(source, queryset, params, actor, now):
     if params.requester:
         if not source.requester:
             return queryset.none()
-        queryset = queryset.filter(_requester_match(source, "_id", params.requester))
+        queryset = queryset.filter(_requester_match(source, "_id", params.requester) & nameable)
     if params.assigned:
         if not source.assignee:  # a type with no assignment concept matches no assignment filter
             return queryset.none()
         if source.assign_filter:
             return filtered(source, source.assign_filter(queryset, params.assigned, actor), params.without("assigned"),
-                            actor, now)
+                            actor, now, nameable)
         field = f"{source.assignee}_id"
         queryset = {"me": lambda qs: qs.filter(**{field: actor.pk}),
                     "unassigned": lambda qs: qs.filter(**{f"{field}__isnull": True}),
@@ -108,7 +111,7 @@ def filtered(source, queryset, params, actor, now):
             match |= Q(**{f"{path}__icontains": params.q})
         if source.requester and params.search_requester_names:
             for path in REQUESTER_SEARCH:
-                match |= _requester_match(source, f"__{path}__icontains", params.q)
+                match |= _requester_match(source, f"__{path}__icontains", params.q) & nameable
         search_id = ascii_int(params.q)
         if search_id is not None and queryset.model._meta.pk.get_internal_type() in ("AutoField", "BigAutoField"):
             match |= Q(pk=search_id)
@@ -203,16 +206,19 @@ def _collect(source, actor, space, params, offset, now, masked, found):
     """Counts for one type, appending its first `offset + page size` rows (when listed) to `found`."""
     base = source.queryset(actor, space, now)
     pending = base.count()
-    queryset = filtered(source, base, params, actor, now)
+    known = Colleagues(actor, space.pk, source.staff_requester, members_named=source.member_requester) \
+        if source.staff_requester else None
+    nameable = known.q(f"{source.requester}_id") if known and source.requester else Q()
+    queryset = filtered(source, base, params, actor, now, nameable)
     matching = queryset.count()
     if source.key in params.types and not params.counts_only and matching:
         window = queryset.order_by(*_order(source, params.ordering))[:offset + PAGE_SIZE]
         # `quick_for` narrows the verbs to what this actor holds: a tuple, or a per-row callable.
         allowed = source.quick_for(actor, space) if source.quick_for else source.quick
-        knows = knower(actor, space.pk, source.staff_requester) if source.staff_requester else None
         for obj in window:
             row = source.project(obj, now)
-            if knows and row["requester"] and not knows(row["requester"]["id"]):
+            if known and row["requester"] and row["requester"] != row["assignee"] \
+                    and not known.knows(row["requester"]["id"]):  # whoever the job is assigned to stays named (2344)
                 row["requester"] = {"id": None, "name": gettext("A colleague")}
             if source.due_is_date and row["due_at"]:
                 row["overdue"] = row["due_at"] < params.today

@@ -68,7 +68,7 @@ def _invitations(actor, space, now):
 EVENT_COLLABORATION = Source(
     key="event_collaboration", area="events", statuses=("invited",),
     available=lambda actor, space: module_enabled(space, "events") and rbac.can(actor, A.MANAGE_EVENTS, space.pk),
-    queryset=_invitations, requester="invited_by", search=("event__title",),
+    queryset=_invitations, requester="invited_by", search=("event__title",), staff_requester=(A.MANAGE_EVENTS,),
     project=lambda row, now: hub_row(EVENT_COLLABORATION, row, title=row.event.title, status=row.status,
                                      created_at=row.created_at, requester=row.invited_by, now=now,
                                      tab="events", filters={}),  # the inbox drawer has no URL param yet

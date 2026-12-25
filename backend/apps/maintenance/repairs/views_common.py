@@ -98,4 +98,6 @@ def detail(request, issue):
     from .serializers_issues import IssueReportDetailSerializer
     issue = issue_rows().prefetch_related("events__actor", "events__contact", "photos", "dispatches__contact",
                                           "parts").get(pk=issue.pk)
-    return IssueReportDetailSerializer(issue, context={"request": request, "actor": request.user}).data
+    from .staff_names import named
+    data = IssueReportDetailSerializer(issue, context={"request": request, "actor": request.user}).data
+    return named(request.user, issue.makerspace_id, [issue], [data])[0]

@@ -122,7 +122,8 @@ REPAIR = Source(
     available=lambda actor, space: _repairs_on(space) and any(rbac.can(actor, action, space.pk) for action in (
         A.MANAGE_MACHINES, A.EDIT_INVENTORY, A.MANAGE_BOOKINGS, A.WORK_REPAIRS)),
     queryset=_repairs, requester="reporter", assignee="assignments__person", assign_filter=_repair_assignment,
-    search=("title",),
+    search=("title",), member_requester=True,
+    staff_requester=(A.MANAGE_MACHINES, A.EDIT_INVENTORY, A.MANAGE_BOOKINGS, A.WORK_REPAIRS),
     project=lambda row, now: hub_row(REPAIR, row, title=row.title, status=row.state, created_at=row.created_at,
                                      requester=row.reporter, assignee=_first_person(row), now=now, tab="repairs",
                                      filters={"issue": row.pk}),
@@ -140,7 +141,7 @@ STOCKTAKE = Source(
     available=lambda actor, space: (module_enabled(space, "stocktake") and feature_enabled(space, "loans.enabled")
                                     and rbac.can(actor, A.EDIT_INVENTORY, space.pk)
                                     and rbac.can(actor, A.MANAGE_MAKERSPACE, space.pk)),
-    queryset=_stocktakes, requester="started_by",
+    queryset=_stocktakes, requester="started_by", staff_requester=(A.EDIT_INVENTORY,),
     project=lambda row, now: hub_row(STOCKTAKE, row, title="", status=row.status, created_at=row.started_at,
                                      requester=row.started_by, now=now, tab="stocktake", filters={"stocktake": row.pk}),
 )

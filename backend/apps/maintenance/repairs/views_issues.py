@@ -27,6 +27,7 @@ from .serializers_actions import (
 from apps.maintenance.serializers import EmptyActionSerializer
 from .serializers_issues import IssueQueuePageSerializer, IssueReportDetailSerializer, IssueReportListSerializer
 from .queue_counts import state_counts
+from .staff_names import named
 from .views_common import ERRORS, TAGS, IssuePagination, detail, issue_for, issue_rows, require_issues, space_for
 
 
@@ -63,7 +64,8 @@ class IssueListView(APIView):
         paginator = IssuePagination()
         page = paginator.paginate_queryset(rows, request, view=self)
         response = paginator.get_paginated_response(
-            IssueReportListSerializer(page, many=True, context={"request": request, "actor": request.user}).data)
+            named(request.user, space.pk, page, IssueReportListSerializer(
+                page, many=True, context={"request": request, "actor": request.user}).data))
         response.data["state_counts"] = counts
         return response
 

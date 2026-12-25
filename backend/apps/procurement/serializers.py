@@ -5,6 +5,7 @@ from rest_framework import serializers
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.machines.models import MachineType
+from apps.procurement import staff_names
 from apps.procurement.models import ToBuyItem, ToBuyReceipt
 
 
@@ -49,6 +50,10 @@ class ToBuyReceiptSerializer(serializers.ModelSerializer):
             "uploaded_by_username",
         ]
         read_only_fields = fields
+
+    def to_representation(self, receipt):
+        return staff_names.named(self.context, receipt.to_buy_item, receipt, super().to_representation(receipt),
+                                 staff_names.RECEIPT_PEOPLE)
 
 
 class ToBuyItemSerializer(serializers.ModelSerializer):
@@ -144,6 +149,9 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def to_representation(self, item):
+        return staff_names.named(self.context, item, item, super().to_representation(item), staff_names.ITEM_PEOPLE)
 
     def get_purchase_recorded(self, item) -> bool:
         from apps.procurement.services_bought import purchase_recorded

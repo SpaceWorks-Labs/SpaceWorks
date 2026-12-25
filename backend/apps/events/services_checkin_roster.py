@@ -1,6 +1,7 @@
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from apps.events.checkin_fingerprint import new_salt
 from apps.events.checkin_policy import download_is_open
 from apps.events.checkin_roster import minimum_roster
 from apps.events.checkin_tokens import build_lease
@@ -69,7 +70,8 @@ def issue_roster(
         session_id=session_id,
         station_version=station_version,
     )
-    rows = minimum_roster(locked, actor)  # a station (no actor) is the door itself
+    salt = new_salt()
+    rows = minimum_roster(locked, actor, salt=salt)  # a station (no actor) is the door itself
     services._audit(
         locked,
         actor,
@@ -99,6 +101,8 @@ def issue_roster(
         },
         "registrations": rows,
     }
+    if any("checkin_fingerprint" in row for row in rows):
+        payload["code_salt"] = salt
     from .badge_prints import desk_print_on
     if desk_print_on(locked.makerspace):
         from .badge_desk import design_bundle

@@ -36,7 +36,10 @@ class OfflineCheckInSyncRequestSerializer(serializers.Serializer):
 class OfflineRosterRegistrationSerializer(serializers.Serializer):
     registration_id = serializers.IntegerField()
     checkin_token = serializers.CharField(allow_null=True, help_text="A legacy UUID, or the live SWEC2 code of a v2 "
-                                          "credential (badge desk print on); null when none is live.")
+                                          "credential (badge desk print on); null when none is live. Empty for a "
+                                          "guest outside a unit-limited downloader's unit.")
+    checkin_fingerprint = serializers.CharField(required=False, help_text="Instead of the code, for a guest outside the "
+                                                "downloader's unit: hex sha256 of `code_salt:code`, code in lower case.")
     name = serializers.CharField()
     host_waiver_state = serializers.ChoiceField(
         choices=["not_required", "on_file", "missing"]
@@ -63,6 +66,7 @@ class OfflineRosterResponseSerializer(serializers.Serializer):
     sync_deadline = serializers.DateTimeField()
     event = OfflineRosterEventSerializer()
     registrations = OfflineRosterRegistrationSerializer(many=True)
+    code_salt = serializers.CharField(required=False, help_text="Only with fingerprints; new for each download.")
     badges = BadgeDesignBundleSerializer(required=False, help_text="With `events.badge_desk_print`: the published "
                                          "badge per role and the logos, for printing with the network down.")
 

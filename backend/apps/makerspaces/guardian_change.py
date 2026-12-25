@@ -7,6 +7,7 @@ correction to an address that is not the account's disconnects the account and e
 signature taken at the desk came from the guardian and stays. The connected person can also leave by themselves.
 """
 import json
+from unicodedata import decimal
 
 from django.db import transaction
 from django.utils.crypto import salted_hmac
@@ -73,8 +74,10 @@ def _folded(value):
 
 
 def _dialled(phone):
-    """The digits of a number, so "+1 555-0100" and "001 5550100" are one phone."""
-    digits = "".join(char for char in phone or "" if char.isdigit())
+    """The digits of a number, so "+1 555-0100" and "001 5550100" are one phone, in whatever digits it was typed.
+
+    The dialog reads them the same way (`features/community/staff/dialled.ts`); one list of spellings tests both."""
+    digits = "".join(str(decimal(char)) for char in phone or "" if char.isdecimal())
     return digits[2:] if digits.startswith("00") else digits
 
 

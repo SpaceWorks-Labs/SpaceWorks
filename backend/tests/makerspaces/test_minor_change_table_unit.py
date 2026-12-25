@@ -1,12 +1,17 @@
 """screens-07 r5 (decision 2324), database-free: who changes what about a minor's guardian, with which answer, and what
 happens to the consent, the connected account and the mail. Consent: "stays", "online ends" (only what the account
 signed; a desk signature stays) or "ends" (every live one). Account: "none", "stays" or "leaves"."""
+import json
+from pathlib import Path
+
 import pytest
 from rest_framework.exceptions import ValidationError
 
 from apps.makerspaces import guardian_change
 from tests.makerspaces.test_minor_edit_keeps_guardian_unit import LINKED, SAVED, _account, _profile, world  # noqa: F401
 
+SPELLINGS = json.loads((Path(__file__).resolve().parents[3] / "frontend/src/features/community/staff/phoneSpellings.test.json"
+                        ).read_text(encoding="utf-8"))
 NAMED = {"guardian_name": "Pat Yong"}
 MAIL_ONLY = {"guardian_name": "", "guardian_phone": ""}
 PHONE_ONLY = {"guardian_name": "", "guardian_email": ""}
@@ -27,6 +32,7 @@ TABLE = [
     ("phone, no answer", NAMED, PHONE, None, "ends", "none", False, None),
     ("everything corrected at once", NAMED, {**NAME, **MAIL, **PHONE}, SAME, "stays", "none", True, ["name", "email", "phone"]),
     ("the same details written otherwise", NAMED, {"guardian_name": "pat yong", "guardian_phone": "001 (555) 01-00"}, None, "stays", "none", False, None),
+    ("the same phone in Arabic digits", NAMED, {"guardian_phone": "٠٠١ ٥٥٥ ٠١٠٠"}, None, "stays", "none", False, None),
     # with a connected account
     ("connected: name corrected", {**LINKED, **NAMED}, NAME, SAME, "stays", "stays", False, ["name"]),
     ("connected: name, no answer", {**LINKED, **NAMED}, NAME, None, "ends", "leaves", False, None),
@@ -153,3 +159,9 @@ def test_a_consent_signed_meanwhile_is_seen_before_a_save_can_end_it(world, adde
     assert refused.value.error_code == "stale_minor_version" and (world.revoked, world.audited, world.mailed) == ([], [], [])
     world.save(**added, guardian_change=SAME, record_version=guardian_change.record_version(world.profile))
     assert world.revoked == []
+
+
+# screens-07 r8 F2: the dialog reads the same file (dialled.test.ts), so both sides see the same number.
+@pytest.mark.parametrize("spelling", SPELLINGS, ids=[row["typed"] or "blank" for row in SPELLINGS])
+def test_a_phone_is_the_same_number_in_any_digits(spelling):
+    assert guardian_change._dialled(spelling["typed"]) == spelling["digits"]

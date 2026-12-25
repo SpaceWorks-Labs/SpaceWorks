@@ -476,3 +476,17 @@ it("asks when the signer's name replaces another name, and points at the contact
   fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
   expect(within(dialog).queryByText(/They stay as recorded/)).toBeNull();
 });
+
+// screens-07 r8 F2: digits of another script counted as an empty number here and as a new one on the server.
+it("asks about an added phone number typed in Arabic digits", async () => {
+  const dialog = await openEdit({ guardian_phone: "", current_consent_signer: "Pat Young" });
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "٥٥٥ ٠١٩٩" } });
+  expect(within(dialog).getByText("Is this the same guardian?")).toBeVisible();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+it("does not ask when the recorded number is written in other digits", async () => {
+  const dialog = await openEdit({ current_consent_signer: "Pat Young" });
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "٥٥٥ ٠١٠٠" } });
+  expect(within(dialog).queryByText("Is this the same guardian?")).toBeNull();
+});

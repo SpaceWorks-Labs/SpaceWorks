@@ -9,6 +9,7 @@ import { communityKeys, communityStaffApi, type Consent, type MinorInput, type M
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { alreadyRecorded, ChangedMinorNotice, changedMinor } from "./ChangedMinorNotice";
+import { dialled } from "./dialled";
 
 const GUARDIAN_FIELDS = ["guardian_name", "guardian_email", "guardian_phone"] as const;
 type GuardianChange = NonNullable<MinorInput["guardian_change"]>;
@@ -28,9 +29,6 @@ function guardianChanges(draft: GuardianDraft, saved: GuardianDraft, linkedAccou
 }
 
 const same = (one = "", other = "") => one.trim().toLowerCase() === other.trim().toLowerCase();
-
-/** The digits of a number: "+1 555-0100" and "001 5550100" are one phone. */
-const dialled = (phone: string) => phone.replace(/\D/g, "").replace(/^00/, "");
 
 const NOBODY: GuardianDraft = { guardian_name: "", guardian_email: "", guardian_phone: "" };
 

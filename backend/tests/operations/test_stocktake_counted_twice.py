@@ -15,7 +15,7 @@ from apps.operations.services_stocktake_helpers import (
     _refuse_counted_twice,
     _second_count_refusal,
 )
-from tests.return_helpers import authenticated_client
+from tests.return_helpers import authenticated_client, make_member
 from tests.test_stocktake_scan import _setup_stocktake_scan
 
 
@@ -125,7 +125,7 @@ def test_an_older_count_with_both_lines_leaves_the_stock_alone():
     ) for container, counted in ((data["box"], 3), (None, 2))]
     StocktakeSession.objects.filter(pk=stocktake.pk).update(status=StocktakeSession.Status.APPROVED)
 
-    applied = services.apply_stocktake_adjustments(data["manager"], stocktake)
+    applied = services.apply_stocktake_adjustments(make_member("counted-twice-approver", data["makerspace"]), stocktake)
     product.refresh_from_db()
     assert product.available_quantity == 5
     assert [(row["line_id"], row["code"]) for row in applied.skipped_lines] == [(line.pk, "counted_twice") for line in lines]
@@ -141,5 +141,5 @@ def test_an_ordinary_applied_count_lists_no_line_as_not_applied():
     assert client.post(f"{url}/count-lines", {"product_id": data["product"].pk, "counted_quantity": 3}, format="json").status_code == 201
     assert client.get(url).json()["not_applied_lines"] == []
     StocktakeSession.objects.filter(pk=data["stocktake"].pk).update(status=StocktakeSession.Status.APPROVED)
-    services.apply_stocktake_adjustments(data["manager"], data["stocktake"])
+    services.apply_stocktake_adjustments(make_member("ordinary-approver", data["makerspace"]), data["stocktake"])
     assert client.get(url).json()["not_applied_lines"] == []

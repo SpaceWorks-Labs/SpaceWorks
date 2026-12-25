@@ -12,7 +12,7 @@ from apps.operations.services_stocktake_helpers import (
     _refuse_scanned_unit_as_lost,
     _validate_line_fresh,
 )
-from tests.return_helpers import authenticated_client
+from tests.return_helpers import authenticated_client, make_member
 from tests.test_stocktake_scan import _setup_stocktake_scan
 
 
@@ -51,7 +51,7 @@ def test_applying_a_count_keeps_the_scanned_unit_in_stock():
 
     assert client.post(url, {**body, "counted_quantity": 1}, format="json").status_code == 201
     StocktakeSession.objects.filter(pk=data["stocktake"].pk).update(status=StocktakeSession.Status.APPROVED)
-    services.apply_stocktake_adjustments(data["manager"], data["stocktake"])
+    services.apply_stocktake_adjustments(make_member("scanned-unit-approver", data["makerspace"]), data["stocktake"])
     data["asset"].refresh_from_db()
     assert data["asset"].status == InventoryAsset.Status.AVAILABLE
 

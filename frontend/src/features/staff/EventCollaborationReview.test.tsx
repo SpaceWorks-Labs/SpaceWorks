@@ -22,7 +22,7 @@ describe("event collaboration layout nesting", () => {
     render(<EventsWithInvitations />);
     expect(document.querySelectorAll("#main-content")).toHaveLength(1);
     fireEvent.click(await screen.findByRole("button", { name: /^Review/ }));
-    expect(screen.getAllByRole("heading", { name: "Event collaborations", level: 2 })).toHaveLength(2);
+    expect(screen.getAllByRole("heading", { name: "Event collaborations", level: 2 })).toHaveLength(1);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByText("Event invitation details")).toBeVisible();
     expect(document.querySelectorAll("#main-content")).toHaveLength(1);

@@ -31,12 +31,12 @@ describe("hold, resume and the join-order states (decision 975)", () => {
     const confirm = screen.getAllByRole("button", { name: "Put on hold" }).at(-1)!;
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Why is it on hold/), { target: { value: "Waiting for a reference" } });
-    fireEvent.change(screen.getByLabelText(/Resume on/), { target: { value: "2026-12-24" } });
+    fireEvent.change(screen.getByLabelText(/Resume on/), { target: { value: "2099-12-24" } });
     fireEvent.click(confirm);
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/9/join-requests/31/hold", expect.objectContaining({ method: "POST" })));
     const body = JSON.parse(vi.mocked(staffRequest).mock.calls[0][1]!.body as string);
     expect(body.note).toBe("Waiting for a reference");
-    expect(body.until).toMatch(/^2026-12-2[345]T/);
+    expect(body.until).toMatch(/^2099-12-2[345]T/);
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 

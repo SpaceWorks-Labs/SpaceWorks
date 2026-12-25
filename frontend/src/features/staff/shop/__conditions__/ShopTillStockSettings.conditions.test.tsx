@@ -79,7 +79,8 @@ describe("the receipt (ShopReceipt)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Send receipt" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Sending/ })).toBeDisabled());
     expect(hits("/receipt/", "POST")).toHaveLength(1);
-    done(undefined);
+    // The server says whether it really went out (backend-B23 r2 F2).
+    done({ sent: true });
     expect(await screen.findByText("Receipt sent.")).toBeVisible();
   });
   it("a refused email shows the sentence and the typed address stays", async () => {

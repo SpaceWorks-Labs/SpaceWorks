@@ -33,8 +33,8 @@ describe("series collaboration inbox", () => {
   };
   it("invited: Accept and Decline are offered; accepted and declined rows are read-only words", async () => {
     inbox([row(), row({ id: 4, series_title: "Late nights", status: "accepted" }), row({ id: 5, series_title: "Old club", status: "declined" })]);
-    expect(await screen.findByRole("button", { name: "Accept" })).toBeVisible();
-    expect(screen.getAllByRole("button", { name: "Accept" })).toHaveLength(1);
+    expect(await screen.findByRole("button", { name: "Accept Maker Mondays" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Accept Maker Mondays" })).toHaveLength(1);
     expect(screen.getByText("Accepted")).toBeVisible();
     expect(screen.getByText("Declined")).toBeVisible();
   });
@@ -46,7 +46,7 @@ describe("series collaboration inbox", () => {
   });
   it("accepting posts the answer and reloads the inbox, the organised events and the member lists", async () => {
     const invalidate = inbox([row()]);
-    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept Maker Mondays" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][0]).toBe("/admin/event-series-collaborations/3/respond/");
     expect(JSON.parse(writes()[0][1].body)).toEqual({ accept: true });
@@ -55,14 +55,14 @@ describe("series collaboration inbox", () => {
   });
   it("a refused answer shows the server's reason in an alert, not a generic line", async () => {
     inbox([row()], () => Promise.reject(new StructuredApiError(409, { detail: "This invitation was withdrawn by the host." })));
-    fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Decline Maker Mondays" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This invitation was withdrawn by the host.");
   });
   it("both buttons are off while an answer is in flight, so one answer is sent", async () => {
     inbox([row()], () => new Promise(() => undefined));
-    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Decline" })).toBeDisabled());
-    expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+    fireEvent.click(await screen.findByRole("button", { name: "Accept Maker Mondays" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Decline Maker Mondays" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Accept Maker Mondays" })).toBeDisabled();
     expect(writes()).toHaveLength(1);
   });
 });

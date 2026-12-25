@@ -28,6 +28,8 @@ describe("opening balances", () => {
     api.staffRequest.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method === "PUT" ? row() : []));
     show(true, "Pacific/Kiritimati");
     fireEvent.change(await screen.findByLabelText("Currency"), { target: { value: "INR" } });
+    fireEvent.change(screen.getByLabelText("Cash"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Save opening balance" }));
     await waitFor(() => expect(api.staffRequest.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
     const body = JSON.parse(api.staffRequest.mock.calls.find(([, init]) => init?.method === "PUT")![1].body);
@@ -52,6 +54,9 @@ describe("opening balances", () => {
     fireEvent.change(screen.getByLabelText("Cash"), { target: { value: "12.3456" } });
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Cash"), { target: { value: "12.34" } });
+    // An empty Bank is refused, never saved as 0 (line-web-04b-r4 F4).
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "0" } });
     expect(save).toBeEnabled();
   });
 
@@ -61,6 +66,7 @@ describe("opening balances", () => {
     show();
     fireEvent.change(await screen.findByLabelText("Currency"), { target: { value: "INR" } });
     fireEvent.change(screen.getByLabelText("Cash"), { target: { value: "75" } });
+    fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Save opening balance" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("You don't have access to this money.");
     expect(screen.getByLabelText("Cash")).toHaveValue("75");

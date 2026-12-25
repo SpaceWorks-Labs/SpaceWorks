@@ -76,7 +76,7 @@ describe("400 field errors on unit and member forms", () => {
   });
 
   it("InviteLinksManager puts a refused label on the new link's Label field", async () => {
-    serve({ label: ["Ensure this field has no more than 120 characters."], expires_at: [UNKNOWN] });
+    serve({ label: ["Ensure this field has no more than 120 characters."], grouping_values: [UNKNOWN] });
     mount(<InviteLinksManager makerspaceId={7} slug="forge" />);
     const label = screen.getByRole("textbox", { name: "Label" });
     fireEvent.change(label, { target: { value: "Spring intake" } });

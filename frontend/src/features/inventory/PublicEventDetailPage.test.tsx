@@ -89,7 +89,7 @@ describe("public event detail", () => {
     fireEvent.change(screen.getByLabelText("Promo code (optional)"), { target: { value: "promo-secret" } });
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
     await screen.findByRole("heading", { name: "Registration received" });
-    await waitFor(() => expect(tenantPublicRequest).toHaveBeenCalledWith("lab", "/public/lab/events/token/register/", expect.objectContaining({ body: JSON.stringify({ website: "", custom_answers: {}, invite_code: "invite-secret", promo_code: "promo-secret", ticket_type_id: 3 }) })));
+    await waitFor(() => expect(tenantPublicRequest).toHaveBeenCalledWith("lab", "/public/lab/events/token/register/", expect.objectContaining({ body: JSON.stringify({ custom_answers: {}, website: "", invite_code: "invite-secret", promo_code: "promo-secret", ticket_type_id: 3 }) })));
   });
   it("shows an enumeration-safe missing event", async () => {
     tenantPublicRequest.mockRejectedValue(new StructuredApiError(404, { detail: "Not found" }));
@@ -133,7 +133,7 @@ describe("public event detail", () => {
     fireEvent.change(await screen.findByLabelText(/Contact email/), { target: { value: "attendee@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
     await screen.findByRole("heading", { name: "Registration received" });
-    expect(tenantPublicRequest).toHaveBeenCalledWith("lab", "/public/lab/events/token/register/", expect.objectContaining({ body: JSON.stringify({ phone: "1234567890", email: "attendee@example.test", website: "", custom_answers: {} }) }));
+    expect(tenantPublicRequest).toHaveBeenCalledWith("lab", "/public/lab/events/token/register/", expect.objectContaining({ body: JSON.stringify({ custom_answers: {}, phone: "1234567890", email: "attendee@example.test", website: "" }) }));
   });
 
 });

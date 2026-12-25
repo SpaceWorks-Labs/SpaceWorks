@@ -34,27 +34,27 @@ const order = { id: 44, kind: "tickets", status: "paid", event: 5, series: null,
   subtotal: "20.00", discount_total: "0", fee_total: "0", total: "20.00", created_at: "2026-11-01T10:00:00Z", paid_at: "2026-11-01T10:05:00Z",
   checkout_url: "", payment_status: "paid", payment_disputed: false, hold_expires_at: null,
   lines: [{ id: 1, kind: "ticket", label: "Early bird", quantity: 2, unit_amount: "10.00", line_total: "20.00" }],
-  seats: [{ id: 12, event_id: 5, ticket_type_id: 1, status: "unclaimed", attendee_email: "", registration_id: null, invited_at: null, claimed_at: null }] } as unknown as TicketOrder;
+  seats: [{ id: 12, event_id: 5, ticket_type_id: 1, status: "unclaimed", attendee_email: "guest@example.test", registration_id: null, invited_at: null, claimed_at: null }] } as unknown as TicketOrder;
 const showOrder = () => render(<QueryClientProvider client={client()}><MemoryRouter><TenantProvider>
   <MemberOrderDetail makerspaceId={7} makerspaceSlug="lab" orderId={44} /></TenantProvider></MemoryRouter></QueryClientProvider>);
 
 it("P5-F12 announces a successful reminder", async () => {
-  mocks.member.mockImplementation(async () => order);
+  mocks.member.mockImplementation(async (path: string) => path.includes("/chase") ? { ...order, reminders_sent: 1 } : order);
   showOrder();
   fireEvent.click(await screen.findByRole("button", { name: "Remind people to claim" }));
-  expect(await screen.findByText("Reminders sent.")).toBeVisible();
-  expect(screen.getAllByRole("status").some(node => node.textContent === "Reminders sent.")).toBe(true);
+  expect(await screen.findByText("1 reminder sent.")).toBeVisible();
+  expect(screen.getAllByRole("status").some(node => node.textContent === "1 reminder sent.")).toBe(true);
 });
 
 it("P5-F12 shows only the error of the current action, not a stale one", async () => {
   mocks.member.mockImplementation(async (path: string) => {
     if (path.includes("/claim/")) throw new StructuredApiError(409, { detail: "Seat taken" });
-    return order;
+    return path.includes("/chase") ? { ...order, reminders_sent: 1 } : order;
   });
   showOrder();
   fireEvent.click(await screen.findByRole("button", { name: "This one is mine" }));
   expect(await screen.findByRole("alert")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Remind people to claim" }));
-  await screen.findByText("Reminders sent.");
+  await screen.findByText("1 reminder sent.");
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
 });

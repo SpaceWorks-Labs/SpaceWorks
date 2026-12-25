@@ -43,11 +43,11 @@ it.each(["mattermost", "discord"] as const)("updates %s installation with write-
   const { invalidate, wrapper } = setup();
   const { result } = renderHook(() => useSaveChannel(space, channel), { wrapper });
   const credentials = { bot_token: "replacement" };
-  staffRequest.mockImplementation(async path => path.endsWith("/installation") ? { generation: 4 } : { generation: 3, credentials_set: true });
+  staffRequest.mockResolvedValue({ generation: 4, credentials_set: true });
   await expect(result.current.mutateAsync({ credentials })).resolves.toEqual({ generation: 4, credentials_set: true });
+  // One call: the server checks the bot, then saves credentials and installation together (line-web-03-r2 F9).
   expect(staffRequest.mock.calls).toEqual([
-    [channelRoute + "/channels/" + channel, { method: "PATCH", body: JSON.stringify({ credentials }) }],
-    [channelRoute + "/" + channel + "/installation", { method: "POST", body: JSON.stringify(credentials) }],
+    [channelRoute + "/channels/" + channel, { method: "PATCH", body: JSON.stringify({ credentials, install: true }) }],
   ]);
   expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["notify-contract", space] });
 });

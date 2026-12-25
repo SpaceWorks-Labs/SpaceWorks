@@ -27,7 +27,7 @@ describe("location (MakerspaceLocationSettings)", () => {
     fireEvent.change(screen.getByLabelText("Location label"), { target: { value: "  Downtown  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(JSON.parse(String(writes()[0][1].body))).toEqual({ location: "Downtown", map_url: "" });
+    expect(JSON.parse(String(writes()[0][1].body))).toEqual({ location: "Downtown", map_url: "", accessibility_notes: "" });
   });
   it("a refused save shows the server's sentence and keeps the typed link", async () => {
     staffRequest.mockRejectedValue(apiError(400, { detail: "Enter a valid web address." }));

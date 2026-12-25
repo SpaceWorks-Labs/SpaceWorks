@@ -75,7 +75,7 @@ describe("email settings by provider and scope", () => {
     await waitFor(() => expect(hook.result.current.form.host).toBe("mail.example"));
     act(() => hook.result.current.setForm(form => ({ ...form, provider: "inherit" })));
     await act(async () => { await hook.result.current.save.mutateAsync(); });
-    expect(JSON.parse(writes()[0][1].body)).toEqual({ email_provider: "", smtp_host: "" });
+    expect(JSON.parse(writes()[0][1].body)).toEqual({ email_provider: "", smtp_password: "", smtp_host: "" });
   });
   it("a refused save keeps the typed values and carries the server's sentence", async () => {
     const { hook } = email(smtp());

@@ -11,6 +11,7 @@ const EXPECTED: Record<string, string> = {
   loan_rental: "return_request", loan_damage: "return_request", loan_lost: "return_request", machine_session: "manage_machines",
   event_order: "manage_events", event_venue_fee: "manage_events", donation: "manage_donations", sponsorship: "manage_donations",
   submission_fee: "manage_events", team_registration: "manage_events", event_deposit: "manage_events", shop_order: "manage_shop",
+  guest_pass: "manage_members",
 };
 const row = (subject_type: string, status = "paid") => ({ subject_type, status }) as Pick<PaymentRow, "subject_type" | "status">;
 

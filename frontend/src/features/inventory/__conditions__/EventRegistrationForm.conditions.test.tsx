@@ -36,7 +36,7 @@ it("explains the members-only refusal for a walk-in claim session", async () => 
     expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 403, code: "membership_required" });
     expect(fetchRegistration).toHaveBeenCalledExactlyOnceWith(`${API_V1_URL}/public/forge/events/walk-in-event/register/`, {
       method: "POST",
-      body: JSON.stringify({ website: "", custom_answers: {} }),
+      body: JSON.stringify({ custom_answers: {}, website: "" }),
       headers: expect.objectContaining({ Authorization: "Bearer " + token }),
     });
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();

@@ -21,6 +21,8 @@ import { PlatformStripeConnectPanel } from "./PlatformStripeConnectPanel";
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("../../components/ui/toastStore", async original => ({ ...(await original<object>()), toast }));
+// jsdom has no IndexedDB, so the sign-in's removal of offline attendee names would add its own warning toast.
+vi.mock("./offlineAttendeeCleanup", () => ({ clearOfflineAttendees: async () => undefined }));
 
 const REFUSAL = "Confirm your identity to continue. Verification lasts ten minutes.";
 const token = (surface: string) => `fake-header.${btoa(JSON.stringify({ user_id: 1, sid: "fake-session", surface }))}.fake-signature`;

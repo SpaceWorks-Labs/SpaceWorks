@@ -39,7 +39,7 @@ describe("MemberClaimSession", () => {
     expect(within(sheet).getByRole("radio", { name: "2 h" })).toHaveAttribute("aria-checked", "true");
     expect(readLocation).not.toHaveBeenCalled();
     fireEvent.click(within(sheet).getByRole("button", { name: "Check in" }));
-    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/public/workshop/presence-sessions", { method: "POST", body: JSON.stringify({ duration_minutes: 120, ...reading, status: "visiting", hide_on_display: false }) }));
+    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/public/workshop/presence-sessions", { method: "POST", body: JSON.stringify({ duration_minutes: 120, ...reading, status: "visiting" }) }));
     expect(await screen.findByText("Checked in")).toBeVisible();
     expect(memberRequest).not.toHaveBeenCalledWith("/memberships/me"); expect(memberRequest).not.toHaveBeenCalledWith("/member/archived-payments");
     expect(memberRequest).not.toHaveBeenCalledWith("/auth/me");

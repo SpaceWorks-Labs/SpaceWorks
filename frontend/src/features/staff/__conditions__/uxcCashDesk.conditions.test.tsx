@@ -72,7 +72,7 @@ describe("cash desk from Payments (decision 1115)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Record hand-over" }));
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/billing/cash-handovers", expect.objectContaining({ method: "POST" })));
     const [, init] = api.staffRequest.mock.calls.find(([path]) => String(path).endsWith("/cash-handovers"))!;
-    expect(JSON.parse(init.body)).toMatchObject({ collector_id: 42, currency: "inr", amount: "300" });
+    expect(JSON.parse(init.body)).toMatchObject({ collector_id: 42, currency: "inr", amount: "300.00" });
   });
 
   it.each([[["manage_events"]], [["issue_request", "return_request"]]])("offers none of them without record_payment (%j)", async (actions) => {

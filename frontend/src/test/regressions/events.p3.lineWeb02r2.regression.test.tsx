@@ -124,8 +124,8 @@ describe("P3-F8 and P3-F9 discovery", () => {
   const event = { description: "", image_url: null, date: "2026-11-01T10:00:00Z", location: "Lab", makerspace_name: "Forge",
     availability: "Available", registration_count: null };
   const Where = () => <output data-testid="where">{useLocation().search}</output>;
-  const page = (results: unknown[]) => mocks.request.mockImplementation(async (path: string) =>
-    path.includes("/organizers/") ? { next: null, results: [] } : { count: results.length, next: "more", results });
+  const page = (results: unknown[], count = results.length) => mocks.request.mockImplementation(async (path: string) =>
+    path.includes("/organizers/") ? { next: null, results: [] } : { count, next: "more", results });
   const show = (entry: string) => render(<QueryClientProvider client={client()}><MemoryRouter initialEntries={[entry]}>
     <Where /><EventDiscoverPage /></MemoryRouter></QueryClientProvider>);
 
@@ -140,7 +140,8 @@ describe("P3-F8 and P3-F9 discovery", () => {
     expect(screen.getByLabelText("Tag")).toHaveValue("cnc");
   });
   it("P3-F8 writes an applied search and the next page back to the URL", async () => {
-    page([{ ...event, url: "/one", title: "Laser intro" }]);
+    // The pager shows only when the total is more than one page (screens-06-r2 F6).
+    page([{ ...event, url: "/one", title: "Laser intro" }], 60);
     show("/discover/events");
     await screen.findByText("Laser intro");
     fireEvent.change(screen.getByLabelText("Search"), { target: { value: "weld" } });

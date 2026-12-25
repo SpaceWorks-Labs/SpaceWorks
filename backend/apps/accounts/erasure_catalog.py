@@ -158,21 +158,19 @@ ELSEWHERE = {label: where for where, labels in _ELSEWHERE.items() for label in l
 KEPT = {label: reason for reason, labels in _KEPT.items() for label in labels.split()}
 
 
-def scrub_catalogued(user, makerspace_id, *, own=None):
+def scrub_catalogued(user, makerspace_id, *, typed=None):
     """Blank every ``SCRUBBED`` row of ``user`` in one space. The caller holds the space and its PII fence.
 
-    ``own`` holds the addresses they proved: rows made with one without signing in follow the same rules.
+    ``typed`` holds the rows made without signing in under an address they proved: they follow the same rules.
     """
     from apps.accounts.account_deletion_discovery import _model
-    from apps.accounts.address_records import address_pks
     from apps.backup.capture_managers import every_row
     for label, rules in SCRUBBED.items():
         model = _model(label)
         if model is None:  # a removed module has no table
             continue
-        typed = address_pks(label, own, makerspace_id)  # read once: the first rule may blank the address
         for rule in rules:
-            theirs = Q(pk__in=typed)
+            theirs = Q(pk__in=(typed or {}).get(label, ()))
             for path in rule.owners:
                 theirs |= Q(**{path: user})
             rows = every_row(model).filter(theirs, **{f"{rule.space}_id": makerspace_id}, **rule.only)

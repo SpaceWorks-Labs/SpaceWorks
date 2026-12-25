@@ -12,11 +12,13 @@ from apps.accounts.models import User
 from apps.data_export.subject_selectors import subject_query
 from apps.integrations.models import EmailLog
 from apps.maintenance.models import IssueReport
+from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 from apps.makerspaces.models import InvitationRequest
 from apps.operations.models import ReportSchedule
 from apps.payments.models import Donation, DonationPledge
 from apps.shop.models import ShopOrder
 from tests.accounts import deletion_factories as f
+from tests.accounts.account_factories import make_membership
 from tests.return_helpers import make_product
 from tests.accounts.test_support_m1d import account, due, m1d_config, proven, purge  # noqa: F401
 
@@ -95,9 +97,11 @@ def test_a_record_that_names_another_account_stays():
 
 def test_the_preview_and_the_data_export_cover_the_same_records():
     person, space, elsewhere = account(), f.space(), f.space()
+    make_membership(person, space)  # the export is per space and for its members
     rows, other = _records(space, person.email), _records(elsewhere, person.email)
     _gift(space, "stranger@example.test")
-    assert address_counts(person) == {"donations": 4, "pledges": 2, "shop_orders": 2, "issue_reports": 2}
+    counts = {kind: count for kind, count in address_counts(person).items() if count}
+    assert counts == {"donations": 4, "pledges": 2, "shop_orders": 2, "issue_reports": 2}
     assert account_deletion.preview(proven(person))["guest_records"] == address_counts(person)
     for model, keys in ((Donation, ("gift", "receipt")), (DonationPledge, ("pledge",)), (ShopOrder, ("order",)),
                         (IssueReport, ("report",))):
@@ -118,6 +122,8 @@ def test_records_under_an_earlier_confirmed_address_go_and_a_later_holders_stay(
     later.refresh_from_db()
     theirs = _gift(elsewhere, old)
     assert tenant_ids(person) == {space.pk}
+    make_membership(person, space)
+    make_membership(later, space)  # may ask for an export here, and still does not get the earlier holder's rows
     assert address_counts(person)["donations"] == 2 and address_counts(later)["donations"] == 1
     assert set(subject_query(Donation, person, space.pk).values_list("pk", flat=True)) == {rows["gift"].pk, rows["receipt"].pk}
     assert not subject_query(Donation, later, space.pk).exists()
@@ -125,6 +131,51 @@ def test_records_under_an_earlier_confirmed_address_go_and_a_later_holders_stay(
     _fresh({**rows, "theirs": theirs})
     assert rows["gift"].donor_email == rows["order"].guest_email == rows["report"].reporter_email == rows["form"].email == ""
     assert (theirs.donor_name, theirs.donor_email) == ("Private", old)
+
+
+def _guest_rows(space, address, *, loan="returned"):
+    """What a person can leave behind without an account since decision 2334."""
+    own = {"member": None, "name": "Private", "email": address, "phone": "1"}
+    place, room = f.registration(None, space), f.booking(None, space)
+    for row in (place, room):
+        for column, value in own.items():
+            setattr(row, column, value)
+        row.save()
+    nameless = get_or_create_anonymous_requester(space)
+    job = f.service_job(None, space, status="collected", legacy=True, requester=nameless)
+    borrowed = f.request(nameless, space, status=loan)
+    job.requester_name, job.contact_email, job.description = "Private", address, "Private"
+    borrowed.requester_name, borrowed.requester_contact_email = "Private", address
+    borrowed.anonymous_payload_fingerprint = "made-of-the-address"
+    job.save()
+    borrowed.save()
+    return {"place": place, "room": room, "job": job, "loan": borrowed}
+
+
+def test_places_bookings_jobs_and_loans_made_without_signing_in_go_too():
+    """Decision 2334."""
+    person, space = account(), f.space()
+    rows, strangers = _guest_rows(space, person.email.upper()), _guest_rows(space, "stranger@example.test")
+    counts = address_counts(person)
+    assert {counts[kind] for kind in ("registrations", "bookings", "machine_jobs", "hardware_requests")} == {1}
+    assert tenant_ids(person) == {space.pk}
+    assert purge(due(person))["purged"] == 1
+    _fresh(rows)
+    _fresh(strangers)
+    assert (rows["place"].name, rows["place"].phone, rows["room"].name) == ("Deleted member", "", "Deleted member")
+    assert rows["place"].email.startswith("deleted+") and rows["room"].email.startswith("deleted+")
+    assert (rows["job"].requester_name, rows["job"].contact_email, rows["job"].description) == ("", "", "")
+    assert (rows["loan"].requester_name, rows["loan"].requester_contact_email) == ("Deleted member", "")
+    assert rows["loan"].anonymous_payload_fingerprint == "" and rows["loan"].status == "returned"
+    assert strangers["place"].name == strangers["room"].name == strangers["loan"].requester_name == "Private"
+    assert strangers["job"].contact_email == "stranger@example.test"
+
+
+def test_a_loan_still_out_blocks_the_deletion_also_without_an_account():
+    person, space = account(), f.space()
+    _guest_rows(space, person.email, loan="issued")
+    blockers = account_deletion.preview(proven(person))["blockers"]
+    assert [(row["code"], row["makerspace_id"], row["count"]) for row in blockers] == [("active_loans", space.pk, 1)]
 
 
 def test_a_walk_in_with_the_same_typed_address_keeps_nothing_from_being_erased():

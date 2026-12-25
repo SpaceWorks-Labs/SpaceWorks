@@ -25,9 +25,13 @@ SCOPES = {"member_card": "member_cards", "programme_card": "id_programme", "even
           "staff_card": "staff_cards"}
 
 
-def erase_for_user(user, makerspace_id):
+def erase_for_user(user, makerspace_id, *, event_cards=()):
+    """``event_cards``: cards of event places they took without signing in (decision 2334)."""
     for kind, erasure in sorted(erasures().items()):
-        rows = erasure.owned(user.pk, makerspace_id).select_for_update(of=("self",)).order_by("pk")
+        rows = erasure.owned(user.pk, makerspace_id)
+        if kind == "event_card" and event_cards:
+            rows = rows | rows.model.objects.filter(pk__in=event_cards, makerspace_id=makerspace_id)
+        rows = rows.select_for_update(of=("self",)).order_by("pk")
         for card in rows:
             erase_card(kind, erasure, card)
 

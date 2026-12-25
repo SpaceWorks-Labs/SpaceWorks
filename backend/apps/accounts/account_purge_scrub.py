@@ -21,6 +21,14 @@ def _rows(label, **filters):
     return every_row(model).filter(**filters) if model is not None else ()
 
 
+def _owned(label, owner, typed, makerspace_id, space="makerspace"):
+    """Rows of one kind that name the account, or that it made without signing in (``typed``, decision 2334)."""
+    model = _model(label)
+    if model is None:
+        return ()
+    return every_row(model).filter(owner | Q(pk__in=typed.get(label, ())), **{f"{space}_id": makerspace_id})
+
+
 def _scrub(rows, values):
     for row in rows:
         fields = values(row) if callable(values) else values
@@ -124,28 +132,30 @@ def scrub_tenant(user, makerspace_id, *, username, own=None, journal_user=None, 
     """Scrub ``user``'s copies in one tenant, then (``aliases``) every shell merged into them.
 
     ``own`` holds the addresses they proved; it covers the shells, whose own address was scrubbed at merge."""
+    from apps.accounts.address_records import pks_to_erase
     from apps.integrations.messaging.purge import purge_user
+    typed = pks_to_erase(own, makerspace_id)  # before anything is blanked
     purge_user(user, makerspace_id)
     _profiles(user, makerspace_id, journal_user or user)
     _import_jobs(user, makerspace_id)
-    _scrub(_rows("hardware_requests.HardwareRequest", requester=user, makerspace_id=makerspace_id), {
-        "requester_username": username, "requester_name": "",
+    # A loan taken without signing in names nobody afterwards, not this account; its lookup key is made of the address.
+    _scrub(_owned("hardware_requests.HardwareRequest", Q(requester=user), typed, makerspace_id), lambda row: {
         "requester_contact_email": "", "requester_contact_phone": "",
+        **({"requester_username": username, "requester_name": ""} if row.requester_id == user.pk else
+           {"requester_username": "", "requester_name": "Deleted member", "anonymous_payload_fingerprint": ""}),
     })
-    _scrub(_rows("bookings.Booking", member=user, space__makerspace_id=makerspace_id), lambda row: {
+    _scrub(_owned("bookings.Booking", Q(member=user), typed, makerspace_id, "space__makerspace"), lambda row: {
         "name": "Deleted member", "email": f"deleted+{row.pk}@invalid.invalid",
         "phone": "Deleted", "note": "", "custom_answers": None,
     })
-    _scrub(_rows("events.EventRegistration", member=user, event__makerspace_id=makerspace_id), lambda row: {
+    _scrub(_owned("events.EventRegistration", Q(member=user), typed, makerspace_id, "event__makerspace"), lambda row: {
         "name": "Deleted member", "email": f"deleted+{row.pk}@invalid.invalid",
         "phone": "", "custom_answers": None,
     })
-    jobs = _model("machines.MachineServiceRequest")
-    if jobs is not None:
-        owned = every_row(jobs).filter(Q(member=user) | Q(member__isnull=True, requester=user),
-                                    makerspace_id=makerspace_id)
-        # `collected_by` is the staff member who handed the job over; the name belongs to the job's owner.
-        _scrub(owned, {"requester_name": "", "contact_email": "", "contact_phone": "", "collected_by_name": ""})
+    # `collected_by` is the staff member who handed the job over; the name belongs to the job's owner.
+    _scrub(_owned("machines.MachineServiceRequest", Q(member=user) | Q(member__isnull=True, requester=user), typed,
+                  makerspace_id),
+           {"requester_name": "", "contact_email": "", "contact_phone": "", "collected_by_name": ""})
     requests = _rows("makerspaces.MembershipRequest", user=user, makerspace_id=makerspace_id)
     from apps.makerspaces import membership_answer_audit
     for row in requests:  # REVIEW-960 F8: an erasure of answers is an answers change; keys only, never values
@@ -164,9 +174,9 @@ def scrub_tenant(user, makerspace_id, *, username, own=None, journal_user=None, 
     _imported_rows(user, makerspace_id)
     _minor_records(user, makerspace_id)
     _invitation_requests(makerspace_id, own)
-    scrub_catalogued(user, makerspace_id, own=own)
+    scrub_catalogued(user, makerspace_id, typed=typed)
     from apps.card_designs.erasure import erase_for_user  # ID cards, their files and wallet passes
-    erase_for_user(user, makerspace_id)
+    erase_for_user(user, makerspace_id, event_cards=typed.get("events.EventIdCard", ()))
     scrub_email_logs(user, makerspace_id, own)
     attempts = _model("integrations.PushDeliveryAttempt")
     if attempts is not None:

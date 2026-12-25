@@ -45,8 +45,10 @@ def assert_export(job):
     from apps.data_export.types import Fidelity
     from apps.data_export.runner import _collect_user_ids
     from apps.data_export.subject_selectors import subject_query
+    from apps.accounts.address_ownership import OwnAddresses
     total_rows, total_bytes, closure = 0, 0, set()
     subject = job.fidelity == "SUBJECT"
+    own = OwnAddresses(job.requested_by) if subject else None
     if not subject:
         staff_rows = apps.get_model("makerspaces", "MakerspaceMembership").staff_tracks.filter(
             makerspace_id=job.makerspace_id)
@@ -59,7 +61,7 @@ def assert_export(job):
         from .bounded import check
         check()
         model = apps.get_model(dataset.model)
-        query = (subject_query(model, job.requested_by, job.makerspace_id) if subject else
+        query = (subject_query(model, job.requested_by, job.makerspace_id, addresses=own) if subject else
                  model.objects.filter(dataset.predicate.as_q(job.makerspace_id)))
         total_rows += query.count()
         if total_rows > MAX_ROWS:

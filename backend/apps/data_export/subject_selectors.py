@@ -109,7 +109,8 @@ for _label, _parts in PARTS.items():
     SUBJECT_PATHS[_label] = (*SUBJECT_PATHS.get(_label, ()), *_parts)
 
 
-def subject_query(model, user, makerspace_id):
+def subject_query(model, user, makerspace_id, *, addresses=None):
+    """``addresses``: the person's ``OwnAddresses``, shared by a caller that asks for many kinds."""
     label = model._meta.label
     from .subject_runtime import RUNTIME_FIELDS, runtime_subject_query
     if label in RUNTIME_FIELDS:
@@ -139,8 +140,8 @@ def subject_query(model, user, makerspace_id):
         own = Q()
         for path in paths:
             own |= Q(**{f"{path}_id__in": ids})
-    # Decision 2287: records made without signing in, by an address the person confirmed; deletion clears the same rows.
-    typed = address_pks(label, OwnAddresses(user), makerspace_id)
+    # Decisions 2287 and 2334: records made without signing in, by an address the person confirmed; deletion clears the same rows.
+    typed = address_pks(label, OwnAddresses(user) if addresses is None else addresses, makerspace_id)
     predicate = DATASET_SPECS[label][1]
     query = every_row(model).filter(own | Q(pk__in=typed)).filter(predicate.as_q(makerspace_id))
     if typed:  # the whole row is theirs, although no account column says so

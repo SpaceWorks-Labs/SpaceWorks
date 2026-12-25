@@ -13,6 +13,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.accounts.address_ownership import OwnAddresses
 from apps.accounts.staff_identity import actor_ids_for
 from config.locale_resolution import override_for
 
@@ -108,6 +109,7 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
             from apps.operations.cloud_jobs.admission import assert_export
             assert_export(job)
             subject_ids = actor_ids_for(job.requested_by)
+            own = OwnAddresses(job.requested_by)
             for dataset in DATASETS.values():
                 if dataset.fidelity is not Fidelity.PORTABLE:
                     continue
@@ -115,7 +117,7 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
                 # instead of the PORTABLE archive's encryption/remapping machinery.
                 dataset = replace(dataset, fidelity=Fidelity.REDACTED)
                 model = apps.get_model(dataset.model)
-                query = subject_query(model, job.requested_by, job.makerspace_id)
+                query = subject_query(model, job.requested_by, job.makerspace_id, addresses=own)
                 count = 0
                 with archive.open(dataset.path.removesuffix(".csv") + ".json", "w") as output:
                     output.write(b"[")

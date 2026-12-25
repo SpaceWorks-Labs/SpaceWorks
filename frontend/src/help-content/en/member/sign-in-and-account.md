@@ -46,6 +46,6 @@ For tools that act as you, use [Personal API tokens and connected apps](help:mem
 2. Settle anything listed as blocking, such as money you owe.
 3. Type `DELETE` and press **Delete account permanently**.
 
-Deleting covers every space you belong to. It also clears your details from donations, pledges, shop orders and issue reports you made without signing in, if you used the e-mail address you confirmed here. Amounts stay, and a donation with a tax receipt keeps your name. For a while afterwards (90 days unless the site says otherwise) you can restore it: request a password recovery, follow the restore link within 24 hours and set a new password on **Restore your account**. Memberships and sessions do not come back.
+Deleting covers every space you belong to. It also clears your details from donations, pledges, orders, issue reports, event places, bookings, machine jobs and loans you made without signing in, if you used the e-mail address you confirmed here. The records stay without your name, and a donation with a tax receipt keeps it. Return borrowed equipment first: a loan that is still out stops the deletion, also when you took it without signing in. For a while afterwards (90 days unless the site says otherwise) you can restore it: request a password recovery, follow the restore link within 24 hours and set a new password on **Restore your account**. Memberships and sessions do not come back.
 
 > **Who can do this:** anyone with an account. Staff accounts always keep password sign-in.

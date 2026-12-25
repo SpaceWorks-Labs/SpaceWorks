@@ -76,8 +76,12 @@ The purge also blanks what you wrote or what identifies you on these records; th
 - ID cards of every kind, their photos, files and wallet passes. Uploaded files of events and machine jobs
   follow their own file retention.
 
-**Records made without signing in (decision 2287).** Donations, pledges, shop orders and issue reports that name no
-account are cleared by the same rules when their address is one the account has confirmed. So are invitation requests,
+**Records made without signing in (decisions 2287 and 2334).** Donations, pledges, shop orders, issue reports, event
+registrations and their ID cards, ticket places nobody claimed, room bookings, machine jobs and hardware requests that
+name no account are cleared by the same rules when their address is one the account has confirmed. The rows stay without
+the person: what was lent, booked or paid is still known, not by whom. A loan that is still out blocks deletion like one
+taken with the account, and one taken after the request keeps its contact until the equipment is back. A usage entry staff wrote down with a typed
+contact (`MachineUsageEntry`) cannot be changed; it is in the data export only. So are invitation requests cleared,
 and the address leaves report schedules. This also holds in a space the person has no other tie to. An address that was
 never confirmed changes nothing, because it may belong to somebody else: not as the account's own address, and not as
 one staff typed on a walk-in, which keeps no record of the confirmed owner either. An **earlier** confirmed address
@@ -86,7 +90,9 @@ decides about mails logged without an account. It reads the audit log's keyed fi
 (`apps/accounts/address_ownership.py`), so it does not reach back over a change of `SECRET_KEY` or into another
 deployment. Amounts, payments and a donor's name on a tax
 receipt stay. The deletion screen shows how many such records there are, and the person's own data export holds the same
-rows. Code: `apps/accounts/address_records.py`.
+rows. Code: `apps/accounts/address_records.py`; the one list of every kind of row that holds an address, with what
+happens to it, is `apps/accounts/address_table.py`, and `tests/accounts/test_address_table.py` fails when a new kind has
+no line there.
 
 These stay, with the reason:
 

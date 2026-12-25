@@ -120,11 +120,14 @@ def obligations_in_space(users, makerspace_id, *, now=None):
 
 def collect(user, *, now=None, gated=(), organizations=None):
     """Caller holds all domain locks for Stage A, or an atomic preview transaction."""
+    from apps.accounts.address_records import unfinished_loans
     from apps.accounts.staff_identity import actor_ids_for
     now = now or timezone.now()
     result, totals = [], Counter()
     for (code, tenant_id, _owner), count in open_obligations(sorted(actor_ids_for(user)), now).items():
         totals[code, tenant_id] += count
+    for tenant_id, count in unfinished_loans(user).items():  # taken without signing in (decision 2334)
+        totals["active_loans", tenant_id] += count
     for (code, tenant_id), count in totals.items():
         result.append(blocker(code, makerspace_id=tenant_id, count=count, detail=_DETAILS[code]))
     if user.access_status != User.AccessStatus.ACTIVE:

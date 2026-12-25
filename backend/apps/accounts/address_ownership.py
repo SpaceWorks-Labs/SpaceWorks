@@ -53,6 +53,7 @@ class OwnAddresses:
 
     def __init__(self, user):
         self.user = user
+        self.found = {}  # what address_records already read for this person
 
     @cached_property
     def current(self):

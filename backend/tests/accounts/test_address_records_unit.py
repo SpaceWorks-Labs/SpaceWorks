@@ -3,11 +3,12 @@ from types import SimpleNamespace as Row
 
 from apps.accounts import address_records as records
 from apps.accounts.address_ownership import confirmed_address
-from apps.accounts.erasure_catalog import SCRUBBED
+from apps.accounts.erasure_catalog import ELSEWHERE, SCRUBBED
+from apps.accounts.serializers_account_deletion import AccountDeletionGuestRecordsSerializer
 
 
 def _tables(monkeypatch, **tables):
-    monkeypatch.setattr(records, "address_rows", lambda label, own, space=None: [
+    monkeypatch.setattr(records, "address_rows", lambda label, own, space=None, *, erasing=False: [
         row for row in tables.get(label.rpartition(".")[2], []) if own and row.address == getattr(own, "current", own)])
 
 
@@ -33,8 +34,11 @@ def test_a_tax_detail_is_found_through_the_gift(monkeypatch):
 def test_the_preview_counts_each_kind(monkeypatch):
     _tables(monkeypatch, Donation=[Row(address="a@x.test")] * 2, ShopOrder=[Row(address="a@x.test")])
     person = Row(email="A@x.test", email_verified_at="2026-01-01")
-    assert records.address_counts(person) == {"donations": 2, "pledges": 0, "shop_orders": 1, "issue_reports": 0}
+    counts = records.address_counts(person)
+    assert {kind: count for kind, count in counts.items() if count} == {"donations": 2, "shop_orders": 1}
+    assert set(counts) == set(AccountDeletionGuestRecordsSerializer().fields)
 
 
 def test_the_purge_has_a_rule_for_every_kind():
-    assert set(records.ADDRESS_ONLY) <= set(SCRUBBED)
+    kinds = {label for label, kind in records.ADDRESS_ONLY.items() if kind.count}
+    assert kinds <= {*SCRUBBED, *ELSEWHERE}

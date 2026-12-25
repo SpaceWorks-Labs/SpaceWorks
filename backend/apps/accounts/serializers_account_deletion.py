@@ -27,6 +27,11 @@ class AccountDeletionGuestRecordsSerializer(serializers.Serializer):
     pledges = serializers.IntegerField(min_value=0)
     shop_orders = serializers.IntegerField(min_value=0)
     issue_reports = serializers.IntegerField(min_value=0)
+    registrations = serializers.IntegerField(min_value=0)
+    ticket_places = serializers.IntegerField(min_value=0)
+    bookings = serializers.IntegerField(min_value=0)
+    machine_jobs = serializers.IntegerField(min_value=0)
+    hardware_requests = serializers.IntegerField(min_value=0)
 
 
 class AccountDeletionPreviewSerializer(serializers.Serializer):

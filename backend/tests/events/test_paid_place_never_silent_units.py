@@ -55,6 +55,19 @@ def test_only_the_buyers_own_place_gets_the_reason(monkeypatch, buyers, back, ke
     monkeypatch.setattr(orders_seating, "_open_seat", lambda event, seat_id: NS(order=NS(), seating_problem=""))
     monkeypatch.setattr(orders_seating, "mark", lambda seat, problem, **k: marked.append(problem))
     monkeypatch.setattr(orders_attendees, "is_buyer_seat", lambda seat: buyers)
-    monkeypatch.setattr(orders_money_back, "money_back", lambda order, partly=False: back)
+    monkeypatch.setattr(orders_money_back, "money_back", lambda seat, partly=False: back)
     unwrap(orders_seating._keep_reason)(None, actor=None, seat_id=1, problem="closed")
     assert marked == [kept]
+
+
+@pytest.mark.parametrize("status, cases, waiting", [
+    ("void", ["open"], True), ("void", ["approval_failed"], True), ("void", ["approved"], False),
+    ("void", ["declined"], False), ("void", [], False), ("void", [None], False), ("void", ["approved", "open"], True),
+    ("unclaimed", ["open"], False),
+])
+def test_the_buyer_reads_to_review_only_while_a_refund_waits(status, cases, waiting):
+    """A refund that was already paid must not still say that somebody will look at it (r3, screens-05-r3 F6)."""
+    from apps.events.serializers_ticketing_orders import OrderSeatSerializer
+    dues = [NS(refund_case=case and NS(status=case)) for case in cases]
+    seat = NS(status=status, dues=NS(select_related=lambda *_names: dues))
+    assert OrderSeatSerializer().get_refund_waiting(seat) is waiting

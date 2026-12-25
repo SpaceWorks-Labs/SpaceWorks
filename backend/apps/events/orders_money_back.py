@@ -1,9 +1,10 @@
 """A place whose money went back (decision 2265): it is never filled again, and staff can give one back.
 
 A refund changes neither the order's status nor the payment's, so every way of filling a paid
-place asks here first. The answer is read under the payment row lock, the lock each refund is
-decided under, taken after the seat lock: either the refund sees the place taken, or the place
-sees the refund. A refund that fails later frees its money again, and the place with it.
+place asks here first. A place follows only its own money (`orders_returned`): what went back for
+another place of the order takes nothing from it. The answer is read under the payment row lock,
+the lock each refund is decided under, taken after the seat lock: either the refund sees the place
+taken, or the place sees the refund. A refund that fails later frees its money again, and the place.
 """
 
 from decimal import Decimal
@@ -15,59 +16,103 @@ from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 from .models import EventOrder, EventOrderSeat
 from .orders_errors import OrderRefused
+from .orders_returned import returned
 from .services_write_boundary import event_write
 
 ZERO = Decimal("0")
 
 
-def money_back(order, *, partly=False):
-    """True when no money is left behind this order's places (caller holds the seat lock).
+def _kept_fee(payment):
+    """What the refund policy keeps of a cancelled place."""
+    from apps.payments.refund_policy import _space_currency, area_policy
+    policy = area_policy(payment, "events")
+    if policy is None or _space_currency(payment.makerspace) != payment.currency:
+        return ZERO
+    return Decimal(policy.cancellation_fee)
 
-    `partly` also counts a refund that belongs to no place given back before: nobody said which
-    place it was for, so nothing is filled by itself any more. A waived or free order has no
-    money to give back and stays fillable.
+
+def _worth(share, fee):
+    """How much of a place's price must go back until nothing but the fee is left of it."""
+    return share - fee if ZERO < fee < share else share
+
+
+def _spare_unknown(back, shares, void):
+    """Refunds without a place, after the places that ended took their part of them."""
+    return max(back.unknown - sum((max(shares[pk] - back.of(pk), ZERO) for pk in void), ZERO), ZERO)
+
+
+def place_is_back(seat_id, back, shares, void, fee, *, partly):
+    """`shares`: the price of every place of the order. A price drop alone never ends a place."""
+    worth = {pk: _worth(share, fee) for pk, share in shares.items()}
+    own = back.of(seat_id)
+    if own > 0 and own >= worth[seat_id]:
+        return True
+    if back.unknown > 0 and back.unknown >= sum((max(worth[pk] - back.of(pk), ZERO) for pk in shares), ZERO):
+        return True
+    return partly and (own > back.lowered(seat_id) or _spare_unknown(back, shares, void) > 0)
+
+
+def _shares(order, payment):
+    from .orders_settlement import place_share
+    seats = list(order.seats.select_related("order", "line__order"))
+    return ({row.pk: place_share(row, payment) for row in seats},
+            {row.pk for row in seats if row.status == EventOrderSeat.Status.VOID})
+
+
+def money_back(seat, *, partly=False):
+    """True when no money is left behind this place (caller holds the seat lock).
+
+    `partly` also counts a part of its money: a person may still take such a place, but nothing
+    fills it by itself. A waived or free order has no money to give back and stays fillable.
     """
     from apps.payments.refund_policy import refundable_balance
 
     from .orders_settlement import order_payment
+    order = seat.order
     if order.total <= 0:
         return False
     payment = order_payment(order, locked=True)
     if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
         return False
-    return refundable_balance(payment) <= 0 or (partly and _unassigned_refund(payment))
+    if refundable_balance(payment) <= 0:
+        return True
+    return place_is_back(seat.pk, returned(order, payment), *_shares(order, payment), _kept_fee(payment), partly=partly)
 
 
-def _unassigned_refund(payment):
-    from apps.payments.models import Refund
-    from apps.payments.refund_policy import refund_capture_keys
-    rows = Refund.objects.filter(
-        payment=payment, status__in=Refund.COUNTED_STATUSES, amended_by__isnull=True,
-        capture_payment_key__in=refund_capture_keys(payment, None),
-    ).prefetch_related("refund_cases__event_order_dues")
-    return any(row.amount > sum(due.amount for case in row.refund_cases.all() for due in case.event_order_dues.all())
-               for row in rows)
+def places_back(registrations, *, partly):
+    """The ids of those registrations whose paid place lost its money (caller holds the event lock)."""
+    seats = EventOrderSeat.objects.select_related("order").filter(registration__in=registrations).order_by("pk")
+    return {seat.registration_id for seat in seats if money_back(seat, partly=partly)}
+
+
+def require_place_money(registration):
+    """Staff cannot confirm somebody whose ticket was already paid back."""
+    if places_back([registration], partly=False):
+        raise OrderRefused("place_refunded", gettext(
+            "The money for this place was given back, so this person cannot be confirmed. Decline the registration."))
+
+
+def owed(seat_id, back, shares, void, *, total, balance, waiting):
+    """One place's price less what it already got back, never out of another place's money.
+
+    What the other live places still hold and the order's fee cost stay with them. A refund nobody
+    tied to a place counts as taken from here, so nobody is paid twice; staff see it before they act.
+    """
+    others = sum((max(share - back.of(pk), ZERO) for pk, share in shares.items() if pk != seat_id and pk not in void), ZERO)
+    fees = max(total - sum(shares.values(), ZERO) - back.no_place, ZERO)
+    return max(min(shares[seat_id] - back.of(seat_id), balance - waiting - others - fees), ZERO)
 
 
 def owed_for(seat, payment):
-    """The seat's share, less what was already returned or awaits a decision for it.
-
-    What the order's other live places and its fee cost stays with them, so a refund made by
-    hand for this place is not owed a second time out of somebody else's ticket.
-    """
     from apps.payments.models import RefundCase
     from apps.payments.refund_policy import refundable_balance
-
-    from .orders_settlement import place_share
     if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
         return ZERO
-    share = place_share(seat, payment)
-    void = seat.order.seats.filter(status=EventOrderSeat.Status.VOID).select_related("order", "line__order")
-    kept = payment.amount - share - sum((place_share(row, payment) for row in void), ZERO)
     waiting = RefundCase.objects.filter(
         payment=payment, status__in=RefundCase.ACTIVE_STATUSES, separate_capture=False,
     ).aggregate(total=Sum("due_amount"))["total"] or ZERO
-    return max(min(share, refundable_balance(payment) - waiting - kept), ZERO)
+    return owed(seat.pk, returned(seat.order, payment), *_shares(seat.order, payment), total=payment.amount,
+                balance=refundable_balance(payment), waiting=waiting)
 
 
 @event_write(permission="manage_registrations")

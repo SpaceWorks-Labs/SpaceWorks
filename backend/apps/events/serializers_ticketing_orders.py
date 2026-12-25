@@ -63,12 +63,20 @@ class OrderSeatSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer
     seating_problem = serializers.ChoiceField(
         choices=PROBLEMS, read_only=True, allow_blank=True,
         help_text="Why this paid place is still empty; blank when nothing is wrong.")
+    refund_waiting = serializers.SerializerMethodField(help_text="A refund for this ended place waits for the event team.")
 
     class Meta:
         model = EventOrderSeat
         fields = ("id", "event_id", "ticket_type_id", "status", "attendee_email", "registration_id", "invited_at",
-                  "reminded_at", "claimed_at", "seating_problem")
+                  "reminded_at", "claimed_at", "seating_problem", "refund_waiting")
         read_only_fields = fields
+
+    def get_refund_waiting(self, obj) -> bool:
+        from apps.payments.models import RefundCase
+        # A refund that was paid or declined is no longer "to review" (screens-05-r3 F6).
+        return obj.status == EventOrderSeat.Status.VOID and any(
+            due.refund_case is not None and due.refund_case.status in RefundCase.ACTIVE_STATUSES
+            for due in obj.dues.select_related("refund_case"))
 
 
 class OrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):

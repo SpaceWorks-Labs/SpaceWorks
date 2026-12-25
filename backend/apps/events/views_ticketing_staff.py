@@ -20,6 +20,7 @@ from . import event_authority, unit_scope
 from .event_permissions import MANAGE_REGISTRATIONS
 from .feature_gates import require_feature
 from .models import Event, EventAddon, EventAddonVariant, EventOrder, EventOrderSeat, EventSalesSettings
+from .serializers_order_money import StaffOrderDetailSerializer
 from .serializers_ticketing_staff import (
     AddonListSerializer, AddonSerializer, DeskChargeSerializer, DeskCollectResultSerializer, DeskCollectSerializer,
     SalesSettingsSerializer, StaffOrderListSerializer, StaffOrderSerializer,
@@ -181,9 +182,9 @@ class _StaffOrderView(APIView):
 
 
 class EventOrderDetailView(_StaffOrderView):
-    @extend_schema(summary="Get an event order", tags=["Admin events"], request=None, responses={200: StaffOrderSerializer, **ERRORS})
+    @extend_schema(summary="Get an event order", tags=["Admin events"], request=None, responses={200: StaffOrderDetailSerializer, **ERRORS})
     def get(self, request, pk):
-        return Response(StaffOrderSerializer(self.order(request, pk), context={"request": request}).data)
+        return Response(StaffOrderDetailSerializer(self.order(request, pk), context={"request": request}).data)
 
 
 class EventOrderSeatGiveBackView(_StaffOrderView):
@@ -191,14 +192,14 @@ class EventOrderSeatGiveBackView(_StaffOrderView):
                    description="Ends one paid place nobody has taken and opens a refund case for its share. No money "
                                "moves until staff decide the case; the order's other places stay. Refuses with "
                                "`place_not_empty` (409) once the place was taken or given back.",
-                   responses={200: StaffOrderSerializer, **ERRORS})
+                   responses={200: StaffOrderDetailSerializer, **ERRORS})
     def post(self, request, pk, seat_id):
         from .orders_money_back import give_back_place
         seat = next((row for row in self.order(request, pk).seats.all() if row.pk == seat_id), None)
         if seat is None:
             raise NotFound()
         give_back_place(seat.event, actor=request.user, seat_id=seat.pk)
-        return Response(StaffOrderSerializer(self.order(request, pk), context={"request": request}).data)
+        return Response(StaffOrderDetailSerializer(self.order(request, pk), context={"request": request}).data)
 
 
 class EventRegistrationCollectPaymentView(APIView):

@@ -184,7 +184,7 @@ def _keep_reason(event, *, actor, seat_id, problem):
     if seat is None:
         return False
     if is_buyer_seat(seat):
-        mark(seat, "refunded" if money_back(seat.order, partly=True) else problem, actor=actor, buyers=True)
+        mark(seat, "refunded" if money_back(seat, partly=True) else problem, actor=actor, buyers=True)
     else:
         mark(seat, seat.seating_problem, actor=actor)
     return False
@@ -202,7 +202,7 @@ def _confirm_waiting(event, *, actor, seat_id):
                     registration__status__in=_WAITING).first())
     if seat is None:
         return False
-    problem = "refunded" if money_back(seat.order, partly=True) else ""
+    problem = "refunded" if money_back(seat, partly=True) else ""
     if not problem:
         try:
             with transaction.atomic(), filling_seat(seat):
@@ -226,7 +226,7 @@ def _retry(event, *, member, actor, seat_id):
     if not is_buyer_seat(seat):  # someone else's place waits for them to claim it
         mark(seat, seat.seating_problem, actor=actor)
         return False
-    if money_back(seat.order, partly=True):  # a person may still take it after a part refund; the sweep never does
+    if money_back(seat, partly=True):  # a person may still take it after a part refund; the sweep never does
         mark(seat, "refunded", actor=actor, buyers=True)
         return False
     return not fill_buyer_seat(seat, actor=actor)

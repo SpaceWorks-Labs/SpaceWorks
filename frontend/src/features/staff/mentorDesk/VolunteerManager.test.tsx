@@ -45,6 +45,8 @@ describe('VolunteerManager shift times (screens-03 F17)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Shifts and hours' }))
     // 10:00Z on 20 November is already midnight of the 21st there.
     expect(await screen.findByText(/21.*(12:00|00:00)/)).toBeTruthy()
+    // The zone is named, so nobody takes it for their own clock (screens-01a-r5 L2).
+    expect(screen.getByText(/Nov 21, 2026.*12:00.*GMT\+14 · Volunteer shift/)).toBeTruthy()
   })
 })
 

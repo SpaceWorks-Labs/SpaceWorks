@@ -84,6 +84,9 @@ def main(argv=None):
         if argv[0] == "live":
             # The stream cap is read from LIVE_THREADS: it must be the number of threads actually started.
             os.environ["LIVE_THREADS"] = command[command.index("--threads") + 1]
+        elif argv[0] == "web":
+            # One sync thread per worker cannot hold a stream open: no slots, so screens poll.
+            os.environ["LIVE_THREADS"] = "0"
         os.execvp(command[0], command)
     except DeploymentConfigurationError as exc:
         print(str(exc), file=sys.stderr)

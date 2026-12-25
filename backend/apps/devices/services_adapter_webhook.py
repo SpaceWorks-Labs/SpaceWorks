@@ -25,7 +25,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.core.lock_order import lock_makerspace_rows
+from apps.core.lock_order import lock_audited_rows, lock_makerspace_rows
 from apps.audit import services as audit
 from apps.devices.adapter_access import adapters_enabled, authorize_staff, scoped_adapter
 from apps.devices.models import AdapterWebhook, AdapterWebhookDelivery
@@ -85,7 +85,7 @@ def set_webhook(actor, device_id, url, include_data=False):
     url = _clean_url(url)  # asks the DNS, so never under the lock
     with transaction.atomic():
         makerspace, device = lock_adapter_to_change(actor, device_id)
-        hook = AdapterWebhook.objects.select_for_update().filter(device=device).first()
+        hook = lock_audited_rows(AdapterWebhook.objects.filter(device=device), role="write").first()
         secret = None
         if hook is None:
             hook = AdapterWebhook.objects.create(device=device, makerspace=makerspace, url=url,
@@ -104,7 +104,7 @@ def set_webhook(actor, device_id, url, include_data=False):
 def rotate(actor, device_id):
     with transaction.atomic():
         makerspace, device = lock_adapter_to_change(actor, device_id)
-        hook = AdapterWebhook.objects.select_for_update().filter(device=device).first()
+        hook = lock_audited_rows(AdapterWebhook.objects.filter(device=device), role="write").first()
         if hook is None:
             from rest_framework.exceptions import NotFound
             raise NotFound()
@@ -118,7 +118,7 @@ def rotate(actor, device_id):
 def disable(actor, device_id):
     with transaction.atomic():
         makerspace, device = lock_adapter_to_change(actor, device_id)
-        updated = AdapterWebhook.objects.filter(device=device, enabled=True).update(
+        updated = lock_audited_rows(AdapterWebhook.objects.filter(device=device, enabled=True), role="write").update(
             enabled=False, disabled_at=timezone.now(), disabled_reason="staff")
         if updated:
             audit.record(actor, "devices.adapter_webhook_disabled", makerspace=makerspace, target=device,

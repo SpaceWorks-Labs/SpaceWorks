@@ -165,6 +165,7 @@ it("never submits contact masks when changing a technician's notes", async () =>
   for (const name of ["Email", "Phone (for WhatsApp or SMS)", "Telegram handle (optional)"]) {
     expect(screen.getByRole("textbox", { name })).toBeDisabled();
   }
+  expect(screen.getByText("Open personal data access for this space first to edit contact details.")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Updated" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(writes).toEqual([

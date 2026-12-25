@@ -7,6 +7,11 @@ _COMMAND = "A management command run by the operator or the scheduler: no reques
 _RAIL = "tests/payments/test_recover_money_rail_1_0_0.py::"
 
 EDIT_FLOW_MATRIX = {
+    # No test drives this route with real rows yet, so its state, role and tenancy cells stay uncovered.
+    ("price-drop-open-item-settle", "POST"): E(
+        "generic",
+        seen=["tests/payments/test_price_drop_settle_route_unit.py::PriceDropSettleRouteTests::test_without_the_right_or_the_whole_space_nothing_is_settled"],
+    ),
     ("command", "issue_missing_bills"): E(
         "Command",
         states={

@@ -36,6 +36,7 @@ def test_every_ending_is_a_real_state_of_a_record_that_rolls_back():
         known = {value for value, _name in meta.get_field(ending.state).flatchoices}
         assert label in restorable_labels() and not set(ending.opened) & set(ending.ended)
         assert not known or {*ending.opened, *ending.ended} <= known, label
+        assert all(live in ending.ended and back in ending.ended for live, back in ending.becomes), label
         for name in ending.copied:
             meta.get_field(name)
     for label, (parent, _column) in refunds.ENDS_WITH.items():
@@ -229,6 +230,39 @@ def test_an_ending_whose_money_was_kept_rolls_back_as_usual(world, case, money):
     assert result.back[label, 9]["fields"] == archived and not result.found.tickets_cancelled and not result.outcomes
 
 
+@pytest.mark.parametrize("ended", ["returned", "closed_with_issue"])
+@pytest.mark.parametrize("money", [*sorted(MONEY_BACK), "deposit kept"])
+def test_a_loan_returned_since_does_not_come_back_ready_for_pickup(world, ended, money):
+    label, kind, archived, live, _name = CASES["loan"]
+    result = world({label: {9: archived}}, {label: [_live(label, 9, **{**live, "status": ended})]},
+                   [(1, kind, 9, *MONEY_BACK.get(money, (None, None)))])
+    fields = result.back[label, 9]["fields"]
+    if money == "deposit kept":
+        assert fields == archived and not result.found.tickets_cancelled
+    else:
+        assert (fields["status"], fields["closed_at"]) == ("cancelled", GONE)
+        assert list(result.found.changes[refunds.LOAN]) == [9]  # the label whose units are freed
+        assert len(result.found.tickets_cancelled) == 1 and not result.outcomes
+
+
+def test_the_pickup_sweep_is_told_that_a_returned_deposit_was_settled(world, monkeypatch):
+    """The sweep skips a loan with exactly this record (``void_uncollected_deposit``)."""
+    from apps.audit import services as audit
+
+    label, kind, archived, live, _name = CASES["loan"]
+    written = []
+    monkeypatch.setattr(audit, "record", lambda actor, action, **facts: written.append((actor, action, facts["meta"])))
+    for status, told in (("returned", True), ("expired", False)):
+        row = _live(label, 9, **{**live, "status": status})
+        row._state.fields_cache["makerspace"] = SPACE
+        result = world({label: {9: archived}}, {label: [row]}, [(1, kind, 9, "succeeded", None)])
+        written.clear()
+        refunds.release_ended_loans(result.found.changes, SimpleNamespace(carries=lambda _label: False))
+        assert written == ([(None, "loan.charge_checked", {
+            "request_id": 9, "stage": "pickup_close", "subject_type": "loan_deposit",
+            "deposit_release_assessed": True})] if told else [])
+
+
 def test_a_refund_without_an_ending_says_that_it_comes_back_as_paid(world):
     label = "events.EventRegistration"
     live = _live(label, 9, status="registered", version=2, member=ADA, event=EVENT)
@@ -386,10 +420,11 @@ def _seed(space, case):
         request=space.request, product=product, requested_quantity=2, accepted_quantity=2)
     type(space.request).objects.filter(pk=space.request.pk).update(status="accepted", accepted_at=now)
     space.request.refresh_from_db()
-    return space.request, {"status": "expired", "closed_at": GONE}
+    return space.request, {"status": "returned" if case == "returned loan" else "expired", "closed_at": GONE}
 
 
-KINDS = {"registration": "event_registration", "day pass": "guest_pass", "booking": "booking", "loan": "loan_deposit"}
+KINDS = {"registration": "event_registration", "day pass": "guest_pass", "booking": "booking", "loan": "loan_deposit",
+         "returned loan": "loan_deposit"}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -404,7 +439,7 @@ def test_the_round_trip_of_an_ended_and_refunded_record(space, case, how):
     archive = space.archive()
     type(row)._base_manager.filter(pk=row.pk).update(**end)
     stock = apps.get_model("inventory.InventoryProduct").objects.filter(makerspace=space.row)
-    if case == "loan":  # the live space freed the units when the pickup lapsed
+    if "loan" in case:  # the live space has the units on the shelf again
         stock.update(available_quantity=5, reserved_quantity=0)
     _give_back(space, payment, how)
 
@@ -412,12 +447,14 @@ def test_the_round_trip_of_an_ended_and_refunded_record(space, case, how):
     report = _restore(space.row, archive)
 
     row.refresh_from_db()
+    if case == "returned loan":
+        end["status"] = "cancelled"
     assert row.status == (end["status"] if how else before)
     assert len(preview["tickets_cancelled"]) == len(report["tickets_cancelled"]) == bool(how)
     assert preview["payments_without_subject"]["count"] == 0
     if how:
         assert all(getattr(row, name) == value for name, value in end.items())
-    if case == "loan":
+    if "loan" in case:
         assert stock.values_list("available_quantity", "reserved_quantity").get() == ((5, 0) if how else (3, 2))
 
 
@@ -442,6 +479,25 @@ def test_the_round_trip_of_plan_hours_restored_twice(space):
         _restore(space.row, archive)
         row.refresh_from_db()
         assert row.status == "cancelled" and not hours.filter(booking=row).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_round_trip_of_a_returned_loan_whose_deposit_was_partly_kept(space):
+    from apps.hardware_requests.loan_charges_return import void_uncollected_deposit
+    from apps.payments.models import Refund, RefundCase
+    from tests.backup.test_person_projection import _restore
+
+    row, end = _seed(space, "returned loan")
+    payment = _paid(space, "loan_deposit", row.pk)
+    archive = space.archive()
+    type(row)._base_manager.filter(pk=row.pk).update(**end)
+    now = timezone.now()
+    Refund.objects.create(payment=payment, amount=Decimal("2.00"), currency="usd", provider="manual", method="cash",
+                          status="succeeded", refunded_at=now, settled_at=now, created_by=space.person)
+    _restore(space.row, archive)
+    row.refresh_from_db()
+    void_uncollected_deposit(row, None, stage="pickup_close")
+    assert row.status == "cancelled" and not RefundCase.objects.filter(payment=payment).exists()
 
 
 @pytest.mark.django_db(transaction=True)

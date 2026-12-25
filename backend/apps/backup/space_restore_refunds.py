@@ -27,7 +27,7 @@ AFTER_REFUND = {
     "membership_term": (KEPT, "the term stays cancelled; a revoked membership stays revoked with it"),
     "membership_term_start": (KEPT, "the term stays cancelled; a revoked membership stays revoked with it"),
     "membership_request": (ENDS, "a paid application would admit the person again by itself"),
-    "loan_deposit": (ENDS, "an uncollected loan could be picked up without its deposit"),
+    "loan_deposit": (ENDS, "a closed loan could be picked up again without its deposit"),
     "loan_rental": (ENDS, "the same loan as its deposit"),
     "loan_late_fee": (ENDS, "the same loan as its deposit"),
     "loan_damage": (NAMED, "a fee for damage that happened; the fee gives no right to anything"),
@@ -45,7 +45,10 @@ AFTER_REFUND = {
 
 @dataclass(frozen=True)
 class Ending:
-    """``copied`` is the live end itself: who, when and why, never a value the space stores sealed."""
+    """``copied`` is the live end itself: who, when and why, never a value the space stores sealed.
+
+    ``becomes`` names another end where the live one needs records the backup does not have.
+    """
 
     opened: tuple
     ended: tuple
@@ -53,6 +56,7 @@ class Ending:
     person: str = ""
     named_by: str = ""
     state: str = "status"
+    becomes: tuple = ()
 
 
 ENDINGS = {
@@ -74,8 +78,11 @@ ENDINGS = {
         ("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
          "accepted_awaiting_form", "held"), ("expired", "canceled", "revoked"), ("decided_at", "decided_by"),
         "user", state="state"),
+    # Returned since: the backup knows no handover, and the return sweep would charge rent for one. "Expired"
+    # would tell the borrower that they never came, so the loan comes back cancelled.
     "hardware_requests.HardwareRequest": Ending(
-        ("accepted",), ("cancelled", "expired"), ("closed_by", "closed_at"), "requester"),
+        ("accepted",), ("cancelled", "expired", "returned", "closed_with_issue"), ("closed_by", "closed_at"), "requester",
+        becomes=(("returned", "cancelled"), ("closed_with_issue", "cancelled"))),
     "events.HackathonSubmission": Ending(
         ("draft", "submitted", "locked", "under_review", "judged"), ("withdrawn", "disqualified"), ("version",),
         named_by="title", state="state"),
@@ -90,6 +97,7 @@ ENDS_WITH = {
     "makerspaces.MembershipTerm": ("makerspaces.MakerspaceMembership", "membership_id"),
 }
 LOAN, USED_HOURS = "hardware_requests.HardwareRequest", "bookings.IncludedHoursUsage"
+RETURNED_LOANS = "returned loans"  # beside the labels in ``StaleRows.changes``: loans closed by a return since the backup
 
 
 def money_back(makerspace_id, archive=None):
@@ -168,8 +176,10 @@ def _end(archive, found, label, ending, asked):
         found.explained |= asked[live.pk]
         if live.pk in found.changes[label]:
             continue  # already ended by its order's seat
+        if label == LOAN and state in dict(ending.becomes):
+            found.changes[RETURNED_LOANS][live.pk] = {}
         found.changes[label][live.pk] = {
-            ending.state: state,
+            ending.state: dict(ending.becomes).get(state, state),
             **{name: meta.get_field(name).value_from_object(live) for name in ending.copied}}
         person = getattr(live, ending.person) if ending.person else None
         name = live
@@ -193,7 +203,17 @@ def _admission_over(application):
 
 
 def release_ended_loans(changes, archive):
-    """The backup's stock still holds the units of a loan that comes back closed: free them."""
+    """The backup's stock still holds the units of a loan that comes back closed: free them.
+
+    The deposit of a returned loan was settled at the return. The pickup sweep would take the
+    cancelled loan for an uncollected one and offer the part that was kept back as well.
+    """
+    from apps.audit import services as audit
+
+    for loan in _live(LOAN, changes.get(RETURNED_LOANS, ())).select_related("makerspace").order_by("pk"):
+        audit.record(None, "loan.charge_checked", makerspace=loan.makerspace, target=loan, meta={
+            "request_id": loan.pk, "stage": "pickup_close", "subject_type": "loan_deposit",
+            "deposit_release_assessed": True})
     if not changes.get(LOAN) or not archive.carries("inventory.InventoryProduct"):
         return 0  # the live stock stays, and it freed them already
     from apps.inventory.availability_shop_restore import release_closed_loans

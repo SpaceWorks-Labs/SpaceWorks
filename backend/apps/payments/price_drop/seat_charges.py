@@ -68,7 +68,7 @@ def seat_charges(registration):
     first, changes, downgraded = sources(registration)
     changed = bool(changes) or downgraded > ZERO
     item = f"registration:{registration.pk}"
-    recorded = open_items.for_registration(registration.event.makerspace_id, registration.pk)
+    recorded = open_items.rows_for_registration(registration.event.makerspace_id, registration.pk)
     rows = [first, *changes]
     charges = {}
     # A cheaper ticket was paid back from the first charge, and beyond that from the changes.
@@ -79,12 +79,16 @@ def seat_charges(registration):
         downgraded -= taken
         left = max(part - taken - offered(payment, item), ZERO)
         # A refund on a group order's one charge cannot be told apart from another seat's.
-        hand = min(open_items.hand_refunds(payment), left) if own else ZERO
+        kept = recorded.get(payment.pk, [])
+        refunds = open_items.place_refunds(payment) if own else []
+        hand = min(sum((amount for _when, amount in refunds), ZERO), left)
         left -= hand
-        kept = recorded.get(payment.pk)
-        if kept is not None:
-            since = open_items.hand_refunds(payment, kept["since"]) if own else ZERO
-            left -= max(kept["recorded"] - since, ZERO)
+        if own:  # an open item a hand refund already paid is not taken off twice
+            standing = open_items.replay(kept, refunds)
+            left -= standing.open + standing.settled
+        else:
+            left -= sum((Decimal(row.meta.get("amount") or 0) for row in kept
+                         if row.action == open_items.RECORDED), ZERO)
         charges[index] = SeatCharge(payment, max(left, ZERO), hand)
     ordered = [charges[index] for index in [*range(1, len(rows)), 0] if index in charges]
     return ordered, changed

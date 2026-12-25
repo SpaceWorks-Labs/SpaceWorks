@@ -29,8 +29,8 @@ def find(monkeypatch, *, paid_in, space, paid, now):
     monkeypatch.setattr(EventRegistration, "objects", Rows([SimpleNamespace(pk=9, ticket_type_id=None,
                                                               event=SimpleNamespace(makerspace_id=1))]))
     monkeypatch.setattr(seat_charges, "sources", lambda row: ((payment, payment.amount, True), [], Decimal(0)))
-    monkeypatch.setattr(open_items, "for_registration", lambda *a: {})
-    monkeypatch.setattr(open_items, "hand_refunds", lambda *a, **k: Decimal(0))
+    monkeypatch.setattr(open_items, "rows_for_registration", lambda *a: {})
+    monkeypatch.setattr(open_items, "place_refunds", lambda *a: [])
     monkeypatch.setattr(quote_currency, "space_currency", lambda makerspace: space)
     monkeypatch.setattr(shares, "refundable_balance", lambda row: row.amount)
     collector = preview.Collector()

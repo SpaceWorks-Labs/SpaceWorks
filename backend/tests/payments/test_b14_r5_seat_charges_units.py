@@ -40,9 +40,11 @@ def drop(monkeypatch, *, first, changes=(), downgraded=0, now, hand=None, kept=N
     monkeypatch.setattr(EventRegistration, "objects", Rows([registration]))
     monkeypatch.setattr(quote_currency, "space_currency", lambda makerspace: "USD")
     monkeypatch.setattr(seat_charges, "sources", lambda row: (first, list(changes), Decimal(downgraded)))
-    monkeypatch.setattr(open_items, "for_registration", lambda *a: kept or {})
-    monkeypatch.setattr(open_items, "hand_refunds",
-                        lambda payment, since=None: Decimal(0) if since else Decimal(hand.get(payment.pk, 0)))
+    monkeypatch.setattr(open_items, "rows_for_registration", lambda *a: {
+        pk: [SimpleNamespace(action=open_items.RECORDED, created_at=item["since"],
+                             meta={"amount": str(item["recorded"])})] for pk, item in (kept or {}).items()})
+    monkeypatch.setattr(open_items, "place_refunds", lambda payment, seat=None: [
+        (timezone.now() - timedelta(days=1), Decimal(hand[payment.pk]))] if payment.pk in hand else [])
     monkeypatch.setattr(shares, "refundable_balance",
                         lambda payment: Decimal(balance.get(payment.pk, payment.amount)))
     return find_tickets.find_tickets(SimpleNamespace(
@@ -142,15 +144,17 @@ def test_a_save_records_the_left_over_and_a_preview_names_it(monkeypatch):
 
 
 def test_an_open_item_is_less_what_was_settled_and_refunded_by_hand(monkeypatch):
-    def row(action, amount):
-        return SimpleNamespace(action=action, created_at=timezone.now(),
+    start = timezone.now()
+
+    def row(action, amount, hour):
+        return SimpleNamespace(action=action, created_at=start + timedelta(hours=hour),
                                meta={"registration_id": 9, "payment_id": 1, "amount": amount})
 
-    rows = [row(open_items.RECORDED, "25"), row(open_items.SETTLED, "5")]
+    rows = [row(open_items.RECORDED, "25", 0), row(open_items.SETTLED, "5", 2)]
     monkeypatch.setattr(open_items, "_rows", lambda *a, **k: rows)
     monkeypatch.setattr(open_items.Payment, "objects",
                         SimpleNamespace(filter=lambda **_: [charge(1, "300")]))
-    monkeypatch.setattr(open_items, "hand_refunds", lambda payment, since=None: Decimal(8))
+    monkeypatch.setattr(open_items, "place_refunds", lambda *a: [(start + timedelta(hours=1), Decimal(8))])
     assert [item["amount"] for item in open_items.open_items(1)] == ["12"]
-    monkeypatch.setattr(open_items, "hand_refunds", lambda payment, since=None: Decimal(20))
+    monkeypatch.setattr(open_items, "place_refunds", lambda *a: [(start + timedelta(hours=1), Decimal(20))])
     assert open_items.open_items(1) == []

@@ -49,8 +49,8 @@ def drop(monkeypatch, *, listed, paid, now, held=HELD, charged="", refundable=""
     changes = [(charge(5, more), more, True)] if more > 0 else []
     monkeypatch.setattr(seat_charges, "sources", lambda row: (
         (payment, listed_amount, not seat), changes, max(-more, Decimal(0))))
-    monkeypatch.setattr(open_items, "for_registration", lambda *a: {})
-    monkeypatch.setattr(open_items, "hand_refunds", lambda *a, **k: Decimal(0))
+    monkeypatch.setattr(open_items, "rows_for_registration", lambda *a: {})
+    monkeypatch.setattr(open_items, "place_refunds", lambda *a: [])
     monkeypatch.setattr(EventRegistration, "objects", Rows([registration]))
     monkeypatch.setattr(quote_currency, "space_currency", lambda makerspace: "usd")
     monkeypatch.setattr(shares, "refundable_balance", lambda row: Decimal(refundable) if refundable and row.pk == 4 else row.amount)

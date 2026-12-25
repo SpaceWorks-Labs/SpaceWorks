@@ -187,7 +187,9 @@ def request_eligible(envelope):
     if envelope.event in {"awaiting_payment", "payment_due"}:
         from apps.payments.models import Payment
         from .membership_plan_promise import unpayable_admissions
-        if unpayable_admissions(row.makerspace_id).filter(pk=row.pk).exists():  # nothing invites money then
+        from apps.payments.checkout_coordination import settlement_pending_ids
+        if (row.admission_payment_id in settlement_pending_ids(row.makerspace_id)  # staff are deciding it
+                or unpayable_admissions(row.makerspace_id).filter(pk=row.pk).exists()):  # nothing invites money then
             return False
         return bool(row.admission_payment_id and scoped(Payment, row.makerspace_id).filter(
             pk=row.admission_payment_id, status="pending", member_id=row.user_id,

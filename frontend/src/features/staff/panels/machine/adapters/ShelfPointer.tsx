@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Callout, Field } from "../../../../../components/ui";
+import { WholeSpaceFieldset } from "../../../units/unitLimit";
 import type { AdapterSummary } from "./adaptersApi";
 import { useTargetLabel } from "./bindingTargets";
 import { ShelfCalibrate } from "./ShelfCalibrate";
@@ -32,7 +33,7 @@ export function ShelfPointer({ makerspaceId, adapter }: { makerspaceId: number; 
         onClick={() => setMode(row.key)}>{row.label}</button>)}</div>
     {active === "indicate" ? <ShelfIndicate key={binding.id} makerspaceId={makerspaceId} binding={binding} /> : null}
     {active === "walk" ? <ShelfWalk key={binding.id} makerspaceId={makerspaceId} binding={binding} /> : null}
-    {active === "limits" ? <ShelfPointerLimits key={binding.id} makerspaceId={makerspaceId} binding={binding} /> : null}
+    {active === "limits" ? <WholeSpaceFieldset makerspaceId={makerspaceId}><ShelfPointerLimits key={binding.id} makerspaceId={makerspaceId} binding={binding} /></WholeSpaceFieldset> : null}
     {active === "calibrate" ? <ShelfCalibrate key={binding.id} makerspaceId={makerspaceId} binding={binding} /> : null}
   </div>;
 }

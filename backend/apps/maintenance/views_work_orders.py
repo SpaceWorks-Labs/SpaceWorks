@@ -200,6 +200,16 @@ class WorkOrderMoveView(APIView):
         return Response(WorkOrderSerializer(order).data)
 
 
+def _may_choose(actor, order, person_id):
+    """Limited staff assign the people of their unit (963, 2240); whoever has the order already may keep it."""
+    from apps.makerspaces.staff_limits import visible_user_ids
+
+    from .repairs import areas
+    action = areas.MANAGER_ACTION[areas.SUBJECT_AREA[order.subject_type]]
+    reach = visible_user_ids(actor, order.makerspace_id, action)
+    return reach is None or person_id == order.assignee_id or person_id in reach
+
+
 class WorkOrderAssignView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -212,6 +222,6 @@ class WorkOrderAssignView(APIView):
         payload.is_valid(raise_exception=True)
         assignee_id = payload.validated_data["assignee_id"]
         assignee = User.objects.filter(pk=assignee_id).first() if assignee_id else None
-        if assignee_id and assignee is None:
+        if assignee_id and (assignee is None or not _may_choose(request.user, order, assignee_id)):
             raise serializers.ValidationError({"assignee_id": gettext("Assign a staff member of this makerspace.")})
         return Response(WorkOrderSerializer(service.assign(request.user, order, assignee)).data)

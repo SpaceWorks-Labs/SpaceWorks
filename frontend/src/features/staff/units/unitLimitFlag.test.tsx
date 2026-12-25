@@ -24,3 +24,11 @@ describe("useUnitLimited", () => {
     expect(staffRequest).not.toHaveBeenCalled();
   });
 });
+
+// backend-B15-r4 F2: these two screens read the server's flag too, not the unit list (which is empty for them here).
+it.each(["MakerspaceEmailSettings", "VolunteerQueue"])("%s asks useUnitLimited", async (name) => {
+  const sources = import.meta.glob(["../MakerspaceEmailSettings.tsx", "../../community/staff/VolunteerQueue.tsx"], { query: "?raw", import: "default", eager: true });
+  const source = Object.entries(sources).find(([path]) => path.endsWith(`${name}.tsx`))![1] as string;
+  expect(source).toContain("useUnitLimited(");
+  expect(source).not.toContain("data?.scoped");
+});

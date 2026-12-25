@@ -9,7 +9,7 @@ import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { useOperationId } from "../../staff/eventProgramme/useOperationId";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
-import { useMemberUnits } from "../../staff/units/unitsApi";
+import { useUnitLimited } from "../../staff/units/unitLimit";
 import { communityKeys, communityStaffApi } from "../api";
 import { entryStatusLabel, hoursLabel } from "../labels";
 import { VolunteerCredits } from "./VolunteerCredits";
@@ -28,7 +28,7 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
     onSuccess: () => { setRejecting(null); return refresh(); } });
   const importShifts = useMutation({ mutationFn: () => communityStaffApi.importShifts(makerspaceId), onSuccess: refresh });
   // The import covers the whole space, so the server refuses it for staff limited to a unit; say so up front.
-  const unitLimited = useMemberUnits(makerspaceId).data?.scoped === true;
+  const unitLimited = useUnitLimited(makerspaceId);
   const operationId = useOperationId();
   const adding = useRef(false);
   const add = useMutation({

@@ -14,7 +14,7 @@ import { SpaceEmailSender } from "./SpaceEmailSender";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { keepTyped } from "../../lib/keepTyped";
-import { useMemberUnits } from "./units/unitsApi";
+import { useUnitLimited } from "./units/unitLimit";
 
 type NotificationRecipient = {
   id: number;
@@ -39,7 +39,7 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
   const recipients = useStaffGet<NotificationRecipient[]>(["notification-recipients", makerspace.id],
     `/admin/makerspace/${makerspace.id}/notification-recipients`);
   // Who gets the space's mail is a whole-space choice: staff limited to a unit read it (decision 2252).
-  const readOnly = useMemberUnits(makerspace.id).data?.scoped === true;
+  const readOnly = useUnitLimited(makerspace.id);
   const recipientsDirty = (recipients.data ?? []).some(recipient => (recipientChecks[recipient.id] ?? recipient.receives_notifications) !== recipient.receives_notifications);
   const saveRecipients = useMutation({
     mutationFn: () =>

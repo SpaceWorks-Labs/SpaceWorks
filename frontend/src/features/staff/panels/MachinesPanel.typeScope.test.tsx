@@ -94,3 +94,12 @@ describe("Machines console per machine-type scope", () => {
     expect(requested("/machine-types/3/job-settings")).toBe(false);
   });
 });
+
+it.each([
+  [false, "No machine types here yet. Ask your space manager to add one or to give you access."],
+  [true, "No machine types yet. Add your first machine type."],
+])("an empty space tells each role what it can do itself (may add types: %s)", async (canConfigureMachineTypes, message) => {
+  mount([], [], { canConfigureMachineTypes });
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.queryAllByRole("button", { name: "Add machine type" })).toHaveLength(canConfigureMachineTypes ? 1 : 0);
+});

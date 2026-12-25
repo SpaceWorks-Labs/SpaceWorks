@@ -217,6 +217,7 @@ function MachinesWorkspace({
     );
   }
 
+  const noTypes = canConfigureMachineTypes ? t`No machine types yet. Add your first machine type.` : t`No machine types here yet. Ask your space manager to add one or to give you access.`;
   const typeMachines = shownType
     ? allMachines.filter((machine) => machine.machine_type.id === shownType.id)
     : [];
@@ -276,8 +277,8 @@ function MachinesWorkspace({
           : poolQuery.isError ? { size: "banner", tone: "warn", lead: isRetryable(poolQuery.error) ? t`Couldn’t load consumable pools. Try again before starting work.` : poolQuery.error?.message ?? t`This content is no longer available for your access.`, action: isRetryable(poolQuery.error) ? { label: t`Retry`, onClick: () => { void poolQuery.refetch(); } } : undefined } : undefined}
         body={{ kind: "rows", rows: <><MachineTypeCards machineTypes={reachableTypes} machines={allMachines}
           machinesLoading={machines.isLoading} machinesFailed={machines.isError} typesLoading={machineTypes.isLoading}
-          typesFailed={machineTypes.isError} hrefFor={hrefFor} />{settings}</> }}
-        empty={{ message: t`No machine types available. Add your first machine type or ask your space manager for access.` }} detail={detail} />}
+          typesFailed={machineTypes.isError} hrefFor={hrefFor} emptyMessage={noTypes} />{settings}</> }}
+        empty={{ message: noTypes }} detail={detail} />}
     {machinePayments.dialog}
     {wizardOpen ? <MachineTypeWizard makerspaceId={makerspaceId} onClose={() => setWizardOpen(false)} enabledFeatures={enabledFeatures} machineServiceEnabled={machineServiceEnabled}
       printerAdapter={printerAdapter} hrefFor={tabHref} /> : null}

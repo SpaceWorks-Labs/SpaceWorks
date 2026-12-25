@@ -12,6 +12,8 @@ type Props = {
   typesLoading: boolean;
   typesFailed: boolean;
   hrefFor: (machineType: MachineType) => string;
+  /** What this viewer can do about an empty console: add a type, or ask for one. */
+  emptyMessage: string;
 };
 
 // Only the states worth surfacing on a card. `idle` is the resting state and says nothing;
@@ -45,6 +47,7 @@ export function MachineTypeCards({
   typesLoading,
   typesFailed,
   hrefFor,
+  emptyMessage,
 }: Props) {
   if (typesLoading) {
     return (
@@ -57,7 +60,7 @@ export function MachineTypeCards({
   // operator their console is empty when it is merely broken.
   if (!typesFailed && !machineTypes.length) {
     return (
-      <EmptyState message={t`No machine types available. Ask your space manager to configure your machine access.`} />
+      <EmptyState message={emptyMessage} />
     );
   }
 

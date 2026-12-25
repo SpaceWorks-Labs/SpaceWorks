@@ -3,13 +3,15 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ErrorText, Field, Modal } from "../../../../components/ui";
 import { StructuredApiError, staffRequest } from "../../../../lib/api";
+import { MachineScopePicker, type MachineScope } from "./MachineScopePicker";
 import { StaffRoleFields, validRoleSet, type RoleDraft } from "./StaffRoleEditor";
 import { needsMachineScope, staffRoleErrorText, type StaffRolesPolicy } from "./staffRolesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 const LIMIT = 50;
-type Row = { email: string; role: string };
+type Row = MachineScope & { email: string; role: string };
+const NO_MACHINES: MachineScope = { machine_type_ids: [], machine_ids: [] };
 type Result = { invited: number; invitation_ids: number[]; delivery: string[] };
 
 /** Emails pasted one per line (or separated by commas/semicolons), as `asha@x.org` or `Asha Rao <asha@x.org>`, deduplicated. */
@@ -41,8 +43,9 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
     mutationFn: () => staffRequest<Result>(`/admin/makerspaces/${space}/staff-roles/bulk-invite/`, { method: "POST", body: JSON.stringify({
       invites: rows.map(row => {
         const roles = row.role ? [row.role] : draft.roles;
-        const scoped = needsMachineScope(policy, roles);
-        return { email: row.email.trim(), roles, machine_type_ids: scoped ? draft.machine_type_ids : [], machine_ids: scoped ? draft.machine_ids : [] };
+        // A row with its own role has its own machines; the default ones belong to the default roles only.
+        const { machine_type_ids, machine_ids } = needsMachineScope(policy, roles) ? (row.role ? row : draft) : NO_MACHINES;
+        return { email: row.email.trim(), roles, machine_type_ids, machine_ids };
       }) }) }),
     onSuccess: result => {
       const failed = result.delivery.filter(status => status !== "sent").length;
@@ -55,10 +58,11 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
   const addPasted = () => {
     const next = parseEmails(paste).filter(email => !rows.some(row => row.email.toLowerCase() === email.toLowerCase()));
     const room = LIMIT - rows.length;
-    setRows(current => [...current, ...next.slice(0, room).map(email => ({ email, role: "" }))]);
+    setRows(current => [...current, ...next.slice(0, room).map(email => ({ email, role: "", ...NO_MACHINES }))]);
     setPaste(next.slice(room).join("\n"));
     setLeft(Math.max(0, next.length - room));
   };
+  const change = (index: number, patch: Partial<Row>) => setRows(current => current.map((item, at) => at === index ? { ...item, ...patch } : item));
   const usesDefault = rows.some(row => !row.role);
   const ready = rows.length > 0 && rows.every(row => row.email.includes("@")) && (!usesDefault || validRoleSet(policy, draft.roles));
   const failedText = (() => {
@@ -79,13 +83,16 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
         {rows.length ? <ul className="grid gap-2" aria-label={t`People to invite`}>{rows.map((row, index) => <li key={index}
           className="grid gap-2 rounded-lg border border-line p-2 sm:grid-cols-[1fr_14rem_auto] sm:items-end">
           <Field label={t`Email ${ph({ number: index + 1 })}`}><input className="desk-input w-full" type="email" required maxLength={254} value={row.email}
-            onChange={event => setRows(current => current.map((item, at) => at === index ? { ...item, email: event.target.value } : item))} /></Field>
+            onChange={event => change(index, { email: event.target.value })} /></Field>
           <Field label={t`Role`}><select className="desk-input w-full" value={row.role}
-            onChange={event => setRows(current => current.map((item, at) => at === index ? { ...item, role: event.target.value } : item))}>
+            onChange={event => change(index, { role: event.target.value, ...(needsMachineScope(policy, [event.target.value]) ? {} : NO_MACHINES) })}>
             <option value="">{t`Default roles (below)`}</option>
             {policy.grantable_roles.map(role => <option key={role.slug} value={role.slug}>{role.name}</option>)}
           </select></Field>
           <button type="button" className="desk-button min-h-11" onClick={() => setRows(current => current.filter((_, at) => at !== index))}>{t`Remove`}</button>
+          {row.role && needsMachineScope(policy, [row.role]) ? <div role="group" className="min-w-0 sm:col-span-3" aria-label={t`Machines for ${ph({ email: row.email })}`}>
+            <MachineScopePicker types={policy.machine_types} machines={policy.machines ?? []} value={row} onChange={scope => change(index, scope)} />
+          </div> : null}
         </li>)}</ul> : <p className="text-sm text-muted">{t`No one on the list yet.`}</p>}
         <p role="status" className="text-sm text-muted">{t`${ph({ rowsCount: rows.length })} of ${LIMIT}`}
           {left ? <strong className="block text-ink">{plural(ph({ left }), { one: "# address was not added. Invite 50 at a time.", other: "# addresses were not added. Invite 50 at a time." })}</strong> : null}</p>

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../../lib/api/errors";
@@ -52,6 +52,25 @@ describe("decision 248: bulk staff invitations", () => {
     expect(JSON.parse(staffRequest.mock.calls[0][1].body).invites).toEqual([
       { email: "a@x.org", roles: ["event_manager"], machine_type_ids: [], machine_ids: [] },
       { email: "b@x.org", roles: ["booking_manager"], machine_type_ids: [], machine_ids: [] },
+    ]);
+  });
+
+  it("gives a Machine Manager on their own row their own machines (persona-fx-setup F9)", async () => {
+    staffRequest.mockResolvedValue({ invited: 2, invitation_ids: [1, 2], delivery: ["sent", "sent"] });
+    const scoped: StaffRolesPolicy = { ...policy, machine_types: [{ id: 3, name: "Laser cutter" }],
+      grantable_roles: [...policy.grantable_roles, { slug: "machine_manager", name: "Machine Manager", combinable: true }] };
+    render(<QueryClientProvider client={new QueryClient()}><StaffBulkInviteDialog space={7} policy={scoped} onClose={vi.fn()} onDone={vi.fn()} /></QueryClientProvider>);
+    fireEvent.change(screen.getByLabelText(/Paste email addresses/), { target: { value: "a@x.org\nb@x.org" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add to the list" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Event Manager/ }));
+    expect(screen.queryByRole("group", { name: "Machines for b@x.org" })).toBeNull();
+    fireEvent.change(screen.getAllByLabelText("Role")[1], { target: { value: "machine_manager" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Machines for b@x.org" })).getByRole("checkbox", { name: "Laser cutter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send 2 invitations" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalled());
+    expect(JSON.parse(staffRequest.mock.calls[0][1].body).invites).toEqual([
+      { email: "a@x.org", roles: ["event_manager"], machine_type_ids: [], machine_ids: [] },
+      { email: "b@x.org", roles: ["machine_manager"], machine_type_ids: [3], machine_ids: [] },
     ]);
   });
 

@@ -95,6 +95,42 @@ def test_deletion_leaves_an_ordinary_alert_that_takes_back_a_new_provider(
     assert not SocialIdentity.objects.filter(user=user).exists()
 
 
+@pytest.mark.parametrize("case", ["one hour", "ninety days", "not pending"])
+def test_using_the_link_keeps_the_account_until_the_restore_mail_has_run_out(
+        mail, resets, django_capture_on_commit_callbacks, monkeypatch, case):  # noqa: F811
+    from types import SimpleNamespace
+
+    from apps.accounts import account_purge, security_alerts
+    from apps.accounts.account_restore import restorable
+
+    user = person("rules-purge")
+    with django_capture_on_commit_callbacks(execute=True):
+        security_alerts.create(user, "new_device")
+    token = _token(mail, "security_login_new_device")
+    before = timezone.now()
+    due = before + (timedelta(hours=1) if case == "one hour" else timedelta(days=90))
+    if case != "not pending":
+        _delete(user, django_capture_on_commit_callbacks)
+        User.objects.filter(pk=user.pk).update(deletion_purge_after=due)
+    used = _not_me(token, django_capture_on_commit_callbacks)
+    assert used.status_code == 200 and used.data["deletion_pending"] is (case != "not pending"), used.data
+    user.refresh_from_db()
+    if case == "not pending":
+        assert user.deletion_purge_after is None
+        return
+    if case == "ninety days":
+        assert user.deletion_purge_after == due
+        return
+    assert user.deletion_purge_after >= before + timedelta(hours=48)
+    later = timezone.now() + timedelta(hours=2)
+    monkeypatch.setattr(account_purge, "timezone", SimpleNamespace(now=lambda: later))
+    counts = {"purged": 0, "skipped": 0, "failed": 0}
+    account_purge.purge_account(user.pk, counts)
+    user.refresh_from_db()
+    assert counts == {"purged": 0, "skipped": 0, "failed": 0}
+    assert user.purge_started_at is None and restorable(user, now=later) is True
+
+
 def test_an_account_whose_address_moved_cannot_be_linked_until_the_link_expires(
         mail):  # noqa: F811
     from apps.accounts.account_merge_eligibility import source_refusal

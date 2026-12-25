@@ -92,11 +92,11 @@ def _preflight(space, key):
     from apps.events.models import Event
     from apps.events.services_preflight import preflight
     from unittest import mock
-    from apps.events import transfers
+    from apps.events import transfer_window
     function = SimpleNamespace(**{'__module__': 'apps.events.transfers', '__name__': '_accept'})
     values = {'actor': space._d13_member.user, 'registration': space._d13_registration,
               'transfer_id': space._d13_r25b_transfer.pk, 'transfer_token_digest': space._d13_r25b_transfer.token_digest}
-    with mock.patch.object(transfers, 'transfer_window_open', return_value=True):
+    with mock.patch.object(transfer_window, 'transfer_window_open', return_value=True):
         return _raised(lambda: preflight(function, values, Event.objects.get(pk=space._d13_event.pk)))
 
 

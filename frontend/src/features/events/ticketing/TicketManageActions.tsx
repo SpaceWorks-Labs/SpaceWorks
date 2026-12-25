@@ -10,11 +10,14 @@ import { changeTicketType, previewTicketChange, safeCheckoutUrl, type OpenTransf
 import { BoxArt } from "../../../components/BoxSpinner";
 import { TransferCard } from "./TransferCard";
 
+/** `needs_approval`: staff approve every guest of this event, so nobody can pass a ticket on (decision 2361). */
+export type TransferState = "allowed" | "payment_due" | "needs_approval" | "unavailable";
+
 type Props = {
   makerspaceId: number; makerspaceSlug: string; registrationId: number; status: string;
   event: { public_token: string; starts_at: string; timezone_name?: string }; currentTicketTypeId?: number | null;
   /** From the ticket: the server decides, so nobody types an address only to be refused (journeys-leads-2 F5). */
-  transfer?: "allowed" | "payment_due" | "unavailable";
+  transfer?: TransferState;
   transferOffer?: OpenTransferOffer | null;
 };
 
@@ -36,6 +39,8 @@ export function TicketManageActions({ makerspaceId, makerspaceSlug, registration
     {transfer === "payment_due" ? <Card><h2 className="title-section">{t`Transfer this ticket`}</h2>
       <p className="mt-2 text-sm text-muted">{t`Something is still owed on this ticket. Pay it first, then you can pass the ticket on.`}</p>
       <a className="desk-button mt-3 w-fit" href={tenantPath("member/payments")}>{t`See what you owe`}</a></Card> : null}
+    {transfer === "needs_approval" ? <Card><h2 className="title-section">{t`Pass this ticket on`}</h2>
+      <p className="mt-2 text-sm text-muted">{t`You can't pass this ticket on, because the organisers approve every guest of this event. If you can't come, give your place back, or ask the organisers.`}</p></Card> : null}
     <ChangeTypeCard makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={registrationId}
       publicToken={event.public_token} currentTicketTypeId={currentTicketTypeId ?? null} />
   </div>;

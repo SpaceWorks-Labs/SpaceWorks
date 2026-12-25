@@ -29,4 +29,5 @@ def test_the_ticket_offers_exactly_what_the_offer_would_accept(monkeypatch, wind
 
 def test_the_ticket_answer_documents_the_field():
     from apps.events.credentials.serializers_ticket import ProgrammeTicketSerializer
-    assert set(ProgrammeTicketSerializer().fields["transfer"].choices) == {"allowed", "payment_due", "unavailable"}
+    assert set(ProgrammeTicketSerializer().fields["transfer"].choices) == {
+        "allowed", "payment_due", "needs_approval", "unavailable"}

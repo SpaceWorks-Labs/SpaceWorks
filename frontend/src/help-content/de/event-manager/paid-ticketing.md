@@ -29,7 +29,7 @@ Gib unter **Zusatzoptionen** jedem Extra einen Namen, eine Art (Set, Essen, Merc
 
 ## Verkaufsregeln
 
-Erlaube unter **Verkaufsregeln**, dass Teilnehmende ihr Ticket an jemand anderen weitergeben oder den Tickettyp wechseln. Wähle **Verkaufsregeln speichern**.
+Erlaube unter **Verkaufsregeln**, dass Teilnehmende ihr Ticket an jemand anderen weitergeben oder den Tickettyp wechseln. Wähle **Verkaufsregeln speichern**. Bei einer Veranstaltung, bei der du jede Anmeldung freigibst, kann niemand ein Ticket weitergeben: Teilnehmende geben ihren Platz zurück oder fragen dich.
 
 ## Reihenpässe
 

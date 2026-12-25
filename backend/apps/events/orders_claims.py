@@ -17,7 +17,7 @@ from .exceptions import DuplicateRegistration
 from .models import EventOrder, EventOrderSeat
 from .orders_attendees import token_digest
 from .orders_context import filling_seat
-from .orders_errors import OrderRefused
+from .orders_errors import OrderRefused, held_after_refusal
 from .orders_money_back import money_back
 from .services_write_boundary import event_write
 from .transfer_recipient import prepared_answers
@@ -97,9 +97,15 @@ def claim(token, *, user, values=None):
     seat = open_claim(token, user)
     if seat.status == EventOrderSeat.Status.CLAIMED:
         return seat.registration
-    with noting_problem(seat, user), prepared_answers(seat.event, user, values or {}):
-        return _claim(seat.event, member=user, actor=user, seat_id=seat.pk, values=values or {},
-                      claim_token_digest=token_digest(token))
+    try:
+        with noting_problem(seat, user), prepared_answers(seat.event, user, values or {}):
+            return _claim(seat.event, member=user, actor=user, seat_id=seat.pk, values=values or {},
+                          claim_token_digest=token_digest(token))
+    except OrderRefused:
+        held = held_after_refusal(open_claim, token, user, EventOrderSeat.Status.CLAIMED)
+        if held is None:
+            raise
+        return held
 
 
 @event_write

@@ -26,3 +26,13 @@ class OrderRefused(APIException):
         self.status_code = STATUS.get(code, 409)
         super().__init__({"detail": detail, "code": code, **extra})
         self.code = code
+
+
+def held_after_refusal(open_link, token, user, taken_status):
+    """What `user` holds from this link after all: a second equal request loses the lock to the first and is refused,
+    although the ticket is theirs (screens-05-r3 F3). None when the refusal stands."""
+    try:
+        row = open_link(token, user)
+    except OrderRefused:
+        return None
+    return row.registration if row.status == taken_status else None

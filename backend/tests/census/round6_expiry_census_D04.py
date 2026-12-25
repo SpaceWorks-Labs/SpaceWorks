@@ -92,11 +92,11 @@ def whatsapp_session(case, patch):
 
 
 def transfer_window(case, patch):
-    from apps.events import transfers
+    from apps.events import transfer_window as transfers
     from apps.events.models import Event, EventRegistration
 
     start = case.bounds[1]
-    event = NS(starts_at=start, status="published", Status=Event.Status)
+    event = NS(starts_at=start, status="published", Status=Event.Status, registration_requires_approval=False)
     registration = NS(event=event, status=EventRegistration.Status.REGISTERED)
     for hours in (2, 0, None):
         settings_row = NS(transfers_allowed=True, transfer_cutoff_hours=hours)
@@ -268,7 +268,7 @@ CASES = {key(module, name): point_adapter(key(module, name), witnesses) for modu
     ("makerspaces.models_membership_invites", "MembershipInviteLink.live", invite_link),
     ("accounts.recovery_locks", "usable", recovery_envelope),
     ("integrations.notification_wa_window", "in_session_window", whatsapp_session),
-    ("events.transfers", "transfer_window_open", transfer_window),
+    ("events.transfer_window", "transfer_window_open", transfer_window),
     ("events.capacity", "effective_registration_cutoff", registration_cutoff),
     ("events.capacity", "registration_is_open", registration_open),
     ("events.ticket_tiers", "_finished", ticket_sales),

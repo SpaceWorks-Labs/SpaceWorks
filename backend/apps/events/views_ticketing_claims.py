@@ -117,7 +117,7 @@ class TicketTransferAcceptView(MemberOrderView):
     @extend_schema(tags=["Member events"], summary="Preview a ticket offered to me", request=None,
                    responses={200: ClaimPreviewSerializer, **ERRORS})
     def get(self, request, token):
-        from .transfers import open_offer
+        from .transfers import open_offer, require_no_approval
         from .services_write_boundary import read_boundary
         transfer = open_offer(token, request.user)
         def revalidate(fresh):
@@ -130,6 +130,8 @@ class TicketTransferAcceptView(MemberOrderView):
                            command="views_ticketing_claims.TicketTransferAcceptView.get", revalidate=revalidate) as event:
             registration = transfer.registration
             taken = transfer.status == "accepted"
+            if not taken:
+                require_no_approval(event)  # before the person fills in anything (decision 2361)
             matches = taken or (request.user.email or "").strip().lower() == transfer.to_email
             return Response({"event_id": event.pk, "makerspace_id": event.makerspace_id,
                              "makerspace_slug": event.makerspace.slug, "event_title": event.title,

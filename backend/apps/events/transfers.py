@@ -1,8 +1,8 @@
 """Ticket transfers (release 2 L6, G32): hand a confirmed ticket to someone else.
 
 Allowed only when the space has `events.transfers` on, the organiser allows transfers on
-this event, the registration is confirmed and the transfer cutoff has not passed
-(`transfer_not_allowed` otherwise). The sender names an email; the recipient gets a
+this event, nobody has to be approved for it (decision 2361), the registration is confirmed and
+the transfer cutoff has not passed (`transfer_not_allowed` otherwise). The sender names an email; the recipient gets a
 single-use link (stored as a SHA-256 digest), signs in with that verified address and
 accepts. Then, under the event write boundary, the registration moves to the recipient:
 contact details from their account, a rotated check-in credential (the old QR stops
@@ -24,30 +24,16 @@ from apps.audit.services import record
 from .host_waivers import stamp_host_waiver
 from .models import EventRegistration, EventTicketTransfer
 from .orders_attendees import token_digest
-from .orders_errors import OrderRefused
+from .orders_errors import OrderRefused, held_after_refusal
 from .services_registration_preparation import attach_answers
 from .services_write_boundary import event_write
 from .transfer_closing import close_waiting_offer
 from .transfer_recipient import (
     clear_personal, consent_and_answers, prepared_answers, require_can_receive, require_nothing_owed,
 )
+from .transfer_window import require_no_approval, require_transfers, transfer_window_open  # noqa: F401 -- read from here
 
 OFFER_DAYS = 7
-
-
-def transfer_window_open(registration, settings_row, *, flag="transfers_allowed"):
-    event = registration.event
-    cutoff = event.starts_at - timedelta(hours=settings_row.transfer_cutoff_hours or 0)
-    return bool(getattr(settings_row, flag) and event.status == event.Status.PUBLISHED
-                and registration.status == EventRegistration.Status.REGISTERED and timezone.now() < cutoff)
-
-
-def require_transfers(registration, *, flag="transfers_allowed"):
-    from .feature_gates import require_feature
-    from .orders_quote import sales_settings
-    require_feature(registration.event, "events.transfers")
-    if not transfer_window_open(registration, sales_settings(registration.event), flag=flag):
-        raise OrderRefused("transfer_not_allowed", gettext("This ticket cannot be transferred or changed now."))
 
 
 def transfer_state(registration):
@@ -58,6 +44,8 @@ def transfer_state(registration):
         require_transfers(registration)
         require_nothing_owed(registration)
     except OrderRefused as exc:
+        if exc.detail.get("reason") == "approval_required":
+            return "needs_approval"
         return "payment_due" if exc.code == "payment_settlement_pending" else "unavailable"
     except SurfaceOff:
         return "unavailable"
@@ -149,7 +137,8 @@ def find_offer(token):
     if transfer is None:
         if token and len(str(token)) <= 128 and EventTicketTransfer.objects.filter(
                 token_digest=token_digest(token), status="cancelled").exists():
-            raise OrderRefused("claim_invalid", gettext("The sender cancelled this ticket offer."), reason="cancelled")
+            raise OrderRefused("claim_invalid", gettext(
+                "This offer was cancelled or replaced. Look for a newer email, or ask the sender."), reason="cancelled")
         raise OrderRefused("claim_invalid", gettext("This transfer link is not valid any more."))
     return transfer
 
@@ -161,7 +150,8 @@ def open_offer(token, user):
     except OrderRefused:
         taken = (EventTicketTransfer.objects.select_related("registration__event__makerspace", "from_member")
                  .filter(token_digest=token_digest(token), status="accepted", accepted_by=user,
-                         registration__member=user).first() if token and len(str(token)) <= 128 else None)
+                         registration__member=user).exclude(registration__status__in=("cancelled", "rejected")).first()
+                 if token and len(str(token)) <= 128 else None)
         if taken is None:
             raise
         return taken
@@ -179,9 +169,15 @@ def accept(token, *, user, values=None):
     if event.registration_audience == "members" and not all(
             module_enabled(event.makerspace, key) for key in ("membership", "member_accounts")):
         raise MemberPresenceRequired()
-    with prepared_answers(event, user, values or {}):
-        return _accept(transfer.registration, member=user, actor=user, transfer_id=transfer.pk,
-                       transfer_token_digest=token_digest(token), values=values or {})
+    try:
+        with prepared_answers(event, user, values or {}):
+            return _accept(transfer.registration, member=user, actor=user, transfer_id=transfer.pk,
+                           transfer_token_digest=token_digest(token), values=values or {})
+    except OrderRefused:
+        held = held_after_refusal(open_offer, token, user, "accepted")
+        if held is None:
+            raise
+        return held
 
 
 def require_recipient(transfer, user):

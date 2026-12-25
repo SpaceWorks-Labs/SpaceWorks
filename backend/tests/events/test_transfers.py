@@ -54,3 +54,18 @@ def test_accepted_transfer_moves_registration_and_rotates_token(django_capture_o
     transfer.refresh_from_db()
     assert transfer.status == "accepted"
     assert client_for(friend).post(url).status_code == 404
+
+
+def test_an_event_that_got_approval_after_the_offer_refuses_the_link_and_the_accept(django_capture_on_commit_callbacks):
+    """Decision 2361 (api-contract-r5 F2)."""
+    event, owner, registration = _registered(django_capture_on_commit_callbacks)
+    settings_for(event, transfers_allowed=True)
+    friend = verified("friend")
+    assert _offer(owner, registration, friend.email).status_code == 201
+    EventTicketTransfer.objects.update(token_digest=token_digest("known"))
+    type(event).objects.filter(pk=event.pk).update(registration_requires_approval=True)
+    link = reverse("member-ticket-transfer-accept", kwargs={"token": "known"})
+    for answer in (client_for(friend).get(link), client_for(friend).post(link), _offer(owner, registration, friend.email)):
+        assert (answer.status_code, answer.data["reason"]) == (409, "approval_required"), answer.data
+    registration.refresh_from_db()
+    assert registration.member == owner

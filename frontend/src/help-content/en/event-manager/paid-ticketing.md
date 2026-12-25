@@ -29,7 +29,7 @@ Under **Add-ons**, give each extra a name, kind (kit, meal, merchandise, session
 
 ## Sales rules
 
-Under **Sales rules**, allow attendees to pass their ticket to someone else, or to change ticket type. Press **Save sales rules**.
+Under **Sales rules**, allow attendees to pass their ticket to someone else, or to change ticket type. Press **Save sales rules**. An event where you approve each sign-up passes no tickets on: attendees give their place back or ask you.
 
 ## Series passes
 

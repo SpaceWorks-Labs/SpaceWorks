@@ -11,9 +11,11 @@ import { useStaffChargesOn } from "../useStaffChargesOn";
 
 /** Paid ticketing v2 in the event drawer's Tickets section. Each tool shows only while its switch is on;
  * money policy (refund override, venue fee) only for the space's event managers. */
-export function EventOrderTools({ eventId, features, manager, disabled = false, makerspaceId, exportsOn = false, currency }: {
+export function EventOrderTools({ eventId, features, manager, disabled = false, makerspaceId, exportsOn = false, currency, approval = false }: {
   /** The event's charge currency (shared money formatter). */
   currency?: string;
+  /** Staff approve every sign-up of this event. */
+  approval?: boolean;
   eventId: number; features: string[]; manager: boolean; disabled?: boolean;
   /** Parity C24: the orders CSV needs the space (report route) and the `reports.event_exports` switch. */
   makerspaceId?: number; exportsOn?: boolean;
@@ -27,7 +29,7 @@ export function EventOrderTools({ eventId, features, manager, disabled = false, 
     {on("events.orders") ? <>
       <EventOrdersList eventId={eventId} makerspaceId={makerspaceId} exportsOn={exportsOn} />
       {chargesOn ? <><EventDisclosure title={t`Ticket order options`}><TicketOrderOptions eventId={eventId} disabled={disabled} /></EventDisclosure>
-      <EventDisclosure title={t`Sales rules`}><EventSalesRules eventId={eventId} transfers={on("events.transfers")} disabled={disabled} /></EventDisclosure></>
+      <EventDisclosure title={t`Sales rules`}><EventSalesRules eventId={eventId} transfers={on("events.transfers")} approval={approval} disabled={disabled} /></EventDisclosure></>
         : <p className="text-sm text-muted">{t`Event charges are off in this space, so events are free.`}</p>}
     </> : null}
     {on("events.addons") ? <EventDisclosure title={t`Add-ons`}><EventAddonsEditor eventId={eventId} disabled={disabled} currency={currency} /></EventDisclosure> : null}

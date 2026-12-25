@@ -57,7 +57,7 @@ export function EventDrawerMore({ event, makerspaceId, access, surfaces, section
     {surfaces.invites ? <EventInvitesPanel key={`invites:${eventId}`} visible={section === "tickets"} eventId={eventId} disabled={readOnly} /> : null}
     {surfaces.ticketTypes ? <EventTicketsPanel key={`ticket-types:${eventId}`} visible={section === "tickets"} eventId={eventId} disabled={readOnly} readOnly={surfaces.ticketTypesReadOnly} currency={event.currency} /> : null}
     {surfaces.promos ? <EventPromosPanel key={`promos:${eventId}`} visible={section === "tickets"} eventId={eventId} disabled={readOnly} /> : null}
-    {section === "tickets" && access.manager ? <EventOrderTools eventId={eventId} features={ticketing} manager={access.manager} disabled={readOnly} currency={event.currency}
+    {section === "tickets" && access.manager ? <EventOrderTools eventId={eventId} features={ticketing} manager={access.manager} disabled={readOnly} currency={event.currency} approval={event.registration_requires_approval}
       makerspaceId={makerspaceId} exportsOn={(event.report_features ?? []).includes("exports")} /> : null}
     {sections.speakers && section === "speakers" ? <EventSpeakersPanel eventId={eventId} makerspaceId={makerspaceId} websiteEnabled={sections.website} disabled={readOnly} /> : null}
     {section === "feedback" ? access.edit ? <>

@@ -10,7 +10,7 @@ OPERATIONS = {
     'apps/makerspaces/models_membership_invites.py::MembershipInviteLink.live': 'cc2828b857fe2ddd421aad71bec59ce2ded64d809b16ffa87e0e93d729854d37',
     'apps/accounts/recovery_locks.py::usable': '74e33eafa0c1f08684f97b658359f264811105a3f9985d4ccf77d414137af857',
     'apps/integrations/notification_wa_window.py::in_session_window': '419e8a5d36e8034a0a081961d7aff5bcfed8639b0c5db893937edf2850315f1a',
-    'apps/events/transfers.py::transfer_window_open': '8124f212bdc8163ec04aa07414d9568eb9c2f97165b6086ce7272339afb0ae7b',
+    'apps/events/transfer_window.py::transfer_window_open': 'de1fc5110acc009e7f3fab2c4f90d11a25320c09465ea19b7ab78f3a8d866b02',
     'apps/events/capacity.py::effective_registration_cutoff': '09fb8fcdd4a26f43d8f039cfc9232a68a1588a58925f4fb803627f60d3ba7609',
     'apps/events/capacity.py::registration_is_open': '237b8bc4d526f6f206d1f72d3c9181ae4fac00865878fe056e4300db2c9ac99f',
     'apps/events/ticket_tiers.py::_finished': 'd059c7b30abf95c67d22edd339dbd76231d08c57f1cdf6bedb441d7079525883',

@@ -23,7 +23,7 @@ import { googleCalendarUrl, saveTicketBlob, type CalendarFields } from "./eventC
 import { LiveTicketState } from "./eventPresentation/LiveTicketState";
 import { DesignedTicket } from "./DesignedTicket";
 import { PhotoChoice } from "./eventPresentation/PhotoChoice";
-import { TicketManageActions } from "./ticketing/TicketManageActions";
+import { TicketManageActions, type TransferState } from "./ticketing/TicketManageActions";
 import { AddonOnlyShop } from "./ticketing/AddonOnlyShop";
 import { EventMerchLink } from "../shop/EventShopOffers";
 import { MemberEventEquipment, memberEventEquipmentEnabled } from "./MemberEventEquipment";
@@ -40,7 +40,7 @@ export type MemberEventTicket = Omit<import('../../generated/api').ProgrammeTick
   // persona-fx-public F3: the cancel rule, so an account-only guest cancels here rather than from a membership dashboard.
   can_cancel?: boolean; cancellation_cutoff_at?: string;
   /** Whether the holder may pass the ticket on now, by the rule that decides the offer. */
-  transfer?: "allowed" | "payment_due" | "unavailable";
+  transfer?: TransferState;
   transfer_offer?: { to_email: string; expires_at: string } | null;
 };
 

@@ -64,6 +64,12 @@ describe("ticket transfer and type change", () => {
     expect(screen.getByRole("link", { name: "See what you owe" })).toHaveAttribute("href", "/m/lab/member/payments");
     expect(screen.queryByLabelText("Their email address")).toBeNull();
   });
+  it("says before anybody starts that a ticket of an event with approval stays with its holder (decision 2361)", () => {
+    show({ transfer: "needs_approval" });
+    expect(screen.getByText(/organisers approve every guest of this event.*give your place back, or ask the organisers/)).toBeVisible();
+    expect(screen.queryByLabelText("Their email address")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send the transfer offer" })).toBeNull();
+  });
   it("shows the offer's end on the event's clock (screens-05 F14)", async () => {
     mocks.member.mockResolvedValue({ id: 9, status: "offered", expires_at: "2026-12-01T18:30:00Z" });
     show({ event: { public_token: "tok", starts_at: future, timezone_name: "Asia/Kolkata" } });

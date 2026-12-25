@@ -48,11 +48,11 @@ function RoundActions({ scope, round, dirty = false }: { scope: EventScope; roun
   const wait = { pending: command.isPending, disabled: dirty || command.isPending, disabledReason: dirty ? t`Save your changes first.` : undefined }
   return <div className="mt-4 grid gap-2"><div className="flex flex-wrap gap-2">{round.state === 'draft' ? <>
     <ActionControl action={{ ...wait, label: t`Open round`, onClick: () => send('open'),
-      confirm: { title: t`Open ${ph({ round: round.label })}?`, message: t`Mentors can start visiting teams. After this the round's questions, times and rules can no longer change.` } }} />
+      confirm: { title: t`Open ${ph({ roundName: round.label })}?`, message: t`Mentors can start visiting teams. After this the round's questions, times and rules can no longer change.` } }} />
     <ActionControl action={{ ...wait, label: t`Skip round`, tone: 'danger', onClick: () => send('skip'),
-      confirm: { title: t`Skip ${ph({ round: round.label })}?`, message: t`This round can never be opened after this.` } }} /></>
+      confirm: { title: t`Skip ${ph({ roundName: round.label })}?`, message: t`This round can never be opened after this.` } }} /></>
     : <ActionControl action={{ ...wait, label: t`Close round`, tone: 'danger', onClick: () => send('close'),
-      confirm: { title: t`Close ${ph({ round: round.label })}?`, message: t`Visits that are still open end now and cannot be sent any more. A closed round cannot be opened again.` } }} />}</div>
+      confirm: { title: t`Close ${ph({ roundName: round.label })}?`, message: t`Visits that are still open end now and cannot be sent any more. A closed round cannot be opened again.` } }} />}</div>
     {command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}</div>
 }
 function RoundForm({ scope, initial: latest, renderFormBuilder, categories = [], onCreated, onReload }: SetupProps & { onReload: () => void }) {

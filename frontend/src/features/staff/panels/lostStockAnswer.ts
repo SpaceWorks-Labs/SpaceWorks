@@ -80,11 +80,11 @@ export function useLostStockAnswers<Item extends StockCounts & { id: number }>(m
       const booked = [...earlier, ...(wasRefused ? [] : [mine])].find(row => same(row.after, now));
       if (!booked && same(before, now)) throw new LostStockAnswer<Item>(t`The answer for ${ph({ name })} was lost and the stock has not changed. Press again: it will not be booked twice.`);
       settle();
-      if (!booked) throw new LostStockAnswer<Item>(t`The answer for ${ph({ name })} was lost. Before: ${ph({ before: was })}. Now: ${ph({ now: is })}. Your change may already be saved, so check before you enter it again.`, now);
+      if (!booked) throw new LostStockAnswer<Item>(t`The answer for ${ph({ name })} was lost. Before: ${ph({ before: was })}. Now: ${ph({ countsNow: is })}. Your change may already be saved, so check before you enter it again.`, now);
       // Pressing the same change again after a lost answer is a retry. While the first press still runs it may be a second change.
-      if (same(booked.after, after) && !booked.running) return { item: now, saved: t`The answer for ${ph({ name })} was lost, but the stock shows that this change was saved: ${ph({ change })}. Before: ${ph({ before: was })}. Now: ${ph({ now: is })}.` };
+      if (same(booked.after, after) && !booked.running) return { item: now, saved: t`The answer for ${ph({ name })} was lost, but the stock shows that this change was saved: ${ph({ change })}. Before: ${ph({ before: was })}. Now: ${ph({ countsNow: is })}.` };
       // screens-02a-r4 F2: the change that was saved is the earlier one; the one just pressed is not booked.
-      throw new LostStockAnswer<Item>(t`Your earlier change to ${ph({ name })} was saved: ${ph({ earlier: booked.change })}. Before: ${ph({ before: was })}. Now: ${ph({ now: is })}. This change was not saved: ${ph({ change })}. Enter it again if it is still needed.`, now);
+      throw new LostStockAnswer<Item>(t`Your earlier change to ${ph({ name })} was saved: ${ph({ earlier: booked.change })}. Before: ${ph({ before: was })}. Now: ${ph({ countsNow: is })}. This change was not saved: ${ph({ change })}. Enter it again if it is still needed.`, now);
     }
   }
   return send;

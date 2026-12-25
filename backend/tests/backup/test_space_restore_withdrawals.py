@@ -63,7 +63,7 @@ def test_a_membership_erased_since_the_backup_stays_erased(restore_keys):  # noq
     with enabled_encryption():
         root = _superadmin()
         space, _request = seed_space("restore-erased", make_user("erased-first"))
-        features_on(space, "erasure")
+        features_on(space, "erasure", "records")
         cara = _join(space, "cara-erased")
         membership = MakerspaceMembership.objects.get(makerspace=space, user=cara)
         update_record(root, membership, {"staff_notes": "Allergic to nuts"})

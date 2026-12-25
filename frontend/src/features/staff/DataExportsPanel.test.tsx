@@ -32,7 +32,7 @@ describe("DataExportsPanel", () => {
     renderPanel();
 
     // Open by default (restored): the disclosure is on screen without any click.
-    expect(await screen.findByText(/new intentional disclosure/i)).toBeVisible();
+    expect(await screen.findByText(/A username can identify a person/)).toBeVisible();
     expect(screen.getByRole("button", { name: /Hide what's included/ })).toBeInTheDocument();
     expect(screen.getByText(/not a migration backup/i)).toBeVisible();
     expect(await screen.findByRole("button", { name: "Request export" })).toBeEnabled();

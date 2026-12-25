@@ -74,7 +74,7 @@ export function DataExportsPanel({ makerspaceId }: { makerspaceId: number }) {
           <p className="mt-2">
             <span className="font-semibold">{t`It does contain member contact details.`}</span>{" "}{t`Names, email addresses and phone numbers that members supplied on your records are included in readable form. “Redacted” refers to audit metadata and form answers, not to personal data — handle the file accordingly.`}</p>
           <p className="mt-2">
-            {t`The referenced-users file contains only id and username for people referenced by exported rows. This is a new intentional disclosure: the staff audit API exposes only a numeric actor id and the current console omits the actor. Usernames are identifying and can correlate a person across exports.`}</p>
+            {t`The referenced-users file holds only the number and username of the people your records mention. It is there so you can see who did what. A username can identify a person, and the same person has the same username in every export.`}</p>
         </div> : null}
       {requestExport.error ? <ErrorText message={requestExport.error.message} /> : null}
       {download.error ? <ErrorText message={download.error.message} /> : null}

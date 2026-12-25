@@ -9,6 +9,7 @@ import { formatMoney } from "../staff/paymentsApi";
 import { financeApi, financeError, type FinanceAccess } from "./financeApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { FinanceEventPicker } from "./FinanceEventPicker";
+import { LedgerEntryForm } from "./LedgerEntryForm";
 import { UnitLimitNote, useUnitLimited } from "../staff/units/unitLimit";
 
 /** The budget line as one message with named amounts, not "Budget " glued to a value (line-web-02-r2 F7). */
@@ -24,6 +25,7 @@ function budgetText(budget: string | null, budgetLeft: string | null, currency: 
 export function EventMoneySection({ makerspaceId, access }: { makerspaceId: number; access: FinanceAccess }) {
   const client = useQueryClient();
   const [eventId, setEventId] = useState("");
+  const [adding, setAdding] = useState(false);
   const [budget, setBudget] = useState<{ currency?: string; amount: string }>({ amount: "" });
   const id = Number(eventId);
   const download = useMutation({ mutationFn: (eventId: number) =>
@@ -55,6 +57,10 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
     {money.data ? <button type="button" className="desk-button-ghost justify-self-start"
       disabled={download.isPending} onClick={() => download.mutate(id)}>
       {t`Download money CSV`}</button> : null}
+    {money.data && canBudget && !unitLimited ? <button type="button" className="desk-button-ghost justify-self-start"
+      onClick={() => setAdding(true)}>{t({ id: "finance.event.addExpense", message: "Add an expense for this event" })}</button> : null}
+    {adding ? <LedgerEntryForm makerspaceId={makerspaceId} access={access} forEventId={id}
+      onClose={() => { setAdding(false); void client.invalidateQueries({ queryKey: ["finance-event", makerspaceId, id] }); }} /> : null}
     {money.data && canBudget && unitLimited ? <UnitLimitNote /> : null}
     {money.data && canBudget && !unitLimited ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <Field label={t`Budget currency`}><input className="desk-input w-24" maxLength={3} required pattern="[a-z]{3}" value={currency}

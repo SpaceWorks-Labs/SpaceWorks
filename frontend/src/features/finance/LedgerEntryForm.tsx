@@ -10,15 +10,19 @@ import {
   uploadReceipt, words, type FinanceAccess,
 } from "./financeApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { FinanceEventPicker } from "./FinanceEventPicker";
 
 /** Record an expense or another receipt in an area the caller may record in. Append-only. */
-export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone }: {
+export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone, forEventId }: {
   makerspaceId: number; access: FinanceAccess; timeZone?: string; onClose: () => void;
+  /** Opened from an event's money: the entry starts as that event's expense. */
+  forEventId?: number;
 }) {
   const client = useQueryClient();
   const domains = access.record_everything ? Object.keys(DOMAIN_LABELS) : access.record_domains;
   const [kind, setKind] = useState<"expense" | "receipt">("expense");
-  const [form, setForm] = useState({ domain: domains[0] ?? "general", category: "to_buy", method: "cash", amount: "",
+  const [eventId, setEventId] = useState(forEventId ? String(forEventId) : "");
+  const [form, setForm] = useState({ domain: forEventId ? "events" : domains[0] ?? "general", category: "to_buy", method: "cash", amount: "",
     currency: access.default_currency ?? "usd", entry_date: localDateIn(timeZone), description: "", counterparty: "", reference: "" });
   const [file, setFile] = useState<File | null>(null);
   const categories = kind === "expense" ? EXPENSE_CATEGORIES : RECEIPT_CATEGORIES;
@@ -27,7 +31,8 @@ export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone }: {
   const save = useMutation({
     mutationFn: async () => {
       const receipt_id = file ? await uploadReceipt(makerspaceId, file) : undefined;
-      return financeApi.createEntry(makerspaceId, { ...form, kind, receipt_id });
+      const event_id = form.domain === "events" && eventId ? Number(eventId) : undefined;
+      return financeApi.createEntry(makerspaceId, { ...form, kind, receipt_id, event_id });
     },
     onSuccess: () => { invalidateFinance(client, makerspaceId); onClose(); },
   });
@@ -42,6 +47,7 @@ export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone }: {
       </fieldset>
       <Field label={t`Area`}><select className="desk-input" value={form.domain} onChange={set("domain")}>
         {domains.map(domain => <option key={domain} value={domain}>{DOMAIN_LABELS[domain] ?? domain}</option>)}</select></Field>
+      {form.domain === "events" ? <FinanceEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} /> : null}
       <Field label={t`Category`}><select className="desk-input" value={form.category} onChange={set("category")}>
         {categories.map(category => <option key={category} value={category}>{words(category)}</option>)}</select></Field>
       <div className="grid gap-3 sm:grid-cols-2">

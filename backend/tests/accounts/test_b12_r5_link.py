@@ -1,5 +1,7 @@
 """Round 5 (decision 2320): the sign-in link after a reset, its retries and mails that never left."""
 
+import smtplib
+import socket
 from types import SimpleNamespace
 
 import pytest
@@ -12,6 +14,8 @@ from apps.accounts.models import User
 from apps.accounts.models_login_methods import PlatformLoginMethods
 from apps.accounts.models_mfa import MFAChallenge
 from apps.integrations import delivery_sources, transient_mail
+from apps.integrations.mail_providers.delivery import definite_nonacceptance
+from apps.integrations.mail_providers.outbox import failed_delivery
 from tests.accounts.login_risk_helpers import ORIGIN, mail, person  # noqa: F401
 from tests.accounts.mfa_helpers import enrolled
 
@@ -162,3 +166,18 @@ def test_two_resets_leave_exactly_one_working_link(mail, django_capture_on_commi
     answers = [APIClient().post(SIGN_IN, {"sign_in_token": raw}, format="json", HTTP_ORIGIN=ORIGIN)
                for raw in (first, second)]
     assert [answer.status_code for answer in answers] == [400, 200]
+
+
+@pytest.mark.parametrize("error,refused", [
+    (ConnectionRefusedError(), True), (socket.gaierror(), True), (smtplib.SMTPConnectError(421, b"no"), True),
+    (TimeoutError(), False), (smtplib.SMTPServerDisconnected(), False), (ConnectionResetError(), False),
+])
+def test_only_a_server_never_reached_is_certainly_not_sent(error, refused):
+    assert definite_nonacceptance(error) is refused
+
+
+def test_a_server_never_reached_is_still_tried_again():
+    log = SimpleNamespace(source_kind="", source_metadata={}, attempts=1)
+    failed_delivery(log, ConnectionRefusedError())
+
+    assert log.email_retryable is True

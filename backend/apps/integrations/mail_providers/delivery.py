@@ -28,9 +28,18 @@ def delivery_timeout():
     return min(smtp_timeout_seconds(), remaining)
 
 
+def never_reached(exc):
+    """No connection was ever made, so no message can have left. A timeout or a dropped one may have."""
+    import smtplib
+    import socket
+    return isinstance(exc, (ConnectionRefusedError, socket.gaierror, smtplib.SMTPConnectError))
+
+
 def definite_nonacceptance(exc):
     # Timeouts, disconnects and server errors may have accepted a message. Never
     # return that allowance without proof. Only explicit rejection is released.
+    if never_reached(exc):
+        return True
     status = getattr(exc, "status_code", None)
     if type(status) is int and status in {400, 401, 403, 404, 413, 422, 429}:
         return True

@@ -66,10 +66,10 @@ def failed_delivery(log, exc):
             or log.source_metadata.get("canonical_acceptance") == "rejected" and not log.email_retryable):
         log.email_retryable, log.email_retry_at = False, None
         return
-    from .delivery import definite_nonacceptance
+    from .delivery import definite_nonacceptance, never_reached
     code = getattr(exc, "status_code", None)
     # Configuration/auth failures require intervention; transient failures back off.
-    permanent = definite_nonacceptance(exc) and code != 429
+    permanent = definite_nonacceptance(exc) and code != 429 and not never_reached(exc)
     log.email_retryable = not permanent and not (getattr(log, "_timing_ineligible", False) and log.source_kind != "events.ticket_claim")
     log.email_retry_at = timezone.now() + timedelta(seconds=min(60 * 2 ** min(log.attempts, 8), 3600))
 

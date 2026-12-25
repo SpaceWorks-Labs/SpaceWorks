@@ -141,7 +141,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         if not form.is_valid() or not form.cleaned_data["set_usable_password"]:
             return super().user_change_password(request, id, form_url)
 
-        password = form.cleaned_data["password1"]
+        password, had_address = form.cleaned_data["password1"], bool(user.email)
 
         def write_password(locked_user):
             locked_user.set_password(password)
@@ -161,6 +161,8 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         form.user = user
         self.log_change(request, user, self.construct_change_message(request, form, None))
         messages.success(request, gettext("Password changed successfully."))
+        if had_address:
+            messages.warning(request, gettext("The e-mail address was removed, because nobody confirmed it. The person can add it after signing in."))
         update_session_auth_hash(request, user)
         return HttpResponseRedirect(
             reverse(

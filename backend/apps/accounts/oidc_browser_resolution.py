@@ -107,6 +107,7 @@ def _transition_bound_walk_in(attempt, claims):
                 target,
                 actor=None,
                 credential_writer=link_identity,
+                address_proven=True,  # checked above: the provider vouches for exactly this address
             )
             return user, "transitioned"
     except WalkInTransitionError as exc:

@@ -66,6 +66,21 @@ def test_staff_see_the_same_for_a_known_and_an_unknown_address(desk):
 def test_a_record_that_becomes_an_account_leaves_a_taken_address_to_its_owner(desk):
     owner = person("owner", email=ADDRESS)
     record = _walk_in(desk)
-    account = transition_walk_in_to_account(record.user, actor=None)
+    account = transition_walk_in_to_account(record.user, actor=None, address_proven=True)
     owner.refresh_from_db()
     assert (account.is_walk_in, account.email, owner.email) == (False, "", ADDRESS)
+
+
+@pytest.mark.parametrize("proven,kept", [(False, ""), (True, ADDRESS)])
+def test_an_address_nobody_confirmed_does_not_stay_on_the_new_account(desk, proven, kept):
+    """r3 F10: its owner could otherwise take the account over with "Forgot password"."""
+    from apps.accounts.services_password_reset import request_password_reset
+
+    def write_password(user):
+        user.set_password("Chosen in the control panel 19!")
+        user.save(update_fields=["password"])
+    account = transition_walk_in_to_account(
+        _walk_in(desk).user, actor=None, credential_writer=write_password, address_proven=proven)
+    assert User.objects.get(pk=account.pk).email == kept
+    if not proven:
+        assert resolve_account(ADDRESS) is None and request_password_reset(ADDRESS) is None

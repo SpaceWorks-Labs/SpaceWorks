@@ -56,6 +56,7 @@ def transition_walk_in_to_account(
     actor: User | None,
     credential_writer: CredentialWriter | None = None,
     handle: str | None = None,
+    address_proven: bool = False,
 ) -> User:
     """Atomically transition ``user`` and revoke every pre-transition bearer.
 
@@ -65,7 +66,9 @@ def transition_walk_in_to_account(
     rows; revokes device grants and their refresh families; optionally performs a local
     credential write; and audits the transition. ``credential_writer`` exists for
     credential-creation surfaces such as Django admin and must perform database work
-    only. Any failure rolls every part back together.
+    only. Any failure rolls every part back together. An address the caller has not proven
+    (``address_proven``) is dropped: staff typed it, so whoever owns that mailbox could
+    otherwise take the account over with "Forgot password".
     """
     hooks = tuple(_REVOCATION_HOOKS.values())
     with transaction.atomic():
@@ -78,8 +81,8 @@ def transition_walk_in_to_account(
             cursor.execute("SET LOCAL app.allow_walk_in_transition = 'on'")
 
         locked.is_walk_in = False
-        if locked.email and User.objects.filter(account_q(), email__iexact=locked.email).exists():
-            locked.email = ""  # one address per account, and the other account already has it
+        if not address_proven or User.objects.filter(account_q(), email__iexact=locked.email).exists():
+            locked.email = ""  # never proven, or already another account's: one address per account
         locked.save(update_fields=["is_walk_in", "email"])
         transitioned_at = timezone.now()
         for hook in hooks:

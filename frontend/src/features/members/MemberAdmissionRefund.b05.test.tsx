@@ -24,10 +24,16 @@ describe("money after a closed plan (backend-B05-r5 F2)", () => {
   });
   it("tells the applicant not to pay a closed space", () => {
     show({ state: "awaiting_payment", space_closed: true, payment_lapsed: true });
-    expect(screen.getByText(/This space is closed to new memberships\. Do not pay\./)).toBeVisible();
+    expect(screen.getByText(/The time to pay is over\. Do not pay\./)).toBeVisible();
+  });
+  it("asks for neither a payment nor a cancellation while the bank payment runs", () => {
+    show({ state: "awaiting_payment", bank_payment_pending: true, expires_at: "2027-01-07T12:00:00Z" });
+    expect(screen.getByText("Your bank payment is on its way. Do not pay again.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cancel application" })).toBeNull();
+    expect(screen.queryByText(/Application expires|pay at the space/)).toBeNull();
   });
   it("tells the applicant not to pay once the time has passed", () => {
     show({ state: "awaiting_payment", payment_lapsed: true });
-    expect(screen.getByText(/the time to pay has passed\. Do not pay\./)).toBeVisible();
+    expect(screen.getByText(/The time to pay is over\. Do not pay\./)).toBeVisible();
   });
 });

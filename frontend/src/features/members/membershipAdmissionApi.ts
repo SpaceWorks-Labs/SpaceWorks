@@ -63,6 +63,8 @@ export type AdmissionRequest = {
   pay_by?: string | null;
   /** The whole space stopped taking members, so nothing may be paid. */
   space_closed?: boolean;
+  /** A bank debit was started and has not cleared or failed yet. */
+  bank_payment_pending?: boolean;
   /** The space's time zone, for dates it sets. */
   time_zone?: string;
   /** Who is to refund a payment that bought no membership. */

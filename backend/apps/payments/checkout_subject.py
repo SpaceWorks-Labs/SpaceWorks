@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException
 
+from apps.payments import debits
 from apps.payments.models import Payment
 from apps.separability.tombstones import app_is_tombstoned
 
@@ -27,8 +28,17 @@ class PaymentPlanClosed(PaymentSubjectCancelled):
 
     def __init__(self):
         APIException.__init__(self, {
-            "detail": gettext("This plan is closed to new members and the time to pay has passed. Do not pay. "
-                              "Cancel this application and choose another plan, or ask the space to reopen it."),
+            "detail": gettext("The time to pay is over. Do not pay. Cancel this application, or ask the space."),
+            "code": self.default_code,
+        })
+
+
+class PaymentDebitPending(PaymentSubjectCancelled):
+    default_code = "membership_bank_payment_pending"
+
+    def __init__(self):
+        APIException.__init__(self, {
+            "detail": gettext("Your bank payment is on its way. Do not pay again."),
             "code": self.default_code,
         })
 
@@ -53,9 +63,9 @@ def _cancelled_subjects(makerspace_id, subject_type):
     if subject_type == Payment.SubjectType.BOOKING and not app_is_tombstoned("bookings"):
         return cancelled_bookings(makerspace_id)
     if subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST:
-        from apps.makerspaces.membership_plan_promise import lapsed_admissions
+        from apps.makerspaces.membership_plan_promise import unpayable_admissions
 
-        return lapsed_admissions(makerspace_id)
+        return unpayable_admissions(makerspace_id)
     return None
 
 
@@ -85,11 +95,15 @@ def require_recordable_subject(payment, received_at=None):
         return
     from apps.makerspaces.membership_plan_promise import lapsed_for
 
+    if debits.pending(payment):  # a second payment, and a later receipt date over the debit's own
+        raise PaymentDebitPending()
     if lapsed_for(payment, received_at or timezone.now()):
         raise PaymentPlanClosed()
 
 
 def require_payable_subject(payment):
+    if payment.subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST and debits.pending(payment):
+        raise PaymentDebitPending()
     if subject_is_cancelled(payment):
         if payment.subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST:
             raise PaymentPlanClosed()

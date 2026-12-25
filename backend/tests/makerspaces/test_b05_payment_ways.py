@@ -68,17 +68,18 @@ def _desk(space, payment, at):
                                 settlement={**settlement_details(), "received_at": at})
 
 
-@pytest.mark.parametrize("in_time", [True, False])
+@pytest.mark.parametrize("offset", [timedelta(hours=-1), timedelta(0), timedelta(hours=1)])  # at = too late
 @pytest.mark.parametrize("way", [_card, _bank_debit, _polled_debit, _poll, _late_webhook, _desk])
-def test_money_committed_before_the_deadline_joins(monkeypatch, way, in_time):
+def test_money_committed_before_the_deadline_joins(monkeypatch, way, offset):
     space, applicant, row = _charged_then_closed()
     payment = Payment.objects.get(pk=row.admission_payment_id)
     end = deadline(payment)
-    committed = end - timedelta(hours=1) if in_time else end + timedelta(hours=1)
-    arrive = way(space, payment, committed)
+    in_time = offset < timedelta(0)
+    arrive = way(space, payment, end + offset)
     debit = way in (_bank_debit, _polled_debit)
-    # A debit is waited for however long; other news has a week, past the deadline either way.
-    later = end + timedelta(days=30 if debit else 2)
+    # A debit is waited for however long; other money has a week past the deadline to be recorded.
+    later = end + timedelta(days=30 if debit else 6)
+    MembershipRequest.objects.filter(pk=row.pk).update(expires_at=end)  # due for the sweep in that week
     monkeypatch.setattr(timezone, "now", lambda: later)
     sweep_admissions(now=later)
     assert MembershipRequest.objects.get(pk=row.pk).state == "awaiting_payment", "not cancelled under the payer"
@@ -89,3 +90,11 @@ def test_money_committed_before_the_deadline_joins(monkeypatch, way, in_time):
         arrive()
     joined = MakerspaceMembership.objects.filter(makerspace=space, user=applicant, status="active").exists()
     assert joined is in_time
+
+
+def test_after_the_week_an_unpaid_application_is_cancelled(monkeypatch):
+    _, _, row = _charged_then_closed()
+    end = deadline(Payment.objects.get(pk=row.admission_payment_id))
+    MembershipRequest.objects.filter(pk=row.pk).update(expires_at=end)
+    sweep_admissions(now=end + timedelta(days=7, seconds=1))
+    assert MembershipRequest.objects.get(pk=row.pk).state == "expired"

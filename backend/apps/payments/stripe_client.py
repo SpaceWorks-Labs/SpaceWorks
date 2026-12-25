@@ -115,6 +115,7 @@ def retrieve_payment_intent(makerspace_or_settings, intent_id):
         options['stripe_account'] = source.connected_account_id
     return build_client(source).v1.payment_intents.retrieve(
         intent_id,
+        params={'expand': ['latest_charge']},  # its time is when the money was committed
         **({'options': options} if options else {}),
     )
 

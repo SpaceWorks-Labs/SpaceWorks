@@ -60,3 +60,16 @@ def record_started_for_session(makerspace_id, session_id, at=0):
     ).values_list("pk", flat=True).first()
     if payment_id is not None:
         record_started(payment_id, makerspace_id, at)
+
+
+def note_failed(payment_id, makerspace_id, intent_id):
+    """The poll found a started debit's intent unpaid again: its webhook was lost."""
+    from apps.payments.failure_notifications import record_payment_failure
+
+    with transaction.atomic():
+        lock_makerspace(makerspace_id, role="write")
+        payment = Payment.objects.select_for_update(of=("self",)).filter(
+            pk=payment_id, makerspace_id=makerspace_id).first()
+        if payment is not None and pending(payment):
+            record_payment_failure(payment, event_id=f"poll:{payment.pk}:{intent_id}", provider="stripe",
+                                   debit_intent=intent_id)

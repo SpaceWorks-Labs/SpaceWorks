@@ -31,6 +31,28 @@ def last_moment(payment):
     return deadline(payment) - timedelta(seconds=1)
 
 
+def payable_until(row, payment):
+    """The one instant after which nothing invites or takes money (decision 2333): the deadline for a
+    closed plan, else the later of the application's expiry and the deadline."""
+    end = deadline(payment)
+    plan = row.selected_plan if row.selected_plan_id else None
+    if (plan is not None and plan.join_mode == "closed") or not row.expires_at:
+        return end
+    return max(row.expires_at, end)
+
+
+def time_known(payment):
+    """Whether we know when the money was committed, rather than only when we saw it."""
+    from apps.audit.models import AuditLog
+    from apps.operations.notifications_p2 import scoped
+
+    if payment.manual_settlements.exists() or debits.started_at(payment) is not None:
+        return True
+    return scoped(AuditLog, payment.makerspace_id).filter(
+        action="payment.paid_online", target_type=payment._meta.label_lower, target_id=str(payment.pk),
+        meta__has_key="paid_at").exists()
+
+
 def promise_holds(row, payment=None, *, now=None):
     """Whether `row`'s admission charge still buys the membership although its plan closed."""
     payment = payment or (row.admission_payment if row.admission_payment_id else None)
@@ -82,7 +104,7 @@ def paid_at(payment, fallback):
 
 
 def lapsed_for(payment, at):
-    """Whether `payment` is an admission charge of a closed plan whose time had passed at `at`."""
+    """Whether `payment` is an admission charge whose time to be paid had passed at `at`."""
     from apps.makerspaces.models import MembershipRequest
 
     row = MembershipRequest.objects.filter(
@@ -92,26 +114,37 @@ def lapsed_for(payment, at):
         return False
     if space_closed(payment.makerspace):
         return True
-    return (bool(row.selected_plan) and row.selected_plan.join_mode == "closed" and at >= deadline(payment)
-            and not debits.pending(payment))
+    return at >= payable_until(row, payment)
 
 
 def lapsed_admissions(makerspace_id):
-    """Applications that must not be paid now: the space is closed, or the plan closed and the time to
-    pay has passed. Reopening restores them."""
+    """Applications whose time to pay is over, or whose space is closed. Not those with a bank debit
+    on its way: they have paid as far as they can."""
     from apps.makerspaces.models import Makerspace, MembershipRequest
 
     now = timezone.now()
     space = Makerspace.objects.get(pk=makerspace_id)
     if space_closed(space):
-        return MembershipRequest.objects.filter(makerspace_id=makerspace_id, state="awaiting_payment")
+        return MembershipRequest.objects.filter(
+            makerspace_id=makerspace_id, state="awaiting_payment",
+        ).exclude(admission_payment_id__in=debits.pending_ids(makerspace_id))
     today = to_local(space, now).date()
-    return MembershipRequest.objects.filter(  # `deadline` as a query: both of its days are over
+    return MembershipRequest.objects.filter(  # `payable_until` as a query
+        Q(selected_plan__join_mode="closed") | Q(expires_at__isnull=True) | Q(expires_at__lte=now),
         Q(admission_payment__due_at__isnull=True)
         | Q(admission_payment__due_at__lt=local_day_bounds(space, today)[0]),
         admission_payment__created_at__lt=local_day_bounds(space, today - PROMISE)[0],
-        makerspace_id=makerspace_id, state="awaiting_payment", selected_plan__join_mode="closed",
+        makerspace_id=makerspace_id, state="awaiting_payment",
     ).exclude(admission_payment_id__in=debits.pending_ids(makerspace_id))
+
+
+def unpayable_admissions(makerspace_id):
+    """Every application that must not be invited or charged now: lapsed, or a debit is running."""
+    from apps.makerspaces.models import MembershipRequest
+
+    return lapsed_admissions(makerspace_id) | MembershipRequest.objects.filter(
+        makerspace_id=makerspace_id, state="awaiting_payment",
+        admission_payment_id__in=debits.pending_ids(makerspace_id))
 
 
 def unpaid_admissions(plan):

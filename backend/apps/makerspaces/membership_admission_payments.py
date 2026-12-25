@@ -173,8 +173,12 @@ def open_admission_refund(payment, *, actor=None):
         policy_snapshot__shares__contains=[{"reason_code": "membership_cancelled", "unfulfilled_admission": True}],
     ).exists():
         return None
+    from apps.makerspaces.membership_plan_promise import time_known
+    snapshot = {"unfulfilled_admission": True}
+    if not time_known(payment):  # staff decide: it may have been paid before the deadline
+        snapshot["payment_time_unknown"] = True
     case = add_due_share(payment, amount=payment.amount, reason_code=RefundCase.ReasonCode.MEMBERSHIP_CANCELLED,
-                         actor=actor, snapshot={"unfulfilled_admission": True})
+                         actor=actor, snapshot=snapshot)
     notify_refund_due(payment)
     return case
 
@@ -189,24 +193,20 @@ def notify_refund_due(payment):
 
 
 def _keep_for_payer(row, payment, now):
-    """An application is not expired under somebody who may still pay, or whose debit is coming."""
-    from apps.makerspaces.membership_plan_promise import deadline
+    """An unpaid application is not cancelled under a running debit, nor until a week after its time
+    to pay is over, so that money committed in time can still be recorded (decision 2333)."""
+    from apps.makerspaces.membership_plan_promise import payable_until
     from apps.payments import debits
 
     if payment.status != Payment.Status.PENDING:
         return False
-    end = deadline(payment)
-    if now < end:  # also gives applications open at the update the longer expiry
-        row.expires_at = end
-        row.save(update_fields=["expires_at"])
-        return True
     if debits.pending(payment):
         return True
-    # News of money paid in time may still be on its way (a lost webhook, a desk entry): wait a
-    # week where an online page was opened, or where a closed plan already refuses late payment.
-    online = payment.stripe_checkout_session_id or payment.external_order_id or payment.stripe_payment_intent_id
-    closed = row.selected_plan_id is not None and row.selected_plan.join_mode == "closed"
-    return bool(online or closed) and now < end + LATE_NEWS
+    end = payable_until(row, payment)
+    if now < end and row.expires_at < end:  # also gives applications open at the update the longer expiry
+        row.expires_at = end
+        row.save(update_fields=["expires_at"])
+    return now < end + LATE_NEWS
 
 
 def close_admission(actor, row, state="canceled"):

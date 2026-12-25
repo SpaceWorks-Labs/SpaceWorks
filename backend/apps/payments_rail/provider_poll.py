@@ -6,7 +6,7 @@ return None so one unreachable provider never stops the sweep.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from apps.payments.method_labels import razorpay_label, stripe_label
 from apps.payments.provider_values import provider_value as _get
@@ -29,7 +29,8 @@ class PolledCapture:
     closed: bool = False
     processing: bool = field(default=False, compare=False)  # money on its way: keep following
     failed_page: str = ""  # a completed page whose delayed debit can never be paid
-    paid_at: int = field(default=0, compare=False)  # the provider's own time of the payment
+    paid_at: int = field(default=0, compare=False)  # when the provider says the money was committed
+    debit_failed: bool = field(default=False, compare=False)  # the intent is waiting for a new payment
 
 
 def _status(value, key, allowed):
@@ -40,10 +41,20 @@ def _status(value, key, allowed):
 
 
 def _moment(value):
-    """When the payer's money moved: the charge's time when it is expanded, else the object's own."""
+    """When the money was committed: the charge's time. Never when the page or intent was opened."""
     charge = _get(value, "latest_charge")
-    created = (None if charge is None or isinstance(charge, str) else _get(charge, "created")) or _get(value, "created")
+    created = None if charge is None or isinstance(charge, str) else _get(charge, "created")
     return created if type(created) is int and created > 0 else 0
+
+
+def _charge_time(source, intent_id):
+    """A paid page carries no charge: ask its intent. 0 when the provider cannot say."""
+    from apps.payments import stripe_client
+
+    try:
+        return _moment(stripe_client.retrieve_payment_intent(source, intent_id))
+    except Exception:  # noqa: BLE001 - the capture still settles, at the time it is seen
+        return 0
 
 
 def _capture(value, capture_id, amount_key, method_label=""):
@@ -93,7 +104,8 @@ def _stripe_checkout(payment, source):
             if _get(session, "status") == "complete" and isinstance(intent, str) and intent:
                 return _delayed_debit(source, session_id, intent)
             return PolledCapture(False, intent if isinstance(intent, str) else "")
-        return _capture(session, _get(session, "payment_intent"), "amount_total")
+        found = _capture(session, _get(session, "payment_intent"), "amount_total")
+        return replace(found, paid_at=_charge_time(source, found.capture_id))
     if payment.stripe_payment_intent_id:
         return _stripe_intent(source, payment.stripe_payment_intent_id)
     return None
@@ -118,8 +130,8 @@ def _stripe_intent(source, intent_id):
     intent = stripe_client.retrieve_payment_intent(source, intent_id)
     status = _status(intent, "status", INTENT_STATUSES)
     if status != "succeeded":
-        return PolledCapture(False, closed=status == "canceled", processing=status == "processing",
-                             paid_at=_moment(intent))
+        return PolledCapture(False, intent_id, closed=status == "canceled", processing=status == "processing",
+                             paid_at=_moment(intent), debit_failed=status in ("requires_payment_method", "canceled"))
     return _capture(intent, intent_id, "amount_received", stripe_label(intent))
 
 

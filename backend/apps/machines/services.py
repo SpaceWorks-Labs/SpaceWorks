@@ -71,7 +71,7 @@ def machine_usage_total(machine):
 
 @transaction.atomic
 def update_image(machine, actor, object_key):
-    space = lock_makerspace(machine.makerspace_id, role="write")
+    space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
     machine = Machine.objects.select_for_update(of=("self",)).get(pk=machine.pk, makerspace=space)
     machine.makerspace = space
     _retired(machine)
@@ -92,7 +92,7 @@ def update_image(machine, actor, object_key):
 
 @transaction.atomic
 def remove_image(machine, actor):
-    space = lock_makerspace(machine.makerspace_id, role="write")
+    space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
     machine = Machine.objects.select_for_update(of=("self",)).get(pk=machine.pk, makerspace=space)
     machine.makerspace = space
     _retired(machine)

@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from apps.core.lock_order import lock_makerspace
+from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.models import SubdomainRequest
 from apps.makerspaces.provisioning import provision_subdomain
@@ -24,7 +24,8 @@ FIELDS = ["status", "decided_by", "decided_at", "updated_at"]
 
 
 def _pending(pk):
-    locked = SubdomainRequest.objects.select_for_update().get(pk=pk)
+    # The space before the request, as approve() does; "lock_only": a closed space's request can be refused.
+    locked = lock_audited_rows(SubdomainRequest.objects.filter(pk=pk), role="lock_only").get()
     if locked.status != SubdomainRequest.Status.PENDING:
         raise ValidationError(gettext("This web address request is already decided."))
     return locked

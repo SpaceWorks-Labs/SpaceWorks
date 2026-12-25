@@ -8,6 +8,7 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_type_pricing import (
@@ -67,6 +68,8 @@ class MachineTypePricingDetailView(APIView):
         values = dict(serializer.validated_data)
         checked, expected = "expected_updated_at" in values, values.pop("expected_updated_at", None)
         with transaction.atomic():
+            # The space first: the audit entry and the price-drop cases below take it after this row.
+            lock_makerspace(makerspace_id, role="write", no_key=True)
             row, created = MakerspaceMachineTypePricing.objects.select_for_update().get_or_create(
                 makerspace_id=makerspace_id, machine_type=machine_type,
                 defaults={**values, "created_by": request.user, "updated_by": request.user},

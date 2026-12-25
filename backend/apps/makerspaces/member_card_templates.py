@@ -11,6 +11,8 @@ from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
+
 CR80_WIDTH_MM = 85.6
 CR80_HEIGHT_MM = 54.0
 PAGE_SIZES_MM = {"cr80": (CR80_WIDTH_MM, CR80_HEIGHT_MM), "a4": (210.0, 297.0), "letter": (215.9, 279.4)}
@@ -94,7 +96,8 @@ def template_for(makerspace):
 @transaction.atomic
 def save_template(makerspace, value):
     template = normalize_template(value)
-    current = type(makerspace).objects.select_for_update().only("branding_config").get(pk=makerspace.pk)
+    # NO KEY UPDATE, admitted first: a plain FOR UPDATE also blocks every insert that references the space.
+    current = lock_makerspace(makerspace.pk, role="write", no_key=True)
     branding = dict(current.branding_config or {})
     branding[BRANDING_KEY] = template
     makerspace.branding_config = branding

@@ -14,9 +14,10 @@ FIELDS = ("telegram_bot_token", "smtp_password", "slack_webhook_url", "mattermos
 def backfill(apps, schema_editor):
     from apps.apiclients.crypto import encrypt_secret
 
+    # No row lock: the AlterFields above hold the whole table exclusively until this migration commits.
     spaces = apps.get_model("makerspaces", "Makerspace").objects.using(schema_editor.connection.alias)
     plaintext = reduce(or_, (~Q(**{field: ""}) & ~Q(**{f"{field}__startswith": PREFIX}) for field in FIELDS))
-    for space in spaces.filter(plaintext).only("pk", *FIELDS).select_for_update().order_by("pk").iterator(chunk_size=200):
+    for space in spaces.filter(plaintext).only("pk", *FIELDS).order_by("pk").iterator(chunk_size=200):
         changed = {}
         for field in FIELDS:
             value = getattr(space, field)

@@ -125,7 +125,7 @@ export async function saveStaffDownload(path: string, fallback: string, options:
   window.setTimeout(URL.revokeObjectURL.bind(URL, url), 1000);
 }
 
-type StaffWriteGuard = (path: string, method: string) => boolean;
+type StaffWriteGuard = (path: string, method: string, body?: unknown) => boolean;
 let staffWriteGuard: StaffWriteGuard | null = null;
 
 /** #195: the superadmin console asks before writing in a paused or read-only space (null clears). */
@@ -139,7 +139,7 @@ export async function staffRequest<T>(
   context: SessionContext = currentSessionContext(),
 ): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
-  if (staffWriteGuard && !["GET", "HEAD", "OPTIONS"].includes(method) && !staffWriteGuard(path, method)) {
+  if (staffWriteGuard && !["GET", "HEAD", "OPTIONS"].includes(method) && !staffWriteGuard(path, method, options.body)) {
     throw apiError(409, { detail: t`Cancelled. Nothing was changed.`, code: "superadmin_write_cancelled" });
   }
   const response = await staffFetch(path, options, false, context);

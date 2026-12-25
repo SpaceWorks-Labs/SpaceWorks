@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect } from "react";
 import { Icon } from "../../components/ui";
 import { toneSurfaceClasses } from "../../components/ui/tones";
+import { isMachineStop } from "../../lib/api/machineStop";
 import { setStaffWriteGuard } from "../../lib/api/requests";
 import type { NoticeSpace } from "./platformNoticesApi";
 
@@ -28,8 +29,10 @@ Continue with this change?`;
 
 /** Asks once per space every ten minutes; the platform controls and the person's own account settings never ask. */
 export function superadminWriteGuard(notice: NoticeSpace, confirm: (message: string) => boolean = window.confirm.bind(window)) {
-  return (path: string) => {
+  return (path: string, _method?: string, body?: unknown) => {
     if (path.startsWith("/admin/platform/") || path === "/auth/me") return true;
+    // Stopping a machine is never asked about (decision 2328).
+    if (isMachineStop(path, body)) return true;
     const at = acknowledged.get(notice.id);
     if (at !== undefined && Date.now() - at < ACKNOWLEDGED_FOR_MS) return true;
     const ok = confirm(confirmText(notice));

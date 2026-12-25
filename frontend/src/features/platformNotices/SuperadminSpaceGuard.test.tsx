@@ -37,6 +37,39 @@ describe("superadmin in a paused or read-only space (#195)", () => {
   });
 });
 
+describe("stopping a machine in a paused or read-only space (screens-02b-r4 F3)", () => {
+  const b = "/admin/adapter-bindings/b2";
+  const command = (name: string, params: object = {}, capability = "control") => [`${b}/commands`, { capability, command: name, params }] as const;
+  const post = (path: string, body: unknown) => staffRequest(path, { method: "POST", body: JSON.stringify(body) });
+  const refuse = () => {
+    const confirm = vi.fn(() => false);
+    setStaffWriteGuard(superadminWriteGuard({ ...READ_ONLY, state: "suspended" }, confirm));
+    return { confirm, fetchSpy: vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}", { status: 201 })) };
+  };
+
+  it.each([
+    ["/admin/makerspace/7/shelf-pointer/clear", {}], [`${b}/indicate`, { mode: "clear" }],
+    command("pause"), command("cancel"), command("power", { on: false }), command("indicate", { mode: "clear" }, "locate.indicate"),
+  ])("%s %j is sent and nothing is asked", async (path, body) => {
+    const { confirm, fetchSpy } = refuse();
+    await post(path, body);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    fetchSpy.mockRestore();
+  });
+
+  it.each([
+    ["/admin/makerspace/7/shelf-pointer/show", { target_type: "item", target_id: "1" }], [`${b}/indicate`, { mode: "point" }], [`${b}/jog`, { dx: 1 }],
+    command("resume"), command("power", { on: true }), command("power"), command("unlock", { seconds: 5 }, "door.access"), ["/admin/makerspace/7/items/commands", { capability: "control", command: "pause" }],
+  ])("%s %j is asked about, and not sent after a no", async (path, body) => {
+    const { confirm, fetchSpy } = refuse();
+    await expect(post(path, body)).rejects.toMatchObject({ status: 409 });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+});
+
 describe("announcements on member pages are limited to the viewer's member spaces", () => {
   const data: PlatformNotices = { spaces: [], announcements: [
     { id: 1, title: "Staff only", body: "", severity: "info", starts_at: "", ends_at: null, makerspace_ids: [7], member_makerspace_ids: [] },

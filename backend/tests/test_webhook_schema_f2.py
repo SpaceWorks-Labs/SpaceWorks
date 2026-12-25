@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.integrations.notification_catalog import FEATURE_EVENTS
 from apps.integrations.webhook_schema import canonical_event, schema_catalog, structured_body
 from apps.integrations.webhooks import webhook_event_body
+from tests.fix839_shapes import assert_shape
 
 
 def log(version=2):
@@ -57,11 +58,16 @@ def test_v2_refuses_bool_foreign_family_fields_and_uses_snapshot_time_on_retries
 
 def test_destination_edit_without_new_field_preserves_opted_in_v2_and_create_defaults_v1():
     from apps.admin_api.serializers_notification_destinations import NotificationDestinationWriteSerializer
-    existing = SimpleNamespace(channel="webhook", payload_version=2, webhook_url="stored", signing_secret="stored")
+    existing = SimpleNamespace(channel="webhook", payload_version=2, webhook_url="stored", signing_secret="stored",
+                               telegram_chat_id="")
     serializer = NotificationDestinationWriteSerializer(data={"channel": "webhook", "label": "Renamed"},
                                                          context={"instance": existing})
     assert serializer.is_valid(), serializer.errors
-    assert serializer.validated_data["payload_version"] == 2
+    assert "payload_version" not in serializer.validated_data  # absent, so the view keeps the stored 2
     new = NotificationDestinationWriteSerializer(data={"channel": "telegram", "label": "Room", "telegram_chat_id": "123"})
     assert new.is_valid(), new.errors
-    assert new.validated_data["payload_version"] == 1
+    assert "payload_version" not in new.validated_data
+    views = "apps/admin_api/views_notification_destinations.py"
+    assert_shape(views, "NotificationDestinationListView.post", 'payload_version=data.get("payload_version", 1)')
+    assert_shape(views, "NotificationDestinationDetailView.put",
+                 'destination.payload_version = data.get("payload_version", destination.payload_version)')

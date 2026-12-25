@@ -30,7 +30,7 @@ class ChargeMoney:
     case: Decimal = ZERO
     #: Refunded by staff outside every case.
     hand: Decimal = ZERO
-    #: Taken back by the payment provider in a lost dispute, on a charge that is this place's alone.
+    #: Taken back by the payment provider in a lost dispute, never more than was left of `paid`.
     provider: Decimal = ZERO
     #: Open items staff marked as paid back.
     settled: Decimal = ZERO
@@ -39,7 +39,7 @@ class ChargeMoney:
     #: Offered for this place (price drop, cheaper ticket) and refused: declined, or cut from an
     #: approval. Nothing went back, and it must not be offered again.
     declined: Decimal = ZERO
-    #: Refunds on a group's one charge that nobody tied to a place.
+    #: Refunds and disputes on a group's one charge that nobody tied to a place.
     unknown: Decimal = ZERO
 
     @property
@@ -109,6 +109,20 @@ def _as_charged(payment, price):
     return round_down(price * gross / entered, payment.currency)
 
 
+def _disputed(payment, *, lost, own, rest, unknown):
+    """`(provider, unknown)`. A lost dispute that with the refunds covers the whole charge took every
+    place's price; a smaller one on a group's charge belongs to nobody in particular."""
+    from apps.payments.models import Refund
+
+    if not lost:
+        return ZERO, unknown
+    if own:
+        return min(lost, rest), unknown
+    if lost + Refund.counted_total(payment) >= payment.amount:
+        return rest, unknown
+    return ZERO, unknown + lost
+
+
 def place_money(registration=None, *, seat=None):
     """`[ChargeMoney]`, the first ticket's charge first, then each paid change, oldest first. A charge
     that was never paid (free, waived, still open) holds nothing and is left out."""
@@ -145,12 +159,14 @@ def place_money(registration=None, *, seat=None):
             price, part = part, part if getattr(seat.order, "kind", None) == EventOrder.Kind.PASS else _as_charged(payment, part)
             back = returned(seat.order, payment)
             hand, case, unknown = back.by_hand(seat.pk), back.of(seat.pk) - back.by_hand(seat.pk), back.unknown
-            provider = _own_charge(payment)[2] if own else ZERO
+            lost = _own_charge(payment)[2]
         else:
             price, part = part, _as_charged(payment, part)
-            case, hand, provider = _own_charge(payment)
+            case, hand, lost = _own_charge(payment)
         standing = (open_items.outstanding(payment, recorded[payment.pk], seat if index == 0 else None)
                     if payment.pk in recorded else open_items.Standing())
+        provider, unknown = _disputed(payment, lost=lost, own=own,
+                                      rest=max(part - case - hand - standing.settled, ZERO), unknown=unknown)
         result.append(ChargeMoney(
             payment=payment, payer_id=payment.member_id, paid=part, price=price, case=case, hand=hand, provider=provider,
             settled=standing.settled, open=standing.open,

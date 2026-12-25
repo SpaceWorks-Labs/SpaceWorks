@@ -93,6 +93,8 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
     : step === 2 ? t`Check the quantities and required asset scans to continue.`
     : t`Add the required photo, return remark and kit checklist before confirming.`;
   const saving = mutation.isPending;
+  // leave-guard-r3 F2: each step leaves the screen, so the dialog cannot see what was entered before; this does.
+  const entered = Boolean(boxCode || borrowerChecked || assets.length || assetInput.trim() || remark.trim()) || JSON.stringify(resolutions) !== JSON.stringify(initialResolutions(row));
   // While the outcome is unknown the entry stays as it was sent; the only way on is to check it.
   const lost = answerLost(mutation.error);
   const send = () => mutation.mutate({ check: lost });
@@ -102,7 +104,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       state: index < step ? "done" : index === step ? "current" : "todo" }))}
     onStepSelect={key => { if (!saving && Number(key) < step) setStep(Number(key)); }}
     onCancel={() => { if (!saving) onClose(); }}
-    leaveGuard={lost ? lostAnswerLeaveText() : evidence && step !== 4 ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : undefined}
+    leaveGuard={lost ? lostAnswerLeaveText() : step === 4 ? undefined : evidence ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : entered ? t`Your unsaved changes will be lost.` : undefined}
     footer={{ back: step > 0 && step < 4 && !compact ? { label: t`Back`, disabled: saving, onClick: () => setStep(step - 1) } : undefined,
       next: { label: step < 3 && !compact ? t`Next` : mode === "issue" ? t`Confirm issue` : t`Confirm return`, pending: saving, pendingLabel: t`Saving…`,
         disabled: step < 3 && !compact ? !nextReady : !ready && !lost, disabledReason: blockedReason,

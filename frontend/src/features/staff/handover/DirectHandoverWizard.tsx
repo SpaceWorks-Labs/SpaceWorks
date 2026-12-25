@@ -98,6 +98,8 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       setPayloads(previous => previous.includes(value) ? previous : [...previous, value]); setScanError("");
     } catch (cause) { setScanError(cause instanceof Error ? cause.message : t`Tool QR could not be checked.`); }
   }
+  // leave-guard-r3 F2: each step leaves the screen, so the dialog cannot see what was entered before; this does.
+  const entered = Boolean(borrower || cardPayload.trim() || payloads.length || qrInput.trim() || productRows.length || containerId || remark.trim());
   const stepKeys = ["borrower", "tools", "photo", "receipt"];
   return <FlowLayout presentation="dialog" open standalone={false} title={t`Guided direct handout`}
     subject={t`Record who borrowed the tools and the evidence of handover.`}
@@ -105,7 +107,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
     steps={[t`Borrower card`, t`Scan or select tools`, t`Issue photo`, t`Receipt`].map((label, index) => ({ key: stepKeys[index], label, state: index < step ? "done" : index === step ? "current" : "todo" }))}
     current={stepKeys[step]} compact={compact}
     onCancel={() => { if (!issue.isPending && !compactAction?.pending) onClose(); }}
-    leaveGuard={lost ? lostAnswerLeaveText() : evidence && !receipt ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : receipt ? undefined : compactGuard}
+    leaveGuard={lost ? lostAnswerLeaveText() : receipt ? undefined : evidence ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : compactGuard ?? (entered ? t`Your unsaved changes will be lost.` : undefined)}
     footer={{ back: step > 0 && !compact ? { label: t`Back`, disabled: issue.isPending, onClick: () => setStep(step - 1) } : undefined,
       next: compact && compactAction ? compactAction : step < 2 ? { label: t`Next`, disabled: step === 0 ? !borrower : !itemsReady, onClick: () => { setStep(step + 1); setScanError(""); } } : { label: t`Confirm handout`, disabled: (!ready && !lost) || issue.isPending, pending: issue.isPending, pendingLabel: t`Saving…`, onClick: () => issue.mutate({ check: lost }) } }}
     error={lost ? lostAnswerCallout(() => issue.mutate({ check: true })) : undefined}

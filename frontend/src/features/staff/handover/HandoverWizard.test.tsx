@@ -128,3 +128,12 @@ it("offers declare-lost from the first return step only", async () => {
   expect(await screen.findByRole("dialog", { name: /lost/i })).toBeTruthy();
   expect(screen.queryByText("Scan container")).toBeNull();
 });
+
+it("asks before closing once anything was entered, also in a step that is gone (leave-guard-r3 F2)", async () => {
+  mount("return", { ...row, status: "issued" });
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "Leave this task?" })).toBeNull();
+  await advanceToPhoto();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Leave this task?" })).toHaveAccessibleDescription("Your unsaved changes will be lost.");
+});

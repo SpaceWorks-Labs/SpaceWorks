@@ -181,3 +181,12 @@ it("asks before closing while the counter form holds an entry (screens-01a-r2 F4
   fireEvent.keyDown(document, { key: "Escape" });
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 });
+
+it("asks before closing once a borrower was chosen, also in the next step (leave-guard-r3 F2)", async () => {
+  mount();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "Leave this task?" })).toBeNull();
+  await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Leave this task?" })).toHaveAccessibleDescription("Your unsaved changes will be lost.");
+});

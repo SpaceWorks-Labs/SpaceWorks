@@ -43,7 +43,9 @@ it("keeps photo, required QR, notes, and every item resolution mandatory across 
   fireEvent.click(screen.getByRole("button", { name: "Submit return" }));
   expect(submit).toHaveBeenCalledWith([{ item_id: 4, returned: 2, damaged: 0, missing: 0 }], []);
   expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
-  expect(document.querySelectorAll("h2.title-page")).toHaveLength(1);
+  // The dialog's own title is the only one; the flow below it used to repeat it (screens-06-r2 F9).
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+  expect(screen.getByRole("dialog", { name: "Return Ada" })).toContainElement(screen.getByRole("heading", { level: 2, name: "Return Ada" }));
 });
 
 it("rejects negative or fractional outcome buckets even when their sum resolves every unit", () => {
@@ -82,4 +84,17 @@ it("submits an explicit partial return with the selected unit and a QR", async (
   expect(submit).toHaveBeenCalledWith([
     { item_id: 4, returned: 1, damaged: 0, missing: 0, assets: [{ asset_id: 1, outcome: "returned" }] },
   ], [], true);
+});
+
+it("asks before an uploaded photo is dropped, and only then (leave-guard-r3 F2)", () => {
+  const cancel = vi.fn();
+  const modal = (evidenceId: number | null) => <DirectLoanReturnModal loan={loan} makerspaceId={1} evidenceId={evidenceId} notes="" qrPayload="" pending={false} error=""
+    onEvidenceUploaded={vi.fn()} onNotesChange={vi.fn()} onQrPayloadChange={vi.fn()} onCancel={cancel} onSubmit={vi.fn()} />;
+  const view = render(modal(null));
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(cancel).toHaveBeenCalledOnce();
+  view.rerender(modal(9));
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Leave this task?" })).toHaveAccessibleDescription(/Your uploaded photo will stay unattached/);
+  expect(cancel).toHaveBeenCalledOnce();
 });

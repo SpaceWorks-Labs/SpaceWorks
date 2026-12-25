@@ -156,7 +156,7 @@ export function DirectLoanReturnModal({
     footer={{ back: step > 0 ? { label: t`Back`, disabled: pending, onClick: () => setStep(step - 1) } : undefined,
       next: step < 2 ? { label: t`Next`, disabled: pending || (step === 0 ? !canResolve || !kits.ready : evidenceId === null || (scanRequired && !qrPayload.trim())), disabledReason: blocked, onClick: () => setStep(step + 1) }
         : { label: t`Submit return`, disabled: !canSubmit && !onCheckLost, disabledReason: blocked, pending, pendingLabel: t`Returning…`, onClick: () => { if (onCheckLost) onCheckLost(); else if (canSubmit) { if (allowPartial) onSubmit(submitted, kits.counts, true); else onSubmit(submitted, kits.counts); } } } }}
-    leaveGuard={onCheckLost ? lostAnswerLeaveText() : undefined}
+    leaveGuard={onCheckLost ? lostAnswerLeaveText() : evidenceId !== null ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : undefined}
     error={onCheckLost ? lostAnswerCallout(onCheckLost) : error ? { size: "inline", tone: "danger", lead: error } : undefined}
     work={<fieldset className="@container grid min-w-0 gap-4" disabled={Boolean(onCheckLost)}>
       <div hidden={step !== 1}>

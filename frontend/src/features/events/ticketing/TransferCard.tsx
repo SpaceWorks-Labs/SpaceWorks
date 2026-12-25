@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { Card, ErrorText, Field } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 import { formatEventDateTime } from "../formatEventDateTime";
 import { cancelTransfer, transferTicket, type OpenTransferOffer } from "./ticketingMemberApi";
 
@@ -49,6 +50,7 @@ export function TransferCard({ makerspaceId, registrationId, timeZone, offer, ca
     // Refused as not found: the ticket went to the other person meanwhile. Ask the server for the present state.
     onError: () => { void client.invalidateQueries({ queryKey: ["event-ticket", makerspaceId] }); } });
   const showForm = canOffer && (!offer || replacing);
+  useUnsavedWork(showForm && !transfer.isSuccess && email.trim() !== "");
   const sent = transfer.data;
   const news = cancel.isSuccess ? t`The offer is cancelled. The ticket stays yours, and the emailed link no longer works.` : "";
   return <Card><form className="grid gap-3" onSubmit={e => {

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../lib/api";
+import { hasUnsavedWork } from "../../../lib/unsavedWork";
 import { TransferCard } from "./TransferCard";
 import type { OpenTransferOffer } from "./ticketingMemberApi";
 
@@ -82,4 +83,16 @@ describe("a ticket offer that waits for an answer (screens-05-r2 F3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel the offer" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("This ticket is not yours any more."));
   });
+});
+
+it("a typed address counts as unsaved until it is sent (leave-guard, decision 2270)", async () => {
+  serve(null);
+  show();
+  const field = await screen.findByLabelText("Their email address");
+  expect(hasUnsavedWork()).toBe(false);
+  fireEvent.change(field, { target: { value: "friend@example.com" } });
+  expect(hasUnsavedWork()).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Send the transfer offer" }));
+  expect(await screen.findByText(/Offered to friend@example\.com/)).toBeVisible();
+  expect(hasUnsavedWork()).toBe(false);
 });

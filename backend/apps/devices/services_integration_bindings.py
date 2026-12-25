@@ -16,6 +16,7 @@ from apps.devices.errors_integrations import IntegrationConflict
 from apps.devices.integration_access import authorize_type_staff, require_integrations
 from apps.devices.models import MachineTypeIntegration, PrinterDeviceBinding
 from apps.devices.services_locks import lock_tenant
+from apps.devices.shared_authority import require_whole_space
 from apps.machines.models import MachineType
 from apps.machines.printer_capabilities import is_printer_type
 
@@ -40,6 +41,7 @@ def scoped_integration(actor, pk):
 
 
 def create_integration(actor, makerspace_id, machine_type, *, kind, enabled, config_schema_version):
+    require_whole_space(actor, makerspace_id)  # the printers of every unit follow the type's connection (2296)
     if kind == MachineTypeIntegration.Kind.PRINTER_AGENT and not is_printer_type(machine_type):
         raise ValidationError({"kind": gettext("A printer agent binds only the built-in 3D printer type.")},
                               code="integration_kind_unsupported")
@@ -47,6 +49,7 @@ def create_integration(actor, makerspace_id, machine_type, *, kind, enabled, con
         with transaction.atomic():
             makerspace = lock_tenant(makerspace_id)
             authorize_type_staff(actor, makerspace.pk, machine_type)
+            require_whole_space(actor, makerspace.pk)
             row = MachineTypeIntegration.objects.create(
                 makerspace=makerspace, machine_type=machine_type, kind=kind, enabled=enabled,
                 config_schema_version=config_schema_version, created_by=actor)
@@ -59,8 +62,15 @@ def create_integration(actor, makerspace_id, machine_type, *, kind, enabled, con
                                   code="integration_exists") from exc
 
 
+def integration_to_change(actor, pk):
+    row = scoped_integration(actor, pk)
+    require_whole_space(actor, row.makerspace_id)
+    return row
+
+
 def _locked_integration(actor, candidate):
     lock_tenant(candidate.makerspace_id)
+    require_whole_space(actor, candidate.makerspace_id)
     row = get_object_or_404(MachineTypeIntegration.objects.select_for_update(),
                             pk=candidate.pk, makerspace_id=candidate.makerspace_id)
     authorize_type_staff(actor, row.makerspace_id, row.machine_type)
@@ -68,7 +78,7 @@ def _locked_integration(actor, candidate):
 
 
 def update_integration(actor, pk, changes):
-    candidate = scoped_integration(actor, pk)
+    candidate = integration_to_change(actor, pk)
     with transaction.atomic():
         row = _locked_integration(actor, candidate)
         for field, value in changes.items():
@@ -81,7 +91,7 @@ def update_integration(actor, pk, changes):
 
 
 def delete_integration(actor, pk):
-    candidate = scoped_integration(actor, pk)
+    candidate = integration_to_change(actor, pk)
     with transaction.atomic():
         row = _locked_integration(actor, candidate)
         audit.record(actor, "devices.integration_unbound", makerspace=row.makerspace, target=row, meta={

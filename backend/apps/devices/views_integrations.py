@@ -17,11 +17,12 @@ from apps.devices.serializers_integrations import (
 )
 from apps.devices.serializers_printers import JobSerializer
 from apps.devices.services_integration_bindings import (
-    create_integration, delete_integration, integration_status, machine_type_for, scoped_integration,
-    update_integration,
+    create_integration, delete_integration, integration_status, integration_to_change, machine_type_for,
+    scoped_integration, update_integration,
 )
 from apps.devices.integration_access import require_integrations
 from apps.devices.services_integration_reports import job_queue, report_job
+from apps.devices.shared_authority import require_whole_space
 from apps.devices.views_printer_common import REPORT_ERRORS, REPORT_VALIDATION, SignedDeviceView, check_optional_body
 
 OFF = "Not found: the `machines.integrations` capability is off (the default), or the target is outside scope."
@@ -76,6 +77,7 @@ class TypeIntegrationListView(APIView):
                    request=TypeIntegrationCreateSerializer, responses={201: TypeIntegrationSerializer, **STAFF_ERRORS})
     def post(self, request, makerspace_id, type_id):
         machine_type = machine_type_for(request.user, makerspace_id, type_id)
+        require_whole_space(request.user, makerspace_id)
         serializer = TypeIntegrationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         row = create_integration(request.user, makerspace_id, machine_type, **serializer.validated_data)
@@ -93,7 +95,7 @@ class TypeIntegrationDetailView(APIView):
     @extend_schema(tags=["Devices"], summary="Enable, disable or re-version an integration binding",
                    request=TypeIntegrationUpdateSerializer, responses={200: TypeIntegrationSerializer, **STAFF_ERRORS})
     def patch(self, request, pk):
-        scoped_integration(request.user, pk)
+        integration_to_change(request.user, pk)
         serializer = TypeIntegrationUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(TypeIntegrationSerializer(update_integration(request.user, pk, serializer.validated_data)).data)

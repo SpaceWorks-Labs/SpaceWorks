@@ -110,6 +110,10 @@ EDIT_FLOW_MATRIX = {
         "generic",
         states={"live": ["tests/test_password_reset_self_service.py::test_platform_email_settings_superadmin_only_and_write_only_password"]},
     ),
+    ("admin-platform-email-test", "POST"): E(
+        "generic",
+        states={"live": ["tests/admin_api/test_platform_email_test_local.py::test_the_test_goes_only_to_the_superadmins_own_address"]},
+    ),
     ("admin-platform-payment-settings", "PATCH"): E(
         "generic",
         states={"live": ["tests/payments/test_payment_locking.py::test_connect_checkout_waits_for_platform_credential_commit", "tests/payments/test_payment_settings.py::test_superadmin_updates_platform_connect_settings_without_secret_leakage", "tests/payments/test_platform_payment_settings_validation.py::test_abandoned_connect_session_is_rechecked_before_platform_rotation"]},

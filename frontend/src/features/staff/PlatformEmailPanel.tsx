@@ -7,6 +7,7 @@ import { PlatformConfigurationSection } from "./PlatformConfigurationSection";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { OperationalNoticeSettings } from "./OperationalNoticeSettings";
 import { SettingsResetAction } from "./SettingsResetAction";
+import { PlatformEmailTest } from "./PlatformEmailTest";
 
 export function PlatformEmailPanel({ embedded = false }: { embedded?: boolean }) {
   const editor = useEmailSettings("/admin/platform/email-settings", ["platform-email"], true);
@@ -18,7 +19,8 @@ export function PlatformEmailPanel({ embedded = false }: { embedded?: boolean })
     save={{ dirty: editor.dirty, pending: editor.save.isPending, error: errors.general,
       disabled: !editor.settings.isSuccess || !!editor.validation || editor.clearPassword.isPending, onDiscard: editor.discard, onSave: () => editor.save.mutate() }}>
     <StatusPill label={editor.settings.data?.email_provider_configured || editor.settings.data?.smtp_host
-      ? t`Configuration saved; verify delivery with your provider` : t`Using deployment configuration`} />
+      ? t`Saved. Send a test to check it` : t`Using deployment configuration`} />
+    <PlatformEmailTest unsaved={editor.dirty} />
     <EmailTransportFields form={editor.form} onChange={editor.setForm} platform
       disabled={!editor.settings.isSuccess || editor.save.isPending}
       configured={editor.settings.data?.email_provider_configured} passwordSet={editor.settings.data?.smtp_password_set}

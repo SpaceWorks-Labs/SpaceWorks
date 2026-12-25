@@ -22,7 +22,7 @@ NON_TENANT = {
         admin-platform-api-key-request-approve admin-platform-api-key-request-reject admin-platform-api-key-requests
         admin-platform-archive-request-approve admin-platform-archive-request-decline admin-platform-archive-requests
         admin-platform-attestation-settings admin-platform-backup-settings admin-platform-dashboard
-        admin-platform-email-settings admin-platform-hosting-billing-settings admin-platform-hosting-invoice-payment
+        admin-platform-email-settings admin-platform-email-test admin-platform-hosting-billing-settings admin-platform-hosting-invoice-payment
         admin-platform-hosting-invoice-void admin-platform-hosting-invoice-extra-refund admin-platform-hosting-invoices admin-platform-hosting-plan
         admin-platform-hosting-plans admin-platform-hosting-request admin-platform-hosting-request-approve
         admin-platform-hosting-request-changes admin-platform-hosting-request-reject admin-platform-hosting-requests

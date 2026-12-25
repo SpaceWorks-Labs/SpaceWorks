@@ -16,6 +16,7 @@ from apps.admin_api.views_payment_settings import (
     StripeConnectOnboardingView,
 )
 from apps.admin_api.views_platform import PlatformEmailSettingsView
+from apps.admin_api.views_platform_email_test import PlatformEmailTestView
 from apps.admin_api.views_platform_payments import PlatformStripeConnectSettingsView
 from apps.admin_api.views_platform_social import PlatformSocialAuthSettingsView
 from apps.backup.views_archives import (
@@ -215,6 +216,7 @@ settings_urlpatterns = [
         PlatformEmailSettingsView.as_view(),
         name="admin-platform-email-settings",
     ),
+    path("platform/email-settings/test", PlatformEmailTestView.as_view(), name="admin-platform-email-test"),
     path(
         "platform/social-auth-settings",
         PlatformSocialAuthSettingsView.as_view(),

@@ -285,7 +285,7 @@ MEMBERSHIP_ROUTES |= frozenset({"admin-consumable-planned-shortages"})
 # Space Manager's transport/settings authority (MANAGE_MAKERSPACE); the operator's legal pages are superadmin only.
 MEMBERSHIP_ROUTES |= frozenset("""admin-notification-destination-rotate-secret admin-makerspace-email-test
 admin-makerspace-legal-page""".split())
-PLATFORM_ONLY_ROUTES |= frozenset({"admin-platform-legal-page"})
+PLATFORM_ONLY_ROUTES |= frozenset({"admin-platform-legal-page", "admin-platform-email-test"})
 
 # The second half of the release-2 classifications lives in delegated_route_catalog_r2_more.py.
 from .delegated_route_catalog_r2_more import (  # noqa: E402

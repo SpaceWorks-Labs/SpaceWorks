@@ -87,6 +87,7 @@ EXCLUSIONS = {
     ("admin-platform-backup-settings", "PATCH"): platform("Edits the deployment's backup configuration singleton."),
     ("admin-platform-payment-settings", "PATCH"): platform("Edits the deployment's Stripe Connect configuration."),
     ("admin-platform-email-settings", "PATCH"): platform("Edits the deployment's mail delivery configuration."),
+    ("admin-platform-email-test", "POST"): platform("Sends one test message to the signed-in superadmin's own address."),
     ("admin-platform-social-auth-settings", "PATCH"): platform("Edits the deployment's social sign-in configuration."),
     ("admin-platform-attestation-settings", "PATCH"): platform("Edits the deployment's mobile attestation configuration."),
     ("admin-platform-sms-settings", "PATCH"): platform("Edits the deployment's SMS credentials and sender configuration."),

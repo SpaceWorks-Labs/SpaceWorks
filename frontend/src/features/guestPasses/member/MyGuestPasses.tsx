@@ -25,13 +25,14 @@ const WALLET_LABELS: Record<string, string> = { apple: t`Add to Apple Wallet`, g
  * after enough visits, the invitation to join; above them the passes staff offer them. Renders nothing for someone
  * with neither.
  */
-type Props = { makerspaceId: number; paymentsHref: string; joinSlot?: (passId: number) => ReactNode };
+/** `timeZone`: the space's; a pass covers the space's days (space-clock-r2 F5). */
+type Props = { makerspaceId: number; paymentsHref: string; joinSlot?: (passId: number) => ReactNode; timeZone?: string };
 
 export function MyGuestPasses(props: Props) {
   return <><GuestInvitations makerspaceId={props.makerspaceId} /><HeldPasses {...props} /></>;
 }
 
-function HeldPasses({ makerspaceId, paymentsHref, joinSlot }: Props) {
+function HeldPasses({ makerspaceId, paymentsHref, joinSlot, timeZone }: Props) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   // The page is the last key part, so invalidating `guestKeys.mine` still refreshes every page (F9).
@@ -67,7 +68,7 @@ function HeldPasses({ makerspaceId, paymentsHref, joinSlot }: Props) {
     <div><h2 id="my-passes-title" className="title-panel">{t`My passes`}</h2>
       <p className="mt-1 text-sm text-muted">{t`${ph({ visits30d: mine.data?.visits_30d ?? 0 })} visits in the last 30 days.`}</p></div>
     <ul className="grid gap-3">
-      {passes.map((pass) => <PassCard key={pass.id} pass={{ ...pass, makerspaceId }} paymentsHref={paymentsHref}
+      {passes.map((pass) => <PassCard key={pass.id} pass={{ ...pass, makerspaceId, timeZone }} paymentsHref={paymentsHref}
         accepting={accept.isPending && accept.variables?.passId === pass.id} onAccept={(version) => accept.mutate({ passId: pass.id, version })}
         walletPending={wallet.isPending} onWallet={(platform) => wallet.mutate({ passId: pass.id, platform })} />)}
     </ul>
@@ -86,7 +87,7 @@ function HeldPasses({ makerspaceId, paymentsHref, joinSlot }: Props) {
 }
 
 function PassCard({ pass, paymentsHref, accepting, onAccept, walletPending, onWallet }: {
-  pass: HolderPass & { makerspaceId: number }; paymentsHref: string; accepting: boolean; onAccept: (version?: string) => void; walletPending: boolean; onWallet: (platform: string) => void;
+  pass: HolderPass & { makerspaceId: number; timeZone?: string }; paymentsHref: string; accepting: boolean; onAccept: (version?: string) => void; walletPending: boolean; onWallet: (platform: string) => void;
 }) {
   const live = pass.status === "active" || pass.status === "issued";
   return <li className="grid gap-2 rounded-2xl border border-line p-4">
@@ -94,7 +95,7 @@ function PassCard({ pass, paymentsHref, accepting, onAccept, walletPending, onWa
       <p className="title-section">{passKindLabel(pass.kind)}</p>
       <StatusPill tone={passStatusTone(pass.status)} label={passStatusLabel(pass.status)} />
     </div>
-    <p className="text-sm text-muted">{passWindow(pass.valid_from, pass.valid_until)}{pass.sponsor_name ? ` · ${t`Guest of ${ph({ sponsorName: pass.sponsor_name })}`}` : ""}</p>
+    <p className="text-sm text-muted">{passWindow(pass.valid_from, pass.valid_until, pass.timeZone)}{pass.sponsor_name ? ` · ${t`Guest of ${ph({ sponsorName: pass.sponsor_name })}`}` : ""}</p>
     <p className="text-sm text-ink">{entitlementSummary(pass.entitlements)}</p>
     {live && pass.payment_status === "pending" ? <LiveStatus as="div" className="text-sm text-warn-ink">{t`This day pass goes live once it is paid.`}<PayNextStep paymentsHref={paymentsHref} /></LiveStatus> : null}
     {live && pass.waiver_required && !pass.waiver_accepted ? <WaiverStep makerspaceId={pass.makerspaceId} accepting={accepting} onAccept={onAccept} /> : null}

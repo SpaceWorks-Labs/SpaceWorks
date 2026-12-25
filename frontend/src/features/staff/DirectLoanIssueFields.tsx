@@ -1,9 +1,11 @@
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useContext } from "react";
 
 import { ActionControl, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
-import { formatDate } from "../../lib/format";
+import { passLastDay } from "../guestPasses/labels";
+import { StaffListContext } from "./StaffListContext";
 import { EvidenceUpload } from "./panels/EvidenceUpload";
 import { QuantityStepper } from "./QuantityStepper";
 import { WalkInMemberForm } from "./WalkInMemberForm";
@@ -17,15 +19,16 @@ import type {
 } from "./DirectLoansTypes";
 
 /** "Guest pass until <date>" for a guest-pass borrower, or null for a member. */
-export function guestPassLabel(member: DirectLoanMember): string | null {
+export function guestPassLabel(member: DirectLoanMember, timeZone?: string): string | null {
   if (!member.is_guest_pass) return null;
-  return member.pass_valid_until ? t`Guest pass until ${ph({ passValidUntil: formatDate(member.pass_valid_until) })}` : t`Guest pass`;
+  // The last day the pass covers, on the space's calendar (space-clock-r2 F5).
+  return member.pass_valid_until ? t`Guest pass until ${ph({ passValidUntil: passLastDay(member.pass_valid_until, timeZone) })}` : t`Guest pass`;
 }
 
 /** Picker text: a guest is marked in the option itself, since an <option> cannot hold a pill. */
-export function borrowerOptionLabel(member: DirectLoanMember): string {
+export function borrowerOptionLabel(member: DirectLoanMember, timeZone?: string): string {
   const name = member.display_name || member.username;
-  const guest = guestPassLabel(member);
+  const guest = guestPassLabel(member, timeZone);
   return guest ? `${name} · ${guest}` : name;
 }
 
@@ -51,7 +54,8 @@ export function DirectLoanBorrowerExtras({ makerspaceId, member, onBorrowerIdCha
   makerspaceId: number; member?: DirectLoanMember; onBorrowerIdChange: (value: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const guest = member ? guestPassLabel(member) : null;
+  const zone = useContext(StaffListContext).makerspace?.timezone;
+  const guest = member ? guestPassLabel(member, zone) : null;
   const witnessWaiver = useMutation({
     mutationFn: () => {
       if (!member || member.membership_id === null) throw new Error(t`Select a member first.`);

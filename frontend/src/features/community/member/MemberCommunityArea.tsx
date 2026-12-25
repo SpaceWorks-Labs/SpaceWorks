@@ -16,8 +16,8 @@ import { MemberQuizzes } from "../../forms/MemberQuizzes";
  * its capability here and again by the server (a switched-off feature answers 404 and the part
  * renders nothing).
  */
-export function MemberCommunityArea({ makerspaceId, memberBase, features, activeMember }: {
-  makerspaceId: number; memberBase: string; features: readonly string[]; activeMember: boolean;
+export function MemberCommunityArea({ makerspaceId, memberBase, features, activeMember, timeZone }: {
+  makerspaceId: number; memberBase: string; features: readonly string[]; activeMember: boolean; timeZone?: string;
 }) {
   const on = (key: string) => features.includes(key);
   const paymentsHref = `${memberBase}/payments`;
@@ -27,7 +27,7 @@ export function MemberCommunityArea({ makerspaceId, memberBase, features, active
     {on("membership.freeze") && activeMember ? <MemberPausePanel makerspaceId={makerspaceId} /> : null}
     {on("membership.quizzes") && activeMember ? <MemberQuizzes makerspaceId={makerspaceId} /> : null}
     {on("membership.lost_found") && activeMember ? <MemberLostFound makerspaceId={makerspaceId} /> : null}
-    {on("membership.guest_passes") ? <MyGuestPasses makerspaceId={makerspaceId} paymentsHref={paymentsHref}
+    {on("membership.guest_passes") ? <MyGuestPasses makerspaceId={makerspaceId} paymentsHref={paymentsHref} timeZone={timeZone}
       joinSlot={join ? (passId) => <JoinButton makerspaceId={makerspaceId} source={{ guest_pass_id: passId }} memberHref={memberBase} /> : undefined} /> : null}
     {on("membership.guest_passes") && on("membership.day_passes") && !activeMember ? <DayPassShop makerspaceId={makerspaceId} paymentsHref={paymentsHref} /> : null}
     {on("membership.guest_passes") && activeMember ? <BringAGuest makerspaceId={makerspaceId} signUpHref={`${memberBase}?mode=signup`} /> : null}

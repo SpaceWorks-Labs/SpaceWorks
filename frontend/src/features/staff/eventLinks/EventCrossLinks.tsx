@@ -3,6 +3,7 @@ import { useContext, type ReactNode } from "react";
 
 import { ListRow, StatusPill } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
+import { passLastDay } from "../../guestPasses/labels";
 import { openLinks, RelatedLinks } from "../crossLinks/RelatedLinks";
 import { useCrossLink } from "../crossLinks/staffHref";
 import { useSubjectIncidents } from "../crossLinks/subjectIncidents";
@@ -39,13 +40,13 @@ export function EventCrossLinks({ makerspaceId, eventId }: { makerspaceId: numbe
           : ["issued", "partially_returned"].includes(row.status) ? item.outstanding : undefined;
         return quantity === undefined ? item.product_name : t`${ph({ productName: item.product_name })} ×${quantity}`;
       }).join(", ") || t`Loan #${ph({ requestId: row.request_id })}`}
-        meta={[row.holder, row.due_at ? t`Due ${ph({ dueAt: formatDate(row.due_at) })}` : ""].filter(Boolean).join(" · ")}
+        meta={[row.holder, row.due_at ? t`Due ${ph({ dueAt: formatDate(row.due_at, { dateStyle: "medium", timeZone: makerspace?.timezone }) })}` : ""].filter(Boolean).join(" · ")}
         right={<StatusPill tone={["issued", "partially_returned"].includes(row.status) ? "accent" : "neutral"} label={opsStatusLabel(row.status)} />} />)}
     </ReadOnlyList> : null}
     {showPasses ? <ReadOnlyList title={t`Guest passes for this event`} error={passes.query.error} onRetry={isRetryable(passes.query.error) ? () => { void passes.query.refetch(); } : undefined}
       empty={t`No guest passes were issued for this event.`} count={passes.count}>
       {passes.rows.map(row => <ListRow key={row.id} title={row.holder || t`Guest`}
-        meta={row.valid_until ? t`Until ${ph({ validUntil: formatDate(row.valid_until) })}` : undefined}
+        meta={row.valid_until ? t`Until ${ph({ validUntil: passLastDay(row.valid_until, makerspace?.timezone) })}` : undefined}
         right={<StatusPill tone={row.status === "active" ? "success" : "neutral"} label={opsStatusLabel(row.status)} />} />)}
     </ReadOnlyList> : null}
   </div>;

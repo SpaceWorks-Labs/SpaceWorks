@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { StaffListContext } from "../../staff/StaffListContext";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { EmptyState, ErrorText, Field, Modal, StatusPill } from "../../../components/ui";
@@ -115,13 +116,14 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
 }
 
 function GuestPassRow({ row, stamping, onStamp, onRevoke }: { row: StaffPass; stamping: boolean; onStamp: () => void; onRevoke: () => void }) {
+  const spaceZone = useContext(StaffListContext).makerspace?.timezone; // a pass covers the space's days (space-clock-r2 F5)
   const live = row.status === "active" || row.status === "issued";
   const payment = paymentStatusLabel(row.payment_status);
   return <li className="flex min-w-0 flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">
     <div className="min-w-0 flex-1 basis-56">
       <p className="title-section break-words">{row.holder_name || row.holder_email}</p>
       <p className="text-sm text-muted [overflow-wrap:anywhere]">{row.holder_email}{row.sponsor_name ? ` · ${t`Guest of ${ph({ sponsorName: row.sponsor_name })}`}` : ""}</p>
-      <p className="mt-1 text-sm text-muted">{passWindow(row.valid_from, row.valid_until)} · {entitlementSummary(row.entitlements)}</p>
+      <p className="mt-1 text-sm text-muted">{passWindow(row.valid_from, row.valid_until, spaceZone)} · {entitlementSummary(row.entitlements)}</p>
       {row.holder_is_walk_in && row.holder_email ? <p className="text-sm text-warn-ink">{t({ id: "members.email.unconfirmed", message: "E-mail not confirmed" })}</p> : null}
       {row.revoked_reason ? <p className="mt-1 text-sm text-muted">{t`Reason: ${ph({ revokedReason: row.revoked_reason })}`}</p> : null}
     </div>

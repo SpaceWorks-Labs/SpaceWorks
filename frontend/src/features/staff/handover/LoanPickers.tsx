@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { StaffListContext } from "../StaffListContext";
 import { AsyncSearchPicker } from "../AsyncSearchPicker";
 import { useStaffGet } from "../panels/shared";
 import { borrowerOptionLabel } from "../DirectLoanIssueFields";
@@ -28,7 +29,8 @@ export function BorrowerPicker({ makerspaceId, label, value, onChange, walkIn = 
   const query = useStaffGet<DirectLoanMemberResponse>(["direct-loan-members", makerspaceId, "search", filters], membersPath(makerspaceId, filters));
   const rows = memberRows(query.data);
   const chosen = useBorrower(makerspaceId, value);
-  const option = (member: DirectLoanMember) => ({ id: member.user_id, label: borrowerOptionLabel(member), detail: member.username });
+  const zone = useContext(StaffListContext).makerspace?.timezone;
+  const option = (member: DirectLoanMember) => ({ id: member.user_id, label: borrowerOptionLabel(member, zone), detail: member.username });
   return <AsyncSearchPicker label={label} placeholder={t`Type a name, username or email`}
     helper={memberCount(query.data) > rows.length ? t`Showing the first ${ph({ rowsCount: rows.length })}. Type to narrow the list.` : undefined}
     selected={chosen ? [option(chosen)] : []} options={rows.map(option)} loading={query.isLoading}

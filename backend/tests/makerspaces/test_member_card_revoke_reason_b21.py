@@ -1,4 +1,5 @@
 """backend-B21 r3 F4: a member card keeps a code for why it was revoked, never somebody's words."""
+from contextlib import nullcontext
 from importlib import import_module
 from types import SimpleNamespace
 
@@ -75,59 +76,130 @@ def test_older_free_text_becomes_other_and_codes_stay():
 class _Rows:
     """The few queryset calls of the migration over plain dictionaries."""
 
-    def __init__(self, rows):
-        self.rows, self.model = rows, SimpleNamespace(_meta=SimpleNamespace(db_table="cards"))
+    def __init__(self, rows, table=None):
+        self.rows, self.table = rows, rows if table is None else table
 
     @staticmethod
     def _is(row, wanted):
         return all(row[key[:-4]] in value if key.endswith("__in") else row[key] == value for key, value in wanted.items())
 
     def filter(self, **wanted):
-        return _Rows([row for row in self.rows if self._is(row, wanted)])
+        return _Rows([row for row in self.rows if self._is(row, wanted)], self.table)
 
     def exclude(self, **wanted):
-        return _Rows([row for row in self.rows if not self._is(row, wanted)])
+        return _Rows([row for row in self.rows if not self._is(row, wanted)], self.table)
 
     def order_by(self, _name):
-        return _Rows(self.rows[::-1])
+        return _Rows(self.rows[::-1], self.table)
 
     def values_list(self, *names, flat=False):
         found = [row[names[0]] if flat else tuple(row[name] for name in names) for row in self.rows]
         return SimpleNamespace(first=lambda: found[0] if found else None) if flat else found
+
+    def first(self):
+        return SimpleNamespace(**self.rows[0]) if self.rows else None
+
+    def get(self, **wanted):
+        return self.filter(**wanted).first()
+
+    def create(self, **values):
+        self.table.append({"status": "active", **values})
 
     def update(self, **values):
         for row in self.rows:
             row.update(values)
 
 
-def test_the_old_words_move_to_the_note_encrypted_and_come_back(monkeypatch, settings):
-    from apps.encryption import services as encryption
-    from apps.encryption.crypto import is_envelope
-    settings.PII_ENCRYPTION_ENABLED = True
-    key = SimpleNamespace(dek=b"k" * 32, key=SimpleNamespace(version=1))
-    monkeypatch.setattr(encryption, "get_or_create_active_dek", lambda space: key)
-    monkeypatch.setattr(encryption, "get_dek", lambda space, version: key.dek)
-    note = migration.sealed("cards", 2, 4, "Told him twice")
-    cards = [{"pk": 1, "makerspace_id": 4, "revoked_reason": "Took tools home", "revoked_note": ""},
-             {"pk": 2, "makerspace_id": 4, "revoked_reason": "Took tools home", "revoked_note": note},
-             {"pk": 3, "makerspace_id": 4, "revoked_reason": "lost", "revoked_note": ""},
-             {"pk": 4, "makerspace_id": 4, "revoked_reason": "other", "revoked_note": "typed today"}]
-    logs = [{"action": "member_card.revoked", "target_id": str(pk), "meta": {"reason": reason}}
-            for pk, reason in ((1, "Took tools home"), (2, "Took tools home"), (3, "lost"), (4, "other"))]
-    monkeypatch.setattr(migration, "_cards", lambda apps, editor: _Rows(cards))
-    monkeypatch.setattr(migration.models, "QuerySet", lambda model, using: _Rows(logs))
-    fake = SimpleNamespace(get_model=lambda app, name: None)
-    editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
-    read = lambda row: migration.opened("cards", row["pk"], 4, row["revoked_note"])  # noqa: E731
+@pytest.fixture
+def upgrade(monkeypatch, settings):
+    """The real migration functions with real encryption; only the tables are lists. No space is ever loaded."""
+    settings.PII_ENCRYPTION_ENABLED, settings.PII_KEY_BROKER = True, "local"
+    tables = {"MakerspaceEncryptionKey": [], "MemberCard": [], "AuditLog": []}
+    written = []
 
-    migration.close_reasons(fake, editor)
+    def rows(_apps, _editor, _app, name):
+        if name not in tables:
+            raise LookupError(name)  # `Makerspace` too: today's row may have columns the database lacks
+        return _Rows(tables[name])
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("asks whether the space is open")
+
+    monkeypatch.setattr(migration, "_rows", rows)
+    monkeypatch.setattr(migration, "_next_version", lambda apps, editor, space, latest: latest + 1)
+    monkeypatch.setattr(migration.transaction, "atomic", lambda using: nullcontext())
+    monkeypatch.setattr("apps.encryption.services.get_or_create_active_dek", refuse)
+    monkeypatch.setattr("apps.encryption.services.lock_makerspace", refuse)
+    monkeypatch.setattr("apps.audit.services.record",
+                        lambda actor, action, makerspace, meta, using: written.append((action, makerspace.pk, meta)))
+    editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
+
+    def add(pk, reason, note="", space=4, audited=None):
+        tables["MemberCard"].append({"pk": pk, "makerspace_id": space, "revoked_reason": reason,
+                                     "revoked_note": migration.sealed(None, editor, pk, space, note)})
+        if audited is not None:
+            tables["AuditLog"].append({"action": "member_card.revoked", "target_id": str(pk), "meta": {"reason": audited}})
+
+    return SimpleNamespace(
+        cards=tables["MemberCard"], keys=tables["MakerspaceEncryptionKey"], written=written, add=add,
+        close=lambda: migration.close_reasons(None, editor), restore=lambda: migration.restore_reasons(None, editor),
+        read=lambda row: migration.opened(None, editor, row["pk"], row["makerspace_id"], row["revoked_note"]))
+
+
+def test_the_old_words_move_to_the_note_encrypted_and_come_back(upgrade):
+    from apps.encryption.crypto import is_envelope
+    upgrade.add(1, "Took tools home", audited="Took tools home")
+    upgrade.add(2, "Took tools home", note="Told him twice", audited="Took tools home")
+    upgrade.add(3, "lost", audited="lost")
+    upgrade.add(4, "other", note="typed today", audited="other")
+    cards = upgrade.cards
+
+    upgrade.close()
     assert [row["revoked_reason"] for row in cards] == ["other", "other", "lost", "other"]
     assert is_envelope(cards[0]["revoked_note"]) and is_envelope(cards[1]["revoked_note"])
-    assert [read(row) for row in cards] == ["Took tools home", "Told him twice\nTook tools home", "", "typed today"]
+    assert [upgrade.read(row) for row in cards] == ["Took tools home", "Told him twice\nTook tools home", "", "typed today"]
 
-    migration.restore_reasons(fake, editor)
+    upgrade.restore()
     assert [row["revoked_reason"] for row in cards] == ["Took tools home", "Took tools home", "lost", "other"]
-    assert [read(row) for row in cards] == ["", "Told him twice", "", "typed today"]
+    assert [upgrade.read(row) for row in cards] == ["", "Told him twice", "", "typed today"]
+
+
+def test_a_closed_space_without_a_key_gets_one_and_does_not_stop_the_update(upgrade, capsys):
+    """r5 F1: an archived space was refused by the lock that makes a key."""
+    upgrade.add(1, "Took tools home", space=9)
+    assert upgrade.keys == []
+    upgrade.close()
+    assert upgrade.cards[0]["revoked_reason"] == "other" and upgrade.read(upgrade.cards[0]) == "Took tools home"
+    assert [(key["makerspace_id"], key["version"], key["broker_backend"]) for key in upgrade.keys] == [(9, 1, "local")]
+    assert upgrade.written == [("encryption.dek_created", 9, {"makerspace_id": 9, "versions": [1]})]
+    assert capsys.readouterr().out == ""
+
+
+def test_words_that_cannot_be_encrypted_are_counted_and_never_stored_or_shown(upgrade, monkeypatch, capsys):
+    from apps.encryption.crypto import PiiUnavailable
+
+    class Down:
+        def create_dek(self, space, version):
+            raise PiiUnavailable()
+
+    upgrade.add(1, "Took tools home", space=9, audited="Took tools home")
+    upgrade.add(2, "Hit a guest", space=9)
+    monkeypatch.setattr("apps.encryption.services.configured_broker", Down)
+    upgrade.close()
+    assert [(row["revoked_reason"], row["revoked_note"]) for row in upgrade.cards] == [("other", ""), ("Hit a guest", "")]
+    said = capsys.readouterr().out
+    assert said.count("WARNING 1 revoked member card(s)") == 2 and "tools" not in said and "guest" not in said
+
+
+def test_the_next_key_number_skips_tables_that_do_not_exist_yet(monkeypatch):
+    def rows(_apps, _editor, _app, name):
+        if name != "MemberCard":
+            raise LookupError(name)
+        found = SimpleNamespace(order_by=lambda: SimpleNamespace(
+            values_list=lambda *names, flat: SimpleNamespace(distinct=lambda: ["2", "3"])))
+        return SimpleNamespace(filter=lambda **wanted: found)
+    monkeypatch.setattr(migration, "_rows", rows)
+    assert migration._next_version(None, None, 4, 1) == 4
 
 
 def test_a_long_note_leaves_room_for_the_old_words():
@@ -154,6 +226,27 @@ def test_the_note_is_masked_for_staff_who_only_scan(monkeypatch, manages, shown)
     context = {"request": SimpleNamespace(user=object())}
     data = module.MemberCardAdminSerializer(context=context).to_representation(SimpleNamespace(makerspace_id=4))
     assert (data["revoked_note"] == "Took a drill") is shown and data["revoked_note"]
+
+
+@pytest.mark.django_db
+def test_an_archived_space_without_a_key_keeps_the_old_words(settings):
+    """r5 F1 on real tables: no key, closed, encryption on."""
+    from django.utils import timezone
+
+    from apps.encryption.models import MakerspaceEncryptionKey
+    from apps.makerspaces.models import Makerspace
+    settings.PII_ENCRYPTION_ENABLED = False
+    boss, card = _card("card-reason-closed")
+    services.revoke_card(boss, card, reason="other", note="")
+    MemberCard.objects.filter(pk=card.pk).update(revoked_reason="stole from Bob", revoked_note="")
+    Makerspace.objects.filter(pk=card.makerspace_id).update(archived_at=timezone.now())
+    assert not MakerspaceEncryptionKey.objects.filter(makerspace_id=card.makerspace_id).exists()
+    settings.PII_ENCRYPTION_ENABLED = True
+    editor = SimpleNamespace(connection=connection)
+    migration.close_reasons(live_apps, editor)
+    reason, stored = MemberCard.objects.values_list("revoked_reason", "revoked_note").get(pk=card.pk)
+    assert reason == "other" and "Bob" not in stored
+    assert migration.opened(live_apps, editor, card.pk, card.makerspace_id, stored) == "stole from Bob"
 
 
 @pytest.mark.django_db

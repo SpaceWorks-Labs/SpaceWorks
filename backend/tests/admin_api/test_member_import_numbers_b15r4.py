@@ -70,4 +70,8 @@ def test_a_dead_invitation_gives_its_number_to_a_pending_row():
     ravi.invitation.save(update_fields=["state"])
     outcome = _import(world, [_row("asha@example.test", "A-1"), _row("second@example.test", "A-2", "Sam")])
     assert outcome == [("update", ""), ("create", "")]
-    assert ImportedMember.objects.get(makerspace=world.space, external_number="A-1").email == "asha@example.test"
+    living = ImportedMember.objects.filter(makerspace=world.space, external_number="A-1").exclude(
+        status=ImportedMember.Status.CANCELLED)
+    assert living.get().email == "asha@example.test"
+    ravi.refresh_from_db()
+    assert ravi.status == ImportedMember.Status.CANCELLED

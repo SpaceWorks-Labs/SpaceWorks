@@ -1,5 +1,6 @@
 """A stop ends every earlier start the adapter has not confirmed (screens-02b-r4 F1, F2)."""
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
@@ -94,6 +95,24 @@ def test_the_automatic_power_off_and_another_target(monkeypatch):
     assert (on.result_code, other.status) == ("superseded", "queued")
 
 
+def test_a_stop_is_handed_out_before_older_commands_of_other_machines(monkeypatch):
+    bridge = Bridge(monkeypatch, ["control"])
+    elsewhere = bridge.bind(["control"])
+    bridge.bindings.append(elsewhere)
+    older = [AdapterCommand(pk=uuid.uuid4(), makerspace=bridge.space, device=bridge.device, binding=elsewhere, device_key_version=1,
+                            capability="control", command="resume", params={}, created_at=bridge.now, expires_at=bridge.now + timedelta(minutes=9))
+             for _ in range(2)]
+    bridge.commands.extend(older)
+    bridge.later(5)
+    off = bridge.send("control", "power", OFF)
+    on = bridge.send("control", "power", ON)  # a newer wish for the same machine still comes after the stop
+    order = []
+    while (leased := bridge.lease()) is not None:
+        order.append(leased["command_id"])
+        bridge.ack(leased)
+    assert order[0] == str(off.pk) and order[-1] == str(on.pk) and len(order) == 4
+
+
 def test_a_stop_pressed_again_is_a_new_command_once_the_first_one_ended(monkeypatch):
     """screens-02b-r4 F2: "sent" is said only for a command that is on its way."""
     bridge, key = Bridge(monkeypatch, ["control"]), str(uuid.uuid4())
@@ -118,7 +137,6 @@ def test_a_start_that_ended_is_still_answered_once(monkeypatch):
 
 @pytest.mark.django_db(transaction=True)
 def test_the_routes_never_lease_an_old_power_on_again(settings):
-    from datetime import timedelta
     from django.utils import timezone
     from tests.parity_0120.adapter_api.adapter_case import adapter_case, call
     case = adapter_case("stop-ends-start")

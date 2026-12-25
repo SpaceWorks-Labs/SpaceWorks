@@ -128,13 +128,13 @@ def _release_expired(device, now):
 
 
 def _next_queued(device, now, *, stops_only=False):
+    """The oldest waiting stop of any target, else the oldest command: a stop never waits behind other machines' work."""
     waiting = AdapterCommand.objects.select_for_update(skip_locked=True, of=("self",)).select_related("binding").filter(
         device=device, status=Status.QUEUED, device_key_version=device.key_version, binding__enabled=True,
         expires_at__gt=now,
     ).order_by("created_at", "id")
-    if stops_only:
-        return next((row for row in waiting if is_stop(row.capability, row.command, row.params)), None)
-    return waiting.first()
+    stop = next((row for row in waiting if is_stop(row.capability, row.command, row.params)), None)
+    return stop if stop is not None or stops_only else waiting.first()
 
 
 def _undeliverable(device, command):

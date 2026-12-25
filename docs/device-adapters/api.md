@@ -64,7 +64,8 @@ command name and attempt; never the token or the params), next to `adapter_comma
 A stop (`pause`, `cancel`, `power` with `on: false`, `indicate` with `mode: clear`, `locate.calibrate` `clear`) closes every earlier start of the
 same target that you have not acknowledged, waiting or already leased: `resume` and power on, or `point`, `light`, `aim`
 and `jog`. Such a command ends as `failed` with `superseded`, is never leased again, and a late ack answers
-`409 command_superseded`. Do the commands you lease one after the other, in the order you got them.
+`409 command_superseded`. Do the commands you lease one after the other, in the order you got them: a waiting stop is
+handed out before everything else, then the oldest first.
 A machine stop also cancels every job of that machine that no adapter has acknowledged; `job.dispatch` `cancel_job` cancels
 its own `job_id`. Such a job is never leased again, and its ack, progress and files answer `409 command_superseded`.
 **If you start the vendor job before the ack (to learn its id) and the ack is refused, stop that job.**

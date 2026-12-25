@@ -9,6 +9,7 @@ import hmac
 import logging
 from datetime import datetime, timezone as dt_timezone
 
+from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.http import http_date
@@ -21,9 +22,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.constants import PRIVATE_NO_STORE
+from apps.makerspaces.servability import is_servable, servable_q
 from apps.openapi_errors import errors
 
 from ..models import WalletPass
+from .content import closed_space_q
 from .credentials import apple_for, digest
 from .devices import register_device, unregister_device
 
@@ -78,7 +81,8 @@ class ApplePassSerialsView(_Base):
                    responses={200: OpenApiTypes.OBJECT, 204: None, **errors(400)})
     def get(self, request, device, pass_type):
         rows = WalletPass.objects.filter(devices__device_digest=digest(device), platform="apple",
-                                         pass_type_id=pass_type)
+                                         pass_type_id=pass_type).filter(
+            servable_q("makerspace") | closed_space_q() | Q(voided_at__isnull=False))
         since = request.query_params.get("passesUpdatedSince", "")
         if since:
             try:
@@ -111,11 +115,13 @@ class ApplePassLatestView(_Base):
         kind = row.holder_kind
         if kind not in registered():
             return Response(status=401)
-        from .service import update_allowed
+        from .service import ENDED, update_allowed
         card = getattr(row, kind)
         content = pass_content(kind, card)
-        if not update_allowed(kind, card, row, content):
-            # Decision 329: wallet switched off, so the device keeps the pass it has unless it ended.
+        ended = row.voided_at is not None or content["standing"] in ENDED
+        if not ended and not is_servable(row.makerspace) or not update_allowed(kind, card, row, content):
+            # Decision 329: wallet switched off, so the device keeps the pass it has unless it ended. The same
+            # while the space is paused; in an archived space the pass has ended and is sent as void.
             return Response(status=304)
         try:
             data = build_pkpass(row, content)

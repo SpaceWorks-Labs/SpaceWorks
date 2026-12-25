@@ -23,7 +23,7 @@ def gate_tasks(internal, exemptions, resolvers):
             "Deletes only expired temporary result objects of each job's own space."
         ),
         "apps.card_designs.tasks.refresh_wallet_passes": (
-            "Each pass refresh reads its own card's space and calls the wallet provider; no tenant write crosses spaces."
+            "Each pass is refreshed under its own space's gate; a frozen or paused space's passes wait."
         ),
         "apps.events.tasks_id_cards.reconcile_event_id_cards_task": (
             "Each event's card issue and revoke runs in that event's own space."

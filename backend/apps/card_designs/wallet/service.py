@@ -11,15 +11,17 @@ import secrets
 
 from django.db import transaction
 from django.db.models import F, Q
-from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
+from apps.makerspaces.servability import servable_q
+from apps.operations.cloud_jobs import rotation
+from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 from ..models import CardJob, WalletPass
-from .content import content_digest, pass_content
+from .content import closed_space_q, content_digest, pass_content, space_closed
 from .credentials import apple_for, auth_token, configured_platforms, digest
 
 logger = logging.getLogger(__name__)
@@ -159,34 +161,53 @@ def enqueue_update(kind, card_id):
     return job
 
 
-def sweep_changed(*, limit=100):
-    """Refresh passes whose content changed (renewals, expiry) since they were last sent."""
+def _due_passes(now):
+    """Passes the sweep may still have to tell something. A paused space's passes wait until it opens again."""
     from ..switches import live_holder_q
-    from .push import backed_off_voids
+    from .push import backed_off_closed, backed_off_voids
     # A live pass is refreshed only while its card kind is on (#183B); with the wallet switch off only an
     # ending (revoked/expired) reaches it (decision 329). A void is delivered with the kind off too.
     pending_void = Q(last_updated_at__lt=F("voided_at"))
     retry = Q(last_push_failed_at__isnull=False)
     live = live_holder_q() & Q(voided_at__isnull=True)
-    ending = Q(voided_at__isnull=False, makerspace__archived_at__isnull=True) & (pending_void | retry)
-    rows = WalletPass.objects.filter(live | ending).exclude(backed_off_voids(timezone.now())).order_by(
-        Coalesce("last_push_failed_at", "last_updated_at"), "pk")[:limit]
-    refreshed = 0
-    for row in rows:
-        kind = row.holder_kind
-        card = getattr(row, kind)
-        content = pass_content(kind, card)
-        current = content_digest(content)
-        changed = bool(row.content_digest) and row.content_digest != current
-        if row.voided_at:
-            unpublished = row.last_updated_at < row.voided_at
-            refreshed += _refresh_pass(kind, card, row, content, republish=unpublished or changed)
-        elif not update_allowed(kind, card, row, content):
-            WalletPass.objects.filter(pk=row.pk).update(last_updated_at=timezone.now())  # rotate the bounded batch
-        elif changed or row.last_push_failed_at:
-            refreshed += _refresh_pass(kind, card, row, content, republish=changed)
-        elif not row.content_digest:
-            WalletPass.objects.filter(pk=row.pk).update(content_digest=current, last_updated_at=timezone.now())
-        else:
-            WalletPass.objects.filter(pk=row.pk).update(last_updated_at=timezone.now())
+    ending = Q(voided_at__isnull=False) & (pending_void | retry)
+    # A closed space's passes are told once that they are void, whatever is switched on there.
+    closing = pending_void | retry | Q(voided_at__isnull=True, last_updated_at__lt=F("makerspace__archived_at"))
+    return WalletPass.objects.filter(
+        (servable_q("makerspace") & (live | ending)) | (closed_space_q() & closing)
+    ).exclude(backed_off_voids(now)).exclude(backed_off_closed(now))
+
+
+def sweep_changed(*, limit=100):
+    """Refresh passes whose content changed (renewals, expiry) since they were last sent. One that fails is
+    logged and has its next turn after the others, so it never holds up another space."""
+    refreshed, counts = 0, {"failed": 0}
+    for row in rotation.batch(_due_passes(timezone.now()), "wallet-refresh", limit):
+        try:
+            with fanout_tenant_write(row.makerspace_id, operation="wallet_pass_refresh", counts=counts) as admitted:
+                if admitted:
+                    refreshed += _sweep_pass(row)
+        except Exception:
+            counts["failed"] += 1
+            logger.exception("wallet_pass_sweep_failed", extra={"pass_id": row.pk})
+    if counts["failed"] or counts.get("skipped"):
+        logger.warning("wallet_pass_sweep_incomplete", extra=counts)
     return refreshed
+
+
+def _sweep_pass(row):
+    kind = row.holder_kind
+    card = getattr(row, kind)
+    content = pass_content(kind, card)
+    current = content_digest(content)
+    changed = bool(row.content_digest) and row.content_digest != current
+    if row.voided_at or space_closed(row.makerspace):
+        ended_at = row.voided_at or row.makerspace.archived_at
+        return _refresh_pass(kind, card, row, content, republish=changed or row.last_updated_at < ended_at)
+    if update_allowed(kind, card, row, content):
+        if changed or row.last_push_failed_at:
+            return _refresh_pass(kind, card, row, content, republish=changed)
+        if not row.content_digest:
+            WalletPass.objects.filter(pk=row.pk).update(content_digest=current)
+    WalletPass.objects.filter(pk=row.pk).update(last_updated_at=timezone.now())
+    return False

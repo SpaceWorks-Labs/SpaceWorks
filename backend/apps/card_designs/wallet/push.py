@@ -14,10 +14,10 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.audit import services as audit
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_makerspace_rows
 
 from ..models import WalletDeviceRegistration, WalletPass
-from .content import content_digest, holder_departed
+from .content import closed_space_q, content_digest, holder_departed, space_closed
 
 logger = logging.getLogger(__name__)
 MAX_PUSH_ATTEMPTS = 5
@@ -30,6 +30,16 @@ def backed_off_voids(now):
              last_push_failed_at__gt=now - RETRY_VOID_EVERY)
 
 
+def backed_off_closed(now):
+    """The same wait for the passes of a closed space, which are void as well."""
+    return closed_space_q() & Q(push_attempts__gte=MAX_PUSH_ATTEMPTS, last_push_failed_at__gt=now - RETRY_VOID_EVERY)
+
+
+def _lock_space(row):
+    """The pass's space. A closed one is admitted too: its passes can only be told that they are void."""
+    return lock_makerspace_rows((row.makerspace_id,), role="write", archived_cleanup=(row.makerspace_id,)).get()
+
+
 def open_revocations(makerspace):
     """Revoked passes a provider has not confirmed after at least one try (shown to staff)."""
     return WalletPass.objects.filter(makerspace=makerspace, voided_at__isnull=False,
@@ -39,7 +49,7 @@ def open_revocations(makerspace):
 @transaction.atomic
 def publish(row, content):
     """Make ``content`` the served version -> the new generation."""
-    lock_makerspaces((row.makerspace_id,), role="write")
+    _lock_space(row)
     now = timezone.now()
     # `last_push_failed_at` doubles as "delivery outstanding": set now, cleared on success,
     # so a worker that dies mid-push is still retried.
@@ -73,7 +83,7 @@ def deliver(row, content, generation):
 
 @transaction.atomic
 def _record(row, generation, result, sent):
-    lock_makerspaces((row.makerspace_id,), role="write")
+    closed = space_closed(_lock_space(row))
     current = WalletPass.objects.select_for_update().get(pk=row.pk)
     if current.generation != generation:
         return sent  # a newer publish marked every device again; its own push records them
@@ -91,7 +101,7 @@ def _record(row, generation, result, sent):
         # Only a single dead Apple device (another device of the pass was reached, so the provider
         # works) is given up on for a voided pass; a void nobody received is retried for good.
         reached = result is not None and devices.filter(push_pending=False).exists()
-        void_open = bool(current.voided_at) and not reached
+        void_open = (bool(current.voided_at) or closed) and not reached
         gave_up = attempts >= MAX_PUSH_ATTEMPTS and not void_open
         if gave_up:
             devices.update(push_pending=False)
@@ -102,7 +112,7 @@ def _record(row, generation, result, sent):
                            "gave_up": gave_up, "void_open": void_open})
         return False
     rows.update(push_attempts=0, last_push_failed_at=None)
-    if current.voided_at:  # two literal writers, so the audit catalogue can read what each one records
+    if current.voided_at or closed:  # two literal writers, so the audit catalogue can read what each one records
         audit.record(None, "wallet_pass.voided", makerspace=row.makerspace, target=row,
                      meta={"pass_id": row.pk, "platform": row.platform})
     else:

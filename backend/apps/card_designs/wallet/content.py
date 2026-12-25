@@ -8,6 +8,7 @@ import hashlib
 import json
 
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 
 from ..holders import spec_for
 
@@ -19,6 +20,16 @@ def holder_departed(kind, card):
     account_id = spec_for(kind).account_id(card)
     return account_id is not None and get_user_model().objects.filter(
         pk=account_id, deletion_requested_at__isnull=False).exists()
+
+
+def space_closed(space):
+    """Archived here. An import or a space that moved away keeps its passes: the other server sends those."""
+    return space.archived_at is not None and space.lifecycle_state == space.LifecycleState.ACTIVE
+
+
+def closed_space_q():
+    """`space_closed` for the passes of a query."""
+    return Q(makerspace__archived_at__isnull=False, makerspace__lifecycle_state="active")
 
 
 def pass_content(kind, card):
@@ -34,7 +45,8 @@ def pass_content(kind, card):
         "issuer": issuer["name"], "name": "" if holder_departed(kind, card) else values.get("name", ""),
         "number": values.get("number", ""),
         "label": LABELS[kind], "label_value": label_value, "valid_until": values.get("valid_until", ""),
-        "qr": qr or "", "standing": spec.standing(card) or "revoked",
+        "qr": qr or "", # A closed space's pass is void. Nothing is stored, so it is valid again when the space reopens.
+        "standing": "revoked" if space_closed(card.makerspace) else spec.standing(card) or "revoked",
     }
 
 

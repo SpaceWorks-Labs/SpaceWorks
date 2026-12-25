@@ -162,8 +162,7 @@ test("a visitor without an account proves an email address and takes a tool", as
       await page.getByLabel("Email (staff only)").fill(email);
       const mail = watchConsoleMail(email, "Verify your email");
       await page.getByRole("button", { name: "Email me a code" }).click();
-      // Finding F2 of the journey map: today an error shows here although the message was sent.
-      await expect(page.getByText("We sent a 6-digit code to that address. It expires in 10 minutes.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(page, "We sent a 6-digit code to that address. It expires in 10 minutes.")).toBeVisible({ timeout: 15_000 });
       const code = await mail.code();
       await page.getByLabel("Email code").fill(code);
       await addPhoto(page, "Issue photo");
@@ -208,7 +207,7 @@ test("with self-checkout off the page says so, and a tool already out can still 
     await expect(page.getByRole("heading", { name: "You've got it." })).toBeVisible({ timeout: 20_000 });
     await withFeaturesOff(staff, ["inventory.self_checkout"], async () => {
       await empty.goto(checkoutPath);
-      await expect(empty.getByText(/^Self-checkout isn't on at /)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(empty, /^Self-checkout isn't on at /)).toBeVisible({ timeout: 15_000 });
       await expect(empty.getByLabel("Issue photo", { exact: true })).toHaveCount(0);
 
       await page.goto(checkoutPath);

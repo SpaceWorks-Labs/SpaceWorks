@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ownText, API_URL, SEED } from "../helpers";
+import { API_URL, SEED, alerts, ownText } from "../helpers";
 import { StaffApi, isoIn, localInput, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, acceptedRequest, evidence, expectAudit, expectNoSideScroll, expectStock, findRequest,
@@ -13,7 +13,14 @@ import {
 type Policy = Record<string, unknown>;
 type Entry = { id: number; product: number; status: string; position: number | null };
 
-const itemPage = (id: number) => space(`items/${id}`);
+/** Opens an item with its borrowing card: beside the text on a desk, behind the "Request" bar on a phone. */
+async function openItem(page: Page, id: number) {
+  await page.goto(space(`items/${id}`));
+  const phone = (page.viewportSize()?.width ?? 1440) < 768;
+  if (phone) await page.getByRole("button", { name: "Request", exact: true }).click();
+  const card = phone ? page.getByRole("dialog", { name: "Borrow this item" }) : page.getByRole("complementary", { name: "Borrow this item" });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+}
 const policyPath = (staff: StaffApi) => `/admin/makerspace/${staff.makerspaceId}/return-policy`;
 const timingPath = (staff: StaffApi) => `/admin/makerspace/${staff.makerspaceId}/loan-reservation-policy`;
 const line = async (member: StaffApi) => rowsOf(await member.get<Entry[]>(`/member/makerspaces/${SEED.makerspaceId}/waitlist`));
@@ -85,16 +92,16 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
 
         // The first in line joins from the item page.
         const waiting = await open("", first.account);
-        await waiting.goto(itemPage(item.id));
+        await openItem(waiting, item.id);
         await waiting.getByRole("button", { name: "Join the waitlist" }).click();
-        await expect(waiting.getByText(`You're number 1 in line for ${item.name}.`)).toBeVisible({ timeout: 15_000 });
+        await expect(ownText(waiting, `You're number 1 in line for ${item.name}.`)).toBeVisible({ timeout: 15_000 });
         await expectNoSideScroll(waiting);
         const twice = await firstApi.call("POST", `/member/makerspaces/${staff.makerspaceId}/waitlist`, { product_id: item.id, quantity: 1 }, false);
         expect(twice.status, "one place per person").toBe(400);
         const behind = await open("", second.account);
-        await behind.goto(itemPage(item.id));
+        await openItem(behind, item.id);
         await behind.getByRole("button", { name: "Join the waitlist" }).click();
-        await expect(behind.getByText(`You're number 2 in line for ${item.name}.`)).toBeVisible({ timeout: 15_000 });
+        await expect(ownText(behind, `You're number 2 in line for ${item.name}.`)).toBeVisible({ timeout: 15_000 });
 
         // Even with renewals to spare, a loan somebody is waiting for goes back.
         await staff.patch(policyPath(staff), { loan_max_renewals: 5 });
@@ -146,15 +153,14 @@ test("asking to hear when an item is back, and changing one's mind", async ({ br
   const page = await newPerson(browser, PHONE);
   try {
     await memberArea(page, "", person.account);
-    await page.goto(itemPage(item.id));
+    await openItem(page, item.id);
     await page.getByRole("button", { name: "Notify me when back" }).click();
     await expect(ownText(page, "We’ll notify your member account when stock rises.")).toBeVisible({ timeout: 15_000 });
     expect(await watching()).toBe(true);
     await page.getByRole("button", { name: "Cancel notification" }).click();
     await expect.poll(watching, { message: "the server forgets the request" }).toBe(false);
-    // Finding F3 of the journey map: today an error shows here although it was cancelled.
     await expect(page.getByRole("button", { name: "Notify me when back" })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+    await expect(alerts(page)).toHaveCount(0);
   } finally { await page.context().close(); }
 });
 
@@ -182,14 +188,13 @@ test("a manager limits pickups and loan size, and both limits hold", async ({ br
       expect(await staff.get<Policy>(timingPath(staff))).toMatchObject({ reservation_max_days_ahead: 3 });
 
       await memberArea(page, "", person.account);
-      await page.goto(itemPage(item.id));
-      await page.getByRole("button", { name: "Request", exact: true }).click();
+      await openItem(page, item.id);
       const purpose = unique("Too far ahead");
       await page.getByLabel("Request purpose").fill(purpose);
       await page.getByLabel("From", { exact: true }).fill(localInput(isoIn(24 * 10)));
       await page.getByLabel("Until", { exact: true }).fill(localInput(isoIn(24 * 10 + 2)));
       await page.getByRole("button", { name: "Submit request" }).click();
-      await expect(page.getByText("Pickups can be booked at most 3 days ahead.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(page, "Pickups can be booked at most 3 days ahead.")).toBeVisible({ timeout: 15_000 });
       expect(await findRequest(staff, "pending-requests", purpose)).toBeUndefined();
       await page.getByLabel("From", { exact: true }).fill(localInput(isoIn(24)));
       await page.getByLabel("Until", { exact: true }).fill(localInput(isoIn(26)));
@@ -231,7 +236,7 @@ test("staff waive the late fee of a loan and take the waiver back", async ({ bro
     for (const other of ["Rental", "Damage", "Lost item"]) await waive.getByLabel(other, { exact: true }).uncheck();
     await waive.getByLabel("Late fee", { exact: true }).check();
     await waive.getByRole("button", { name: "Waive fees" }).click();
-    await expect(waive.getByText("Give a reason. It is kept with the waiver for the audit trail.")).toBeVisible();
+    await expect(ownText(waive, "Give a reason. It is kept with the waiver for the audit trail.")).toBeVisible();
     await waive.getByLabel("Reason (required)").fill("The space was closed on the return day.");
     await waive.getByRole("button", { name: "Waive fees" }).click();
     await page.getByRole("dialog", { name: "Fees waived" }).getByRole("button", { name: "Done" }).click();
@@ -273,12 +278,11 @@ test("each lending switch takes its own control away", async ({ browser, request
       const notify = page.getByRole("button", { name: "Notify me when back" });
       const from = page.getByLabel("From", { exact: true });
       const openForm = async () => {
-        await page.goto(itemPage(spare.id));
-        await page.getByRole("button", { name: "Request", exact: true }).click();
+        await openItem(page, spare.id);
         await expect(page.getByLabel("Request purpose")).toBeVisible({ timeout: 15_000 });
       };
       await expect(renew).toBeVisible({ timeout: 15_000 });
-      await page.goto(itemPage(item.id));
+      await openItem(page, item.id);
       await expect(join).toBeVisible({ timeout: 15_000 });
       await expect(notify).toBeVisible();
       await openForm();
@@ -288,8 +292,8 @@ test("each lending switch takes its own control away", async ({ browser, request
         await expect(page.getByRole("article", { name: `Request #${loan.id}` })).toBeVisible({ timeout: 15_000 });
         await expect(renew).toHaveCount(0);
         await expect(page.getByRole("region", { name: "Waitlist" })).toHaveCount(0);
-        await page.goto(itemPage(item.id));
-        await expect(page.getByRole("heading", { name: item.name }).first()).toBeVisible({ timeout: 15_000 });
+        await openItem(page, item.id);
+        await expect(ownText(page, "Not available to borrow right now")).toBeVisible({ timeout: 15_000 });
         await expect(join).toHaveCount(0);
         await expect(notify).toHaveCount(0);
         await openForm();

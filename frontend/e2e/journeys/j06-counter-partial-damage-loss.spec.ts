@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { compactWizard, openQueue, scanBox, uploadPhoto } from "../helpers";
+import { compactWizard, openQueue, scanBox, uploadPhoto, ownText } from "../helpers";
 import { StaffApi, memberArea, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, acceptedRequest, auditRows, evidence, expectAudit, expectNoSideScroll, expectPlainWords, expectStock,
@@ -23,7 +23,7 @@ async function openIssue(page: Page, purpose: string): Promise<Locator> {
 
 async function openReturn(page: Page, purpose: string): Promise<Locator> {
   await openQueue(page, "active");
-  await rowFor(page, purpose).getByRole("button", { name: "Return", exact: true }).click();
+  await rowFor(page, purpose).getByRole("button", { name: "Record return" }).click();
   const dialog = page.getByRole("dialog", { name: /^Return request #/ });
   await compactWizard(dialog);
   return dialog;
@@ -94,7 +94,7 @@ test("the front desk issues three, takes back one sound and one damaged, and dec
     const lost = page.getByRole("dialog", { name: `Declare lost · request #${loan.id}` });
     await expect(lost.getByRole("checkbox", { name: `${item.name} · 1 still out` })).toBeChecked();
     await lost.getByRole("button", { name: "Declare lost", exact: true }).click();
-    await expect(lost.getByText("Add a remark: what happened and who was contacted.")).toBeVisible();
+    await expect(ownText(lost, "Add a remark: what happened and who was contacted.")).toBeVisible();
     await lost.getByLabel("Reason").selectOption({ label: "The borrower reported it lost" });
     await lost.getByLabel("Remark").fill("Left on the train; borrower phoned today.");
     await lost.getByRole("button", { name: "Declare lost", exact: true }).click();

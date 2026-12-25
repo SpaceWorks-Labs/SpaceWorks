@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { EVIDENCE_FIXTURE } from "../helpers";
+import { EVIDENCE_FIXTURE, ownText } from "../helpers";
 import { StaffApi, escapeRegExp, staffConsole, unique } from "../r2";
 import {
   PHONE, allRows, evidence, expectAudit, expectNoSideScroll, expectPlainWords, expectStock, makeReadyToBorrow, newMember,
@@ -26,7 +26,10 @@ async function pick(scope: Locator, label: string | RegExp, text: string) {
 async function newHandout(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "New handout" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Guided direct handout" });
-  await dialog.getByRole("button", { name: "Compact view" }).click();
+  // The browser keeps the desk's choice of view, so the second handout opens compact already.
+  const compact = dialog.getByRole("button", { name: "Compact view" });
+  await expect(compact.or(dialog.getByRole("button", { name: "Guided view" }))).toBeVisible();
+  if (await compact.isVisible()) await compact.click();
   return dialog;
 }
 
@@ -50,8 +53,8 @@ test("the desk lends a stickered tool and two counted items, takes them back in 
     const issue = dialog.getByRole("button", { name: "Issue direct handout" });
     await expect(issue).toBeDisabled();
     await pick(dialog, "Borrowing member", borrower.account.username);
-    await expect(dialog.getByText("Upload an issue photo before issuing.")).toBeVisible();
-    await expect(dialog.getByText("Add at least one item, QR payload, or container before issuing.")).toBeVisible();
+    await expect(ownText(dialog, "Upload an issue photo before issuing.")).toBeVisible();
+    await expect(ownText(dialog, "Add at least one item, QR payload, or container before issuing.")).toBeVisible();
     await dialog.getByRole("button", { name: "Add item" }).click();
     await pick(dialog, "Product", blades.name);
     await dialog.getByRole("spinbutton", { name: "Quantity" }).fill("2");
@@ -59,7 +62,7 @@ test("the desk lends a stickered tool and two counted items, takes them back in 
     await dialog.getByLabel("Issue remark").fill(remark);
     await expect(issue, "no photo, no handout").toBeDisabled();
     await dialog.getByLabel("Issue photo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
-    await expect(dialog.getByText("Photo uploaded")).toBeVisible({ timeout: 20_000 });
+    await expect(ownText(dialog, "Photo uploaded")).toBeVisible({ timeout: 20_000 });
     await expectNoSideScroll(page);
     await issue.click();
     const recorded = page.getByText(/^Handout #\d+ recorded for /).first();
@@ -94,7 +97,7 @@ test("the desk lends a stickered tool and two counted items, takes them back in 
       await back.getByRole("button", { name: "Next", exact: true }).click();
       await expect(back.getByRole("button", { name: "Next", exact: true }), "no photo, no return").toBeDisabled();
       await back.getByLabel("Return photo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
-      await expect(back.getByText("Photo uploaded")).toBeVisible({ timeout: 20_000 });
+      await expect(ownText(back, "Photo uploaded")).toBeVisible({ timeout: 20_000 });
       const scan = back.getByLabel("Return QR scan", { exact: true });
       if (await scan.isVisible()) await scan.fill(unit.qr.payload);
       await back.getByRole("button", { name: "Next", exact: true }).click();
@@ -106,7 +109,7 @@ test("the desk lends a stickered tool and two counted items, takes them back in 
       await expect(back).toBeHidden({ timeout: 20_000 });
     };
     await page.getByRole("textbox", { name: "Search borrowers" }).or(page.getByRole("searchbox", { name: "Search borrowers" })).first().fill(borrower.account.username);
-    await expect(page.getByText(new RegExp(`Handout #${id} `))).toBeVisible();
+    await expect(ownText(page, new RegExp(`Handout #${id} `))).toBeVisible();
     await takeBack(true, [[unit.asset_tag, "Not returned now"], ["Returned", "2"]], "Blades back, saw still in use.");
     await expectStock(staff, blades.id, { available_quantity: 6, issued_quantity: 0 });
     await expectStock(staff, saw.id, { available_quantity: 0, issued_quantity: 1 });
@@ -135,9 +138,9 @@ test("the desk lends a stickered tool and two counted items, takes them back in 
       await pick(walkIn, "Product", blades.name);
       await walkIn.getByRole("spinbutton", { name: "Quantity" }).fill("1");
       await walkIn.getByLabel("Issue photo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
-      await expect(walkIn.getByText("Photo uploaded")).toBeVisible({ timeout: 20_000 });
+      await expect(ownText(walkIn, "Photo uploaded")).toBeVisible({ timeout: 20_000 });
       await walkIn.getByRole("button", { name: "Issue direct handout" }).click();
-      await expect(page.getByText(new RegExp(`^Handout #\\d+ recorded for ${escapeRegExp(visitor)}`))).toBeVisible({ timeout: 20_000 });
+      await expect(ownText(page, new RegExp(`^Handout #\\d+ recorded for ${escapeRegExp(visitor)}`))).toBeVisible({ timeout: 20_000 });
       await expectStock(staff, blades.id, { available_quantity: 5, issued_quantity: 1 });
     });
   } finally { await page.context().close(); }
@@ -157,7 +160,7 @@ test("a restricted borrower gets nothing, and the photo is not used up", async (
   await dialog.getByRole("button", { name: "Add item" }).click();
   await pick(dialog, "Product", item.name);
   await dialog.getByLabel("Issue photo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
-  await expect(dialog.getByText("Photo uploaded")).toBeVisible({ timeout: 20_000 });
+  await expect(ownText(dialog, "Photo uploaded")).toBeVisible({ timeout: 20_000 });
   // Access is taken away while the form is open, which is when a stale screen matters.
   const platform = await platformApi(request);
   await platform.post(`/admin/users/${borrower.userId}/restrict`, { status: "restricted", reason: "Unreturned tools (browser journey)" });

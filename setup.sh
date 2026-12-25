@@ -245,9 +245,9 @@ if [ "$FIRST_RUN" = 1 ]; then
     || die 'Could not add the Supabase/Firebase sign-in provider. Check the project details and retry setup, or add it later in the staff console, under Platform settings, Single sign-on.'
 
   setup_areas_json | ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend --role management \
-    python manage.py apply_setup_areas --makerspace "$MS_SUBDOMAIN" --actor "$ADMINUSER" --answers-json - \
+    python manage.py apply_setup_areas --makerspace "$MS_SUBDOMAIN" --actor "$ADMINUSER" --first-setup --answers-json - \
     || die 'Could not apply confirmed areas and settings. The private answers are retained for retry.'
-  echo 'Areas and settings applied. Change them later with scripts/update.sh --modules-only or staff settings.'
+  echo 'Areas and settings are in place. Change them later with scripts/update.sh --modules-only or staff settings.'
 
   if [ -n "$STRIPE_SECRET_KEY" ]; then
     configure_setup_stripe || die 'Could not safely save the online-payment credentials. Private answers are retained; resolve the settings error and retry setup.'

@@ -96,7 +96,7 @@ Use the full, resolved path to the install directory.
 | `setup_instance` | Create the first superadmin and makerspace |
 | `list_modules`, `install_module <key>`, `uninstall_module <key>` | Show or switch modules for a space (`--makerspace <slug>`). Uninstall keeps data. Uninstalling a module that lifts a unit or grouping limit on staff names them and needs `--confirm-staff-limits` |
 | `purge_module_data <key>` | Delete an uninstalled module's data (`--list`, `--makerspace`); superadmin, irreversible |
-| `apply_setup_areas` | Apply areas and settings from the installer (reads stdin). Turning Membership off while staff are limited to a unit or grouping names them and needs `--confirm-staff-limits` (`MODULE_CONFIRM_STAFF_LIMITS=1` for the scripts) |
+| `apply_setup_areas` | Apply areas and settings from the installer (reads stdin). A space that is already in use keeps its settings: only an area switched on now gets the installer's. `--first-setup` (used by `setup.sh`) leaves such a space completely alone. Turning Membership off while staff are limited to a unit or grouping names them and needs `--confirm-staff-limits` (`MODULE_CONFIRM_STAFF_LIMITS=1` for the scripts) |
 | `reconcile_selfhost_domains` | Promote self-host custom domains to Verified |
 | `recompute_storage` | Recompute per-space storage usage |
 | `seed_demo`, `seed_showcase`, `seed_e2e` | Demo and test data. Refused on production databases |

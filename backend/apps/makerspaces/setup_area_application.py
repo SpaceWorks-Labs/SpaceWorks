@@ -12,7 +12,8 @@ from .module_aliases import RETIRED_MODULE_ALIASES
 from .module_install import install_module, uninstall_module, ModuleInstallError
 from .module_registry import BY_KEY, core_module_keys, dependents_of, module_available
 from .request_access import effective_policy
-from .setup_areas import AREAS, modules_for, features_for, INVENTORY_FEATURES
+from .setup_areas import AREAS, active_areas, modules_for, features_for, INVENTORY_FEATURES
+from .setup_first_time import is_new
 from .capabilities import FEATURES, validate_capabilities, feature_required_modules, prune_features
 from .setup_settings import apply_settings, save_space
 from .setup_defaults import initial_settings
@@ -92,6 +93,11 @@ def apply_areas(actor, space, answers):
     # Match the profile writer. NO KEY UPDATE serializes settings changes and
     # allows a concurrent first-row insert to finish its foreign-key check.
     space = lock_makerspace(space.pk, role="write", no_key=True)
+    if "configure_areas" not in answers and not is_new(space):
+        # A space in use keeps its settings, whoever asks: only an area switched on now gets the installer's.
+        active = active_areas(space)
+        configuring = {area for area in areas if not active[area]}
+        answers = {**answers, "configure_areas": sorted(configuring)}
     created_payment = False
     try:
         with transaction.atomic():

@@ -8,13 +8,14 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
 from apps.audit import services as audit
-from apps.audit.models import AuditLog
+from apps.core.lock_order import enter_pii_fence, lock_makerspace
 
 from .module_aliases import canonical_module_keys
 from .module_registry import BY_KEY, core_module_keys, module_available, with_dependencies
 from .module_switch_authority import may_install
 from .setup_area_application import SettingsCreatedDuringLock, apply_areas
 from .setup_areas import ALWAYS_MODULES, AREAS, active_areas, modules_for
+from .setup_first_time import is_new
 
 ACTION = "makerspace.setup_areas_applied"
 
@@ -35,15 +36,6 @@ def area_rows(actor, space):
     return [{"key": key, "on": active[key],
              "needs_administrator": not active[key] and any(not may_install(actor, space, module) for module in _missing(space, key))}
             for key in AREAS if any(module_available(module) for module in _optional(key))]
-
-
-def is_new(space):
-    """Nobody has chosen modules here, and nothing has been lent or sold that a preset could change."""
-    from apps.hardware_requests.models import HardwareRequest
-    from .models_membership_plans import MembershipPlan
-    return not (AuditLog.objects.filter(makerspace=space, action__in=("makerspace.capabilities_changed", ACTION)).exists()
-                or HardwareRequest.objects.filter(makerspace=space).exists()
-                or MembershipPlan.objects.filter(makerspace=space).exists())
 
 
 def web_answers(actor, space, areas, *, new):
@@ -71,10 +63,13 @@ def web_answers(actor, space, areas, *, new):
 
 
 def save_areas(actor, space, areas):
-    answers = web_answers(actor, space, areas, new=is_new(space))
     while True:
         try:
             with transaction.atomic():
+                # Locked first: of two first choices at the same moment, the second one finds a space that has chosen.
+                enter_pii_fence((space.pk,))
+                space = lock_makerspace(space.pk, role="write", no_key=True)
+                answers = web_answers(actor, space, areas, new=is_new(space))
                 space = apply_areas(actor, space, answers)
                 audit.record(actor, "makerspace.setup_areas_applied", makerspace=space, target=space,
                              meta={"areas": answers["areas"]})

@@ -16,6 +16,7 @@ from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.devices.adapter_access import require_adapters
 from apps.devices.models import AdapterBinding, AdapterCommand, AdapterPose
+from apps.devices.services_adapter_commands import supersede_starts
 from apps.devices.services_locks import lock_tenant
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_adapter_locate_safety import indicate_params
@@ -82,10 +83,12 @@ def _queue(makerspace, binding, params, actor, action, meta):
     ).first()
     if binding is None:
         raise NotFound()
+    now = timezone.now()
     row = AdapterCommand.objects.create(
         makerspace=makerspace, device=binding.device, binding=binding, device_key_version=binding.device.key_version,
         capability="locate.indicate", command="indicate", params=params, created_by=actor,
-        expires_at=timezone.now() + timedelta(seconds=COMMAND_TTL_SECONDS))
+        expires_at=now + timedelta(seconds=COMMAND_TTL_SECONDS))
+    supersede_starts(row, now)
     audit.record(actor, action, makerspace=makerspace, target=binding.device, meta={
         "device_id": str(binding.device_id), "binding_id": str(binding.pk), "command_id": str(row.pk), **meta})
     from apps.devices.services_adapter_webhook import wake

@@ -121,6 +121,8 @@ def queue_power_off(binding, now, *, reason, **meta):
         makerspace_id=binding.makerspace_id, device=binding.device, binding=binding,
         device_key_version=binding.device.key_version, capability="control", command="power", params={"on": False},
         expires_at=now + timedelta(seconds=600))
+    from apps.devices.services_adapter_commands import supersede_starts
+    supersede_starts(row, now)
     audit.record(None, "devices.adapter_auto_off", makerspace=binding.makerspace, target=binding.device, meta={
         "device_id": str(binding.device_id), "binding_id": str(binding.pk), "command_id": str(row.pk),
         "reason": reason, **meta})

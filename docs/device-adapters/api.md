@@ -61,6 +61,10 @@ Ack: `{"lease_token": "...", "outcome": "succeeded|failed", "result_code": "ok"}
 lease expires and the command returns to the queue (bounded attempts, a TTL of ten minutes). A re-ack is idempotent. Every lease is audited as `devices.adapter_command_leased` (binding, command, capability,
 command name and attempt; never the token or the params), next to `adapter_command_queued` (who asked) and
 `adapter_command_acked`.
+A stop (`pause`, `cancel`, `power` with `on: false`, `indicate` with `mode: clear`) closes every earlier start of the
+same target that you have not acknowledged, waiting or already leased: `resume` and power on, or `point`, `light`, `aim`
+and `jog`. Such a command ends as `failed` with `superseded`, is never leased again, and a late ack answers `404`. Do the
+commands you lease one after the other, in the order you got them.
 A command whose capability's child switch went off after it was queued is never leased (it fails with
 `capability_switched_off`). Commands: `control` (`pause resume cancel power`), `door.access` (`unlock`),
 `locate.indicate` (`indicate`), `locate.calibrate` (`aim jog`), `media.snapshot` (`snapshot`), `label.print`

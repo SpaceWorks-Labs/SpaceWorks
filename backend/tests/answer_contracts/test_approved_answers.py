@@ -36,3 +36,29 @@ def test_the_approve_route_and_the_batch_take_the_version(monkeypatch):
     for pk in (31, 32):
         view.decide(None, pk, "approve", "")
     assert seen == [(31, 3), (32, None)]
+
+
+def test_the_service_itself_refuses_an_approval_of_changed_answers(monkeypatch):
+    """The real `approve_registration`, stopped where its first database question would come."""
+    from apps.events import organization_audience
+    from apps.events import services_registration_state as state
+    event = SimpleNamespace(pk=4, registration_requires_approval=True)
+    row = SimpleNamespace(pk=31, event_id=4, version=4, status="pending_approval")
+    monkeypatch.setattr(state, "_boundary", lambda: SimpleNamespace(_locked_event=lambda pk, lock_makerspace: event))
+    monkeypatch.setattr(state, "_lock_registration", lambda event, pk: row)
+    for name in ("_fence", "require_ordinary_transition"):
+        monkeypatch.setattr(state, name, lambda *a: None)
+    monkeypatch.setattr(state, "_decision_is_open", lambda event: True)
+
+    def went_on(*args):
+        raise LookupError("the approval went on")
+    monkeypatch.setattr(organization_audience, "require_queued_admission", went_on)
+    approve = state.approve_registration
+    while hasattr(approve, "__wrapped__"):
+        approve = approve.__wrapped__
+    with pytest.raises(ProgrammeConflict) as refused:
+        approve(row, actor=None, expected_version=3)
+    assert refused.value.detail["code"] == "stale_version" and row.status == "pending_approval"
+    for seen in (4, None):
+        with pytest.raises(LookupError):
+            approve(row, actor=None, expected_version=seen)

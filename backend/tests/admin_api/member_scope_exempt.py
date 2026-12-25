@@ -1,7 +1,7 @@
 """Staff handlers the member-scope walk flags that carry no unit-scope step, each under its reason.
 
 A new handler that names a member is in none of these and fails `test_member_scope_registry`.
-UNREVIEWED is a baseline, not a finding of safety: move an entry out by narrowing the handler.
+Every entry was read. Never park an unread handler here: narrow it, or read it and give the true reason.
 """
 
 AREA = """
@@ -68,105 +68,8 @@ shop.views_staff_images.ShopProductImageView.post
 shop.views_staff_orders.ShopOrderReceiptView.get
 """
 
-SETTINGS = """
-admin_api.views_email_templates_space.EmailTemplatePreviewView.post
-admin_api.views_loan_policy.ReturnPolicyView.get
-admin_api.views_machine_type_policy.MachineTypePolicyView.get
-admin_api.views_notification_rules.NotificationRulesView.get
-"""
-
-UNREVIEWED = """
-admin_api.api_key_request_views.ApiKeyRequestListCreateView
-admin_api.views_assets.InventoryAssetDetailView.patch
-admin_api.views_assets.InventoryAssetRetireView.post
-admin_api.views_assets.InventoryAssetStatusActionView.post
-admin_api.views_bulk.BulkImportJobListCreateView.post
-admin_api.views_categories.CategoryDetailView
-admin_api.views_certification_grants.CertificationGrantListCreateView.get
-admin_api.views_certification_grants.CertificationGrantRenewView.post
-admin_api.views_certification_grants.CertificationGrantRevokeView.post
-admin_api.views_certification_types.CertificationTypeDetailView.delete
-admin_api.views_certification_types.CertificationTypeDetailView.patch
-admin_api.views_certification_types.CertificationTypeListCreateView.get
-admin_api.views_certification_types.CertificationTypeListCreateView.post
-admin_api.views_community_minors.CommunityPolicyView.get
-admin_api.views_community_minors.GuardianTermsView.get
-admin_api.views_guest_pass_settings.DayPassProductListView.get
-admin_api.views_guest_pass_settings.GuestPassPolicyView.get
-admin_api.views_inventory_conversion.InventoryConvertTrackingView.get
-admin_api.views_inventory_conversion.InventoryConvertTrackingView.post
-admin_api.views_inventory_export.InventoryExportView.get
-admin_api.views_inventory_images.InventoryProductImageView.delete
-admin_api.views_inventory_images.InventoryProductImageView.post
-admin_api.views_inventory_images.InventoryProductImageView.put
-admin_api.views_inventory_products.InventoryDetailView
-admin_api.views_inventory_products.InventoryListCreateView
-admin_api.views_inventory_products.InventoryQuantityAdjustmentView.post
-admin_api.views_machine_access.MachineOpenAccessView.patch
-admin_api.views_machine_consumables.MachineConsumableCandidatesView.get
-admin_api.views_machine_consumables.MachineConsumableDetailView.delete
-admin_api.views_machine_consumables.MachineConsumablesView.get
-admin_api.views_machine_consumables.MachineConsumablesView.post
-admin_api.views_machine_consumables.MachineConsumptionLogView.post
-admin_api.views_machine_documents.MachineDocumentDeleteView.delete
-admin_api.views_machine_documents.MachineDocumentPresignView.post
-admin_api.views_machine_documents.MachineDocumentUrlView.get
-admin_api.views_machine_documents.MachineDocumentsView.get
-admin_api.views_machine_documents.MachineDocumentsView.post
-admin_api.views_machine_downtime.MachineDowntimeView.get
-admin_api.views_machine_downtime.MachineDowntimeView.patch
-admin_api.views_machine_downtime.MachineLockoutView.get
-admin_api.views_machine_image.MachineImageView.delete
-admin_api.views_machine_image.MachineImageView.post
-admin_api.views_machine_image.MachineImageView.put
-admin_api.views_machine_job_board.JobSettingsView.get
-admin_api.views_machine_public_queue.PublicPrinterQueueView.get
-admin_api.views_machine_public_queue.PublicPrinterQueueView.post
-admin_api.views_machine_publicity.MachinePublicityView.get
-admin_api.views_machine_publicity.MachinePublicityView.patch
-admin_api.views_machine_quiz.MachineQuizView.get
-admin_api.views_machine_quiz.MachineQuizView.patch
-admin_api.views_machine_service_printer.MachineServicePrinterPoolAdjustmentView.post
-admin_api.views_machine_service_printer.MachineServicePrinterPoolDetailView.get
-admin_api.views_machine_service_printer.MachineServicePrinterPoolDetailView.patch
-admin_api.views_machine_service_printer.MachineServicePrinterPoolListCreateView.get
-admin_api.views_machine_service_printer.MachineServicePrinterPoolListCreateView.post
-admin_api.views_machine_session_settings.MachineTypeSessionSettingsView.get
-admin_api.views_machine_type_pricing.MachineTypePricingListView.get
-admin_api.views_machine_types.MachineTypeDetailView.patch
-admin_api.views_machine_types.MachineTypeListCreateView.get
-admin_api.views_machine_types.MachineTypeListCreateView.post
-admin_api.views_machines.MachineDetailView.get
-admin_api.views_machines.MachineDetailView.patch
-admin_api.views_machines.MachineListCreateView.get
-admin_api.views_machines.MachineListCreateView.post
-admin_api.views_machines_actions.MachineErrorLogView.get
-admin_api.views_machines_actions.MachineErrorLogView.post
-admin_api.views_machines_actions.MachineRetireView.post
-admin_api.views_machines_actions.MachineSetStatusView.post
-admin_api.views_machines_actions.MachineUnretireView.post
-admin_api.views_member_unit_links.PlanUnitsView.get
-admin_api.views_membership_admission.AdminMembershipAdmissionView.get
-admin_api.views_membership_desk.MembershipTitleListView.get
-admin_api.views_membership_plans.MembershipPlanListCreateView.get
-admin_api.views_membership_summary.MembershipSummaryView.get
-admin_api.views_needs_fix.NeedsFixActionView.post
-admin_api.views_needs_fix.NeedsFixShelfListView
-admin_api.views_qr_history.AssetQrHistoryView.get
-admin_api.views_qr_history.ProductQrHistoryView.get
-admin_api.views_space_packs.SpacePackView.get
-admin_api.views_users.AuditLogListView
-admin_api.views_walk_in.WalkInMemberCreateView.get
-admin_api.views_walk_in_files.WalkInFileCompleteView.post
-admin_api.views_walk_in_files.WalkInFilePresignView.post
-analytics.grafana_api.GrafanaBundleView.get
-events.mentoring.views_operations.RoundCloseView.post
-events.mentoring.views_operations.RoundReleaseView.post
-events.mentoring.views_operations.RoundSkipView.post
-groupings.views_smart.SmartGroupDetailView.get
-groupings.views_smart.SmartGroupListView.get
-operations.views_requests_hub.RequestsHubView.get
-"""
+#: New handlers are read and get their true reason; a test keeps this empty.
+UNREVIEWED = ""
 
 WIDER = """
 """
@@ -315,9 +218,7 @@ devices.views_adapter_admin.AdapterListView.get
 devices.views_adapter_admin_more.AdapterAimView.post
 devices.views_adapter_admin_more.AdapterIndicateView.post
 devices.views_adapter_admin_more.AdapterJogView.post
-devices.views_adapter_admin_more.AdapterPoseListView.delete
 devices.views_adapter_admin_more.AdapterPoseListView.get
-devices.views_adapter_admin_more.AdapterPoseListView.put
 devices.views_adapter_admin_more.AdapterPositionView.get
 devices.views_adapter_admin_more.AdapterWatchCreateView.post
 devices.views_adapter_admin_more.AdapterWatchDetailView.delete
@@ -565,11 +466,8 @@ machines.views_consumable_stock.TypeConsumableStockOptionsView.get
 machines.views_intake.MachineTypeIntakeView.get
 machines.views_materials.MaterialDetailView.get
 machines.views_materials.MaterialListView.get
-machines.views_type_setup.TypeDocumentDetailView.delete
 machines.views_type_setup.TypeDocumentDetailView.get
-machines.views_type_setup.TypeDocumentPresignView.post
 machines.views_type_setup.TypeDocumentsView.get
-machines.views_type_setup.TypeDocumentsView.post
 machines.views_type_setup.TypeSetupView.get
 organizations.views_self_service.OrganizationSelfServiceView.get
 organizations.views_self_service.OrganizationSelfServiceView.post
@@ -665,12 +563,8 @@ makerspaces.member_card_admin_views.MemberCardTemplateView.get
 makerspaces.member_card_admin_views_l3.MemberCardSettingsView.get
 makerspaces.public_page_asset_views.PageAssetDetailView.get
 makerspaces.public_page_editor_views.PageHandleAvailabilityView.get
-makerspaces.station_views_admin.KioskStationDetailView.delete
 makerspaces.station_views_admin.KioskStationDetailView.get
 makerspaces.station_views_admin.KioskStationListCreateView.get
-makerspaces.station_views_admin.KioskStationListCreateView.post
-makerspaces.station_views_admin.KioskStationRevealView.post
-makerspaces.station_views_admin.KioskStationRotateView.post
 notifications.views.NotificationListView.get
 notifications.views.NotificationUnreadCountView.get
 shop.views_event_offers.ShopEventOfferDetailView.put
@@ -706,7 +600,6 @@ maintenance.incidents.views.IncidentActionDetailView.patch
 maintenance.incidents.views.IncidentDetailView.get
 maintenance.incidents.views.IncidentListView.get
 maintenance.repairs.views_contacts.TechnicianDefaultsView.get
-maintenance.repairs.views_contacts.TechnicianDefaultsView.post
 maintenance.repairs.views_issues.IssueDetailView.get
 maintenance.repairs.views_issues.IssueListView.get
 maintenance.repairs.views_issues.IssueListView.post
@@ -742,7 +635,6 @@ maintenance.views_work_orders.WorkOrderListView.post
 operations.views_consumable_shortages.PlannedShortageListView.get
 operations.views_containers.ContainerContentsView.get
 operations.views_containers.ContainerDetailView
-operations.views_containers.ContainerHistoryView.get
 operations.views_containers.ContainerListCreateView
 operations.views_containers.ContainerMoveView.post
 operations.views_legal.SpaceLegalPageView.get
@@ -754,9 +646,7 @@ operations.views_qr_batches.QrPrintBatchDownloadView.get
 operations.views_qr_batches.QrPrintBatchItemView.post
 operations.views_qr_batches.QrPrintBatchListCreateView
 operations.views_saved_views.SavedViewDetailView.delete
-operations.views_saved_views.SavedViewDetailView.get
 operations.views_saved_views.SavedViewDetailView.patch
-operations.views_saved_views.SavedViewListCreateView.get
 operations.views_saved_views.SavedViewListCreateView.post
 operations.views_stocktake.StocktakeApplyAdjustmentsView.post
 operations.views_stocktake.StocktakeApproveView.post
@@ -769,11 +659,8 @@ operations.views_stocktake_cancel.StocktakeCancelView.post
 operations.views_stocktake_cancel.StocktakeLineDeleteView.delete
 operations.views_stocktake_discipline.StocktakePolicyView.get
 operations.views_stocktake_discipline.StocktakeScheduleDetailView
-operations.views_stocktake_discipline.StocktakeScheduleDetailView.delete
 operations.views_stocktake_discipline.StocktakeScheduleDetailView.get
-operations.views_stocktake_discipline.StocktakeScheduleDetailView.patch
 operations.views_stocktake_discipline.StocktakeScheduleListView.get
-operations.views_stocktake_discipline.StocktakeScheduleListView.post
 operations.views_transfers.StockTransferDetailView
 operations.views_transfers.StockTransferListCreateView
 payments.views_event_money.EventMoneySettingsView.get
@@ -790,12 +677,121 @@ audit.views_activity.ActivityPeopleView
 operations.views_org_reports.OrganizationAnalyticsView.get
 """
 
+WIDER_6_STOCK = """
+admin_api.views_assets.InventoryAssetDetailView.patch
+admin_api.views_assets.InventoryAssetRetireView.post
+admin_api.views_assets.InventoryAssetStatusActionView.post
+admin_api.views_bulk.BulkImportJobListCreateView.post
+admin_api.views_categories.CategoryDetailView
+admin_api.views_inventory_conversion.InventoryConvertTrackingView.get
+admin_api.views_inventory_conversion.InventoryConvertTrackingView.post
+admin_api.views_inventory_export.InventoryExportView.get
+admin_api.views_inventory_images.InventoryProductImageView.delete
+admin_api.views_inventory_images.InventoryProductImageView.post
+admin_api.views_inventory_images.InventoryProductImageView.put
+admin_api.views_inventory_products.InventoryDetailView
+admin_api.views_inventory_products.InventoryListCreateView
+admin_api.views_inventory_products.InventoryQuantityAdjustmentView.post
+admin_api.views_machine_service_printer.MachineServicePrinterPoolAdjustmentView.post
+admin_api.views_machine_service_printer.MachineServicePrinterPoolDetailView.get
+admin_api.views_machine_service_printer.MachineServicePrinterPoolDetailView.patch
+admin_api.views_machine_service_printer.MachineServicePrinterPoolListCreateView.get
+admin_api.views_machine_service_printer.MachineServicePrinterPoolListCreateView.post
+admin_api.views_needs_fix.NeedsFixActionView.post
+admin_api.views_needs_fix.NeedsFixShelfListView
+"""
+
+WIDER_6_MACHINE = """
+admin_api.views_machine_consumables.MachineConsumableCandidatesView.get
+admin_api.views_machine_consumables.MachineConsumableDetailView.delete
+admin_api.views_machine_consumables.MachineConsumablesView.get
+admin_api.views_machine_consumables.MachineConsumablesView.post
+admin_api.views_machine_consumables.MachineConsumptionLogView.post
+admin_api.views_machine_documents.MachineDocumentDeleteView.delete
+admin_api.views_machine_documents.MachineDocumentPresignView.post
+admin_api.views_machine_documents.MachineDocumentUrlView.get
+admin_api.views_machine_documents.MachineDocumentsView.get
+admin_api.views_machine_documents.MachineDocumentsView.post
+admin_api.views_machine_downtime.MachineDowntimeView.get
+admin_api.views_machine_downtime.MachineDowntimeView.patch
+admin_api.views_machine_downtime.MachineLockoutView.get
+admin_api.views_machine_image.MachineImageView.delete
+admin_api.views_machine_image.MachineImageView.post
+admin_api.views_machine_image.MachineImageView.put
+admin_api.views_machine_publicity.MachinePublicityView.get
+admin_api.views_machine_publicity.MachinePublicityView.patch
+admin_api.views_machines.MachineDetailView.get
+admin_api.views_machines.MachineDetailView.patch
+admin_api.views_machines.MachineListCreateView.get
+admin_api.views_machines.MachineListCreateView.post
+admin_api.views_machines_actions.MachineErrorLogView.post
+admin_api.views_machines_actions.MachineRetireView.post
+admin_api.views_machines_actions.MachineSetStatusView.post
+admin_api.views_machines_actions.MachineUnretireView.post
+"""
+
+WIDER_6_SETTINGS_READ = """
+admin_api.views_community_minors.CommunityPolicyView.get
+admin_api.views_community_minors.GuardianTermsView.get
+admin_api.views_guest_pass_settings.DayPassProductListView.get
+admin_api.views_guest_pass_settings.GuestPassPolicyView.get
+admin_api.views_loan_policy.ReturnPolicyView.get
+admin_api.views_machine_job_board.JobSettingsView.get
+admin_api.views_machine_public_queue.PublicPrinterQueueView.get
+admin_api.views_machine_session_settings.MachineTypeSessionSettingsView.get
+admin_api.views_machine_type_policy.MachineTypePolicyView.get
+admin_api.views_machine_type_pricing.MachineTypePricingListView.get
+admin_api.views_machine_types.MachineTypeListCreateView.get
+admin_api.views_member_unit_links.PlanUnitsView.get
+admin_api.views_membership_admission.AdminMembershipAdmissionView.get
+admin_api.views_membership_desk.MembershipTitleListView.get
+admin_api.views_membership_plans.MembershipPlanListCreateView.get
+admin_api.views_notification_rules.NotificationRulesView.get
+admin_api.views_space_packs.SpacePackView.get
+admin_api.views_walk_in.WalkInMemberCreateView.get
+admin_api.views_setup_state.MakerspaceSetupStateView.get
+"""
+
+WIDER_6_RETIRED = """
+admin_api.views_certification_grants.CertificationGrantListCreateView.get
+admin_api.views_certification_grants.CertificationGrantRenewView.post
+admin_api.views_certification_grants.CertificationGrantRevokeView.post
+admin_api.views_certification_types.CertificationTypeDetailView.delete
+admin_api.views_certification_types.CertificationTypeDetailView.patch
+admin_api.views_certification_types.CertificationTypeListCreateView.get
+admin_api.views_certification_types.CertificationTypeListCreateView.post
+"""
+
+WIDER_6_OWN = """
+admin_api.api_key_request_views.ApiKeyRequestListCreateView
+admin_api.views_membership_summary.MembershipSummaryView.get
+admin_api.views_walk_in_files.WalkInFileCompleteView.post
+admin_api.views_walk_in_files.WalkInFilePresignView.post
+events.mentoring.views_operations.RoundReleaseView.post
+"""
+
+WIDER_6_EVENT = """
+events.mentoring.views_operations.RoundCloseView.post
+events.mentoring.views_operations.RoundSkipView.post
+"""
+
+WIDER_6_TEXTS = """
+admin_api.views_email_templates_space.EmailTemplatePreviewView.post
+admin_api.views_machine_quiz.MachineQuizView.get
+analytics.grafana_api.GrafanaBundleView.get
+groupings.views_smart.SmartGroupDetailView.get
+groupings.views_smart.SmartGroupListView.get
+"""
+
+WIDER_6_CHECKED = """
+admin_api.views_users.AuditLogListView
+operations.views_requests_hub.RequestsHubView.get
+"""
+
 EXEMPT = {
     "area workflow surface (loans, bookings, shop orders, repairs, incidents): scoped by the area role, not by member unit (INVARIANTS, decision 963)":
         AREA.split(),
-    "general settings, which decision 2188 leaves open to unit-limited staff; grouped by module, not read handler by handler":
-        SETTINGS.split(),
-    "flagged by the word match on 2026-12-24 and not reviewed by hand in lane backend-B15: a lead, not a clearance":
+    "not read yet: a lead, not a clearance":
         UNREVIEWED.split(),
     "found by the wider walk on 2026-12-24 (backend-B15-r2 F7) and not yet read: with the unit-scope auditors, a lead, not a clearance":
         WIDER.split(),
@@ -841,4 +837,20 @@ EXEMPT = {
         WIDER_5_NO_PERSON.split(),
     "unit-scope-wider-5: read, and it is narrowed or refused by a check this walk does not follow":
         WIDER_5_CHECKED.split(),
+    "unit-scope-wider-6: read, and it is stock work: no unit owns stock and no person is named (decisions 963, 2321)":
+        WIDER_6_STOCK.split(),
+    "unit-scope-wider-6: read, and it is work on one machine without a person in the answer (decision 963)":
+        WIDER_6_MACHINE.split(),
+    "unit-scope-wider-6: read, and it only shows a setting or a definition of the space, without a secret or a person (decision 2252)":
+        WIDER_6_SETTINGS_READ.split(),
+    "unit-scope-wider-6: read, and it is retired: every call answers 410":
+        WIDER_6_RETIRED.split(),
+    "unit-scope-wider-6: read, and it reaches only the caller's own request, upload, choice or hold":
+        WIDER_6_OWN.split(),
+    "unit-scope-wider-6: read, and it is the state of one event's round, without a name (decision 963)":
+        WIDER_6_EVENT.split(),
+    "unit-scope-wider-6: read, and it shows names of tests, groups or templates and sample text, never a person":
+        WIDER_6_TEXTS.split(),
+    "unit-scope-wider-6: read, and it is narrowed by a check this walk does not follow (the audit scope, the hub's own sources)":
+        WIDER_6_CHECKED.split(),
 }

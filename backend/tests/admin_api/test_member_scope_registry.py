@@ -6,7 +6,7 @@ import pytest
 
 from tests.admin_api import member_scope_samples as samples
 from tests.admin_api import member_scope_walk as walk
-from tests.admin_api.member_scope_exempt import EXEMPT
+from tests.admin_api.member_scope_exempt import EXEMPT, UNREVIEWED, WIDER
 
 FIXED = (
     "admin_api.views_community_minors.MinorProfileListView.get",
@@ -107,6 +107,35 @@ FIXED = (
     "devices.views_integrations.TypeIntegrationDetailView.patch",
     "devices.views_integrations.TypeIntegrationListView.post",
     "devices.views_printers.PrinterBindingListView.post",
+    # unit-scope-wider-6 F4, F5 (decision 2304): scans by account id, and names of colleagues.
+    "admin_api.views_machines_actions.MachineErrorLogView.get",
+    "admin_api.views_qr_history.AssetQrHistoryView.get",
+    "admin_api.views_qr_history.ProductQrHistoryView.get",
+    "operations.views_containers.ContainerHistoryView.get",
+    "operations.views_saved_views.SavedViewDetailView.get",
+    "operations.views_saved_views.SavedViewListCreateView.get",
+    # unit-scope-wider-6 F1 to F3 (decisions 2296, 2343): who may print or use a machine, for every unit.
+    "admin_api.views_machine_access.MachineOpenAccessView.patch",
+    "admin_api.views_machine_public_queue.PublicPrinterQueueView.post",
+    "admin_api.views_machine_quiz.MachineQuizView.patch",
+    # unit-scope-wider-3 round 3: a machine type, its documents, its session limit, and saved pointer positions.
+    "admin_api.views_machine_session_settings.MachineTypeSessionSettingsView.put",
+    "admin_api.views_machine_types.MachineTypeDetailView.patch",
+    "admin_api.views_machine_types.MachineTypeListCreateView.post",
+    "devices.views_adapter_admin_more.AdapterPoseListView.delete",
+    "devices.views_adapter_admin_more.AdapterPoseListView.put",
+    "machines.views_type_setup.TypeDocumentDetailView.delete",
+    "machines.views_type_setup.TypeDocumentPresignView.post",
+    "machines.views_type_setup.TypeDocumentsView.post",
+    # unit-scope-wider-5 round 2 F3: the count plan, pre-ticked technicians and kiosk stations.
+    "maintenance.repairs.views_contacts.TechnicianDefaultsView.post",
+    "operations.views_stocktake_discipline.StocktakeScheduleListView.post",
+    "operations.views_stocktake_discipline.StocktakeScheduleDetailView.patch",
+    "operations.views_stocktake_discipline.StocktakeScheduleDetailView.delete",
+    "makerspaces.station_views_admin.KioskStationListCreateView.post",
+    "makerspaces.station_views_admin.KioskStationDetailView.delete",
+    "makerspaces.station_views_admin.KioskStationRevealView.post",
+    "makerspaces.station_views_admin.KioskStationRotateView.post",
 )
 
 
@@ -121,6 +150,12 @@ def test_every_unscoped_member_handler_has_a_reason(unscoped):
     assert not missing, (
         "These staff handlers name a member and reach no unit-scope step. Narrow them with "
         f"apps.makerspaces.member_unit_scope, or add them to member_scope_exempt with a reason: {missing}")
+
+
+def test_no_listed_handler_is_unread():
+    """A handler nobody has read is a question, not an exemption (unit-scope-wider-6 F6)."""
+    assert not UNREVIEWED.split()
+    assert not WIDER.split()
 
 
 def test_the_fixed_handlers_keep_their_scope_step(unscoped):

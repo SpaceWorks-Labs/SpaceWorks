@@ -222,3 +222,23 @@ def test_a_sign_in_link_can_go_to_the_address_just_proved(mails, monkeypatch):
     assert security_sign_in_link.send(user, "raw", to="old@example.test") is True
     assert security_sign_in_link.send(User(pk=7, username="u", email="mine@example.test"), "raw") is True
     assert [mail["to_email"] for mail in mails] == ["old@example.test", "mine@example.test"]
+
+
+def test_the_link_locks_merges_then_spaces_then_invitations(monkeypatch):
+    """A deletion locks the space before the account; the link has to take the space before the account too."""
+    from django.db.models.query import QuerySet
+
+    from apps.accounts import security_not_me_links
+
+    steps = []
+
+    def fetch(rows):
+        if rows._result_cache is None:
+            steps.append((rows.model.__name__, "locked" if rows.query.select_for_update else "read"))
+            rows._result_cache = [4, 3, 4]
+
+    monkeypatch.setattr(QuerySet, "_fetch_all", fetch)
+    monkeypatch.setattr("apps.core.lock_order.lock_makerspaces", lambda ids, **how: steps.append((sorted(ids), how)))
+    security_not_me_links.lock_first(User(pk=7))
+    assert steps == [("AccountMergeIntent", "locked"), ("StaffInvitation", "read"),
+                     ([3, 4], {"role": "lock_only", "pii_tenants": ()}), ("StaffInvitation", "locked")]

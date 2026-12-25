@@ -98,13 +98,21 @@ def browsers_stopped(alert):
 
 
 def lock_first(user):
-    """What ending needs besides the account, locked before it and in the order a merge and an acceptance use."""
+    """What ending needs besides the account, locked before it: merges, spaces, invitations, as a merge and an
+    acceptance do.
+
+    Each invitation that ends writes an audit row in its space, and PostgreSQL checks that foreign key only at COMMIT.
+    Without the space lock taken here, that check would wait for a deletion that holds the space and waits for the
+    account. ``lock_only`` asks for no write admission: a space that is being moved must not stop the link.
+    """
     from apps.accounts.account_merge_proofs import OPEN
     from apps.accounts.models import AccountMergeIntent as Intent, StaffInvitation
+    from apps.core.lock_order import lock_makerspaces
 
     list(Intent.objects.select_for_update().filter(Q(survivor=user) | Q(source=user), state__in=OPEN).order_by("pk"))
-    list(StaffInvitation.objects.select_for_update().filter(
-        created_by=user, accepted_at__isnull=True, revoked_at__isnull=True).order_by("pk"))
+    sent = StaffInvitation.objects.filter(created_by=user, accepted_at__isnull=True, revoked_at__isnull=True)
+    lock_makerspaces(set(sent.values_list("makerspace_id", flat=True)), role="lock_only", pii_tenants=())
+    list(sent.select_for_update().order_by("pk"))
 
 
 def _end_invitations(user, since, now):

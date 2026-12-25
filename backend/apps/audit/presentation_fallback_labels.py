@@ -13,8 +13,11 @@ An action that is neither under the dynamic deny policy nor listed below still r
 
 # Emitted through wrappers the deny policy does not name (accounts/services_registration,
 # accounts/services_phone and views_phone via record_auth_event; events/answer_derivations
-# via its audit helper; the WhatsApp template admin via AuditedControlChangeMixin).
+# via its audit helper; the WhatsApp template admin via AuditedControlChangeMixin; the
+# return helpers' per-unit outcome table).
 LABEL_ONLY_ACTIONS = frozenset((
+    "asset.damaged",
+    "asset.returned",
     "events.answers.date_review_requested",
     "events.answers.date_reviewed",
     "events.answers.draft_source_deleted",

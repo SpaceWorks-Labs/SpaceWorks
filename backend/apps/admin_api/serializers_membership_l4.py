@@ -4,6 +4,8 @@ Every serializer that returns registry PII (GSTIN, notes, imported contact detai
 account's email/name adopts `PiiMaskingSerializerMixin`, so a superadmin without an open
 PII window on the space sees masks (#114.1).
 """
+from datetime import datetime
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -143,6 +145,7 @@ class BulkDecideResultSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     ok = serializers.BooleanField()
     code = serializers.CharField(allow_blank=True)
+    detail = serializers.CharField(required=False, allow_blank=True, help_text="Why a row was not changed.")
 
 
 class ErasureBlockerSerializer(serializers.Serializer):
@@ -162,15 +165,28 @@ class StaffErasureSerializer(PiiMaskingSerializerMixin, serializers.ModelSeriali
     member_email = serializers.CharField(source="membership.user.email", read_only=True)
     blockers = serializers.SerializerMethodField(
         help_text="What is still open here and stops an approval. Empty once the request is decided.")
+    recorded_by = serializers.SerializerMethodField(
+        help_text="The staff member who recorded this request (decision 2364). Null when the member asked themselves.")
+    told_at = serializers.SerializerMethodField(
+        help_text="When the member was told that staff recorded this request. Null when nobody told them.")
 
     @extend_schema_field(ErasureBlockerSerializer(many=True))
     def get_blockers(self, row):
         return self.context.get("blockers", {}).get(row.membership.user_id, []) if row.status == row.Status.REQUESTED else []
 
+    def _origin(self, row):
+        return self.context.get("origins", {}).get(row.pk, {})
+
+    def get_recorded_by(self, row) -> str | None:
+        return self._origin(row).get("recorded_by")
+
+    def get_told_at(self, row) -> datetime | None:
+        return self._origin(row).get("told_at")
+
     class Meta:
         model = MembershipErasureRequest
         fields = ("id", "membership", "member_name", "member_email", "status", "member_note", "decision_note",
-                  "created_at", "decided_at", "blockers")
+                  "created_at", "decided_at", "blockers", "recorded_by", "told_at")
         read_only_fields = fields
 
 

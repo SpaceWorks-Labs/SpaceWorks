@@ -26,8 +26,9 @@ DISPATCH_LEASE = timedelta(minutes=5)
 # Stripe can prune idempotency keys after 24 hours. Stop automatic retries well before that.
 DISPATCH_RETRY_WINDOW = timedelta(hours=23)
 
-def refund_payment(payment, *, amount, reason, actor, idempotency_key=""):
-    refund = _open_refund(payment, amount=amount, reason=reason, actor=actor, idempotency_key=idempotency_key)
+def refund_payment(payment, *, amount, reason, actor, idempotency_key="", seat_ids=None):
+    refund = _open_refund(payment, amount=amount, reason=reason, actor=actor, idempotency_key=idempotency_key,
+                          seat_ids=seat_ids)
     refund, failed = dispatch_refund(refund, actor=actor)
     if failed:
         raise RefundProviderFailure(refund)
@@ -71,7 +72,8 @@ def _record_unknown_outcome(refund_id, actor):
     return refund
 
 
-def _open_refund(payment, *, amount, reason, actor, idempotency_key=""):
+def _open_refund(payment, *, amount, reason, actor, idempotency_key="", seat_ids=None):
+    from apps.payments.refund_places import name_places, places_for, same_places
     try:
         raw, amount = Decimal(amount), quantize_money(amount, payment.currency)
     except (InvalidOperation, TypeError, ValueError):
@@ -94,11 +96,15 @@ def _open_refund(payment, *, amount, reason, actor, idempotency_key=""):
         if key_hash:
             prior = locked.refunds.filter(request_key_hash=key_hash).first()
             if prior is not None:
-                if (prior.amount, prior.reason, prior.created_by_id) != (amount, reason, actor.pk):
+                if ((prior.amount, prior.reason, prior.created_by_id) != (amount, reason, actor.pk)
+                        or not same_places(locked, prior, seat_ids)):
                     raise RefundCaseConflict(gettext("That Idempotency-Key was used for a different refund."),
                                              "idempotency_key_reused")
                 return prior
-        return open_refund_locked(locked, amount=amount, reason=reason, actor=actor, request_key_hash=key_hash)
+        places = places_for(locked, amount, seat_ids=seat_ids)
+        refund = open_refund_locked(locked, amount=amount, reason=reason, actor=actor, request_key_hash=key_hash)
+        name_places(refund, places, actor=actor)
+        return refund
 
 
 def open_refund_locked(locked, *, amount, reason, actor, capture=None, request_key_hash=""):
@@ -232,11 +238,13 @@ def outcome_unknown(exc):
 def settle_refund(refund, *, external_refund_id, status, actor, only_current_attempt=False):
     """Settle a PENDING refund once, with the same receipt from dispatch or webhook."""
     from apps.payments.services_refund_cases import (approved_cases_for_refund, mark_approval_failed, notify_approved,
-                                                    void_exhausted_cases)
+                                                    void_exhausted_cases,
+                                                    approve_released_cases, released_cases_for_refund)
     with transaction.atomic():
         space = lock_makerspace(refund.payment.makerspace_id, role="write")
         Payment.objects.select_for_update().get(pk=refund.payment_id, makerspace=space)
         cases = approved_cases_for_refund(refund.pk)
+        released = released_cases_for_refund(refund.pk)
         locked = Refund.objects.select_for_update(of=("self",)).select_related("payment__makerspace").get(pk=refund.pk)
         if only_current_attempt and (locked.dispatch_attempted_at != refund.dispatch_attempted_at
                                      or locked.external_refund_id):
@@ -277,6 +285,8 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
             issue_credit_note(locked, actor=actor)
             from apps.payments.notifications import notify_payment
             notify_payment(locked.payment, "refund_issued", refund=locked)
+            if late:
+                cases = approve_released_cases(released, locked, actor=actor)
             notify_approved(cases)
             if late:
                 void_exhausted_cases(locked.payment, actor=actor)

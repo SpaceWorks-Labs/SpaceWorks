@@ -11,7 +11,7 @@ from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION
 R = AuditReferenceDisposition.REMAP
 
 _REFUND_ACTIONS = ("payment.refund_requested", "payment.refunded", "payment.refund_failed", "payment.refund_recorded", "payment.refund_amended",
-                   "payment.refund_reversed_by_provider", "payment.refund_duplicate")
+                   "payment.refund_reversed_by_provider", "payment.refund_duplicate", "payment.refund_place_named")
 _LOAN_ACTIONS = ("loan.deposit_raised", "loan.late_fee_raised")
 
 
@@ -34,6 +34,7 @@ _CASE_ACTIONS = ("payment.refund_case_opened", "payment.refund_case_updated", "p
 PAYMENT_AUDIT_EDGES = {
     **_edges("hardware_requests.HardwareRequest", [("account.obligation_after_deletion", "request_id")]),
     **_edges("payments.Payment", [("account.obligation_after_deletion", "payment_id")]),
+    **_edges("events.EventOrderSeat", [("payment.refund_place_named", "seat_id")]),
     **_edges("payments.Refund", [("payment.refund_amended", "amends_id")]),
     **_edges("payments.Refund", [("payment.refund_reversed_by_provider", "correction_id")]),
     **_edges(
@@ -52,6 +53,7 @@ PAYMENT_AUDIT_EDGES = {
     # Dispatch recovery names the blocked refund; the payment is the audit target, not meta.
     **_edges("payments.Refund", [("payment.refund_dispatch_blocked", "refund_id")]),
     **_edges("payments.RefundCase", [(action, "case_id") for action in _CASE_ACTIONS]),
+    **_edges("payments.RefundCase", [("payment.refund_duplicate", "case_id")]),
     **_edges("makerspaces.MembershipPlan", [("payment.refund_policy_updated", "plan_id")]),
     **_edges("payments.Payment", [(action, "payment_id") for action in _CASE_ACTIONS]),
     **_edges("payments.Refund", [(action, "refund_id") for action in

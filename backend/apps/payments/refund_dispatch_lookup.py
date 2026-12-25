@@ -79,17 +79,30 @@ def _back_off(refund, actor, now, reason, **marks):
 
 
 def flag_duplicate_refund(refund, *, actor):
-    """A released refund arrived after all and a second one was sent meanwhile: staff are told."""
+    """A released refund arrived after all and the same money was sent again: staff are told, against the
+    case that sent it when there is one."""
+    from apps.payments.models import RefundCase
     from apps.payments.refund_policy import capture_for_refund, refund_principal
 
     payment = refund.payment
-    capture = None
-    if refund.capture_payment_key:  # a separate capture is compared with its own money
-        capture = capture_for_refund(payment, refund.capture_payment_key)
-        if capture is None:
+    again = Refund.objects.filter(
+        payment=payment, capture_payment_key=refund.capture_payment_key, status__in=Refund.COUNTED_STATUSES,
+        amount=refund.amount, created_at__gt=refund.last_sent_at, amended_by__isnull=True,
+    ).exclude(pk=refund.pk).order_by("pk").first() if refund.last_sent_at else None
+    if again is None:
+        capture = None
+        if refund.capture_payment_key:  # a separate capture is compared with its own money
+            capture = capture_for_refund(payment, refund.capture_payment_key)
+            if capture is None:
+                return
+        if Refund.counted_total(payment, capture=capture) <= refund_principal(payment, capture):
             return
-    if Refund.counted_total(payment, capture=capture) <= refund_principal(payment, capture):
+    case_id = RefundCase.objects.filter(refund_id=again.pk).values_list("pk", flat=True).first() if again else None
+    if case_id is None:
+        audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
+                     meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
+                           "currency": refund.currency})
         return
     audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
                  meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
-                       "currency": refund.currency})
+                       "currency": refund.currency, "case_id": case_id})

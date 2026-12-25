@@ -146,6 +146,21 @@ def approved_cases_for_refund(refund_id):
         .filter(refund_id=refund_id, status=RefundCase.Status.APPROVED))
 
 
+def released_cases_for_refund(refund_id):
+    """Lock the case(s) that went back to staff because `refund_id` was released as never made."""
+    return list(RefundCase.objects.select_related("payment__makerspace").select_for_update(of=("self",))
+        .filter(refund_id=refund_id, status=RefundCase.Status.APPROVAL_FAILED))
+
+
+def approve_released_cases(cases, refund, *, actor):
+    """The provider made that refund after all: the case is paid, and must not be approved again."""
+    for case in cases:
+        case.status = RefundCase.Status.APPROVED
+        case.save(update_fields=["status", "updated_at"])
+        record_case(actor, "payment.refund_case_approved", case, refund_id=refund.pk)
+    return cases
+
+
 def mark_approval_failed(cases, refund, *, actor):
     for case in cases:
         case.status = RefundCase.Status.APPROVAL_FAILED

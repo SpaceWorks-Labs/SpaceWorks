@@ -35,7 +35,7 @@ EDIT_FLOW_MATRIX = {
     ),
     ("admin-event-badge-desk", "POST"): E(
         "generic", states={"live": ["tests/events/test_unit_scope_wider_1_badges.py::test_the_persons_own_code_prints_one_badge_with_the_printed_parts_only"]},
-        roles=["tests/events/test_unit_scope_wider_1_badges.py::test_the_persons_own_code_prints_one_badge_with_the_printed_parts_only"],
+        roles=["tests/census/test_badge_print_roles_census_D07.py::test_badge_printing_requires_local_check_in_authority"],
     ),
     ("admin-event-badge-print-receipts", "POST"): E(
         "generic",

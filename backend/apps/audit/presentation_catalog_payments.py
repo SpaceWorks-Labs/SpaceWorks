@@ -39,6 +39,8 @@ ENTRIES = (
     P("payment.refund_failed", gettext_noop("Payment refund failed")),
     P("payment.currency_change_confirmed", gettext_noop("Currency changed with stored prices"),
       ("affected_count", "currency_from", "currency_to")),
+    P("payment.refund_place_named", gettext_noop("Refund tied to a place of a ticket order"),
+      ("refund_id", "seat_id", "amount", "currency")),
     P("payment.refund_reversed_by_provider", gettext_noop("Payment refund failed after it was recorded as sent"),
       ("amount", "correction_id", "currency", "payment_id", "refund_id")),
     P("payment.refund_policy_updated", gettext_noop("Payment refund policy updated"),

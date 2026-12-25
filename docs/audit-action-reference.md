@@ -1503,6 +1503,7 @@ wrapper actions that show a label built from the key. 744 of them show their met
 | `payment.refund_duplicate` | Payment refunded twice by the provider | Reviewed fields only |
 | `payment.refund_failed` | Payment refund failed | Withheld |
 | `payment.refund_pending_flagged` | Provider refund still pending after a day | Reviewed fields only |
+| `payment.refund_place_named` | Refund tied to a place of a ticket order | Reviewed fields only |
 | `payment.refund_policy_updated` | Payment refund policy updated | Reviewed fields only |
 | `payment.refund_recorded` | Payment refund recorded | Withheld |
 | `payment.refund_requested` | Payment refund requested | Reviewed fields only |

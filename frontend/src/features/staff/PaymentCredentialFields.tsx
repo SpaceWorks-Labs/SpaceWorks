@@ -60,8 +60,9 @@ export function PaymentCredentialFields({ provider, settings, draft, onChange, d
     {provider === "razorpay" ? <p className="text-sm text-muted">
       {t`Turn on automatic capture in the Razorpay Dashboard (Account & Settings › Payment capture). Payments that are only authorised are never marked paid here, and Razorpay refunds them after a few days.`}
     </p> : null}
-    <WebhookUrl label={t`Stripe webhook URL`} url={settings?.stripe_webhook_url} />
-    <WebhookUrl label={t`Razorpay webhook URL`} url={settings?.razorpay_webhook_url} />
+    {provider === "stripe" ? <WebhookUrl key="stripe" label={t`Stripe webhook URL`} url={settings?.stripe_webhook_url} />
+      : <WebhookUrl key="razorpay" label={t`Razorpay webhook URL`} url={settings?.razorpay_webhook_url} />}
+    <p className="text-sm text-muted">{t`Add this address as a webhook in your provider's dashboard, then paste its signing secret above. The help article for this page lists the events to tick.`}</p>
   </>;
 }
 

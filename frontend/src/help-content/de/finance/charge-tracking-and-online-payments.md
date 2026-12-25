@@ -2,7 +2,7 @@
 title: Offene Forderungen, Online-Zahlungen und Offline-Belege
 summary: Warum eine Forderung auch ohne Zahlungsanbieter erfasst wird, was die Online-Zahlung einschaltet und wie eine Barzahlung beglichen wird.
 order: 5
-keywords: Forderungen erfassen, offene Forderungen, Online-Zahlungen, Zahlungsmodul, Stripe, Razorpay, nur Bargeld, nicht zugeordnet, Offline-Begleichung, Beleg, charge tracking, money owed, track money owed, online payments, payments module, stripe, razorpay, cash only, unclaimed, offline settlement, receipt, charges.enabled
+keywords: Webhook, Webhook-URL, Signaturgeheimnis, Forderungen erfassen, offene Forderungen, Online-Zahlungen, Zahlungsmodul, Stripe, Razorpay, nur Bargeld, nicht zugeordnet, Offline-Begleichung, Beleg, charge tracking, money owed, track money owed, online payments, payments module, stripe, razorpay, cash only, unclaimed, offline settlement, receipt, charges.enabled
 actions: manage_events
 ---
 Space Works trennt zwei Fragen, die leicht verwechselt werden: **Wird eine Schuld erfasst?** und **Kann sie online bezahlt werden?**
@@ -28,6 +28,25 @@ Online-Zahlung ist ein zusätzlicher Weg obendrauf und muss bewusst aktiviert we
 Fehlt etwas davon, sieht das Mitglied bei der Forderung **Im Space bezahlen** statt **Jetzt bezahlen**. Nichts geht verloren: Die Schuld steht weiterhin auf dem Reiter **Zahlungen** des Mitglieds. Eine Forderung, die entstand, bevor es einen Anbieter gab, bleibt nicht zugeordnet und wird dem Zahlungskonto zugeordnet, das der erste Online-Checkout tatsächlich nutzt.
 
 ![Screenshot: Settings, Features, with the Track money owed switches](screenshot:fin-charge-tracking)
+
+## Space Works erfährt, dass eine Zahlung angekommen ist
+
+Der Anbieter meldet jede Zahlung an eine Adresse deines Space, den Webhook. Ohne ihn kann eine Forderung offen bleiben, obwohl das Mitglied bezahlt hat.
+
+1. Öffne **Einstellungen**, dann **Zahlungen & Abrechnung**, und wähle den **Zahlungsanbieter**.
+2. Kopiere die **Webhook-URL** unter den Schlüsseln.
+3. Lege im Dashboard des Anbieters einen Webhook mit dieser Adresse an und wähle die unten genannten Ereignisse.
+4. Kopiere das Signaturgeheimnis, das der Anbieter für den Webhook anzeigt, füge es in Space Works in das Feld für das Webhook-Geheimnis ein und speichere. Bei Razorpay denkst du dir dieses Geheimnis selbst aus und trägst auf beiden Seiten dasselbe ein.
+
+### Stripe-Ereignisse
+
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.succeeded`, `charge.refunded`, `charge.refund.updated`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`
+
+Lass die beiden `async_payment`-Ereignisse nicht weg: Bankeinzüge werden nur durch sie gemeldet.
+
+### Razorpay-Ereignisse
+
+`payment_link.paid`, `order.paid`, `payment.captured`, `payment.failed`, `refund.created`, `refund.processed`, `refund.failed`, `payment.dispute.created`, `payment.dispute.under_review`, `payment.dispute.action_required`, `payment.dispute.won`, `payment.dispute.lost`, `payment.dispute.closed`
 
 ## Eine Forderung begleichen, die du selbst eingezogen hast
 

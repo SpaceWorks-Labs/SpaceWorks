@@ -2,7 +2,7 @@
 title: Money owed, online payments and offline receipts
 summary: Why a charge is recorded even with no payment provider, what turns the online rail on, and how a cash payment is settled.
 order: 5
-keywords: charge tracking, money owed, track money owed, online payments, payments module, stripe, razorpay, cash only, unclaimed, offline settlement, receipt, charges.enabled
+keywords: webhook, webhook url, signing secret, webhook events, charge tracking, money owed, track money owed, online payments, payments module, stripe, razorpay, cash only, unclaimed, offline settlement, receipt, charges.enabled
 actions: manage_events
 ---
 Space Works separates two questions that are easy to confuse: **is a debt recorded?** and **can it be paid online?**
@@ -28,6 +28,25 @@ Online payment is an extra rail on top, and it is opt-in. A charge can be paid o
 If any is missing, the member sees **Pay at the space** on the charge instead of **Pay now**. Nothing is lost: the debt is still on the member's **Payments** tab. A charge raised before any provider existed is kept as unclaimed and attaches to whichever payment account the first online checkout actually uses.
 
 ![Screenshot: Settings, Features, with the Track money owed switches](screenshot:fin-charge-tracking)
+
+## Telling Space Works that a payment arrived
+
+The provider reports each payment to an address of your space, called a webhook. Without it, a charge can stay open after the member has paid.
+
+1. Open **Settings**, then **Payments & billing**, and choose the **Payment provider**.
+2. Copy the **webhook URL** shown under the keys.
+3. In the provider's dashboard, add a webhook with that address and tick the events listed below.
+4. Copy the signing secret the provider shows for the webhook, paste it into **Stripe webhook secret** or **Razorpay webhook secret** in Space Works, and save. With Razorpay you make up this secret yourself and enter the same one on both sides.
+
+### Stripe events
+
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.succeeded`, `charge.refunded`, `charge.refund.updated`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`
+
+Do not leave out the two `async_payment` events: bank debits are reported only by them.
+
+### Razorpay events
+
+`payment_link.paid`, `order.paid`, `payment.captured`, `payment.failed`, `refund.created`, `refund.processed`, `refund.failed`, `payment.dispute.created`, `payment.dispute.under_review`, `payment.dispute.action_required`, `payment.dispute.won`, `payment.dispute.lost`, `payment.dispute.closed`
 
 ## Settling a charge you collected yourself
 

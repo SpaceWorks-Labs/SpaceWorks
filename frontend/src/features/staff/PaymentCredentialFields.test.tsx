@@ -14,4 +14,13 @@ describe("PaymentCredentialFields", () => {
     render(<PaymentCredentialFields provider="stripe" draft={{}} onChange={() => {}} disabled={false} />);
     expect(screen.queryByText(/automatic capture/)).toBeNull();
   });
+
+  it("shows only the chosen provider's webhook address (persona-fx-setup F3)", () => {
+    const view = render(<PaymentCredentialFields provider="stripe" draft={{}} onChange={() => {}} disabled={false} />);
+    expect(screen.getByLabelText("Stripe webhook URL")).toBeVisible();
+    expect(screen.queryByLabelText("Razorpay webhook URL")).toBeNull();
+    view.rerender(<PaymentCredentialFields provider="razorpay" draft={{}} onChange={() => {}} disabled={false} />);
+    expect(screen.getByLabelText("Razorpay webhook URL")).toBeVisible();
+    expect(screen.queryByLabelText("Stripe webhook URL")).toBeNull();
+  });
 });

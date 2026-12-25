@@ -1297,7 +1297,7 @@
     "features/staff/platformSpaces/limitsApi.ts": "56 e7ced7a3",
     "features/staff/platformSpaces/onboardingApi.ts": "36 b163373a",
     "features/staff/platformSpaces/plansApi.ts": "85 064d5412",
-    "features/staff/platformSpaces/spacesApi.ts": "76 ea63c567",
+    "features/staff/platformSpaces/spacesApi.ts": "71 e7ab2ae5",
     "features/staff/priceDrop/priceDropApi.ts": "35 e100e386",
     "features/staff/pricing/DiscountAudienceFields.tsx": "6 d3f704d7",
     "features/staff/pricing/priceOverrideApi.ts": "3 fd993f19",

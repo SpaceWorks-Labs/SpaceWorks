@@ -30,7 +30,7 @@ def test_a_link_is_needed_only_when_nothing_else_is_left(monkeypatch, password, 
     assert security_sign_in_link.needed(object(), {"kept_passkeys": older}) is expected
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)  # the answer says what the mail sent after the commit became
 def test_password_off_emails_a_link_that_signs_in_once(mail, django_capture_on_commit_callbacks):
     policy = PlatformLoginMethods.load()
     policy.password_enabled = False

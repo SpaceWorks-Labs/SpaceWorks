@@ -99,7 +99,7 @@ def test_a_new_link_ends_the_open_challenge(mail, django_capture_on_commit_callb
     assert stale.status_code in (400, 401, 403)
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)  # the answer says what the mail sent after the commit became
 def test_three_definite_refusals_then_a_working_provider_sends(
         mail, monkeypatch, django_capture_on_commit_callbacks):
     from apps.integrations.models import EmailLog

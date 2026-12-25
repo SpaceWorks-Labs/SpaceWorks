@@ -221,6 +221,7 @@ def test_a_record_that_never_confirmed_the_address_does_not_stop_the_undo(
     assert rows.count() == (0 if walk_in else 1) and old not in str(list(rows.values_list("meta", flat=True)))
 
 
+@pytest.mark.django_db(transaction=True)  # the answer says what the mail sent after the commit became
 def test_a_confirmed_holder_keeps_it_and_the_old_mailbox_gets_the_way_in(
         mail, django_capture_on_commit_callbacks):  # noqa: F811
     from django.utils import timezone

@@ -150,6 +150,7 @@ def test_a_second_change_cannot_outlive_the_first_owners_link(mail, django_captu
     assert not SecurityAlert.objects.filter(user=user, used_at__isnull=True).exists()
 
 
+@pytest.mark.django_db(transaction=True)  # the answer says what the mail sent after the commit became
 @pytest.mark.parametrize("proved", [True, False])
 def test_someone_else_on_the_old_address(mail, django_capture_on_commit_callbacks, monkeypatch, proved):  # noqa: F811
     resets = []

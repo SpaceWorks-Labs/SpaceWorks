@@ -49,7 +49,7 @@ def _secured(username, mail, capture):
     return User.objects.get(pk=user.pk), token
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)  # the answer says what the mail sent after the commit became
 def test_a_lost_link_can_be_sent_again_until_one_is_used(mail, django_capture_on_commit_callbacks):
     capture = django_capture_on_commit_callbacks
     _, token = _secured("b12-again", mail, capture)

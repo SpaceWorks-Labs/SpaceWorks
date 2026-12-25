@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { createBrowserRouter, useRouteError } from "react-router-dom";
 
+import { historyIndex } from "./historyIndex";
 import { LeaveGuard } from "./LeaveGuard";
 
 /** The router would replace a crashed app with its own English error page. Pass the error on, as without it: the app's
  *  own boundaries come first, and what they do not catch still reaches the browser's error reporting. */
 function PassRouteError(): never { throw useRouteError(); }
-
-const historyIndex = () => (window.history.state as { idx?: number } | null)?.idx;
 
 /**
  * The app's router. `App` keeps its own `<Routes>`; the single catch-all route exists because only a data router can

@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { localeSource, setExplicitLocale } from "../../lib/i18n";
+import { LeaveGuard } from "../../lib/LeaveGuard";
+import { registerUnsavedWork } from "../../lib/unsavedWork";
 import { ToastHost } from "../ui/ToastHost";
 import { clearToasts } from "../ui/toastStore";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -77,4 +79,22 @@ it("keeps the language when the space's default is refused, and does not say tha
   await waitFor(() => expect(notices().getByText("The space's default could not be saved to your account, so your language stays as it is.")).toBeVisible());
   expect(localeSource()).toBe("explicit");
   expect(screen.getByLabelText("Language")).toHaveValue("en");
+});
+
+it.each([["refused", true], ["saved", false]])("text typed while the choice is %s: \"Keep editing\" keeps no note and the next load has the new language (screens-06-r3 F5)", async (_name, refused) => {
+  setExplicitLocale("en");
+  let answer = () => {};
+  const save = vi.fn(() => new Promise<void>((resolve, reject) => { answer = () => refused ? reject(new Error("refused")) : resolve(); }));
+  const router = createMemoryRouter([{ path: "/", element: <><LanguageSwitcher variant="select" onPersist={save} /><ToastHost /><LeaveGuard /></> }]);
+  render(<RouterProvider router={router} />);
+  choose("de");
+  const done = registerUnsavedWork(null); // Typed during the save.
+  await act(async () => answer());
+  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+  expect(lang()).toBe("en");
+  expect(sessionStorage.length).toBe(0);
+  expect(notices().getByText("Your new language applies the next time this page loads.")).toBeVisible();
+  expect(Boolean(notices().queryByText(/could not be saved to your account/))).toBe(refused);
+  expect(Object.values({ ...localStorage })).toContain("de");
+  done();
 });

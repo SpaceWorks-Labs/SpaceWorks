@@ -47,6 +47,34 @@ it("two quick presses of Back leave address and form on the same page (leave-gua
   router.dispose();
 });
 
+it.each([["Keep editing", "/edit", "Editor"], ["Leave page", "/first", "Second"]])("%s puts page and address together when two Backs left the address elsewhere (leave-guard-r3 F6)", async (answer, address, shown) => {
+  window.history.replaceState(null, "", "/first");
+  const router = createAppRouter(<Routes><Route path="/first" element={<Link to="/second">Second</Link>} />
+    <Route path="/second" element={<Link to="/edit">Edit</Link>} /><Route path="/edit" element={<Editor />} /></Routes>);
+  render(<RouterProvider router={router} />);
+  fireEvent.click(screen.getByRole("link", { name: "Second" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Edit" }));
+  await screen.findByText("Editor");
+  window.history.back();
+  await screen.findByRole("dialog", { name: "Leave without saving?" });
+  await waitFor(() => expect(window.location.pathname).toBe("/edit"));
+  // jsdom moves one entry after the other. Chromium and Firefox end here, on the first page's entry, without telling the router.
+  const own = window.history.state as { idx: number };
+  const silent = (event: Event) => event.stopImmediatePropagation();
+  window.addEventListener("popstate", silent, true);
+  await act(async () => { window.history.go(-2); await new Promise(done => setTimeout(done, 50)); });
+  window.removeEventListener("popstate", silent, true);
+  expect(window.location.pathname).toBe("/first");
+  expect((window.history.state as { idx: number }).idx).toBe(own.idx - 2);
+  fireEvent.click(screen.getByRole("button", { name: answer }));
+  await waitFor(() => expect(window.location.pathname).toBe(address));
+  expect(await screen.findByText(shown)).toBeVisible();
+  await act(() => new Promise(done => setTimeout(done, 100)));
+  expect(window.location.pathname).toBe(address);
+  expect(router.state.location.pathname).toBe(address);
+  router.dispose();
+});
+
 it("passes a crash on instead of showing the router's own error page", () => {
   class Outer extends Component<{ children: ReactNode }, { message: string }> {
     state = { message: "" };

@@ -87,7 +87,7 @@ export const leaveAgreed = () => Date.now() < agreedUntil;
 /** Call right before a move that needs no question: the person just answered this screen's own one, or the work was saved. */
 export function agreeToLeave() { agreedUntil = Date.now() + AGREED_MS; }
 
-type Question = { go: () => void; message?: string };
+type Question = { go: () => void; stay?: () => void; message?: string };
 let ask: ((question: Question) => void) | null = null;
 /** `LeaveGuard` answers `leaveThen` while it is mounted. */
 export function answerLeaveThen(next: (question: Question) => void) {
@@ -97,10 +97,10 @@ export function answerLeaveThen(next: (question: Question) => void) {
 /**
  * For a change that is not a move of the router but takes editors off the screen: another space, another tab, another
  * language. Runs `go` at once when nothing is unsaved, else only after "Leave page". Change state inside `go`, never
- * before it: once the form is gone there is nothing left to ask about.
+ * before it: once the form is gone there is nothing left to ask about. `stay` runs after "Keep editing".
  */
-export function leaveThen(go: () => void, { scope, message }: { scope?: UnsavedScope; message?: string } = {}) {
-  if (ask && hasUnsavedWork(scope) && !leaveAgreed()) ask({ go, message });
+export function leaveThen(go: () => void, { scope, message, stay }: { scope?: UnsavedScope; message?: string; stay?: () => void } = {}) {
+  if (ask && hasUnsavedWork(scope) && !leaveAgreed()) ask({ go, message, stay });
   else go();
 }
 

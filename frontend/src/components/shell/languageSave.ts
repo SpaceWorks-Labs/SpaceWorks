@@ -4,7 +4,7 @@
 // Saves run one after the other: of two quick choices only the last one is applied, and it is also sent last.
 import { t } from "@lingui/core/macro";
 import type { LocaleCode } from "../../generated/locales";
-import { activeLocale, canonicalLocale, setExplicitLocale } from "../../lib/i18n";
+import { activeLocale, canonicalLocale, keepLocaleForNextLoad, setExplicitLocale } from "../../lib/i18n";
 import { readSession, removeSession, writeSession } from "../../lib/safeStorage";
 import { leaveThen, resumeUnsavedWork } from "../../lib/unsavedWork";
 import { dismissToast, toast } from "../ui/toastStore";
@@ -79,12 +79,18 @@ export async function chooseLanguage(code: LocaleCode | null, save: SaveLanguage
   setWanted(null);
   // An earlier save that is still on its way may arrive after this one.
   problem ??= slow ? "slow" : null;
-  if (problem && choice.code !== null && choice.code !== activeLocale()) {
-    writeSession(NOTICE_KEY, JSON.stringify({ code: choice.code, problem }));
-  } else if (problem) {
-    tell(choice, problem, save);
-  }
-  if (choice.code !== null || !problem) leaveThen(() => setExplicitLocale(choice.code), { message: languageLeaveText() });
+  const told = problem;
+  const reloads = choice.code !== null && choice.code !== activeLocale();
+  if (told && !reloads) tell(choice, told, save);
+  if (choice.code !== null || !told) leaveThen(() => {
+    // Only a page that really reloads keeps the note: after "Keep editing" it would be told much later (screens-06-r3 F5).
+    if (told && reloads) writeSession(NOTICE_KEY, JSON.stringify({ code: choice.code, problem: told }));
+    setExplicitLocale(choice.code);
+  }, { message: languageLeaveText(), stay: () => {
+    keepLocaleForNextLoad(choice.code);
+    toast(t`Your new language applies the next time this page loads.`);
+    if (told && reloads) tell(choice, told, save);
+  } });
   else resumeUnsavedWork(); // The language stays, and so does the form.
   return problem === null;
 }

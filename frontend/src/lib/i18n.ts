@@ -149,6 +149,11 @@ export function setExplicitLocale(code: string | null) {
   recompute();
 }
 
+/** The choice of someone who wants to finish typing first: this page keeps its language, the next load has the new one. */
+export function keepLocaleForNextLoad(code: LocaleCode | null) {
+  if (code) writeStorage(EXPLICIT_KEY, code); else removeStorage(EXPLICIT_KEY);
+}
+
 /** Session hydration: the account's own preference (null follows the makerspace). */
 export function setUserLocale(code: string | null | undefined) {
   userLocale = canonicalLocale(code);

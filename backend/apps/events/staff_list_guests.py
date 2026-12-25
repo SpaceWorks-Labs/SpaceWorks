@@ -84,6 +84,13 @@ def presets(event, actor):
                  ("not_coming", gettext("Said they are not coming"), {"reply": "no"}, REPLIES["no"])]
     rows = unit_scope.narrow(EventRegistration.objects.filter(event=event), actor, event.makerspace_id, "member_id")
     counts = rows.aggregate(
-        **{key: Count("pk", filter=condition, distinct=True) for key, _label, _filters, condition in spec})
-    return [{"key": key, "label": label, "filters": {k: str(v) for k, v in filters.items()}, "count": counts[key]}
+        **{key: Count("pk", filter=condition, distinct=True) for key, _label, _filters, condition in spec},
+        **{f"{key}_crew": Count("pk", filter=condition & Q(is_crew=True), distinct=True)
+           for key, _label, _filters, condition in spec})
+
+    def named(key, label):  # decision 2299: a number that includes crew says so
+        return gettext("%(label)s, crew included") % {"label": label} if counts[f"{key}_crew"] else label
+
+    return [{"key": key, "label": named(key, label), "filters": {k: str(v) for k, v in filters.items()},
+             "count": counts[key]}
             for key, label, filters, _condition in spec]

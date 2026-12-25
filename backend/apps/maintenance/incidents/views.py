@@ -4,7 +4,6 @@ Every route answers 404 while `safety.incidents` is off. Staff reach is the area
 `scope.visible_incidents`; a member reads only reports they filed.
 """
 
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -22,7 +21,8 @@ from apps.bookings.models import BookableSpace, Booking
 from apps.events.models import Event
 from apps.hardware_requests.models import HardwareRequest
 from apps.machines.models import Machine
-from apps.makerspaces.member_unit_scope import require_user_in_scope
+from apps.makerspaces.guest_pass_invites import known_to_staff
+from apps.makerspaces.staff_limits import visible_user_ids
 from apps.makerspaces.models import GuestPass, Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
@@ -47,19 +47,21 @@ LINK_SPACE_FIELDS = {"booking": "space__makerspace"}
 PEOPLE = ("involved_user", "sponsor_user")
 
 
-def _person(space, name, user_id, chooser=None):
+def _in_reach(chooser, space_id, user_id, area):
+    """Limited staff choose the people of their unit: its members, its limited staff and themselves (963)."""
+    reach = visible_user_ids(chooser, space_id, scope.opening_action(chooser, space_id, area))
+    return reach is None or user_id in reach
+
+
+def _person(space, name, user_id, chooser=None, area=None):
     """A person of this space, or the refusal `services._require_person` gives: an account id that does not
     exist and one that belongs to nobody here read the same."""
     row = MakerspaceMembership.all_tracks.filter(makerspace=space, user_id=user_id).select_related("user").first()
     refusal = ValidationError({name: gettext("Choose a person who belongs to this makerspace.")})
     if row is None:
         raise refusal
-    if chooser is not None:
-        # Staff limited to a unit choose its people only; anybody else reads like a stranger (963).
-        try:
-            require_user_in_scope(chooser, space.pk, row.user_id)
-        except Http404:
-            raise refusal from None
+    if chooser is not None and not _in_reach(chooser, space.pk, row.user_id, area):
+        raise refusal  # anybody outside the unit reads like a stranger
     return row.user
 
 
@@ -70,10 +72,13 @@ def _fields(data, space, chooser=None, current=None):
         name = key[:-3] if key.endswith("_id") else key
         if name in PEOPLE:
             kept = value is not None and value == getattr(current, f"{name}_id", None)
-            out[name] = None if value is None else _person(space, name, value, None if kept else chooser)
+            out[name] = None if value is None else _person(space, name, value, None if kept else chooser,
+                                                              data.get("area") or getattr(current, "area", None))
         elif name in LINK_MODELS:
             field = LINK_SPACE_FIELDS.get(name, "makerspace")
             rows = LINK_MODELS[name].objects.filter(**{field: space})
+            if name == "guest_pass":
+                rows = known_to_staff(rows)  # decision 2335
             out[name] = None if value is None else get_object_or_404(rows, pk=value)
         elif name == "repair_issue":
             from apps.maintenance.models import IssueReport
@@ -195,10 +200,9 @@ class IncidentActionListView(APIView):
             if not MakerspaceMembership.all_tracks.filter(makerspace_id=row.makerspace_id, status="active",
                                                           user_id=data["assignee_id"]).exists():
                 raise ValidationError({"assignee_id": gettext("Choose a member of this space.")})
-            try:  # decision 963: limited staff assign their own people; the refusal reads like a stranger's
-                require_user_in_scope(request.user, row.makerspace_id, data["assignee_id"])
-            except Http404:
-                raise ValidationError({"assignee_id": gettext("Choose a member of this space.")}) from None
+            # decision 963: limited staff assign their own people; the refusal reads like a stranger's
+            if not _in_reach(request.user, row.makerspace_id, data["assignee_id"], row.area):
+                raise ValidationError({"assignee_id": gettext("Choose a member of this space.")})
             assignee = User.objects.get(pk=data["assignee_id"])
         action = services.add_action(request.user, row, description=data["description"], assignee=assignee,
                                      due_date=data.get("due_date"))

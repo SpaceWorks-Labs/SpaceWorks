@@ -42,6 +42,15 @@ def _held_areas(actor, makerspace_id):
             if area in READER_AREAS}
 
 
+def opening_action(actor, makerspace_id, area=None):
+    """The action of the actor's that opens incidents of `area`, so a unit limit is read off that grant."""
+    if not is_space_manager(actor, makerspace_id):
+        for action in sorted(rbac.effective_actions(actor, makerspace_id), key=str):
+            if area in areas.areas_for_actions({action}):
+                return action
+    return rbac.Action.MANAGE_MAKERSPACE
+
+
 def visible_incidents(actor, space):
     """Incidents of `space` the actor may read as staff (an empty queryset for none)."""
     base = Incident.objects.filter(makerspace=space)

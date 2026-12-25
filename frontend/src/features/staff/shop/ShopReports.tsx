@@ -8,7 +8,8 @@ import { DashboardLayout } from "../../../components/layouts";
 import { EmptyState, StatCard } from "../../../components/ui";
 import { shopMoney } from "../../shop/shopApi";
 import { staffShopError, staffShopKeys } from "./staffShopApi";
-import { CHANNEL_LABELS, fetchReport, METHOD_LABELS, type ShopCurrencyReport } from "./staffShopOrdersApi";
+import { CHANNEL_LABELS, fetchReport, type ShopCurrencyReport } from "./staffShopOrdersApi";
+import { paymentMethodLabel } from "../../../lib/money";
 import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
@@ -36,7 +37,7 @@ function CurrencyReport({ report }: { report: ShopCurrencyReport }) {
     { title: t`By channel`, head: [t`Channel`, t`Orders`, t`Sales`],
       rows: report.by_channel.map(row => [CHANNEL_LABELS()[row.channel] ?? row.channel, row.orders, money(row.sales)]) },
     { title: t`By payment method`, head: [t`Method`, t`Amount`],
-      rows: report.by_method.map(row => [METHOD_LABELS[row.method] ?? row.method, money(row.amount)]) },
+      rows: report.by_method.map(row => [paymentMethodLabel(row.method) /* the one wording of a method (line-web-04a-r6 F4) */, money(row.amount)]) },
     { title: t`By month`, head: [t`Month`, t`Sales`, t`Refunds`],
       rows: report.by_month.map(row => [monthName(row.month), money(row.sales), money(row.refunds)]) },
     { title: t`Best sellers`, head: [t`Item`, t`Quantity`, t`Sales`],

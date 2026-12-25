@@ -21,6 +21,7 @@ const post = (body: unknown = {}): RequestInit => ({ method: "POST", body: JSON.
 const space = (ms: number) => `/admin/makerspaces/${ms}/shop`;
 const order = (id: number) => `/admin/shop/orders/${id}`;
 
+/** Kept for its name (2157); screens word a method with `paymentMethodLabel` (lib/money), the one shared wording. */
 export const METHOD_LABELS: Record<string, string> = { cash: t`Cash`, upi: "UPI", card_machine: t`Card machine`, online: t`Online` };
 export const CHANNEL_LABELS = (): Record<string, string> => ({ online: t`Online`, pos: t`Desk sale` });
 

@@ -2,8 +2,7 @@ import { formatZonedDateTime } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { shopMoney } from "../../shop/shopApi";
 import type { ShopReceipt } from "./staffShopOrdersApi";
-import { METHOD_LABELS } from "./staffShopOrdersApi";
-import { settlementMethodLabel } from "../paymentsApi";
+import { paymentMethodLabel } from "../../../lib/money";
 
 export type PaperFormat = "80mm" | "a4";
 const percent = (bps: number | null) => bps === null ? "" : `${bps / 100}%`;
@@ -49,7 +48,7 @@ export function ShopReceiptDocument({ receipt, format }: { receipt: ShopReceipt;
       {hasTax ? <div className="flex justify-between gap-2"><dt>{taxInclusive ? t`Tax included` : t`Tax`}</dt><dd className="tabular-nums">{money(receipt.tax_total)}</dd></div> : null}
       <div className="flex justify-between gap-2 font-semibold"><dt>{waived ? t`Order total` : t`Total`}</dt><dd className="tabular-nums">{money(receipt.total)}</dd></div>
     </dl>
-    <p className="font-semibold">{waived ? t`Waived, nothing was charged` : receipt.paid ? receipt.method ? t`Paid · ${ph({ method: METHOD_LABELS[receipt.method] ?? settlementMethodLabel(receipt.method) })}` : t`Paid` : t`Not paid yet`}</p>
+    <p className="font-semibold">{waived ? t`Waived, nothing was charged` : receipt.paid ? receipt.method ? t`Paid · ${ph({ method: paymentMethodLabel(receipt.method) })}` : t`Paid` : t`Not paid yet`}</p>
     {receipt.notes.map(note => <p key={note} className="text-xs">{note}</p>)}
   </article>;
 }

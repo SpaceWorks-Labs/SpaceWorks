@@ -7,6 +7,8 @@ import { useStagePlan } from '../submissionStages/api';
 import { PrizeAndDepositFields } from './ProgrammeMoneyFields';
 import type { Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
+import { readTypedNumber } from "../../../lib/typedNumber";
+import { currencyExponent } from "../../../lib/money";
 
 const switches = () => [
   ['results_email', t`Email participants when results are announced`],
@@ -61,12 +63,16 @@ export function ProgrammeOptionsPanel({ scope, entryFees, paidTeams, deposits = 
 function FeeEditor({ options, entryFees, paidTeams, pending, onSave }: { options: ProgrammeOptions; entryFees: boolean; paidTeams: boolean;
   pending: boolean; onSave: (fields: Record<string, unknown>) => void }) {
   const [entry, setEntry] = useState(options.entry_fee ?? ''); const [team, setTeam] = useState(options.team_fee ?? '');
-  const value = (text: string) => (text.trim() ? text.trim() : null);
+  // r4 F4 (decision 2326): an empty box is no fee (said in its hint); "12,50" is 12.50, and unclear text is refused.
+  const read = (text: string) => readTypedNumber(text, currencyExponent(options.currency));
+  const value = (text: string) => { const typed = read(text); return typed.state === "number" ? typed.exact : null; };
+  const problem = (text: string) => read(text).state === "unreadable" || Number(value(text)) < 0 ? t`Enter an amount like 12.50, or leave it empty for no fee.` : undefined;
+  const blocked = Boolean((entryFees && problem(entry)) || (paidTeams && problem(team)));
   return <fieldset className="grid gap-3" disabled={pending}><legend className="font-semibold">{t`Fees (${ph({ currency: options.currency.toUpperCase() })})`}</legend>
-    {entryFees ? <Field label={t`Entry fee per project`} hint={t`The project stays a draft until this is paid or waived.`}><input className="desk-input min-h-11" inputMode="decimal" value={entry} onChange={e => setEntry(e.target.value)} /></Field> : null}
-    {paidTeams ? <Field label={t`Team registration price`} hint={t`One fixed price per team, paid once by the leader after the team is confirmed.`}><input className="desk-input min-h-11" inputMode="decimal" value={team} onChange={e => setTeam(e.target.value)} /></Field> : null}
-    <button type="button" className="desk-button-primary min-h-11 justify-self-start"
-      onClick={() => onSave({ ...(entryFees ? { entry_fee: value(entry) } : {}), ...(paidTeams ? { team_fee: value(team) } : {}) })}>{t`Save fees`}</button>
+    {entryFees ? <Field label={t`Entry fee per project`} hint={t`The project stays a draft until this is paid or waived. Leave empty for no fee.`} error={problem(entry)}><input className="desk-input min-h-11" inputMode="decimal" value={entry} onChange={e => setEntry(e.target.value)} /></Field> : null}
+    {paidTeams ? <Field label={t`Team registration price`} hint={t`One fixed price per team, paid once by the leader after the team is confirmed. Leave empty for no fee.`} error={problem(team)}><input className="desk-input min-h-11" inputMode="decimal" value={team} onChange={e => setTeam(e.target.value)} /></Field> : null}
+    <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={blocked}
+      onClick={() => !blocked && onSave({ ...(entryFees ? { entry_fee: value(entry) } : {}), ...(paidTeams ? { team_fee: value(team) } : {}) })}>{t`Save fees`}</button>
   </fieldset>;
 }
 

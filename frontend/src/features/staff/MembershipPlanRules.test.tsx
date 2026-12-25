@@ -32,6 +32,13 @@ describe("plan rules (G16, X5)", () => {
     expect(validateRules(emptyRules)).toBeNull();
   });
 
+  it("r4 F4: an emptied or unreadable sort order is refused, never saved as 0", () => {
+    expect(validateRules({ ...emptyRules, sort_order: "" })).toBe("Enter a sort order, for example 0.");
+    expect(validateRules({ ...emptyRules, sort_order: "2a" })).toBe("Enter a whole number for the sort order.");
+    expect(rulesInput({ ...emptyRules, sort_order: "" }, false, false).sort_order).toBeNaN();
+    expect(rulesInput({ ...emptyRules, sort_order: "3" }, false, false)).toEqual({ sort_order: 3 });
+  });
+
   it("sends only the fields whose switch is on", () => {
     expect(rulesInput(emptyRules, false, false)).toEqual({ sort_order: 0 });
     const on = rulesInput({ ...emptyRules, plan_type: "lifetime", is_public: true, slug: "life" }, true, true);

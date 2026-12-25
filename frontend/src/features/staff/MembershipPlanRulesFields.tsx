@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { amountProblem, enteredAmount, typedAmount } from "../../lib/decimalAmount";
 import { currencyExponent } from "../../lib/money";
+import { readTypedNumber, typedNumberOrNaN } from "../../lib/typedNumber";
 import { Field, SegmentedControl } from "../../components/ui";
 import type { MembershipPlan, PlanType } from "./membershipPlansApi";
 
@@ -38,7 +39,15 @@ export const planAmount = (typed: string, currency: string, plan?: MembershipPla
   // A price nobody touched stands, unless the plan now has another currency.
   enteredAmount(typed, plan && plan.currency.toLowerCase() === currency.trim().toLowerCase() ? plan[field] : null, currencyExponent(currency.trim()));
 
+/** Why the sort order cannot be saved: it is a whole number, and an emptied box is not 0. */
+export function sortOrderProblem(text: string): string | undefined {
+  const read = readTypedNumber(text);
+  return read.state === "empty" ? t`Enter a sort order, for example 0.` : read.state === "unreadable" ? t`Enter a whole number for the sort order.` : undefined;
+}
+
 export function validateRules(rules: PlanRules, currency = "usd", plan?: MembershipPlan | null): string | null {
+  const sortOrder = sortOrderProblem(rules.sort_order);
+  if (sortOrder) return sortOrder;
   if (rules.plan_type === "fixed_end" && !rules.fixed_end_date) return t`A fixed-end plan needs its end date.`;
   for (const [field, label] of [["renewal_amount", t`Renewal price`], ["joining_fee", t`Joining fee`]] as const) {
     if (rules[field] && planAmount(rules[field], currency, plan, field) === null) return t`${ph({ fieldLabel: label })}: ${ph({ problem: amountProblem(currency.trim()) })}`;
@@ -53,7 +62,8 @@ export function rulesInput(rules: PlanRules, planRulesOn: boolean, publicPlansOn
   const nullable = (value: string) => (value === "" ? null : value);
   const price = (field: "renewal_amount" | "joining_fee") => planAmount(rules[field], currency, plan, field) ?? nullable(rules[field]);
   return {
-    sort_order: Number(rules.sort_order) || 0,
+    // r4 F4 (decision 2326): the plan form refuses an empty or unreadable sort order (sortOrderProblem), so it is never sent as 0.
+    sort_order: typedNumberOrNaN(rules.sort_order),
     ...(planRulesOn ? {
       plan_type: rules.plan_type, fixed_end_date: rules.plan_type === "fixed_end" ? rules.fixed_end_date : null,
       renewal_amount: price("renewal_amount"), joining_fee: price("joining_fee"),
@@ -95,6 +105,6 @@ export function MembershipPlanRulesFields({ value, onChange, planRulesOn, public
       <Field label={t`Link name`} hint={t`For the plan's own page, e.g. annual-pass.`}><input className="desk-input" maxLength={80} value={value.slug} onChange={(event) => set("slug", event.target.value)} /></Field>
       <Field label={t`Description`} className="sm:col-span-3"><textarea className="desk-input min-h-16" value={value.description} onChange={(event) => set("description", event.target.value)} /></Field>
     </> : null}
-    <Field label={t`Sort order`}><input className="desk-input" inputMode="numeric" value={value.sort_order} onChange={(event) => set("sort_order", event.target.value)} /></Field>
+    <Field label={t`Sort order`} error={sortOrderProblem(value.sort_order)}><input className="desk-input" inputMode="numeric" value={value.sort_order} onChange={(event) => set("sort_order", event.target.value)} /></Field>
   </div>;
 }

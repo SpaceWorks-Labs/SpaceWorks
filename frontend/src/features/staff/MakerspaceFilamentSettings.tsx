@@ -8,6 +8,7 @@ import { StatusPill as Badge } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import type { Makerspace } from "./StaffPanels";
+import { readTypedNumber } from "../../lib/typedNumber";
 
 type Props = {
   makerspace: Makerspace;
@@ -31,7 +32,7 @@ export function MakerspaceFilamentSettings({ makerspace, settings, loading }: Pr
     mutationFn: (next: string) =>
       staffRequest<Makerspace>(`/admin/makerspaces/${makerspace.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ filament_low_stock_threshold_grams: next || "0" }),
+        body: JSON.stringify({ filament_low_stock_threshold_grams: next }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["makerspace-settings", makerspace.id] });
@@ -40,14 +41,15 @@ export function MakerspaceFilamentSettings({ makerspace, settings, loading }: Pr
     },
   });
 
-  const normalizedThreshold = thresholdInput.trim() || "0";
+  // r4 F4 (decision 2326): an emptied threshold is refused, never saved as 0 (which turns the alert off).
+  const typed = readTypedNumber(thresholdInput, 2);
   const currentNumber = Number(currentThreshold);
-  const nextNumber = Number(normalizedThreshold);
-  const invalid = Number.isNaN(nextNumber) || nextNumber < 0;
+  const nextNumber = typed.state === "number" ? typed.value : Number.NaN;
+  const invalid = typed.state !== "number" || nextNumber < 0;
   const saveDisabled =
     loading || updateThreshold.isPending || invalid || nextNumber === currentNumber;
   const errors = placeFieldErrors(updateThreshold.error, ["filament_low_stock_threshold_grams"]);
-  const submit = () => { if (!saveDisabled) updateThreshold.mutate(normalizedThreshold); };
+  const submit = () => { if (!saveDisabled && typed.state === "number") updateThreshold.mutate(typed.exact); };
 
   return (
     <SettingsRow label={t`Filament low-stock threshold`} helper={t`Auto-add a printing to-buy item when an active spool reaches this remaining weight. Set 0 to turn it off.`}><div className="@container grid min-w-0 gap-4">
@@ -68,11 +70,9 @@ export function MakerspaceFilamentSettings({ makerspace, settings, loading }: Pr
 
           {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(updateThreshold.error) && !saveDisabled ? submit : undefined} /> : null}
         </div>
-        <Field label={t`Threshold (g)`} error={invalid ? t`Enter zero or a positive gram value.` : errors.on("filament_low_stock_threshold_grams")}><input
+        <Field label={t`Threshold (g)`} error={typed.state === "empty" ? t`Enter a weight in grams. Use 0 to turn the alert off.` : invalid ? t`Enter zero or a positive gram value.` : errors.on("filament_low_stock_threshold_grams")}><input
             className="desk-input"
-            type="number"
-            min={0}
-            step="0.01"
+            inputMode="decimal"
             value={thresholdInput}
             disabled={loading || updateThreshold.isPending}
             onChange={(event) => setThresholdInput(event.target.value)}

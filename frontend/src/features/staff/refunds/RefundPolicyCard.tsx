@@ -2,7 +2,8 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Card, ConfirmDialog, Field, StatusPill } from "../../../components/ui";
-import { amountProblem, enteredAmount, normalizeDecimalAmount, typedAmount } from "../../../lib/decimalAmount";
+import { amountProblem, enteredAmount, typedAmount } from "../../../lib/decimalAmount";
+import { typedNumberOrNaN } from "../../../lib/typedNumber";
 import { currencyExponent } from "../../../lib/money";
 import { formatMoney } from "../paymentsApi";
 import { caseErrorMessage, formatWindow, type PolicyBody, type RefundPolicy } from "./refundsApi";
@@ -18,10 +19,12 @@ const TERM_START = { full_before_minutes: 0, partial_before_minutes: 0, partial_
 /** Validate and shape the form; membership terms are measured in days from their start. */
 export function policyBody(membership: boolean, form: Record<"full" | "partial" | "percent" | "days" | "fee", string>,
   mode: "percent" | "pro_rata", currency = "usd", storedFee?: string): [PolicyBody | null, string | null] {
-  const whole = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value) : NaN);
+  const whole = (value: string) => typedNumberOrNaN(value);
   // A saved window need not be a whole number of hours (90 minutes shows as 1.5), so it can be saved again as it is.
-  const hours = (value: string) => Number(normalizeDecimalAmount(value, 3) ?? NaN);
-  const fee = enteredAmount(form.fee.trim() || "0", storedFee, currencyExponent(currency));
+  const hours = (value: string) => typedNumberOrNaN(value, 3);
+  // r4 F4 (decision 2326): an emptied fee is refused like every other box here, never saved as no fee.
+  if (!form.fee.trim()) return [null, t`Enter a cancellation fee. Use 0 for none.`];
+  const fee = enteredAmount(form.fee, storedFee, currencyExponent(currency));
   const body: PolicyBody = {
     full_before_minutes: membership ? 0 : Math.round(hours(form.full) * HOURS),
     partial_before_minutes: membership ? 0 : Math.round(hours(form.partial) * HOURS),
@@ -29,7 +32,7 @@ export function policyBody(membership: boolean, form: Record<"full" | "partial" 
     partial_percent: membership && mode === "pro_rata" ? 0 : whole(form.percent), cancellation_fee: fee ?? "",
   };
   const numbers = [body.full_before_minutes, body.partial_before_minutes, body.full_within_days, body.partial_percent];
-  if (numbers.some((value) => !Number.isFinite(value))) return [null, t`Use numbers of 0 or more, without a thousands separator. Days and percentages must be whole.`];
+  if (numbers.some((value) => value === undefined || !Number.isFinite(value) || value < 0)) return [null, t`Use numbers of 0 or more, without a thousands separator. Days and percentages must be whole.`];
   if ((body.partial_before_minutes ?? 0) > (body.full_before_minutes ?? 0)) {
     return [null, t`The partial window must end before the full-refund window starts.`];
   }

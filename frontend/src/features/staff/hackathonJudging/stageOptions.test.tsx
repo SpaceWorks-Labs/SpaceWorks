@@ -35,6 +35,21 @@ describe("stage controls for staff", () => {
     expect(second).toMatchObject({ entry_fee_stage: 2 });
   });
 
+  it("r4 F4: a comma fee is read as 12.50, unclear text is refused, and an empty box is no fee as its hint says", async () => {
+    vi.mocked(staffRequest).mockReset().mockImplementation(async path => (String(path).includes("submission-stages") ? plan : options) as never);
+    wrap(<ProgrammeOptionsPanel scope={{ eventId: 42, makerspaceId: 1, actorId: 2, context: "person" }} entryFees paidTeams={false} />);
+    const fee = await screen.findByLabelText("Entry fee per project");
+    expect(fee).toHaveAccessibleDescription(/Leave empty for no fee\./);
+    const patches = () => vi.mocked(staffRequest).mock.calls.filter(([, o]) => o?.method === "PATCH").map(([, o]) => JSON.parse(String(o?.body)));
+    fireEvent.change(fee, { target: { value: "1,5,0" } });
+    expect(fee).toHaveAccessibleDescription(/Enter an amount like 12\.50/);
+    expect(screen.getByRole("button", { name: "Save fees" })).toBeDisabled();
+    fireEvent.change(fee, { target: { value: "12,50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save fees" }));
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(patches()[0]).toMatchObject({ entry_fee: "12.50" });
+  });
+
   it("lets a round pick its stage and freezes the choice once open", async () => {
     vi.mocked(staffRequest).mockReset().mockImplementation(async () => plan as never);
     const change = vi.fn();

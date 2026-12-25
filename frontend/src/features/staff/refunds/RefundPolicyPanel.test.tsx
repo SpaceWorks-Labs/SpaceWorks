@@ -115,4 +115,10 @@ describe("RefundPolicyPanel", () => {
     expect(policyBody(false, { ...form, fee: "1,50" }, "percent", "eur")[0]).toMatchObject({ cancellation_fee: "1.50" });
     expect(policyBody(false, { ...form, full: "1,500" }, "percent")[1]).toMatch(/without a thousands separator/);
   });
+
+  it("r4 F4: an emptied cancellation fee is refused, never saved as no fee; a typed 0 is saved", () => {
+    const form = { full: "48", partial: "24", percent: "50", days: "10", fee: "" };
+    expect(policyBody(false, form, "percent")).toEqual([null, "Enter a cancellation fee. Use 0 for none."]);
+    expect(policyBody(false, { ...form, fee: "0" }, "percent")[0]).toMatchObject({ cancellation_fee: "0" });
+  });
 });

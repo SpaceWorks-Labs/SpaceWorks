@@ -236,6 +236,8 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
             key in changes and changes[key] != getattr(item, key) for key in ("status", "actual_unit_cost")
         ):
             _refuse_if_settled(item, "purchase_recorded", "ledger_entry", force=True)
+        if "actual_unit_cost" in changes and changes["actual_unit_cost"] != item.actual_unit_cost:
+            access.require_own_unit(self.request.user, item)  # what was spent, as "bought" records it
         if "status" in changes and changes["status"] != item.status:
             _refuse_if_settled(serializer.instance, "purchase_moved_to_inventory", "status")
             if changes["status"] == ToBuyItem.Status.RECEIVED:

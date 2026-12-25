@@ -13,6 +13,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.accounts import rbac
+from apps.accounts.session_issuance import lock_session_user
 from apps.audit.services import record
 from apps.machines import access
 from apps.machines.models import Machine
@@ -77,6 +78,7 @@ def issue(actor, space):
     spaces = rbac.scope_by_makerspace(actor, Makerspace.objects.all(), makerspace_field="id")
     lock_makerspace_rows((space.pk,), role="write", rows=spaces).get()
     feed_space(actor, space.pk)
+    lock_session_user(actor)  # a session that has just ended makes no link that outlives it
     token = secrets.token_urlsafe(32)
     row, _ = rbac.scope_verified_tenant(MaintenanceCalendarFeed.objects.all(), space).update_or_create(makerspace=space, user=actor,
         defaults={"token_digest": hashlib.sha256(token.encode("ascii")).digest(),

@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
+from apps.accounts.session_issuance import lock_session_user
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.events.models import MemberCalendarFeed
@@ -43,6 +44,7 @@ def issue_or_rotate_feed(membership, *, actor):
     space = require_module_locked(locked_membership.makerspace_id, "events")
     if not feature_enabled(space, "events.calendar_feed"):
         raise NotFound({"detail": gettext("The event calendar feed is turned off here."), "code": "feature_disabled"})
+    lock_session_user(actor)  # a session that has just ended makes no link that outlives it
     feed = MemberCalendarFeed.objects.select_for_update().filter(
         membership=locked_membership
     ).first()

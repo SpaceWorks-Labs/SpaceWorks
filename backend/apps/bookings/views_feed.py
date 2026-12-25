@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.session_issuance import lock_session_user
 from apps.audit import services as audit
 from apps.bookings.models import Booking
 from apps.bookings.models_feed import BookingCalendarFeed
@@ -97,8 +98,8 @@ class BookingFeedSettingsView(APIView):
             raise NotFound()
         with tenant_write(space.pk):
             require_module_locked(space, 'bookings')
-            # Serialize first issuance and rotations on the owning account; no nullable join.
-            owner = type(request.user).objects.select_for_update().get(pk=request.user.pk)
+            # Serialize first issuance and rotations on the owning account; a session that has just ended makes no link.
+            owner = lock_session_user(request.user)
             _require_owner(owner, space)
             raw = secrets.token_urlsafe(32)
             row, created = _feeds(space).get_or_create(makerspace=space, user=request.user,

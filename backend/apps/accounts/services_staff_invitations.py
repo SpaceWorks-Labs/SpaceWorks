@@ -18,6 +18,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts import audit_events, rbac
 from apps.accounts.mfa_challenges import digest
 from apps.accounts.models import StaffInvitation
+from apps.accounts.session_issuance import lock_session_user
 from apps.accounts.staff_account_policy import require_authority, scoped_space, staff_write
 from apps.audit.services import record
 from apps.makerspaces.platform import feature_enabled, module_enabled
@@ -70,6 +71,7 @@ def issue(actor, space_id, *, email, roles, machine_type_ids=(), machine_ids=(),
     email = _normalize(email)
     if type(expires_in_days) is not int or not 1 <= expires_in_days <= 30:
         raise ValidationError({"expires_in_days": gettext("Use 1 to 30 days.")})
+    asked = actor  # as the request signed in; ``scoped_space`` reads the row again
     with staff_write(space_id):
         space, actor = scoped_space(actor, space_id, lock=True)
         roles = resolve_roles(space, roles)
@@ -97,6 +99,7 @@ def issue(actor, space_id, *, email, roles, machine_type_ids=(), machine_ids=(),
                 raise ValidationError({"code": "staff_invitation_already_open",
                                        "detail": gettext("Revoke the existing invitation before changing its roles.")})
             return prior, ""
+        lock_session_user(asked)  # space, invitations, account: a session that has just ended sends nothing
         row, raw = _create(actor, space, email, roles, scopes, expires_in_days, machines, limits)
     return row, raw
 
@@ -138,9 +141,11 @@ def _open_row(actor, space, invitation_id):
 
 def resend(actor, space_id, invitation_id):
     """A fresh link for the same address and roles; the old link stops working."""
+    asked = actor
     with staff_write(space_id):
         space, actor = scoped_space(actor, space_id, lock=True)
         row = _open_row(actor, space, invitation_id)
+        lock_session_user(asked)  # as in ``issue``
         roles = list(space.roles.filter(slug__in=row.role_snapshot))
         authority(actor, space, roles)
         row.revoked_at = timezone.now()

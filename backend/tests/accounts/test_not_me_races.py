@@ -143,3 +143,53 @@ def test_the_end_of_the_account_is_first(scene, monkeypatch, kind):
     assert answer.data["deletion_pending"] is (kind == "deletion")
     _secured(user, invitation)
     assert user.is_active is False and (user.deletion_requested_at is not None) is (kind == "deletion")
+
+
+def _sender(scene):
+    """The same scene, but the account may send staff invitations; the request signed in before the race."""
+    from apps.accounts import services_staff_invitations as invitations
+
+    user, token, _old = scene
+    space = make_space("not-me-race-sender")
+    grant_staff_role(user, space, role_slug="space_manager")
+    space.enabled_modules = sorted({*space.enabled_modules, "email"})
+    space.enabled_features = sorted({*space.enabled_features, "staff.invitations"})
+    space.save(update_fields=["enabled_modules", "enabled_features"])
+    asked = User.objects.get(pk=user.pk)
+
+    def send():
+        try:
+            invitations.issue(asked, space.pk, email="own-second-address@example.test", roles=["inventory_manager"])
+            return "sent"
+        except AuthenticationFailed:
+            return "signed out"
+    return user, token, space, send
+
+
+def _none_open(user, space):
+    assert not StaffInvitation.objects.filter(
+        created_by=user, makerspace=space, accepted_at__isnull=True, revoked_at__isnull=True).exists()
+
+
+def test_an_invitation_sent_while_the_link_holds_the_account(scene, monkeypatch):
+    user, token, space, send = _sender(scene)
+    held = Event()
+    _holding(monkeypatch, device_memory, "revoke_all", held)
+
+    answer, sent = _race(lambda: _use(token), send, held)
+
+    assert answer.status_code == 200 and sent == "signed out", answer.data
+    _none_open(user, space)
+
+
+def test_the_link_used_while_an_invitation_is_being_sent(scene, monkeypatch):
+    from apps.accounts import services_staff_invitations as invitations
+
+    user, token, space, send = _sender(scene)
+    held = Event()
+    _holding(monkeypatch, invitations, "_create", held)
+
+    sent, answer = _race(send, lambda: _use(token), held)
+
+    assert sent == "sent" and answer.status_code == 200, answer.data
+    _none_open(user, space)

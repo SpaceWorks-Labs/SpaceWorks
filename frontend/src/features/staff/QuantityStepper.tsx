@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import type { InputHTMLAttributes } from "react";
 import { Minus, Plus } from "lucide-react";
+import { typedNumberOrNaN } from "../../lib/typedNumber";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange" | "min" | "max" | "step"> & {
   value: string | number;
@@ -18,7 +19,9 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onC
  * arrow keys, and a wrapping <label> would otherwise fold their names into the field's name.
  */
 export function QuantityStepper({ value, onValueChange, min = 0, max, label, disabled, className = "", ...input }: Props) {
-  const current = String(value).trim() === "" ? Number.NaN : Number(value);
+  // Read like every number box (decision 2326): empty or unreadable is NaN. A browser hands unreadable text over as
+  // "", so every caller must refuse an empty value rather than save 0; the guard lists each caller with its reason.
+  const current = typedNumberOrNaN(String(value), 0, "en-US");
   const base = Number.isFinite(current) ? current : min;
   const clamp = (next: number) => String(Math.min(max ?? Infinity, Math.max(min, next)));
   // From an empty field, + lands on the first countable unit and − on the minimum.

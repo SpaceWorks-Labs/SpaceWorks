@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { readTypedNumber } from "./typedNumber";
 
 /** What a whole-number box currently holds: a value only when the text is a valid integer in range. */
 export type IntegerDraft = { value: number | null; error: string | null };
@@ -11,10 +12,10 @@ export type IntegerDraft = { value: number | null; error: string | null };
  * caller commits `value` only when `error` is null and shows `error` beside the field.
  */
 export function parseIntegerDraft(raw: string, min: number, max?: number): IntegerDraft {
-  const text = raw.trim();
-  if (!text) return { value: null, error: t`Enter a number.` };
-  if (!/^-?\d+$/.test(text)) return { value: null, error: t`Enter a whole number.` };
-  const value = Number(text);
+  const read = readTypedNumber(raw);
+  if (read.state === "empty") return { value: null, error: t`Enter a number.` };
+  if (read.state === "unreadable") return { value: null, error: t`Enter a whole number.` };
+  const { value } = read;
   if (max === undefined && value < min) return { value: null, error: t`Enter ${min} or more.` };
   if (max !== undefined && (value < min || value > max)) return { value: null, error: t`Enter a number from ${min} to ${max}.` };
   return { value, error: null };

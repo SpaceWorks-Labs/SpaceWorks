@@ -51,6 +51,14 @@ def test_a_project_and_its_newest_snapshot_are_both_cleared(monkeypatch, loop, f
     assert (projects.rows, snapshots.rows) == (0, 0)
 
 
+def test_a_project_that_only_seems_to_protect_itself_is_cleared(monkeypatch):
+    """What Django really says: the snapshot would go by cascade, so the error names the project alone."""
+    projects = Table(Project, lambda: {Project(pk=1)} if projects.pointers else set())
+    monkeypatch.setitem(Project._meta.__dict__, "base_manager", projects)
+    _delete_all(Project)
+    assert projects.rows == 0
+
+
 def test_a_loop_without_an_optional_pointer_is_reported(monkeypatch):
     projects, _snapshots = _tables(monkeypatch, loop=True)
     monkeypatch.setattr(projects, "update", lambda **_pointer: 0)

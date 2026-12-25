@@ -26,11 +26,17 @@ def _models_with_non_regenerable_identity():
 
 
 def _open_loop(loop):
-    """Empty the optional protected pointers between these models; answer how many rows changed."""
+    """Empty the optional protected pointers between these models; answer how many rows changed.
+
+    A row in between that would go by cascade is not named in Django's error, so a pointer to a model that
+    points back into the loop counts too (project -> newest snapshot -> project)."""
+    def closes(target):
+        return target in loop or any(field.related_model in loop for field in target._meta.local_concrete_fields)
+
     changed = 0
     for model in loop:
         for field in model._meta.local_concrete_fields:
-            if field.null and field.is_relation and field.related_model in loop \
+            if field.null and field.is_relation and closes(field.related_model) \
                     and field.remote_field.on_delete is models.PROTECT:
                 changed += model._base_manager.filter(**{f"{field.name}__isnull": False}).update(**{field.name: None})
     return changed

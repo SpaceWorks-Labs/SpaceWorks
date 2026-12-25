@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
+# A lock from before the last start of the server belongs to nobody, even when its number is in use again.
+# LOCK_OWNER_ALIVE PID STARTED; without a readable time only the number counts.
+lock_is_from_before_start() {
+  local name started
+  [[ "$1" =~ ^[0-9]+$ && -r /proc/stat ]] || return 1
+  while read -r name started _; do
+    [[ "$name" != btime ]] || { [[ "$started" =~ ^[0-9]+$ ]] && ((10#$1 < started)); return; }
+  done < /proc/stat
+  return 1
+}
+
 # kill -0 also fails for a live process of another user, so only "no such process" means dead.
 lock_owner_alive() {
   local message
+  ! lock_is_from_before_start "${2:-}" || return 1
   message="$(LC_ALL=C kill -0 "$1" 2>&1)" && return 0
   [[ "$message" == *'not permitted'* || -d "/proc/$1" ]]
 }
@@ -34,13 +46,13 @@ clear_update_leftovers() {
 # Use the updater's portable exclusion, then the shared host lock when it exists.
 acquire_setup_lock() {
   SETUP_LOCK_DIR="$ROOT/.spaceworks-update.lock"
-  local owner=''
+  local owner='' started=''
   if ! mkdir -m 700 "$SETUP_LOCK_DIR" 2>/dev/null; then
     [[ -d "$SETUP_LOCK_DIR" && ! -L "$SETUP_LOCK_DIR" ]] || return 1
     [[ -f "$SETUP_LOCK_DIR/owner" && ! -L "$SETUP_LOCK_DIR/owner" ]] || return 1
-    read -r owner _ < "$SETUP_LOCK_DIR/owner" || return 1
+    read -r owner started < "$SETUP_LOCK_DIR/owner" || return 1
     [[ "$owner" =~ ^[0-9]+$ ]] || return 1
-    ! lock_owner_alive "$owner" || return 1
+    ! lock_owner_alive "$owner" "$started" || return 1
     rm -f -- "$SETUP_LOCK_DIR/owner" || return
     rmdir "$SETUP_LOCK_DIR" || return
     mkdir -m 700 "$SETUP_LOCK_DIR" || return

@@ -240,6 +240,28 @@ lock_owner_alive 999999 && echo alive || echo gone
         assert "lock_owner_alive \"$" in (ROOT / "scripts" / name).read_text()
 
 
+@pytest.mark.skipif(not BASH or not Path("/proc/stat").exists() and os.name != "nt", reason="requires Bash and /proc/stat")
+@pytest.mark.parametrize("take", ["installer/setup-lock.sh", "update-lock.sh"])
+@pytest.mark.parametrize("started, expected", [("1", "taken"), ("$(date +%s)", "refused"), ("", "refused")])
+def test_a_lock_from_before_the_last_server_start_is_stale_even_if_its_number_lives(tmp_path, take, started, expected):
+    """After a power cut the number in the lock can belong to any new process (r5 F5)."""
+    call = "acquire_setup_lock" if "setup" in take else "acquire_update_lock"
+    script = f'''set -eu
+die() {{ exit 1; }}; say() {{ :; }}
+[[ "$OSTYPE" != msys ]] || mkdir() {{ command mkdir -- "${{@: -1}}"; }}
+source "$HELPERS/{take}"
+sleep 60 >/dev/null 2>&1 & other=$!
+trap 'kill "$other"' EXIT
+mkdir "$LOCK_DIR"; echo "$other {started}" > "$LOCK_DIR/owner"
+if (trap - EXIT; {call}) >/dev/null 2>&1; then echo taken; else echo refused; fi
+[[ "$(cut -d " " -f 1 "$LOCK_DIR/owner")" == "$other" ]] && echo kept || echo mine
+'''
+    result = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=30, env={
+        **os.environ, "ROOT": tmp_path.as_posix(), "HELPERS": (ROOT / "scripts").as_posix(), "OPS_DIR": (tmp_path / "ops").as_posix(),
+        "LOCK_DIR": (tmp_path / ".spaceworks-update.lock").as_posix(), "SPACEWORKS_LEGACY_LOCK_ONLY": "1"})
+    assert result.stdout.split() == [expected, "mine" if expected == "taken" else "kept"], result.stderr
+
+
 @pytest.mark.skipif(not BASH, reason="requires Bash")
 @pytest.mark.parametrize("take", ['source "$HELPERS/installer/setup-lock.sh"; acquire_setup_lock',
                                   'source "$HELPERS/update-lock.sh"; acquire_update_lock'])

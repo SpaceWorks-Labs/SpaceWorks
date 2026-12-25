@@ -18,13 +18,13 @@ acquire_update_lock() {
     if [[ "$owner_started" =~ ^[0-9]+$ && "$now" -ge "$owner_started" ]]; then
       age="$((now - owner_started))s"
     fi
-    if [[ "$owner_pid" =~ ^[0-9]+$ ]] && lock_owner_alive "$owner_pid"; then
+    if [[ "$owner_pid" =~ ^[0-9]+$ ]] && lock_owner_alive "$owner_pid" "$owner_started"; then
       if [[ "${UPDATE_LOCK_OVERRIDE:-0}" != 1 ]]; then
         die "Another update owns $LOCK_DIR (PID $owner_pid, age $age). If that PID is unrelated or wedged, verify it first, then rerun with --override-lock."
       fi
       say "Overriding the update lock owned by live PID $owner_pid (age $age) at operator request."
     elif [[ "$owner_pid" =~ ^[0-9]+$ ]]; then
-      say "Recovering the stale update lock left by dead PID $owner_pid (age $age)."
+      say "Recovering the stale update lock left by ended PID $owner_pid (age $age)."
     elif [[ "${UPDATE_LOCK_OVERRIDE:-0}" == 1 ]]; then
       say "Overriding an unreadable update lock at operator request."
     else

@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { useStableKey } from '../../../lib/useStableKey';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { staffRequest } from '../../../lib/api';
+import { staffRequest, StructuredApiError } from '../../../lib/api';
 import { onSessionCleared } from '../../../lib/api/sessionContext';
 import { command, type Envelope, type Page } from '../../events/hackathonGallery/types';
+import { clearDeviceDraft } from '../../../lib/deviceDrafts';
+import { draftPlace } from './judgeDraft';
 import type { JudgeRow } from './judges';
 import type { Assignment, Prize, ResultState, Round, Scope, Track } from './types';
 import { useClearOnAccessLoss } from '../../events/hackathonGallery/accessLoss';
@@ -40,9 +42,11 @@ export function useAssignments(scope: Scope, page = 1, filters: { state?: Assign
   if (filters.q?.trim()) params.set('q', filters.q.trim());
   const query = useQuery({ queryKey: key, queryFn: () => staffRequest<AssignmentPage>(path(scope, `judge-assignments/?${params}`)), retry: false,
     placeholderData: previous => previous });
-  useClearOnAccessLoss(judgingKey(scope), [query.error]);
-  return { query };
+  // A 404 past the first page only means that page is gone; the list then steps back.
+  const closed = useClearOnAccessLoss(judgingKey(scope), [page > 1 && isMissing(query.error) ? null : query.error]);
+  return { query, closed };
 }
+export const isMissing = (error: unknown) => error instanceof StructuredApiError && error.status === 404;
 /** One card's own sending state: a refusal belongs to the project it was for, never to the whole page. */
 export function useSubmitAssignment(scope: Scope) {
   const client = useQueryClient();
@@ -51,8 +55,12 @@ export function useSubmitAssignment(scope: Scope) {
   }) => { const body = { ...fields, ...command(assignment.version) };
     return staffRequest<Envelope>(path(scope, `judge-assignments/${assignment.id}/${action}/`), {
       method: 'POST', headers: { 'Idempotency-Key': body.operation_id }, body: JSON.stringify(body) }); },
-    onSuccess: () => client.invalidateQueries({ queryKey: judgingKey(scope) }) });
-  useClearOnAccessLoss(judgingKey(scope), [submit.error]);
+    // Here and not on the card: the card may be gone before the answer comes.
+    onSuccess: (_saved, { assignment }) => {
+      void clearDeviceDraft(draftPlace(scope, assignment.round_id), assignment.id).catch(() => undefined);
+      return client.invalidateQueries({ queryKey: judgingKey(scope) }); } });
+  // A 404 is about this one project (its team left, or a conflict was recorded): the others stay open.
+  useClearOnAccessLoss(judgingKey(scope), [isMissing(submit.error) ? null : submit.error]);
   return submit;
 }
 /** D12: the one project "Score next" opened, read fresh so it is the current version even off this page. */

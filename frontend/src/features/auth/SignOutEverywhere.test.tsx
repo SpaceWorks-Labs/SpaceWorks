@@ -37,7 +37,7 @@ function show(context: SessionContext) {
 }
 
 beforeEach(async () => {
-  await Promise.all(contexts.map(clearAccessToken));
+  await Promise.all(contexts.map(context => clearAccessToken(context)));
   contexts.forEach(context => queryClientForContext(context).clear());
   localStorage.clear();
   vi.clearAllMocks();

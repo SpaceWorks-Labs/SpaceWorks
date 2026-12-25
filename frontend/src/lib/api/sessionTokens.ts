@@ -6,7 +6,7 @@ import { clearOfflineCards, rememberOfflineCardOwner } from "../../features/memb
 import { clearToasts } from "../../components/ui/toastStore";
 import { clearJobs } from "../../components/ui/jobStore";
 import { clearOfflineAttendees } from "../../features/staff/offlineAttendeeCleanup";
-import { currentSessionContext, notifySessionCleared, offlineSessionPrefix, type SessionContext } from "./sessionContext";
+import { currentSessionContext, notifySessionCleared, offlineSessionPrefix, type SessionContext, type SessionEnd } from "./sessionContext";
 import { browserSessionIdentity } from "./reauthentication";
 import { deskToSignOut, holdDeskSignOut, pendingDeskSignOut, releaseDeskSignOut } from "./deskSignOut";
 import { apiError } from "./errors";
@@ -55,7 +55,7 @@ export function setAccessToken(token: string, context = currentSessionContext())
   const owner = tokenOwner(token);
   if (!owner || owner !== state.owner) { clearJobs(context); clearToasts(context); }
   state.owner = owner;
-  notifySessionCleared(context);
+  notifySessionCleared(context, "signed_in");
   void clearOfflineAttendees(context);
   if (context === "person") rememberOfflineCardOwner(token);
   state.token = token;
@@ -64,9 +64,11 @@ export function setAccessToken(token: string, context = currentSessionContext())
   resumeUnsavedWork();
 }
 
-export function clearAccessToken(context = currentSessionContext()) {
+export function clearAccessToken(context = currentSessionContext(), end: SessionEnd = "signed_out") {
   queuePrivacyFreeze(); markSessionUnknown();
   const state = session(context);
+  // Nobody was signed in on this page: a restore that found no session, which is not a person signing out.
+  const ended = state.token || state.owner ? end : "expired";
   // A signed-out person can no longer save, so a sign-out or an expired session is never held by "Leave without saving?".
   if (state.token || state.owner) releaseUnsavedWork();
   state.generation++;
@@ -76,7 +78,7 @@ export function clearAccessToken(context = currentSessionContext()) {
   clearJobs(context); clearToasts(context);
   if (context === "person") clearOfflineCards();
   const cleanup = clearOfflineAttendees(context);
-  notifySessionCleared(context);
+  notifySessionCleared(context, ended);
   cleanupLegacyAccessToken();
   return cleanup;
 }
@@ -86,8 +88,8 @@ export function addAuthExpiredListener(listener: () => void, context = currentSe
   expiredListeners.get(context)!.add(listener);
   return () => { expiredListeners.get(context)?.delete(listener); };
 }
-export function expireStaffAuthSession(context = currentSessionContext()) {
-  const cleanup = clearAccessToken(context);
+export function expireStaffAuthSession(context = currentSessionContext(), end: SessionEnd = "expired") {
+  const cleanup = clearAccessToken(context, end);
   expiredListeners.get(context)?.forEach(listener => listener());
   return cleanup;
 }
@@ -97,7 +99,7 @@ export function expireStaffAuthSession(context = currentSessionContext()) {
 export async function clearAccountSessions(context = currentSessionContext()) {
   const owner = session(context).owner;
   const contexts = [...sessions.keys()].filter(key => key === context || (owner && session(key).owner === owner));
-  await Promise.all(contexts.map(expireStaffAuthSession));
+  await Promise.all(contexts.map(key => expireStaffAuthSession(key, "signed_out")));
   return owner;
 }
 

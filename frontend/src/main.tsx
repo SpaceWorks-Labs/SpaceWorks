@@ -24,6 +24,7 @@ import { createAppRouter } from "./lib/appRouter";
 import { initializeTheme } from "./lib/theme";
 import { RouteAnnouncer, RouteTransitionGate, ScrollManager } from "./lib/motion";
 import { runSplash } from "./lib/splash";
+import { pruneDeviceDrafts } from "./lib/deviceDrafts";
 import { pruneExpiredOfflineStates } from "./features/staff/eventCheckInOfflineStore";
 import { listQueues } from "./features/kiosk/offlineQueueStore";
 import { replayQueue } from "./features/kiosk/kioskReplayClient";
@@ -35,6 +36,8 @@ installSessionTelemetryFence(fenceWebTelemetry);
 initializeTheme();
 cleanupLegacyAccessToken();
 void pruneExpiredOfflineStates().catch(() => undefined);
+// Loaded here, not with the screens that use it: signing out from any page must remove the drafts.
+void pruneDeviceDrafts().catch(() => undefined);
 void listQueues().then(async (queues) => {
   for (const queue of queues) await replayQueue(queue.scope);
 }).catch(() => undefined);

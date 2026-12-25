@@ -7,7 +7,9 @@
 export type SessionContext = "person" | "platform";
 
 let routeContext: SessionContext | undefined;
-const listeners = new Set<(context: SessionContext) => void>();
+/** Why a session was cleared: the person signed out, their session ran out, or somebody signed in here. */
+export type SessionEnd = "signed_out" | "expired" | "signed_in";
+const listeners = new Set<(context: SessionContext, end: SessionEnd) => void>();
 
 const CONSOLE = /^\/(?:admin|guest-admin)(?:\/|$)/;
 
@@ -26,13 +28,13 @@ export function currentSessionContext(): SessionContext {
 
 export function setRouteSessionContext(context: SessionContext) { routeContext = context; }
 
-export function onSessionCleared(listener: (context: SessionContext) => void) {
+export function onSessionCleared(listener: (context: SessionContext, end: SessionEnd) => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
 
-export function notifySessionCleared(context: SessionContext) {
-  listeners.forEach(listener => listener(context));
+export function notifySessionCleared(context: SessionContext, end: SessionEnd = "signed_out") {
+  listeners.forEach(listener => listener(context, end));
 }
 
 export const offlineSessionPrefix = (context = currentSessionContext()) => `session:${context}:`;

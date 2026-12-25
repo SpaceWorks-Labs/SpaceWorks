@@ -70,6 +70,17 @@ describe("PresenceCheckInSheet", () => {
     expect(startBody()).toMatchObject({ status: "working", project_id: 8 });
   });
 
+  it("offers a project from the second page (screens-03-r4 F4)", async () => {
+    respond({ projects: { ...projects, count: 3, next: "http://testserver/api/v1/public/lab/presence-sessions/projects?page=2" } });
+    const answer = api.memberRequest.getMockImplementation()!;
+    api.memberRequest.mockImplementation(async (path: string, options?: RequestInit) => path.endsWith("/projects?page=2")
+      ? { count: 3, next: null, previous: null, results: [{ id: 3, title: "Oldest lamp", public_visible: true }] } : answer(path, options));
+    renderSheet();
+    fireEvent.click(screen.getByRole("radio", { name: "Working on a project" }));
+    expect(await screen.findByRole("option", { name: "Oldest lamp" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "CNC clock" })).toBeInTheDocument();
+  });
+
   it("explains how to proceed when the member has no projects", async () => {
     respond({ projects: { count: 0, next: null, previous: null, results: [] } });
     renderSheet();
@@ -139,6 +150,7 @@ describe("PresenceCheckInSheet", () => {
   });
 
   it("never sends a guess over the saved choice when that choice did not load (screens-09 F4)", async () => {
+    respond({ projects: { ...projects, count: 3, next: "http://testserver/api/v1/public/lab/presence-sessions/projects?page=2" } });
     const answer = api.memberRequest.getMockImplementation()!;
     api.memberRequest.mockImplementation(async (path: string, options?: RequestInit) => {
       if (path.endsWith("/preferences")) throw new StructuredApiError(503, {});
@@ -153,6 +165,7 @@ describe("PresenceCheckInSheet", () => {
   });
 
   it("does not send a choice while the saved one is still loading", async () => {
+    respond({ projects: { ...projects, count: 3, next: "http://testserver/api/v1/public/lab/presence-sessions/projects?page=2" } });
     const answer = api.memberRequest.getMockImplementation()!;
     api.memberRequest.mockImplementation((path: string, options?: RequestInit) =>
       path.endsWith("/preferences") ? new Promise(() => undefined) : answer(path, options));

@@ -42,7 +42,7 @@ export function PresenceCheckInSheet({ slug, open, onClose, presets, member, cla
     void locationPermission().then((state) => { if (live) setBlocked(state === "denied"); });
     return () => { live = false; };
   }, [open, selfCheckIn]);
-  const projectRows = projects.data?.results ?? [];
+  const projectRows = projects.data ?? [];
   // A claim session has no saved choice to read; everyone else chooses only once theirs is on screen (decision 2207).
   const choiceKnown = claim || preference.isSuccess;
   const hideValue = hide ?? preference.data?.hide_on_display ?? false;

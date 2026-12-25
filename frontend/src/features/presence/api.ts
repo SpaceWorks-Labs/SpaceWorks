@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest, staffRequest, tenantPublicRequest } from "../../lib/api";
+import { collectPublicPages } from "../../lib/collectPublicPages";
 
 // Hand-typed from the presence contract (docs/INVARIANTS.md, presence). The integrator
 // regenerates `generated/api.ts` after the merge; these shapes then become aliases.
@@ -52,7 +53,7 @@ export const presenceApi = {
   start: (slug: string, input: PresenceStartInput) => memberRequest<PresenceSession>(base(slug), json(input)),
   renew: (slug: string, minutes: number) => memberRequest<PresenceSession>(`${base(slug)}/current/renew`, json({ duration_minutes: minutes })),
   end: (slug: string) => memberRequest<PresenceCurrent>(`${base(slug)}/current/end`, { method: "POST" }),
-  projects: (slug: string) => memberRequest<Page<PresenceProject>>(`${base(slug)}/projects`),
+  projects: (slug: string) => collectPublicPages(page => memberRequest<Page<PresenceProject>>(`${base(slug)}/projects${page > 1 ? `?page=${page}` : ""}`)),
   preference: (slug: string) => memberRequest<{ hide_on_display: boolean }>(`${base(slug)}/preferences`),
   roster: (makerspaceId: number, page: number) =>
     staffRequest<Page<PresenceRosterRow>>(`/admin/makerspace/${makerspaceId}/presence-sessions/current?page=${page}`),

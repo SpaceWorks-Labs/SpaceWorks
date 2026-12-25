@@ -185,7 +185,7 @@ def apply_member_filters(queryset, params, space, *, actor=None, action=rbac.Act
     if term := (params.get("q") or "").strip():
         queryset = _search(queryset, term)
     rest = {key: value for key, value in params.items() if key != "q"}
-    queryset = apply_roster_filters(_more_roster_filters(queryset, rest), rest, space)
+    queryset = apply_roster_filters(_more_roster_filters(queryset, rest, space), rest, space)
     if params.get("status"):
         queryset = queryset.filter(status=params["status"])
     if (title_id := ascii_int(params.get("title"))) is not None:

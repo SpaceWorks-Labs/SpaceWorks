@@ -21,7 +21,10 @@ from .space_restore_plan import KEPT_LIVE, SpaceRestoreError, live_queryset, res
 
 
 def referenced_keys(makerspace_id):
-    """Every (bucket kind, key) the space's live dataset rows reference now."""
+    """Every (bucket kind, key) the space's live dataset rows reference now.
+
+    A file whose retention ended is not one of them: its row stays, but an older backup must not bring it back.
+    """
     from django.apps import apps
 
     result = {"private": {}, "public_image": {}}
@@ -29,7 +32,8 @@ def referenced_keys(makerspace_id):
         collect_model_objects(live_queryset(label, makerspace_id), apps.get_model(label), result)
     from apps.makerspaces.models import Makerspace
     collect_model_objects(Makerspace.objects.filter(pk=makerspace_id), Makerspace, result)
-    return {(kind, key) for kind, keys in result.items() for key in keys}
+    return {(kind, key) for kind, keys in result.items() for key, facts in keys.items()
+            if facts.get("retention_state") != "expired"}
 
 
 def validate_archive_objects(archive):
@@ -59,6 +63,7 @@ def validate_archive_objects(archive):
 
 
 def restore_objects(archive, operation_id, *, allowed_keys=None):
+    """Bring the archived bytes back; ``allowed_keys`` are those a row names now, so nothing else is uploaded."""
     restored = verified = 0
     archived = set()
     left_out = left_out_files(archive)
@@ -89,10 +94,19 @@ def restore_objects(archive, operation_id, *, allowed_keys=None):
     return {"objects_verified": verified, "objects_restored": restored, "archived": archived}
 
 
-def delete_unreferenced(before, after, archived):
-    """Delete bytes only removed rows referenced; failures are reported, never raised."""
+def delete_unreferenced(before, after):
+    """Delete bytes only removed rows referenced; failures are reported, never raised.
+
+    A file that any other row names stays: an account's picture or project, another space's file (aud-security r5 R1).
+    """
+    from apps.makerspaces.purge_object_references import held_objects
+
+    unused = before - after
+    held = held_objects({(object_storage.bucket_name(kind), key) for kind, key in unused})
     deleted, failed = 0, 0
-    for kind, key in sorted(before - after - archived):
+    for kind, key in sorted(unused):
+        if (object_storage.bucket_name(kind), key) in held:
+            continue
         try:
             object_storage.delete_object(kind, key)
             deleted += 1

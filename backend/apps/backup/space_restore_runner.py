@@ -103,6 +103,7 @@ def _apply_and_restore_objects(op):
     from apps.tenant_migration.source_gate import quiesced_snapshot
     from .space_restore_apply import apply_space_restore
     from .space_restore_objects import delete_unreferenced, referenced_keys, restore_objects
+    from .space_restore_pictures import follow_account_pictures
     from .space_restore_plan import MONEY_LABELS
     from .space_restore_preview import live_fingerprint, rows_after_restore_point
     from .space_restore_staging import opened_space_archive
@@ -135,10 +136,12 @@ def _apply_and_restore_objects(op):
         finally:
             for lease in leases:
                 _reopen_own_gate(space, lease, op.confirmed_by)
-        restored = restore_objects(archive, op.pk)
-        archived = restored.pop("archived")
+        report["account_pictures_followed"] = follow_account_pictures(space.pk)
+        restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(space.pk))
+        # Asked again: a picture removed while the files were copied back must not stay behind.
+        keys_before |= restored.pop("archived")
         report.update(restored)
-        report.update(delete_unreferenced(keys_before, referenced_keys(space.pk), archived))
+        report.update(delete_unreferenced(keys_before, referenced_keys(space.pk)))
     return report
 
 
@@ -186,6 +189,7 @@ def retry_space_objects(op_id):
 def _retry_object_copy(op):
     from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
     from .space_restore_objects import referenced_keys, restore_objects
+    from .space_restore_pictures import follow_account_pictures
     from .space_restore_staging import opened_space_archive
 
     with http_boundary_tenant_write(op.makerspace_id):
@@ -193,6 +197,7 @@ def _retry_object_copy(op):
         if state.mode != DeploymentRecoveryState.Mode.NORMAL or state.active_restore_id:
             raise SpaceRestoreError("deployment_busy", gettext("A whole-platform restore or quiescence is active."))
         with opened_space_archive(op.archive, op.makerspace) as archive:
+            follow_account_pictures(op.makerspace_id)
             restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(op.makerspace_id))
     restored.pop("archived")
     return {**op.report, **restored}

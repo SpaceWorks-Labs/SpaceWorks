@@ -8308,6 +8308,10 @@ PORTABLE/Lane D path.
 - **One missing file does not fail a one-space archive: the picture in `MemberProfile.avatar_key`** (`archive_pictures`,
   aud-security r4 R3). It belongs to the person's account, whose changes no space gate stops. The archive empties the
   archived pointer and names the file under `storage.missing_pictures` in the manifest. Every other missing file fails.
+- **A restore never deletes or brings back a person's picture (aud-security r5 R1).** The account owns it. After the rows
+  are back and before any upload, `space_restore_pictures` sets each `MemberProfile.avatar_key` from `AccountProfile` and
+  empties old `MemberProject` pictures that are gone. Only files that a row names now are uploaded, never one whose
+  retention ended. `delete_unreferenced` keeps every file any row still names (`purge_object_references.held_objects`).
 - **What a restore replaces.** Every `restorable_labels()` row of the space (dataset labels minus the
   skipped apps `accounts`/`token_blacklist`/`audit`, minus `KEPT_LIVE`, minus `NOT_RESTORED`) is deleted
   and the archive's rows are inserted with their own primary keys, in ONE transaction, under

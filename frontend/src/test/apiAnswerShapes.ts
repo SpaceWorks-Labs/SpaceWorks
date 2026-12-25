@@ -64,3 +64,18 @@ export function mismatch(call: ApiCall, server: Kind[]): string | null {
   const missed = server.filter(kind => !accepts(kind));
   return missed.length ? `expects ${call.kinds.join("|")}, the server answers ${server.join("|")}` : null;
 }
+
+const at = (call: ApiCall) => `${call.file}:${call.line}`;
+/** The reader could not tell which address or method this is, so nothing about the call is checked. */
+export const unreadable = (call: ApiCall) => call.method === "*" || call.path.includes("**") || !segments(call.path).length || segments(call.path)[0].includes("*");
+
+/**
+ * Calls to an address or a method no route has. One place in the source can stand for several addresses and methods
+ * (`archived ? "DELETE" : "POST"`); it is wrong when one of its addresses, or one of its methods, fits no route at all.
+ */
+export function withoutRoute(calls: ApiCall[], answersFor: ReturnType<typeof describeAnswers>): ApiCall[] {
+  const sites = new Map<string, { call: ApiCall; found: boolean }[]>();
+  for (const call of calls) if (!unreadable(call)) sites.set(at(call), [...(sites.get(at(call)) ?? []), { call, found: answersFor(call).length > 0 }]);
+  return [...sites.values()].flatMap(rows => rows.filter(({ call, found }) => !found
+    && (!rows.some(row => row.found && row.call.path === call.path) || !rows.some(row => row.found && row.call.method === call.method))).map(({ call }) => call));
+}

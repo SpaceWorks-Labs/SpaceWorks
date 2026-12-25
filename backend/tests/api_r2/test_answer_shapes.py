@@ -22,6 +22,8 @@ REVIEWED = {
     "GET /api/v1/booking-integration/bookings/{pk}/": "one helper serves the list and, with `detail=True`, the single row",
 }
 
+READABLE_SHARE = 0.6
+
 
 def _described(schema, components, depth=0):
     if not schema or depth > 8:
@@ -78,7 +80,8 @@ def _operations():
 def test_the_description_names_the_kind_of_answer_every_view_gives():
     rows = list(_operations())
     readable = [row for row in rows if row[2]]
-    assert len(readable) > 1500, "the reader no longer understands the views"
+    # A handler the reader cannot follow is not checked at all. On 2026-12-24 it read 1,817 of 3,005; a fall must be noticed.
+    assert len(readable) >= READABLE_SHARE * len(rows), f"only {len(readable)} of {len(rows)} views can be read"
     # `ReportSerializer(row).data` reads as one object; whether that object holds `results` only the description tells.
     listed = {"page", "results"}
     wrong = [

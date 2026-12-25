@@ -10,13 +10,16 @@ export type Kind = "array" | "page" | "results" | "object" | "scalar" | "empty" 
 export type ApiCall = { file: string; line: number; method: string; path: string; kinds: Kind[]; nullable: boolean };
 
 /** Request functions that reach the network, with the position of their path and options arguments. */
-const TRANSPORTS: Record<string, { path: number; options?: number; method?: string; prefix?: string }> = {
+type Transport = { path: number; options?: number; method?: string; prefix?: string };
+// A Map, because `name in {}` is also true for `toString`, which listed every date label as an API call.
+const TRANSPORTS = new Map<string, Transport>(Object.entries<Transport>({
   staffRequest: { path: 0, options: 1 }, memberRequest: { path: 0, options: 1 }, publicV1Request: { path: 0, options: 1 },
   publicAnonymousRequest: { path: 0 }, tenantPublicRequest: { path: 1, options: 2 }, tenantMemberRequest: { path: 1, options: 2 },
   apiGet: { path: 0 }, giverRequest: { path: 0, options: 1 }, payLinkRequest: { path: 0, options: 1, prefix: "/public/pay/" },
   mfaRequest: { path: 0, method: "POST" }, stationRequest: { path: 0, options: 1 }, operatorRequest: { path: 0, options: 1 },
   screenRequest: { path: 0, options: 1 },
-};
+  staffFetch: { path: 0, options: 1 }, // the raw response: only the address can be checked
+}));
 const ANY = "*";
 type FunctionNode = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression | ts.MethodDeclaration;
 type Env = { fn: FunctionNode; call: ts.CallExpression; outer?: Env } | undefined;
@@ -71,7 +74,8 @@ export function listApiCalls(root: string): ApiCall[] {
   const literals = (node: ts.Expression): string[] => {
     const type = checker.getTypeAtLocation(node);
     const parts = type.isUnion() ? type.types : [type];
-    return parts.every(part => part.isStringLiteral()) ? parts.map(part => (part as ts.StringLiteralType).value) : [ANY];
+    // More than `cap` keeps is a type such as "any route of the API": that says nothing about this call.
+    return parts.length <= 24 && parts.every(part => part.isStringLiteral()) ? parts.map(part => (part as ts.StringLiteralType).value) : [ANY];
   };
 
   /** `options.path`, or `path` taken out of `options`, where the caller passed an object literal. */
@@ -120,6 +124,18 @@ export function listApiCalls(root: string): ApiCall[] {
       return [ANY];
     }
     if (ts.isCallExpression(node)) {
+      // `ROUTE.replace("{id}", ..)`, and `Object.entries(ids).reduce((path, ..) => path.replace(..), ROUTE)`.
+      const action = ts.isPropertyAccessExpression(node.expression) ? node.expression : undefined;
+      if (action?.name.text === "replace" && node.arguments.length === 2) {
+        const from = ts.isStringLiteralLike(node.arguments[0]) ? node.arguments[0].text : undefined;
+        const to = text(node.arguments[1], env, depth + 1);
+        const heads = text(action.expression, env, depth + 1);
+        return cap(heads.flatMap(head => from !== undefined ? to.map(part => head.replace(from, () => part)) : head.includes("{") ? [head] : [ANY]));
+      }
+      if (action?.name.text === "reduce" && isFunction(node.arguments[0]) && node.arguments[1]
+        && returned(node.arguments[0]).every(value => ts.isCallExpression(value) && nameOf(value.expression) === "replace")) {
+        return text(node.arguments[1], env, depth + 1);
+      }
       const fn = functionOf(declarationOf(ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression));
       if (!fn || /node_modules/.test(fn.getSourceFile().fileName) || fn.getSourceFile().isDeclarationFile) return [ANY];
       const values = returned(fn).flatMap(value => text(value, { fn, call: node, outer: env }, depth + 1));
@@ -190,9 +206,11 @@ export function listApiCalls(root: string): ApiCall[] {
     if (ts.isParenthesizedExpression(callee)) return transportsOf(callee.expression, depth + 1);
     if (ts.isConditionalExpression(callee)) return [...transportsOf(callee.whenTrue, depth + 1), ...transportsOf(callee.whenFalse, depth + 1)];
     const name = nameOf(callee);
-    if (name in TRANSPORTS) return [name];
+    if (TRANSPORTS.has(name)) return [name];
     if (!ts.isIdentifier(callee)) return [];
     const declaration = declarationOf(callee);
+    // `import { publicV1Request as profileRequest }`
+    if (isFunction(declaration)) return declaration.name && TRANSPORTS.has(declaration.name.getText()) ? [declaration.name.getText()] : [];
     return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer && !isFunction(declaration.initializer)
       && !ts.isCallExpression(declaration.initializer) ? transportsOf(declaration.initializer, depth + 1) : [];
   };
@@ -223,10 +241,12 @@ export function listApiCalls(root: string): ApiCall[] {
 
   const found: ApiCall[] = [];
   const record = (call: ts.CallExpression, name: string, env: Env, type: ts.Type | undefined, site: ts.Node, depth: number): void => {
-    const spec = TRANSPORTS[name];
+    const spec = TRANSPORTS.get(name)!;
     const written = text(call.arguments[spec.path], env).map(value => (spec.prefix ?? "") + value);
     // `path.includes("?") ? "&" : "?"` reads as both; only the one that starts a query is a path.
-    const paths = written.filter(path => !/^[^?]*&/.test(path) || !written.some(other => other.includes("?")));
+    const paths = written.filter(path => (!/^[^?]*&/.test(path) || !written.some(other => other.includes("?")))
+      // `slug ?? ""` and `id ? path : ""` belong to a query that is switched off.
+      && ((path && !path.includes("//")) || !written.some(other => other && !other.includes("//"))));
     const verbs = spec.method ? [spec.method] : spec.options === undefined ? ["GET"]
       : name === "screenRequest" ? text(call.arguments[spec.options], env) : methods(call.arguments[spec.options], env);
     const generic = !type || Boolean(type.flags & ts.TypeFlags.TypeParameter);
@@ -249,16 +269,19 @@ export function listApiCalls(root: string): ApiCall[] {
       }
     }
     const file = site.getSourceFile();
-    const { kinds, nullable } = type ? kindsOf(type) : { kinds: ["any" as Kind], nullable: false };
+    const { kinds, nullable } = type && name !== "staffFetch" ? kindsOf(type) : { kinds: ["any" as Kind], nullable: false };
     for (const method of verbs) for (const path of paths) {
       found.push({ file: relative(join(root, "src"), file.fileName).split(sep).join("/"), line: file.getLineAndCharacterOfPosition(site.getStart()).line + 1,
-        method, path: path.replace(/\?.*$/, ""), kinds, nullable });
+        method, path: path.replace(/\?.*$/, "").replace(/\{[^}]*\}/g, ANY), kinds, nullable });
     }
   };
   for (const calls of callsByName.values()) for (const call of calls) {
     const file = call.getSourceFile().fileName.replace(/\\/g, "/");
     if (/\/src\/lib\/api\//.test(file) && !/\/(tenant|requests)\.ts$/.test(file) || /\/src\/lib\/api\/requests\.ts$/.test(file)) continue;
-    for (const name of transportsOf(call.expression)) record(call, name, undefined, answerOf(call), call, 0);
+    for (const name of transportsOf(call.expression)) {
+      if (name === "staffFetch" && /\/src\/lib\/api\//.test(file)) continue; // the request functions themselves
+      record(call, name, undefined, answerOf(call), call, 0);
+    }
   }
   return found;
 }

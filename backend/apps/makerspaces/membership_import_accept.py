@@ -14,7 +14,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from apps.audit import services as audit
-from apps.makerspaces.local_time import local_day_bounds
+from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.makerspaces.models import ImportedMember, MakerspaceMembership, MembershipRecord, MembershipTerm
 
 
@@ -31,6 +31,17 @@ def cancel_import_for(row):
         imported.save(update_fields=["status", "updated_at"])
 
 
+def current_period_start(plan, space, starts_at, now):
+    """A rolling plan imported with an old start and no end date is in a later period by now: start that one."""
+    from apps.makerspaces.membership_plan_types import PlanType, interval_end
+    if (getattr(plan, "plan_type", None) or PlanType.ROLLING) != PlanType.ROLLING:
+        return starts_at
+    start = to_local(space, starts_at)
+    while (end := interval_end(plan, start)) <= now and end > start:
+        start = end
+    return start
+
+
 def _open_term(actor, membership, imported, space):
     from apps.makerspaces.membership_plan_services import create_term
     plan, now = imported.plan, timezone.now()
@@ -42,6 +53,8 @@ def _open_term(actor, membership, imported, space):
         return None
     if ends_at is not None and ends_at <= starts_at:
         starts_at = ends_at - timedelta(days=1)
+    if ends_at is None and imported.starts_on:
+        starts_at = current_period_start(plan, space, starts_at, now)
     term = create_term(actor, membership, plan, starts_at=starts_at, ends_at=ends_at,
                        kind=MembershipTerm.Kind.NEW)
     # What the member paid before the import was never stored here (X6: price unknown).

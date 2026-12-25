@@ -1,10 +1,10 @@
 """One answer to "does this device write reach machines of every unit?" (decisions 2296, 2311 and 2325).
 
 A machine type's safety profile and printer connection, and a working adapter's key, bindings, configuration and
-webhook, are shared by every unit, and so is a printer that is bound to a machine. Staff limited to one unit change
-none of them, through whatever route. They keep a new device that serves nobody yet, a label printer, and binding a
-machine their unit added that nothing drives. A new staff write route takes one of these steps, or a reason in
-`tests/devices/test_shared_write_routes.py`.
+webhook, are shared by every unit, and so are a printer that is bound to a machine and the saved positions of a shelf
+pointer. Staff limited to one unit change none of them, through whatever route. They keep a new device that serves
+nobody yet, a label printer, and binding a machine their unit added that nothing drives. A new staff write route takes
+one of these steps, or a reason in `tests/devices/test_shared_write_routes.py`.
 """
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied

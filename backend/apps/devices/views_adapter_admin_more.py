@@ -47,12 +47,12 @@ class AdapterPoseListView(APIView):
     @extend_schema(tags=[TAG], summary="Save the pose for a location, item or box", request=PoseWriteSerializer,
                    responses={200: PoseSerializer, **ERRORS})
     def put(self, request, pk):
-        _authorized(request, pk)
+        locate.pose_binding(request.user, pk)  # before validating, like _authorized
         return Response(PoseSerializer(locate.save_pose(request.user, pk, **_valid(PoseWriteSerializer, request.data))).data)
 
     @extend_schema(tags=[TAG], summary="Clear a saved pose", request=PoseKeySerializer, responses={204: None, **ERRORS})
     def delete(self, request, pk):
-        _authorized(request, pk)
+        locate.pose_binding(request.user, pk)
         locate.clear_pose(request.user, pk, **_valid(PoseKeySerializer, request.data))
         return Response(status=204)
 

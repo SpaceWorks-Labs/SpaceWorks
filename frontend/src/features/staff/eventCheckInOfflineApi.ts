@@ -3,8 +3,9 @@ import type { BadgeReceipt, DeskBadge, DeskBundle, DeskResponse, ReceiptResult }
 
 export type OfflineRosterRegistration = {
   registration_id: number;
-  /** Empty for a guest outside the unit of a limited downloader: `checkin_fingerprint` stands in for it. */
-  checkin_token: string;
+  /** Empty for a guest outside the unit of a limited downloader (`checkin_fingerprint` stands in for it), null when the
+   * guest has no code that works now. */
+  checkin_token: string | null;
   checkin_fingerprint?: string;
   name: string;
   host_waiver_state: "not_required" | "on_file" | "missing";
@@ -12,6 +13,9 @@ export type OfflineRosterRegistration = {
   checkin_payload?: string | null;
   badge?: DeskBadge | null;
 };
+
+/** A guest found by scanning: the code that was really scanned is always there. */
+export type ScannedGuest = OfflineRosterRegistration & { checkin_token: string };
 
 export type OfflineRoster = {
   lease_token: string;

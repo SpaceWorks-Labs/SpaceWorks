@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { OfflineRoster } from "./eventCheckInOfflineApi";
+import type { OfflineRoster, OfflineRosterRegistration } from "./eventCheckInOfflineApi";
 import { findScanned } from "./offlineScanMatch";
 
 const FAR = "7f1d2c3b-4a59-4687-9a0b-c1d2e3f4a5b6";
@@ -31,6 +31,13 @@ describe("finding the scanned person in the offline roster (decision 2330)", () 
   it("still matches plain codes, also in a roster downloaded before", async () => {
     expect(await findScanned(limited, "near-code")).toMatchObject({ registration_id: 1, checkin_token: "NEAR-CODE" });
     expect(await findScanned(roster([row(9, FAR)]), FAR)).toMatchObject({ registration_id: 9 });
+  });
+
+  it("passes over a guest without a code, as the server really sends one (api-contract-r5 L1)", async () => {
+    const without: OfflineRosterRegistration = { registration_id: 8, checkin_token: null, name: "No code", host_waiver_state: "on_file" };
+    const list = { ...roster([row(1, "NEAR-CODE")]), registrations: [without, { ...without, registration_id: 1, checkin_token: "NEAR-CODE" }] };
+    expect(await findScanned(list, "near-code")).toMatchObject({ registration_id: 1 });
+    expect(await findScanned(list, "null")).toBeUndefined();
   });
 
   it("matches nobody for an empty scan, a fingerprint typed in, or another salt", async () => {

@@ -11,7 +11,7 @@ import type { BadgeReceipt, DeskBadge, DeskBundle, DeskResponse } from "./eventB
 import { waiverStateLabel } from "./checkInLabels";
 import type {
   OfflineRoster,
-  OfflineRosterRegistration,
+  ScannedGuest,
   QueuedCheckIn,
   SyncResponse,
 } from "./eventCheckInOfflineApi";
@@ -69,7 +69,7 @@ export function OfflineCheckInOperator({
 }) {
   const scope = resourceScope.startsWith("staff:") ? offlineAccountScope(resourceScope) : resourceScope;
   const [state, setState] = useState<OfflineCheckInState | null>(null);
-  const [resolved, setResolved] = useState<OfflineRosterRegistration | null>(null);
+  const [resolved, setResolved] = useState<ScannedGuest | null>(null);
   const [printing, setPrinting] = useState<{ badge: DeskBadge; bundle: DeskBundle } | null>(null);
   const receipts = usePrintReceipts<{ registration_id: number; method: "offline"; stock?: string; role?: string }>({
     queue: async (receipt) => setState(await queueBadgeReceipt(scope, receipt as BadgeReceipt)) });
@@ -130,8 +130,8 @@ export function OfflineCheckInOperator({
   }, [download, explain, isCurrent, scope]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-  // A page left open past the roster's expiry drops the names then, and offers only to send what is left.
-  const expiresAt = state && !isSendOnly(state) ? state.roster.expires_at : null;
+  // A page left open past the roster's expiry, and later past the server's deadline, drops the names that go then.
+  const expiresAt = !state ? null : !isSendOnly(state) ? state.roster.expires_at : isPastSyncDeadline(state) ? null : state.roster.sync_deadline;
   useEffect(() => {
     if (!expiresAt) return;
     const timer = window.setTimeout(() => { setResolved(null); setScanning(false); void refresh(); }, Math.min(Math.max(Date.parse(expiresAt) - Date.now() + 1000, 0), 2 ** 31 - 1));

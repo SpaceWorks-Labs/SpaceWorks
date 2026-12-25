@@ -61,6 +61,12 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
       }),
     onSuccess: created => { setCreateOpen(false); setParams(current => { current.set("session", String(created.id)); return current; }); queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] }); },
   });
+  // screens-02a-r5 F4: whatever the answer, the count may have moved on, so its stored copy is never shown again.
+  const dropStoredCount = (path: string) => {
+    const queryKey = ["stocktake-detail", Number(path.split("/")[3])];
+    if (queryKey[1] === openId) void queryClient.invalidateQueries({ queryKey });
+    else queryClient.removeQueries({ queryKey });
+  };
   const action = useMutation({
     mutationFn: async (path: string): Promise<{ skipped_lines?: SkippedLine[]; answerLost?: boolean }> => {
       try { return await staffRequest(path, { method: "POST", body: JSON.stringify({}) }); }
@@ -72,9 +78,10 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
         return { answerLost: true };
       }
     },
+    onError: (_error, path) => dropStoredCount(path),
     onSuccess: (data, path) => {
+      dropStoredCount(path);
       setApplyTarget(null); setCancelTarget(null);
-      if (openId) queryClient.invalidateQueries({ queryKey: ["stocktake-detail", openId] });
       queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] });
       if (path.endsWith("/apply-adjustments")) {
         invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);

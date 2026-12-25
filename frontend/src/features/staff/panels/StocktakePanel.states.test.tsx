@@ -105,3 +105,23 @@ it("shows the applied count when the answer to applying it was lost (screens-02a
   expect(screen.queryByText("Failed to fetch")).not.toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+it("never shows a stored copy of a count that was applied from the list (screens-02a-r5 F4)", async () => {
+  let applied = false;
+  request.mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (init?.method === "POST") { applied = true; throw new TypeError("Failed to fetch"); }
+    const count = row(3, applied ? "applied" : "approved", { variance_threshold: null,
+      lines: [{ id: 31, product: 1, asset: null, expected_quantity: 5, counted_quantity: 3, variance_quantity: -2, condition: "available", container: null, notes: "" }],
+      not_applied_lines: applied ? [31] : [] });
+    if (path === "/admin/stocktakes/3") return count;
+    return path.includes("/stocktakes") ? { count: 1, results: [count] } : { count: 0, results: [] };
+  });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })}>
+    <StocktakePanel makerspace={space} canConfigure /></QueryClientProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByText("Count 3"));
+  expect(await screen.findByText("Counted so far")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /All counts/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Apply adjustments/ }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Apply adjustments" }));
+  expect(await screen.findByText("Not applied, count again")).toBeInTheDocument();
+});

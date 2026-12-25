@@ -114,6 +114,7 @@ def resubmit(case, patch):
 
 def resume(case, patch):
     from apps.audit.models import AuditLog
+    from apps.makerspaces import membership_plan_promise
     from apps.makerspaces.membership_admission_payments import resume_after_payment
     from apps.payments.models import Payment
     from tests.makerspaces.test_membership_j1 import member_role
@@ -127,8 +128,8 @@ def resume(case, patch):
         freeze(patch, case.now)
         set_expiry(row, case.now if expired else case.now + EDGE)
         if expired:  # the time to pay is over too, not only the application's own expiry
-            Payment.objects.filter(pk=row.admission_payment_id).update(
-                created_at=case.now - timedelta(days=30), due_at=case.now - timedelta(days=30))
+            # A charge's due date cannot be changed (a trigger), so the deadline itself is stood at now.
+            patch.setattr(membership_plan_promise, "deadline", lambda _payment: case.now)
         out = resume_after_payment(row.admission_payment_id)
         row.refresh_from_db()
         if expired:

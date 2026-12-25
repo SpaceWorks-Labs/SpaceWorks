@@ -498,10 +498,7 @@ def test_m02_membership_sweep_resumes_after_failed_expiry_and_runs_settlement(mo
     older, newer, paid = [MembershipRequest.objects.get(pk=request_membership(person(name), space)["request_id"])
                           for name in ("fx-q-expiry-first", "fx-q-expiry-second", "fx-q-settled")]
     now = timezone.now()
-    # Old enough that the time to pay and the week after it are over (decision 2333).
-    MembershipRequest.objects.filter(pk__in=[older.pk, newer.pk]).update(expires_at=now - timedelta(days=8))
-    Payment.objects.filter(pk__in=[older.admission_payment_id, newer.admission_payment_id]).update(
-        created_at=now - timedelta(days=60), due_at=now - timedelta(days=60))
+    MembershipRequest.objects.filter(pk__in=[older.pk, newer.pk]).update(expires_at=now - timedelta(minutes=1))
     Payment.objects.filter(pk=paid.admission_payment_id).update(status=Payment.Status.PAID_ONLINE)
     real_close = admission_payments.close_admission
 
@@ -511,7 +508,8 @@ def test_m02_membership_sweep_resumes_after_failed_expiry_and_runs_settlement(mo
         return real_close(actor, row, state)
 
     def sweep():
-        return admission_payments.sweep_admissions(now=now)
+        # Past the 14 days to pay and the week after them (decision 2333); the settled row's expiry is still ahead.
+        return admission_payments.sweep_admissions(now=now + timedelta(days=23))
 
     with monkeypatch.context() as stalled:
         stalled.setattr(admission_payments, "close_admission", close)

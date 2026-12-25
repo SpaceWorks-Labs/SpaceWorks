@@ -88,7 +88,9 @@ export const refundQueueQuery = (status = "open", eventId?: number) =>
 
 export type ApproveBody = { amount?: string; reason?: string; note?: string; receipt?: RefundReceipt; keep_membership?: boolean;
   /** Parity C18 (`events.refund_cancels_tickets`): also cancel the tickets an event charge paid for. */
-  cancel_tickets?: boolean };
+  cancel_tickets?: boolean;
+  /** Ticket orders: the places the money is for, once the server asked (`refund_place_required`). */
+  seat_ids?: number[] };
 
 /** Charges whose approval may also cancel tickets: a ticket order or a paid registration. */
 export const EVENT_TICKET_SUBJECTS: ReadonlySet<string> = new Set(["event_order", "event_registration"]);
@@ -150,6 +152,7 @@ const CASE_ERRORS = (): Record<string, string> => ({
   refund_rail_unavailable: t`Online refunds are switched off on this deployment. Decline the case and return the money another way.`,
   refund_receipt_required: t`Record how the money was returned: method, reference and date.`,
   refund_amount_invalid: t`Enter an amount greater than zero that fits the currency.`,
+  refund_place_required: t`Choose which place this money is for, then try again.`,
   refund_cancel_tickets_unavailable: t`Cancelling tickets with a refund is turned off for this space. Untick it, or cancel the tickets from the event.`,
   refund_cancel_tickets_not_event: t`Only a refund on an event ticket can cancel tickets. Untick it and approve again.`,
 });

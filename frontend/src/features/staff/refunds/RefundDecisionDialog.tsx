@@ -12,6 +12,7 @@ import {
 } from "./refundsApi";
 import { PolicySnapshotLine } from "./RefundCaseRow";
 import { MembershipRefundExtras } from "./MembershipRefundExtras";
+import { RefundPlaces, untakenPlaceNote, useRefundPlaces } from "./RefundPlaces";
 
 type Mode = "approve" | "decline";
 /** Reasons whose ticket is already gone, so "the ticket stays valid" would not be true. */
@@ -36,6 +37,7 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
   // A price-difference refund never ends the term (lane L24), so it has no keep-membership choice.
   const membership = refundCase.area === "membership" && refundCase.reason_code !== "price_drop";
   const receipt = useRefundReceipt();
+  const places = useRefundPlaces();
   const [problem, setProblem] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const currency = refundCaseCurrency(refundCase);
@@ -47,10 +49,10 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
       : approveRefundCase(makerspaceId, refundCase.id, {
         amount: refundAmount(amount, currency) ?? amount.trim(), note: note.trim(), ...(offline ? { receipt: receipt.receipt() } : {}),
         ...(membership ? { keep_membership: keepMembership } : {}),
-        ...(ticketCharge && cancelTickets ? { cancel_tickets: true } : {}),
+        ...(ticketCharge && cancelTickets ? { cancel_tickets: true } : places.body),
       }),
     onSuccess: () => { invalidateRefundViews(queryClient, makerspaceId); onClose(); },
-    onError: () => invalidateRefundViews(queryClient, makerspaceId),
+    onError: (refused) => { places.ask(refused); invalidateRefundViews(queryClient, makerspaceId); },
   });
   const submit = () => {
     if (!mode) return;
@@ -113,8 +115,9 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
           {t`The ticket stays valid after this refund. To free the place, cancel the ticket from the event.`}
         </p> : null}
         {refundCase.payment.subject_type === "event_order" && !cancelTickets ? <p className="text-sm text-muted">
-          {t`A place of this order that nobody has taken yet stays open after a part refund, but it can no longer be taken once the whole amount went back. To free one place, open the order in the event and give that place back.`}
+          {untakenPlaceNote()}
         </p> : null}
+        {cancelTickets ? null : <RefundPlaces state={places} currency={currency} disabled={mutation.isPending} />}
         {offline ? <>
           <p className="text-sm text-muted">{t`This charge was paid in person, so the money goes back the same way. Record how it was returned; the receipt is permanent.`}</p>
           <RefundReceiptFields state={receipt} dateError={dateError ?? undefined} onEdit={() => { setProblem(null); setDateError(null); }} />

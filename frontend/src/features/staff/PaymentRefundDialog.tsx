@@ -20,6 +20,7 @@ import { currencyExponent, paymentMethodLabel } from "../../lib/money";
 import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../lib/decimalAmount";
 import { StructuredApiError } from "../../lib/api/errors";
 import { useOperationId } from "./eventProgramme/useOperationId";
+import { RefundPlaces, untakenPlaceNote, useRefundPlaces } from "./refunds/RefundPlaces";
 
 /** The typed amount as the dot decimal the server takes; a decimal comma is fine (screens-01b F33). */
 export const refundAmount = (raw: string, currency?: string) => normalizeDecimalAmount(raw, currencyExponent(currency ?? "usd"));
@@ -56,13 +57,14 @@ export function PaymentRefundDialog({
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const offlineOperationId = useOperationId();
   const receiptState = useRefundReceipt();
+  const places = useRefundPlaces();
   const [validationError, setValidationError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: ({ body, key }: { body: { amount: string; reason: string; receipt?: RefundReceipt }; key: string }) =>
+    mutationFn: ({ body, key }: { body: { amount: string; reason: string; receipt?: RefundReceipt; seat_ids?: number[] }; key: string }) =>
       body.receipt ? recordOfflineRefund(makerspaceId, payment.id, { ...body, receipt: body.receipt }, releaseDeposit, key)
         : refundPayment(makerspaceId, payment.id, body, key),
-    onError: () => invalidatePaymentViews(queryClient, makerspaceId),
+    onError: (refused) => { places.ask(refused); invalidatePaymentViews(queryClient, makerspaceId); },
     onSuccess: () => {
       invalidatePaymentViews(queryClient, makerspaceId);
       onClose();
@@ -75,7 +77,7 @@ export function PaymentRefundDialog({
     setValidationError(problem);
     setDateError(dateProblem);
     if (problem || dateProblem) return;
-    const body = { amount: refundAmount(amount, payment.currency) ?? amount.trim(), reason: reason.trim() };
+    const body = { amount: refundAmount(amount, payment.currency) ?? amount.trim(), reason: reason.trim(), ...places.body };
     if (offline) {
       const payload = { ...body, receipt: receiptState.receipt() };
       const key = offlineOperationId([makerspaceId, payment.id, releaseDeposit, payload]);
@@ -136,6 +138,8 @@ export function PaymentRefundDialog({
             onChange={(event) => setReason(event.target.value)}
           />
         </Field>
+        <RefundPlaces state={places} currency={payment.currency} disabled={mutation.isPending} />
+        {payment.subject_type === "event_order" ? <p className="text-sm text-muted">{untakenPlaceNote()}</p> : null}
       </form>
       {error && !validationError ? (
         <p className="mt-3 text-sm text-danger" role="alert">{error}</p>

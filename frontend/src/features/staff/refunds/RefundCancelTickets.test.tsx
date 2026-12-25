@@ -72,7 +72,7 @@ describe("refund approval can cancel the tickets (parity C18)", () => {
   it("says what a refund means for a place nobody has taken, only on a ticket order", () => {
     const { unmount } = mount(ticketCase, false);
     chooseApproval();
-    expect(screen.getByText(/can no longer be taken once the whole amount went back/)).toBeVisible();
+    expect(screen.getByText(/can no longer be taken once its money went back/)).toBeVisible();
     unmount();
     mount({ ...ticketCase, payment: { ...ticketCase.payment, subject_type: "event_registration" } }, false);
     chooseApproval();

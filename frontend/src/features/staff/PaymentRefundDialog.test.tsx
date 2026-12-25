@@ -165,3 +165,43 @@ it("takes a decimal comma, and puts a date problem on the date (screens-01b F21 
   expect(amount).not.toHaveAttribute("aria-invalid", "true");
   expect(staffRequest).not.toHaveBeenCalled();
 });
+
+describe("a part refund of a ticket order with several places (decision 2265)", () => {
+  const order: PaymentRow = { ...payment, subject_type: "event_order", amount: "20.00", refunded_amount: "0", refunds: [] };
+  const places = [
+    { seat_id: 9, number: 1, ticket: "General", status: "claimed", attendee: "a***@example.test", price: "10.00", returned: "0" },
+    { seat_id: 10, number: 2, ticket: "General", status: "unclaimed", attendee: "", price: "10.00", returned: "4.00" }];
+  const refundTen = () => {
+    fireEvent.change(screen.getByLabelText("Refund amount"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Refund \$10/ }));
+  };
+  const sent = () => JSON.parse(staffRequest.mock.calls.at(-1)![1].body);
+
+  it("asks which place the money is for and sends the answer", async () => {
+    staffRequest.mockRejectedValueOnce(new StructuredApiError(409, { code: "refund_place_required", detail: "x", places }));
+    const { container, onClose } = renderDialog(order);
+    expect(screen.getByText(/nobody has taken yet can no longer be taken once its money went back/)).toBeVisible();
+    refundTen();
+    const group = await screen.findByRole("group", { name: "Which place is this money for?" });
+    expect(group).toHaveFocus();
+    expect(sent()).not.toHaveProperty("seat_ids");
+    expect(group).toHaveTextContent("$4.00 already returned");
+    await expectNoA11yViolations(container);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Place 2/ }));
+    refundTen();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sent().seat_ids).toEqual([10]);
+  });
+
+  it("lets staff say the money is for no place", async () => {
+    staffRequest.mockRejectedValueOnce(new StructuredApiError(409, { code: "refund_place_required", detail: "x", places }));
+    const { onClose } = renderDialog(order);
+    refundTen();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Place 1/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /For none of them/ }));
+    expect(screen.getByRole("checkbox", { name: /Place 1/ })).not.toBeChecked();
+    refundTen();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sent().seat_ids).toEqual([]);
+  });
+});

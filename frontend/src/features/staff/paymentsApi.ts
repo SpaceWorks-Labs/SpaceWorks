@@ -194,7 +194,7 @@ export function invalidatePaymentViews(queryClient: QueryClient, makerspaceId: n
 export function refundPayment(
   makerspaceId: number,
   paymentId: number,
-  body: { amount: string; reason: string },
+  body: { amount: string; reason: string; seat_ids?: number[] },
   idempotencyKey: string,
 ) {
   return staffRequest<PaymentRow>(`/admin/makerspace/${makerspaceId}/payments/${paymentId}/refund`, {
@@ -208,7 +208,7 @@ export type RefundReceipt = { method: string; reference: string; refunded_at: st
 
 export function recordOfflineRefund(
   makerspaceId: number, paymentId: number,
-  body: { amount: string; reason: string; receipt: RefundReceipt }, releaseDeposit: boolean, idempotencyKey: string,
+  body: { amount: string; reason: string; receipt: RefundReceipt; seat_ids?: number[] }, releaseDeposit: boolean, idempotencyKey: string,
 ) {
   return staffRequest<PaymentRow>(`/admin/makerspace/${makerspaceId}/payments/${paymentId}/${releaseDeposit ? "release-deposit" : "refund-offline"}`, {
     method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body),
@@ -237,6 +237,7 @@ const REFUND_ERRORS = (): Record<string, string> => ({
   refund_not_offline: t`Only payments settled offline can have an offline refund recorded.`,
   refund_exceeds_balance: t`That amount is more than the remaining refundable balance of this payment.`,
   refund_amount_invalid: t`Enter a refund amount greater than zero, with no more decimals than the currency has.`,
+  refund_place_required: t`Choose which place this money is for, then try again.`,
   refund_provider_failed: t`The payment provider rejected the refund. No money was sent back; the failed attempt is recorded on the payment.`,
 });
 

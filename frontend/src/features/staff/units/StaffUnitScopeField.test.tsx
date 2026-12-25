@@ -40,12 +40,15 @@ describe("StaffUnitScopeField (unit-scoped staff)", () => {
       if (path.endsWith("/unit-scope")) return Promise.resolve({ membership_id: 11, unit: null });
       return Promise.resolve(tree);
     });
-    wrap(<StaffUnitScopeField makerspaceId={4} membershipId={11} name="Asha" />);
+    const client = new QueryClient();
+    client.setQueryData(["modules", 4], { limited_staff: { units: [], groupings: [] } });
+    render(<QueryClientProvider client={client}><StaffUnitScopeField makerspaceId={4} membershipId={11} name="Asha" /></QueryClientProvider>);
     const picker = await screen.findByRole("combobox", { name: "Limited to" });
     await screen.findByRole("option", { name: /Kochi/ });
     fireEvent.change(picker, { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Save unit limit" }));
     expect(await screen.findByText("Asha now works only with Kochi.")).toBeVisible();
+    expect(client.getQueryState(["modules", 4])?.isInvalidated).toBe(true); // screens-04-r3 F3
     fireEvent.change(picker, { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save unit limit" }));
     expect(await screen.findByText("Asha works with the whole space again.")).toBeVisible();

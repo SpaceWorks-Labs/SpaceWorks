@@ -65,8 +65,10 @@ def test_every_writer_of_the_switches_asks_the_same_rule(change):
 
 def test_whole_space_staff_and_spaces_without_the_limit_switch_as_before():
     world = World("us2-boss")
-    assert _patch(world, world.boss, enabled_features_remove=["membership.unit_scoped_staff"],
-                  confirm_staff_limits=True).status_code == 200
+    asked = _patch(world, world.boss, enabled_features_remove=["membership.unit_scoped_staff"])
+    assert asked.status_code == 409
+    assert _patch(world, world.boss, enabled_features_remove=["membership.unit_scoped_staff"], confirm_staff_limits=True,
+                  staff_limits_shown=asked.json()["staff_limits"]).status_code == 200
     assert unit_paths_for(world.lead, world.space.pk) is None  # the limits are off for this space now
     assert _patch(world, world.lead, enabled_features_remove=["membership.titles"]).status_code == 200
     off = reverse("admin-module-uninstall", args=[world.space.pk])

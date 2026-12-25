@@ -27,7 +27,7 @@ describe("groupings switches (UX-B 1.0.0)", () => {
     expect(patches()).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch off" }));
     await waitFor(() => expect(patches()).toHaveLength(1));
-    expect(JSON.parse(String(patches()[0][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["membership.groupings", "membership.grouping_scoped_staff"], confirm_staff_limits: true });
+    expect(JSON.parse(String(patches()[0][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["membership.groupings", "membership.grouping_scoped_staff"], confirm_staff_limits: true, staff_limits_shown: { groupings: ["Ravi"] } });
   });
   it("Cancel leaves the switch on and sends nothing", async () => {
     wrap(<GroupingsSwitches space={{ id: 7, enabled_features: ["membership.groupings"] }} />);

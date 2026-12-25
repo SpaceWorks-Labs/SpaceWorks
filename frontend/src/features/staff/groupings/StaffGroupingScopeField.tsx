@@ -40,7 +40,7 @@ export function StaffGroupingScopeField({ makerspaceId, membershipId, name }: { 
   const [choice, setChoice] = useState<number[] | undefined>(undefined);
   const save = useMutation({
     mutationFn: (ids: number[]) => groupingsApi.setStaffScope(makerspaceId, membershipId, ids),
-    onSuccess: data => { client.setQueryData(key, data); setChoice(undefined); void client.invalidateQueries({ queryKey: ["members", makerspaceId] }); },
+    onSuccess: data => { client.setQueryData(key, data); setChoice(undefined); void client.invalidateQueries({ queryKey: ["members", makerspaceId] }); void client.invalidateQueries({ queryKey: ["modules", makerspaceId] }); },
   });
   if (scope.isPending || hidden(scope.error)) return null;
   const saved = scope.data?.value_ids ?? [];

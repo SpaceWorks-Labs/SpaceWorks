@@ -119,10 +119,11 @@ it("retries unit switch outages and leaves the saved switches checked on refusal
   fireEvent.click(toggle);
   fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Switch off" }));
   expect(await screen.findByText("Unit settings are temporarily unavailable.")).toBeVisible();
-  expect(cache.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 503, code: "service_unavailable" });
+  // The first mutation is the question, which reads who is limited now; the two writes follow it.
+  expect(cache.getMutationCache().getAll()[1].state.error).toMatchObject({ status: 503, code: "service_unavailable" });
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Switch off" }));
   expect(await screen.findByText("You do not have permission to perform this action.")).toBeVisible();
-  expect(cache.getMutationCache().getAll()[1].state.error).toMatchObject({ status: 403, code: "permission_denied" });
+  expect(cache.getMutationCache().getAll()[2].state.error).toMatchObject({ status: 403, code: "permission_denied" });
   expect(toggle).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Allow unit limits on staff" })).toBeChecked();
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();

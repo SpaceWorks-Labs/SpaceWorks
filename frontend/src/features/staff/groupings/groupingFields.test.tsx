@@ -48,12 +48,15 @@ describe("StaffGroupingScopeField", () => {
       if (path.endsWith("/grouping-scope")) return Promise.resolve({ membership_id: 11, value_ids: [] });
       return Promise.resolve(dimensions);
     });
-    wrap(<StaffGroupingScopeField makerspaceId={4} membershipId={11} name="Asha" />);
+    const client = new QueryClient();
+    client.setQueryData(["modules", 4], { limited_staff: { units: [], groupings: [] } });
+    render(<QueryClientProvider client={client}><StaffGroupingScopeField makerspaceId={4} membershipId={11} name="Asha" /></QueryClientProvider>);
     fireEvent.click(await screen.findByLabelText("South"));
     expect(screen.getByRole("status")).toHaveTextContent("Region is South");
     fireEvent.click(screen.getByRole("button", { name: "Save grouping limit" }));
     await waitFor(() => expect(staffRequest.mock.calls.some(([path, init]) => String(path).endsWith("/grouping-scope") && init?.method === "PUT"
       && JSON.parse(String(init.body)).value_ids.join() === "10")).toBe(true));
+    await waitFor(() => expect(client.getQueryState(["modules", 4])?.isInvalidated).toBe(true)); // screens-04-r3 F3
   });
 });
 

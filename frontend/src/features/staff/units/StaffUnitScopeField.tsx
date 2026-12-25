@@ -26,7 +26,7 @@ export function StaffUnitScopeField({ makerspaceId, membershipId, name }: { make
   const [choice, setChoice] = useState<number | null | undefined>(undefined);
   const save = useMutation({
     mutationFn: (unitId: number | null) => unitsApi.setStaffScope(makerspaceId, membershipId, unitId),
-    onSuccess: data => { client.setQueryData(key, data); setChoice(undefined); },
+    onSuccess: data => { client.setQueryData(key, data); setChoice(undefined); void client.invalidateQueries({ queryKey: ["modules", makerspaceId] }); },
   });
   if (scope.isPending || hidden(scope.error)) return null;
   const current = scope.data?.unit?.id ?? null;

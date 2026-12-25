@@ -39,6 +39,13 @@ def test_each_switch_that_lifts_a_limit_is_refused_with_the_names(people, module
     release.require_staff_limits_confirmed(space, modules, features, True)
     with release.staff_limits_confirmed():
         release.require_staff_limits_confirmed(space, modules, features)
+    # screens-04-r3 F3: an answer to other names than those of now is no answer.
+    now = detail["staff_limits"]
+    assert now == {kind: [name] for kind, name in (("groupings", "Ravi"), ("units", "Asha")) if name in named}
+    release.require_staff_limits_confirmed(space, modules, features, now)
+    for shown in ({}, {kind: [] for kind in now}, {kind: ["Mina"] for kind in now}, {kind: [*names, "Mina"] for kind, names in now.items()}):
+        with release.staff_limits_confirmed(shown), pytest.raises(release.StaffLimitsConfirmationRequired):
+            release.require_staff_limits_confirmed(space, modules, features)
     with release.staff_limits_confirmed(False), pytest.raises(release.StaffLimitsConfirmationRequired):
         release.require_staff_limits_confirmed(space, modules, features)
 
@@ -86,14 +93,31 @@ def _refused(response, world):
     assert body["staff"] and _on(world)
 
 
+@pytest.mark.parametrize("body, answer", (
+    ({}, False), ({"staff_limits_shown": {"units": ["Asha"]}}, False), ({"confirm_staff_limits": True}, {}),
+    ({"confirm_staff_limits": True, "staff_limits_shown": {"units": ["Asha "]}}, {"units": ["Asha "]}),
+))
+def test_the_api_confirms_only_the_names_that_were_shown(body, answer):
+    from apps.admin_api.serializers_staff_limits import agreed
+    from apps.admin_api.views_modules import ModuleUninstallSerializer
+    serializer = ModuleUninstallSerializer(data={"key": "membership", **body})
+    serializer.is_valid(raise_exception=True)
+    given = agreed(serializer.validated_data)
+    assert given == answer and type(given) is type(answer)
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("key", UNITS)
 def test_the_settings_patch_asks_first(key):
     world = World(f"s04r2-patch-{len(key)}")
     client, path = authenticated_client(world.boss), reverse("admin-makerspace", args=[world.space.pk])
     left = [item for item in world.space.enabled_features if item not in (key, UNITS[1])]
-    _refused(client.patch(path, {"enabled_features": left}, format="json"), world)
-    assert client.patch(path, {"enabled_features": left, "confirm_staff_limits": True}, format="json").status_code == 200
+    asked = client.patch(path, {"enabled_features": left}, format="json")
+    _refused(asked, world)
+    # Someone was limited after the question: the person agreed to nobody (screens-04-r3 F3).
+    _refused(client.patch(path, {"enabled_features": left, "confirm_staff_limits": True, "staff_limits_shown": {"units": []}}, format="json"), world)
+    assert client.patch(path, {"enabled_features": left, "confirm_staff_limits": True, "staff_limits_shown": asked.json()["staff_limits"]},
+                        format="json").status_code == 200
     assert not _on(world)
 
 
@@ -105,8 +129,11 @@ def test_uninstalling_membership_asks_first_and_the_modules_list_names_them():
     assert len(client.get(listed).json()["limited_staff"]["units"]) == 1
     assert authenticated_client(world.lead).get(listed).json()["limited_staff"] == {"units": [], "groupings": []}
     off = reverse("admin-module-uninstall", args=[world.space.pk])
-    _refused(client.post(off, {"key": "membership"}, format="json"), world)
-    assert client.post(off, {"key": "membership", "confirm_staff_limits": True}, format="json").status_code == 200
+    asked = client.post(off, {"key": "membership"}, format="json")
+    _refused(asked, world)
+    _refused(client.post(off, {"key": "membership", "confirm_staff_limits": True}, format="json"), world)
+    assert client.post(off, {"key": "membership", "confirm_staff_limits": True, "staff_limits_shown": asked.json()["staff_limits"]},
+                       format="json").status_code == 200
     assert not _on(world)
 
 

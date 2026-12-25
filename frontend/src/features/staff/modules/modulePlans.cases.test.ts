@@ -182,7 +182,7 @@ describe("limits on staff (decision 2200, screens-04-r2 F1)", () => {
     const { members, areas } = space();
     const plan = planFeature(areas, members.features.find(row => row.key === key)!, false, people);
     expect(plan.confirm?.message).toMatch(text);
-    expect(plan.steps).toMatchObject([{ kind: "features", confirmStaffLimits: true }]);
+    expect(plan.steps).toMatchObject([{ kind: "features", confirmStaffLimits: key.includes("unit") ? { units: people.units } : { groupings: people.groupings } }]);
   });
   it("still asks when nobody is limited, and claims no agreement", () => {
     const { members, areas } = space(false);
@@ -198,7 +198,7 @@ describe("limits on staff (decision 2200, screens-04-r2 F1)", () => {
     const { members, areas } = space();
     const plan = door === "module" ? planModule(areas, members, false, people) : planArea(areas, areas[0], false, people);
     expect(plan.confirm?.message).toMatch(/Asha and Binu.*Ravi/);
-    expect(plan.steps).toMatchObject([{ key: "membership", action: "uninstall", confirmStaffLimits: true }]);
+    expect(plan.steps).toMatchObject([{ key: "membership", action: "uninstall", confirmStaffLimits: people }]);
     expect(JSON.stringify(inverse(plan.steps))).not.toContain("confirmStaffLimits");
   });
 });

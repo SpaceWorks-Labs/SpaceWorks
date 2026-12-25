@@ -2,6 +2,7 @@
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 
+from apps.admin_api.serializers_staff_limits import confirm_field, shown_field
 from apps.data_export.space_pack_configuration import SECTIONS, SETTINGS_FIELDS
 from apps.makerspaces.models import SpacePackProfile
 from apps.makerspaces.opening_hours_schema import OpeningHoursField
@@ -78,8 +79,8 @@ class PackImportSerializer(StrictFieldsMixin, serializers.Serializer):
     pack = SpacePackSerializer()
     dry_run = serializers.BooleanField(default=True)
     base_checksum = serializers.CharField(min_length=64, max_length=64, required=False)
-    confirm_staff_limits = serializers.BooleanField(
-        default=False, help_text="Set true once a person agreed that limited staff will see every member (decision 2200).")
+    confirm_staff_limits = confirm_field()
+    staff_limits_shown = shown_field()
 
 
 class PackChangeSerializer(serializers.Serializer):

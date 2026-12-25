@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { staffRequest } from "../../lib/api";
+import { agreementBody, type LimitAgreement } from "./units/limitRelease";
 
 export type SpacePack = {
   format: "spaceworks-space-pack";
@@ -16,10 +17,10 @@ export type PackProfile = { id: number; name: string; pack: SpacePack };
 type ProfilePage = { count: number; next: string | null; previous: string | null; results: PackProfile[] };
 
 export const exportSpacePack = (id: number) => staffRequest<SpacePack>(`/admin/makerspace/${id}/space-pack`);
-export const importSpacePack = (id: number, pack: SpacePack, baseChecksum?: string, confirmStaffLimits = false) =>
+export const importSpacePack = (id: number, pack: SpacePack, baseChecksum?: string, confirmStaffLimits?: LimitAgreement) =>
   staffRequest<PackPreview>(`/admin/makerspace/${id}/space-pack`, {
     method: "POST", body: JSON.stringify({ pack, dry_run: !baseChecksum, ...(baseChecksum ? { base_checksum: baseChecksum } : {}),
-      ...(confirmStaffLimits ? { confirm_staff_limits: true } : {}) }),
+      ...agreementBody(confirmStaffLimits) }),
   });
 export const listPackProfiles = (page = 1) => staffRequest<ProfilePage>(`/admin/space-pack-profiles?page=${page}`);
 export const savePackProfile = (name: string, pack: SpacePack) => staffRequest<PackProfile>("/admin/space-pack-profiles", {

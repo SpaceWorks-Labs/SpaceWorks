@@ -1,10 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
 import type { AreaModel, CardModel, FeatureModel } from "./moduleModel";
-import { LIMIT_SWITCHES, limitReleaseText, type LimitedStaff, type LimitKind } from "../units/limitRelease";
+import { agreeTo, LIMIT_SWITCHES, limitReleaseText, type LimitAgreement, type LimitedStaff, type LimitKind } from "../units/limitRelease";
 
 export type Step =
-  | { kind: "module"; key: string; action: "install" | "uninstall"; restore?: string[]; confirmStaffLimits?: true }
-  | { kind: "features"; add?: string[]; remove?: string[]; confirmStaffLimits?: true };
+  | { kind: "module"; key: string; action: "install" | "uninstall"; restore?: string[]; confirmStaffLimits?: LimitAgreement }
+  | { kind: "features"; add?: string[]; remove?: string[]; confirmStaffLimits?: LimitAgreement };
 export type Confirm = { title: string; message: string; lines: string[]; confirmLabel: string; tone?: "danger" };
 export type Plan = { steps: Step[]; confirm: Confirm | null; summary: string; touched: string[] };
 
@@ -52,7 +52,7 @@ function askAboutLimits(areas: AreaModel[], plan: Plan, order: string[], limited
   const lifted = liftedLimits(areas, order, []);
   if (!lifted.length || !plan.confirm) return plan;
   return { ...plan, confirm: { ...plan.confirm, tone: "danger", message: `${limitReleaseText(lifted, limited)} ${plan.confirm.message}` },
-    steps: plan.steps.map(step => step.kind === "module" && step.key === "membership" ? { ...step, confirmStaffLimits: true } : step) };
+    steps: plan.steps.map(step => step.kind === "module" && step.key === "membership" ? { ...step, confirmStaffLimits: agreeTo(lifted, limited) } : step) };
 }
 
 const uninstallStep = (areas: AreaModel[], key: string): Step => {
@@ -96,7 +96,7 @@ export function planFeature(areas: AreaModel[], feature: FeatureModel, turnOn: b
       const lifted = liftedLimits(areas, [], remove);
       const kept = dependents.length ? t`These features need ${ph({ featureLabel: feature.label })}, so they switch off with it. Nothing is deleted.`
         : t`The limits you saved are kept for when you switch this back on.`;
-      return { steps: [{ kind: "features", remove, ...(lifted.length ? { confirmStaffLimits: true } : {}) }], touched: remove, summary,
+      return { steps: [{ kind: "features", remove, ...(lifted.length ? { confirmStaffLimits: agreeTo(lifted, limited) } : {}) }], touched: remove, summary,
         confirm: { title: t`Switch off ${ph({ featureLabel: feature.label })}?`, confirmLabel: t`Switch off`, tone: "danger",
           lines: dependents.map(row => row.label), message: [limitReleaseText(lifted, limited), kept].filter(Boolean).join(" ") } };
     }

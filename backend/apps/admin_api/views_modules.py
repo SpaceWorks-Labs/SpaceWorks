@@ -24,6 +24,7 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_modules import (
     ModuleGroupListSerializer, ModuleInstallResultSerializer, ModuleUninstallResultSerializer,
 )
+from apps.admin_api.serializers_staff_limits import agreed, confirm_field, shown_field
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.module_switch_authority import limit_gated, may_install, may_uninstall
 from apps.makerspaces.module_groups import deployment_app_status, grouped_module_status
@@ -50,8 +51,8 @@ class ModuleActionSerializer(serializers.Serializer):
 
 
 class ModuleUninstallSerializer(ModuleActionSerializer):
-    confirm_staff_limits = serializers.BooleanField(
-        default=False, help_text="Set true once a person agreed that limited staff will see every member (decision 2200).")
+    confirm_staff_limits = confirm_field()
+    staff_limits_shown = shown_field()
 
 
 class ModuleUninstallPrecheckSerializer(serializers.Serializer):
@@ -249,7 +250,7 @@ class ModuleUninstallView(APIView):
             400: OpenApiResponse(description="Core module, or required by an installed module."),
             409: OpenApiResponse(ErrorSerializer, description=(
                 "Switch-off blocked by `tagout_open`, `pauses_active`, or `machine_sessions_open`, or "
-                "`staff_limits_confirmation_required` (send `confirm_staff_limits` once a person agreed)."
+                "`staff_limits_confirmation_required` (send `confirm_staff_limits` and `staff_limits_shown` once a person agreed)."
             )),
             **_ERRORS,
         },
@@ -262,7 +263,7 @@ class ModuleUninstallView(APIView):
             raise PermissionDenied()
         require_switch_authority(request.user, makerspace.pk)
         try:
-            with staff_limits_confirmed(serializer.validated_data["confirm_staff_limits"]):
+            with staff_limits_confirmed(agreed(serializer.validated_data)):
                 removed = _apply_module_change(uninstall_module, makerspace, serializer.validated_data["key"], request.user)
         except ModuleInstallError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)

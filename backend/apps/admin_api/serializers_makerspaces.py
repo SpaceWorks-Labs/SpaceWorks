@@ -5,6 +5,7 @@ from django.utils.translation import gettext
 from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxItemsValidator, MaxUtf8BytesValidator
 from apps.integrations.email_provider_serializers import EmailProviderFields
 from apps.admin_api.serializers_space_email import SpaceEmailSenderFields
+from apps.admin_api.serializers_staff_limits import agreed, confirm_field, shown_field
 from apps.admin_api.serializers_theme import ThemeConfigField
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
@@ -48,7 +49,7 @@ class MakerspaceSerializer(
         return value
 
     def validate(self, attrs):
-        self.staff_limits_confirmed = attrs.pop("confirm_staff_limits", False)
+        self.staff_limits_confirmed = agreed(attrs)
         self._apply_feature_delta(attrs)
         attrs = super().validate(attrs)
         fields = ("organization_id", "organization_name")
@@ -117,10 +118,7 @@ class MakerspaceSerializer(
         help_text="The language shared output and members without a preference use (phase 8 i18n).",
     )
     frontend_domain = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=255)
-    confirm_staff_limits = serializers.BooleanField(
-        required=False, write_only=True,
-        help_text="Set true once a person agreed that the staff limited to a unit or grouping will see every member (decision 2200).",
-    )
+    confirm_staff_limits, staff_limits_shown = confirm_field(), shown_field()
     telegram_bot_token = serializers.CharField(
         write_only=True,
         required=False,
@@ -233,7 +231,7 @@ class MakerspaceSerializer(
             "unavailable_apps",
             "resource_limit_overrides",
             "enabled_features",
-            "features_version", "expected_features_version", "enabled_features_add", "enabled_features_remove", "confirm_staff_limits",
+            "features_version", "expected_features_version", "enabled_features_add", "enabled_features_remove", "confirm_staff_limits", "staff_limits_shown",
             "theme_config",
             "branding_config",
             "public_display_name",

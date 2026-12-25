@@ -4,7 +4,8 @@ Two pairs of switches confine staff: `membership.units` + `membership.unit_scope
 `membership.grouping_scoped_staff`. A pair applies only while the `membership` module and both of its switches are on, so
 any one of the three going off lifts it. The settings PATCH, the module installer, setup areas, space packs and `/control/`
 all ask `require_staff_limits_confirmed` before they write. Without a confirmation the answer is a 409 that names who gains
-access, so no screen can forget to ask; a change that lifts nobody's limit needs no confirmation.
+access, so no screen can forget to ask; a change that lifts nobody's limit needs no confirmation. The API confirms with the
+names the person was shown: when somebody else gains access by then, it is asked again (screens-04-r3 F3).
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -20,14 +21,14 @@ _confirmed = ContextVar("staff_limits_confirmed", default=False)
 
 
 class StaffLimitsConfirmationRequired(APIException):
-    """409: this change lifts a limit on staff; send it again with `confirm_staff_limits` once a person has agreed."""
+    """409: this change lifts a limit on staff; send it again with `confirm_staff_limits` and `staff_limits_shown` once a person has agreed."""
     status_code = status.HTTP_409_CONFLICT
     default_code = CODE
 
-    def __init__(self, names):
+    def __init__(self, names, by_kind):
         super().__init__({"detail": message(names), "code": CODE}, CODE)
         # DRF turns constructor values into strings. These are response data.
-        self.detail.update(count=len(names), staff=names)
+        self.detail.update(count=len(names), staff=names, staff_limits=by_kind)
 
 
 def message(names):
@@ -39,8 +40,11 @@ def message(names):
 
 @contextmanager
 def staff_limits_confirmed(value=True):
-    """Every switch write inside the block counts as confirmed, however deep the service that makes it."""
-    token = _confirmed.set(bool(value))
+    """Every switch write inside the block counts as confirmed, however deep the service that makes it.
+
+    `value` is True (whoever it is), or the names that were agreed to: `{"units": [...], "groupings": [...]}`.
+    """
+    token = _confirmed.set(value)
     try:
         yield
     finally:
@@ -84,13 +88,22 @@ def staff_released(space_id, before, after):
     return _limited(space_id, lifted) if space_id and lifted else []
 
 
+def _agreed(answer, by_kind):
+    return isinstance(answer, dict) and all(sorted(answer.get(kind) or []) == sorted(names) for kind, names in by_kind.items())
+
+
 def require_staff_limits_confirmed(space, modules, features, confirmed=False):
     """Refuse switches that lift a staff limit unless confirmed. `space` still holds the stored switches."""
-    if confirmed or _confirmed.get():
+    answer = _confirmed.get() if confirmed is False else confirmed
+    if answer is True:
         return
-    names = staff_released(space.pk, (space.enabled_modules, space.enabled_features), (modules, features))
-    if names:
-        raise StaffLimitsConfirmationRequired(names)
+    before, after = (space.enabled_modules, space.enabled_features), (modules, features)
+    names = staff_released(space.pk, before, after)
+    if not names:
+        return
+    by_kind = {kind: _limited(space.pk, {kind}) for kind in sorted(_applied(*before) - _applied(*after))}
+    if not _agreed(answer, by_kind):
+        raise StaffLimitsConfirmationRequired(names, by_kind)
 
 
 def confirmation_refusal(exc):

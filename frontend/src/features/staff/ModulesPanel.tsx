@@ -1,7 +1,7 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { t } from "@lingui/core/macro";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SettingsLayout, type SettingsLayoutSection } from "../../components/layouts";
 import { staffRequest } from "../../lib/api";
 import { useStaffGet, type Makerspace } from "./panels/shared";
@@ -9,6 +9,7 @@ import { adminQueryState } from "./adminPresentation";
 import { DeploymentModules, type ModulesResponse } from "./ModuleSettingsRows";
 import { ModulesBody } from "./modules/ModulesBody";
 import { buildAreas } from "./modules/moduleModel";
+import { freshLimitedStaff } from "./units/limitRelease";
 import { useUnitLimited } from "./units/unitLimit";
 import { useModuleSwitches } from "./modules/useModuleSwitches";
 import { listSpaceRoles } from "./panels/staffRoles/staffRolesApi";
@@ -16,6 +17,7 @@ import { CapabilityPurgeDrawer } from "./platformSpaceKeys/CapabilityPurgeDrawer
 import { ModulePurgeDrawer } from "./modules/ModulePurgeDrawer";
 
 export function ModulesPanel({ makerspaceId }: { makerspaceId: number }) {
+  const client = useQueryClient();
   const modules = useStaffGet<ModulesResponse>(["modules", makerspaceId], `/admin/makerspace/${makerspaceId}/modules`);
   const settings = useQuery({ queryKey: ["makerspace-settings", makerspaceId], queryFn: () => staffRequest<Makerspace>(`/admin/makerspaces/${makerspaceId}`) });
   const roles = useQuery({ queryKey: ["staff", "roles", makerspaceId], queryFn: () => listSpaceRoles(makerspaceId), retry: false });
@@ -31,7 +33,7 @@ export function ModulesPanel({ makerspaceId }: { makerspaceId: number }) {
   const areas = useMemo(() => buildAreas(groups ?? [], settings.data?.enabled_features ?? [], locks ?? {}, requirements ?? {}),
     [groups, settings.data?.enabled_features, locks, requirements]);
   const sections: SettingsLayoutSection[] = [
-    { id: "modules", rows: <ModulesBody areas={areas} roles={roles.data ?? []} switches={switches} limitedStaff={modules.data?.limited_staff} unitLimited={unitLimited} /> },
+    { id: "modules", rows: <ModulesBody areas={areas} roles={roles.data ?? []} switches={switches} limitedStaff={modules.data?.limited_staff} askLimits={() => freshLimitedStaff(client, makerspaceId)} unitLimited={unitLimited} /> },
     { id: "data-kept", title: t`When you switch something off`, rows: <div className="grid gap-2 text-sm text-muted">
       <p>{t`Switching an area off keeps its data. When you switch it back on, you may need to turn its sub-settings back on. Deleting an area's data is a separate, explicit step that only the platform administrator can take.`}</p>
       {canPurge && space ? <button type="button" className="w-fit font-semibold text-ink underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

@@ -1,15 +1,12 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { ConfirmDialog, SettingsRow } from "../../components/ui";
-import { StructuredApiError } from "../../lib/api/errors";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../components/ui";
 import { SpacePackProfilePicker } from "./SpacePackProfilePicker";
 import { exportSpacePack, importSpacePack, packSectionLabel, savePackProfile, type PackPreview, type SpacePack } from "./spacePacksApi";
+import { agreementIn, liftsStaffLimits, type LimitAgreement } from "./units/limitRelease";
 import { LiveStatus } from "../../components/ui/LiveStatus";
-
-const liftsStaffLimits = (error: unknown): error is StructuredApiError =>
-  error instanceof StructuredApiError && error.code === "staff_limits_confirmation_required";
 
 export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: number; isSuperadmin: boolean }) {
   const queries = useQueryClient();
@@ -29,7 +26,7 @@ export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: 
   const previewPack = useMutation({ mutationFn: () => importSpacePack(makerspaceId, parse()),
     onSuccess: (result) => { setPreview(result); setMessage(t`Preview ready. No configuration changed.`); } });
   const applyPack = useMutation({
-    mutationFn: (confirmed: boolean) => importSpacePack(makerspaceId, parse(), preview?.base_checksum, confirmed),
+    mutationFn: (confirmed?: LimitAgreement) => importSpacePack(makerspaceId, parse(), preview?.base_checksum, confirmed),
     onSuccess: () => {
       setPreview(null); setMessage(t`Pack applied.`);
       // A pack can affect multiple domain caches. Refresh all active server-state
@@ -54,7 +51,7 @@ export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: 
     </Field>
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button" disabled={pending || !source.trim()} onClick={() => { fresh(); setPreview(null); previewPack.mutate(); }}>{t`Preview import`}</button>
-      <button type="button" className="desk-button-primary" disabled={pending || !preview || !preview.changes.length} onClick={() => { fresh(); applyPack.mutate(false); }}>{t`Apply reviewed pack`}</button>
+      <button type="button" className="desk-button-primary" disabled={pending || !preview || !preview.changes.length} onClick={() => { fresh(); applyPack.mutate(undefined); }}>{t`Apply reviewed pack`}</button>
       <button type="button" className="desk-button" disabled={pending || !source.trim()} onClick={() => {
         fresh();
         try {
@@ -85,6 +82,6 @@ export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: 
         onClick={() => { fresh(); saveProfile.mutate(); }}>{t`Save platform profile`}</button>
     </div> : null}
     <ConfirmDialog open={staffLimits !== null} tone="danger" title={t`Lift the limits on staff?`} message={staffLimits?.detail ?? ""} confirmLabel={t`Apply reviewed pack`}
-      pending={applyPack.isPending} onCancel={() => applyPack.reset()} onConfirm={() => applyPack.mutate(true)} />
+      pending={applyPack.isPending} onCancel={() => applyPack.reset()} onConfirm={() => applyPack.mutate(staffLimits ? agreementIn(staffLimits) : undefined)} />
   </div></SettingsRow>;
 }

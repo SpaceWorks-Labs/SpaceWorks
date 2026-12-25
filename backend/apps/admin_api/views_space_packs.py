@@ -11,6 +11,7 @@ from apps.makerspaces.space_pack_export import export_pack
 from apps.makerspaces.space_pack_services import (
     apply_pack, authorized_space, preview_pack, save_profile,
 )
+from apps.admin_api.serializers_staff_limits import agreed
 from apps.makerspaces.staff_limit_release import staff_limits_confirmed
 from apps.makerspaces.switch_off_guards import require_switch_authority
 from .serializers_space_packs import (
@@ -53,7 +54,7 @@ class SpacePackView(PackExceptionMixin, APIView):
         if values["dry_run"]:
             result = preview_pack(request.user, makerspace, values["pack"])
         else:
-            with staff_limits_confirmed(values["confirm_staff_limits"]):
+            with staff_limits_confirmed(agreed(values)):
                 result = apply_pack(request.user, makerspace, values["pack"],
                                     base_checksum=values.get("base_checksum"))
         return Response(result)

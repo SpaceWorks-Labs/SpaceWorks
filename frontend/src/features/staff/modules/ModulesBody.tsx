@@ -14,7 +14,7 @@ import type { LimitedStaff } from "../units/limitRelease";
 
 type Switches = ReturnType<typeof useModuleSwitches>;
 
-export function ModulesBody({ areas, roles, switches, unitLimited = false, limitedStaff }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; unitLimited?: boolean; limitedStaff?: LimitedStaff }) {
+export function ModulesBody({ areas, roles, switches, unitLimited = false, limitedStaff, askLimits }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; unitLimited?: boolean; limitedStaff?: LimitedStaff; askLimits: () => Promise<LimitedStaff | undefined> }) {
   const [view, setView] = useState<ViewMode>("area");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StateFilter>("all");
@@ -30,10 +30,24 @@ export function ModulesBody({ areas, roles, switches, unitLimited = false, limit
   }, [areas]);
 
   const submit = async (plan: Plan) => { if (plan.confirm) setPending(plan); else await switches.apply(plan); };
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState("");
+  // A plan that lifts a limit on staff is made again with who is limited now, not when the page was opened (screens-04-r3 F3).
+  const ask = async (make: (limited?: LimitedStaff) => Plan) => {
+    setAskError("");
+    let plan = make(limitedStaff);
+    if (plan.steps.some(step => step.confirmStaffLimits)) {
+      setAsking(true);
+      try { plan = make(await askLimits()); }
+      catch (failure) { setAskError(failure instanceof Error ? failure.message : t`Couldn't change this switch. Try again.`); return; }
+      finally { setAsking(false); }
+    }
+    await submit(plan);
+  };
   const actions = {
-    busy: switches.busy, unitLimited,
-    onToggle: (card: CardModel, on: boolean) => { if (cardState(card) !== "locked") void submit(planModule(areas, card, on, limitedStaff)); },
-    onFeature: (_card: CardModel, feature: FeatureModel, on: boolean) => void submit(planFeature(areas, feature, on, limitedStaff)),
+    busy: switches.busy || asking, unitLimited,
+    onToggle: (card: CardModel, on: boolean) => { if (cardState(card) !== "locked") void ask(limited => planModule(areas, card, on, limited)); },
+    onFeature: (_card: CardModel, feature: FeatureModel, on: boolean) => void ask(limited => planFeature(areas, feature, on, limited)),
   };
   const shown = view === "role" && role ? areasForRole(areas, role) : areas;
   const visible = shown.map(area => ({ area, cards: area.cards.map(card => ({ card, ...matches(card, query, filter, switches.touched) })).filter(item => item.show) }))
@@ -59,12 +73,12 @@ export function ModulesBody({ areas, roles, switches, unitLimited = false, limit
     </div> : null}
     {view === "role" && !roles.length ? <LiveStatus className="text-sm text-muted">{t`Roles could not be loaded, so switches are shown by area.`}</LiveStatus> : null}
     {unitLimited ? <UnitLimitNote /> : null}
-    {switches.error ? <p role="alert" className="text-sm text-danger">{switches.error}</p> : null}
+    {askError || switches.error ? <p role="alert" className="text-sm text-danger">{askError || switches.error}</p> : null}
     <p role="status" aria-live="polite" className="sr-only">{plural(ph({ count: shownCount }), { one: "# area shown", other: "# areas shown" })}</p>
     {visible.length === 0 ? <p className="rounded-control border border-line bg-panel p-4 text-sm text-muted">{searching ? t`Nothing matches this search and filter.` : t`Nothing here yet.`}</p> : null}
     {visible.map(({ area, cards }) => <AreaSection key={area.key} area={area} cards={cards.map(item => item.card)} actions={actions} names={names}
       opened={new Set([...opened, ...(searching ? viaFeature : [])])} onOpen={toggleOpen}
-      onBulk={view === "area" ? (target, on) => void submit(planArea(areas, target, on, limitedStaff)) : undefined} />)}
+      onBulk={view === "area" ? (target, on) => void ask(limited => planArea(areas, target, on, limited)) : undefined} />)}
     <ModuleConfirm confirm={pending?.confirm ?? null} pending={switches.busy} onCancel={() => setPending(null)}
       onConfirm={() => { const plan = pending; setPending(null); if (plan) void switches.apply(plan); }} />
   </div>;

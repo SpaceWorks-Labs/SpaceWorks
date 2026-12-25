@@ -205,6 +205,8 @@ def restore_registration(registration, *, actor):
             from .services_registration_preparation import issue_ordinary_credential_locked
             issue_ordinary_credential_locked(event, locked, actor=actor)
     calendar_registration_changed(locked)
+    from .attendance_confirmation import clear_for_new_place
+    clear_for_new_place(locked, actor=actor)  # an answer about the place given up decides nothing now
     services._audit(event, actor, "event.registration_restored", locked,
                     {"registration_id": locked.pk, "status": prior})
     services.notify_event_lifecycle(event, "registration_restored", locked.pk)

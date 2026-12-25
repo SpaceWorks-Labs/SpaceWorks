@@ -111,6 +111,9 @@ def place_locked(event, crew, actor):
     row.save()
     from apps.events.services_calendar import calendar_registration_changed
     calendar_registration_changed(row)
+    if existing is not None:
+        from apps.events.attendance_confirmation import clear_for_new_place
+        clear_for_new_place(row, actor=actor)
     crew.registration = row
     audit.record(actor, "event.crew.place_created", makerspace=event.makerspace, target=crew,
                  meta={"event_id": event.pk, "crew_id": crew.pk, "state": crew.state, "registration_id": row.pk})

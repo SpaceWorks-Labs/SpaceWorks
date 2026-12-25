@@ -160,7 +160,7 @@ def _capture_tenant_dump_source(capture_id, *, sleep=None, storage_modes=None):
 
 @transaction.atomic
 def _claim_capture(capture_id):
-    capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)
+    capture = lock_audited_rows(TenantDumpCapture.objects.filter(pk=capture_id), role="lock_only").get()
     if capture.status != TenantDumpCapture.Status.REQUESTED:
         raise TenantDumpBuildError("The Lane D capture is not awaiting capture.")
     if capture.catalog_digest != CATALOG_SCHEMA_SHA256:
@@ -221,7 +221,7 @@ def _fail_capture(capture_id, exc, claimed=()):
     for lease in claimed:
         acquire_exclusive(lease.makerspace_id)
     detail = str(exc).strip()[:500] or type(exc).__name__
-    changed = TenantDumpCapture.objects.filter(pk=capture_id).exclude(
+    changed = lock_audited_rows(TenantDumpCapture.objects.filter(pk=capture_id), role="lock_only").exclude(
         status=TenantDumpCapture.Status.CAPTURED
     ).update(
         status=TenantDumpCapture.Status.FAILED,

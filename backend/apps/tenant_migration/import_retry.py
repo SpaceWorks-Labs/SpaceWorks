@@ -12,6 +12,7 @@ import hmac
 from django.db import transaction
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_audited_rows
 from apps.audit import services as audit
 from apps.backup.digests import sha256_file
 
@@ -123,7 +124,8 @@ def _restore_staging(job, archive):
 def _requeue(actor, job):
     from .services_import_run import extend_import_retention
 
-    locked = TenantImportJob.objects.select_for_update().get(pk=job.pk)
+    locked = lock_audited_rows(TenantImportJob.objects.filter(pk=job.pk), role="lock_only",
+                               tenant_field="target_makerspace_id").get()
     if locked.status not in (Status.FAILED, Status.COMPLETED):
         raise import_running()
     locked.import_objects.update(

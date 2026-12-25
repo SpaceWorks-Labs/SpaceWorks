@@ -27,7 +27,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, ValidationError
 
-from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_makerspaces, lock_related_makerspaces
+from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makerspace_rows, lock_makerspaces, lock_related_makerspaces
 from apps.audit import services as audit
 
 from .models_selfhost_move import SelfHostMoveRequest
@@ -288,9 +288,9 @@ def sweep_selfhost_move_artifacts(*, now=None):
 
 def purge_selfhost_move_artifacts(makerspace, actor):
     """The purge caller holds the makerspace lock before cascading move rows."""
-    moves = SelfHostMoveRequest.objects.select_for_update().filter(
-        makerspace=makerspace,
-    ).exclude(artifact_path="").order_by("pk")
+    moves = lock_audited_rows(SelfHostMoveRequest.objects.filter(makerspace=makerspace), role="lock_only").exclude(
+        artifact_path="",
+    ).order_by("pk")
     for move in moves.iterator(chunk_size=100):
         _delete_artifact(move, actor)
 

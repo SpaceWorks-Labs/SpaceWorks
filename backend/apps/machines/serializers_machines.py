@@ -9,7 +9,7 @@ from rest_framework import serializers
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory import public_image_storage
 from apps.core.input_bounds import MaxItemsValidator
-from apps.machines import services
+from apps.machines import services, unit_access
 from apps.machines.public_detail_validation import validate_public_fields
 from apps.machines.models import (
     Machine,
@@ -122,6 +122,7 @@ class MachineSerializer(serializers.ModelSerializer):
     can_unretire = serializers.SerializerMethodField()
     # Retained through Phase 0A because the current frontend still reads it.
     can_manage = serializers.SerializerMethodField()
+    access_whole_space_only = serializers.SerializerMethodField()
     service_queue_summary = serializers.SerializerMethodField()
 
     class Meta:
@@ -152,6 +153,7 @@ class MachineSerializer(serializers.ModelSerializer):
             'can_retire',
             'can_unretire',
             'can_manage',
+            'access_whole_space_only',
             'service_queue_summary',
             'created_at',
             'updated_at',
@@ -283,6 +285,13 @@ class MachineSerializer(serializers.ModelSerializer):
 
     def get_can_manage(self, obj) -> bool:
         return self._capabilities(obj)['can_edit']
+
+    def get_access_whole_space_only(self, obj) -> bool:
+        """Open access and the required test of this machine are closed to the caller, whose role covers one unit."""
+        user = getattr(self.context.get('request'), 'user', None)
+        if not hasattr(self, '_unit_people'):  # once per page
+            self._unit_people = unit_access.people_to_show(user, obj.makerspace_id) if user is not None else None
+        return unit_access.of_other_units(self._unit_people, obj)
 
     @extend_schema_field(MachineQueueSummarySerializer(allow_null=True))
     def get_service_queue_summary(self, obj):

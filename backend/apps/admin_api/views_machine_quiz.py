@@ -12,6 +12,7 @@ from apps.audit.services import record
 from apps.forms_quiz.models import Quiz
 from apps.machines.access import is_machine_admin
 from apps.machines.models import Machine
+from apps.machines.unit_access import require_member_access_authority
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.membership_features import membership_feature_on, require_membership_feature
 from apps.openapi_errors import errors
@@ -86,6 +87,7 @@ class MachineQuizView(APIView):
                    responses={200: MachineQuizSettingSerializer, **errors(400, 401, 403, 404, 409, 423)})
     def patch(self, request, pk):
         machine = _machine(request.user, pk)
+        require_member_access_authority(request.user, machine)  # decision 2343
         serializer = MachineQuizInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         quiz_id = serializer.validated_data["quiz_id"]
@@ -98,6 +100,7 @@ class MachineQuizView(APIView):
                 if not Quiz.objects.filter(pk=quiz_id, makerspace=space, archived_at__isnull=True).exists():
                     raise Http404
             locked = Machine.objects.select_for_update().get(pk=pk, makerspace=space)
+            require_member_access_authority(request.user, locked)
             refuse_if_retired(locked)
             before = locked.required_quiz_id
             if before != quiz_id:

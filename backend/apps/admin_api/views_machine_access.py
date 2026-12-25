@@ -28,6 +28,7 @@ from apps.audit import services as audit
 from apps.machines import access
 from apps.machines.access_grants_services import bulk_grant, can_grant, revoke_access
 from apps.machines.models import Machine, MachineAccessGrant, MachineType
+from apps.machines.unit_access import require_member_access_authority
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_memberships, narrow_user_queryset, require_user_in_scope
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
@@ -208,6 +209,7 @@ class MachineOpenAccessView(APIView):
         require_module(machine.makerspace_id, "machines")
         if not access.is_machine_admin(request.user, machine):
             raise PermissionDenied()
+        require_member_access_authority(request.user, machine)  # decision 2343
         refuse_if_retired(machine)  # 1136(a), 1190
         data = OpenAccessSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -215,6 +217,7 @@ class MachineOpenAccessView(APIView):
         with transaction.atomic():
             lock_makerspaces((machine.makerspace_id,), role="write")
             locked = Machine.objects.select_for_update().get(pk=machine.pk)
+            require_member_access_authority(request.user, locked)
             if locked.open_to_all_members != value:
                 previous, locked.open_to_all_members = locked.open_to_all_members, value
                 locked.save(update_fields=["open_to_all_members", "updated_at"])

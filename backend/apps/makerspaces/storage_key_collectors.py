@@ -66,7 +66,8 @@ def collect_private_object_keys(makerspace, *, include_coordination=True):
     return keys
 
 
-def collect_public_image_keys(makerspace, *, include_coordination=True):
+def collect_public_image_keys(makerspace, *, include_coordination=True, account_held=False):
+    """``account_held``: also the pictures a person's account shows. A move copies them; a purge must not delete them."""
     from apps.bookings.models import BookableSpace
     from apps.events.models import Event, EventSeries
     from apps.inventory.models import InventoryProduct
@@ -94,9 +95,12 @@ def collect_public_image_keys(makerspace, *, include_coordination=True):
     keys.extend(Sponsor.objects.filter(makerspace=makerspace).values_list("logo_key", flat=True))
     if include_coordination:
         keys.extend(_public_coordination_keys(makerspace))
+    keys = [str(key) for key in dict.fromkeys(keys) if key]
+    if account_held:
+        return keys
     from apps.makerspaces.account_profile_purge import without_account_held
 
-    return [str(key) for key in without_account_held([str(k) for k in dict.fromkeys(keys) if k])]
+    return without_account_held(keys)
 
 
 def _collect_private_coordination_keys(makerspace, add):

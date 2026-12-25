@@ -11,6 +11,7 @@ from apps.backup.digests import sha256_file
 from apps.core.lock_order import lock_audited_rows
 from apps.encryption.look_alikes import key_history
 
+from .missing_pictures import empty_uncaptured
 from .models import TenantDumpCapture
 from .tenant_dump_builder import build_tenant_dump
 from .tenant_dump_catalog import CATALOG_SCHEMA_SHA256
@@ -72,6 +73,7 @@ def derive_tenant_dump(capture_id, *, database=None):
             restore_scratch_dump(source_image, database_name, database=database, **({"source_data": True} if managed else {}))
             if managed:
                 finish_source_restore(using)
+            empty_uncaptured(capture.source_makerspace_id, using, capture.object_ledger)
             projection = project_makerspace_source(
                 capture.source_makerspace_id,
                 using=using,

@@ -167,6 +167,19 @@ def test_a_picture_changed_during_the_copy_is_named_and_left_empty(monkeypatch, 
     assert {row["fields"]["headline"] for row in rows} == {"Maker"}
 
 
+def test_a_project_picture_the_account_took_over_is_left_empty_too(monkeypatch, tmp_path):
+    """B08-r3 F5: the older project row still names a file its owner may delete."""
+    keys = _tenant(tmp_path)
+    keys["public_image"]["member/1/lamp.png"] = {"makerspace_id": 1, "module_key": ""}
+    path = tmp_path / "tenant" / "makerspaces_memberproject.json"
+    path.write_text(json.dumps([{"model": "makerspaces.memberproject", "pk": 4, "fields": {
+        "title": "Lamp", "image_key": "member/1/lamp.png"}}]), encoding="utf-8")
+    _files(monkeypatch, "member/1/lamp.png")
+    _manifest, gone = capture_space_objects(tmp_path, keys, VERSIONED, capture_objects)
+    assert [fact["key"] for fact in gone] == ["member/1/lamp.png"]
+    assert json.loads(path.read_text(encoding="utf-8"))[0]["fields"] == {"title": "Lamp", "image_key": ""}
+
+
 @pytest.mark.parametrize("lost", ["evidence/photo.jpg", "inventory/1/drill.png"])
 def test_any_other_missing_file_still_fails_the_copy(monkeypatch, tmp_path, lost):
     keys = _tenant(tmp_path)

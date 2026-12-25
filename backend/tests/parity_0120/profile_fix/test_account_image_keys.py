@@ -52,6 +52,7 @@ def test_account_key_is_charged_to_no_space(storage):
     assert profile_images.space_for_key(key) is None
     assert Makerspace.objects.get(pk=space.pk).storage_bytes_used == before
     assert key not in collect_public_image_keys(space)
+    assert key in collect_public_image_keys(space, include_coordination=False, account_held=True)  # a move takes it along
 
 
 def test_account_key_is_deleted_on_account_profile_purge(storage, django_capture_on_commit_callbacks):

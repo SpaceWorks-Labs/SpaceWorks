@@ -81,7 +81,8 @@ def assert_export(job):
         if settings.TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS > 0:
             raise FreeJobTooLarge("Portable source capture requires an external full worker to drain issued uploads.")
         from apps.makerspaces.storage_key_collectors import collect_private_object_keys, collect_public_image_keys
-        if collect_private_object_keys(job.makerspace, include_coordination=False) or collect_public_image_keys(job.makerspace, include_coordination=False):
+        if collect_private_object_keys(job.makerspace, include_coordination=False) or collect_public_image_keys(
+                job.makerspace, include_coordination=False, account_held=True):
             raise FreeJobTooLarge("Portable capture with object bytes requires an external full worker.")
 
 

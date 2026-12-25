@@ -4,6 +4,8 @@
 time: that is no change of the space, so the space's closed gate does not stop it, and the old file goes at once. A
 picture that went between the snapshot and the copy is therefore left out, named in the manifest, and emptied in the
 archived row, so a restore never points at a file that is not there. Every other missing file still fails the copy.
+
+``MemberProject.image_key`` is the same: the account took over the picture of the older project row, which still names it.
 """
 
 import json
@@ -12,30 +14,45 @@ import logging
 from apps.backup import storage
 
 logger = logging.getLogger(__name__)
-_ROWS = "makerspaces_memberprofile.json"
+#: The columns of a space that name a picture of a person's account. A move uses them too.
+PICTURE_COLUMNS = {"makerspaces.MemberProfile": "avatar_key", "makerspaces.MemberProject": "image_key"}
 _KIND = "public_image"
+
+
+def copy_pictures(keys, copy):
+    """``copy(key)`` each picture; answer the facts of those no longer there. A one-space backup and a move share this."""
+    gone = []
+    for key in sorted(keys):
+        try:
+            copy(key)
+        except storage.BackupObjectMissing:
+            gone.append({"bucket_kind": _KIND, "key": key, "reason": "picture no longer there"})
+    if gone:
+        logger.info("backup_pictures_no_longer_there", extra={"total": len(gone)})
+    return gone
 
 
 def capture_space_objects(root, object_keys, modes, capture):
     """``(manifest, pictures no longer there)`` of a one-space copy; ``capture`` is ``capture_objects``."""
-    rows_file = root / "tenant" / _ROWS
-    rows = json.loads(rows_file.read_text(encoding="utf-8")) if rows_file.exists() else []
-    named = {row["fields"].get("avatar_key") for row in rows} - {None, ""}
+    tables = []
+    for label, column in PICTURE_COLUMNS.items():
+        path = root / "tenant" / f"{label.lower().replace('.', '_')}.json"
+        if path.exists():
+            tables.append((path, column, json.loads(path.read_text(encoding="utf-8"))))
+    named = {row["fields"].get(column) for _path, column, rows in tables for row in rows} - {None, ""}
     files = object_keys.get(_KIND, {})
-    pictures = {key: files[key] for key in sorted(named & set(files))}
+    pictures = named & set(files)
     others = {**object_keys, _KIND: {key: facts for key, facts in files.items() if key not in pictures}}
     # Pictures first: the shorter they wait after the snapshot, the fewer have gone.
-    manifest, gone = [], set()
-    for key, facts in pictures.items():
-        try:
-            manifest += capture(root / "objects", {_KIND: {key: facts}}, modes)
-        except storage.BackupObjectMissing:
-            gone.add(key)
+    manifest = []
+    missing = copy_pictures(
+        pictures, lambda key: manifest.extend(capture(root / "objects", {_KIND: {key: files[key]}}, modes)))
+    gone = {fact["key"] for fact in missing}
     manifest += capture(root / "objects", others, modes)
-    if gone:
-        for row in rows:
-            if row["fields"].get("avatar_key") in gone:
-                row["fields"]["avatar_key"] = ""
-        rows_file.write_text(json.dumps(rows, sort_keys=True), encoding="utf-8")
-        logger.info("backup_pictures_no_longer_there", extra={"total": len(gone)})
-    return manifest, [{"bucket_kind": _KIND, "key": key, "reason": "picture no longer there"} for key in sorted(gone)]
+    for path, column, rows in tables:
+        hit = [row["fields"] for row in rows if row["fields"].get(column) in gone]
+        for fields in hit:
+            fields[column] = ""
+        if hit:
+            path.write_text(json.dumps(rows, sort_keys=True), encoding="utf-8")
+    return manifest, missing

@@ -7,6 +7,7 @@ from pathlib import Path
 from django.conf import settings
 
 from apps.backup import storage
+from apps.backup.archive_pictures import copy_pictures
 from apps.makerspaces.storage_key_collectors import (
     collect_private_object_keys,
     collect_public_image_keys,
@@ -14,6 +15,8 @@ from apps.makerspaces.storage_key_collectors import (
 from apps.evidence.models import EvidenceObjectRetentionState
 from apps.evidence.retention_objects import retention_object_states
 from apps.evidence.storage import staging_key
+
+from .missing_pictures import leave_out, space_pictures
 
 
 class SourceMigrationObjectError(RuntimeError):
@@ -33,11 +36,15 @@ def capture_tenant_objects(root, makerspace, storage_modes):
         (
             "public_image",
             settings.PUBLIC_IMAGE_BUCKET,
-            collect_public_image_keys(makerspace, include_coordination=False),
+            collect_public_image_keys(makerspace, include_coordination=False, account_held=True),
         ),
     )
     records = []
     source_keys = set()
+    # Pictures first: the shorter they wait after the snapshot, the fewer have gone.
+    pictures = space_pictures(makerspace.pk) & set(closures[1][2])
+    missing = copy_pictures(pictures, lambda key: records.append(
+        _copy(root, *closures[1][:2], key, storage_modes, picture=True)))
     evidence_states = retention_object_states(makerspace)
     for bucket_kind, bucket, keys in closures:
         for source_key in sorted(keys):
@@ -81,37 +88,47 @@ def capture_tenant_objects(root, makerspace, storage_modes):
                     }
                 )
                 continue
-            destination = root / object_member_path(bucket_kind, source_key)
-            try:
-                # There is no ObjectVersion ledger yet. Even for a versioned bucket,
-                # Phase 5A's versioned GET pins the current version while the source is
-                # quiesced. If a ledger is added, capture must read its recorded version
-                # id instead of relying on quiescence to identify the intended head.
-                captured = storage.download_object(
-                    bucket,
-                    source_key,
-                    destination,
-                    versioned=storage_modes[bucket_kind] == "versioned",
-                )
-            except Exception as exc:
-                raise SourceMigrationObjectError(source_key, "is missing or unreadable") from exc
-            records.append(
-                {
-                    "bucket_kind": bucket_kind,
-                    "source_key": source_key,
-                    "size": captured["size"],
-                    "sha256": captured["sha256"],
-                    "version_id": captured["version_id"] or None,
-                    "content_type": captured.get("content_type") or "",
-                }
-            )
+            if bucket_kind == "public_image" and source_key in pictures:
+                continue
+            records.append(_copy(root, bucket_kind, bucket, source_key, storage_modes))
+    records.sort(key=lambda record: (record["bucket_kind"], record["source_key"]))
     manifest_path = root / "objects" / "manifest.jsonl"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    if missing:
+        leave_out(root, missing)
     with manifest_path.open("w", encoding="utf-8") as handle:
         for record in records:
             handle.write(json.dumps(record, sort_keys=True, separators=(",", ":")))
             handle.write("\n")
     return records
+
+
+def _copy(root, bucket_kind, bucket, source_key, storage_modes, *, picture=False):
+    """One file into the archive tree. A missing ``picture`` is told apart, for ``copy_pictures``."""
+    destination = root / object_member_path(bucket_kind, source_key)
+    try:
+        # There is no ObjectVersion ledger yet. Even for a versioned bucket,
+        # Phase 5A's versioned GET pins the current version while the source is
+        # quiesced. If a ledger is added, capture must read its recorded version
+        # id instead of relying on quiescence to identify the intended head.
+        captured = storage.download_object(
+            bucket,
+            source_key,
+            destination,
+            versioned=storage_modes[bucket_kind] == "versioned",
+        )
+    except Exception as exc:
+        if picture and isinstance(exc, storage.BackupObjectMissing):
+            raise
+        raise SourceMigrationObjectError(source_key, "is missing or unreadable") from exc
+    return {
+        "bucket_kind": bucket_kind,
+        "source_key": source_key,
+        "size": captured["size"],
+        "sha256": captured["sha256"],
+        "version_id": captured["version_id"] or None,
+        "content_type": captured.get("content_type") or "",
+    }
 
 
 def object_member_path(bucket_kind, source_key):

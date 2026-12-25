@@ -41,7 +41,7 @@ def verify_import_object_ownership(job, *, rows=None):
         for key in collect_private_object_keys(target, include_coordination=False)
     } | {
         (TenantImportObject.BucketKind.PUBLIC_IMAGE, key)
-        for key in collect_public_image_keys(target, include_coordination=False)
+        for key in collect_public_image_keys(target, include_coordination=False, account_held=True)
     }
     expired_private = {
         (TenantImportObject.BucketKind.PRIVATE, key)

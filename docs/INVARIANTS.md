@@ -538,16 +538,27 @@ only platform operators and never promote an existing person.
 - `purge` and `archived_cleanup` authority bind to the exact locked archived tenant, database
   connection and transaction. Cascades and storage accounting inherit that authority only within
   its scope. `purge` requires the matching `app.tenant_purge_makerspace_id` guard.
+  `archived_cleanup` requires source admission before byte deletion and retains admission through
+  quota release and receipt removal.
 - **An aborted import is purged without archiving first (decision 2305).** It never opened here, so there is no archive
   step, no waiting period and no money check: its debts are the old server's. `require_signed_abort` refuses it
   (`import_not_aborted`) unless this server signed the abort receipt of every import into it and none is running, because
   until then the old server could still switch over. The people the import *created* go too, unless a sign-in, a platform
   role or any other row on this server still points at them (`aborted_import_purge._without_ties`); an account it only
-  *linked* is never deleted. The database guard lets a merged shell go only while
+  *linked* is never deleted. A person also stays when somebody restricted them here, or verified or registered an
+  identity. The database guard lets a merged shell go only while
   `app.import_people_purge_makerspace_id` and `app.tenant_purge_makerspace_id` name the same space, and only this purge
-  sets the first. `makerspace.purged` holds the count as `people_deleted`.
-  `archived_cleanup` requires source admission before byte deletion and retains admission through
-  quota release and receipt removal.
+  sets the first. `makerspace.purged` holds `people_deleted`, `people_kept`, the ids in `deleted_user_ids` and the
+  unsettled amounts; the console dialog and the Django page show amounts and people first (`purge_notice`), and never block.
+- **A purge never deletes a file that a row still names.** Two copies of one source can share object keys. So
+  `record_purge_object_receipts` runs after the space's rows and people are gone, and `_reconcile_one` asks
+  `purge_object_references.held_objects` again before every delete and every retry. That list is the object ownership
+  registry plus import journals; deletion journals do not count, or nothing would ever be deleted. A new import never
+  takes a key another import's journal names, also after its rollback (`object_storage._occupied`).
+- **A closed space takes no money and vouches for nobody.** A guest's signed link to an unpaid gift or a pledge answers
+  `donation_link_invalid`; a paid gift and its receipts stay readable (decision 2327). Its wallet passes read as void. That is
+  computed (`wallet/content.space_closed`), never stored, so they are valid again when it reopens. A paused space's passes
+  wait. A moved or aborted copy sends nothing, because the other server owns the same serials.
 
 **Analytics measurement ledgers (mobile 1f-1).** Consumable quantities have one finalized
 source per operation: pooled service requests at completion/failure (including actual =

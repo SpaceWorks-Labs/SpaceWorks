@@ -12,6 +12,7 @@ import type { AssignIssueValues, FormModalProps, IssueReject } from "./QueuesMod
 import { ShowOnShelf } from "../shelf/ShowOnShelf";
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { typedNumberOrNaN } from "../../../lib/typedNumber";
 
 type UnitDisposition = "needs_fix" | "damaged";
 type ScannedAsset = { payload: string; label: string; itemId: number; disposition?: UnitDisposition };
@@ -96,7 +97,8 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
 
   const setBroken = (itemId: number, broken: number) => setRejects((current) => ({
     ...current,
-    [itemId]: { broken: Math.max(0, broken || 0), disposition: current[itemId]?.disposition ?? "needs_fix" },
+    // r4 F4 (decision 2326): an emptied box is held as NaN and refused on submit, never read as 0.
+    [itemId]: { broken: Number.isNaN(broken) ? broken : Math.max(0, broken), disposition: current[itemId]?.disposition ?? "needs_fix" },
   }));
   const setDisposition = (itemId: number, disposition: "needs_fix" | "remove") => setRejects((current) => ({
     ...current,
@@ -138,6 +140,7 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
   function submitAssign() {
     if (!boxCode.trim()) return setValidationError(t`Box QR code is required.`);
     if (evidenceId === null) return setValidationError(t`Upload an issue photo before issuing.`);
+    if (Object.values(rejects).some(({ broken }) => Number.isNaN(broken))) return setValidationError(t`Fill in how many units are broken. Use 0 for none.`);
     if (issueLines.some(({ sound, issued }) => sound < 0 || !Number.isInteger(issued) || issued < 0)) {
       return setValidationError(t`Enter a whole-number issue quantity within the accepted sound units on each line.`);
     }
@@ -198,16 +201,16 @@ function IssueItems({ makerspaceId, lines, pending, rejects, setBroken, setDispo
         <div key={item.id} className="rounded-md border border-line p-2">
           <p className="text-sm font-medium text-ink">{item.product_name} <span className="text-muted">x{item.accepted_quantity}</span></p>
           <ShelfLine location={item.storage_location} />
-          <ShowOnShelf makerspaceId={makerspaceId} targetType="item" targetId={item.product_id} />
+          <ShowOnShelf makerspaceId={makerspaceId} targetType="item" targetId={item.product_id} name={item.product_name} />
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <Field label={t`Issue quantity for ${ph({ productName: item.product_name })}`}>
-              <QuantityStepper max={Math.max(0, sound)} value={Math.max(0, issued)} disabled={pending}
-                onValueChange={(value) => setQuantity(item.id, Number(value))} />
+              <QuantityStepper max={Math.max(0, sound)} value={Number.isNaN(issued) ? "" : Math.max(0, issued)} disabled={pending}
+                onValueChange={(value) => setQuantity(item.id, typedNumberOrNaN(value, 0, "en-US"))} />
             </Field>
             {!item.requires_asset_qr ? <>
               <Field label={t`Reject as broken`}>
-                <QuantityStepper max={item.accepted_quantity} value={rejects[item.id]?.broken ?? 0} disabled={pending}
-                  onValueChange={(value) => setBroken(item.id, Number(value))} />
+                <QuantityStepper max={item.accepted_quantity} value={Number.isNaN(rejects[item.id]?.broken) ? "" : rejects[item.id]?.broken ?? 0} disabled={pending}
+                  onValueChange={(value) => setBroken(item.id, typedNumberOrNaN(value, 0, "en-US"))} />
               </Field>
               {(rejects[item.id]?.broken ?? 0) > 0 ? <Field label={t`Send broken units to`}>
                 <select className="desk-input" value={rejects[item.id]?.disposition ?? "needs_fix"} disabled={pending}

@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { QuantityStepper } from "../QuantityStepper";
+import { typedNumberOrNaN } from "../../../lib/typedNumber";
 import { RequestFlowDialog } from "./RequestFlowDialog";
 import type { HardwareRequest } from "./Queues";
 
@@ -30,8 +31,10 @@ export function AcceptRequestModal({
     setQuantities(Object.fromEntries(row.items.map((item) => [item.id, item.requested_quantity])));
   }, [open, row]);
 
-  const total = Object.values(quantities).reduce((sum, value) => sum + (Number(value) || 0), 0);
-  const canSubmit = total > 0 && !pending;
+  // r4 F4 (decision 2326): an emptied line is held as NaN and blocks Accept; it is never accepted as 0 (declined).
+  const blank = Object.values(quantities).some((value) => Number.isNaN(value));
+  const total = Object.values(quantities).reduce((sum, value) => sum + (Number.isNaN(value) ? 0 : value), 0);
+  const canSubmit = total > 0 && !blank && !pending;
 
   return (
     <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Accept request #${ph({ id: row.id })}` : t`Accept request`}
@@ -42,7 +45,7 @@ export function AcceptRequestModal({
         onSubmit={(event) => {
           event.preventDefault();
           if (!row || !canSubmit) return;
-          onSubmit(row.items.map((item) => ({ item_id: item.id, quantity: Number(quantities[item.id]) || 0 })));
+          onSubmit(row.items.map((item) => ({ item_id: item.id, quantity: quantities[item.id] ?? item.requested_quantity })));
         }}
       >
         <p className="text-sm text-muted">
@@ -57,19 +60,20 @@ export function AcceptRequestModal({
               <QuantityStepper
                 label={item.product_name}
                 max={item.requested_quantity}
-                value={quantities[item.id] ?? item.requested_quantity}
+                value={Number.isNaN(quantities[item.id]) ? "" : quantities[item.id] ?? item.requested_quantity}
                 disabled={pending}
                 onValueChange={(value) =>
                   setQuantities((current) => ({
                     ...current,
-                    [item.id]: Math.max(0, Math.min(item.requested_quantity, Number(value) || 0)),
+                    [item.id]: ((typed) => Number.isNaN(typed) ? typed : Math.max(0, Math.min(item.requested_quantity, typed)))(typedNumberOrNaN(value, 0, "en-US")),
                   }))
                 }
               />
             </label>
           ))}
         </div>
-        {total === 0 ? <p className="text-xs text-warn-ink">{t`Accept at least one unit, or reject the request instead.`}</p> : null}
+        {blank ? <p className="text-xs text-warn-ink">{t`Fill in every quantity. Use 0 to decline an item.`}</p> : null}
+        {total === 0 && !blank ? <p className="text-xs text-warn-ink">{t`Accept at least one unit, or reject the request instead.`}</p> : null}
         {error ? <p className="rounded-md border border-danger-line bg-panel px-3 py-2 text-sm text-danger">{error}</p> : null}
       </form>
     </RequestFlowDialog>

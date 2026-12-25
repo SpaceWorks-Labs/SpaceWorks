@@ -8,6 +8,7 @@ import { EvidenceUpload } from "./panels/EvidenceUpload";
 import { QuantityStepper } from "./QuantityStepper";
 import type { DirectLoan, DirectLoanReturnItem } from "./DirectLoanList";
 import { KitChecklistCapture, useKitChecklist, type KitCount } from "../inventory/KitChecklist";
+import { typedNumberOrNaN } from "../../lib/typedNumber";
 
 type AssetOutcome = "returned" | "damaged" | "missing";
 type PendingOutcome = AssetOutcome | "pending";
@@ -137,7 +138,8 @@ export function DirectLoanReturnModal({
   const updateQty = (itemId: number, key: "returned" | "damaged" | "missing", value: string) => {
     setQtyState((current) => ({
       ...current,
-      [itemId]: { ...(current[itemId] ?? { returned: 0, damaged: 0, missing: 0 }), [key]: Number(value) || 0 },
+      // r4 F4 (decision 2326): an emptied count is held as NaN, which itemsValid refuses; it is never sent as 0.
+      [itemId]: { ...(current[itemId] ?? { returned: 0, damaged: 0, missing: 0 }), [key]: typedNumberOrNaN(value, 0, "en-US") },
     }));
   };
   const updateAsset = (itemId: number, assetId: number, outcome: PendingOutcome) => {
@@ -216,7 +218,7 @@ export function DirectLoanReturnModal({
                         <QuantityStepper
                           label={OUTCOME_LABELS()[key]}
                           max={item.remaining_quantity}
-                          value={(qtyState[item.item_id] ?? { returned: 0, damaged: 0, missing: 0 })[key]}
+                          value={((count) => Number.isNaN(count) ? "" : count)((qtyState[item.item_id] ?? { returned: 0, damaged: 0, missing: 0 })[key])}
                           disabled={pending}
                           onValueChange={(value) => updateQty(item.item_id, key, value)}
                         />

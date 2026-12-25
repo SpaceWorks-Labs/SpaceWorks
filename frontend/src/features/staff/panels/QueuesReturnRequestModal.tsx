@@ -13,6 +13,7 @@ import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitCheckli
 import { DeclareLostDialog } from "./DeclareLostDialog";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { typedNumberOrNaN } from "../../../lib/typedNumber";
 
 type PendingOutcome = AssetReturnOutcome | "pending";
 
@@ -81,7 +82,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
   }, [open, row?.issue_evidence_id]);
 
   const updateResolution = (itemId: number, key: "returned" | "damaged" | "missing", value: string) => {
-    setResolutions((current) => current.map((resolution) => (resolution.item_id === itemId ? { ...resolution, [key]: Number(value) || 0 } : resolution)));
+    setResolutions((current) => current.map((resolution) => (resolution.item_id === itemId ? { ...resolution, [key]: typedNumberOrNaN(value, 0, "en-US") } : resolution)));
   };
 
   const updateAssetOutcome = (itemId: number, assetId: number, outcome: PendingOutcome) => {
@@ -116,6 +117,8 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
     if (!kits.ready) return setValidationError(t`Complete the kit checklist before returning.`);
     const finalResolutions = buildFinalResolutions();
     if (finalResolutions.length === 0) return setValidationError(t`Resolve at least one item.`);
+    // r4 F4 (decision 2326): an emptied count is held as NaN and refused here, never sent as 0.
+    if (finalResolutions.some((resolution) => [resolution.returned, resolution.damaged, resolution.missing].some((count) => !Number.isInteger(count)))) return setValidationError(t`Fill in every count. Use 0 for none.`);
     if (finalResolutions.some((resolution) => resolution.returned < 0 || resolution.damaged < 0 || resolution.missing < 0)) return setValidationError(t`Resolution quantities cannot be negative.`);
     const overReturn = overReturnError(row, finalResolutions);
     if (overReturn) return setValidationError(overReturn);
@@ -161,7 +164,7 @@ function QuantityReturnItem({ item, resolution, pending, onChange }: { item: Non
       <p className="text-sm font-medium text-ink">{item.product_name}</p>
       <ShelfLine location={item.storage_location} />
       <div className="mt-2 grid gap-3 @xl:grid-cols-3">
-        {(["returned", "damaged", "missing"] as const).map((key) => <label key={key} className="eyebrow grid min-w-0 gap-1"><span>{outcomeLabel(key)}</span><QuantityStepper label={outcomeLabel(key)} max={remainingCount(item)} value={resolution?.[key] ?? 0} disabled={pending} onValueChange={(value) => onChange(item.id, key, value)} /></label>)}
+        {(["returned", "damaged", "missing"] as const).map((key) => <label key={key} className="eyebrow grid min-w-0 gap-1"><span>{outcomeLabel(key)}</span><QuantityStepper label={outcomeLabel(key)} max={remainingCount(item)} value={Number.isNaN(resolution?.[key]) ? "" : resolution?.[key] ?? 0} disabled={pending} onValueChange={(value) => onChange(item.id, key, value)} /></label>)}
       </div>
     </div>
   );

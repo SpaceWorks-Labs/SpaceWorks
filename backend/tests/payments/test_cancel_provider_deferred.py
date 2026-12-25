@@ -10,7 +10,9 @@ from apps.payments.models import Payment
 @pytest.fixture
 def ledger(monkeypatch):
     payment = SimpleNamespace(pk=5, status=Payment.Status.PENDING, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-                              stripe_checkout_session_expired_at=None, save=lambda **_: None)
+                              stripe_checkout_session_expired_at=None, save=lambda **_: None,
+                              provider="", online_rail="", external_order_id="", stripe_checkout_session_id="",
+                              stripe_payment_intent_id="")
     rows = SimpleNamespace(select_for_update=lambda: rows, filter=lambda **_: rows, order_by=lambda *_: rows,
                            first=lambda: payment, get=lambda **_: payment)
     later, audits = [], []

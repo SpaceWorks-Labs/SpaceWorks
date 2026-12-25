@@ -17,7 +17,8 @@ FAMILY_EVENTS = {
                  "refund_case_opened_member",
                  # Lane L5: offline claims, maker-checker, capture flags, disputes.
                  "paid_claim_received", "paid_claim_confirmed", "paid_claim_rejected",
-                 "settlement_awaiting_confirmation", "capture_flagged", "dispute_opened", "manual_reminder"),
+                 "settlement_awaiting_confirmation", "capture_flagged", "dispute_opened", "manual_reminder",
+                 "checkout_unverifiable"),
     "membership": ("approved", "declined", "renewal_due", "lapsed", "renewal_failed", "awaiting_payment", "payment_due",
                    "renewed", "grace_started", "cancelled"),
     "stock": ("low_stock", "procurement_received", "to_buy_created"),
@@ -31,7 +32,7 @@ REQUESTER_EVENTS = {
     # Refund-case arrivals are staff work items; only the decision reaches the payer.
     "payments": frozenset(FAMILY_EVENTS["payments"]) - {
         "refund_due_opened", "refund_request_received", "refund_approval_failed", "paid_claim_received",
-        "settlement_awaiting_confirmation", "capture_flagged", "dispute_opened"},
+        "settlement_awaiting_confirmation", "capture_flagged", "dispute_opened", "checkout_unverifiable"},
     "membership": frozenset(FAMILY_EVENTS["membership"]),
     "certifications": frozenset({"expiring", "expired"}),
 }

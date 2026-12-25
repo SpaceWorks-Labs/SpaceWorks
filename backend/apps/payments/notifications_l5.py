@@ -10,7 +10,7 @@ from apps.operations.notifications_p2 import fanout, revision, safe_notification
 
 SOURCE = "payments.l5"
 STAFF_EVENTS = frozenset({"paid_claim_received", "settlement_awaiting_confirmation", "capture_flagged",
-                          "dispute_opened"})
+                          "dispute_opened", "checkout_unverifiable"})
 MEMBER_EVENTS = frozenset({"paid_claim_confirmed", "paid_claim_rejected"})
 
 
@@ -80,6 +80,11 @@ def notify_capture_flag(flag):
 @safe_notification
 def notify_dispute(dispute, *, reopened_at=None):
     return _notify(dispute.payment, dispute, "dispute_opened", reopened_at or dispute.opened_at)
+
+
+@safe_notification
+def notify_checkout_unverifiable(payment):
+    return _notify(payment, payment, "checkout_unverifiable", payment.created_at)
 
 
 def register():

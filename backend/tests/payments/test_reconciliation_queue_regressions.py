@@ -310,6 +310,8 @@ def test_cancelled_razorpay_backlog_is_bounded_and_rotates_after_refund_polling(
         v1=SimpleNamespace(refunds=SimpleNamespace(retrieve=stripe_refund)),
     ))
 
+    from apps.payments import terminal_rail_poll
+    monkeypatch.setattr(terminal_rail_poll, "SWEEP_MAX", 5)  # the rotation is what this test is about
     first = run_gateway_poll(now, makerspace_id=space.pk)
     assert first == {"checkouts": 0, "refunds": 1, "skipped": 0, "failed": 0}
     expected_budget = 5

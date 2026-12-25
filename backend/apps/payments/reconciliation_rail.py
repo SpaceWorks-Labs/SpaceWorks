@@ -104,6 +104,15 @@ def try_one_close_after_commit(close):
     transaction.on_commit(work, robust=True)
 
 
+def provider_confirmed(payment, expired_before, closed):
+    """Whether this very call had the provider confirm that the page takes no more money. A stamp
+    left by an earlier try proves nothing, and a native Razorpay order answers without asking."""
+    native_razorpay = (payment.provider == Payment.Provider.RAZORPAY
+                       and payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT)
+    handle = payment.external_order_id or payment.stripe_checkout_session_id or payment.stripe_payment_intent_id
+    return closed is True and expired_before is None and bool(handle) and not native_razorpay
+
+
 _RAIL_HANDLES = ("provider", "online_rail", "external_order_id", "stripe_checkout_session_id",
                  "stripe_payment_intent_id")
 

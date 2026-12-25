@@ -7,6 +7,7 @@ money found on it is flagged for staff exactly as its webhook would, otherwise i
 Nothing here is done under a row lock while the provider is being called.
 """
 
+import time
 from datetime import timedelta
 
 from django.db import transaction
@@ -21,6 +22,22 @@ from apps.payments.models import Payment
 
 SETTLED = (Payment.Status.CANCELED, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED)
 RECENT_FOR = timedelta(days=7)
+# One sweep goes on until the time is used, a page at a time; the row cap keeps quick answers
+# well inside the providers' request limits.
+SWEEP_SECONDS = 60
+SWEEP_MAX = 200
+
+
+def settled_turns(key, attempts, now, batch):
+    """Charges to ask about in this sweep: pages of `settled_turn` until the budget is used."""
+    started, seen = time.monotonic(), set()
+    while len(seen) < SWEEP_MAX and time.monotonic() - started < SWEEP_SECONDS:
+        fresh = [pk for pk in settled_turn(key, attempts, now, batch) if pk not in seen]
+        if not fresh:
+            return
+        for pk in fresh:
+            seen.add(pk)
+            yield pk
 
 
 def confirmed_closures(makerspace_id, payment_id):
@@ -66,6 +83,29 @@ def flag_settled_capture(payment, result, event_id):
     else:
         handle_razorpay_paid_after_terminal(payment, event_id=event_id, payment_id=result.capture_id,
                                             amount_minor=result.minor, currency=result.currency)
+
+
+def native_order(payment):
+    """A native Razorpay order: the provider has no page and no way to close it."""
+    return (payment.provider == Payment.Provider.RAZORPAY
+            and payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT)
+
+
+def report_unverifiable(payment):
+    """An open page whose provider credentials are gone can be neither closed nor asked about,
+    and its webhook cannot be verified: finance staff are told, once, to check it there."""
+    if native_order(payment):
+        return
+    with transaction.atomic():
+        rows = Payment.objects.select_related("makerspace").filter(pk=payment.pk)
+        locked = lock_audited_rows(rows, role="write", of=("self",)).get()
+        if AuditLog.objects.filter(makerspace_id=locked.makerspace_id, target_type="payments.payment",
+                                   target_id=str(locked.pk), action="payment.checkout_unverifiable").exists():
+            return
+        audit.record(None, "payment.checkout_unverifiable", makerspace=locked.makerspace, target=locked)
+        from apps.payments.notifications_l5 import notify_checkout_unverifiable
+
+        notify_checkout_unverifiable(locked)
 
 
 def close_settled_page(payment, result):

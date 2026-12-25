@@ -24,7 +24,7 @@ from apps.payments.reconciliation_authority import (  # noqa: F401
     _require_subject_authority,
     payment_list_action,
 )
-from apps.payments.reconciliation_rail import _expire_checkout_best_effort, try_one_close_after_commit  # noqa: F401
+from apps.payments.reconciliation_rail import _expire_checkout_best_effort, provider_confirmed, try_one_close_after_commit  # noqa: F401
 from apps.payments.reconciliation_settlement import _record_settlement, amend_settlement  # noqa: F401
 from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION, PAYMENT_WAIVED_ACTION
 
@@ -253,12 +253,17 @@ def _record_unclosed_rail(payment, actor):
 def _close_rail_after_commit(payment_id, actor=None, *, report_failure=False):
     payment = Payment.objects.get(pk=payment_id)
     expired_at = payment.stripe_checkout_session_expired_at
-    if _expire_checkout_best_effort(payment) is False and report_failure:
+    closed = _expire_checkout_best_effort(payment)
+    if closed is False and report_failure:
         with transaction.atomic():
             _record_unclosed_rail(payment, actor)
     if payment.stripe_checkout_session_expired_at != expired_at:
         Payment.objects.filter(pk=payment_id).update(
             stripe_checkout_session_expired_at=payment.stripe_checkout_session_expired_at)
+    if provider_confirmed(payment, expired_at, closed):
+        from apps.payments.terminal_rail_poll import record_confirmed_closure
+
+        record_confirmed_closure(payment_id)  # no sweep turn is needed for this page
 
 
 def apply_reconciliation(payment, actor, target_status, settlement=None, *, recorded_by=None):

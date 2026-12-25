@@ -124,3 +124,25 @@ def test_old_native_orders_do_not_hold_up_a_page_left_open_today(monkeypatch):
     gateway_poll.run_gateway_poll(makerspace_id=space.pk)
 
     assert fresh.pk in asked and len(asked) == 5
+
+
+def test_a_close_confirmed_in_the_request_needs_no_sweep_turn(monkeypatch, django_capture_on_commit_callbacks):
+    space, staff = stripe_space("confirmed-close", monkeypatch, [])
+    payment = open_page(paid_deposit(space, staff, status=Payment.Status.PENDING), "cs_confirmed")
+    monkeypatch.setattr(reconciliation, "_expire_checkout_best_effort", lambda row, **_: True)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        settle_offline(space, staff, payment)
+
+    assert not gateway_poll.settled_attempts([space]).exists()
+
+
+def test_a_page_without_credentials_is_audited_once(monkeypatch):
+    space, staff = stripe_space("no-credentials", monkeypatch, [])
+    payment = open_page(paid_deposit(space, staff, status=Payment.Status.WAIVED), "cs_blind")
+    monkeypatch.setattr("apps.payments.resolution.source_for_payment", lambda row: None)
+
+    gateway_poll.run_gateway_poll(makerspace_id=space.pk)
+    gateway_poll.run_gateway_poll(makerspace_id=space.pk)
+
+    assert AuditLog.objects.filter(action="payment.checkout_unverifiable", target_id=str(payment.pk)).count() == 1

@@ -29,6 +29,7 @@ ENTRIES = (
     P("payment.dispute_updated", gettext_noop("Payment dispute updated"), ("dispute_id", "provider", "status")),
     P("payment.pay_link_created", gettext_noop("Pay link created"), ("pay_link_id", "emailed")),
     P("payment.pay_link_used", gettext_noop("Pay link opened"), ("pay_link_id",)),
+    P("payment.checkout_unverifiable", gettext_noop("Open payment page cannot be checked: provider credentials missing")),
     P("payment.checkout_abandoned", gettext_noop("Unpaid online checkout closed after a week"), ("provider",)),
     P("payment.refund_pending_flagged", gettext_noop("Provider refund still pending after a day"), ("refund_id", "provider")),
     P("ledger.expense_recorded", gettext_noop("Expense recorded"),

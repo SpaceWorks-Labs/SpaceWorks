@@ -32,8 +32,8 @@ from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.payments.event_payouts.tasks import page
 from apps.payments.models import Payment, Refund
 from apps.payments.terminal_rail_poll import (
-    SETTLED, close_settled_page, flag_settled_capture, record_confirmed_closure, settled_attempts,
-    settled_turn,
+    SETTLED, close_settled_page, flag_settled_capture, record_confirmed_closure, report_unverifiable,
+    settled_attempts, settled_turns,
 )
 
 logger = logging.getLogger(__name__)
@@ -81,7 +81,7 @@ def _poll_cancelled_event_page(spaces, now, counts, *, makerspace_id):
 
     attempts = settled_attempts(spaces)
     key = "cancelled-checkout" if makerspace_id is None else f"cancelled:{makerspace_id}"
-    for pk in settled_turn(key, attempts, now, CANCELLED_BATCH):
+    for pk in settled_turns(key, attempts, now, CANCELLED_BATCH):
         try:
             owner = attempts.filter(pk=pk).values_list("makerspace_id", flat=True).first()
             if owner is None:
@@ -119,6 +119,7 @@ def _poll_attempt(payment, now):
 
     source = source_for_payment(payment)
     if source is None:
+        report_unverifiable(payment)
         return False
     result = poll_checkout(payment, source)
     if result is not None and result.paid:
@@ -132,6 +133,9 @@ def _poll_attempt(payment, now):
         return release_polled_failure(payment.pk, result.failed_page, result.capture_id)
     if payment.status != Payment.Status.PENDING:
         return close_settled_page(payment, result)
+    if result is not None and result.debit_failed:
+        from apps.payments.debits import note_failed
+        note_failed(payment.pk, payment.makerspace_id, result.capture_id)
     if result is not None and result.processing:
         from apps.payments.debits import record_started
         record_started(payment.pk, payment.makerspace_id, result.paid_at)

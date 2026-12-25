@@ -14,7 +14,7 @@ _SHARES = ("event.prize.share_confirmed", "event.prize.share_declined")
 _CLAIMS = ("event.prize.claim_submitted", "event.prize.claim_removed", "event.prize.claim_verified",
            "event.prize.claim_revealed")
 _OUTCOMES = ("event.prize.fulfilled", "event.prize.sponsor_paid", "event.prize.forfeited",
-             "event.prize.recovery_opened")
+             "event.prize.recovery_opened", "event.prize.reinstated")
 _RECOVERIES = ("event.prize.recovery_repaid", "event.prize.recovery_waived")
 _DEPOSITS = ("event.deposit.settled", "event.deposit.forfeited", "event.deposit.close_failed",
              "event.deposit.settlement_retried")
@@ -28,7 +28,8 @@ EDGES = {
     **_remap("events.HackathonPrizeShare", *((action, "share_id") for action in (
         *_SHARES, *_CLAIMS, "event.prize.forfeited"))),
     **_remap("events.HackathonPrizeOutcome", *((action, "outcome_id") for action in (*_OUTCOMES, *_RECOVERIES))),
-    **_remap("events.HackathonPrizePayout", ("event.prize.recovery_opened", "payout_id")),
+    **_remap("events.HackathonPrizePayout", ("event.prize.recovery_opened", "payout_id"),
+             ("event.prize.reinstated", "payout_id")),
     **_remap("payments.LedgerEntry", *((action, "ledger_entry_id") for action in _RECOVERIES)),
     **_remap("events.EventRegistration", ("event.deposit.close_failed", "registration_id")),
     **_remap("payments.Payment", ("event.deposit.forfeited", "payment_id"), ("event.deposit.close_failed", "payment_id"),

@@ -8,6 +8,7 @@ import { personName, type NamedClaim } from './people';
 import { usePrizeClaims, usePrizePool, type RevealReason } from './hackmoneyApi';
 import { shareStateLabel } from './prizeLabels';
 import { formatMoney, paymentMethodLabel } from '../../../lib/money';
+import { formatEventDateTime } from '../../events/formatEventDateTime';
 import type { Scope } from './types';
 
 const reasons = (): [RevealReason, string][] => [['pay_winner', t`To pay the winner`], ['verify_details', t`To verify the details`], ['record_tax', t`To record tax deducted`]];
@@ -40,9 +41,12 @@ function ClaimRow({ row, currency, busy, onVerify, onReveal }: { row: NamedClaim
   return <article className="grid gap-2 rounded-xl border border-line bg-panel p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="font-semibold">{[personName(row.member_name, row.member_id), row.prize_name || t`Award ${ph({ awardId: row.award_id })}`, formatMoney(row.amount, currency)].join(' · ')}</p>
-      <StatusPill label={row.verified ? t`Verified` : given ? t`Given` : t`Not given yet`} tone={row.verified ? 'success' : given ? 'warn' : 'neutral'} /></div>
+      <StatusPill label={row.verified ? t`Verified` : given ? t`Given` : row.paid_before ? t`Paid before` : t`Not given yet`} tone={row.verified ? 'success' : given || row.paid_before ? 'warn' : 'neutral'} /></div>
     <p className="text-sm text-muted">{t`Share ${ph({ shareStateLabel: shareStateLabel(row.share_state) })}${ph({ given: given ? ` · ${row.country} ${methodLabel(row.method)} · ${row.masked_details}` : '' })}`}
       {row.pan_masked ? t` · PAN ${ph({ panMasked: row.pan_masked })}` : ''}</p>
+    {!given && row.paid_before ? <p className="text-sm text-warn-ink">{row.claim_deadline
+      ? t`Paid before; ask the winner for payee details again. They can give them until ${ph({ deadline: formatEventDateTime(row.claim_deadline, row.timezone_name) })}.`
+      : t`Paid before; ask the winner for payee details again.`}</p> : null}
     {given ? <div className="flex flex-wrap items-end gap-2">
       {!row.verified ? <button type="button" className="desk-button min-h-11" disabled={busy} onClick={onVerify}>{t`Mark details verified`}</button> : null}
       <Field label={t`Why reveal`}><select className="desk-input min-h-11" value={reason} onChange={e => setReason(e.target.value as RevealReason)}>

@@ -24,6 +24,7 @@ ENTRIES = (
     P("event.prize.forfeited", gettext_noop("Unclaimed prize forfeited")),
     P("event.prize.recovery_opened", gettext_noop("Prize money owed back")),
     P("event.prize.recovery_repaid", gettext_noop("Prize money repaid")),
+    P("event.prize.reinstated", gettext_noop("Prize open again after the team was reinstated")),
     P("event.prize.recovery_waived", gettext_noop("Prize money recovery waived")),
     # Deposits (G10). Raising and closing go through the reviewed programme-charge wrapper.
     P("event.deposit.settled", gettext_noop("Event deposits settled by staff")),

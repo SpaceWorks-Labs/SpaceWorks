@@ -20,6 +20,7 @@ from .models_payouts import HackathonPrizePayout
 from .models_prize_money import HackathonPrizeClaim, HackathonPrizeOutcome, HackathonPrizeShare
 from .models_results import EventAward, ResultPublicationState
 from .ports import runtime
+from .prize_claim_projection import kept_payee
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 ZERO = Decimal("0.00")
@@ -37,7 +38,8 @@ def my_prizes(actor, makerspace_id):
     from apps.makerspaces.platform import feature_enabled
     from .options import currency
     from .payout_split import award_status
-    from .prize_claims import claim_deadline, claim_projection
+    from .prize_claims import claim_projection
+    from .prize_reclaim import came_back, claim_window, was_paid
     from .prize_shares import leader_of
     from .prize_tax import tax_settings
     from apps.payments.event_payouts.templates import template_descriptors
@@ -59,6 +61,9 @@ def my_prizes(actor, makerspace_id):
             payout = standing_payouts(award).filter(recipient=actor).first()
             claim = HackathonPrizeClaim.objects.filter(share=share).first() if share else None
             is_leader = leader_of(runtime().snapshot(award.submission_snapshot_id)) == actor.pk
+            undone = came_back(event, award)
+            deadline = claim_window(event, award, share, rows=undone)
+            paid_before = payout is None and was_paid(undone, actor.pk)
             actions = []
             if payout is None and award.prize.kind == "cash" and award.prize.funding == "space":
                 if share is None and is_leader and not lineage_shares(award).exists():
@@ -67,7 +72,6 @@ def my_prizes(actor, makerspace_id):
                     actions += ["confirm_share", "decline_share"]
                 if share is not None and share.state == "confirmed":
                     actions += ["claim"] + (["remove_claim"] if claim and claim.submitted_at and not claim.cleared_at else [])
-                deadline = claim_deadline(event)
                 if deadline is not None and timezone.now() > deadline:
                     actions = [a for a in actions if a not in ("claim", "propose_split")]  # the window has closed
             rows.append({"award_id": award.pk, "event_id": event.pk, "event_title": event.title,
@@ -76,7 +80,8 @@ def my_prizes(actor, makerspace_id):
                          "currency": currency(event.makerspace),
                          "total": award.prize.amount_per_winner if is_leader and award.prize.kind == "cash" else None,
                          "my_share": _share(share), "my_payout": _payout(payout),
-                         "claim": claim_projection(claim) if claim else None, "claim_deadline": claim_deadline(event),
+                         "claim": claim_projection(claim) if claim else None, "claim_deadline": deadline,
+                         "paid_before": paid_before, "kept_payee": kept_payee(claim) if paid_before else None,
                          "timezone_name": event.timezone_name,
                          "is_leader": is_leader, "allowed_actions": actions,
                          "tax_id_requested": tax_settings(event.makerspace).prize_tds_enabled,
@@ -120,14 +125,17 @@ def _payout(payout):
 def staff_claims(event, *, actor):
     from .people_names import with_people
     from .prize_claims import claim_projection
-    rows, claims = [], {}
+    from .prize_reclaim import share_windows
+    rows, claims, windows = [], {}, share_windows(event)
     for claim in HackathonPrizeClaim.objects.filter(share__event=event).order_by("pk"):
         claims.setdefault(claim.share_id, claim)
     for share in HackathonPrizeShare.objects.filter(event=event).select_related("award").order_by("award_id", "pk"):
         claim = claims.get(share.pk)
         value = claim_projection(claim) if claim else {"share_id": share.pk, "version": 0, "state": "not_given",
             "country": "", "method": "", "masked_details": "", "pan_masked": "", "verified": False}
-        rows.append({**value, "share_id": share.pk, "award_id": share.award_id, "member_id": share.member_id,
+        again, deadline = windows.get(share.pk, (False, None))
+        rows.append({**value, "paid_before": again and value["state"] == "not_given", "claim_deadline": deadline,
+                     "timezone_name": event.timezone_name, "share_id": share.pk, "award_id": share.award_id, "member_id": share.member_id,
                      "amount": share.amount, "share_state": share.state, "prize_name": share.award.prize_name})
     from .prize_access import allowed_payees
     allowed = allowed_payees(actor, event.makerspace_id)

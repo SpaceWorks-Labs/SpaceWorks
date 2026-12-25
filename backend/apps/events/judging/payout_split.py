@@ -85,7 +85,8 @@ def _remaining_split(award, standing):
     return max((award.prize.amount_per_winner or zero) - paid - forfeited, zero)
 
 
-def award_extras(award):
+def award_extras(award, again=()):
+    """`again`: the shares whose member was paid before and must give payee details again."""
     from .prize_tax import tax_settings
     prize = award.prize
     shares = lineage_shares(award).order_by("pk")
@@ -99,4 +100,4 @@ def award_extras(award):
             "tax_proposal": {"enabled": tax.prize_tds_enabled, "rate": tax.prize_tds_rate,
                              "threshold": tax.prize_tds_threshold},
             "shares": [{"id": row.pk, "member_id": row.member_id, "amount": row.amount, "state": row.state,
-                        "paid": row.member_id in paid_to} for row in shares]}
+                        "paid": row.member_id in paid_to, "paid_before": row.pk in again} for row in shares]}

@@ -219,3 +219,99 @@ def test_a_prize_amount_and_kind_are_fixed_once_a_payout_exists(paid):
     with pytest.raises(ProgrammeError):
         save_definition(world.event.pk, actor=world.manager, kind="prizes", object_id=prize.pk,
                         data=command(prize.version, kind="item"))
+
+
+# --- paid once, to be paid again (decision 2354, screens-03-r4) ------------------------------------------------
+
+def with_stage(world, award):
+    """The winning project with a stage entry, so staff can disqualify and reinstate it with the real actions."""
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.events.submissions.models_stages import SnapshotStage, SubmissionStage, SubmissionStageEntry
+    snapshot = award.submission_snapshot
+    project = snapshot.submission
+    stage = SubmissionStage.objects.create(event=world.event, position=1, name="Final build",
+                                           deadline=world.event.ends_at - timedelta(minutes=10))
+    SubmissionStageEntry.objects.create(submission=project, stage=stage, current_snapshot=snapshot,
+                                        submitted_at=timezone.now(), triage="eligible")
+    SnapshotStage.objects.create(snapshot=snapshot, stage=stage)
+    type(project).objects.filter(pk=project.pk).update(current_snapshot=snapshot)
+    return project
+
+
+def moderate(world, project, action, **fields):
+    from uuid import uuid4
+    from apps.events.submissions import moderation
+    project.refresh_from_db()
+    return getattr(moderation, action)(actor=world.manager, event_id=world.event.pk, submission_id=project.pk,
+                                       operation_id=uuid4(), expected_version=project.version, reason="Reviewed", **fields)
+
+
+def paid_back(world):
+    opened = HackathonPrizeOutcome.objects.get(kind="recovery_opened", resolution__isnull=True)
+    return prize_outcomes.resolve_recovery(world.event.pk, opened.pk, actor=world.manager, data=command(
+        0, outcome="repaid", method="bank_transfer", reference="RET-1", happened_on="2026-11-06"))
+
+
+@pytest.fixture
+def split_paid(world, settings, monkeypatch):
+    """Two members share the prize; the leader claimed in time and was paid. Then the claim window closed."""
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.events.judging import options
+    award, members = winning_award(world)
+    project = with_stage(world, award)
+    options.update(world.event.pk, actor=world.manager, data=command(0, prize_claim_days=14))
+    prize_shares.record_split(world.event.pk, award.pk, actor=world.manager, data=command(0, shares=[
+        {"member_id": members[0], "amount": "600.00"}, {"member_id": members[1], "amount": "400.00"}]))
+    checker = make_staff(world.space, username="fin-again")
+    share = claim_verified(world, settings, award, members, verifier=checker)
+    first = record(world, award, actor=world.manager, recipient_id=members[0])
+    monkeypatch.setattr(prize_claims, "claim_deadline", lambda event: timezone.now() - timedelta(days=1))
+    sent = []
+    monkeypatch.setattr("apps.events.judging.prize_notices.emit",
+                        lambda **kw: sent.append((kw["event"], kw["recipient"].pk)))
+    return world, award, members, project, checker, share, first, sent
+
+
+@pytest.mark.parametrize("way", ["reversed", "reinstated"])
+def test_a_winner_whose_payment_did_not_stand_claims_again_after_the_window_closed(split_paid, settings, way):
+    from django.utils import timezone
+    world, award, members, project, checker, share, first, sent = split_paid
+    if way == "reversed":
+        payouts.reverse_payout(world.event.pk, first["id"], actor=world.manager, data=command(0, reason="Bank sent it back"))
+    else:
+        moderate(world, project, "triage", triage="ineligible")
+        paid_back(world)
+        assert ("prize_claim_reopened", members[0]) not in sent  # disqualified: nothing to claim yet
+        moderate(world, project, "reinstate")
+        assert HackathonPrizeOutcome.objects.get(kind="reinstated").payout_id == first["id"]
+    assert sent.count(("prize_claim_reopened", members[0])) == 1
+    with pytest.raises(ProgrammeError) as no_details:
+        record(world, award, actor=world.manager, recipient_id=members[0])
+    assert no_details.value.detail["code"] == "claim_not_verified"
+
+    mine = next(row for row in prize_reads.my_prizes(user(members[0]), world.space.pk) if row["award_id"] == award.pk)
+    assert mine["paid_before"] and "claim" in mine["allowed_actions"] and mine["claim_deadline"] > timezone.now()
+    assert mine["kept_payee"] == {"country": "IN", "method": "upi", "tax_id_on_file": False}
+    rows = {row["member_id"]: row for row in prize_reads.staff_claims(world.event, actor=world.manager)}
+    assert (rows[members[0]]["paid_before"], rows[members[1]]["paid_before"]) == (True, False)
+    assert rows[members[0]]["claim_deadline"] > timezone.now() > rows[members[1]]["claim_deadline"]
+    listed = next(row for row in payouts.payable_awards(world.event) if row["id"] == award.pk)
+    assert {row["member_id"]: row["paid_before"] for row in listed["shares"]} == {members[0]: True, members[1]: False}
+
+    def forfeit(share_id):
+        return prize_outcomes.forfeit(world.event.pk, award.pk, actor=world.manager,
+                                      data=command(0, share_id=share_id, note="No answer"))
+    with pytest.raises(ProgrammeError) as still_open:
+        forfeit(share.pk)
+    assert still_open.value.detail["code"] == "claim_window_open"
+
+    claim_verified(world, settings, award, members, verifier=checker)
+    second = record(world, award, actor=world.manager, recipient_id=members[0])
+    assert second["id"] != first["id"] and second["replaces_id"] == (first["id"] if way == "reinstated" else None)
+    # The member who never claimed keeps the ordinary window: closed, and staff may forfeit the share.
+    with pytest.raises(ProgrammeError) as closed:
+        prize_claims.submit(world.event.pk, award.pk, actor=user(members[1]), data=command(0, **payee()))
+    assert closed.value.detail["code"] == "claim_window_closed"
+    assert forfeit(HackathonPrizeShare.objects.get(award=award, member_id=members[1]).pk)["kind"] == "forfeited"

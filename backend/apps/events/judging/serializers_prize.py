@@ -136,6 +136,15 @@ class StaffClaimRow(ClaimRead):
     member_name = serializers.CharField(**NAME)
     amount = MoneyField(**MONEY)
     share_state = serializers.CharField()
+    paid_before = serializers.BooleanField(help_text="Paid once, came back: payee details are needed again.")
+    claim_deadline = serializers.DateTimeField(allow_null=True, help_text="This person's own claim window.")
+    timezone_name = serializers.CharField(help_text="The event's zone; show the deadline in it.")
+
+
+class KeptPayee(ClosedSerializer):
+    country = serializers.CharField(allow_blank=True)
+    method = serializers.CharField(allow_blank=True)
+    tax_id_on_file = serializers.BooleanField()
 
 
 class MyPrizeRead(ClosedSerializer):
@@ -153,6 +162,9 @@ class MyPrizeRead(ClosedSerializer):
     my_payout = serializers.DictField(allow_null=True, help_text="gross, tds, net, currency, paid_on of my payout.")
     claim = ClaimRead(allow_null=True)
     claim_deadline = serializers.DateTimeField(allow_null=True)
+    paid_before = serializers.BooleanField(help_text="My earlier payment did not stand; I can be paid again.")
+    kept_payee = KeptPayee(allow_null=True, help_text="What the space still holds of my earlier claim, to confirm. "
+                           "Account details are erased once a prize is paid.")
     timezone_name = serializers.CharField(help_text="The event's zone; show the deadline in it (line-web-02-r3 F4).")
     is_leader = serializers.BooleanField()
     allowed_actions = serializers.ListField(child=serializers.CharField())

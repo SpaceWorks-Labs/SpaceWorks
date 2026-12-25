@@ -131,6 +131,8 @@ FEATURE_EVENTS[F.EVENTS] += ("application_stage_advanced", "attendance_confirmat
 FEATURE_EVENTS[F.EVENTS] += ("finalists_announced", "prize_payout_recorded")
 # Decision 301 (prize review): the prize steps that told nobody.
 FEATURE_EVENTS[F.EVENTS] += ("prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened")
+# Decision 2354: a winner whose earlier payment did not stand can claim again.
+FEATURE_EVENTS[F.EVENTS] += ("prize_claim_reopened",)
 # Decision 628: a recorded prize hand-over tells its winner; opening the feedback survey tells the attendees.
 FEATURE_EVENTS[F.EVENTS] += ("prize_fulfilled", "feedback_survey_opened")
 # r2-peoples-choice (#181): People's choice voting opened (a per-event switch, off by default).

@@ -121,6 +121,7 @@ EVENTS = (
     ('events', 'prize_claim_verified'),
     ('events', 'prize_forfeited'),
     ('events', 'prize_recovery_opened'),
+    ('events', 'prize_claim_reopened'),
     ('events', 'prize_fulfilled'),
     ('events', 'feedback_survey_opened'),
     ('events', 'peoples_choice_open'),

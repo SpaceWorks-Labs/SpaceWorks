@@ -11,7 +11,8 @@
 - `HackathonPrizeOutcome` (G4/G5/G8/G16): append-only facts about an award that are not a payout:
   a non-cash prize handed over or shipped, a prize the sponsor paid directly, a forfeited prize after
   the claim window, and money owed back after a post-payout disqualification (opened, repaid,
-  waived). Only `recovery_repaid` touches the ledger (a receipt); nothing here ever moves money.
+  waived), and `reinstated`: the team may win again, from this moment. Only `recovery_repaid` touches the
+  ledger (a receipt); nothing here ever moves money.
 """
 
 from django.conf import settings
@@ -24,7 +25,8 @@ from .models_base import AppendOnly, EventOwned
 from apps.payments.money_model import MoneyDecimalField
 
 SHARE_STATES = ("proposed", "confirmed", "declined", "forfeited")
-OUTCOME_KINDS = ("fulfilled", "sponsor_paid", "forfeited", "recovery_opened", "recovery_repaid", "recovery_waived")
+OUTCOME_KINDS = ("fulfilled", "sponsor_paid", "forfeited", "recovery_opened", "recovery_repaid", "recovery_waived",
+                 "reinstated")
 
 
 class HackathonPrizeShare(EventOwned):
@@ -85,10 +87,11 @@ class HackathonPrizeOutcome(AppendOnly):
             models.CheckConstraint(condition=Q(kind__in=OUTCOME_KINDS), name="ev_prize_outcome_kind"),
             models.CheckConstraint(condition=Q(amount__isnull=True) | Q(amount__gt=0), name="ev_prize_outcome_amount"),
             models.CheckConstraint(condition=(Q(kind__in=("recovery_repaid", "recovery_waived"), resolves__isnull=False)
-                                              | (~Q(kind__in=("recovery_repaid", "recovery_waived"))
+                                              | Q(kind="reinstated")
+                                              | (~Q(kind__in=("recovery_repaid", "recovery_waived", "reinstated"))
                                                  & Q(resolves__isnull=True))), name="ev_prize_outcome_resolves"),
             models.CheckConstraint(condition=Q(ledger_entry__isnull=True) | Q(kind="recovery_repaid"),
                                    name="ev_prize_outcome_ledger"),
             models.CheckConstraint(condition=Q(award__isnull=False) | (Q(payout__isnull=False) & Q(
-                kind__in=("recovery_opened", "recovery_repaid", "recovery_waived"))), name="ev_prize_outcome_subject"),
+                kind__in=("recovery_opened", "recovery_repaid", "recovery_waived", "reinstated"))), name="ev_prize_outcome_subject"),
         ]

@@ -8,6 +8,7 @@
 - G16 `recovery_opened` / `recovery_repaid` / `recovery_waived`: a winner disqualified AFTER a
   payout owes the money back. Opening never charges anyone; when staff record that it was repaid,
   a ledger RECEIPT (domain events, category prize_recovery) is written in the same transaction.
+- `reinstated`: the team may win again (`prize_reclaim`).
 
 Who records: RECORD_PAYMENT holders or the Event Manager (C-38), behind `events.prize_payouts`.
 """
@@ -84,7 +85,7 @@ def fulfil(event_id, award_id, *, actor, data):
 def forfeit(event_id, award_id, *, actor, data):
     """G4: after the claim window, staff mark an unpaid prize (or one unpaid share) forfeited."""
     from .payout_split import lineage_shares
-    from .prize_claims import claim_deadline
+    from .prize_reclaim import claim_window
     from .prize_access import read_key
     from .prize_claims import clear_locked
     from .prize_access import event_for_money
@@ -100,14 +101,15 @@ def forfeit(event_id, award_id, *, actor, data):
     with read_key(event.makerspace_id), mutation(event_id, actor, owner=True, gate=gate, capability_command="judging.prize_outcomes.forfeit", capability_context={'data': data}) as (event, _):
         def run():
             award = _award(event, award_id)
-            deadline = claim_deadline(event)
-            if deadline is None or timezone.now() <= deadline:
-                raise ProgrammeError("claim_window_open", gettext("A prize is forfeited only after its claim window closes."))
             share = None
             if values.get("share_id"):
                 share = lineage_shares(award).select_for_update().filter(pk=values["share_id"]).first()
                 if share is None:
                     raise Http404
+            deadline = claim_window(event, award, share)
+            if deadline is None or timezone.now() <= deadline:
+                raise ProgrammeError("claim_window_open", gettext("A prize is forfeited only after its claim window closes."))
+            if share is not None:
                 from .prize_lineage import standing_payouts
                 if share.state == "forfeited":
                     raise ProgrammeError("already_settled", gettext("This prize is already settled."))
@@ -134,20 +136,24 @@ def forfeit(event_id, award_id, *, actor, data):
         return command(event, actor, values, path=f"prize-awards/{award_id}/forfeit", run=run)
 
 
-def open_recoveries_locked(*, event, project, actor, reason="disqualified"):
-    """G16, inside the disqualifying transaction: every standing payout to this project's winning
-    snapshots opens one recovery (amount owed back). It never charges the member."""
+def project_payouts(event, project):
+    """Every payout made to this project's winning snapshots."""
     from django.db.models import Q
     from .models_results import EventAward
     from apps.events.models import SubmissionSnapshot
     snapshots = SubmissionSnapshot.objects.filter(submission_id=project.pk).values("pk")
     awards = EventAward.objects.filter(submission_snapshot_id__in=snapshots).values("pk")
     # A People's choice payout (#181) names its winning standing instead of an award; it is recovered too.
-    payouts = HackathonPrizePayout.objects.filter(
+    return HackathonPrizePayout.objects.filter(
         Q(award_id__in=awards) | Q(peoples_choice_standing__submission_snapshot_id__in=snapshots),
-        event=event, kind="payout", reversal__isnull=True).select_related("award")
+        event=event, kind="payout").select_related("award")
+
+
+def open_recoveries_locked(*, event, project, actor, reason="disqualified"):
+    """G16, inside the disqualifying transaction: every standing payout to this project's winning
+    snapshots opens one recovery (amount owed back). It never charges the member."""
     opened = []
-    for payout in payouts.order_by("pk"):
+    for payout in project_payouts(event, project).filter(reversal__isnull=True).order_by("pk"):
         if HackathonPrizeOutcome.objects.filter(payout=payout, kind="recovery_opened").exists():
             continue
         note = gettext("Withdrawn after payout") if reason == "withdrawn" else gettext("Disqualified after payout")
@@ -198,6 +204,8 @@ def resolve_recovery(event_id, outcome_id, *, actor, data):
             if entry is not None:  # Literal actions, so the audit catalogue labels each one.
                 record(actor, "event.prize.recovery_repaid", makerspace=event.makerspace, target=row,
                        meta={"event_id": event.pk, "outcome_id": row.pk, "ledger_entry_id": entry.pk})
+                from .prize_reclaim import tell_paid_again
+                tell_paid_again(event, opened.payout, f"outcome:{row.pk}")
             else:
                 record(actor, "event.prize.recovery_waived", makerspace=event.makerspace, target=row,
                        meta={"event_id": event.pk, "outcome_id": row.pk, "ledger_entry_id": None})

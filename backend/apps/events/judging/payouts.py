@@ -187,6 +187,8 @@ def reverse_payout(event_id, payout_id, *, actor, data):
                 ledger_entry=payout.ledger_entry, recorded_by=actor)
             record(actor, "event.prize.payout_reversed", makerspace=event.makerspace, target=row,
                    meta={"event_id": event.pk, "payout_id": payout.pk, "ledger_entry_id": payout.ledger_entry_id})
+            from .prize_reclaim import tell_paid_again
+            tell_paid_again(event, payout, f"reversal:{row.pk}")
             return projection(row)
         return command(event, actor, values, path=f"prize-payouts/{payout_id}/reverse", run=run)
 
@@ -237,11 +239,13 @@ def payable_awards(event):
         return []
     from .payout_split import award_extras
     from .prize_lineage import standing_payouts
+    from .prize_reclaim import asked_again
     from .provider_values import snapshot_is_eligible
+    again = asked_again(event)
     return [{"id": award.pk, "prize_name": award.prize_name, "rank": award.rank,
              "title": project.title, "members": [{"member_id": pk} for pk in project.member_ids],
              "amount_per_winner": award.prize.amount_per_winner, "paid": standing_payouts(award).exists(),
-             **award_extras(award)}
+             **award_extras(award, again)}
             for award in EventAward.objects.select_related("prize").filter(
                 result_id=state.current_announcement.result_id).order_by("prize_id", "rank")
             if snapshot_is_eligible(event.pk, award.submission_snapshot_id)

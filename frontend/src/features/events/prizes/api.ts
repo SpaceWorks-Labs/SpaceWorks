@@ -10,7 +10,10 @@ import { command, type Page } from '../hackathonGallery/types';
 /** `currency` is the space currency every amount on the prize is in (regenerated types will carry it). */
 export type MyPrize = Omit<MyPrizeRead, "total"> & { currency?: string; total?: string | null;
   /** The event zone (line-web-02-r3 F4); optional until the generated types are refreshed. */
-  timezone_name?: string };
+  timezone_name?: string;
+  /** My earlier payment did not stand (decision 2354): what the space still holds of that claim, to confirm. */
+  paid_before?: boolean; kept_payee?: KeptPayee | null };
+export type KeptPayee = { country: string; method: string; tax_id_on_file: boolean };
 export type PrizeScope = { makerspaceId: number; actorId: number };
 export type PrizeCommand = { eventId: number; suffix: string; version: number; fields?: Record<string, unknown> };
 

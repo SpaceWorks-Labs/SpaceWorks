@@ -40,11 +40,13 @@ export function PrizeCard({ prize, makerspaceId, actorId, pending, send }: {
     </dl> : null}
     {claim && claim.state !== 'not_given' ? <p className="text-sm">{(claim.masked_details ? t`Payee details: ${ph({ country: claim.country })} · ${ph({ paymentMethodLabel: paymentMethodLabel(claim.method) })} · ${ph({ maskedDetails: claim.masked_details })}` : t`Payee details: ${ph({ country: claim.country })} · ${ph({ paymentMethodLabel: paymentMethodLabel(claim.method) })}`)}{claim.pan_masked ? <>{" · "}{t`PAN ${ph({ pan: claim.pan_masked })}`}</> : null}
       {' · '}{claim.verified ? t`verified by finance` : t`waiting for finance to check`}</p> : null}
+    {prize.paid_before && can('claim') && !closed && (!claim || claim.state === 'not_given')
+      ? <p className="text-sm text-warn-ink">{t`Your earlier payment did not stand. Give your payee details again.`}</p> : null}
     {deadline && !payout ? <p className="text-sm text-muted">{deadline > new Date() ? t`Claim by ${ph({ when: when(prize.claim_deadline) })}.`
       : t`The claim window closed on ${ph({ when: when(prize.claim_deadline) })}.`}</p> : null}
     {mode === 'split' ? <PrizeSplitEditor makerspaceId={makerspaceId} eventId={prize.event_id} actorId={actorId} pending={pending} currency={prize.currency ?? ''} awardTotal={prize.total}
       onCancel={() => setMode('idle')} onSubmit={shares => run(`prize-awards/${prize.award_id}/split/`, 0, { shares })} /> : null}
-    {mode === 'claim' ? <PrizeClaimForm templates={prize.payee_templates} askPan={prize.tax_id_requested} pending={pending}
+    {mode === 'claim' ? <PrizeClaimForm templates={prize.payee_templates} askPan={prize.tax_id_requested} pending={pending} kept={prize.kept_payee}
       onCancel={() => setMode('idle')} onSubmit={fields => run(`prize-awards/${prize.award_id}/claim/`, 0, fields)} /> : null}
     {mode === 'idle' ? <div className="flex flex-wrap gap-2">
       {can('confirm_share') && share ? <button type="button" className="desk-button-primary min-h-11" disabled={pending}

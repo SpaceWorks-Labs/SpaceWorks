@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { Field } from '../../../components/ui';
 import type { PayeeTemplate } from '../../../generated/api';
+import type { KeptPayee } from './api';
 
 const methodLabels = (): Record<string, string> => ({
   bank_transfer: t`Bank transfer`, upi: t`UPI`, paypal: t`PayPal`, wise: t`Wise`, cash: t`Cash`, cheque: t`Cheque`, other: t`Other`,
@@ -16,11 +17,13 @@ const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
 export type ClaimFields = { country: string; method: string; details: Record<string, string>; pan?: string };
 
-/** Where to pay this winner, from the space's accepted payee templates (G4), plus an optional PAN (#181). */
-export function PrizeClaimForm({ templates, askPan, pending, onSubmit, onCancel }: {
-  templates: PayeeTemplate[]; askPan: boolean; pending: boolean; onSubmit: (fields: ClaimFields) => void; onCancel: () => void;
+/** Where to pay this winner, from the space's accepted payee templates (G4), plus an optional PAN (#181).
+ *  `kept` is what an earlier claim left behind: country and method start chosen, a tax ID on file need not be typed again. */
+export function PrizeClaimForm({ templates, askPan, pending, kept, onSubmit, onCancel }: {
+  templates: PayeeTemplate[]; askPan: boolean; pending: boolean; kept?: KeptPayee | null; onSubmit: (fields: ClaimFields) => void; onCancel: () => void;
 }) {
-  const [choice, setChoice] = useState(templates.length === 1 ? 0 : -1);
+  const [choice, setChoice] = useState(() => templates.length === 1 ? 0
+    : templates.findIndex(row => row.country === kept?.country && row.method === kept?.method));
   const [details, setDetails] = useState<Record<string, string>>({});
   const [pan, setPan] = useState('');
   const template = choice >= 0 ? templates[choice] : undefined;
@@ -51,7 +54,8 @@ export function PrizeClaimForm({ templates, askPan, pending, onSubmit, onCancel 
         <input className="desk-input min-h-11" autoComplete="off" maxLength={200} required={field.required}
           value={details[field.key] ?? ''} onChange={event => setDetails(value => ({ ...value, [field.key]: event.target.value }))} />
       </Field>)}
-      {askPan ? <Field label={t`PAN (optional)`} hint={t`Five letters, four digits, one letter; stored encrypted and shown only masked.`}
+      {askPan ? <Field label={t`PAN (optional)`} hint={kept?.tax_id_on_file ? t`We still have the PAN you gave before. Leave this empty to keep it.`
+        : t`Five letters, four digits, one letter; stored encrypted and shown only masked.`}
         error={panBad ? t`Enter a valid PAN, for example ABCDE1234F.` : undefined}>
         <input className="desk-input min-h-11" autoComplete="off" maxLength={10} value={pan}
           onChange={event => setPan(event.target.value.toUpperCase())} />

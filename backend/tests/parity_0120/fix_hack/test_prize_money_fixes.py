@@ -158,7 +158,8 @@ def test_prize_step_notices_are_in_the_catalogue_and_gated_by_the_payout_capabil
     from apps.integrations.notification_catalog import FEATURE_EVENTS
     from apps.integrations.notification_catalog_sources import EVENT_SOURCES
     from apps.integrations.notification_enums import NotificationFeature as F
-    for name in ("prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened", "prize_fulfilled"):
+    for name in ("prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened", "prize_fulfilled",
+                 "prize_claim_reopened"):
         assert name in FEATURE_EVENTS[F.EVENTS]
         assert EVENT_SOURCES[(F.EVENTS, name)] == "events.prize_payouts"
 

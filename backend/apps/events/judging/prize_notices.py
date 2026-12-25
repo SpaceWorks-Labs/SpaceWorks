@@ -1,7 +1,8 @@
 """Hack-money: the prize steps that told nobody now tell the winner.
 
 `prize_split_proposed` (confirm your share), `prize_claim_verified` (your payee details were accepted),
-`prize_forfeited`, `prize_fulfilled` (decision 628) and `prize_recovery_opened`. One personal source, delivered through the existing outbox:
+`prize_forfeited`, `prize_fulfilled` (decision 628) `prize_recovery_opened` and
+`prize_claim_reopened` (decision 2354). One personal source, delivered through the existing outbox:
 translated in the recipient's language, preferences and quiet hours respected, fanned out by Celery
 (`deferred_fanout`). Rows are re-read at delivery only for "is the space still live"; the text is rendered
 at emit time from ids captured at decision time, so a later correction cannot drop it.
@@ -29,6 +30,9 @@ KINDS = {
     "prize_recovery_opened": (gettext_noop("A prize payment for %(title)s needs attention"),
                               gettext_noop("The result of %(title)s changed after your prize was paid, so the "
                                       "organisers opened a recovery for it. They will contact you.")),
+    "prize_claim_reopened": (gettext_noop("You can claim your prize for %(title)s again"),
+                             gettext_noop("Your earlier payment for %(title)s did not stand, so you can be paid again. "
+                                     "Open your prizes, check your payee details and give them again.")),
 }
 
 

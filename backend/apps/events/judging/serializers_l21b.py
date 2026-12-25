@@ -171,6 +171,7 @@ class PrizeShareRow(ClosedSerializer):
     amount = MoneyField(max_digits=13, decimal_places=3)
     state = serializers.CharField()
     paid = serializers.BooleanField()
+    paid_before = serializers.BooleanField(help_text="Paid once, came back: payee details are needed again.")
 
 
 class PrizeTeamMember(ClosedSerializer):

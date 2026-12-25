@@ -35,6 +35,7 @@ export function ReinstateDialog({ eventId, project, onClose }: {
       {reinstate.isPending ? <><BoxArt size={16} mono />{t`Reinstating…`}</> : t`Reinstate project`}</button></div>}>
     <div className="grid gap-4">
       <p className="text-sm text-muted">{t`The project becomes eligible again. Judging assignments it lost come back to judges who can still judge it, with their earlier scores. An open entry-fee refund is cancelled.`}</p>
+      <p className="text-sm text-muted">{t`If the team paid a prize back, the prize is owed to them again and the winner is asked for payee details.`}</p>
       <Field label={t`Reason`} hint={t`Recorded in the event history.`}>
         <textarea className="desk-input min-h-24" maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></Field>
       {reinstate.error ? <ErrorText message={commandErrorText(reinstate.error)} /> : null}

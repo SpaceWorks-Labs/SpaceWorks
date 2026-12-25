@@ -117,6 +117,24 @@ describe('My prizes after the claim window', () => {
     expect(screen.queryByRole('button', { name: 'Split with my team' })).toBeNull();
     expect(screen.getByText(/The claim window closed on/)).toBeInTheDocument();
   });
+  it('asks a winner whose earlier payment did not stand for details again, with what is still on file chosen (decision 2354)', async () => {
+    const bank = { ...template, method: 'bank_transfer', template_key: 'in_bank_transfer' };
+    prizes.rows = [prize({ claim_deadline: '2999-01-01T00:00:00Z', allowed_actions: ['claim'], payee_templates: [bank, template], tax_id_requested: true,
+      paid_before: true, kept_payee: { country: 'IN', method: 'upi', tax_id_on_file: true },
+      claim: { share_id: 8, version: 4, state: 'not_given', country: '', method: '', masked_details: '', pan_masked: '', verified: false } })];
+    const { container } = render(<MyPrizes scope={scope} />);
+    expect(screen.getByText('Your earlier payment did not stand. Give your payee details again.')).toBeVisible();
+    expect(screen.getByText(/^Claim by/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Claim this prize' }));
+    expect(screen.getByLabelText('Country and method')).toHaveValue('1');
+    expect(screen.getByText('We still have the PAN you gave before. Leave this empty to keep it.')).toBeVisible();
+    await expectNoA11yViolations(container);
+  });
+  it('says nothing of an earlier payment to a winner who was never paid', () => {
+    prizes.rows = [prize({ paid_before: false })];
+    render(<MyPrizes scope={scope} />);
+    expect(screen.queryByText(/did not stand/)).toBeNull();
+  });
   it('shows a share with its currency and its state in words', () => {
     prizes.rows = [{ ...prize({ allowed_actions: [], my_share: { id: 1, award_id: 5, member_id: 17, amount: '4500.00', state: 'confirmed', version: 1, confirmed_at: null } }), currency: 'inr' }];
     render(<MyPrizes scope={scope} />);

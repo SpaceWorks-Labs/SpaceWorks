@@ -20,7 +20,8 @@ def test_each_prize_step_tells_the_winner_once_and_a_replay_or_unknown_step_none
     # prize_split_proposed (leader proposes a split), prize_claim_verified (organiser verifies payee details),
     # prize_forfeited (claim window closed), prize_recovery_opened (a paid prize was later corrected) and
     # prize_fulfilled (decision 628: a non-cash prize was recorded as handed over).
-    kinds = ["prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened", "prize_fulfilled"]
+    kinds = ["prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened", "prize_fulfilled",
+             "prize_claim_reopened"]  # decision 2354: an earlier payment did not stand
     assert set(KINDS) == set(kinds)
     for number, kind in enumerate(kinds, 40):
         assert told(event, kind) == []

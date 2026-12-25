@@ -108,7 +108,16 @@ def on_disqualified(*, event, project, actor):
 
 
 def on_reinstated(*, event, project, actor):
-    """E-B4 (D7), inside the reinstating transaction. Reinstating charges nothing, so a project whose fee
+    """Inside the reinstating transaction: the entry fee first, because it may refuse; then the prize money.
+    True when an open entry-fee refund case was voided."""
+    from apps.events.judging.prize_reclaim import on_team_reinstated_locked
+    voided = _reinstated_fee(event=event, project=project, actor=actor)
+    on_team_reinstated_locked(event=event, project=project, actor=actor)
+    return voided
+
+
+def _reinstated_fee(*, event, project, actor):
+    """E-B4 (D7). Reinstating charges nothing, so a project whose fee
     was already refunded (or whose refund staff approved) is refused: it would stand submitted unpaid. An
     OPEN disqualification refund case is voided; a kept or waived fee needs nothing. True when voided."""
     from apps.payments.models import Payment, RefundCase

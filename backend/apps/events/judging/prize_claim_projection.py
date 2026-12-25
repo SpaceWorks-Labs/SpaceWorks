@@ -4,6 +4,15 @@ import json
 from .prize_tax import mask_pan
 
 
+def kept_payee(claim):
+    """What a payment leaves behind (decision 2354): the winner confirms it instead of choosing again.
+
+    The account details themselves are erased when a prize is paid, so they are typed again."""
+    if claim is None or not claim.cleared_at:
+        return None
+    return {"country": claim.country, "method": claim.method, "tax_id_on_file": bool(claim.pan)}
+
+
 def claim_projection(claim):
     """Masked only. Call with the tenant key prepared; without it the details show as 'on file'."""
     from apps.payments.event_payouts.templates import masked_details

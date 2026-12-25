@@ -38,26 +38,26 @@ def rows_for(space):
     from apps.events.judging.payout_split import award_status
     from apps.events.judging.prize_claims import claim_deadline
     from apps.events.judging.prize_reads import current_awards
+    from apps.events.judging.prize_reclaim import claim_window
     from apps.events.models import Event
     money = currency(space)
     rows = []
     for event in Event.objects.filter(makerspace=space).order_by("starts_at", "pk"):
-        deadline = None
         for award in current_awards(event).order_by("prize_id", "rank"):
             status = award_status(award)
             recoveries = HackathonPrizeOutcome.objects.filter(award=award, kind="recovery_opened",
                                                               resolution__isnull=True).count()
             if status not in OPEN and not recoveries:
                 continue
-            deadline = deadline or claim_deadline(event)
             outstanding = _outstanding(award, status)
+            due = claim_window(event, award)  # a winner who must be paid again has a fresh window
             rows.append({"event_id": event.pk, "event": event.title, "prize": award.prize_name, "rank": award.rank,
                          "kind": award.prize.kind, "funding": award.prize.funding, "status": status,
                          "currency": money, "amount_outstanding": outstanding, "open_recoveries": recoveries,
-                         "claim_deadline": deadline.isoformat() if deadline else None})
+                         "claim_deadline": due.isoformat() if due else None})
         # #181: People's choice winners owe or are owed like judged awards (no winner named).
         from apps.events.judging.peoples_choice_money import report_rows
-        rows.extend(report_rows(event, money, lambda: deadline or claim_deadline(event)))
+        rows.extend(report_rows(event, money, lambda: claim_deadline(event)))
     return rows
 
 

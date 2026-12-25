@@ -83,6 +83,23 @@ it('names the person and the prize on claims, and moves focus to revealed detail
   expect(revealed).toHaveTextContent('Asha Rao'); expect(revealed).toHaveFocus();
 });
 
+it('tells staff to ask a winner who was paid before for payee details again, and until when (decision 2354)', async () => {
+  const row = { share_id: 5, version: 3, state: 'not_given', country: '', method: '', masked_details: '', pan_masked: '', verified: false,
+    award_id: 9, member_id: 7, member_name: 'Asha Rao', prize_name: 'Best build', amount: '10.00', share_state: 'confirmed',
+    paid_before: true, claim_deadline: '2026-12-31T12:00:00Z', timezone_name: 'UTC' };
+  request.mockImplementation(async (url: string) => url.endsWith('prize-claims/')
+    ? page([row, { ...row, share_id: 6, member_name: 'Lin Wu', paid_before: false }]) : { currency: 'inr' });
+  wrap(<PrizeClaimsPanel scope={scope} />);
+  expect(await screen.findByText(/Paid before; ask the winner for payee details again. They can give them until .*2026/)).toBeVisible();
+  expect(screen.getByText('Paid before')).toBeVisible();
+  expect(screen.getAllByText('Not given yet')).toHaveLength(1);
+});
+
+it('says on the award which paid winner must give payee details again', () => {
+  wrap(<PrizeAwardCard scope={scope} award={award([{ ...share(1, 11, 'Asha Rao'), paid_before: true }, share(2, 12, 'Lin Wu')])} claims recording={false} currency="inr" onRecord={vi.fn()} />);
+  expect(screen.getAllByText('Paid before; ask the winner for payee details again.')).toHaveLength(1);
+});
+
 it('names the winner on a payout and asks before reversing it (F4, F16)', async () => {
   request.mockImplementation(async (url: string) => url.includes('prize-payouts/') ? { ...page([{ id: 4, prize_name: 'Best build', kind: 'payout', amount: '100.00', tds_amount: '0',
     net_amount: '100.00', currency: 'inr', method: 'upi', reference: 'U1', paid_on: '2026-11-01', recipient_id: 11, recipient_name: 'Asha Rao', allowed_actions: ['reverse'] }]), awards: [] } : { currency: 'inr' });

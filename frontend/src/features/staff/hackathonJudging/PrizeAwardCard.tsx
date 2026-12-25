@@ -29,7 +29,8 @@ export function PrizeAwardCard({ scope, award, claims, recording, currency = '',
     <p className="text-sm">{prizeKindLabel(award.kind)}{award.funding === 'sponsor_direct' ? t` · paid by the sponsor` : ''}
       {award.amount_per_winner && award.kind === 'cash' ? ` · ${formatMoney(award.amount_per_winner, currency)}` : ''}{award.value_text ? ` · ${award.value_text}` : ''}</p>
     {award.shares.length ? <ul className="grid gap-1 text-sm" aria-label={t`Shares`}>{award.shares.map(share =>
-      <li key={share.id}>{`${personName(share.member_name, share.member_id)}: ${[formatMoney(share.amount, currency), shareStateLabel(share.state), ...(share.paid ? [t`paid`] : [])].join(' · ')}`}</li>)}</ul> : null}
+      <li key={share.id}>{`${personName(share.member_name, share.member_id)}: ${[formatMoney(share.amount, currency), shareStateLabel(share.state), ...(share.paid ? [t`paid`] : [])].join(' · ')}`}
+        {share.paid_before ? <span className="block text-warn-ink">{t`Paid before; ask the winner for payee details again.`}</span> : null}</li>)}</ul> : null}
     <ErrorBlock error={actions.split.error || actions.fulfil.error || actions.forfeit.error} />
     {open && cash ? <PayoutForm key={award.shares.filter(share => share.paid).map(share => share.id).join()} award={award} recipients={unpaidConfirmed} busy={busy} currency={currency}
       onSubmit={fields => onRecord({ award_id: award.id, ...fields })} /> : null}

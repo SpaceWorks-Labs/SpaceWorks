@@ -160,7 +160,9 @@ def submit(event_id, award_id, *, actor, data):
             award = _published_award(event, award_id)
             if actor.pk not in runtime().snapshot(award.submission_snapshot_id).member_ids:
                 raise Http404
-            deadline = claim_deadline(event)
+            from .payout_split import lineage_shares
+            from .prize_reclaim import claim_window
+            deadline = claim_window(event, award, lineage_shares(award).filter(member=actor).first())
             if deadline is not None and timezone.now() > deadline:
                 raise ProgrammeError("claim_window_closed", gettext("The claim window for this prize has closed."))
             share = _share_for(event, award, actor)

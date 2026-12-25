@@ -69,3 +69,7 @@ export const LegalPage = lazy(() => import("./features/legal/LegalPage").then((m
 // The staff console and superadmin shells are visited by staff only; keeping them out of the entry chunk holds it under 500 kB.
 export const StaffApp = lazy(() => import("./features/staff/StaffApp").then((m) => ({ default: m.StaffApp })));
 export const SuperadminPage = lazy(() => import("./features/staff/PlatformApps").then((m) => ({ default: m.SuperadminPage })));
+
+// The kiosk desk and the handheld scanner are their own routes: no other page pays for them.
+export const ScannerPage = lazy(() => import("./features/kiosk/ScannerPage").then((m) => ({ default: m.ScannerPage })));
+export const PublicDeskKioskPage = lazy(() => import("./features/kiosk/PublicDeskKioskPage").then((m) => ({ default: m.PublicDeskKioskPage })));

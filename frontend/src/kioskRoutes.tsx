@@ -1,7 +1,6 @@
 import { Route, useParams } from "react-router-dom";
 
-import { PublicDeskKioskPage } from "./features/kiosk/PublicDeskKioskPage";
-import { KioskStationPage } from "./AppRoutesLazyPages";
+import { KioskStationPage, PublicDeskKioskPage } from "./AppRoutesLazyPages";
 
 // UI-FIX-ROLES M7: the single-tenant and central route tables used to disagree about the kiosk pages
 // (single had /kiosk/:stationToken only, central had the station under /m/:slug and the desk under

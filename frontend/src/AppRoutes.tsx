@@ -10,7 +10,6 @@ import { SingleTenantHome } from "./features/public/SingleTenantHome";
 import { FamilyHome, RouteFallback } from "./features/public/FamilyHome";
 import { KeyedRoute } from "./KeyedRoute";
 import { kioskRoutes } from "./kioskRoutes";
-import { ScannerPage } from "./features/kiosk/ScannerPage";
 import { useTenant } from "./lib/tenant";
 import { NotFoundPage } from "./features/NotFoundPage";
 import { PausedTenantGate, publicTenantSlug } from "./features/platformNotices/PausedTenantGate";
@@ -24,7 +23,7 @@ import {
   TechnicianOptInPage, MyMachineJobsPage, AttendanceReplyPage, CrewSignupPage, ApplicationReviewsPage,
   MachineJobPage, UseMachinePage, MySessionsPage, SupervisedSessionsPage, OAuthConsentPage, PersonalApiAccessPage,
   SpeakerClaimPage, EventDiscoverPage, PublicSelfCheckoutPage, ArchivedPayments, MemberAccountPage, PublicPrintRequestPage, PublicMachineServiceStatusPage, JobRequestPage, UnsubscribePage, LegalPage,
-  MemberProfilePage, ProfileByAccountPage, StaffApp, SuperadminPage,
+  MemberProfilePage, ProfileByAccountPage, StaffApp, SuperadminPage, ScannerPage,
 } from "./AppRoutesLazyPages";
 // Every public surface below is its own chunk. The makerspace overview stays eager
 // because almost every visit lands on it; everything else loads when its
@@ -116,8 +115,8 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
     routes = <Routes><Route path="/display" element={<SpaceDisplayPage />} /></Routes>;
   } else if (path === "/discover" || path === "/discover/bookings") {
     routes = <Routes><Route path="/discover" element={<EventDiscoverPage />} /><Route path="/discover/bookings" element={<BookingDiscoverPage />} /></Routes>;
-  } else if (path === "/privacy" || path === "/terms") {
-    routes = <Routes><Route path="/privacy" element={<LegalPage slug="privacy" />} /><Route path="/terms" element={<LegalPage slug="terms" />} /></Routes>;
+  } else if (path === "/privacy" || path === "/terms" || path === "/imprint") {
+    routes = <Routes><Route path="/privacy" element={<LegalPage slug="privacy" />} /><Route path="/terms" element={<LegalPage slug="terms" />} /><Route path="/imprint" element={<LegalPage slug="imprint" />} /></Routes>;
   } else if (mode === "single") {
     routes = <Routes>
       <Route path="/" element={<FamilyHome />} />
@@ -287,6 +286,7 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/m/:slug/help/:sectionId/:articleSlug" element={<KeyedRoute><HelpPage /></KeyedRoute>} />
       <Route path="/m/:slug/privacy" element={<KeyedRoute><LegalPage slug="privacy" /></KeyedRoute>} />
       <Route path="/m/:slug/terms" element={<KeyedRoute><LegalPage slug="terms" /></KeyedRoute>} />
+      <Route path="/m/:slug/imprint" element={<KeyedRoute><LegalPage slug="imprint" /></KeyedRoute>} />
       <Route path="/docs/*" element={<DocsPage />} />
       {/* Public profiles: after every explicit route, before the catch-all. */}
       <Route path="/:handle" element={<KeyedRoute><PublicHandlePage /></KeyedRoute>} />

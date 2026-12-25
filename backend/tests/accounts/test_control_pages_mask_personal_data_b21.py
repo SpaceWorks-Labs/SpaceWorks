@@ -7,12 +7,18 @@ from django.contrib import admin
 from django.contrib.admin.utils import flatten_fieldsets, lookup_field
 
 from apps.accounts import admin_pii_masking as masking
+from apps.accounts import pii_presentation
 from apps.accounts.address_table import ADDRESS_ONLY
 from apps.accounts.models import User
 from apps.accounts.models_password_reset import PasswordResetEnvelope
 from apps.accounts.pii_presentation import MASK
+from apps.audit.models import AuditLog
+from apps.bookings.models import BookableSpace, Booking
 from apps.encryption.registry import fields_for
-from apps.makerspaces.models import MakerspaceMembership, MemberCard, PendingImportedMembership
+from apps.machines.models import MachineServiceRequest
+from apps.makerspaces.models import (
+    AccountProfile, MakerspaceMembership, MemberCard, MemberProfile, MemberProject, PendingImportedMembership,
+)
 from apps.operations.models_report_schedules import ReportSchedule
 from config.admin_records import ControlRecordAdmin
 from tests.accounts.control_page_columns import PERSONAL_WITH_REASON, SHOWN, shown_text
@@ -99,6 +105,78 @@ def test_a_reset_row_needs_a_window_on_its_person(monkeypatch, window):
     row = PasswordResetEnvelope(pk=1, user=user, email_normalized="ada@example.test")
     expected = {"email_normalized": "ada@example.test" if window else MASK}
     assert _read(monkeypatch, admin.site._registry[PasswordResetEnvelope], row, expected) == (expected, expected)
+
+
+def _profile_rows(shared):
+    user = User(pk=7, username="ada")
+    profile = MemberProfile(pk=1, is_visible=shared, membership=MakerspaceMembership(pk=2, user=user), bio="I weld")
+    return [AccountProfile(pk=1, user=user, is_visible=shared, bio="I weld", github_username="ada-l"), profile,
+            MemberProject(pk=1, profile=profile, public_visible=shared, title="My boat")]
+
+
+@pytest.mark.parametrize(("shared", "window"), [(True, False), (False, True), (False, False)])
+def test_a_profile_page_needs_a_window_while_others_cannot_read_it(monkeypatch, shared, window):
+    """r8 F5."""
+    from apps.makerspaces import admin_memberships
+    monkeypatch.setattr(admin_memberships, "person_pii_visible", lambda viewer, person: window and person.pk == 7)
+    for row in _profile_rows(shared):
+        words = {name: getattr(row, name) for name in ("bio", "github_username", "title") if hasattr(row, name)}
+        shown, _listed = _read(monkeypatch, admin.site._registry[type(row)], row, words)
+        assert shown == (words if shared or window else dict.fromkeys(words, MASK)), type(row).__name__
+        assert "boat" not in str(row)
+
+
+def test_a_section_the_person_hides_is_not_readable_by_others(monkeypatch):
+    from apps.makerspaces import admin_memberships
+    monkeypatch.setattr(admin_memberships, "person_pii_visible", lambda viewer, person: False)
+    row = AccountProfile(pk=1, user=User(pk=7), is_visible=True, show_about=False, bio="I weld")
+    assert _read(monkeypatch, admin.site._registry[AccountProfile], row, {"bio"})[0] == {"bio": MASK}
+
+
+@pytest.mark.parametrize("window", [False, True])
+def test_answers_to_a_form_need_a_window_on_the_space(monkeypatch, window):
+    """r8 F5."""
+    monkeypatch.setattr(masking, "pii_visible", lambda viewer, space: window and space == 4)
+    space = BookableSpace(pk=1, makerspace_id=4)
+    for row, name in ((Booking(pk=1, space=space, custom_answers={"q1": "wheelchair"}), "custom_answers"),
+                      (MachineServiceRequest(pk=1, makerspace_id=4, capability_payload={"q1": "Ada"}), "capability_payload")):
+        shown, _listed = _read(monkeypatch, admin.site._registry[type(row)], row, {name})
+        assert shown == {name: getattr(row, name) if window else MASK}
+
+
+def _details(monkeypatch, row):
+    page = admin.site._registry[AuditLog]
+    monkeypatch.setattr(masking, "is_platform_superadmin", lambda user: True)
+    request = SimpleNamespace(user=object(), method="GET", GET={})
+    names = flatten_fieldsets(page.get_fieldsets(request, row))
+    return "".join(str(lookup_field(name, row, page)[2]) for name in names if name.endswith("meta"))
+
+
+@pytest.mark.parametrize("window", [False, True])
+def test_raw_activity_details_of_a_space_need_a_window_on_it(monkeypatch, window):
+    """r8 F3."""
+    monkeypatch.setattr(pii_presentation, "pii_visible", lambda viewer, space: window and space == 4)
+    row = AuditLog(pk=1, action="member_card.revoked", makerspace_id=4, meta={"card_id": 31, "reason": "Hit a guest"})
+    text = _details(monkeypatch, row)
+    assert ("Hit a guest" in text) is window and "31" in text
+
+
+@pytest.mark.parametrize("window", [False, True])
+def test_a_platform_row_about_a_person_needs_a_window_on_that_person(monkeypatch, window):
+    monkeypatch.setattr(User.objects, "filter", lambda pk__in: [User(pk=int(pk)) for pk in pk__in if pk == "7"])
+    monkeypatch.setattr(pii_presentation, "person_pii_visible", lambda viewer, person: window and person.pk == 7)
+    row = AuditLog(pk=1, action="account.disabled", target_type="accounts.user", target_id="7", meta={"reason": "Hit a guest"})
+    assert ("Hit a guest" in _details(monkeypatch, row)) is window
+    row.target_id = "8"  # the account is gone
+    assert "Hit a guest" not in _details(monkeypatch, row)
+    merged = AuditLog(pk=2, action="account.merged", meta={"source_id": 7, "why": "Hit a guest"})
+    assert ("Hit a guest" in _details(monkeypatch, merged)) is window
+
+
+def test_a_platform_row_about_nobody_stays_readable(monkeypatch):
+    row = AuditLog(pk=1, action="platform.settings_changed", target_type="integrations.platformemailsettings",
+                   target_id="1", meta={"smtp_host": "mail.example.test"})
+    assert "mail.example.test" in _details(monkeypatch, row)
 
 
 def test_the_reset_row_of_a_platform_account_stays_readable(monkeypatch):

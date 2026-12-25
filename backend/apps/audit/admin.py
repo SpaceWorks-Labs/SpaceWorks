@@ -1,6 +1,10 @@
+import json
+
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
+from apps.audit.admin_people import details_visible
 from apps.audit.models import (
     AuditBatch,
     AuditBatchLeaf,
@@ -10,11 +14,21 @@ from apps.audit.models import (
     AuditSigningKeyRotation,
     AuditSigningKeyRotationEvent,
 )
+from apps.audit.presentation import project
 from config.admin_access import SuperuserOnlyModelAdmin
 
 
 @admin.register(AuditLog)
-class AuditLogAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class AuditLogAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+    pii_extra_fields = ("meta",)
+
+    def pii_row_visible(self, viewer, obj):
+        return details_visible(viewer, obj)
+
+    def _pii_form_display(self, field):
+        # Without a window: the details the staff console shows, never what somebody typed about a person.
+        return admin.display(description=self._label(field))(lambda obj: json.dumps(project(obj).meta, indent=2))
+
     list_display = (
         "created_at",
         "actor",

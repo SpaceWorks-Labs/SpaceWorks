@@ -86,16 +86,12 @@ PERSONAL_WITH_REASON = _with_reasons({
         axes.AccessFailureLog: http_accept ip_address path_info user_agent username
         axes.AccessLog: http_accept ip_address path_info user_agent username
         accounts.MemberClaimCode: consumed_ip""",
-    "A user name or an outside account number tells accounts apart; the account page shows it too.": """
+    "A user name or an outside account number tells accounts apart and does not say who the person is.": """
         accounts.User: username
         accounts.SocialIdentity: provider_sub
         accounts.PlatformPiiAccessGrant: subject_account()
         backup.RestoreOperation: requested_by_username_snapshot
         makerspaces.ImportedUserReconciliation: source_username""",
-    "The person writes it for a profile page that others can read.": """
-        makerspaces.AccountProfile: avatar_key bio domains education github_username headline institution interests languages links skills status_note
-        makerspaces.MemberProfile: avatar_key bio domains education github_username headline institution interests languages links skills
-        makerspaces.MemberProject: description image_key links subtitle tags title""",
     "A keyed one-way digest of an address; the address cannot be read from it.": """
         accounts.PasswordResetEnvelope: email_fingerprint
         accounts.StaffInvitation: email_hmac""",
@@ -132,7 +128,7 @@ SHOWN = _table("""
     apiclients.ApiClientImportApproval: source_catalog_sha256 source_client_ref source_entry_sha256
     apiclients.ApiKeyRequest: allowed_origins label reason resolution_note
     audit.AuditBatch: signer_fingerprint
-    audit.AuditLog: action meta target_id target_type
+    audit.AuditLog: action target_id target_type
     audit.AuditSigningKey: activation_payload fingerprint
     audit.AuditSigningKeyRotation: new_fingerprint old_fingerprint payload
     audit.AuditVerificationRun: action_filter filter_fingerprint target_id_filter target_type_filter
@@ -160,7 +156,7 @@ SHOWN = _table("""
     backup.RestoreRollbackObject: source_key source_version_id
     bookings.BookableSpace: clone_key_fingerprint clone_payload_fingerprint custom_form description image_key location
     bookings.BookableSpace: name pass_template
-    bookings.Booking: custom_answers decision_reason pricing_snapshot status_before_cancel
+    bookings.Booking: decision_reason pricing_snapshot status_before_cancel
     boxes.Box: code description kit_components label location qr_preview()
     boxes.BoxScan: box_qr() scanned_by()
     boxes.QrCode: external_value payload qr_preview()
@@ -226,7 +222,7 @@ SHOWN = _table("""
     machines.MachineConsumablePool: brand color color_hex cost_currency cost_unit label() lot_code material
     machines.MachineDocument: content_type object_key original_filename
     machines.MachineErrorLog: message
-    machines.MachineServiceRequest: capability_payload changes_code changes_message description fail_code fail_fault
+    machines.MachineServiceRequest: changes_code changes_message description fail_code fail_fault
     machines.MachineServiceRequest: failure_outcome material_note member_note payment_status pickup_code
     machines.MachineServiceRequest: pickup_location quote_digest quote_snapshot reason reject_code
     machines.MachineServiceRequest: run_consumable_color run_consumable_label run_consumable_material

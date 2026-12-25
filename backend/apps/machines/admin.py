@@ -246,6 +246,7 @@ class MachineConsumableAdjustmentAdmin(_ReadOnlyMachineChildAdmin):
 
 @admin.register(MachineServiceRequest)
 class MachineServiceRequestAdmin(PiiMaskingAdminMixin, _ReadOnlyMachineChildAdmin):
+    pii_extra_fields = ("capability_payload",)  # answers to the space's own form
     list_display = ("title", "bucket", "assigned_machine", "status", "created_at")
     list_filter = ("status", "assigned_machine", "bucket__machine")
     search_fields = ("title", "requester_name", "contact_email")

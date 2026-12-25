@@ -37,7 +37,7 @@ class BookableSpaceAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 class BookingAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
-    pii_extra_fields = ('booker_name',)
+    pii_extra_fields = ('booker_name', 'custom_answers')  # answers to the space's own form
     list_display = ('booker_name', 'space', 'starts_at', 'ends_at', 'status')
     list_filter = ('status',)
     readonly_fields = tuple(field.name for field in Booking._meta.fields)

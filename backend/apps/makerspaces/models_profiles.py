@@ -105,7 +105,7 @@ class MemberProject(models.Model):
         ordering = ("position", "id")
 
     def __str__(self):
-        return self.title
+        return f"Project {self.pk}"
 
 
 class PublicHandle(models.Model):

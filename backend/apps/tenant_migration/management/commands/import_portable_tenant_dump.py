@@ -65,10 +65,12 @@ class Command(BaseCommand):
             if options["decisions_draft"]:
                 from apps.tenant_migration.decisions_draft import write_decisions_draft
 
-                count = write_decisions_draft(actor, archive, digest, options["decisions_draft"])
+                count, notes = write_decisions_draft(actor, archive, digest, options["decisions_draft"])
                 self.stdout.write(self.style.SUCCESS(
                     f"Wrote {options['decisions_draft']} with {count} people. Nothing was imported. "
                     "Fill in every choice, then import with --decisions."))
+                for note in notes:
+                    self.stdout.write(note)
                 return
             if options["retry"]:
                 job = retry_import(actor, options["retry"], archive, digest, activate=activate)

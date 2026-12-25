@@ -28,7 +28,8 @@ def archive(tmp_path, monkeypatch):
         yield tmp_path, frozenset()
 
     monkeypatch.setattr(import_staging, "decrypted_archive", opened)
-    monkeypatch.setattr(archive_stream, "PortableArchive", lambda _root: SimpleNamespace(rows=lambda _label: iter(PEOPLE)))
+    monkeypatch.setattr(archive_stream, "PortableArchive", lambda root: SimpleNamespace(
+        root=root, rows=lambda _label: iter(PEOPLE), json=lambda name: json.loads((root / name).read_text("utf-8"))))
     monkeypatch.setattr(services_import_job, "_require_superadmin", lambda actor: None)
     monkeypatch.setattr(decisions_draft, "refuse_aborted_archive", lambda digest: None)
     return path
@@ -40,7 +41,7 @@ def _write(archive, target):
 
 def test_the_draft_has_every_person_with_empty_choices_and_no_personal_text(archive, tmp_path):
     target = tmp_path / "decisions.json"
-    assert _write(archive, target) == 2
+    assert _write(archive, target) == (2, [])
     text = target.read_text(encoding="utf-8")
     assert json.loads(text)[0] == {
         "source_user_id": "12", "masked_email": "m***@example.test", "identity_resolution": "",
@@ -107,6 +108,41 @@ def test_the_refusal_names_the_person_and_the_choice(item, missing):
         return
     with pytest.raises(SelfHostImportError, match=rf"12 \({missing}\)"):
         decisions_draft.require_complete_decisions([item])
+
+
+@pytest.mark.parametrize("signs_in, advice", [
+    (["12"], "Only 12 signs in with it: link that one, if any, and choose create_walk_in for the rest."),
+    ([], "Link at most one of them, and choose create_walk_in for the rest."),
+])
+def test_two_people_with_one_address_are_told_apart_and_nothing_is_proposed(
+        archive, tmp_path, monkeypatch, signs_in, advice):
+    monkeypatch.setitem(PEOPLE[1], "email", "Meera@example.test")
+    if signs_in:
+        (tmp_path / "global").mkdir()
+        (tmp_path / "global" / "credentials.json").write_text(json.dumps(
+            {"version": 1, "entries": [{"source_user_id": number, "envelope": "x"} for number in signs_in]}), "utf-8")
+    monkeypatch.setattr("apps.accounts.models.User.objects", SimpleNamespace(
+        filter=lambda **_kwargs: SimpleNamespace(first=lambda: object())))
+    out, target = io.StringIO(), tmp_path / "decisions.json"
+    call_command("import_portable_tenant_dump", "--archive", str(archive), "--sha256",
+                 decisions_draft.sha256_file(archive), "--actor-id", "1", "--decisions-draft", str(target), stdout=out)
+    assert f"Entries 12, 13 have the same address. {advice}" in out.getvalue()
+    assert "eera@" not in out.getvalue()
+    assert [row["target_user_id"] for row in json.loads(target.read_text(encoding="utf-8"))] == [None, None]
+
+
+@pytest.mark.parametrize("second, code, words", [
+    ({**LINKED, "source_user_id": "15", "target_user_id": "7"}, "decisions_account_twice",
+     "Entries 12, 15 all link to account 7"),
+    (NEW, "decisions_person_twice", "more than once: 12"),
+])
+def test_a_repeated_account_or_person_is_refused_before_anything_is_copied(
+        archive, tmp_path, settings, monkeypatch, second, code, words):
+    settings.BACKUP_OPS_DIR = str(tmp_path / "ops")
+    monkeypatch.setattr(selfhost_move_import, "refuse_aborted_archive", lambda digest: None)
+    with pytest.raises(SelfHostImportError, match=words) as refused:
+        selfhost_move_import.import_selfhost_move(object(), archive, "0" * 64, decisions=[LINKED, second])
+    assert refused.value.code == code and not (tmp_path / "ops").exists()
 
 
 def test_a_long_list_is_cut_and_counted():

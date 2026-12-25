@@ -32,7 +32,8 @@ def _unit(request, machine):
     return unit
 
 
-def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, reason="", metering_unit=None):
+def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, reason="", metering_unit=None,
+           retry_meta=None):
     delta = Decimal(delta).quantize(Decimal("0.01"))
     after = pool.remaining_grams + delta
     if after < 0:
@@ -57,7 +58,7 @@ def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, 
     audit.record(actor, f"machine_consumable_pool.{kind}", makerspace=pool.makerspace, target=row,
                  meta={"pool_id": pool.pk, "adjustment_id": row.pk, "quantity_delta": str(delta),
                        "remaining_grams": str(after), "request_id": getattr(service_request, "pk", None),
-                       "usage_entry_id": getattr(usage_entry, "pk", None)})
+                       "usage_entry_id": getattr(usage_entry, "pk", None), **(retry_meta or {})})
     if delta < 0 and kind != MachineConsumableAdjustment.Kind.RETIRE:
         from apps.machines.low_stock import maybe_flag_low_stock
         maybe_flag_low_stock(actor, pool)

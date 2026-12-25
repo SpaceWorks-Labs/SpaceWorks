@@ -1,4 +1,4 @@
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -104,11 +104,16 @@ class MachineConsumptionLogView(APIView):
         tags=["Admin machines"],
         summary="Log machine consumable usage",
         request=LogMachineConsumptionSerializer,
+        parameters=[OpenApiParameter(
+            "Idempotency-Key", {"type": "string", "maxLength": 64}, OpenApiParameter.HEADER,
+            description="Optional. A repeat with the same key and quantity books nothing and returns the consumable.",
+        )],
         responses={
             200: MachineConsumableSerializer,
             400: OpenApiResponse(description="Invalid quantity, insufficient stock, or consumable_product_unavailable for a dead inventory link."),
             403: OpenApiResponse(description="Machine operation is not permitted."),
             404: OpenApiResponse(description="Machine not found."),
+            409: OpenApiResponse(description="idempotency_conflict: the key was used for a different use. machine_retired: the machine is retired."),
         },
     )
     def post(self, request, pk, cid, *args, **kwargs):
@@ -121,6 +126,7 @@ class MachineConsumptionLogView(APIView):
                 request.user,
                 _consumable_ref(cid),
                 serializer.validated_data["quantity"],
+                idempotency_key=request.headers.get("Idempotency-Key", ""),
             )
         except InsufficientStock as exc:
             raise ValidationError({"quantity": str(exc)}) from None

@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.audit.command_retry import mutation_retry
 from apps.core.lock_order import lock_makerspaces
 from apps.inventory.restock_mark import rearm
 from apps.machines.consumable_scope import pool_serves_machine
@@ -164,19 +165,28 @@ def reconcile_request(service_request, actor, *, actual_grams, reason=""):
 
 
 @transaction.atomic
-def correct_pool(pool, actor, *, quantity_delta, reason):
+def correct_pool(pool, actor, *, quantity_delta, reason, idempotency_key=""):
     if not str(reason).strip():
         raise ValidationError({"reason": gettext("A correction reason is required.")})
+    signed = _signed_grams(quantity_delta, "quantity_delta")
     locked = _locked_pool(pool)
+    # Before the retired check: a repeat of a saved correction is answered as saved, whatever happened to the pool since.
+    prior, retry_meta = mutation_retry(
+        locked, actor=actor, key=idempotency_key, actions=("machine_consumable_pool.correction",),
+        payload=[str(signed), str(reason).strip()], area="machine-pool",
+        lookup={"target_type": MachineConsumableAdjustment._meta.label_lower, "meta__pool_id": locked.pk},
+    )
+    if prior is not None:
+        return locked
     if not locked.is_active:
         raise ConsumablePoolRetired()
-    signed = _signed_grams(quantity_delta, "quantity_delta")
     delta = abs(signed)
     if signed < 0:
         delta = -delta
     if not delta:
         raise ValidationError({"quantity_delta": gettext("Adjustment cannot be zero.")})
-    _apply(locked, actor, kind=MachineConsumableAdjustment.Kind.CORRECTION, delta=delta, reason=reason)
+    _apply(locked, actor, kind=MachineConsumableAdjustment.Kind.CORRECTION, delta=delta, reason=reason,
+           retry_meta=retry_meta)
     return locked
 
 

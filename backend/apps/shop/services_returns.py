@@ -8,18 +8,16 @@ or decline in the refund queue: nothing is refunded automatically (#59). An orde
 every unit came back is marked `refunded`.
 """
 
-import json
 from datetime import timedelta
 from decimal import ROUND_DOWN, Decimal
 
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
-from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext
 
 from apps.core.lock_order import lock_related_makerspaces
-from apps.audit import services as audit
+from apps.audit import command_retry, services as audit
 from apps.payments.money import quantize_money
 
 from .errors import ShopRefused
@@ -31,24 +29,7 @@ RETURNABLE = (ShopOrder.Status.PAID, ShopOrder.Status.READY, ShopOrder.Status.CO
 
 def mutation_retry(target, *, actor, key, actions, payload):
     """Read the append-only command receipt while the caller holds the target row lock."""
-    key = (key or "").strip()
-    if not key:
-        return None, {}
-    if len(key) > 64:
-        from rest_framework.exceptions import ValidationError
-
-        raise ValidationError({"code": "idempotency_key_invalid", "detail": gettext("The Idempotency-Key is too long.")})
-    from apps.audit.models import AuditLog
-
-    scope = f"{target._meta.label_lower}:{target.pk}"
-    identity = salted_hmac(f"shop-retry-key:{scope}", key, algorithm="sha256").hexdigest()
-    digest = salted_hmac("shop-retry-intent", json.dumps([actor.pk, payload], sort_keys=True),
-                         algorithm="sha256").hexdigest()
-    prior = AuditLog.objects.filter(makerspace_id=target.makerspace_id, target_type=target._meta.label_lower,
-                                   target_id=str(target.pk), action__in=actions, meta__retry_key=identity).first()
-    if prior is not None and prior.meta["retry_digest"] != digest:
-        raise ShopRefused("idempotency_conflict", gettext("That Idempotency-Key was used for a different change."))
-    return prior, {"retry_key": identity, "retry_digest": digest}
+    return command_retry.mutation_retry(target, actor=actor, key=key, actions=actions, payload=payload, area="shop")
 
 
 def with_return_totals(lines):

@@ -180,12 +180,17 @@ class MachineServicePrinterPoolAdjustmentView(APIView):
     @extend_schema(summary="Adjust machine consumable stock", tags=["Admin machine service"], request=PrinterPoolCorrectionSerializer,
                    responses={200: PrinterPoolSerializer, 403: TYPE_POOL_FORBIDDEN, 400: OpenApiResponse(
                        ErrorSerializer, description="Invalid correction or consumable_pool_retired.",
-                   )})
+                   ), 409: OpenApiResponse(ErrorSerializer, description="idempotency_conflict: the key was used for a different correction.")},
+                   parameters=[OpenApiParameter(
+                       "Idempotency-Key", {"type": "string", "maxLength": 64}, OpenApiParameter.HEADER,
+                       description="Optional. A repeat with the same key and correction books nothing and returns the pool.",
+                   )])
     def post(self, request, pk):
         pool = _pool(request.user, pk, mutable=True)
         serializer = PrinterPoolCorrectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row = correct_pool(pool, request.user, **serializer.validated_data)
+        row = correct_pool(pool, request.user, idempotency_key=request.headers.get("Idempotency-Key", ""),
+                           **serializer.validated_data)
         return Response(PrinterPoolSerializer(row).data)
 
 

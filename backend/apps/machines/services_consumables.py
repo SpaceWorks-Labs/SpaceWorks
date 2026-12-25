@@ -8,6 +8,7 @@ from django.db import IntegrityError, transaction
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.core.lock_order import lock_related_makerspaces
+from apps.audit.command_retry import mutation_retry
 from apps.audit.services import record
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct, TrackingMode
@@ -166,22 +167,29 @@ def unlink_consumable(machine, actor, consumable):
 
 
 @transaction.atomic
-def log_consumption(machine, actor, consumable, quantity):
+def log_consumption(machine, actor, consumable, quantity, *, idempotency_key=""):
     if not access.can_operate_machine(actor, machine):
         raise PermissionDenied()
     machine = lock_related_makerspaces(
         Machine.objects.select_related('makerspace')
         .filter(pk=machine.pk), role="write",
     ).select_for_update(of=('self',)).get()
-    _active(machine)
     row = (
         MachineConsumable.objects.select_for_update(of=("self",))
         .filter(pk=consumable.pk, machine=machine)
         .first()
     )
+    quantity = _decimal(quantity, "quantity")
+    # Before the retired check: a repeat of a saved use is answered as saved, whatever happened to the machine since.
+    prior, retry_meta = mutation_retry(
+        machine, actor=actor, key=idempotency_key, actions=("machine.consumption_logged",),
+        payload=[consumable.pk, str(quantity.quantize(Decimal("0.01")))], area="machine-consumption",
+    )
+    if prior is not None and row is not None:
+        return row
+    _active(machine)
     if row is None:
         raise ValidationError(gettext("Consumable is not linked to this machine."))
-    quantity = _decimal(quantity, "quantity")
     if quantity <= 0:
         raise ValidationError({"quantity": gettext("Quantity must be greater than zero.")})
 
@@ -206,6 +214,9 @@ def log_consumption(machine, actor, consumable, quantity):
             schedule_consumable(row.pk)
 
     meta = {"measurement": row.measurement, "quantity": str(quantity)}
+    if retry_meta:
+        meta["retry_key"] = retry_meta["retry_key"]
+        meta["retry_digest"] = retry_meta["retry_digest"]
     if row.product_id:
         meta["product_id"] = row.product_id
     else:

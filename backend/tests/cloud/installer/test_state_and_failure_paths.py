@@ -245,7 +245,7 @@ lock_owner_alive 999999 && echo alive || echo gone
                                   'source "$HELPERS/update-lock.sh"; acquire_update_lock'])
 def test_the_next_locked_run_removes_copies_of_the_settings_a_stopped_one_left(tmp_path, take):
     (tmp_path / ".env").write_text("SECRET_KEY=keep\n")
-    for name in (".env.new.a1B2c3", ".env.building.Z9y8X7"):
+    for name in (".env.new.a1B2c3", ".env.new.0123456789abcdef", ".env.building.Z9y8X7", ".env.control-plane.q1W2e3"):
         (tmp_path / name).write_text("SECRET_KEY=copy\n")
     (tmp_path / ".env.pre-restore-1").write_text("SECRET_KEY=other\n")
     if os.name == "nt":  # Git Bash makes the folder but reports a failed mode.
@@ -260,8 +260,36 @@ def test_the_next_locked_run_removes_copies_of_the_settings_a_stopped_one_left(t
     assert (tmp_path / ".env").read_text() == "SECRET_KEY=keep\n"
 
 
+@pytest.mark.skipif(not BASH, reason="requires Bash")
+@pytest.mark.parametrize("held", [False, True])
+def test_the_next_update_removes_what_a_killed_one_left_but_not_a_download_in_use(tmp_path, held):
+    """Only the holder of both locks removes them, and never the release of an unfinished rollback."""
+    mine, rollback, killed = (tmp_path / f".spaceworks-update.{name}" for name in ("mine12", "roll34", "dead56"))
+    for stage in (mine / "runtime/scripts", rollback / "scripts", killed / "runtime/scripts"):
+        stage.mkdir(parents=True)
+        (stage / "update.sh").write_text("")
+    (tmp_path / ".spaceworks-rollback-active").write_text(rollback.name + "\n")
+    leftovers = [tmp_path / name for name in (
+        ".deploy-bundle.aaaaaa", ".deploy-recover.bbbbbb", "scripts/installer/.deploy-bundle.cccccc",
+        "backups/.rollback-state.dddddd", "backups/.rollback-backup.eeeeee")]
+    kept = [tmp_path / name for name in ("backups/pre-update-20261225T000000Z-1.dump", "scripts/installer/state.py")]
+    for path in (*leftovers, *kept):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+    # A second program holds the host lock in the refused case.
+    take = f'flock() {{ return {int(held)}; }}; source "$HELPERS/update-lock.sh"; acquire_update_lock'
+    result = subprocess.run([BASH, "-c", f'set -eu; die() {{ echo "$*" >&2; exit 1; }}; say() {{ :; }}; {take}'],
+                            capture_output=True, text=True, timeout=30, env={
+        **os.environ, "ROOT": tmp_path.as_posix(), "HELPERS": (ROOT / "scripts").as_posix(), "OPS_DIR": (tmp_path / "ops").as_posix(),
+        "UPDATE_SCRIPT_DIR": (mine / "runtime/scripts").as_posix(),
+        "LOCK_DIR": (tmp_path / ".spaceworks-update.lock").as_posix()})
+    assert result.returncode == int(held), result.stderr
+    assert all(path.exists() for path in (mine, rollback, *kept, tmp_path / ".spaceworks-update.lock"))
+    assert [path for path in (killed, *leftovers) if path.exists()] == ([killed, *leftovers] if held else [])
+
+
 def test_git_never_takes_a_copy_of_the_settings_along():
-    names = [".env", ".env.new.a1B2c3", ".env.building.Z9y8X7"]
+    names = [".env", ".env.new.a1B2c3", ".env.building.Z9y8X7", ".env.control-plane.q1W2e3"]
     if not (ROOT / ".git").exists():
         pytest.skip("needs a git checkout")
     ignored = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, capture_output=True, text=True, timeout=30)

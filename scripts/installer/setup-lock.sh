@@ -9,7 +9,26 @@ lock_owner_alive() {
 # A run that was killed while it saved the settings leaves its private copy of them. Only the holder of
 # the lock may write settings, so any such copy it finds is a leftover.
 clear_settings_leftovers() {
-  rm -f -- "$ROOT"/.env.new.?????? "$ROOT"/.env.building.?????? 2>/dev/null || true
+  # .env.new.* has 6 random characters from env-file.sh and 16 from root-files.py.
+  rm -f -- "$ROOT"/.env.new.?????? "$ROOT"/.env.new.???????????????? "$ROOT"/.env.building.?????? \
+    "$ROOT"/.env.control-plane.?????? 2>/dev/null || true
+}
+
+# A killed update or rollback also leaves its downloaded release, half-copied files (one can be a copy of the
+# settings) and unfinished database dumps. For the holder of both locks only. Two downloads stay: the one this
+# process runs from, and the one an unfinished rollback goes on with.
+clear_update_leftovers() {
+  local stage active='' own="${UPDATE_SCRIPT_DIR:-/}"
+  [[ ! -f "$ROOT/.spaceworks-rollback-active" ]] || active="$(cat "$ROOT/.spaceworks-rollback-active")" || return 0
+  for stage in "$ROOT"/.spaceworks-update.??????; do
+    [[ -d "$stage" && ! -L "$stage" && "${stage##*/}" != "$active" ]] || continue
+    [[ ! "$own/.." -ef "$stage" && ! "$own/../.." -ef "$stage" ]] || continue
+    rm -rf -- "$stage" 2>/dev/null || true
+  done
+  rm -f -- "$ROOT"/backups/.rollback-*.?????? 2>/dev/null || true
+  { find "$ROOT" -maxdepth 1 -type f -name '.deploy-*.??????' -exec rm -f -- {} +
+    find "$ROOT"/{deploy,docker,frontend,scripts} -maxdepth 2 -type f -name '.deploy-*.??????' -exec rm -f -- {} +
+  } 2>/dev/null || true
 }
 
 # Use the updater's portable exclusion, then the shared host lock when it exists.

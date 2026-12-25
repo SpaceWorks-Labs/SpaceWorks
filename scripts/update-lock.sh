@@ -50,6 +50,7 @@ acquire_update_lock() {
     exec 8>"$OPS_DIR/operation.lock"
     flock -n 8 || die "Another backup, restore, verification, or update is running."
     SPACEWORKS_OPERATION_LOCK_HELD=1
+    clear_update_leftovers
   else
     say "Host flock is unavailable; using the PID/timestamp update lock. Dead owners are recovered automatically; use --override-lock only after verifying no update is active."
   fi

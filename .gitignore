@@ -14,6 +14,7 @@ backend/.env
 /.env
 /.env.new.*
 /.env.building.*
+/.env.control-plane.*
 /backups/
 /restore-key/
 /.spaceworks-version

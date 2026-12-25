@@ -171,6 +171,32 @@ EDIT_FLOW_MATRIX = {
     ),
 }
 
+# Declared by backend-reds-2: the cells nothing drives yet stay UNCOVERED; `seen` lists the tests that reach the route.
+_SPD = "tests/data_export/test_staff_prepared_export.py::"
+EDIT_FLOW_MATRIX.update({
+    ("admin-makerspace-setup-areas", "POST"): E(
+        "generic",
+        seen=["tests/makerspaces/test_setup_areas_web.py::test_ticking_membership_equals_the_installer",
+              "tests/makerspaces/test_setup_areas_web.py::test_only_the_spaces_own_manager_may_choose_and_only_known_areas",
+              "tests/makerspaces/test_setup_areas_web.py::test_a_manager_limited_to_one_unit_chooses_no_areas"],
+    ),
+    ("admin-member-data-export", "POST"): E(
+        "generic",
+        seen=[_SPD + "test_the_prepared_file_is_the_members_own_and_only_theirs",
+              _SPD + "test_a_walk_ins_file_is_handed_over_by_staff_and_audited"],
+    ),
+    ("admin-member-data-export-download", "POST"): E(
+        "generic",
+        seen=[_SPD + "test_the_prepared_file_is_the_members_own_and_only_theirs",
+              _SPD + "test_a_walk_ins_file_is_handed_over_by_staff_and_audited"],
+    ),
+    ("admin-member-erasure-record", "POST"): E("generic", seen=[_SPD + "test_a_recorded_erasure_waits_in_the_same_queue"]),
+    ("report-schedule-take-over", "POST"): E(
+        "generic",
+        seen=["tests/operations/test_b09r7_take_over_unit.py::test_taking_over_asks_for_a_recent_sign_in"],
+    ),
+})
+
 # FLOW-PLATFORM promotion of its seeded routes (decision 1150).
 from .platform_admin_api import apply as _apply_platform  # noqa: E402
 

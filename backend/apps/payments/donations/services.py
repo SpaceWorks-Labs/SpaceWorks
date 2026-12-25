@@ -149,7 +149,7 @@ def create_gift(space, donor, *, amount, campaign=None, note="", tax=(False, "",
         makerspace=space, subject_type=Payment.SubjectType.DONATION, subject_id=donation.pk, member=donor.account,
         amount=amount, currency=donation.currency, created_by=actor or donor.actor, subject_label=label[:255])
     # A literal meta, so the audit presentation catalogue can check every key; the two fingerprints
-    # are None for an unkeyed gift (desk gifts, pledge periods) and for every row written before them.
+    # are None for an unkeyed gift (pledge periods) and for every row written before them.
     audit.record(actor or donor.account, "donation.created", makerspace=space, target=donation, meta={
         "donation_id": donation.pk, "payment_id": payment.pk, "amount": str(amount), "currency": donation.currency,
         "source": source, "campaign_id": getattr(campaign, "pk", None), "pledge_id": getattr(pledge, "pk", None),
@@ -188,15 +188,15 @@ def checkout_url(payment):
 
 
 def record_desk_gift(space, donor, *, actor, amount, settlement, campaign=None, note="", tax=(False, "", ""),
-                     recognize=False):
-    """Staff record a gift received in person: the charge plus its offline receipt, in one go."""
+                     recognize=False, key=None):
+    """Staff record a gift received in person: the charge plus its offline receipt, in one go. `key` books it once."""
     from apps.payments.models import Payment
     from apps.payments.reconciliation import reconcile_payments
 
     with transaction.atomic():
         space = require_fundraising_locked(space, money=True, tax=tax)
         donation, payment = create_gift(space, donor, amount=amount, campaign=campaign, note=note, tax=tax,
-                                        source=Donation.Source.DESK, actor=actor, recognize=recognize)
+                                        source=Donation.Source.DESK, actor=actor, recognize=recognize, key=key)
         reconcile_payments(actor=actor, makerspace_id=space.pk, payment_ids=[payment.pk],
                            target_status=Payment.Status.PAID_OFFLINE, settlement=settlement)
     donation.refresh_from_db()

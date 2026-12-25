@@ -37,5 +37,9 @@ def _pledge_fingerprint(request, data, *, salt="donation-pledge-intent"):
     if person:
         for field in ("donor_name", "donor_email", "email_code"):
             values.pop(field, None)
-    intent = json.dumps([getattr(person, "pk", None), values], cls=DjangoJSONEncoder, sort_keys=True)
+    return keyed_intent(getattr(person, "pk", None), values, salt=salt)
+
+
+def keyed_intent(actor_id, values, *, salt):
+    intent = json.dumps([actor_id, values], cls=DjangoJSONEncoder, sort_keys=True)
     return salted_hmac(salt, intent, algorithm="sha256").hexdigest()

@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
+from apps.audit.command_retry import KEYED, mark_repeat, repeated, sent_key
 from apps.hardware_requests.exceptions import ErrorSerializer
 from .gates import donation_write as tenant_write
 
@@ -25,8 +26,7 @@ from .net import returned_amounts
 from .period import PERIOD_PARAMETERS, in_period
 from .serializers_public import PledgeActionSerializer
 
-ERRORS = {400: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer),
-          404: OpenApiResponse(ErrorSerializer), 409: OpenApiResponse(ErrorSerializer)}
+ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (400, 403, 404, 409)}
 TAG = ["Donations (staff)"]
 
 
@@ -176,33 +176,42 @@ class DonationListView(APIView):
                    "returned": returned_amounts(space.pk, [row.pk for row in rows])}
         return Response(s.DonationSerializer(rows, many=True, context=context).data)
 
-    @extend_schema(tags=TAG, summary="Record a gift received in person",
+    @extend_schema(tags=TAG, summary="Record a gift received in person", parameters=KEYED,
                    description="Raises the gift's charge and settles it offline with the receipt in one go "
                                "(maker-checker applies). 400 `charges_off` or `tax_receipts_unavailable` before "
                                "creating the desk identity. Audited `donation.created` and `payment.paid_offline`.",
                    request=s.DeskGiftSerializer, responses={201: s.DonationSerializer, **ERRORS})
     def post(self, request, makerspace_id):
+        from apps.hardware_requests.submission_idempotency import SubmissionKey
         from .identity import Donor
-        from .services import clean_amount, open_campaign, record_desk_gift
+        from .pledge_replay import keyed_intent
+        from .services import clean_amount, open_campaign, prior_gift, record_desk_gift
         from .tax_receipts import clean_request
 
         space = staff_space(request.user, makerspace_id, DONATIONS, record=True)
         payload = s.DeskGiftSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
+        key = SubmissionKey.parse(sent_key(request).strip(), actor=request.user, operation="donation_desk",
+                                  payload=keyed_intent(request.user.pk, data, salt="donation-desk-intent"))
         tax = clean_request(space, data)
         with tax_key(space, tax), tenant_write(space.pk, money=True, tax=tax, no_key=False) as space:
             from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 
-            donor = Donor(account=None, name=data["donor_name"].strip(), email=data["donor_email"].strip().lower(),
-                          actor=get_or_create_anonymous_requester(space))
-            donation = record_desk_gift(space, donor, actor=request.user, amount=clean_amount(space, data["amount"]),
-                                        settlement=data["settlement"], campaign=open_campaign(
-                                            space, data["campaign"], staff=True), note=data["note"],
-                                        tax=tax, recognize=data["recognize_publicly"])
+            # Under the space lock: a second send of the same gift finds the first one and books nothing.
+            prior = prior_gift(space, key) if key is not None else None
+            if prior is not None:
+                donation = repeated(prior[0], prior[0].created_at)
+            else:
+                donor = Donor(account=None, name=data["donor_name"].strip(), email=data["donor_email"].strip().lower(),
+                              actor=get_or_create_anonymous_requester(space))
+                donation = record_desk_gift(space, donor, actor=request.user, amount=clean_amount(space, data["amount"]),
+                                            settlement=data["settlement"], campaign=open_campaign(
+                                                space, data["campaign"], staff=True), note=data["note"],
+                                            tax=tax, recognize=data["recognize_publicly"], key=key)
         payments = payments_by_gift([donation], makerspace_id)
         context = {"request": request, "payments": payments, "awaiting": awaiting_by_gift(payments)}
-        return Response(s.DonationSerializer(donation, context=context).data, status=201)
+        return mark_repeat(Response(s.DonationSerializer(donation, context=context).data, status=201), donation)
 
 
 class DonationActionView(APIView):

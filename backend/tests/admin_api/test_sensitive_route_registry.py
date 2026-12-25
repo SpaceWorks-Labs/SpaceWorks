@@ -5,7 +5,7 @@ Static (`sensitive_route_walk`), no database.
 import hashlib
 from importlib import import_module
 
-from tests.admin_api.sensitive_route_walk import CHECKS, decision_of, sensitive_handlers
+from tests.admin_api.sensitive_route_walk import CHECKS, decision_of, reached_by, sensitive_handlers
 from tests.admin_api.sensitive_routes import rows
 from tests.admin_api.sensitive_routes._baseline import BASELINE
 
@@ -86,6 +86,16 @@ def test_a_plain_name_of_a_person_counts_as_a_personal_detail():
     from tests.admin_api import member_scope_walk
     handler = ast.parse("def get(self, request):\n    return {'name': registration.name}").body[0]
     assert decision_of([(member_scope_walk.__name__, handler)]).startswith("person")
+
+
+def test_a_helper_that_only_shows_what_is_closed_is_no_unit_check():
+    import ast
+
+    def reached(name):
+        handler = ast.parse(f"def get(self, request):\n    return {name}(request.user, 1)").body[0]
+        return reached_by([("apps.machines.unit_access", handler)]) & CHECKS["unit"]
+    assert reached("unit_people")
+    assert not reached("people_to_show")
 
 
 def test_the_routes_this_round_closed_keep_their_checks():

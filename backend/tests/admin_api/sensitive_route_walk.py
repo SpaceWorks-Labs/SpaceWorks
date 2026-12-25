@@ -117,7 +117,7 @@ def reached_by(parts):
     seen = set()
     while queue:
         module, name = item = queue.pop()
-        if item in seen:
+        if item in seen or item in walk.DISPLAY:  # a payload that only says what is closed protects nothing
             continue
         seen.add(item)
         if not walk._SKIP.search(module):

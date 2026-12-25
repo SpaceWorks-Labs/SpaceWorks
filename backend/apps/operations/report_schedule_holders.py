@@ -109,6 +109,18 @@ def dropped_addresses(schedule):
     return dropped
 
 
+def _user_ids(addresses):
+    """The accounts behind these addresses; an outside address has none and is only counted."""
+    from django.db.models.functions import Lower
+
+    from apps.accounts.models import User
+
+    listed = {email.strip().casefold() for email in addresses}
+    if not listed:
+        return []
+    return sorted(user.pk for user in User.objects.annotate(address=Lower("email")).filter(address__in=listed))
+
+
 def take_over(schedule, actor, confirmed):
     """The manager becomes the owner, and only the recipients they confirmed stay."""
     forced = dropped_addresses(schedule)
@@ -120,12 +132,8 @@ def take_over(schedule, actor, confirmed):
              "role": [value for value in before["role"] if value in confirmed.get("recipient_roles", [])],
              "action": [value for value in before["action"] if value in confirmed.get("recipient_actions", [])]}
     keep_room = room is not None and confirmed.get("destination") == room.pk
-    named = {True: [], False: []}
-    for kind, values in before.items():
-        for value in values:
-            named[value in after[kind]].append(f"{kind}:{value}")
-    if room is not None:
-        named[keep_room].append(f"room:{room.label}")
+    gone = {kind: [value for value in values if value not in after[kind]] for kind, values in before.items()}
+    room_ids = [] if room is None else [room.pk]
     with transaction.atomic():
         schedule.created_by = actor
         schedule.recipient_emails, schedule.recipient_roles = after["email"], after["role"]
@@ -137,7 +145,14 @@ def take_over(schedule, actor, confirmed):
                                      "destination", "is_active", "updated_at"])
         audit.record(actor, "report_schedule.taken_over", makerspace=schedule.makerspace, target=schedule,
                      meta={"schedule_id": schedule.pk, "report_key": schedule.report_key,
-                           "kept": named[True], "dropped": named[False]})
+                           # The log is append-only: ids and counts only, never an address or a room's label.
+                           "kept_count": sum(map(len, after.values())) + int(keep_room),
+                           "dropped_count": sum(map(len, gone.values())) + int(not keep_room) * len(room_ids),
+                           "kept_user_ids": _user_ids(after["email"]), "dropped_user_ids": _user_ids(gone["email"]),
+                           "kept_roles": after["role"], "dropped_roles": gone["role"],
+                           "kept_actions": after["action"], "dropped_actions": gone["action"],
+                           "kept_destination_ids": room_ids if keep_room else [],
+                           "dropped_destination_ids": [] if keep_room else room_ids})
 
 
 def may_take_over(user, schedule, definition):

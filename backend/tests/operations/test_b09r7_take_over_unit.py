@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import reauthentication_permissions
 from apps.accounts.models import User
+from apps.audit.services import _sanitize_meta
 from apps.operations import report_schedule_holders as holders
 from apps.operations import serializers_report_schedules as serializers
 from apps.operations.views_report_schedules import ReportScheduleTakeOverView
@@ -25,11 +26,15 @@ def _schedule(creator=None):
 
 
 def _take(schedule, confirmed):
-    root = SimpleNamespace(address="root@x.test")
+    ids = {"root@x.test": 8, "auditor@x.test": 11, "old@x.test": 12}
+
+    def accounts(address__in):
+        return [SimpleNamespace(address=a, pk=ids[a]) for a in sorted(address__in) if a in ids]
     with patch.object(User, "objects") as users, patch.object(holders, "is_platform_superadmin", return_value=True), \
             patch.object(holders, "is_space_staff", return_value=False), \
             patch.object(holders.transaction, "atomic", nullcontext), patch.object(holders.audit, "record") as record:
-        users.annotate.return_value.filter.return_value = [root]
+        users.annotate.return_value.filter.side_effect = accounts
+        holders.is_platform_superadmin.side_effect = lambda user: user.address == "root@x.test"
         holders.take_over(schedule, "manager", confirmed)
     return record.call_args.kwargs["meta"]
 
@@ -41,8 +46,11 @@ def test_only_confirmed_recipients_stay_and_the_old_owner_never_does():
     assert schedule.recipient_emails == ["auditor@x.test"]
     assert (schedule.recipient_roles, schedule.recipient_actions, schedule.destination) == ([], [], None)
     assert schedule.is_active
-    assert meta["kept"] == ["email:auditor@x.test"]
-    assert {"email:Old@x.test", "email:other@x.test", "role:treasurer", "room:Desk room"} <= set(meta["dropped"])
+    assert (meta["kept_count"], meta["kept_user_ids"]) == (1, [11])
+    assert (meta["dropped_count"], meta["dropped_user_ids"]) == (6, [8, 12])
+    assert (meta["dropped_roles"], meta["dropped_destination_ids"]) == (["treasurer"], [3])
+    stored = str(_sanitize_meta(meta))
+    assert "@" not in stored and "Desk room" not in stored
 
 
 def test_confirming_nobody_leaves_it_paused():

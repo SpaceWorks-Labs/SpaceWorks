@@ -23,4 +23,9 @@ REPORT_SCHEDULE_AUDIT_EDGES = {
     },
     ("report_schedule.delivered", "delivery_id"): AuditReference(S, "operations.ReportDelivery"),
     ("report_schedule.failed", "delivery_id"): AuditReference(S, "operations.ReportDelivery"),
+    # Who kept or lost a taken-over report: history of this deployment, never rebound on import.
+    ("report_schedule.taken_over", "kept_user_ids"): AuditReference(S, "accounts.User"),
+    ("report_schedule.taken_over", "dropped_user_ids"): AuditReference(S, "accounts.User"),
+    ("report_schedule.taken_over", "kept_destination_ids"): AuditReference(S, "integrations.NotificationDestination"),
+    ("report_schedule.taken_over", "dropped_destination_ids"): AuditReference(S, "integrations.NotificationDestination"),
 }

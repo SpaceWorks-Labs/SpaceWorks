@@ -6,18 +6,18 @@ import { LiveAnnouncer } from "../../../components/ui/EmptyState";
 import { listenToAnnouncer } from "../../../test/announcer";
 import type { Makerspace } from "./shared";
 
-const state = vi.hoisted(() => ({ blind: true, lines: [] as object[], notApplied: [] as number[] }));
+const state = vi.hoisted(() => ({ blind: true, lines: [] as object[], notApplied: [] as number[], countedAgain: [] as object[] }));
 vi.mock("./shared", () => ({ useStaffGet: (_key: unknown, path: string) => ({
   data: !path ? undefined : path.includes("/assets") ? { results: [{ id: 2, asset_tag: "DRILL-2", status: "lost" }] } :
     path.includes("/inventory?") ? { results: [{ id: 1, name: "Drill", tracking_mode: "individual" }] } :
-    path.includes("/containers?") ? { results: [] } : { id: 7, status: "counting", blind: state.blind, lines: state.lines, not_applied_lines: state.notApplied },
+    path.includes("/containers?") ? { results: [] } : { id: 7, status: "counting", blind: state.blind, lines: state.lines, not_applied_lines: state.notApplied, counted_again: state.countedAgain },
   isLoading: false,
 }) }));
 vi.mock("../../../components/ui/QrScanner", () => ({ default: () => null }));
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: request }));
 
-beforeEach(() => { state.blind = true; state.lines = []; state.notApplied = []; });
+beforeEach(() => { state.blind = true; state.lines = []; state.notApplied = []; state.countedAgain = []; });
 // The product field is a type-to-find picker (persona-fx-lending F11), not a native select.
 function pickProduct() {
   fireEvent.focus(screen.getByRole("combobox", { name: "Product for asset" }));
@@ -243,6 +243,20 @@ it("marks the lines that were not applied on a finished count (screens-02a-r4 F3
   render(<QueryClientProvider client={new QueryClient()}><CountSection makerspace={{ id: 1 } as Makerspace} stocktakeId={7} readOnly /></QueryClientProvider>);
   expect(screen.getAllByText("Not applied, count again")).toHaveLength(1);
   expect(screen.getByText(/^Some lines were not applied/)).toBeInTheDocument();
+});
+
+it("says when a line that was not applied was counted again (screens-02a-r5 F5)", () => {
+  const line = (id: number) => ({ id, product: 1, asset: null, expected_quantity: 5, counted_quantity: 3, variance_quantity: -2, condition: "available", container: null, notes: "" });
+  state.lines = [line(31), line(32)]; state.notApplied = [31, 32]; state.countedAgain = [{ line_id: 32, counted_at: "2026-12-20T12:00:00Z" }];
+  const page = () => <QueryClientProvider client={new QueryClient()}><CountSection makerspace={{ id: 1, timezone: "UTC" } as Makerspace} stocktakeId={7} readOnly /></QueryClientProvider>;
+  const view = render(page());
+  expect(screen.getAllByText("Not applied, count again")).toHaveLength(1);
+  expect(screen.getByText(/^Not applied\. Counted again on .*2026/)).toBeInTheDocument();
+  expect(screen.getByText(/^Some lines were not applied/)).toBeInTheDocument();
+  state.countedAgain = [31, 32].map(line_id => ({ line_id, counted_at: "2026-12-20T12:00:00Z" }));
+  view.rerender(page());
+  expect(screen.queryByText("Not applied, count again")).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Some lines were not applied/)).not.toBeInTheDocument();
 });
 
 it("r4 F2: an emptied count is refused at the box, never recorded as 0 units; a typed 0 is recorded", async () => {

@@ -15,6 +15,7 @@ import { StocktakeShelfGuide } from "../shelf/StocktakeShelfGuide";
 import { isRetryable } from "../../../lib/api/errors";
 import { LocalSearchPicker } from "./LocalSearchPicker";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { formatDate } from "../../../lib/format";
 import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { afterRecord, changeMode, chooseProduct, chooseUnit, EMPTY_COUNT, type CountForm } from "./stocktakeCountForm";
 
@@ -32,7 +33,9 @@ type StocktakeLine = {
 };
 type StocktakeDetail = StocktakeRow & { blind?: boolean; lines: StocktakeLine[];
   /** Once applied: the lines that changed no stock although they should have. */
-  not_applied_lines?: number[] };
+  not_applied_lines?: number[];
+  /** Those of them whose item a newer applied count has settled, with the day of that count. */
+  counted_again?: { line_id: number; counted_at: string }[] };
 type ProductOption = { id: number; name: string; tracking_mode: string; storage_location?: string };
 type ContainerOption = { id: number; label: string; location?: string };
 type AssetOption = { id: number; asset_tag: string; serial_number: string; status: string };
@@ -150,6 +153,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
   const recordError = inventoryRefusalText(record.error);
   const lines = detail.data?.lines ?? [];
   const notApplied = detail.data?.not_applied_lines ?? [];
+  const countedAgain = new Map((detail.data?.counted_again ?? []).map(row => [row.line_id, formatDate(row.counted_at, { dateStyle: "medium", timeZone: makerspace.timezone })]));
   const editable = !readOnly && ["draft", "counting"].includes(detail.data?.status ?? "");
   // r4 F2 (decision 2326): an emptied or unreadable count is refused at the box, never recorded as 0 units.
   const countProblem = mode === "product" && productId ? parseIntegerDraft(counted, 0).error : null;
@@ -235,10 +239,12 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
       {remove.error ? <div className="mt-2"><ErrorText message={inventoryRefusalText(remove.error)} /></div> : null}
       {detail.error ? null : <><StatRow stats={[{ label: t`Lines counted`, value: lines.length }, ...(!detail.data?.blind ? [{ label: t`Variances`, value: lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length }] : [])]} />
       <h2 className="title-section mt-6">{t`Counted so far`}</h2>
-      {notApplied.length ? <p className="mt-2 text-sm text-muted">{t`Some lines were not applied, so their stock did not change. Count those items again in a new count.`}</p> : null}
+      {notApplied.some(id => !countedAgain.has(id)) ? <p className="mt-2 text-sm text-muted">{t`Some lines were not applied, so this count did not change their stock. Count the marked items again in a new count.`}</p> : null}
       {lines.length ? <DataTable<StocktakeLine> data={lines} getRowId={line => line.id} columns={[
         { key: "item", header: t`Item`, render: line => <span className="flex flex-wrap items-center gap-2">{line.asset ? assetName(line.asset) : productName(line.product)}
-          {notApplied.includes(line.id) ? <StatusPill tone="warn" label={t`Not applied, count again`} /> : null}</span> },
+          {!notApplied.includes(line.id) ? null : countedAgain.has(line.id)
+            ? <StatusPill tone="neutral" label={t`Not applied. Counted again on ${ph({ date: countedAgain.get(line.id) ?? "" })}`} />
+            : <StatusPill tone="warn" label={t`Not applied, count again`} />}</span> },
         { key: "container", header: t`Container`, render: line => containerName(line.container) },
         { key: "expected_quantity", header: t`Expected`, render: line => line.expected_quantity ?? t`Hidden` },
         { key: "counted_quantity", header: t`Counted` },

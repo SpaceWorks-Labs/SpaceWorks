@@ -4,6 +4,7 @@ from rest_framework import serializers
 from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.operations.models import StocktakeLine, StocktakeSession
 from apps.operations.services_stocktake_helpers import _lines_not_applied
+from apps.operations.services_stocktake_recounted import lines_counted_again
 
 
 class StocktakeCreateSerializer(serializers.Serializer):
@@ -100,9 +101,17 @@ class StocktakeSerializer(serializers.ModelSerializer):
         ]
 
 
+class StocktakeCountedAgainSerializer(serializers.Serializer):
+    line_id = serializers.IntegerField()
+    counted_at = serializers.DateTimeField()
+
+
 class StocktakeDetailSerializer(StocktakeSerializer):
     not_applied_lines = serializers.SerializerMethodField(
-        help_text="Ids of the lines that changed no stock although they should have, once the count is applied. Count these again.")
+        help_text="Ids of the lines that changed no stock although they should have, once the count is applied. "
+                  "Count these again, unless `counted_again` names them.")
+    counted_again = serializers.SerializerMethodField(
+        help_text="The lines of `not_applied_lines` whose item a newer applied count settled, with the time of that count.")
 
     @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
     def get_not_applied_lines(self, stocktake):
@@ -111,8 +120,13 @@ class StocktakeDetailSerializer(StocktakeSerializer):
         return _lines_not_applied(
             stocktake.lines.all(), set(stocktake.ledger_entries.values_list("line_id", flat=True)))
 
+    @extend_schema_field(StocktakeCountedAgainSerializer(many=True))
+    def get_counted_again(self, stocktake):
+        rows = lines_counted_again(stocktake, self.get_not_applied_lines(stocktake))
+        return StocktakeCountedAgainSerializer(rows, many=True).data
+
     class Meta(StocktakeSerializer.Meta):
-        fields = [*StocktakeSerializer.Meta.fields, "not_applied_lines"]
+        fields = [*StocktakeSerializer.Meta.fields, "not_applied_lines", "counted_again"]
 
 
 class StocktakeSkippedLineSerializer(serializers.Serializer):

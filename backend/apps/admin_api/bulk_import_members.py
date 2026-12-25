@@ -143,6 +143,8 @@ def plan_rows(makerspace, raw_rows, mapping, *, existing):
                 reason = f"duplicate_{key}"
         if not reason and row["email"] in existing["member_emails"]:
             reason = "already_member"
+        if not reason:  # they joined from this address and changed it on their account since
+            reason = existing.get("joined", {}).get(row["email"], "")
         if not reason and row["email"] in existing.get("blocked", ()):
             reason = "open_request_exists"
         owner = existing["numbers"].get(row["member_number"]) if row["member_number"] else None
@@ -175,6 +177,7 @@ def existing_state(makerspace, actor=None):
     member_emails = {(email or "").strip().lower() for email in members.values_list("user__email", flat=True)}
     pending, numbers, blocked, visible, stale = {}, {}, set(), None, []
     holders, held, released = {}, {}, []
+    joined = {}  # the import address of everybody who accepted and is still a member
     if actor is not None:
         from apps.admin_api.bulk_import_members_units import in_scope_imports
         visible = set(in_scope_imports(actor, makerspace, ImportedMember.objects.filter(makerspace=makerspace))
@@ -190,6 +193,10 @@ def existing_state(makerspace, actor=None):
             pending[row.email.lower()] = row
             if visible is not None and row.pk not in visible:  # another unit's row is never overwritten
                 blocked.add(row.email.lower())
+        if (row.status == ImportedMember.Status.ACCEPTED and row.email and row.membership is not None
+                and row.membership.status != "revoked"):
+            shown_member = visible is None or row.pk in visible
+            joined[row.email.lower()] = "already_member" if shown_member else "open_request_exists"
         if row.external_number:
             numbers[row.external_number] = (row.email or "").lower()
             shown = visible is None or row.pk in visible
@@ -207,7 +214,8 @@ def existing_state(makerspace, actor=None):
         if plan.slug:
             plans[plan.slug.lower()] = plan
     return {"member_emails": member_emails, "pending": pending, "numbers": numbers, "plans": plans,
-            "blocked": blocked, "stale": stale, "holders": holders, "held": held, "released": released}
+            "blocked": blocked, "stale": stale, "holders": holders, "held": held, "released": released,
+            "joined": joined}
 
 
 def counts(planned):

@@ -28,7 +28,7 @@ test("day pass: put on sale, bought by a visitor, checked at the desk, sold out,
   await page.setViewportSize(DESK);
 
   await test.step("staff put one pass a day on sale", async () => {
-    await staffConsole(page, "settings/membership");
+    await staffConsole(page, "settings/guest-passes");
     await page.getByRole("button", { name: "Add a day pass" }).click();
     const form = page.getByRole("dialog", { name: "Add a day pass" });
     await form.getByLabel("Name", { exact: true }).fill(name);
@@ -42,7 +42,7 @@ test("day pass: put on sale, bought by a visitor, checked at the desk, sold out,
 
   await test.step("a visitor finds it on the public page and gets it", async () => {
     await visitor.goto(space(""));
-    await expect(visitor.getByText("Visit for a day").or(visitor.getByText("Not a member? A day pass lets you use the space for one day.")).first()).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(visitor, "Visit for a day").or(ownText(visitor, "Not a member? A day pass lets you use the space for one day.")).first()).toBeVisible({ timeout: 15_000 });
     await expect(visitor.getByRole("link", { name: "Get a day pass" })).toBeVisible();
     await memberArea(visitor, "", guest.account);
     await visitor.getByRole("button", { name: `Buy ${name}` }).click();
@@ -55,7 +55,7 @@ test("day pass: put on sale, bought by a visitor, checked at the desk, sold out,
     const second = await newPerson(browser, PHONE);
     await memberArea(second, "", late.account);
     await second.getByRole("button", { name: `Buy ${name}` }).click();
-    await expect(second.getByText("This day pass is sold out for that day.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(second, "This day pass is sold out for that day.")).toBeVisible({ timeout: 15_000 });
     await second.close();
   });
 
@@ -89,6 +89,7 @@ test("day pass: put on sale, bought by a visitor, checked at the desk, sold out,
       await expectOff(staff, `${base}/day-pass-products`, "capability_disabled");
       await visitor.goto(space(""));
       await expect(visitor.getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
+      await visitor.waitForLoadState("networkidle");
       await expect(visitor.getByRole("link", { name: "Get a day pass" })).toHaveCount(0);
     });
   });
@@ -141,7 +142,7 @@ test("a member vouches for an applicant; a former member cannot", async ({ reque
     const page = await newPerson(browser, PHONE);
     await memberArea(page, "", applicant.account);
     await page.getByRole("button", { name: /^(Request to join|Join instantly)$/ }).click();
-    const line = page.getByText(/^Share the code [A-Z0-9]{8} with an eligible member/);
+    const line = ownText(page, /^Share the code [A-Z0-9]{8} with an eligible member/);
     await expect(line).toBeVisible({ timeout: 15_000 });
     const code = (await line.innerText()).match(/code ([A-Z0-9]{8})/)![1];
     const own = await (await memberApi(request, applicant.account)).get<{ id: number }>(`/member/makerspaces/${staff.makerspaceId}/admission`);
@@ -181,7 +182,7 @@ test("a unit and a grouping are set on a member; a unit-limited staff member see
   await page.setViewportSize(DESK);
   await rosterAction(page, inside, "Terms");
   const unitField = page.getByRole("region", { name: "Unit", exact: true });
-  await unitField.getByLabel("Unit").selectOption({ label: unit.name });
+  await unitField.getByLabel("Unit").selectOption(String(unit.id));
   await unitField.getByRole("button", { name: "Save unit" }).click();
   await expect(unitField.getByText(`Now in ${unit.name}.`)).toBeVisible({ timeout: 15_000 });
   const groups = page.getByRole("region", { name: "Groupings", exact: true });
@@ -197,8 +198,8 @@ test("a unit and a grouping are set on a member; a unit-limited staff member see
   expect(await names(outside), "a member of another unit stays hidden").toBe(0);
   const desk = await newPerson(browser, DESK);
   await staffConsole(desk, `members?q=${outside.account.username}`, lead.account);
-  await expect(desk.getByRole("main").getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
-  await expect(desk.getByText("Otto Journey")).toHaveCount(0);
+  await expect(ownText(desk, /^No members (yet|on this page)\./).first()).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(desk, "Otto Journey")).toHaveCount(0);
   await desk.goto(space(`admin/members?q=${inside.account.username}`));
   await expect(desk.getByText("Nils Journey").first()).toBeVisible({ timeout: 15_000 });
   await desk.close();
@@ -208,7 +209,7 @@ test("a minor: recorded, signed for at the desk, cleared, and never shown in the
   const staff = await StaffApi.open(request);
   await staff.installModules("membership");
   await staff.setFeatures(["membership.minors"]);
-  const minor = await newMember(staff, "Mia");
+  const minor = await newMember(staff, unique("Mia"));
   const base = `/admin/makerspaces/${staff.makerspaceId}`;
   await staff.post(`${base}/guardian-terms`, { version: unique("terms").slice(0, 30), body: "I agree that my child uses the workshop with staff present." });
   await page.setViewportSize(DESK);
@@ -221,12 +222,12 @@ test("a minor: recorded, signed for at the desk, cleared, and never shown in the
   await form.getByLabel("Guardian's name").fill("Greta Guardian");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toBeHidden({ timeout: 15_000 });
-  const row = desk.getByRole("listitem").filter({ hasText: "Mia Journey" });
+  const row = desk.getByRole("listitem").filter({ hasText: minor.name });
   await expect(row).toContainText("Consent needed", { timeout: 15_000 });
   await expect(row, "staff see an age, never the birth date").not.toContainText(inDays(-365 * 12));
 
   await row.getByRole("button", { name: "Record desk signature" }).click();
-  const sign = page.getByRole("dialog", { name: "Desk signature for Mia Journey" });
+  const sign = page.getByRole("dialog", { name: `Desk signature for ${minor.name}` });
   await sign.getByLabel("Guardian's full name as signed").fill("Greta Guardian");
   await sign.getByLabel("The guardian read and accepted the current consent text").check();
   await sign.getByRole("button", { name: "Record signature" }).click();
@@ -238,7 +239,10 @@ test("a minor: recorded, signed for at the desk, cleared, and never shown in the
   expect(directory.members.map((entry) => entry.membership_id), "a minor is not in the member directory").not.toContain(minor.membershipId);
 
   await row.getByRole("button", { name: "No longer a minor" }).click();
-  await page.getByRole("dialog", { name: "No longer a minor" }).getByRole("button", { name: "No longer a minor" }).click();
+  const clear = page.getByRole("dialog", { name: "No longer a minor" });
+  await clear.getByRole("button", { name: "No longer a minor" }).click();
+  await expect(clear).toBeHidden({ timeout: 15_000 });
+  await expect(row.getByText("No longer a minor", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(row.getByRole("button", { name: "Record desk signature" })).toHaveCount(0, { timeout: 15_000 });
 });
 
@@ -261,7 +265,7 @@ test("lost and found: one thing goes back to its owner, another is given away", 
 
   const phone = await memberPage(browser, owner, "", PHONE);
   await phone.getByRole("button", { name: `This is mine: ${scarf}` }).click();
-  await expect(phone.getByText("A red thread in one corner"), "the member is not told the proof").toHaveCount(0);
+  await expect(ownText(phone, "A red thread in one corner"), "the member is not told the proof").toHaveCount(0);
   await phone.getByLabel("How can staff tell it is yours?").fill("It has a red thread in one corner");
   await phone.getByRole("button", { name: "Send request" }).click();
   await expect(phone.getByRole("listitem").filter({ hasText: scarf }).getByText("You asked for this")).toBeVisible({ timeout: 15_000 });
@@ -271,10 +275,12 @@ test("lost and found: one thing goes back to its owner, another is given away", 
   const items = page.getByRole("region", { name: "Lost and found items" });
   await items.getByRole("button", { name: new RegExp(`^Hand over to .*: ${scarf}$`) }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Hand over" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden({ timeout: 15_000 });
   await expect(items.getByRole("listitem").filter({ hasText: scarf })).toHaveCount(0, { timeout: 15_000 });
   await items.getByRole("button", { name: `Dispose of ${glove}` }).click();
   await page.getByRole("dialog").getByLabel("What happened to it").fill("Given to charity");
   await page.getByRole("dialog").getByRole("button", { name: "Dispose" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden({ timeout: 15_000 });
   await items.getByLabel("Show").selectOption({ label: "Disposed of" });
   await expect(items.getByRole("listitem").filter({ hasText: glove })).toContainText("Given to charity", { timeout: 15_000 });
   const rows = rowsOf(await staff.get<{ results: { id: number; description: string; status: string; claimed_by: number | null }[] }>(`/admin/makerspaces/${staff.makerspaceId}/lost-found`));
@@ -295,16 +301,21 @@ test("ID programme: a sheet with a bad row, a sign-up approved, and the sheet pr
   const applicant = await newVisitorAccount(request, "Ida");
   await page.setViewportSize(DESK);
   await staffConsole(page, "member-cards?cardsTab=programmes");
-  await page.getByRole("listitem").filter({ hasText: programme.name }).getByRole("button", { name: /^Open/ }).click();
+  const openProgramme = async () => {
+    // The tab opens on the first organisation of the list, which need not be this one.
+    await page.getByRole("combobox", { name: "Organisation", exact: true }).selectOption(String(organization.id));
+    await page.getByRole("listitem").filter({ hasText: programme.name }).getByRole("button", { name: "Open", exact: true }).click();
+  };
+  await openProgramme();
   await openSection(page, "Import");
   const run = unique("row").toLowerCase().replace(/[^a-z0-9]/g, "");
   await page.getByLabel("CSV file (UTF-8, up to 2 MB)").setInputFiles({ name: "people.csv", mimeType: "text/csv",
-    buffer: Buffer.from(`Name,Email\nIris One,${run}1@e2e.local\nIvan Two,not-an-address\nInes Three,${run}3@e2e.local\n`) });
-  await expect(page.getByText("3 rows. 2 will be added and 1 skipped.")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/^Row \d+: email not valid$/)).toBeVisible();
+    buffer: Buffer.from(`Name,Email\nIris ${run},${run}1@e2e.local\nIvan ${run},not-an-address\nInes ${run},${run}3@e2e.local\n`) });
+  await expect(ownText(page, "3 rows. 2 will be added and 1 skipped.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, /^Row \d+: email not valid$/)).toBeVisible();
   await page.getByRole("button", { name: "Add 2 people" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Iris One" })).toContainText("Invite not accepted yet", { timeout: 15_000 });
-  await expect(page.getByRole("row").filter({ hasText: "Ivan Two" })).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: `Iris ${run}` })).toContainText("Invite not accepted yet", { timeout: 15_000 });
+  await expect(page.getByRole("row").filter({ hasText: `Ivan ${run}` })).toHaveCount(0);
 
   const phone = await newPerson(browser, PHONE);
   await memberArea(phone, "", applicant.account);
@@ -312,16 +323,18 @@ test("ID programme: a sheet with a bad row, a sign-up approved, and the sheet pr
   await phone.getByRole("button", { name: "Ask to join" }).click();
   await expect(phone.getByText("Waiting for approval").first()).toBeVisible({ timeout: 15_000 });
   await page.reload();
-  await page.getByRole("listitem").filter({ hasText: programme.name }).getByRole("button", { name: /^Open/ }).click();
+  await openProgramme();
+  // The programme keeps everyone from earlier runs, so this applicant is looked up by their own address.
+  await page.getByLabel("Search by ID number or exact email").fill(applicant.account.email);
   await page.getByRole("button", { name: /^Actions for Ida/ }).click();
   await page.getByRole("menuitem", { name: "Approve" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Ida" })).toContainText("Approved", { timeout: 15_000 });
   await phone.reload();
-  await expect(phone.getByText("Your card is in My cards.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(phone, "Your card is in My cards.")).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: /^Print sheet of all approved cards/ }).click();
   const sheet = page.getByRole("dialog", { name: /^Print sheet/ });
-  await expect(sheet.getByRole("img", { name: "Fronts, first sheet" }).or(sheet.getByText("Fronts, first sheet")).first()).toBeVisible({ timeout: 30_000 });
+  await expect(sheet.getByRole("img", { name: "Fronts, first sheet" }).or(ownText(sheet, "Fronts, first sheet")).first()).toBeVisible({ timeout: 30_000 });
   await sheet.getByRole("button", { name: "Start print job" }).click();
   const jobs = page.getByRole("list", { name: "Card jobs" }).getByRole("listitem");
   const [download] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), jobs.first().getByRole("button", { name: "Download" }).click({ timeout: 80_000 })]);
@@ -341,10 +354,10 @@ test("import five members, one of them twice: the preview says so and nobody is 
   await page.getByLabel(/^Member file/).setInputFiles({ name: "members.csv", mimeType: "text/csv",
     buffer: Buffer.from(["Email,Name", ...[1, 2, 3, 4].map((index) => `${email(index)},Import ${index}`), `${email(1).toUpperCase()},Import again`].join("\n")) });
   await page.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.getByText(/4 new, 0 updated, 1 skipped/)).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, /4 new, 0 updated, 1 skipped/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("row").filter({ hasText: "Email repeated in the file" })).toHaveCount(1);
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  await confirmIdentity(page, MANAGER, () => expect(page.getByText(/^Invited 4, record only 0, updated 0, skipped 1\./)).toBeVisible({ timeout: 30_000 }));
+  await confirmIdentity(page, MANAGER, () => expect(ownText(page, /^Invited 4, record only 0, updated 0, skipped 1\./)).toBeVisible({ timeout: 30_000 }));
   const found = rowsOf(await staff.get<{ results: { state: string }[] }>(
     `/admin/membership-requests?makerspace_id=${staff.makerspaceId}&q=${encodeURIComponent(email(1))}`));
   expect(found, "the repeated address has one open invitation").toHaveLength(1);
@@ -364,19 +377,22 @@ test("switched off, each of these parts goes from the member's screen, the conso
   await staff.setFeatures(parts.map((part) => part.key));
   await page.setViewportSize(DESK);
   await staffConsole(page, "members");
-  for (const { tab } of parts) await expect(page.getByRole("main").getByText(tab, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+  const tabOf = (tab: string) => page.getByRole("main").getByRole("tab", { name: tab, exact: true });
+  for (const { tab } of parts) await expect(tabOf(tab)).toBeVisible({ timeout: 15_000 });
   await withFeaturesOff(staff, parts.map((part) => part.key), async () => {
     for (const { section, path, tab } of parts) {
       await expectOff(staff, `/admin/makerspaces/${staff.makerspaceId}/${path}`, "capability_disabled");
       await page.goto(space(`admin/members?section=${section}`));
-      await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByRole("main").getByRole("tab", { name: tab, exact: true })).toHaveCount(0);
+      await expect(tabOf("Waivers")).toBeVisible({ timeout: 15_000 });
+      await expect(tabOf(tab)).toHaveCount(0);
     }
   });
   await withModuleOff(staff, "membership", async () => {
     await expectOff(staff, `/admin/makerspaces/${staff.makerspaceId}/membership-pauses`);
     const visitor = await newPerson(browser, PHONE);
     await visitor.goto(space(""));
+    await expect(visitor.getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
+    await visitor.waitForLoadState("networkidle");
     await expect(visitor.getByRole("link", { name: "Get a day pass" })).toHaveCount(0);
     await visitor.close();
   });

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { ownText, API_URL } from "../helpers";
+import { ownText, API_URL, alerts } from "../helpers";
 import { StaffApi, pendingEventCharge, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, finishedRequest, issuedRequest, makeReadyToBorrow,
@@ -40,7 +40,7 @@ test("a member downloads their own records, and only their own", async ({ reques
   await expect.poll(async () => { await phone.reload(); await phone.getByText(/^Requested /).first().waitFor(); return prepare.count(); },
     { message: "the worker finished the export", timeout: 120_000, intervals: [3_000] }).toBe(1);
   await prepare.click();
-  await expect(phone.getByText(/This link expires at /)).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(phone, /This link expires at /)).toBeVisible({ timeout: 15_000 });
   await expectNoSideScroll(phone);
   const link = phone.getByRole("link", { name: "Download ZIP" });
   const url = (await link.getAttribute("href"))!;
@@ -64,7 +64,7 @@ test("a member downloads their own records, and only their own", async ({ reques
     const peek = await otherApi.call("POST", `/member/makerspaces/${staff.makerspaceId}/account/exports/${job.id}/download`, {}, false);
     expect(peek.status).toBe(404);
     await phone.getByRole("button", { name: "Request data export" }).click();
-    await expectPlainWords(phone.getByRole("alert").first());
+    await expectPlainWords(alerts(phone).first());
   });
 
   await test.step("the switch off: no button, no route, and the old link's job is unreachable", async () => {
@@ -72,6 +72,7 @@ test("a member downloads their own records, and only their own", async ({ reques
       await expectOff(api, `/member/makerspaces/${staff.makerspaceId}/account/exports`, "capability_disabled");
       await phone.goto(space("member/account"));
       await expect(phone.getByRole("main").getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
+      await phone.waitForLoadState("networkidle");
       await expect(phone.getByRole("button", { name: "Request data export" })).toHaveCount(0);
     });
   });
@@ -82,7 +83,7 @@ test("a space forgets a member: refused while a tool is out, then approved, with
   const staff = await StaffApi.open(request);
   await staff.installModules("membership");
   await staff.setFeatures(["membership.erasure", "membership.records"]);
-  const person = await newMember(staff, "Edda");
+  const person = await newMember(staff, unique("Edda"));
   const api = await makeReadyToBorrow(staff, person);
   const item = await newProduct(staff, "Erasure drill", 1);
   const box = await newContainer(staff, "Erasure box");
@@ -96,25 +97,35 @@ test("a space forgets a member: refused while a tool is out, then approved, with
 
   await page.setViewportSize(DESK);
   await staffConsole(page, "members?section=tools");
-  const row = page.locator("div").filter({ has: page.getByText(/^Edda/) }).filter({ has: page.getByRole("button", { name: "Approve", exact: true }) }).last();
-  const approve = async () => {
+  const row = page.locator("div").filter({ has: ownText(page, person.name) }).filter({ has: page.getByRole("button", { name: "Approve", exact: true }) }).last();
+  const askToApprove = async () => {
     await row.getByRole("button", { name: "Approve" }).click();
     const sure = page.getByRole("dialog", { name: "Approve erasure request" });
     await expect(sure).toContainText("This cannot be undone.");
-    await sure.getByRole("button", { name: "Approve and erase" }).click();
     return sure;
   };
   await test.step("with a tool still out the approval is refused and says what is open", async () => {
-    const sure = await approve();
-    await expectPlainWords(sure.getByRole("alert"));
+    const sure = await askToApprove();
+    await expect(sure).toContainText("This person still has open business here:", { timeout: 15_000 });
+    await expect(sure).toContainText("Tools or hardware not returned: 1");
+    await expect(sure.getByRole("button", { name: "Approve and erase" })).toBeDisabled();
+    const pending = rowsOf(await staff.get<{ results: { id: number; membership: number }[] }>(`/admin/makerspaces/${staff.makerspaceId}/erasure-requests?status=requested`));
+    const asked = pending.find((entry) => entry.membership === person.membershipId)!;
+    const forced = await staff.call<{ code?: string }>("POST", `/admin/erasure-requests/${asked.id}/approve`, { note: "" }, false);
+    expect(forced.status, "the server refuses it too").toBe(409);
+    expect(forced.body.code).toBe("erasure_blocked");
     expect((await staff.membershipOf(person.account)).status).toBe("active");
     await sure.getByRole("button", { name: "Cancel" }).click();
+    await expect(sure).toBeHidden();
   });
 
   await bringBack(staff, purpose, box);
   expect(await requestStatus(api, loan.token)).toBe("returned");
   await test.step("with everything back it goes through once", async () => {
-    await expect(await approve()).toBeHidden({ timeout: 15_000 });
+    const sure = await askToApprove();
+    await expect(sure.getByRole("button", { name: "Approve and erase" }), "the list of open business is read again").toBeEnabled({ timeout: 15_000 });
+    await sure.getByRole("button", { name: "Approve and erase" }).click();
+    await expect(sure).toBeHidden({ timeout: 15_000 });
     await expect(row.getByRole("button", { name: "Approve" })).toHaveCount(0, { timeout: 15_000 });
   });
   const membership = await staff.membershipOf(person.account);
@@ -135,7 +146,7 @@ test("the whole account: blocked while a tool is out, then deleted, and the pers
   const box = await newContainer(staff, "Goodbye box");
   const lastLoan = unique("Last loan");
   const loan = await issuedRequest(staff, api, lastLoan, item.id, 1, box);
-  const phone = await memberPage(browser, person, "account?section=privacy", PHONE);
+  const phone = await memberPage(browser, person, "account?section=deletion", PHONE);
   await expect(ownText(phone, "Resolve these items before deleting your account.")).toBeVisible({ timeout: 20_000 });
   await expect(phone.getByRole("link", { name: "View borrowed hardware" })).toBeVisible();
   await expect(phone.getByRole("button", { name: "Delete account permanently" })).toHaveCount(0);

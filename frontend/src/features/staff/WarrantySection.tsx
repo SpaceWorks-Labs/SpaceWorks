@@ -15,6 +15,7 @@ import {
   type WarrantyPayload,
 } from "./warrantyApi";
 import { LogoLoader } from "../../components/LogoLoader";
+import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
 import { isRetryable } from "../../lib/api/errors";
 import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
@@ -63,7 +64,7 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
   };
 
   const save = useMutation({
-    mutationFn: () => saveWarranty(hostKind, hostId, payloadFromForm(form)),
+    mutationFn: () => saveWarranty(hostKind, hostId, changedOnly(payloadFromForm(form), payloadFromForm(draft.loaded))),
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKey, updated);
       draft.reset();
@@ -101,6 +102,7 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
 
   const current = warranty.data;
   const documents = current?.documents ?? [];
+  const typed = JSON.stringify(form) !== JSON.stringify(formFromWarranty(current ?? null));
 
   async function openDocument(documentId: number) {
     setDocumentError("");
@@ -156,7 +158,8 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
         />
       </div>
 
-      {!locked && (!current || JSON.stringify(form) !== JSON.stringify(formFromWarranty(current))) ? <SettingsActions pending={save.isPending}
+      {/* A first warranty may be saved empty, so documents can be attached to it; that alone is no typed text. */}
+      {!locked && (!current || typed) ? <SettingsActions dirty={typed} pending={save.isPending}
         onDiscard={() => { draft.reset(); save.reset(); }} onSave={() => save.mutate()} /> : null}
       {save.error ? <ErrorBlock error={save.error} /> : null}
 

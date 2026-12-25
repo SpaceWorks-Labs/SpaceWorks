@@ -78,6 +78,7 @@ export function ApiClientsTelegramSettings({ makerspace }: { makerspace: Makersp
         }),
       }),
   });
+  const typed = Boolean(settingsForm.telegram_bot_token) || settingsForm.telegram_group_chat_id !== (settings.data?.telegram_group_chat_id ?? "");
   return (
     <div id="telegram-settings" tabIndex={-1} className="scroll-mt-6 rounded-md border border-line bg-surface p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <h3 className="title-section">{t`Telegram`}</h3>
@@ -104,9 +105,9 @@ export function ApiClientsTelegramSettings({ makerspace }: { makerspace: Makersp
           />
         </SettingsRow>
       </div>
-      {settingsForm.telegram_bot_token || settingsForm.telegram_group_chat_id !== (settings.data?.telegram_group_chat_id ?? "") || saveSettings.error ?
+      {typed || saveSettings.isPending ?
         <SettingsActions pending={saveSettings.isPending} disabled={!settings.isSuccess} onSave={() => saveSettings.mutate()}
-          onDiscard={() => setSettingsForm({ telegram_group_chat_id: settings.data?.telegram_group_chat_id ?? "", telegram_bot_token: "" })} /> : null}
+          onDiscard={() => { setSettingsForm({ telegram_group_chat_id: settings.data?.telegram_group_chat_id ?? "", telegram_bot_token: "" }); saveSettings.reset(); }} /> : null}
       <button
         className="desk-button mt-2 w-full"
         disabled={!settings.isSuccess || testTelegram.isPending}

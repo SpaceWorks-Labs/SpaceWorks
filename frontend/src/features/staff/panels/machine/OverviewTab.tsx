@@ -40,6 +40,7 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
   const [draft, setDraft] = useState<Partial<MachineForm>>({});
   const form: MachineForm = { name: machine.name, location: machine.location, notes: machine.notes,
     firmware_version: machine.firmware_version, camera_feed_url: machine.camera_feed_url, ...draft };
+  const changed = (Object.keys(draft) as (keyof MachineForm)[]).some(key => draft[key] !== machine[key]);
   const [statusDraft, setStatus] = useState<MachineStatus | null>(null);
   const status = statusDraft ?? machine.status;
 
@@ -93,7 +94,7 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
         <SettingsRow label={t`Notes`} htmlFor="machine-notes"><textarea id="machine-notes" className="desk-input min-h-24 w-full" value={form.notes} disabled={!editable} onChange={event => updateField('notes', event.target.value)} /></SettingsRow>
       </SettingsSection>
       {retired && canEdit ? <p className="text-sm text-muted">{t`This machine is retired, so its details and status are read-only. Reactivate it to change them.`}</p> : null}
-      {editable ? <SettingsActions onDiscard={() => setDraft({})}
+      {editable && (changed || save.isPending) ? <SettingsActions onDiscard={() => { setDraft({}); save.reset(); }}
         onSave={() => save.mutate(draft)} pending={save.isPending} disabled={!form.name.trim()} /> : null}
       {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{machineRefusalText(save.error)}</p> : null}
       <section className="border-t border-line pt-4">

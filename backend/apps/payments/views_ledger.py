@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.list_options import StaffListPagination
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import KEYED, mark_repeat, sent_key
 from apps.core.ascii_int import ascii_int
 from apps.evidence.serializers import EvidenceExpiredResponseSerializer
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -82,7 +83,7 @@ class LedgerEntryListView(APIView):
         return pager.get_paginated_response(
             LedgerEntrySerializer(pager.paginate_queryset(rows, request, view=self), many=True).data)
 
-    @extend_schema(tags=["Finance"], summary="Record an expense or another receipt",
+    @extend_schema(tags=["Finance"], summary="Record an expense or another receipt", parameters=KEYED,
                    description="The area's manager or finance staff (view_finance + record_payment). "
                                "Append-only: correct a mistake by voiding and re-entering. Audited "
                                "`ledger.expense_recorded` / `ledger.entry_created`.",
@@ -103,8 +104,9 @@ class LedgerEntryListView(APIView):
         entry = record(space, data["domain"], data.get("machine_type_id"), data["amount"], data["currency"],
                        data["method"], data.get("reference", ""), data.get("receipt_id"), "manual", "",
                        request.user, category=data["category"], description=data["description"],
-                       entry_date=data["entry_date"], counterparty=data.get("counterparty", ""), event=event)
-        return Response(LedgerEntrySerializer(entry).data, status=201)
+                       entry_date=data["entry_date"], counterparty=data.get("counterparty", ""), event=event,
+                       idempotency_key=sent_key(request))
+        return mark_repeat(Response(LedgerEntrySerializer(entry).data, status=201), entry)
 
 
 class LedgerEntryDetailView(APIView):

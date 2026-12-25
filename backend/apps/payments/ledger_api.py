@@ -23,6 +23,8 @@ Stable contract for every lane that moves money (#94, LANE-RULES §12):
   first row when the amount and currency match and refuses (`ledger_source_conflict`)
   otherwise, so a retried caller never records spending twice. Use `source_kind="manual"`
   with no id only for rows staff type in.
+* `idempotency_key` (money typed in by hand) books one entry per key, person and body; a repeat returns the
+  first row marked `repeat_of` (`apps.audit.command_retry`).
 * Callers authorize the actor in their own workflow first; `finance_scope.finance_view(
   actor, space).may_record(domain, machine_type_id)` is the shared answer.
 * Every write emits `ledger.expense_recorded` / `ledger.entry_created` / `ledger.entry_voided`.
@@ -35,6 +37,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.audit.command_retry import booked_before, intent
 from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.makerspaces.local_time import local_now
 from apps.payments.exceptions_ledger import LedgerConflict
@@ -111,12 +114,20 @@ def _existing_source(rows, amount, currency):
 
 @transaction.atomic
 def _record(kind, makerspace, domain, machine_type, amount, currency, method, reference, receipt, source_kind,
-            source_id, actor, *, category, description, entry_date, counterparty, event):
+            source_id, actor, *, category, description, entry_date, counterparty, event, idempotency_key=""):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(makerspace.pk)
     attach_receipt = receipt[0] is not None
-    lock_makerspaces((makerspace.pk,), role="write", serialize=attach_receipt)
+    lock_makerspaces((makerspace.pk,), role="write", serialize=attach_receipt or bool(idempotency_key))
+    prior, retry = booked_before(LedgerEntry.objects, makerspace, actor=actor, key=idempotency_key, area="ledger", lookup={},
+                                 actions=("ledger.expense_recorded", "ledger.entry_created"), payload=intent({
+        "kind": kind, "domain": domain, "machine_type": machine_type, "amount": amount, "currency": currency,
+        "method": method, "reference": reference, "receipt": receipt[0], "source_kind": source_kind,
+        "source_id": source_id, "category": category, "description": description, "entry_date": entry_date,
+        "counterparty": counterparty, "event": event}))
+    if prior is not None:
+        return prior
     source_id = str(source_id or "")
     currency = (currency or "").lower()
     amount = Decimal(amount)
@@ -154,32 +165,34 @@ def _record(kind, makerspace, domain, machine_type, amount, currency, method, re
     if kind == LedgerEntry.Kind.EXPENSE:
         audit.record(actor, "ledger.expense_recorded", makerspace=makerspace, target=entry, meta={
             "domain": domain, "machine_type_id": entry.machine_type_id, "category": category,
-            "source_kind": source_kind, "source_id": source_id, "currency": currency, "account": entry.account})
+            "source_kind": source_kind, "source_id": source_id, "currency": currency, "account": entry.account,
+            "retry_key": retry.get("retry_key"), "retry_digest": retry.get("retry_digest")})
     else:
         audit.record(actor, "ledger.entry_created", makerspace=makerspace, target=entry, meta={
             "domain": domain, "machine_type_id": entry.machine_type_id, "category": category,
-            "source_kind": source_kind, "source_id": source_id, "currency": currency, "account": entry.account})
+            "source_kind": source_kind, "source_id": source_id, "currency": currency, "account": entry.account,
+            "retry_key": retry.get("retry_key"), "retry_digest": retry.get("retry_digest")})
     return entry
 
 
 def record_expense(makerspace, domain, machine_type, amount, currency, method, reference, receipt, source_kind,
                    source_id, actor, *, category="other_expense", description="", entry_date=None, counterparty="",
-                   event=None):
+                   event=None, idempotency_key=""):
     """Record money the space paid out. See the module docstring for the contract."""
     return _record(LedgerEntry.Kind.EXPENSE, makerspace, domain, machine_type, amount, currency, method,
                    reference, _staged_receipt(makerspace, receipt), source_kind, source_id, actor,
                    category=category, description=description, entry_date=entry_date,
-                   counterparty=counterparty, event=event)
+                   counterparty=counterparty, event=event, idempotency_key=idempotency_key)
 
 
 def record_receipt(makerspace, domain, machine_type, amount, currency, method, reference, receipt, source_kind,
                    source_id, actor, *, category="other_income", description="", entry_date=None, counterparty="",
-                   event=None):
+                   event=None, idempotency_key=""):
     """Record money the space received that is not a member charge (a donation, a grant)."""
     return _record(LedgerEntry.Kind.RECEIPT, makerspace, domain, machine_type, amount, currency, method,
                    reference, _staged_receipt(makerspace, receipt), source_kind, source_id, actor,
                    category=category, description=description, entry_date=entry_date,
-                   counterparty=counterparty, event=event)
+                   counterparty=counterparty, event=event, idempotency_key=idempotency_key)
 
 
 @transaction.atomic

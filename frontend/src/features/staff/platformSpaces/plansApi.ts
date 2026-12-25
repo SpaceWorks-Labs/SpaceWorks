@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { publicV1Request, staffRequest } from "../../../lib/api";
+import { saveBody, type SaveBody } from "../../../lib/groupedChanges";
 import { healthKey, post, type Page } from "./spacesApi";
 import { limitLabel } from "./limitCopy";
 
@@ -143,10 +144,11 @@ export function useBillingSettings() {
 export function useSaveBillingSettings() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: Record<string, unknown>) => staffRequest<BillingSettings>(`${P}/hosting-billing-settings`, { method: "PATCH", body: JSON.stringify(body) }, "platform"),
+    mutationFn: async (body: SaveBody<Record<string, unknown>>) =>
+      staffRequest<BillingSettings>(`${P}/hosting-billing-settings`, { method: "PATCH", body: JSON.stringify(await saveBody(body)) }, "platform"),
     onSuccess: (data, body) => {
       client.setQueryData(billingKey, data);
-      if ("auto_enforce_enabled" in body || "grace_days" in body) {
+      if (typeof body === "function" || "auto_enforce_enabled" in body || "grace_days" in body) {
         return Promise.all([
           client.invalidateQueries({ queryKey: invoicesKey }),
           client.invalidateQueries({ queryKey: healthKey }),

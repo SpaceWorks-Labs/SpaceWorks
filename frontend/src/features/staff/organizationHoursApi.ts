@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import { saveBody, type SaveBody } from "../../lib/groupedChanges";
 
 type Page<T> = import("../publicPages/pageTypes").Collection<T>;
 
@@ -45,8 +46,8 @@ export function useOrganizationHoursWrites(makerspaceId: number, organizationId:
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: organizationHoursKeys.all });
   const saveAllowance = useMutation({
-    mutationFn: (body: Partial<{ allowance_minutes: number; period: HoursPeriod }>) =>
-      staffRequest<OrganizationHoursBank>(staffBase(makerspaceId, organizationId), { method: "PATCH", body: JSON.stringify(body) }),
+    mutationFn: async (body: SaveBody<{ allowance_minutes: number; period: HoursPeriod }>) =>
+      staffRequest<OrganizationHoursBank>(staffBase(makerspaceId, organizationId), { method: "PATCH", body: JSON.stringify(await saveBody(body)) }),
     onSuccess: refresh });
   const adjust = useMutation({
     mutationFn: (body: { entry: "grant" | "adjust"; minutes: number; reason: string }) =>

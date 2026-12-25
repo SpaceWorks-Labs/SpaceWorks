@@ -9,9 +9,21 @@ export function keepTyped<T extends object>(current: T, sent: T, answer: T): T {
   return { ...answer, ...Object.fromEntries(later.map(key => [key, current[key]])) };
 }
 
-/** Only the fields that differ from what was loaded: for a server that takes a partial save, so it never puts back a colleague's change. */
-export const changedOnly = <T extends object>(draft: T, loaded: T): Partial<T> =>
-  Object.fromEntries(Object.entries(draft).filter(([key, value]) => !same(value, loaded[key as keyof T]))) as Partial<T>;
+/** Fields that make one price or one rule together (an amount and its unit): one is never saved without the others (screens-04-r4 F1). */
+export type Groups<T> = readonly (readonly (keyof T)[])[];
+
+/** The fields that differ, each with the rest of its group. */
+export function changedKeys<T extends object>(draft: T, loaded: T, groups: Groups<T> = []): Set<keyof T> {
+  const own = (Object.keys(draft) as (keyof T)[]).filter(key => !same(draft[key], loaded[key]));
+  return new Set([...own, ...groups.filter(group => group.some(key => own.includes(key))).flat()]);
+}
+
+/** Only the fields that differ from what was loaded, whole `groups` at a time: for a server that takes a partial save, so it
+ *  never puts back a colleague's change. A form with groups sends `groupedChanges`, which also reads the record again first. */
+export function changedOnly<T extends object>(draft: T, loaded: T, groups?: Groups<T>): Partial<T> {
+  const keys = changedKeys(draft, loaded, groups);
+  return Object.fromEntries(Object.entries(draft).filter(([key]) => keys.has(key as keyof T))) as Partial<T>;
+}
 
 export const isRecord = (value: unknown): value is object => typeof value === "object" && value !== null && !Array.isArray(value);
 

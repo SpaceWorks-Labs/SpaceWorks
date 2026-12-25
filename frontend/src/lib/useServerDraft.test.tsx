@@ -85,3 +85,17 @@ it("says when someone else changed a typed field, and not for its own save (scre
   rerender({ server: { name: "theirs", note: "Mine" } });
   expect(result.current).toMatchObject({ changedElsewhere: false, value: { name: "theirs", note: "later" } });
 });
+
+it("keeps a typed group as it was seen when a colleague changes its other part, and says so (screens-04-r4 F1)", () => {
+  const groups = [["amount", "basis"]] as const;
+  const { result, rerender } = renderHook(({ server }) => useServerDraft(server, groups), { initialProps: { server: { amount: "200", basis: "flat", room: 1 } } });
+  act(() => result.current.set(current => ({ ...current, amount: "250" })));
+  rerender({ server: { amount: "200", basis: "flat", room: 2 } });
+  expect(result.current).toMatchObject({ value: { amount: "250", basis: "flat", room: 2 }, changedElsewhere: false });
+  rerender({ server: { amount: "50", basis: "per_hour", room: 2 } });
+  expect(result.current).toMatchObject({ value: { amount: "250", basis: "flat", room: 2 }, changedElsewhere: true });
+  act(() => result.current.set(current => ({ ...current, amount: "260" })));
+  expect(result.current).toMatchObject({ value: { amount: "260", basis: "flat", room: 2 }, changedElsewhere: true });
+  act(() => result.current.reset());
+  expect(result.current).toMatchObject({ value: { amount: "50", basis: "per_hour", room: 2 }, changedElsewhere: false });
+});

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateRefundViews } from "../refunds/refundsApi";
 import { staffRequest } from "../../../lib/api";
+import { saveBody, type SaveBody } from "../../../lib/groupedChanges";
 import type { Paginated } from "../eventsApiTypes";
 import type { RefundPolicySummary, TicketOrder } from "../../events/ticketing/ticketingApi";
 
@@ -55,8 +56,8 @@ export function useSalesSettings(eventId: number) {
   const key = ["event", eventId, "sales-settings"];
   const refresh = useRefresh([key]);
   const settings = useQuery({ queryKey: key, queryFn: () => staffRequest<SalesSettings>(eventPath(eventId, "sales-settings")) });
-  const save = useMutation({ onSuccess: refresh, mutationFn: (body: Partial<SalesSettings>) =>
-    staffRequest<SalesSettings>(eventPath(eventId, "sales-settings"), send("PUT", body)) });
+  const save = useMutation({ onSuccess: refresh, mutationFn: async (body: SaveBody<SalesSettings>) =>
+    staffRequest<SalesSettings>(eventPath(eventId, "sales-settings"), send("PUT", await saveBody(body))) });
   return { settings, save };
 }
 
@@ -69,8 +70,8 @@ export function useRefundPolicy(eventId: number) {
   const key = ["event", eventId, "refund-policy"];
   const refresh = useRefresh([key, ["event-ticket-shop"]]);
   const policy = useQuery({ queryKey: key, queryFn: () => staffRequest<StaffRefundPolicy>(eventPath(eventId, "refund-policy")) });
-  const save = useMutation({ onSuccess: refresh, mutationFn: (body: Partial<RefundPolicyInput>) =>
-    staffRequest<StaffRefundPolicy>(eventPath(eventId, "refund-policy"), send("POST", body)) });
+  const save = useMutation({ onSuccess: refresh, mutationFn: async (body: SaveBody<RefundPolicyInput>) =>
+    staffRequest<StaffRefundPolicy>(eventPath(eventId, "refund-policy"), send("POST", await saveBody(body))) });
   return { policy, save };
 }
 
@@ -80,8 +81,8 @@ export function useVenueFee(eventId: number, makerspaceId = 0) {
   const refresh = useRefresh([key]);
   const fee = useQuery({ queryKey: key, retry: false,
     queryFn: () => staffRequest<VenueFee>(eventPath(eventId, "venue-fee")) });
-  const save = useMutation({ onSuccess: refresh, mutationFn: (body: Partial<VenueFeeInput>) =>
-    staffRequest<VenueFee>(eventPath(eventId, "venue-fee"), send("PUT", body)) });
+  const save = useMutation({ onSuccess: refresh, mutationFn: async (body: SaveBody<VenueFeeInput>) =>
+    staffRequest<VenueFee>(eventPath(eventId, "venue-fee"), send("PUT", await saveBody(body))) });
   const charge = useMutation({ onSuccess: () => {
     if (makerspaceId) invalidateRefundViews(client, makerspaceId);
     return refresh();

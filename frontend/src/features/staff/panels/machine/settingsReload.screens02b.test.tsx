@@ -18,11 +18,12 @@ const job = { accepts_job_requests: true, quote_mode: "auto", quote_above_amount
 const setup = { booking_slot_minutes: 30, booking_buffer_before_minutes: 5, booking_buffer_after_minutes: 5, booking_approval_mode: "instant", training_notes: "Old note", notes_at_session_start: false, notes_at_job_request: false, updated_at: "2026-12-01T00:00:00Z" };
 const later = "2026-12-02T00:00:00Z";
 type Case = { name: string; ui: () => ReactElement; path: string; first: object; second: object; typed: [RegExp, string]; other?: [RegExp, string | number | true] };
+// Prefix and pattern make one number together, so the pattern stays as it was seen while the prefix is typed (screens-04-r4 F1).
 const cases: Case[] = [
   { name: "job settings", ui: () => <JobSettingsEditor makerspaceId={1} machineTypeId={7} />, path: "/job-settings", first: job, second: { ...job, max_job_minutes: 90 }, typed: [/Open jobs per member/, "3"], other: [/Longest job/, 90] },
   { name: "reminder policy", ui: () => <MachineReminderPolicy makerspaceId={1} machineTypeId={7} />, path: "/policy", first: { cert_reminder_days: null, reminder_lead_days: 7, grace_days: 0 }, second: { cert_reminder_days: null, reminder_lead_days: 14, grace_days: 0 }, typed: [/Overdue grace days/, "5"], other: [/Maintenance lead days/, 14] },
   { name: "session limit", ui: () => <SessionSettingsEditor makerspaceId={1} machineTypeId={7} />, path: "session", first: { session_max_minutes: 60 }, second: { session_max_minutes: 90 }, typed: [/Longest session/, "45"] },
-  { name: "staff card numbers", ui: () => <StaffNumbering makerspaceId={1} />, path: "staff-card", first: { prefix: "STF", pattern: "{prefix}-{seq:4}", preview: ["STF-0001"], auto_issue: false }, second: { prefix: "NEW", pattern: "{prefix}-{seq:5}", preview: ["NEW-00001"], auto_issue: false }, typed: [/Prefix/, "LAB"], other: [/pattern/i, "{prefix}-{seq:5}"] },
+  { name: "staff card numbers", ui: () => <StaffNumbering makerspaceId={1} />, path: "staff-card", first: { prefix: "STF", pattern: "{prefix}-{seq:4}", preview: ["STF-0001"], auto_issue: false }, second: { prefix: "NEW", pattern: "{prefix}-{seq:5}", preview: ["NEW-00001"], auto_issue: false }, typed: [/Prefix/, "LAB"], other: [/pattern/i, "{prefix}-{seq:4}"] },
   { name: "booking defaults", ui: () => <StepBookings ctx={context()} />, path: "/setup", first: setup, second: { ...setup, booking_buffer_before_minutes: 15, updated_at: later }, typed: [/Slot length/, "45"], other: [/Buffer before/, "15"] },
   { name: "training notes", ui: () => <StepDocuments ctx={context()} />, path: "/setup", first: setup, second: { ...setup, notes_at_session_start: true, updated_at: later }, typed: [/Training notes/, "Half a sentence"], other: [/when a member starts a session/, true] },
 ];

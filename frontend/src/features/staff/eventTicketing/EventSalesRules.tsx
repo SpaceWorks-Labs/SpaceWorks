@@ -6,21 +6,25 @@ import { toast } from "../../../components/ui/toastStore";
 import { panelField, panelInput } from "../eventPanelStyles";
 import { useSalesSettings, type SalesSettings } from "./staffTicketingApi";
 import { NumberInput } from "../../../components/ui/NumberInput";
-import { changedOnly } from "../../../lib/keepTyped";
+import { groupedChanges } from "../../../lib/groupedChanges";
+import { ChangedElsewhereNote } from "../../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../../lib/useServerDraft";
+
+/** One price: the booking fee is the fixed part plus the percentage (screens-04-r4 F1). */
+const FEE = [["booking_fee_fixed", "booking_fee_bps"]] as const;
 
 /** Booking fee, order size and the transfer / type-change switches for one event. */
 export function EventSalesRules({ eventId, transfers, disabled = false }: { eventId: number; transfers: boolean; disabled?: boolean }) {
   const { settings, save } = useSalesSettings(eventId);
   // Decision 2194: without the saved values there is no form, so defaults can never be saved over them.
   if (!settings.data) return <Card>{settings.error ? <ErrorBlock error={settings.error} onRetry={() => void settings.refetch()} /> : <LogoLoader label={t`Loading sales rules…`} size={48} className="min-h-24 py-3" />}</Card>;
-  return <SalesRulesForm key={eventId} saved={settings.data} save={save} transfers={transfers} disabled={disabled} />;
+  return <SalesRulesForm key={eventId} saved={settings.data} save={save} reload={async () => (await settings.refetch({ throwOnError: true })).data!} transfers={transfers} disabled={disabled} />;
 }
 
-function SalesRulesForm({ saved, save, transfers, disabled }: { saved: SalesSettings; save: ReturnType<typeof useSalesSettings>["save"]; transfers: boolean; disabled: boolean }) {
-  const { value: values, loaded, set: setValues, saved: keepLater } = useServerDraft(saved);
+function SalesRulesForm({ saved, save, reload, transfers, disabled }: { saved: SalesSettings; reload: () => Promise<SalesSettings>; save: ReturnType<typeof useSalesSettings>["save"]; transfers: boolean; disabled: boolean }) {
+  const { value: values, loaded, set: setValues, saved: keepLater, changedElsewhere } = useServerDraft(saved, FEE);
   const set = <K extends keyof SalesSettings>(key: K, value: SalesSettings[K]) => setValues(current => ({ ...current, [key]: value }));
-  return <Card><form className="grid gap-4" aria-label={t`Sales rules`} onSubmit={event => { event.preventDefault(); save.mutate(changedOnly(values, loaded), { onSuccess: () => { keepLater(values); toast(t`Sales rules saved.`); } }); }}>
+  return <Card><form className="grid gap-4" aria-label={t`Sales rules`} onSubmit={event => { event.preventDefault(); save.mutate(() => groupedChanges(values, loaded, FEE, reload), { onSuccess: () => { keepLater(values); toast(t`Sales rules saved.`); } }); }}>
     <h3 className="title-section">{t`Sales rules`}</h3>
     <label className={panelField}>{t`Booking fee, fixed per order`}<input className={panelInput} type="number" min="0" step="any" value={values.booking_fee_fixed} disabled={disabled}
         onChange={event => set("booking_fee_fixed", event.target.value)} /></label>
@@ -37,6 +41,7 @@ function SalesRulesForm({ saved, save, transfers, disabled }: { saved: SalesSett
       <label className={panelField}>{t`Stop transfers this many hours before the start`}<NumberInput className={panelInput} min="0" value={values.transfer_cutoff_hours} disabled={disabled}
           onChange={next => set("transfer_cutoff_hours", next)} /></label>
     </fieldset> : null}
+    <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
     <button className="desk-button-primary justify-self-start" type="submit" disabled={disabled || save.isPending}>{t`Save sales rules`}</button>
   </form></Card>;

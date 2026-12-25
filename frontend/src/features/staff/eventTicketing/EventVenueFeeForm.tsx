@@ -8,16 +8,22 @@ import { useSpeakerCandidates } from "../eventSpeakersApi";
 import { useEvent } from "../eventsApi";
 import { eventErrorText } from "../eventUi";
 import { useEventRoomChoices } from "../eventVenueApi";
-import { useVenueFee, type VenueFeeInput } from "./staffTicketingApi";
+import { useVenueFee, type VenueFee, type VenueFeeInput } from "./staffTicketingApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { formatMoney } from "../../../lib/money";
-import { changedOnly } from "../../../lib/keepTyped";
+import { groupedChanges } from "../../../lib/groupedChanges";
+import { ChangedElsewhereNote } from "../../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 const blank: VenueFeeInput = { payer_id: 0, mode: "inherit", basis: "flat", amount: null, room_id: null };
 
 const bodyOf = (values: VenueFeeInput): VenueFeeInput => ({ ...values, amount: values.mode === "custom" ? values.amount ?? "0.00" : null });
+
+/** One price: the amount means nothing without its mode and its unit (screens-04-r4 F1). */
+const PRICE = [["mode", "basis", "amount"]] as const;
+const valuesOf = (fee: VenueFee): VenueFeeInput => ({ payer_id: fee.payer, mode: fee.mode, basis: fee.basis, amount: fee.amount,
+  room_id: fee.room, organization_id: fee.organization });
 
 const relationLabel = (relation: string) => relation === "member" ? t`Member` : relation === "staff" ? t`Event staff` : t`Registered for this event`;
 
@@ -28,8 +34,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
   const makerspaceId = event.data?.makerspace_id ?? 0;
   const { fee, save, charge } = useVenueFee(eventId, makerspaceId);
   const rooms = useEventRoomChoices(makerspaceId, Boolean(makerspaceId));
-  const { value: values, loaded, set: setValues, saved: savedValues } = useServerDraft<VenueFeeInput>(fee.data ? { payer_id: fee.data.payer, mode: fee.data.mode,
-    basis: fee.data.basis, amount: fee.data.amount, room_id: fee.data.room, organization_id: fee.data.organization } : blank);
+  const { value: values, loaded, set: setValues, saved: savedValues, changedElsewhere } = useServerDraft<VenueFeeInput>(fee.data ? valuesOf(fee.data) : blank, PRICE);
   const { value: payer, set: setPayer, saved: savedPayer } = useServerDraft<PickerOption | null>(fee.data ? { id: fee.data.payer, label: fee.data.payer_name } : null);
   const [term, setTerm] = useState("");
   const candidates = useSpeakerCandidates(eventId, term);
@@ -45,7 +50,8 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
   const knownRoom = values.room_id && !roomRows.some(room => room.id === values.room_id) ? values.room_id : null;
   return <Card><form className="grid gap-4" aria-label={t`Venue fee`} onSubmit={submit => { submit.preventDefault();
     if (!values.payer_id) return;
-    save.mutate(fee.data ? changedOnly(bodyOf(values), bodyOf(loaded)) : bodyOf(values), { onSuccess: () => { savedValues(values); savedPayer(payer); } }); }}>
+    save.mutate(fee.data ? () => groupedChanges(bodyOf(values), bodyOf(loaded), PRICE,
+      async () => bodyOf(valuesOf((await fee.refetch({ throwOnError: true })).data!))) : bodyOf(values), { onSuccess: () => { savedValues(values); savedPayer(payer); } }); }}>
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="title-section">{t`Venue fee for hosting`}</h3>
       <ScreenHelp screen="events.venue-fees" className="" /></div>
     {fee.isLoading ? <LogoLoader label={t`Loading the venue fee…`} size={48} className="min-h-16 py-3" /> : null}
@@ -79,6 +85,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
         onChange={change => set("basis", change.target.value as VenueFeeInput["basis"])}>
         <option value="flat">{t`Once`}</option><option value="per_hour">{t`Per hour of the event`}</option></select></label>
     </> : null}
+    <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
     {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
     <div className="flex flex-wrap gap-2">
       <button className="desk-button-primary" type="submit" disabled={locked || save.isPending || !values.payer_id}>{t`Save venue fee`}</button>

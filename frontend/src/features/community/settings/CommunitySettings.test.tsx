@@ -40,12 +40,12 @@ describe("GuestWaiverSettings", () => {
     vi.mocked(staffRequest).mockImplementation(async (_path: string, options?: RequestInit) => options?.method === "PATCH" ? { ...guestPolicy, ...JSON.parse(options.body as string) } : guestPolicy);
   });
 
-  it("turns the gate on with passes off and sends only the switch that was changed", async () => {
+  it("turns the gate on with passes off and sends the two waiver switches together", async () => {
     render(<QueryClientProvider client={new QueryClient()}><GuestWaiverSettings makerspaceId={3} passesOn={false} /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole("switch", { name: "Ask for the waiver while guest passes are off" }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/guest-pass-policy",
-      { method: "PATCH", body: JSON.stringify({ waiver_gate_without_passes: true }) }));
+      { method: "PATCH", body: JSON.stringify({ waiver_required_on_site: true, waiver_gate_without_passes: true }) }));
   });
 
   it("shows a load error with a retry", async () => {

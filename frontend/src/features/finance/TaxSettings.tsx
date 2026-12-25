@@ -11,7 +11,8 @@ import { formatMoney } from "../staff/paymentsApi";
 import { financeError } from "./financeApi";
 import { GstinCheck } from "./GstinCheck";
 import { LiveStatus } from "../../components/ui/LiveStatus";
-import { changedOnly } from "../../lib/keepTyped";
+import { groupedChanges } from "../../lib/groupedChanges";
+import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 type Tax = {
@@ -44,6 +45,10 @@ type Form = Editable & { rate: string };
 const toForm = ({ enabled: _enabled, ...rest }: Tax): Form => ({ ...rest, rate: String(rest.rate_bps / 100) });
 const withoutRate = ({ rate: _rate, ...rest }: Form): Editable => rest;
 
+/** The fields that decide one thing together (screens-04-r4 F1): what tax is added, who charges it, and how foreign charges are treated. */
+const RULES = [["mode", "tax_name", "rate_bps", "prices_include_tax", "scheme", "exempt"], ["gstin", "state_code"], ["foreign_currency", "lut_number"]] as const;
+const DRAFT_RULES = [[...RULES[0], "rate"], RULES[1], RULES[2]] as const;
+
 const modes = () => [["none", t`No tax`], ["single", t`One named tax (VAT, sales tax)`], ["gst_india", t`India GST`]] as const;
 
 /** Tax policy (`billing.tax`): mode picker, live sample invoice and the GSTR-1 download. Space Manager only. */
@@ -51,7 +56,7 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspaceId}/billing/tax`;
   const policy = useQuery({ queryKey: ["billing-tax", makerspaceId], queryFn: () => staffRequest<Tax>(path) });
-  const { value: form, loaded, set: setForm, saved, edited } = useServerDraft<Form | null>(policy.data ? toForm(policy.data) : null);
+  const { value: form, loaded, set: setForm, saved, edited, changedElsewhere } = useServerDraft<Form | null>(policy.data ? toForm(policy.data) : null, DRAFT_RULES);
   const draft = form && withoutRate(form);
   const rate = form?.rate ?? "";
   const [rateTouched, setRateTouched] = useState(false);
@@ -69,8 +74,9 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const download = useMutation({ mutationFn: (value: string) => downloadStaffFile(`${path}/gstr1.json?month=${encodeURIComponent(value)}`, `GSTR1-${value}.json`) });
   const validMonth = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month);
   const save = useMutation({
-    mutationFn: () => staffRequest<Tax>(path, { method: "PUT",
-      body: JSON.stringify(settings && loaded ? changedOnly(settings, withoutRate(loaded)) : settings) }),
+    mutationFn: async () => staffRequest<Tax>(path, { method: "PUT",
+      body: JSON.stringify(settings && loaded ? await groupedChanges(settings, withoutRate(loaded), RULES,
+        async () => withoutRate(toForm((await policy.refetch({ throwOnError: true })).data!))) : settings) }),
     onMutate: () => form,
     onSuccess: (data, _sent, sent) => { client.setQueryData(["billing-tax", makerspaceId], data); saved(sent, toForm(data)); setRateTouched(false); },
   });
@@ -119,6 +125,7 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
         {preview.data.notes.map(note => <p key={note} className="text-muted">{note}</p>)}
       </aside> : null}
       {preview.error ? <p role="alert" className="text-sm text-danger">{financeError(preview.error)}</p> : null}
+      <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
       {save.error ? <p role="alert" className="text-sm text-danger">{financeError(save.error)}</p> : null}
       {save.isSuccess && !edited ? <LiveStatus className="text-sm">{t`Tax settings saved.`}</LiveStatus> : null}
       <button type="submit" className="desk-button justify-self-start" disabled={save.isPending}>{t`Save tax settings`}</button>

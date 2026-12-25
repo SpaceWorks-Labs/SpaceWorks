@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { draftAfterSave, keepTyped } from "./keepTyped";
+import { changedOnly, draftAfterSave, keepTyped } from "./keepTyped";
 
 it("takes the server's answer for sent fields and keeps the ones typed after the save started", () => {
   const sent = { name: " Lab ", note: "a", version: 1 };
@@ -16,4 +16,10 @@ it("ends a draft that was saved as it stood, and keeps one typed on after it was
   expect(draftAfterSave({ ...sent }, sent, { days: "3", version: 2 })).toBeNull();
   expect(draftAfterSave({ ...sent, days: "30" }, sent, { days: "3", version: 2 })).toEqual({ days: "30", version: 2 });
   expect(draftAfterSave([1, 2], [1], [1])).toEqual([1, 2]);
+});
+
+it("sends a changed field with the rest of its group, and leaves the others out (screens-04-r4 F1)", () => {
+  const loaded = { amount: "200", basis: "flat", room: 1 };
+  expect(changedOnly({ ...loaded, amount: "250" }, loaded, [["amount", "basis"]])).toEqual({ amount: "250", basis: "flat" });
+  expect(changedOnly({ ...loaded, room: 2 }, loaded, [["amount", "basis"]])).toEqual({ room: 2 });
 });

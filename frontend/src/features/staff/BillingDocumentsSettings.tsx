@@ -8,10 +8,14 @@ import { Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
-import { changedOnly } from "../../lib/keepTyped";
+import { groupedChanges } from "../../lib/groupedChanges";
+import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 type Billing = { number_prefix: string; bill_prefix: string; payment_instructions: string; legal_name: string; address: string; tax_id: string; footer: string; account_codes: Record<string, string>; upi_vpa: string; upi_payee_name: string };
+
+/** One place to pay: the QR code carries the UPI ID with the name of who is paid (screens-04-r4 F1). */
+const UPI = [["upi_vpa", "upi_payee_name"]] as const;
 
 const documentFields = (row: Billing | null) => ({ number_prefix: row?.number_prefix, bill_prefix: row?.bill_prefix,
   payment_instructions: row?.payment_instructions, legal_name: row?.legal_name, address: row?.address,
@@ -23,16 +27,17 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
   const key = ["billing-policy", makerspaceId];
   const path = `/admin/makerspace/${makerspaceId}/billing-settings`;
   const policy = useQuery({ queryKey: key, queryFn: () => staffRequest<Billing>(path), enabled: expanded });
-  const { value: draft, loaded, set: setDraft, saved: savedDraft, reset: resetDraft } = useServerDraft<Billing | null>(policy.data ?? null);
+  const { value: draft, loaded, set: setDraft, saved: savedDraft, reset: resetDraft, changedElsewhere } = useServerDraft<Billing | null>(policy.data ?? null, UPI);
   const { value: codes, loaded: loadedCodes, set: setCodes, saved: savedCodes, reset: resetCodes } = useServerDraft(JSON.stringify(policy.data?.account_codes ?? {}, null, 2));
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       let account_codes: unknown;
       try { account_codes = JSON.parse(codes); } catch {
         throw new Error(t`The account codes are not valid JSON. Check the braces and quotes, for example {"income": "4000"}.`);
       }
-      return staffRequest<Billing>(path, { method: "PATCH", body: JSON.stringify(changedOnly(
-        { ...documentFields(draft), account_codes }, { ...documentFields(loaded), account_codes: JSON.parse(loadedCodes) as unknown })) });
+      return staffRequest<Billing>(path, { method: "PATCH", body: JSON.stringify(await groupedChanges(
+        { ...documentFields(draft), account_codes }, { ...documentFields(loaded), account_codes: JSON.parse(loadedCodes) as unknown }, UPI,
+        async () => { const now = (await policy.refetch({ throwOnError: true })).data!; return { ...documentFields(now), account_codes: now.account_codes }; })) });
     },
     onMutate: () => ({ draft, codes }),
     onSuccess: (data, _sent, sent) => { client.setQueryData(key, data); savedDraft(sent.draft, data); savedCodes(sent.codes); void client.invalidateQueries({ queryKey: ["operations-report", "accounting-journal"] }); },
@@ -50,6 +55,7 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
         <Field label={t`Payment instructions`}><textarea className="desk-input" rows={4} maxLength={2000} value={draft.payment_instructions} onChange={event => setDraft({ ...draft, payment_instructions: event.target.value })} /></Field>
         <Field label={t`Accounting account codes (JSON)`}><textarea className="desk-input code-text" rows={6} value={codes} onChange={(event) => setCodes(event.target.value)} /></Field>
         <p className="text-xs text-muted">{t`Defaults: income 4000, cash 1000, online 1010, loan-deposit liability 2100. Override individual payment subject types as needed.`}</p>
+        <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
         <SettingsEditorActions dirty={Boolean(draft && policy.data && (JSON.stringify(draft) !== JSON.stringify(loaded) || codes !== loadedCodes))} onDiscard={() => { resetDraft(); resetCodes(); }} pending={save.isPending} disabled={save.isPending} />
         {save.isSuccess ? <LiveStatus>{t`Document settings saved.`}</LiveStatus> : null}
       </form> : null}

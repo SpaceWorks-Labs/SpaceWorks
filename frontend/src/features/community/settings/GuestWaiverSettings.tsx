@@ -5,10 +5,13 @@ import { ErrorText, Field, SettingsActions, SettingsRow } from "../../../compone
 import { guestErrorText, guestKeys, guestStaffApi, type GuestPassPolicy } from "../../guestPasses/api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
-import { changedOnly } from "../../../lib/keepTyped";
+import { groupedChanges } from "../../../lib/groupedChanges";
+import { ChangedElsewhereNote } from "../../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 type Waiver = Pick<GuestPassPolicy, "waiver_required_on_site" | "waiver_gate_without_passes">;
+/** One rule: "also without guest passes" only counts while the waiver is required (screens-04-r4 F1). */
+const GATE = [["waiver_required_on_site", "waiver_gate_without_passes"]] as const;
 const pick = (policy: GuestPassPolicy): Waiver =>
   ({ waiver_required_on_site: policy.waiver_required_on_site, waiver_gate_without_passes: policy.waiver_gate_without_passes });
 
@@ -22,9 +25,10 @@ export function GuestWaiverSettings({ makerspaceId, passesOn }: { makerspaceId: 
   const key = guestKeys.policy(makerspaceId);
   const policy = useQuery({ queryKey: key, queryFn: () => guestStaffApi.policy(makerspaceId) });
   // Shares its policy row with the guest pass rules: a save there must not replace what is typed here (screens-07 F6).
-  const { value: draft, loaded, set: setDraft, saved, reset } = useServerDraft<Waiver | null>(policy.data ? pick(policy.data) : null);
+  const { value: draft, loaded, set: setDraft, saved, reset, changedElsewhere } = useServerDraft<Waiver | null>(policy.data ? pick(policy.data) : null, GATE);
   const save = useMutation({
-    mutationFn: (next: Waiver) => guestStaffApi.savePolicy(makerspaceId, loaded ? changedOnly(next, loaded) : next),
+    mutationFn: async (next: Waiver) => guestStaffApi.savePolicy(makerspaceId, loaded
+      ? await groupedChanges(next, loaded, GATE, async () => pick((await policy.refetch({ throwOnError: true })).data!)) : next),
     onSuccess: (data, sent) => { client.setQueryData(key, data); saved(sent, pick(data)); },
   });
   const dirty = Boolean(draft && policy.data && JSON.stringify(draft) !== JSON.stringify(pick(policy.data)));
@@ -49,6 +53,7 @@ export function GuestWaiverSettings({ makerspaceId, passesOn }: { makerspaceId: 
             : t`Ask for the waiver while guest passes are off`) : null}
         </div>
       </SettingsRow>
+      <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
       {errors.general ? <ErrorText message={errors.general}
         onRetry={save.error && isRetryable(save.error) ? submit : undefined} /> : null}
       {dirty ? <SettingsActions pending={save.isPending} onDiscard={() => { save.reset(); reset(); }} /> : null}

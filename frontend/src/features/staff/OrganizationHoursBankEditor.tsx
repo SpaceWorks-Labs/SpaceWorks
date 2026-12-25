@@ -5,7 +5,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ErrorBlock, Field, PagePager } from "../../components/ui";
 import { formatDate } from "../../lib/format";
 import { isRetryable } from "../../lib/api/errors";
+import { groupedChanges } from "../../lib/groupedChanges";
 import { changedOnly } from "../../lib/keepTyped";
+import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../lib/useServerDraft";
 import { useStepBackPage } from "../../lib/useStepBackPage";
 import { OrganizationHoursLedgerTable, minutesToHours } from "./OrganizationHoursLedgerTable";
@@ -15,6 +17,9 @@ import {
 import { BoxArt } from "../../components/BoxSpinner";
 import { organizationHoursRefusalText } from "./organizationHoursRefusals";
 
+/** One rule: so many hours in each period (screens-04-r4 F1). */
+const DRAFT_RULE = [["hours", "period"]] as const;
+const RULE = [["allowance_minutes", "period"]] as const;
 const MAX_HOURS = 100000;
 const toMinutes = (hours: string) => Math.round(Number(hours) * 60);
 const validHours = (hours: string) => hours.trim() !== "" && Number.isFinite(Number(hours));
@@ -31,7 +36,7 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
   useStepBackPage(ledger, page, setPage);
   const { saveAllowance, adjust } = useOrganizationHoursWrites(makerspaceId, organizationId);
   // Granting hours refetches the bank; an unsaved allowance must survive it (screens-01b F23).
-  const allowance = useServerDraft({ hours: String((bank.data?.allowance_minutes ?? 0) / 60), period: bank.data?.period ?? "none" as HoursPeriod });
+  const allowance = useServerDraft({ hours: String((bank.data?.allowance_minutes ?? 0) / 60), period: bank.data?.period ?? "none" as HoursPeriod }, DRAFT_RULE);
   const { hours, period } = allowance.value;
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
@@ -40,13 +45,14 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
   if (bank.isError && isRetryable(bank.error)) return <ErrorBlock error={bank.error} resource={t`the hours bank`} onRetry={() => { void bank.refetch(); }} />;
   if (bank.isError) return <p role="alert" className="text-sm text-danger">{t`The hours bank is unavailable for this organization.`}</p>;
   const data = bank.data;
-  const changes = changedOnly({ allowance_minutes: toMinutes(hours), period },
-    { allowance_minutes: toMinutes(allowance.loaded.hours), period: allowance.loaded.period });
-  const allowanceReady = Object.keys(changes).length > 0 && validHours(hours) && Number(hours) >= 0 && Number(hours) <= MAX_HOURS;
+  const typedRule = { allowance_minutes: toMinutes(hours), period };
+  const loadedRule = { allowance_minutes: toMinutes(allowance.loaded.hours), period: allowance.loaded.period };
+  const allowanceReady = Object.keys(changedOnly(typedRule, loadedRule)).length > 0 && validHours(hours) && Number(hours) >= 0 && Number(hours) <= MAX_HOURS;
   const adjustReady = validHours(delta) && toMinutes(delta) !== 0 && reason.trim().length > 0;
   const saveSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (allowanceReady) saveAllowance.mutate(changes, { onSuccess: () => allowance.saved(allowance.value) });
+    if (allowanceReady) saveAllowance.mutate(() => groupedChanges(typedRule, loadedRule, RULE,
+      async () => (await bank.refetch({ throwOnError: true })).data!), { onSuccess: () => allowance.saved(allowance.value) });
   };
   const adjustSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -65,7 +71,7 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
         {data.period_ends_at ? <span className="text-muted">{t` · resets ${ph({ periodEndsAt: formatDate(data.period_ends_at) })}`}</span> : null}</>
         : t`No allowance set yet, so bookings for this organization use no included hours.`}
     </p>
-    <form className="grid gap-3 sm:grid-cols-3" onSubmit={saveSubmit}>
+    <form className="grid gap-3 sm:grid-cols-3" data-unwatched="" onSubmit={saveSubmit}>
       <Field label={t`Allowance (hours per period)`}>
         <input className="desk-input" type="number" inputMode="decimal" min={0} max={MAX_HOURS} step="any" value={hours}
           onChange={event => allowance.set(current => ({ ...current, hours: event.target.value }))} /></Field>
@@ -78,6 +84,7 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
       <div className="flex items-end">
         <button type="submit" className="desk-button-primary w-full sm:w-fit" disabled={!allowanceReady || saveAllowance.isPending}>
           {saveAllowance.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save allowance`}</button></div>
+      <ChangedElsewhereNote show={allowance.changedElsewhere && !saveAllowance.isPending} />
       {saveAllowance.error ? <p role="alert" className="text-sm text-danger sm:col-span-3">{organizationHoursRefusalText(saveAllowance.error)}</p> : null}
     </form>
     {data.configured ? <form className="grid gap-3 sm:grid-cols-3" onSubmit={adjustSubmit}>

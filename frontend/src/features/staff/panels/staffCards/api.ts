@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { CardDesign } from "../../../../components/card-designer/cardTypes";
 import { staffRequest } from "../../../../lib/api";
+import { saveBody, type SaveBody } from "../../../../lib/groupedChanges";
 import type { BulkIssueResult, StaffCardFilter, StaffCardPage, StaffCardSettings, StaffCardSummary } from "./types";
 
 const space = (id: number) => `/admin/makerspaces/${id}`;
@@ -50,8 +51,8 @@ export function useStaffCardSettings(makerspaceId: number) {
 export function useSaveStaffCardSettings(makerspaceId: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<{ prefix: string; pattern: string }>) => staffRequest<StaffCardSettings>(
-      `${space(makerspaceId)}/staff-cards/settings`, { method: "PUT", body: JSON.stringify(body) }),
+    mutationFn: async (body: SaveBody<{ prefix: string; pattern: string }>) => staffRequest<StaffCardSettings>(
+      `${space(makerspaceId)}/staff-cards/settings`, { method: "PUT", body: JSON.stringify(await saveBody(body)) }),
     onSuccess: (saved) => client.setQueryData(staffCardKeys.settings(makerspaceId), saved),
   });
 }

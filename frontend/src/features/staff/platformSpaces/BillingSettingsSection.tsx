@@ -4,6 +4,8 @@ import { ErrorText, Field, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "./ActionDialog";
 import { changedOnly, keepTyped } from "../../../lib/keepTyped";
+import { groupedChanges } from "../../../lib/groupedChanges";
+import { ChangedElsewhereNote } from "../../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { useBillingSettings, useSaveBillingSettings, type BillingSettings } from "./plansApi";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -16,10 +18,16 @@ const SECRETS = () => [
   ["razorpay_key_secret", t`Razorpay key secret`, "razorpay"], ["razorpay_webhook_secret", t`Razorpay webhook secret`, "razorpay"],
 ] as const;
 
-function BillingForm({ data }: { data: BillingSettings }) {
+/** One rule: a space goes read-only this many days after the due date. The provider and its key are not one: the secrets that belong
+ *  to them are never shown here, so a whole group could not be put together (screens-04-r4 F1). */
+const DRAFT_ENFORCE = [["auto", "grace"]] as const;
+const ENFORCE = [["auto_enforce_enabled", "grace_days"]] as const;
+const enforceOf = (data: BillingSettings) => ({ auto_enforce_enabled: data.auto_enforce_enabled, grace_days: data.grace_days });
+
+function BillingForm({ data, reload }: { data: BillingSettings; reload: () => Promise<BillingSettings> }) {
   const save = useSaveBillingSettings();
-  const { value: auto, loaded: loadedAuto, set: setAuto, saved: savedAuto } = useServerDraft(data.auto_enforce_enabled);
-  const { value: grace, loaded: loadedGrace, set: setGrace, saved: savedGrace } = useServerDraft(String(data.grace_days));
+  const enforce = useServerDraft({ auto: data.auto_enforce_enabled, grace: String(data.grace_days) }, DRAFT_ENFORCE);
+  const { auto, grace } = enforce.value;
   const { value: provider, loaded: loadedProvider, set: setProvider, saved: savedProvider } = useServerDraft(data.provider);
   const { value: keyId, loaded: loadedKeyId, set: setKeyId, saved: savedKeyId } = useServerDraft(data.razorpay_key_id);
   // Write-only: a secret is sent only when typed here ("" would clear it, so blank fields are left out).
@@ -31,17 +39,19 @@ function BillingForm({ data }: { data: BillingSettings }) {
     event.preventDefault();
     if (!valid || save.isPending) return;
     const typed = Object.fromEntries(Object.entries(secrets).filter(([, value]) => value.trim() !== ""));
-    save.mutate({ ...changedOnly({ auto_enforce_enabled: auto, grace_days: Number(grace), provider, razorpay_key_id: keyId.trim() },
-      { auto_enforce_enabled: loadedAuto, grace_days: Number(loadedGrace), provider: loadedProvider, razorpay_key_id: loadedKeyId.trim() }), ...typed },
-      { onSuccess: () => { setSecrets(now => keepTyped(now, secrets, {})); savedAuto(auto); savedGrace(grace); savedProvider(provider); savedKeyId(keyId); toast(t`Billing settings saved.`); } });
+    save.mutate(async () => ({
+      ...await groupedChanges({ auto_enforce_enabled: auto, grace_days: Number(grace) },
+        { auto_enforce_enabled: enforce.loaded.auto, grace_days: Number(enforce.loaded.grace) }, ENFORCE, async () => enforceOf(await reload())),
+      ...changedOnly({ provider, razorpay_key_id: keyId.trim() }, { provider: loadedProvider, razorpay_key_id: loadedKeyId.trim() }), ...typed }),
+      { onSuccess: () => { setSecrets(now => keepTyped(now, secrets, {})); enforce.saved(enforce.value); savedProvider(provider); savedKeyId(keyId); toast(t`Billing settings saved.`); } });
   };
   return <form className="grid gap-4" aria-label={t`Billing settings`} onSubmit={submit} noValidate>
     <p className="flex flex-wrap items-center gap-2 text-sm text-ink">{t`Online billing switch (set on the server):`}<StatusPill label={data.online_billing_switch ? t`On` : t`Off`} tone={data.online_billing_switch ? "success" : "neutral"} /></p>
     <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
-      <input type="checkbox" checked={auto} onChange={event => setAuto(event.target.checked)} />{t`Make a space read-only when an invoice is overdue past its grace period (trials always end read-only)`}
+      <input type="checkbox" checked={auto} onChange={event => enforce.set(current => ({ ...current, auto: event.target.checked }))} />{t`Make a space read-only when an invoice is overdue past its grace period (trials always end read-only)`}
     </label>
     <Field label={t`Grace days after the due date`} className="max-w-xs" error={blankGrace ? t`Enter the grace days. Use 0 for none.` : undefined}>
-      <input className="desk-input" type="number" min={0} value={grace} onChange={event => setGrace(event.target.value)} />
+      <input className="desk-input" type="number" min={0} value={grace} onChange={event => enforce.set(current => ({ ...current, grace: event.target.value }))} />
     </Field>
     <Field label={t`Payment provider`} className="max-w-xs">
       <select className="desk-input" value={provider} onChange={event => setProvider(event.target.value as BillingSettings["provider"])}>
@@ -56,6 +66,7 @@ function BillingForm({ data }: { data: BillingSettings }) {
       <input className="desk-input" type="password" autoComplete="new-password" value={secrets[key] ?? ""}
         onChange={event => setSecrets(current => ({ ...current, [key]: event.target.value }))} />
     </Field>)}
+    <ChangedElsewhereNote show={enforce.changedElsewhere && !save.isPending} />
     {save.error ? <p role="alert" className="text-sm text-danger">{actionErrorText(save.error)}</p> : null}
     <button type="submit" className="desk-button-primary w-full sm:w-fit" disabled={!valid || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save billing settings`}</button>
   </form>;
@@ -68,7 +79,7 @@ export function BillingSettingsSection() {
   if (settings.isLoading) return <LogoLoader size={48} className="min-h-24 py-3" />;
   if (settings.isError || !settings.data) return <ErrorText resource={t`billing settings`} onRetry={isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined} />;
   return <div className="grid gap-6">
-    <BillingForm data={settings.data} />
+    <BillingForm data={settings.data} reload={async () => (await settings.refetch({ throwOnError: true })).data!} />
     <BillingNoticeTemplatesEditor templates={settings.data.notice_templates ?? NO_TEMPLATES} />
   </div>;
 }

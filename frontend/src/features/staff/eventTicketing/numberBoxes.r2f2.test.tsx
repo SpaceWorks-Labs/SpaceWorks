@@ -56,5 +56,5 @@ it("r3 F2: an emptied refund box that the switch then hides is not sent, so the 
   fireEvent.click(screen.getByLabelText("Use this event's own policy instead of the space's"));
   fireEvent.click(screen.getByRole("button", { name: "Save refund policy" }));
   await waitFor(() => expect(posted()).toHaveLength(1));
-  expect(posted()[0]).toEqual({ enabled: false });
+  expect(posted()[0]).toEqual({ enabled: false, full_before_minutes: 2880, partial_before_minutes: 60, partial_percent: 50, cancellation_fee: "0.00" });
 });

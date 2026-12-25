@@ -7,9 +7,12 @@ import { StructuredApiError } from "../../../lib/api";
 import { panelField, panelInput } from "../eventPanelStyles";
 import { useRefundPolicy, type RefundPolicyInput } from "./staffTicketingApi";
 import { NumberInput } from "../../../components/ui/NumberInput";
-import { changedOnly } from "../../../lib/keepTyped";
+import { groupedChanges } from "../../../lib/groupedChanges";
+import { ChangedElsewhereNote } from "../../../components/ui/ChangedElsewhereNote";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
+/** One rule: the switch and its four terms. The words buyers see are separate (screens-04-r4 F1). */
+const TERMS = [["enabled", "full_before_minutes", "partial_before_minutes", "partial_percent", "cancellation_fee"]] as const;
 type SavedPolicy = NonNullable<ReturnType<typeof useRefundPolicy>["policy"]["data"]>;
 const formValues = (data: SavedPolicy): RefundPolicyInput => ({ enabled: data.overridden, policy_text: data.text,
   full_before_minutes: Number(data.terms?.full_before_minutes ?? 1440), partial_before_minutes: Number(data.terms?.partial_before_minutes ?? 0),
@@ -20,19 +23,17 @@ export function EventRefundPolicyForm({ eventId, disabled = false }: { eventId: 
   const { policy, save } = useRefundPolicy(eventId);
   // Decision 2194: without the saved policy there is no form, so blank terms can never replace it.
   if (!policy.data) return <Card>{policy.error ? <ErrorBlock error={policy.error} onRetry={() => void policy.refetch()} /> : <LogoLoader label={t`Loading the refund policy…`} size={48} className="min-h-24 py-3" />}</Card>;
-  return <RefundPolicyForm key={eventId} saved={policy.data} save={save} disabled={disabled} />;
+  return <RefundPolicyForm key={eventId} saved={policy.data} save={save} reload={async () => formValues((await policy.refetch({ throwOnError: true })).data!)} disabled={disabled} />;
 }
 
-function RefundPolicyForm({ saved, save, disabled }: { saved: SavedPolicy; save: ReturnType<typeof useRefundPolicy>["save"]; disabled: boolean }) {
-  const { value: values, loaded, set: setValues, saved: keepLater } = useServerDraft(formValues(saved));
+function RefundPolicyForm({ saved, save, reload, disabled }: { saved: SavedPolicy; reload: () => Promise<RefundPolicyInput>; save: ReturnType<typeof useRefundPolicy>["save"]; disabled: boolean }) {
+  const { value: values, loaded, set: setValues, saved: keepLater, changedElsewhere } = useServerDraft(formValues(saved), TERMS);
   const set = <K extends keyof RefundPolicyInput>(key: K, value: RefundPolicyInput[K]) => setValues(current => ({ ...current, [key]: value }));
   const refused = save.error instanceof StructuredApiError && save.error.code === "policy_less_generous";
   // r3 F2: a box emptied and then hidden by the switch cannot be refused by the browser, so it takes the saved value back.
   const body = (): RefundPolicyInput => values.enabled ? values : { ...values, ...Object.fromEntries(Object.entries(formValues(saved))
     .filter(([key]) => Number.isNaN(values[key as keyof RefundPolicyInput]) || (key === "cancellation_fee" && values.cancellation_fee.trim() === ""))) };
-  // Switching the event's own policy on adopts every term on the screen; otherwise only what was changed is sent.
-  const changes = (sent: RefundPolicyInput) => sent.enabled && !loaded.enabled ? sent : changedOnly(sent, loaded);
-  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); const sent = body(); save.mutate(changes(sent), { onSuccess: () => { keepLater(sent); toast(t`Refund policy saved.`); } }); }}>
+  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); const sent = body(); save.mutate(() => groupedChanges(sent, loaded, TERMS, reload), { onSuccess: () => { keepLater(sent); toast(t`Refund policy saved.`); } }); }}>
     <h3 className="title-section flex items-center gap-2"><BadgePercent aria-hidden="true" size={18} />{t`Refund policy for this event`}</h3>
     {saved.locked ? <p className="text-sm text-muted">{t`Tickets have been sold, so this policy can only become more generous.`}</p> : null}
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={values.enabled} disabled={disabled}
@@ -49,6 +50,7 @@ function RefundPolicyForm({ saved, save, disabled }: { saved: SavedPolicy; save:
     </> : null}
     <label className={panelField}>{t`Words buyers see before paying`}<textarea className={panelInput} rows={3} maxLength={2000} value={values.policy_text} disabled={disabled}
         onChange={event => set("policy_text", event.target.value)} /></label>
+    <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
     {save.error ? <p role="alert" className="text-sm text-danger">{refused ? t`After the first sale the policy can only get more generous.` : save.error.message}</p> : null}
     <button className="desk-button-primary justify-self-start" type="submit" disabled={disabled || save.isPending}>{t`Save refund policy`}</button>
   </form></Card>;

@@ -49,5 +49,5 @@ ENTRIES = (
     P("managed_hosting.invoice_created", gettext_noop("Hosting invoice recorded")),
     P("managed_hosting.invoice_paid", gettext_noop("Hosting invoice paid"), ("method", "amount_minor")),
     P("managed_hosting.invoice_voided", gettext_noop("Hosting invoice voided")),
-    P("managed_hosting.billing_settings_updated", gettext_noop("Hosting billing settings changed"), ("fields",)),
+    P("managed_hosting.billing_settings_updated", gettext_noop("Hosting billing settings changed"), ("fields", "provider")),
 )

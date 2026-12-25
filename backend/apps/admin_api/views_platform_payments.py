@@ -58,5 +58,6 @@ class PlatformStripeConnectSettingsView(generics.RetrieveUpdateAPIView):
             self.request.user,
             "platform.stripe_connect_settings_updated",
             target=instance,
-            meta={"changed_fields": settings_audit.changed_fields(before, instance, requested)},
+            meta={"changed_fields": settings_audit.changed_fields(before, instance, requested),
+                  "provider": "stripe_connect"},
         )

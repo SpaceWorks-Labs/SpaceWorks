@@ -153,7 +153,8 @@ class MakerspacePaymentSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             audit.record(
                 request.user, "payments.settings_updated",
                 makerspace=updated.makerspace, target=updated,
-                meta={"via": "control", "changed_fields": sorted(set(form.changed_data) & set(changes))},
+                meta={"via": "control", "changed_fields": sorted(set(form.changed_data) & set(changes)),
+                      "provider": updated.provider},
             )
         for field in obj._meta.concrete_fields:
             setattr(obj, field.attname, getattr(updated, field.attname))
@@ -256,7 +257,7 @@ class PlatformStripeConnectSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             request.user,
             "platform.stripe_connect_settings_updated",
             target=updated,
-            meta={"changed_fields": sorted(set(form.changed_data) & set(changes))},
+            meta={"changed_fields": sorted(set(form.changed_data) & set(changes)), "provider": "stripe_connect"},
         )
         for field in obj._meta.concrete_fields:
             setattr(obj, field.attname, getattr(updated, field.attname))

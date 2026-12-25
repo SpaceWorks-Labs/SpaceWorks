@@ -4,7 +4,7 @@ from cryptography.fernet import InvalidToken
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
 
-from apps.payments import stripe_client
+from apps.payments import account_change_notice, stripe_client
 from apps.payments.checkout_expiry import forget_closed_checkout
 from apps.payments.provider_settings import (
     RAZORPAY_CREDENTIAL_FIELDS, validate_provider_change, validate_razorpay_rotation,
@@ -124,6 +124,7 @@ def update_payment_settings(payment_settings, changes, *, actor=None, confirm_re
         else:
             locked = payment_settings
         validate_makerspace_credential_changes(locked, changes, persist_closed=True)
+        before = account_change_notice.snapshot(locked, account_change_notice.SPACE_FIELDS)
         if "default_currency" in changes:
             from apps.payments.currency_change import confirm_currency_change
 
@@ -136,6 +137,7 @@ def update_payment_settings(payment_settings, changes, *, actor=None, confirm_re
             else:
                 setattr(locked, field, value)
         locked.save()
+        account_change_notice.space_settings_saved(before, locked, actor)
         return locked
 
 
@@ -259,6 +261,7 @@ def update_platform_payment_settings(platform_settings, changes):
         validate_platform_credential_changes(
             locked, credential_changes, persist_closed=True
         )
+        before = account_change_notice.snapshot(locked, account_change_notice.CONNECT_FIELDS)
         for field, value in changes.items():
             setter = getattr(locked, f"set_{field}", None)
             if field in RAW_CREDENTIAL_FIELDS and setter is not None:
@@ -266,4 +269,5 @@ def update_platform_payment_settings(platform_settings, changes):
             else:
                 setattr(locked, field, value)
         locked.save()
+        account_change_notice.connect_platform_saved(before, locked)
         return locked

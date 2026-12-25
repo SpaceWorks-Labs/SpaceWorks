@@ -21,6 +21,7 @@ from apps.makerspaces.domain_verification import hosts_other_spaces
 from apps.payments_rail.failure_log import log_provider_failure
 from apps.payments_rail.views_connect_support import _PostExchangeRejected, _lock_callback_authority, _redirect
 from apps.makerspaces.servability import is_servable
+from apps.payments import account_change_notice
 from apps.payments.connect import (
     account_has_pending_payments,
     deauthorize_account,
@@ -152,7 +153,9 @@ class StripeConnectCallbackView(APIView):
                         "payments.connect_account_mapped",
                         makerspace=makerspace,
                         target=merchant,
+                        meta={"provider": "stripe_connect"},
                     )
+                    account_change_notice.space_account_changed(makerspace.pk, actor, "connect")
             mapping_persisted = True
             account = fetch_account(account_id)
             with transaction.atomic():

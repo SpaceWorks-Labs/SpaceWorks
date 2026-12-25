@@ -16,6 +16,7 @@ from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
+from apps.payments import account_change_notice
 
 from .extra_payments import refund_extra_payment
 from . import billing, plans, serializers as s
@@ -194,6 +195,7 @@ class BillingSettingsView(_Platform):
         with transaction.atomic():
             row = PlatformHostingBillingSettings.objects.select_for_update().get(pk=PlatformHostingBillingSettings.load().pk)
             before = {"grace_days": row.grace_days, "auto_enforce_enabled": row.auto_enforce_enabled}
+            account = account_change_notice.snapshot(row, account_change_notice.HOSTING_FIELDS)
             body = s.HostingBillingSettingsSerializer(row, data=request.data, partial=True)
             body.is_valid(raise_exception=True)
             data = dict(body.validated_data)
@@ -204,10 +206,11 @@ class BillingSettingsView(_Platform):
                 setattr(row, name, value)
             row.updated_by = request.user
             row.save()
+            account_change_notice.hosting_billing_saved(account, row)
             after = {"grace_days": row.grace_days, "auto_enforce_enabled": row.auto_enforce_enabled}
             audit.record(request.user, "managed_hosting.billing_settings_updated", makerspace=None, target=row,
                          meta={"fields": sorted(set(request.data) & set(s.HostingBillingSettingsSerializer.Meta.fields)),
-                               "before": before, "after": after})
+                               "before": before, "after": after, "provider": row.provider})
             if before != after:
                 transaction.on_commit(billing.enforce_overdue, robust=True)
         return Response(s.HostingBillingSettingsSerializer(row).data)

@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.core.lock_order import lock_audited_rows
+from apps.payments import account_change_notice
 from apps.payments.models import MakerspacePaymentSettings, Payment
 from apps.payments.services_refund_webhooks import STRIPE_REFUND_EVENT_TYPES, _capture_match, _record_once, _value
 from apps.makerspaces.servability import is_servable
@@ -92,6 +93,7 @@ def _apply_account_event(event_id, event_type, account_id, *, event_created):
                 ]
             )
             action = "payments.connect_deauthorized"
+            account_change_notice.space_account_changed(merchant.makerspace_id, None, "connect")
         elif (
             merchant.connect_status
             == MakerspacePaymentSettings.ConnectStatus.DISCONNECTED

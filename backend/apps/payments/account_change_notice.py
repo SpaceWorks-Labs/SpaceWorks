@@ -1,0 +1,78 @@
+"""Decision 2369: changing where the money goes never passes unnoticed.
+
+The staff who manage payments are told who changed which provider's account, never a key. The notice rows and
+the fan-out are ``sender_change_notice``'s (decision 2355); the row's own time is the "when".
+"""
+
+from functools import partial
+
+from django.db import transaction
+from django.utils.translation import gettext
+
+from apps.integrations.sender_change_notice import _value, open_spaces, tell_spaces
+
+PROVIDERS = {"stripe": "Stripe", "razorpay": "Razorpay", "connect": "Stripe Connect", "hosting": "hosting billing"}
+SPACE_FIELDS = ("provider", "stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret",
+                "razorpay_key_id", "razorpay_key_secret", "razorpay_webhook_secret", "connect_account_id")
+CONNECT_FIELDS = ("stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret",
+                  "stripe_connect_client_id")
+HOSTING_FIELDS = ("provider", "stripe_secret_key", "stripe_webhook_secret", "razorpay_key_id",
+                  "razorpay_key_secret", "razorpay_webhook_secret")
+
+
+def snapshot(row, fields):
+    """Held in memory only, to see whether anything moved; secrets are compared in the clear."""
+    return {field: _value(row, field) or "" for field in fields}
+
+
+def _moved(before, row):
+    after = snapshot(row, before)
+    return [field for field in before if before[field] != after[field]]
+
+
+def _message(who, provider):
+    body = gettext("{who} changed the {provider} account or keys that payments go through.")
+    return gettext("Where payments go has changed"), body.format(who=who(), provider=PROVIDERS[provider])
+
+
+def _actor_name(actor):
+    return lambda: getattr(actor, "display_name", "") or actor.get_username()
+
+
+def _platform_team():
+    return gettext("The platform team")
+
+
+def _queue(spaces, who, provider):
+    transaction.on_commit(partial(tell_spaces, "payments", None, spaces=spaces,
+                                  event="platform.payment_account_changed",
+                                  message=partial(_message, who, provider)), robust=True)
+
+
+def space_account_changed(makerspace_id, actor, provider):
+    """``actor`` is None when Stripe itself reports that the account was disconnected."""
+    who = _actor_name(actor) if actor is not None else (lambda: "Stripe")
+    _queue(open_spaces().filter(pk=makerspace_id), who, provider)
+
+
+def space_settings_saved(before, row, actor):
+    moved = _moved(before, row)
+    if not moved:
+        return
+    providers = [row.provider] if "provider" in moved else []
+    providers += [key for key in ("stripe", "razorpay") if any(field.startswith(key) for field in moved)]
+    providers += ["connect"] if "connect_account_id" in moved else []
+    for provider in dict.fromkeys(providers):
+        space_account_changed(row.makerspace_id, actor, provider)
+
+
+def connect_platform_saved(before, row):
+    if _moved(before, row):
+        _queue(open_spaces().filter(payment_settings__provider="stripe",
+                                    payment_settings__connect_account_id__isnull=False),
+               _platform_team, "connect")
+
+
+def hosting_billing_saved(before, row):
+    if _moved(before, row):
+        _queue(open_spaces().filter(hosting_plan_assignment__isnull=False), _platform_team, "hosting")

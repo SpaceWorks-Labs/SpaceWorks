@@ -714,6 +714,8 @@ Queries use `accounts/rbac.py:scope_for_scheduled_work`; see
 Platform monitoring uses `admin_api/views_platform_monitoring.py` and its schema sibling;
 `operations/platform_dashboard.py` scopes tenants, `platform_signals.py` reads deployment state,
 `platform_checks.py` declares checks, and `platform_problems.py` isolates failures.
+`platform_host_signals.py` reads the free disk space and whether a mail server is set up; `problem_digest.py` mails the
+superadmins at most once a day about what the checks found (`operator_alerts.py` owns the backup and scheduler mails).
 `platform_integration_health.py` reads channels without creating settings; `tasks_platform.py`
 and `scheduler_telemetry.py` own scheduled checks and beat completion telemetry.
 Tenant counters and allowances are read by `makerspaces/usage_snapshot.py`.
@@ -1232,6 +1234,8 @@ keys on an installed host without changing the release (`control-plane-settings.
 asks the questions and calls it with `--control-plane`); the opt-in route itself lives in
 `deploy/control-*.caddy` and the nginx generator `frontend/docker-entrypoint.d/40-control-plane.sh`, whose
 address validation (`frontend/docker/control-plane-allowlist.sh`) the questionnaire shares.
+`change-web-address.sh` (installer option 9) asks for a new web address and calls `apply-settings.sh --domain`;
+`installer/domain.sh` owns the DNS check, the list of settings that hold the address and the check of the public address.
 
 `compose-deployment.sh` also selects the running app, writer, image, rollback and one-shot service sets.
 `update-rollback.sh` restores previous application images only, without rerunning migrations or replacing

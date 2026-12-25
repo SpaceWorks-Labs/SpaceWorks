@@ -93,6 +93,7 @@ def _record_sale(space, *, actor, lines, member=None, method="cash", reference="
     """A desk sale: priced, sold from stock now, paid offline and handed over. Returns the order."""
     from apps.inventory.availability import InsufficientStock, sell_shop_stock
     from apps.makerspaces.guards import require_module_locked
+    from apps.audit.command_retry import repeated
     from apps.payments.pricing import verify_digest
 
     from .checkout import _prior_order
@@ -112,7 +113,7 @@ def _record_sale(space, *, actor, lines, member=None, method="cash", reference="
             fingerprint = hashlib.sha256(json.dumps(intent).encode()).hexdigest()
             prior = _prior_order(space, None, key, None, pos_actor=actor, pos_fingerprint=fingerprint)
             if prior is not None:
-                return prior[0]
+                return repeated(prior[0], prior[0].created_at)
         require_selling(space)
         basket = priced_basket(space, lines, person=member, public=False, lock=True)
         verify_digest(basket.quote, digest or None)

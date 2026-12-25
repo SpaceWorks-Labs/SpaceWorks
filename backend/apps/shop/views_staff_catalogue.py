@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.list_options import page_schema
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat
 from apps.core.ascii_int import ascii_int
 
 from .gates import MANAGE, VIEW, object_space, staff_space
@@ -135,7 +136,7 @@ class ShopVariantStockView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, request=ShopStockMoveSerializer,
-                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)], responses={200: ShopStaffVariantSerializer, **ERRORS},
+                   parameters=[REPEAT_PARAMETER, OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)], responses={200: ShopStaffVariantSerializer, **ERRORS},
                    summary="Restock, or correct the count (count, damage, internal use)")
     def post(self, request, pk):
         from .services_catalogue import move_stock
@@ -145,7 +146,7 @@ class ShopVariantStockView(APIView):
         body.is_valid(raise_exception=True)
         row = move_stock(variant, actor=request.user, idempotency_key=request.headers.get("Idempotency-Key", ""),
                          **body.validated_data)
-        return Response(ShopStaffVariantSerializer(row).data)
+        return mark_repeat(Response(ShopStaffVariantSerializer(row).data), row)
 
 
 class ShopMovementListView(APIView):

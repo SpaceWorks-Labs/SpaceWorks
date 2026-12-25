@@ -64,7 +64,8 @@ def record_return(order, *, actor, rows, reason="", idempotency_key=""):
     prior, retry_meta = mutation_retry(order, actor=actor, key=idempotency_key, actions=("shop.refund_requested",),
                                        payload={"rows": rows, "reason": reason})
     if prior is not None:
-        return list(order.returns.filter(pk__in=prior.meta["return_ids"]).order_by("pk"))
+        return [command_retry.repeated(row, prior.created_at)
+                for row in order.returns.filter(pk__in=prior.meta["return_ids"]).order_by("pk")]
     window = ShopSettings.for_makerspace(order.makerspace).returns_window_days
     if order.status not in RETURNABLE or not order.paid_at:
         raise ShopRefused("return_window_closed", gettext("Only a paid order can take a return."))

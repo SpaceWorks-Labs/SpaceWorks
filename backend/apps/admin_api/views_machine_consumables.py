@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat
 from apps.inventory.availability import InsufficientStock
 from apps.inventory.models import InventoryProduct, TrackingMode
 from apps.machines import access, services_consumables
@@ -104,7 +105,7 @@ class MachineConsumptionLogView(APIView):
         tags=["Admin machines"],
         summary="Log machine consumable usage",
         request=LogMachineConsumptionSerializer,
-        parameters=[OpenApiParameter(
+        parameters=[REPEAT_PARAMETER, OpenApiParameter(
             "Idempotency-Key", {"type": "string", "maxLength": 64}, OpenApiParameter.HEADER,
             description="Optional. A repeat with the same key and quantity books nothing and returns the consumable.",
         )],
@@ -130,7 +131,7 @@ class MachineConsumptionLogView(APIView):
             )
         except InsufficientStock as exc:
             raise ValidationError({"quantity": str(exc)}) from None
-        return Response(MachineConsumableSerializer(row).data)
+        return mark_repeat(Response(MachineConsumableSerializer(row).data), row)
 
 
 class MachineConsumableCandidatesView(APIView):

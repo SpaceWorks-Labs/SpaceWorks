@@ -80,6 +80,7 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
     if key:
         if len(key) > 64:
             raise RefundNotAllowed(gettext("The Idempotency-Key is too long."), "idempotency_key_invalid")
+        from apps.audit.command_retry import repeated
         from apps.audit.models import AuditLog
 
         receipt = data["receipt"]
@@ -96,7 +97,7 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
             if prior.meta["retry_digest"] != digest or not same_places(locked, refund, seat_ids):
                 raise RefundCaseConflict(gettext("That Idempotency-Key was used for a different refund."),
                                          "idempotency_key_reused")
-            return refund
+            return repeated(refund, prior.created_at)
         retry_meta = {"retry_key": key_hash, "retry_digest": digest}
     if Refund.counted_total(locked) + data["amount"] > locked.amount:
         raise RefundNotAllowed(gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance")

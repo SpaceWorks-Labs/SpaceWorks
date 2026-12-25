@@ -19,6 +19,7 @@ from apps.admin_api.serializers_machine_service_printer import (
 )
 from apps.admin_api.views_machine_service import _query_int
 from apps.admin_api.views_machines_actions import narrow_usage
+from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import access, role_scope
 from apps.machines.models import (
@@ -181,7 +182,7 @@ class MachineServicePrinterPoolAdjustmentView(APIView):
                    responses={200: PrinterPoolSerializer, 403: TYPE_POOL_FORBIDDEN, 400: OpenApiResponse(
                        ErrorSerializer, description="Invalid correction or consumable_pool_retired.",
                    ), 409: OpenApiResponse(ErrorSerializer, description="idempotency_conflict: the key was used for a different correction.")},
-                   parameters=[OpenApiParameter(
+                   parameters=[REPEAT_PARAMETER, OpenApiParameter(
                        "Idempotency-Key", {"type": "string", "maxLength": 64}, OpenApiParameter.HEADER,
                        description="Optional. A repeat with the same key and correction books nothing and returns the pool.",
                    )])
@@ -191,7 +192,7 @@ class MachineServicePrinterPoolAdjustmentView(APIView):
         serializer.is_valid(raise_exception=True)
         row = correct_pool(pool, request.user, idempotency_key=request.headers.get("Idempotency-Key", ""),
                            **serializer.validated_data)
-        return Response(PrinterPoolSerializer(row).data)
+        return mark_repeat(Response(PrinterPoolSerializer(row).data), row)
 
 
 class MachineServiceTypedManualUsageView(APIView):

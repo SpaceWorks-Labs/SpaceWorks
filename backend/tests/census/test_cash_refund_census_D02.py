@@ -82,6 +82,7 @@ def test_cash_refund_replays_the_receipt_and_changed_amount_conflicts(route, tra
     before = request.effects()
     replay = request.send()
     assert answer(replay) == (200, None) and replay.data == first.data
+    assert "Idempotency-Replayed" not in first.headers and replay.headers["Idempotency-Replayed"]
     conflict = different.send()
     assert answer(conflict) == (409, "idempotency_key_reused"), conflict.data
     assert refunds.count() == audits.count() == 1

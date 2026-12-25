@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments.reconciliation import with_refunds
 from apps.payments.serializers_reconciliation import PaymentReconciliationSerializer
@@ -46,7 +47,7 @@ class PaymentOfflineRefundView(APIView):
             "append-only and audited; all pending/succeeded refunds share one balance. "
             "No provider call or payments module is required. The Payment remains unchanged."
         ),
-        parameters=[IDEMPOTENCY_KEY], request=PaymentOfflineRefundSerializer,
+        parameters=[IDEMPOTENCY_KEY, REPEAT_PARAMETER], request=PaymentOfflineRefundSerializer,
         responses={
             409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund, or refund_place_required (with `places`) when a ticket order needs to know which place the money is for."),
             200: PaymentReconciliationSerializer,
@@ -69,12 +70,12 @@ class PaymentOfflineRefundView(APIView):
         from apps.shop.refunds import refuse_direct_refund as refuse_shop_refund  # lane L22: shop sales only via a case
         refuse_shop_refund(payment)
         refuse_direct_refund(payment)
-        record_offline_refund(payment, actor=request.user, release_deposit=self.release_deposit,
-                              idempotency_key=request.headers.get("Idempotency-Key", ""), **payload.validated_data)
+        refund = record_offline_refund(payment, actor=request.user, release_deposit=self.release_deposit,
+                                       idempotency_key=request.headers.get("Idempotency-Key", ""), **payload.validated_data)
         payment = with_refunds(allowed).get(pk=payment.pk)
-        return Response(PaymentReconciliationSerializer(payment, context={
+        return mark_repeat(Response(PaymentReconciliationSerializer(payment, context={
             "payment_subject_labels": resolve_subject_labels([payment]),
-        }).data)
+        }).data), refund)
 
 
 class PaymentDepositReleaseView(PaymentOfflineRefundView):
@@ -83,7 +84,7 @@ class PaymentDepositReleaseView(PaymentOfflineRefundView):
     @extend_schema(
         tags=["Payments"], summary="Record a deposit returned after a loan closes",
         description="Requires record_payment or subject cash authority. Accepts paid_offline loan deposits after return, closure with issue, cancellation, or pickup expiry. Records money returned in person.",
-        parameters=[IDEMPOTENCY_KEY], request=PaymentOfflineRefundSerializer,
+        parameters=[IDEMPOTENCY_KEY, REPEAT_PARAMETER], request=PaymentOfflineRefundSerializer,
         responses={200: PaymentReconciliationSerializer, **{
             code: OpenApiResponse(ErrorSerializer) for code in (401, 403, 404)
         }, 400: OpenApiResponse(MANUAL_REFUND_ERROR),

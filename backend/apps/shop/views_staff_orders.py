@@ -15,6 +15,7 @@ from apps.integrations.mail_throttles import MailResendThrottle
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat
 from apps.core.ascii_int import ascii_int
 from apps.payments.models import Payment
 
@@ -181,7 +182,7 @@ class ShopOrderReturnView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, request=ShopReturnSerializer,
-                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)], responses={200: ShopStaffOrderSerializer, **ERRORS},
+                   parameters=[REPEAT_PARAMETER, OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)], responses={200: ShopStaffOrderSerializer, **ERRORS},
                    summary="Take items back (restock or write off) and open the refund case",
                    description="404 for staff limited to one unit when `buyer_outside_unit` is true.")
     def post(self, request, pk):
@@ -191,9 +192,9 @@ class ShopOrderReturnView(APIView):
         require_feature(order.makerspace, "shop.returns")
         body = ShopReturnSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        record_return(order, actor=request.user, rows=body.validated_data["rows"],
-                      reason=body.validated_data["reason"], idempotency_key=request.headers.get("Idempotency-Key", ""))
-        return _out(request, order)
+        rows = record_return(order, actor=request.user, rows=body.validated_data["rows"],
+                             reason=body.validated_data["reason"], idempotency_key=request.headers.get("Idempotency-Key", ""))
+        return mark_repeat(_out(request, order), rows[0])
 
 
 class ShopOrderReceiptView(APIView):

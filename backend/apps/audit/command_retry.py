@@ -8,9 +8,30 @@ import json
 
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter
 from rest_framework.exceptions import APIException, ValidationError
 
 from .models import AuditLog
+
+#: On the answer to a repeat: when the change was first booked. The first answer never carries it (stock-once-r2 F1).
+REPEAT_HEADER = "Idempotency-Replayed"
+REPEAT_PARAMETER = OpenApiParameter(
+    REPEAT_HEADER, OpenApiTypes.DATETIME, OpenApiParameter.HEADER, response=True,
+    description="Only on the answer to a repeated Idempotency-Key: nothing was booked now, and this is when it was.")
+
+
+def repeated(row, booked_at):
+    """Say on a returned row that it was booked by an earlier send; the view passes it on with `mark_repeat`."""
+    row.repeat_of = booked_at
+    return row
+
+
+def mark_repeat(response, row):
+    booked_at = getattr(row, "repeat_of", None)
+    if booked_at is not None:
+        response[REPEAT_HEADER] = booked_at.isoformat()
+    return response
 
 
 class IdempotencyConflict(APIException):

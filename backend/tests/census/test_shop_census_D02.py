@@ -133,6 +133,7 @@ def test_stock_restock_replays_one_movement_and_refuses_changed_quantity(transpo
     before = request.effects()
     replay = request.send()
     assert answer(replay) == (200, None) and replay.data == first.data
+    assert "Idempotency-Replayed" not in first.headers and replay.headers["Idempotency-Replayed"]
     conflict = different.send()
     assert answer(conflict) == (409, "idempotency_conflict"), conflict.data
     assert variant.movements.get().pk == movement.pk and audits.get().pk == receipt.pk

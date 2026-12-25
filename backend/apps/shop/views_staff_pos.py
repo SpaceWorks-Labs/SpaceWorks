@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.list_options import page_schema
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat
 
 from .gates import MANAGE, SELL, object_space, require_feature, staff_space
 from .models import ShopCashSession
@@ -64,7 +65,7 @@ class ShopPosSaleView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, request=ShopPosSaleSerializer,
-                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
+                   parameters=[REPEAT_PARAMETER, OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
                                                 description="Optional sale key. Whitespace is trimmed and the first "
                                                             "64 characters are used. A matching retry returns the original sale.")],
                    responses={201: ShopSaleSerializer, **ERRORS, 409: OpenApiResponse(
@@ -82,7 +83,7 @@ class ShopPosSaleView(APIView):
                          received_at=data.get("received_at"), digest=data.get("quote_digest"),
                          receipt_email=data.get("receipt_email", ""),
                          idempotency_key=request.headers.get("Idempotency-Key", ""))
-        return Response(ShopSaleSerializer(order, context={"request": request}).data, status=201)
+        return mark_repeat(Response(ShopSaleSerializer(order, context={"request": request}).data, status=201), order)
 
 
 class ShopMemberLookupView(APIView):

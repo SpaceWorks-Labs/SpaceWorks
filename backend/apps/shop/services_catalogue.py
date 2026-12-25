@@ -217,6 +217,7 @@ def move_stock(variant, *, actor, kind, quantity=None, reason="", idempotency_ke
     may give `counted`, what is on the shelf, instead of a delta."""
     from apps.inventory.availability import InsufficientStock, adjust_shop_stock, restock_shop
     from .gates import write_allowed
+    from apps.audit.command_retry import repeated
     from .services_returns import mutation_retry
 
     write_allowed(variant.makerspace_id)
@@ -228,7 +229,7 @@ def move_stock(variant, *, actor, kind, quantity=None, reason="", idempotency_ke
                                        payload=[kind, int(quantity), reason] if counted is None
                                        else [kind, "counted", int(counted), reason])
     if prior is not None:
-        return variant
+        return repeated(variant, prior.created_at)
     try:
         if kind == "restock":
             row = restock_shop(variant, int(quantity), actor=actor, reason=reason)

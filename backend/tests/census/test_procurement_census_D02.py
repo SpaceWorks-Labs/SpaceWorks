@@ -46,6 +46,7 @@ def test_procurement_replay_preserves_one_draft_and_refuses_changed_quantity(tra
     before = request.effects()
     replay = request.send()
     assert answer(replay) == (201, None) and replay.data == first.data
+    assert "Idempotency-Replayed" not in first.headers and replay.headers["Idempotency-Replayed"]
     conflict = different.send()
     assert answer(conflict) == (409, "idempotency_conflict"), conflict.data
     assert rows.get().pk == row.pk and audits.get().pk == receipt.pk

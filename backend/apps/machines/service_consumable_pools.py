@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
-from apps.audit.command_retry import mutation_retry
+from apps.audit.command_retry import mutation_retry, repeated
 from apps.core.lock_order import lock_makerspaces
 from apps.inventory.restock_mark import rearm
 from apps.machines.consumable_scope import pool_serves_machine
@@ -177,7 +177,7 @@ def correct_pool(pool, actor, *, quantity_delta, reason, idempotency_key=""):
         lookup={"target_type": MachineConsumableAdjustment._meta.label_lower, "meta__pool_id": locked.pk},
     )
     if prior is not None:
-        return locked
+        return repeated(locked, prior.created_at)
     if not locked.is_active:
         raise ConsumablePoolRetired()
     delta = abs(signed)

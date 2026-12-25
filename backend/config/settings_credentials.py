@@ -30,7 +30,8 @@ CORS_ALLOW_HEADERS += ("x-sw-visit",)
 CORS_ALLOW_HEADERS += ("x-spaceworks-locale",)
 CORS_ALLOW_CREDENTIALS = True
 # x-request-id lets a cross-origin staff or member app show the reference support searches the logs for.
-CORS_EXPOSE_HEADERS = ("content-disposition", "x-request-id")
+# idempotency-replayed tells a screen that its repeated send booked nothing (stock-once-r2 F1).
+CORS_EXPOSE_HEADERS = ("content-disposition", "x-request-id", "idempotency-replayed")
 
 HMAC_CLIENT_ID = env("HMAC_CLIENT_ID", default="")
 HMAC_SECRET = env("HMAC_SECRET", default="")

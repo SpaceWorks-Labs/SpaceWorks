@@ -13,6 +13,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit import services as audit
+from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat, repeated
 from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.makerspaces.guards import require_feature
 from apps.makerspaces.models import Makerspace
@@ -89,7 +90,7 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
         return super().get(request, *args, **kwargs)
 
     @extend_schema(summary="Add a to-buy item", responses={201: ToBuyItemSerializer, **PROCUREMENT_ERROR_RESPONSES},
-                   parameters=[KIND_PARAM, OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)])
+                   parameters=[KIND_PARAM, REPEAT_PARAMETER, OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)])
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
 
@@ -133,6 +134,8 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
                                              "idempotency_conflict")
                 serializer.instance = get_object_or_404(access.scope_items(_scoped_items(actor), actor, makerspace_id),
                                                         pk=prior.target_id)
+                # `self.headers` go out with the answer.
+                mark_repeat(self.headers, repeated(serializer.instance, prior.created_at))
                 return
             retry_meta = {"retry_key": key_hash, "retry_digest": digest}
         currencies = cost_currencies(ToBuyItem(makerspace=makerspace), serializer.validated_data)

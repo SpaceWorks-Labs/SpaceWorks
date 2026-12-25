@@ -8,7 +8,7 @@ from django.db import IntegrityError, transaction
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.core.lock_order import lock_related_makerspaces
-from apps.audit.command_retry import mutation_retry
+from apps.audit.command_retry import mutation_retry, repeated
 from apps.audit.services import record
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct, TrackingMode
@@ -186,7 +186,7 @@ def log_consumption(machine, actor, consumable, quantity, *, idempotency_key="")
         payload=[consumable.pk, str(quantity.quantize(Decimal("0.01")))], area="machine-consumption",
     )
     if prior is not None and row is not None:
-        return row
+        return repeated(row, prior.created_at)
     _active(machine)
     if row is None:
         raise ValidationError(gettext("Consumable is not linked to this machine."))

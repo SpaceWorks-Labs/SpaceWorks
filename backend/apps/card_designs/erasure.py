@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows
 from apps.evidence.storage import staging_key
 from apps.makerspaces.limits_usage import free_storage
 
@@ -54,9 +55,9 @@ def erase_card(kind, erasure, card, *, actor=None):
 
 def _erase_job_files(kind, card):
     """Print sheets, ZIPs and wallet files that carry this card; an unfinished job is stopped."""
-    jobs = CardJob.objects.select_for_update().filter(
-        makerspace_id=card.makerspace_id, scope=SCOPES[kind], targets__contains=[card.pk]).order_by("pk")
-    for job in jobs:
+    jobs = lock_audited_rows(CardJob.objects.filter(
+        makerspace_id=card.makerspace_id, scope=SCOPES[kind], targets__contains=[card.pk]), role="lock_only")
+    for job in jobs.order_by("pk"):
         keys = [key for key in (*job.parts, job.result_key) if key]
         if job.finished and not keys and "save_url" not in job.params:
             continue

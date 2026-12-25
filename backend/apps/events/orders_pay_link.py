@@ -12,6 +12,7 @@ from uuid import uuid4
 from django.utils.translation import gettext
 from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
+from apps.accounts.staff_identity import actor_ids_for
 from config.locale_resolution import override_for
 
 
@@ -58,10 +59,11 @@ def _words(registration, payment, url):
     """Subject and body in the reader's language, saying only what really happened."""
     event, member = registration.event, registration.member
     creator = _added_by(registration)
+    own_accounts = actor_ids_for(member)  # the audit entry keeps the account used before a link
     values = {"space": event.makerspace.name, "title": event.title,
               "amount": f"{payment.currency.upper()} {payment.amount}", "url": url}
     with override_for(user=member, makerspace=event.makerspace):
-        if creator == member.pk:
+        if creator in own_accounts:
             first = gettext("You signed up for %(title)s (%(space)s). Your ticket is not paid yet: %(amount)s.")
         elif creator:
             first = gettext("%(space)s added you to %(title)s. Your ticket costs %(amount)s.")

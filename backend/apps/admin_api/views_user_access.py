@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.accounts.principal_guards import refuse_anonymous_requester_access_mutation
 from apps.accounts.reauthentication import require_recent_reauth
-from apps.accounts.staff_account_lifecycle import lock_standing, restore_standing
+from apps.accounts.staff_account_lifecycle import lock_standing, record_in_spaces, restore_standing
 from apps.admin_api.permissions import (
     IsActiveStaff,
     IsActiveSuperAdmin,
@@ -44,7 +44,7 @@ class RestrictUserView(UserAccessMutationView):
         examples=[RESTRICT_USER_EXAMPLE],
     )
     def post(self, request, pk, *args, **kwargs):
-        with lock_standing(pk) as (user, _, _):
+        with lock_standing(pk) as (user, community_spaces, staff_spaces):
             require_user_access_mutation(request.user, user)
             refuse_anonymous_requester_access_mutation(user)
             serializer = RestrictUserSerializer(data=request.data)
@@ -60,6 +60,7 @@ class RestrictUserView(UserAccessMutationView):
                 meta={**previous, "to": user.access_status, "status": user.access_status,
                       "reason": user.restriction_reason},
             )
+            record_in_spaces(request.user, user, previous["from"], *community_spaces, *staff_spaces)
             from apps.card_designs.staff_card_hooks import after_user_access_changed  # O-B4: staff cards end with access
             after_user_access_changed(request.user, user)
         return Response(UserSerializer(user, context={"request": request}).data)

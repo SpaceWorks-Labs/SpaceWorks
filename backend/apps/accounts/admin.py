@@ -6,7 +6,7 @@ from django.contrib.admin.utils import unquote
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -25,7 +25,7 @@ from rest_framework.exceptions import APIException
 
 from apps.accounts.models import User
 from apps.accounts.staff_identity import is_person, is_shell, person_q
-from apps.accounts.staff_account_lifecycle import lock_standing, restore_standing
+from apps.accounts.staff_account_lifecycle import lock_standing, record_in_spaces, restore_standing
 from apps.accounts.principal_guards import (
     refuse_anonymous_requester_access_mutation,
     refuse_anonymous_requester_credential,
@@ -116,7 +116,6 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         """Make the inherited password form an explicit account transition."""
         user = self.get_object(request, unquote(id))
         if user is not None and is_shell(user):
-            from django.core.exceptions import PermissionDenied
             raise PermissionDenied(gettext("A retired or merged account never signs in again."))
         if request.method == "POST" and user is not None:
             try:
@@ -228,9 +227,8 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         from apps.card_designs.staff_card_hooks import after_user_access_changed
         for user in queryset:
             try:
-                with lock_standing(user.pk) as (locked, _, _):
+                with lock_standing(user.pk) as (locked, community_spaces, staff_spaces):
                     if not is_person(locked):
-                        from django.core.exceptions import PermissionDenied
                         raise PermissionDenied()
                     refuse_anonymous_requester_access_mutation(locked)
                     previous = {"from": locked.access_status, "previous_reason": locked.restriction_reason}
@@ -238,6 +236,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
                     locked.save(update_fields=["access_status", "restriction_reason"])
                     audit.record(request.user, "user.access_restricted", target=locked,
                                  meta={**previous, "to": status, "status": status, "reason": reason})
+                    record_in_spaces(request.user, locked, previous["from"], *community_spaces, *staff_spaces)
                     after_user_access_changed(request.user, locked)
                     success_count += 1
             except APIException as exc:
@@ -262,7 +261,6 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
             try:
                 with lock_standing(user.pk) as (locked, community_spaces, staff_spaces):
                     if not is_person(locked):
-                        from django.core.exceptions import PermissionDenied
                         raise PermissionDenied()
                     restore_standing(request.user, locked, community_spaces, staff_spaces)
             except APIException as exc:

@@ -83,7 +83,7 @@ def test_control_restore_at_retained_staff_seat_cap(client, monkeypatch):
     assert response.status_code == 302
     target.refresh_from_db()
     assert target.access_status == "active"
-    row = AuditLog.objects.get(action="user.access_restored", target_id=str(target.pk))
+    row = AuditLog.objects.get(action="user.access_restored", makerspace=None, target_id=str(target.pk))
     assert row.meta == {"from": "restricted", "to": "active", "previous_reason": "Hold"}
 
 

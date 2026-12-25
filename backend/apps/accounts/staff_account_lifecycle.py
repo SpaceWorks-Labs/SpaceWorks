@@ -69,6 +69,8 @@ def restore(actor, space_id, membership_id):
         user = User.objects.select_for_update().get(pk=row.user_id)
         if not user.is_active or user.access_status != User.AccessStatus.ACTIVE or user.deletion_requested_at:
             raise ValidationError({"detail": gettext("This account is disabled or restricted.")})
+        if user.is_walk_in:
+            raise ValidationError({"detail": gettext("Staff roles are granted to an active personal account.")})
         check_staff_quota(space, adding=0)  # 527: a retained staff row already owns its slot
         row.status, row.revoked_at, row.revoked_by, row.revocation_reason = "active", None, None, ""
         row.save(update_fields=["status", "revoked_at", "revoked_by", "revocation_reason"])
@@ -184,6 +186,18 @@ def lock_standing(user_id):
             continue
 
 
+def record_in_spaces(actor, user, before, *spaces):
+    """One row in the log of every space the person belongs to: a restriction changes who a space can lend to
+    (persona-fx-setup F10). The platform's reason may name another space, so it stays in the platform's own row."""
+    for space in {space.pk: space for space in spaces}.values():
+        if user.access_status == User.AccessStatus.ACTIVE:
+            record(actor, "user.access_restored", makerspace=space, target=user,
+                   meta={"from": before, "to": user.access_status})
+        else:
+            record(actor, "user.access_restricted", makerspace=space, target=user,
+                   meta={"from": before, "to": user.access_status})
+
+
 def restore_standing(actor, user, community_spaces, staff_spaces):
     from apps.accounts.principal_guards import refuse_anonymous_requester_access_mutation
 
@@ -197,6 +211,7 @@ def restore_standing(actor, user, community_spaces, staff_spaces):
     user.access_status, user.restriction_reason = User.AccessStatus.ACTIVE, ""
     user.save(update_fields=["access_status", "restriction_reason"])
     record(actor, "user.access_restored", target=user, meta={**previous, "to": user.access_status})
+    record_in_spaces(actor, user, previous["from"], *community_spaces, *staff_spaces)
 
 
 def enable_account(actor, user_id):

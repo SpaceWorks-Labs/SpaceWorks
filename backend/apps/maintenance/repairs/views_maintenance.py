@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import KEYED, mark_repeat, sent_key
 from apps.makerspaces.folded_capabilities import require_capability
 from apps.makerspaces.origin_scope_concealment import is_object_addressed, uniform_object_refusal
 from apps.maintenance.serializers_cost import MaintenanceCostFields
@@ -149,15 +150,15 @@ class SubjectScheduleDetailView(APIView):
 class SubjectScheduleRunView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="Log a maintenance run (the next due date moves on)",
+    @extend_schema(tags=TAGS, summary="Log a maintenance run (the next due date moves on)", parameters=KEYED,
                    request=MaintenanceRunSerializer, responses={201: SubjectLogSerializer, **ERRORS})
     def post(self, request, pk):
         schedule = _schedule(request.user, pk)
         svc.require_run_authority(request.user, schedule)  # authorize before validating (593/733)
         body = MaintenanceRunSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        log = svc.run(request.user, schedule, **body.validated_data)
-        return Response(SubjectLogSerializer(log).data, status=status.HTTP_201_CREATED)
+        log = svc.run(request.user, schedule, **body.validated_data, idempotency_key=sent_key(request))
+        return mark_repeat(Response(SubjectLogSerializer(log).data, status=status.HTTP_201_CREATED), log)
 
 
 def _require_schedule_authority(actor, machine):
@@ -179,6 +180,7 @@ class MachineScheduleRunView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="Complete a machine maintenance schedule (manager or covering Technician)",
+                   parameters=KEYED,
                    request=MaintenanceRunSerializer, responses={201: SubjectLogSerializer, **ERRORS})
     def post(self, request, pk):
         from apps.maintenance.models import MaintenanceSchedule
@@ -197,11 +199,11 @@ class MachineScheduleRunView(APIView):
             ) from None
         body = MaintenanceRunSerializer(data=request.data)  # authorize before validating (593/733)
         body.is_valid(raise_exception=True)
-        log = svc.run_machine_schedule(request.user, schedule, **body.validated_data)
-        return Response({"id": log.pk, "schedule_id": schedule.pk, "subject_type": "machine",
+        log = svc.run_machine_schedule(request.user, schedule, **body.validated_data, idempotency_key=sent_key(request))
+        return mark_repeat(Response({"id": log.pk, "schedule_id": schedule.pk, "subject_type": "machine",
                          "performed_at": log.performed_at, "summary": log.summary, "parts_note": log.parts_note,
                          "cost": log.cost},
-                        status=status.HTTP_201_CREATED)
+                        status=status.HTTP_201_CREATED), log)
 
 
 def _machine_due(row, today, meters_on, calendar_due):

@@ -17,6 +17,7 @@ from apps.maintenance.views_shared import (
     resolve_collection,
 )
 from apps.accounts import rbac
+from apps.audit.command_retry import KEYED, mark_repeat, sent_key
 from apps.openapi_errors import errors
 from apps.maintenance import services
 from apps.maintenance.models import MaintenanceLog, MaintenanceSchedule
@@ -58,7 +59,7 @@ class MaintenanceLogListCreateView(APIView):
             "previous due date by whole intervals past completion. performed_at defaults "
             "to now; backdated entries use their recorded completion date."
         ),
-        request=MaintenanceLogWriteSerializer,
+        parameters=KEYED, request=MaintenanceLogWriteSerializer,
         responses={201: MaintenanceLogSerializer, **MUTATION},
     )
     def post(self, request, makerspace_id, machine_id, *args, **kwargs):
@@ -79,17 +80,18 @@ class MaintenanceLogListCreateView(APIView):
             )
             require_machine_access(request.user, machine, manage=True)
             log = services.complete_due(
-                schedule, actor=request.user, **data,
+                schedule, actor=request.user, **data, idempotency_key=sent_key(request),
             )
         else:
             log = services.log_maintenance(
-                machine, actor=request.user, **data,
+                machine, actor=request.user, **data, idempotency_key=sent_key(request),
             )
+        booked = log
         log = rbac.scope_by_makerspace(
             request.user, MaintenanceLog.objects.prefetch_related("documents"),
             makerspace_field="machine__makerspace_id",
         ).get(pk=log.pk)
-        return Response(
+        return mark_repeat(Response(
             MaintenanceLogSerializer(log).data,
             status=status.HTTP_201_CREATED,
-        )
+        ), booked)

@@ -124,8 +124,9 @@ def require_run_authority(actor, schedule):
 
 @transaction.atomic
 def run(actor, schedule, *, summary, parts_note="", performed_at=None, cost=None, cost_method=None,
-        cost_currency=None):
+        cost_currency=None, idempotency_key=""):
     """Log one run of a schedule and move its next due date on by the interval; a cost reaches the ledger."""
+    from apps.audit.command_retry import booked_before, intent
     from apps.maintenance.models import SubjectMaintenanceLog
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(schedule.makerspace_id)
@@ -137,6 +138,13 @@ def run(actor, schedule, *, summary, parts_note="", performed_at=None, cost=None
     subject = _subject(schedule)
     if not _may_run(actor, schedule.makerspace_id, schedule.subject_type, subject):
         raise PermissionDenied()
+    prior, retry = booked_before(
+        SubjectMaintenanceLog.objects, schedule, actor=actor, key=idempotency_key, area="maintenance-run",
+        actions=("maintenance.subject_logged",), lookup={"meta__schedule_id": schedule.pk}, payload=intent({
+            "summary": summary, "parts_note": parts_note, "performed_at": performed_at, "cost": cost,
+            "cost_method": cost_method, "cost_currency": cost_currency}))
+    if prior is not None:
+        return prior
     if not schedule.is_active:
         raise ValidationError({"schedule": gettext("This schedule is inactive.")})
     summary = str(summary or "").strip()
@@ -155,16 +163,18 @@ def run(actor, schedule, *, summary, parts_note="", performed_at=None, cost=None
     post_subject_log(actor, log, _name(subject), method=cost_method, currency=cost_currency)
     schedule.next_due = next_due
     schedule.save(update_fields=["next_due", "updated_at"])
-    audit.record(actor, "maintenance.subject_logged", makerspace=schedule.makerspace, target=log,
-                 meta={"log_id": log.pk, "schedule_id": schedule.pk, "subject_type": schedule.subject_type})
+    audit.record(actor, "maintenance.subject_logged", makerspace=schedule.makerspace, target=log, meta={
+        "log_id": log.pk, "schedule_id": schedule.pk, "subject_type": schedule.subject_type,
+        "retry_key": retry.get("retry_key"), "retry_digest": retry.get("retry_digest")})
     return log
 
 
-def run_machine_schedule(actor, schedule, *, summary, parts_note="", cost=None, cost_method=None, cost_currency=None):
+def run_machine_schedule(actor, schedule, *, summary, parts_note="", cost=None, cost_method=None, cost_currency=None,
+                         idempotency_key=""):
     """A Technician (or manager) completing a machine schedule: L12's own service."""
     from apps.maintenance.services_workflows import complete_due
     return complete_due(schedule, actor=actor, summary=summary, parts_note=parts_note, cost=cost,
-                        cost_method=cost_method, cost_currency=cost_currency)
+                        cost_method=cost_method, cost_currency=cost_currency, idempotency_key=idempotency_key)
 
 
 def visible_schedules(actor, space):

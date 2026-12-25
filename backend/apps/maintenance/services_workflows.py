@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.audit.command_retry import booked_before, intent
 from apps.audit.services import record
 from apps.accounts import rbac
 from apps.maintenance.exceptions import InactiveMaintenanceSchedule
@@ -23,7 +24,13 @@ from apps.maintenance.services_shared import (
 )
 
 
-def _append_log(machine, actor, values, ledger=None):
+def _logged_before(machine, actor, key, **sent):
+    """The caller holds the machine's lock, so a second send of one press finds the log of the first (money-once)."""
+    return booked_before(MaintenanceLog.objects, machine, actor=actor, key=key, area="maintenance-log",
+                         actions=("maintenance.logged",), lookup={"meta__machine_id": machine.pk}, payload=intent(sent))
+
+
+def _append_log(machine, actor, values, ledger=None, retry=None):
     ledger = ledger or {}
     log = MaintenanceLog.objects.create(
         machine=machine,
@@ -37,6 +44,9 @@ def _append_log(machine, actor, values, ledger=None):
     if values["cost"] is not None:
         metadata["cost"] = str(values["cost"])
         metadata["cost_currency"] = log.cost_currency
+    if retry:
+        metadata["retry_key"] = retry["retry_key"]
+        metadata["retry_digest"] = retry["retry_digest"]
     record(
         actor,
         "maintenance.logged",
@@ -51,15 +61,21 @@ def _append_log(machine, actor, values, ledger=None):
 def log_maintenance(
     machine, *, actor, summary, performed_at=None, cost=None,
     parts_note="", set_idle=False, cost_method=None, cost_currency=None, work_order=None,
+    idempotency_key="",
 ):
     machine = lock_machine(machine, actor)
     prepare_machine(machine, actor, manage=False, technician=True, work_order=work_order)
+    prior, retry = _logged_before(
+        machine, actor, idempotency_key, summary=summary, performed_at=performed_at, cost=cost, parts_note=parts_note,
+        set_idle=set_idle, cost_method=cost_method, cost_currency=cost_currency)
+    if prior is not None:
+        return prior
     ensure_idle_transition(machine, set_idle)
     values = validate_log_values(
         summary=summary, performed_at=performed_at, cost=cost,
         parts_note=parts_note,
     )
-    log = _append_log(machine, actor, values, {"method": cost_method, "currency": cost_currency})
+    log = _append_log(machine, actor, values, {"method": cost_method, "currency": cost_currency}, retry)
     if set_idle:
         apply_idle_transition(machine, actor)
     notify_maintenance_lifecycle(log, "logged")
@@ -166,10 +182,15 @@ def deactivate_schedule(schedule, *, actor):
 @transaction.atomic
 def complete_due(
     schedule, *, actor, summary, performed_at=None, cost=None,
-    parts_note="", set_idle=False, cost_method=None, cost_currency=None,
+    parts_note="", set_idle=False, cost_method=None, cost_currency=None, idempotency_key="",
 ):
     machine = lock_machine(schedule.machine, actor)
     prepare_machine(machine, actor, manage=True, technician=True)
+    prior, retry = _logged_before(
+        machine, actor, idempotency_key, schedule=schedule, summary=summary, performed_at=performed_at, cost=cost,
+        parts_note=parts_note, set_idle=set_idle, cost_method=cost_method, cost_currency=cost_currency)
+    if prior is not None:
+        return prior
     schedule = rbac.scope_by_makerspace(
         actor, MaintenanceSchedule.objects.select_for_update(), makerspace_field="machine__makerspace_id",
     ).get(
@@ -183,7 +204,7 @@ def complete_due(
         parts_note=parts_note,
     )
     old_due = schedule.next_due
-    log = _append_log(machine, actor, values, {"method": cost_method, "currency": cost_currency})
+    log = _append_log(machine, actor, values, {"method": cost_method, "currency": cost_currency}, retry)
     schedule.next_due = next_due_after_completion(schedule, log.performed_at)
     from .meters import completed_meter
     completed_meter(schedule, log.performed_at)

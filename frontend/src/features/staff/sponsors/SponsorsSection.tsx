@@ -82,8 +82,8 @@ export function SponsorsSection({ makerspaceId, canRecordPayment, moneyOn = true
   const [tab, setTab] = useState("sponsors");
   return <section className="grid gap-4" aria-label={t`Sponsors`}>
     <Tabs tabs={[{ key: "sponsors", label: t`Sponsors` }, { key: "tiers", label: t`Tiers and perks` }]} activeKey={tab}
-      label={t`Sponsor sections`} onChange={setTab} />
+      label={t`Sponsor sections`} onChange={setTab}>
     {tab === "sponsors" ? <SponsorsList makerspaceId={makerspaceId} canRecord={canRecordPayment} moneyOn={moneyOn} />
-      : <TiersEditor makerspaceId={makerspaceId} canRecord={canRecordPayment} />}
+      : <TiersEditor makerspaceId={makerspaceId} canRecord={canRecordPayment} />}</Tabs>
   </section>;
 }

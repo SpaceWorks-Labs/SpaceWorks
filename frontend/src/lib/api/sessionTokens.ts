@@ -10,7 +10,7 @@ import { currentSessionContext, notifySessionCleared, offlineSessionPrefix, type
 import { browserSessionIdentity } from "./reauthentication";
 import { deskToSignOut, holdDeskSignOut, pendingDeskSignOut, releaseDeskSignOut } from "./deskSignOut";
 import { apiError } from "./errors";
-import { releaseUnsavedWork } from "../unsavedWork";
+import { releaseUnsavedWork, resumeUnsavedWork } from "../unsavedWork";
 
 type Session = { token: string; owner?: string; generation: number; refresh: Promise<boolean> | null;
   /** The last refresh got no answer about the cookie (no response, 429, 5xx), so nobody was refused. */
@@ -60,6 +60,8 @@ export function setAccessToken(token: string, context = currentSessionContext())
   if (context === "person") rememberOfflineCardOwner(token);
   state.token = token;
   cleanupLegacyAccessToken();
+  // Signed in again beside a form that stayed on screen: its text can be saved, so it is guarded again.
+  resumeUnsavedWork();
 }
 
 export function clearAccessToken(context = currentSessionContext()) {

@@ -6,6 +6,7 @@ import { t } from "@lingui/core/macro";
 import type { LocaleCode } from "../../generated/locales";
 import { activeLocale, canonicalLocale, setExplicitLocale } from "../../lib/i18n";
 import { readSession, removeSession, writeSession } from "../../lib/safeStorage";
+import { leaveThen, resumeUnsavedWork } from "../../lib/unsavedWork";
 import { dismissToast, toast } from "../ui/toastStore";
 
 export type SaveLanguage = (code: LocaleCode | null) => Promise<unknown>;
@@ -60,6 +61,8 @@ function tell(choice: Choice, problem: Problem, save: SaveLanguage) {
   } } });
 }
 
+export const languageLeaveText = () => t`Changing the language reloads this page. Your unsaved changes will be lost.`;
+
 /** Saves the choice, then applies it. "Use the space's default" (null) applies only once the account has it. */
 export async function chooseLanguage(code: LocaleCode | null, save: SaveLanguage): Promise<boolean> {
   const alreadySaving = wanted !== null;
@@ -81,7 +84,8 @@ export async function chooseLanguage(code: LocaleCode | null, save: SaveLanguage
   } else if (problem) {
     tell(choice, problem, save);
   }
-  if (choice.code !== null || !problem) setExplicitLocale(choice.code);
+  if (choice.code !== null || !problem) leaveThen(() => setExplicitLocale(choice.code), { message: languageLeaveText() });
+  else resumeUnsavedWork(); // The language stays, and so does the form.
   return problem === null;
 }
 

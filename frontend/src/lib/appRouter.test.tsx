@@ -6,7 +6,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createAppRouter } from "./appRouter";
 import { releaseUnsavedWork, useUnsavedWork } from "./unsavedWork";
 
-afterEach(() => { releaseUnsavedWork(); window.history.replaceState(window.history.state, "", "/"); });
+// "Leave page" counts as the answer for half a second; the next test must not start inside it.
+afterEach(async () => { releaseUnsavedWork(); window.history.replaceState(window.history.state, "", "/"); await new Promise(done => setTimeout(done, 520)); });
 
 function Editor() { useUnsavedWork(true); return <p>Editor</p>; }
 
@@ -24,6 +25,25 @@ it("asks on the browser's Back button, also after an in-page link such as Skip t
   fireEvent.click(screen.getByRole("button", { name: "Leave page" }));
   await screen.findByText("List");
   expect(window.location.pathname + window.location.hash).toBe("/list#main-content");
+  router.dispose();
+});
+
+it("two quick presses of Back leave address and form on the same page (leave-guard-r2 F6)", async () => {
+  window.history.replaceState(null, "", "/first");
+  const router = createAppRouter(<Routes><Route path="/first" element={<Link to="/second">Second</Link>} />
+    <Route path="/second" element={<Link to="/edit">Edit</Link>} /><Route path="/edit" element={<Editor />} /></Routes>);
+  render(<RouterProvider router={router} />);
+  fireEvent.click(screen.getByRole("link", { name: "Second" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Edit" }));
+  await screen.findByText("Editor");
+  window.history.back(); window.history.back();
+  expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
+  await act(() => new Promise(done => setTimeout(done, 150)));
+  expect(window.location.pathname).toBe("/edit");
+  fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByText("Editor")).toBeVisible();
+  expect(window.location.pathname).toBe("/edit");
   router.dispose();
 });
 

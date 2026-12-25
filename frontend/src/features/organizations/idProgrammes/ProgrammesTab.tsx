@@ -10,7 +10,7 @@ import { ProgrammePage } from "./ProgrammePage";
 import { useCreateProgramme, useProgrammes, type Programme } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
-import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { leaveThen, useUnsavedWork } from "../../../lib/unsavedWork";
 
 const STATUS_TONE = { draft: "neutral", active: "success", closed: "warn" } as const;
 const STATUS_LABEL = { draft: t`Draft`, active: t`Open`, closed: t`Closed` } as const;
@@ -34,7 +34,7 @@ export function ProgrammesTab({ makerspaceId, sheetImport = false }: { makerspac
   return <div className="grid gap-4">
     <ScreenHelp screen="cards.programmes" />
     <label className="grid max-w-sm gap-1 text-xs font-semibold text-muted"><span>{t`Organisation`}</span>
-      <select className="desk-input min-h-11" value={chosen ?? ""} onChange={(event) => setOrganizationId(Number(event.target.value))}>
+      <select className="desk-input min-h-11" value={chosen ?? ""} onChange={(event) => { const next = Number(event.target.value); leaveThen(() => setOrganizationId(next)); }}>
         {organizations.data.results.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
       </select>
     </label>

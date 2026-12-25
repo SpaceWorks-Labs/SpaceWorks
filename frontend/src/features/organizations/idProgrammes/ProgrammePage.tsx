@@ -54,11 +54,11 @@ export function ProgrammePage({ programmeId, onBack, sheetImport = false }: {
       </div> : <p className="text-sm text-muted">{row.can_manage ? t`Joining is closed. Open it in Settings.` : t`Joining is closed.`}</p>}
     </div>
     <ProgrammeArchivedBanner programme={row} />
-    <Tabs tabs={tabs} activeKey={tab} label={t`Programme`} onChange={(key) => setTab(key as TabKey)} />
+    <Tabs tabs={tabs} activeKey={tab} label={t`Programme`} onChange={(key) => setTab(key as TabKey)}>
     {tab === "members" ? <><CardJobList listPath={programmeJobsPath(row.id)} /><ProgrammeMembers programme={row} /></> : null}
     {tab === "import" ? <ProgrammeImport programme={row} onDone={() => setTab("members")} sheetImport={sheetImport} /> : null}
     {tab === "design" ? <ProgrammeDesign programmeId={row.id} makerspaceId={row.makerspace} canManage={row.can_manage} /> : null}
-    {tab === "settings" ? <><ProgrammeSettings programme={row} /><RemoveProgramme programme={row} onDeleted={onBack} /></> : null}
+    {tab === "settings" ? <><ProgrammeSettings programme={row} /><RemoveProgramme programme={row} onDeleted={onBack} /></> : null}</Tabs>
   </div>;
 }
 

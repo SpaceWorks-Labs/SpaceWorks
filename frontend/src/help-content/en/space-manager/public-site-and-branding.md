@@ -14,18 +14,18 @@ keywords: public site, branding, logo, colours, theme, opening hours, holidays, 
 
 ## What's public
 
-Under **General**, choose **Publish public site** and **Show public inventory**. Hiding the inventory keeps all your items; it removes the Inventory page and its public entry points. The home remains an overview of enabled areas. Each item also has its own visibility and count settings. **Primary homepage shortcut** puts an available area first among the home shortcuts; it never replaces the overview or exposes a disabled area.
+Under **Branding & public site**, tick **Publish public site** and confirm. Under **Profile & location**, choose **Show public inventory**. Hiding the inventory keeps all your items; it removes the Inventory page and its public entry points. The home remains an overview of enabled areas. Each item also has its own visibility and count settings. **Primary homepage shortcut** puts an available area first among the home shortcuts; it never replaces the overview or exposes a disabled area.
 
 ## Opening hours
 
-1. Under **General**, set your **Timezone**.
+1. Under **Profile & location**, set your **Timezone**.
 2. Set **Opening hours** for each weekday, or mark a day **Closed**.
 3. Under **Dated exceptions and holidays**, press **Add exception** for one-off closures.
 
 ## A "closed for now" notice
 
 1. Turn on **Closed-for-now banner** under **Features**.
-2. Under **General**, fill in the notice and an optional reopening date, then press **Save banner**.
+2. Under **Branding & public site**, fill in the notice and an optional reopening date, then press **Save banner**.
 
 The banner informs; it doesn't stop anything working. Empty text hides it.
 

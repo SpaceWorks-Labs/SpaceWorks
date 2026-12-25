@@ -108,7 +108,7 @@ flowchart LR
 
 ## Part 5: See your public page
 
-17. Open **Settings**, then **Branding & public site**. Check the **Public display name** and logo. Under **Profile & location** (listed as **General**), tick **Publish public site** and **Show public inventory** if you want people to browse tools.
+17. Open **Settings**, then **Branding & public site**. Check the **Public display name** and logo, tick **Publish public site** and confirm. Under **Profile & location**, tick **Show public inventory** if you want people to browse tools.
 
 18. Open a private (incognito) browser window and visit your public address. On a single-space install this is the root address. On a shared site it is `/m/<your-slug>`.
 

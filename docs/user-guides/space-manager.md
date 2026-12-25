@@ -73,8 +73,8 @@ To hold one setting yourself, open it and press **Lock for managers**. A lock ne
 
 ## How do I run the public site?
 
-- **Branding & public site:** public display name, **Logo**, **Banner (wide image)**, colours (checked for readability), support email, **Custom domain** (add the DNS TXT record, then **Verify domain**).
-- **Profile & location:** timezone, **Opening hours**, **Dated exceptions and holidays**, **Publish public site**, **Show public inventory**, the **Closed-for-now banner**.
+- **Branding & public site:** **Publish public site**, the **Closed-for-now banner**, public display name, **Logo**, **Banner (wide image)**, colours (checked for readability), support email, **Custom domain** (add the DNS TXT record, then **Verify domain**).
+- **Profile & location:** timezone, **Opening hours**, **Dated exceptions and holidays**, **Show public inventory**.
 - **Public page:** arrange the page's sections, claim a handle, publish.
 - **Public stats:** choose which figures the stats page and TV board show; managers may be granted their own area's figures.
 

@@ -17,6 +17,7 @@ import { MakerspaceEmailSettings } from "./MakerspaceEmailSettings";
 import { MakerspaceFilamentSettings } from "./MakerspaceFilamentSettings";
 import { MakerspaceFeatureSettings } from "./MakerspaceFeatureSettings";
 import { MakerspaceGeofenceSettings } from "./MakerspaceGeofenceSettings";
+import { MakerspacePublicSiteSettings } from "./MakerspacePublicSiteSettings";
 import { MakerspaceGeneralSettings } from "./MakerspaceGeneralSettings";
 import { IntegrationHealthPanel } from "./IntegrationHealthPanel";
 import { KioskStationSettings } from "./KioskStationSettings";
@@ -156,6 +157,7 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
       {canManageMakerspace ? <MakerspaceProfileSettings makerspaceId={makerspace.id} /> : null}
     </> },
     { id: "branding", title: t`Branding & public site`, rows: <>
+      <MakerspacePublicSiteSettings makerspace={settings ?? makerspace} loading={loading} />
       <MakerspaceBrandingSettings {...shared} />{enabledModules.includes("machine_service") ? printRecovery : null}
       {settings?.platform_hosting === true ? <MakerspaceSubdomainSettings makerspace={makerspace} settings={settings} /> : null}
       <MakerspaceCustomDomainSettings {...shared} />

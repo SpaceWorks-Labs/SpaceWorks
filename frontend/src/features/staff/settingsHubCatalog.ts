@@ -18,8 +18,8 @@ export type HubEntry = { id: string; title: string; description: string; keyword
  */
 const SECTION_META = (): Record<string, Meta> => ({
   "public-page": [t`Public page`, t`Arrange the sections of your public page, claim a handle and publish it.`, "public page builder profile handle share qr gallery team story publish palette cover website"],
-  general: [t`Profile & location`, t`Name, address, opening hours and the public profile.`, "general name address location map profile description about opening hours timezone time zone currency country"],
-  branding: [t`Branding & public site`, t`Logo, colours, support email and your web address.`, "logo icon image cover colour color theme brand public site subdomain custom domain web address url print status lookup support email"],
+  general: [t`Profile & location`, t`Name, address, opening hours and the public inventory.`, "general inventory name address location map profile description about opening hours timezone time zone currency country"],
+  branding: [t`Branding & public site`, t`Publish your public site; logo, colours, support email and web address.`, "publish unpublish homepage shortcut closed notice embed logo icon image cover colour color theme brand public site subdomain custom domain web address url print status lookup support email"],
   "public-stats": [t`Public stats`, t`The stats page: sections, order, period, headline numbers and TV mode.`, "public stats numbers page sections period headline tv kiosk screen lobby borrower names"],
   features: [t`Features`, t`Switch optional features inside each area on or off. Turning one off keeps its data.`, "feature switches toggles packs import options capabilities"],
   lending: [t`Inventory`, t`Loan period, renewals, borrow limits, who can request, reminders and kiosks.`, "inventory lending loan days loan period duration default return window renewals self renewal renew own loans account borrowers borrow limits reminders kiosk station anonymous requests overdue escalation grace closed days reservations pickup waitlist"],

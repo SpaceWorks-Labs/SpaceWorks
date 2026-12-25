@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { staffRequest } from "../../lib/api";
 import { MakerspacePublicSiteSettings } from "./MakerspacePublicSiteSettings";
 
-vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), staffRequest: vi.fn() }));
 const space = { id: 7, name: "Lab", slug: "lab", public_code: "LAB1", telegram_group_chat_id: "",
   frontend_domain: null, hidden_from_central_directory: false, public_site_enabled: true,
   public_landing_page: "auto" as const };
@@ -20,6 +20,10 @@ it("updates publication and invalidates every bootstrap including the member por
   render(<QueryClientProvider client={cache}><MakerspacePublicSiteSettings makerspace={space} loading={false} /></QueryClientProvider>);
   expect(screen.getByText(/The homepage is an overview of your space/)).toBeVisible();
   fireEvent.click(screen.getByRole("checkbox", { name: "Publish public site" }));
+  // persona-fx-setup F8: nothing changes for visitors before the manager confirms.
+  expect(screen.getByRole("dialog", { name: "Unpublish your public site?" })).toHaveTextContent("Lab leaves the directory");
+  expect(staffRequest).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Unpublish" }));
   await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7", {
     method: "PATCH", body: JSON.stringify({ public_site_enabled: false }),
   }));

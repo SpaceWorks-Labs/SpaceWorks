@@ -6,7 +6,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { StatusPill as Badge } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { CommitSelect } from "./CommitSelect";
-import { MakerspacePublicSiteSettings } from "./MakerspacePublicSiteSettings";
 import type { Makerspace } from "./panels/shared";
 import { SUPPORTED_LOCALES } from "../../generated/locales";
 
@@ -81,6 +80,5 @@ export function MakerspaceGeneralSettings({ makerspace, settings, loading }: Pro
         {updatePublicInventory.error ? <p role="alert" className="text-sm text-danger">{updatePublicInventory.error.message}</p> : null}
       </div>
     </SettingsRow>
-    <MakerspacePublicSiteSettings makerspace={settings ?? makerspace} loading={loading} />
   </>;
 }

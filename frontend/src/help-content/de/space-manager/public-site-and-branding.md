@@ -14,18 +14,18 @@ keywords: öffentliche Website, Branding, Logo, Farben, Design, Öffnungszeiten,
 
 ## Was öffentlich ist
 
-Wähle unter **Allgemein** **Öffentliche Website veröffentlichen** und **Öffentliches Inventar anzeigen**. Wenn du das Inventar ausblendest, bleiben alle Artikel erhalten; die Inventarseite und ihre öffentlichen Einstiegspunkte entfallen. Die Startseite bleibt eine Übersicht der aktivierten Bereiche. Jeder Artikel hat außerdem eigene Sichtbarkeits- und Zähleinstellungen. Mit der **Primären Startseitenverknüpfung** steht ein verfügbarer Bereich ganz vorn unter den Startseiten-Verknüpfungen; sie ersetzt nie die Übersicht und zeigt nie einen deaktivierten Bereich.
+Setze unter **Branding & öffentliche Website** das Häkchen bei **Öffentliche Website veröffentlichen** und bestätige. Wähle unter **Profil und Standort** **Öffentliches Inventar anzeigen**. Wenn du das Inventar ausblendest, bleiben alle Artikel erhalten; die Inventarseite und ihre öffentlichen Einstiegspunkte entfallen. Die Startseite bleibt eine Übersicht der aktivierten Bereiche. Jeder Artikel hat außerdem eigene Sichtbarkeits- und Zähleinstellungen. Mit der **Primären Startseitenverknüpfung** steht ein verfügbarer Bereich ganz vorn unter den Startseiten-Verknüpfungen; sie ersetzt nie die Übersicht und zeigt nie einen deaktivierten Bereich.
 
 ## Öffnungszeiten
 
-1. Lege unter **Allgemein** deine **Zeitzone** fest.
+1. Lege unter **Profil und Standort** deine **Zeitzone** fest.
 2. Lege die **Öffnungszeiten** für jeden Wochentag fest oder markiere einen Tag als **Geschlossen**.
 3. Wähle unter **Datierte Ausnahmen und Feiertage** **Ausnahme hinzufügen** für einmalige Schließungen.
 
 ## Ein Hinweis „vorübergehend geschlossen“
 
 1. Schalte unter **Funktionen** das **Banner „Vorübergehend geschlossen“** ein.
-2. Gib unter **Allgemein** den Hinweis und optional ein Wiedereröffnungsdatum ein und wähle **Banner speichern**.
+2. Gib unter **Branding & öffentliche Website** den Hinweis und optional ein Wiedereröffnungsdatum ein und wähle **Banner speichern**.
 
 Das Banner informiert; es hindert nichts am Funktionieren. Ein leerer Text blendet es aus.
 

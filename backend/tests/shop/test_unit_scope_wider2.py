@@ -58,6 +58,22 @@ def test_an_open_drawer_hides_its_expected_total_from_limited_staff(limits, monk
     assert "expected_now" not in shown() and "variance" not in shown()
 
 
+def test_a_colleagues_drawer_being_counted_shows_limited_staff_no_totals(limits):
+    from apps.shop.serializers_cash import ShopCashSessionSerializer
+    totals = ("expected_cash", "counted_cash", "variance")
+
+    def shown(**fields):
+        session = ShopCashSession(**{"pk": 1, "makerspace_id": 7, "status": ShopCashSession.Status.CLOSING,
+                                     "currency": "inr", "opening_float": 0, "expected_cash": 50, "counted_cash": 40,
+                                     "variance": -10, "opened_by_id": 98, "closed_by_id": 99, **fields})
+        data = ShopCashSessionSerializer(session, context={"request": NS(user=ACTOR)}).data
+        return [name for name in totals if name in data]
+    assert shown() == list(totals)
+    limits.narrow = {A.MANAGE_SHOP, A.SELL_SHOP, A.RECORD_PAYMENT, A.VIEW_FINANCE}
+    assert shown() == []
+    assert shown(opened_by_id=ACTOR.pk) == shown(closed_by_id=ACTOR.pk) == list(totals)
+
+
 def shop_world(slug):
     """(world, limited shop manager, whole-space boss): the lead is a shop manager limited to one unit."""
     world, _lead, boss, _unlimit = three(slug, *SHOP, modules=("shop",))
@@ -84,6 +100,7 @@ def test_report_drawer_history_and_confirming_are_whole_space():
     drawers = f"/api/v1/admin/makerspaces/{space}/shop/cash-sessions/"
     seen = lambda client: {row["id"]: row for row in client.get(drawers).json()["results"]}  # noqa: E731
     assert set(seen(limited)) == {waiting.pk} and set(seen(boss)) == {past.pk, waiting.pk}
+    assert "expected_cash" not in seen(limited)[waiting.pk] and "expected_cash" in seen(boss)[waiting.pk]
     assert forbids(limited.post(f"/api/v1/admin/shop/cash-sessions/{waiting.pk}/confirm/"))
     waiting.refresh_from_db()
     assert waiting.status == "closing"

@@ -34,7 +34,8 @@ class ShopCashSessionSerializer(serializers.ModelSerializer):
 
     def to_representation(self, session):
         """A blind count (decision 2146): while the drawer is open, only shop or finance staff see what it should hold,
-        and only for the whole space: the total adds up every unit's cash (decision 2304)."""
+        and only for the whole space: the total adds up every unit's cash (decision 2304). While the count waits for
+        its second person, staff limited to one unit see no totals of a colleague's drawer (decision 2342)."""
         from apps.accounts import rbac
         from apps.makerspaces.member_unit_scope import holds_space_wide
 
@@ -43,5 +44,11 @@ class ShopCashSessionSerializer(serializers.ModelSerializer):
         if session.status == ShopCashSession.Status.OPEN and not (user and holds_space_wide(
                 user, session.makerspace_id, (rbac.Action.MANAGE_SHOP, rbac.Action.VIEW_FINANCE))):
             for name in ("expected_now", "expected_cash", "variance"):
+                data.pop(name, None)
+        elif session.status == ShopCashSession.Status.CLOSING and not (user and (
+                user.pk in (session.opened_by_id, session.closed_by_id) or holds_space_wide(
+                    user, session.makerspace_id, (rbac.Action.MANAGE_SHOP, rbac.Action.SELL_SHOP,
+                                                  rbac.Action.RECORD_PAYMENT, rbac.Action.VIEW_FINANCE)))):
+            for name in ("expected_cash", "counted_cash", "variance"):  # the count alone tells the takings too
                 data.pop(name, None)
         return data

@@ -53,10 +53,11 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
   </div> : current ? <div className="grid gap-4">
     <dl className="grid gap-2 sm:grid-cols-2">
       <div><dt className="text-sm text-muted">{t`Opening float`}</dt><dd className="text-lg font-semibold tabular-nums">{money(current.opening_float)}</dd></div>
-      {/* A seller counts blind: the server leaves the expected total out until the count is in (decision 2146). */}
-      {current.status === "closing" || current.expected_now != null ? <div><dt className="text-sm text-muted">{t`Expected in the drawer now`}</dt>
+      {/* A seller counts blind (decision 2146), and a role limited to one unit sees no totals of a colleague's drawer
+          (decision 2342): the server leaves them out. */}
+      {(current.status === "closing" ? current.expected_cash : current.expected_now) != null ? <div><dt className="text-sm text-muted">{t`Expected in the drawer now`}</dt>
         <dd className="text-lg font-semibold tabular-nums">{money(current.status === "closing" ? current.expected_cash : current.expected_now)}</dd></div> : null}
-      {current.status === "closing" ? <>
+      {current.status === "closing" && current.counted_cash != null ? <>
         <div><dt className="text-sm text-muted">{t`Counted`}</dt><dd className="text-lg font-semibold tabular-nums">{money(current.counted_cash)}</dd></div>
         <div><dt className="text-sm text-muted">{t`Variance`}</dt><dd className="text-lg font-semibold tabular-nums">{varianceText(current)}</dd></div>
       </> : null}

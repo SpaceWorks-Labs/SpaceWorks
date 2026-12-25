@@ -60,6 +60,14 @@ describe("a shop manager limited to one unit", () => {
     expect(screen.getByText("A shop manager of the whole space confirms this count.")).toBeInTheDocument();
   });
 
+  it("sees no totals of a colleague's drawer, and no made-up zero", async () => {
+    const { counted_cash: _counted, expected_cash: _expected, variance: _variance, ...hidden } = closing;
+    staffRequest.mockImplementation(async () => ({ count: 1, next: null, previous: null, results: [hidden] }));
+    wrap(<ShopCashUp makerspaceId={4} canManage unitLimited onLeave={vi.fn()} />);
+    expect(await screen.findByText("Opening float")).toBeVisible();
+    for (const label of ["Expected in the drawer now", "Counted", "Variance"]) expect(screen.queryByText(label)).toBeNull();
+  });
+
   it("reads prices and the tax rate but cannot change them", () => {
     const access = { ...shopAccess(["manage_shop"], false, { enabled_modules: ["shop"], enabled_features: ["shop.tax"] }), limited: true };
     const form = formFromProduct(undefined, "inr");

@@ -33,9 +33,29 @@ def test_pausing_and_unpausing_ask_the_shared_design_to_follow(monkeypatch, call
     assert followed == [("root", 4, after)]
 
 
+def test_a_move_that_fails_does_not_undo_the_pause(monkeypatch):
+    space = Mock(pk=4, lifecycle_state="active", archived_at=None, LifecycleState=Makerspace.LifecycleState)
+    audit = Mock()
+    monkeypatch.setattr(services_access, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(services_access, "control_context", nullcontext)
+    monkeypatch.setattr(services_access, "require_platform_superadmin", lambda _actor: None)
+    monkeypatch.setattr(services_access, "locked_space", lambda _pk: space)
+    monkeypatch.setattr(services_access, "locked_state", lambda _space: Mock(read_only_at=None))
+    monkeypatch.setattr(services_access, "audit", audit)
+    monkeypatch.setattr(services_access, "notifications", Mock())
+    monkeypatch.setattr(org_default_home, "follow_space_use",
+                        Mock(side_effect=org_default_home.DesignFilesUnavailable))
+
+    assert services_access.suspend("root", 4, "safety checks first") is space
+
+    assert space.lifecycle_state == Makerspace.LifecycleState.SUSPENDED
+    assert audit.record.call_args.args[:2] == ("root", "card_design.org_default_move_failed")
+
+
 @pytest.mark.django_db
 def test_pausing_the_holder_moves_the_design_and_its_manager_opens_it():
     from apps.accounts.models import User
+    from apps.card_designs.default_templates import default_document
     from apps.organizations.models import Organization, OrganizationMakerspace
     from tests.l3_local.helpers import card_space, client, manager
 
@@ -43,7 +63,8 @@ def test_pausing_the_holder_moves_the_design_and_its_manager_opens_it():
     organization = Organization.objects.create(name="Guild", slug="b17-pause-guild")
     for space in (held, other):
         OrganizationMakerspace.objects.create(organization=organization, makerspace=space, relationship="owner")
-    design = CardDesign.objects.create(makerspace=held, domain="member_cards", organization=organization)
+    design = CardDesign.objects.create(makerspace=held, domain="member_cards", organization=organization,
+                                       document=default_document("member_cards"))
     root = User.objects.create_superuser("b17-pause-root", email="p@example.test", password="pw-long-1")
 
     services_access.suspend(root, held.pk, "safety checks first")

@@ -51,6 +51,8 @@ ENTRIES = (
     P("card_design.org_default_created", gettext_noop("Organisation default card design created"), ("spaces",)),
     P("card_design.org_default_moved", gettext_noop("Organisation default card design moved"),
       ("organization_id", "from_makerspace_id", "to_makerspace_id")),
+    P("card_design.org_default_move_failed",
+      gettext_noop("Organisation default card design could not be moved"), ()),
     P("card_verification.staff_viewed", gettext_noop("Staff opened a scanned card check"), ("state",)),
     P("member_card.downloaded", gettext_noop("Member card downloaded"), ("card_id", "format", "side")),
     P("member_card.emailed", gettext_noop("Member card emailed"), ("card_id", "count")),

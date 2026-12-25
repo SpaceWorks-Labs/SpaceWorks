@@ -7,6 +7,8 @@ actor and its ``source``, and only a lift naming the same source may undo it.
 Lock order: makerspace -> control state. Reasons are never copied into audit meta.
 """
 
+import logging
+
 from django.utils.translation import gettext
 from django.db import transaction
 from django.utils import timezone
@@ -22,6 +24,8 @@ from . import notifications
 from .errors import SpaceControlConflict
 from .models import SpaceControlState
 from .write_policy import control_context
+
+logger = logging.getLogger(__name__)
 
 REASON_MIN, REASON_MAX = 10, 500
 SOURCE = SpaceControlState.ReadOnlySource
@@ -82,9 +86,16 @@ def unsuspend(actor, makerspace_id):
 
 
 def _move_shared_design(actor, space):
-    """An organisation's default card follows its spaces in use (decision 2310)."""
+    """An organisation's default card follows its spaces in use (decision 2310). The pause is a safety
+    control: when the move fails (storage, an export of the next space) it stands, and the next link change,
+    creation or space change moves the design."""
     from apps.card_designs.org_default_home import follow_space_use
-    follow_space_use(actor, space.pk)
+    try:
+        with transaction.atomic():
+            follow_space_use(actor, space.pk)
+    except Exception:  # a savepoint: whatever failed is rolled back, the pause is not
+        logger.exception("The shared card design did not move for makerspace %s", space.pk)
+        audit.record(actor, "card_design.org_default_move_failed", makerspace=space, target=space, meta={})
 
 
 def _clear_suspension(space, state):

@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { ownText, EVIDENCE_FIXTURE } from "../helpers";
-import { staffConsole, unique } from "../r2";
-import { DESK, PHONE, expectNoSideScroll, expectPlainWords, newPerson, withFeaturesOff } from "./support-a";
+import { StaffApi, staffConsole, unique } from "../r2";
+import { DESK, PHONE, expectNoSideScroll, expectPlainWords, newPerson, space, withFeaturesOff } from "./support-a";
 import { ownSpace } from "./support-b";
 
 // J26, what a stranger sees of a space: its page, its legal texts, its closed notice, and the guides. Uses a space of
@@ -58,7 +58,7 @@ test("the public page: drafted, previewed, published under a handle, opened by a
     const about = await add("About");
     await about.getByLabel(/^Story/).fill(`${story} ${script}`);
     const picture = await add("Image and text");
-    await picture.getByLabel("Image", { exact: true }).selectOption({ label: "Our workbench" });
+    await picture.getByRole("combobox", { name: "Image", exact: true }).selectOption({ label: "Our workbench" });
     await picture.getByLabel("Text", { exact: true }).fill("Come and see it.");
     await editor.getByRole("button", { name: "Validate and preview draft" }).click();
     await expect(editor.getByText("Preview validated. This is still a draft.")).toBeVisible({ timeout: 15_000 });
@@ -66,7 +66,7 @@ test("the public page: drafted, previewed, published under a handle, opened by a
     await expect(editor.getByText("Draft saved. Your published page stays unchanged until you publish.")).toBeVisible({ timeout: 15_000 });
     await visitor.goto(`/${handle}`);
     await expect(notFound(visitor)).toBeVisible({ timeout: 15_000 });
-    await expect(visitor.getByText(story)).toHaveCount(0);
+    await expect(ownText(visitor, story)).toHaveCount(0);
   });
 
   await test.step("published: a stranger reads it, and script text is only text", async () => {
@@ -87,7 +87,7 @@ test("the public page: drafted, previewed, published under a handle, opened by a
     await expect(editor.getByText("Page unpublished. Your draft and history are retained.")).toBeVisible({ timeout: 15_000 });
     await visitor.goto(`/${handle}`);
     await expect(notFound(visitor)).toBeVisible({ timeout: 15_000 });
-    await expect(visitor.getByText(story)).toHaveCount(0);
+    await expect(ownText(visitor, story)).toHaveCount(0);
     expect(await taken()).toBe(false);
   });
   await visitor.close();
@@ -107,54 +107,61 @@ test("the space's own privacy text and its closed notice reach visitors, and can
   await page.getByRole("button", { name: "Save page" }).click();
   await expect(ownText(page, "Saved. Visitors see the new text now.")).toBeVisible({ timeout: 15_000 });
   await visitor.goto(`/m/${own.slug}/privacy`);
-  await expect(visitor.getByText(policy)).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(visitor, policy)).toBeVisible({ timeout: 15_000 });
   await expectNoSideScroll(visitor);
 
   await test.step("switched off, visitors read the platform's text; back on, the space's own", async () => {
     await withFeaturesOff(own.api, ["legal.space_pages"], async () => {
       await visitor.reload();
       await expect(visitor.getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
-      await expect(visitor.getByText(policy)).toHaveCount(0);
+      await visitor.waitForLoadState("networkidle");
+      await expect(ownText(visitor, policy)).toHaveCount(0);
     });
     await visitor.reload();
-    await expect(visitor.getByText(policy)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(visitor, policy)).toBeVisible({ timeout: 15_000 });
   });
   await test.step("return to the default", async () => {
     await page.reload();
-    await page.getByRole("button", { name: "Return to the shipped default" }).click();
+    await expect(text).toHaveValue(/Our privacy text/, { timeout: 15_000 });
+    await text.fill("");
+    await page.getByRole("button", { name: "Save page" }).click();
     await page.getByRole("dialog", { name: "Use the platform's text?" }).getByRole("button", { name: "Use platform text" }).click();
-    await expect.poll(async () => { await visitor.reload(); await visitor.getByRole("heading").first().waitFor(); return visitor.getByText(policy).count(); }, { timeout: 30_000 }).toBe(0);
+    await expect.poll(async () => { await visitor.reload(); await visitor.getByRole("heading").first().waitFor(); await visitor.waitForLoadState("networkidle"); return ownText(visitor, policy).count(); }, { timeout: 30_000 }).toBe(0);
   });
 
   await test.step("the closed notice, on and off", async () => {
-    await page.goto(`/m/${own.slug}/admin/settings/general`);
+    await page.goto(`/m/${own.slug}/admin/settings/branding`);
     await page.getByLabel("Notice", { exact: true }).fill(notice);
     await page.getByRole("button", { name: "Save banner" }).click();
     await expect(ownText(page, "Banner saved.")).toBeVisible({ timeout: 15_000 });
     await visitor.goto(`/m/${own.slug}`);
-    await expect(visitor.getByText(notice)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(visitor, notice)).toBeVisible({ timeout: 15_000 });
     await withFeaturesOff(own.api, ["public_site.closed_notice"], async () => {
       await visitor.reload();
       await expect(visitor.getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
-      await expect(visitor.getByText(notice)).toHaveCount(0);
+      await visitor.waitForLoadState("networkidle");
+      await expect(ownText(visitor, notice)).toHaveCount(0);
     });
     await page.getByLabel("Notice", { exact: true }).fill("");
     await page.getByRole("button", { name: "Save banner" }).click();
     await expect(ownText(page, "Banner saved.")).toBeVisible({ timeout: 15_000 });
     await visitor.reload();
     await expect(visitor.getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
-    await expect(visitor.getByText(notice)).toHaveCount(0);
+    await visitor.waitForLoadState("networkidle");
+    await expect(ownText(visitor, notice)).toHaveCount(0);
   });
   await visitor.close();
 });
 
 for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
-  test(`the guides a stranger can read: help, docs, features, about and stats (${size})`, async ({ browser }) => {
+  test(`the guides a stranger can read: help, docs, features, about and stats (${size})`, async ({ request, browser }) => {
+    const staff = await StaffApi.open(request);
+    await staff.patch(`/admin/makerspace/${staff.makerspaceId}/public-stats-settings`, { enabled: true });
     const visitor = await newPerson(browser, viewport);
     await visitor.goto("/help");
     const search = visitor.getByLabel("Search the guide");
     await search.fill("zzqxv");
-    await expect(visitor.getByText("No article matches. Try other words, or look through all sections.")).toBeVisible();
+    await expect(ownText(visitor, "No article matches. Try other words, or look through all sections.")).toBeVisible();
     await search.fill("account");
     const hits = visitor.getByRole("list", { name: "Search results" }).getByRole("link");
     await expect(hits.first()).toBeVisible();
@@ -167,7 +174,7 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
     await inside.click();
     await expect.poll(() => new URL(visitor.url()).pathname).toBe(target.pathname);
     await expect(notFound(visitor)).toHaveCount(0);
-    for (const path of ["/docs", "/features", "/about", "/stats"]) {
+    for (const path of ["/docs", "/features", "/about", space("stats")]) {
       await visitor.goto(path);
       await expect(visitor.getByRole("heading", { level: 1 }).first(), path).toBeVisible({ timeout: 15_000 });
       await expect(notFound(visitor), path).toHaveCount(0);

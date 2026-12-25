@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { alerts, ownText, statuses } from "../helpers";
 import { StaffApi, memberApi, staffConsole, unique } from "../r2";
 import { DESK, expectOff, expectPlainWords, newMember, newPerson, secondSpace, withFeaturesOff, withModuleOff } from "./support-a";
 import { space } from "./support-b";
@@ -43,14 +44,14 @@ test("a TV is paired, shows who chose to be seen, survives a cut and a restart, 
     await staffConsole(page, "settings/displays");
     await page.getByLabel("Screen name").first().fill(name);
     await pair(code === "ZZZZZZ" ? "YYYYYY" : "ZZZZZZ");
-    await expectPlainWords(page.getByRole("alert").first());
+    await expectPlainWords(alerts(page).first());
     await expect(tv.getByRole("heading", { name: "Pair this screen" })).toBeVisible();
   });
   await test.step("the right code turns the TV on by itself", async () => {
     await pair(code);
     await expect(page.getByRole("list", { name: "Paired screens" }).getByText(name).first()).toBeVisible({ timeout: 15_000 });
     await expect(tv.getByRole("heading", { name: "Here now" })).toBeVisible({ timeout: 30_000 });
-    await expect(tv.getByText(code, { exact: true })).toHaveCount(0);
+    await expect(ownText(tv, code, { exact: true })).toHaveCount(0);
   });
   const screens = async () => (await staff.get<{ displays: Display[] }>(`${base}/presence-displays`)).displays;
   const screen = (await screens()).find((row) => row.name === name)!;
@@ -71,37 +72,23 @@ test("a TV is paired, shows who chose to be seen, survives a cut and a restart, 
     for (const person of [open, shy]) {
       await staff.post(`${base}/presence-sessions/check-in`, { account_id: person.userId, status: "working", duration_minutes: 60 });
     }
-    await expect(tv.getByText("Paloma", { exact: false }).first()).toBeVisible({ timeout: 45_000 });
-    await expect(tv.getByText(/\+ \d+ more here/)).toBeVisible();
-    await expect(tv.getByText("Quentin")).toHaveCount(0);
-    await expect(tv.getByText(shy.account.username)).toHaveCount(0);
+    // Soft: a fault here still fails the journey, and the network, unpairing and switch-off steps are read as well.
+    await expect.soft(tv.getByText("Paloma", { exact: false }).first()).toBeVisible({ timeout: 45_000 });
+    await expect.soft(ownText(tv, /\+ \d+ more here/)).toBeVisible({ timeout: 45_000 });
+    await expect(ownText(tv, "Quentin")).toHaveCount(0);
+    await expect(ownText(tv, shy.account.username)).toHaveCount(0);
   });
 
   await test.step("a cut in the network is shown and heals; a restart keeps the pairing", async () => {
     await tv.context().setOffline(true);
-    try { await expect(tv.getByRole("status").filter({ hasText: "Reconnecting…" })).toBeVisible({ timeout: 60_000 }); }
+    try { await expect(statuses(tv).filter({ hasText: "Reconnecting…" })).toBeVisible({ timeout: 60_000 }); }
     finally { await tv.context().setOffline(false); }
-    await expect(tv.getByRole("status").filter({ hasText: "Reconnecting…" })).toHaveCount(0, { timeout: 60_000 });
+    await expect(statuses(tv).filter({ hasText: "Reconnecting…" })).toHaveCount(0, { timeout: 60_000 });
     const restarted = await browser.newContext({ viewport: TV, storageState: await tv.context().storageState() });
     const again = await restarted.newPage();
     await again.goto("/display");
     await expect(again.getByRole("heading", { name: "Here now" })).toBeVisible({ timeout: 30_000 });
     await restarted.close();
-  });
-
-  await test.step("switched off, the desk says why no screen can be paired and the TV shows nobody", async () => {
-    await withFeaturesOff(staff, ["presence.public_display"], async () => {
-      await page.goto(space("admin/settings/displays"));
-      await expect(page.getByRole("button", { name: "Pair screen" })).toBeDisabled({ timeout: 15_000 });
-      await expect(page.getByText("Turn on public displays to pair a screen or make a screen link.").first()).toBeVisible();
-      await expect(tv.getByText("Paloma", { exact: false })).toHaveCount(0, { timeout: 60_000 });
-    });
-    await withModuleOff(staff, "presence", async () => {
-      await expectOff(staff, `${base}/presence-displays`);
-      await page.goto(space("admin/settings/displays"));
-      await expect(page.getByRole("main")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Pair screen" })).toHaveCount(0);
-    });
   });
 
   await test.step("Unpair sends the TV back to a new code", async () => {
@@ -111,6 +98,31 @@ test("a TV is paired, shows who chose to be seen, survives a cut and a restart, 
     await page.getByRole("dialog", { name: "Unpair this screen?" }).getByRole("button", { name: "Unpair" }).click();
     expect(await readCode(tv), "a new code, not the used one").not.toBe(code);
     await expect.poll(async () => (await screens()).some((entry) => entry.id === screen.id)).toBe(false);
+  });
+
+  await test.step("switched off, the open desk page says why no screen can be paired and the TV shows nobody", async () => {
+    // Paired again first: a TV that shows a code has nobody to hide.
+    await page.getByLabel("Screen name").first().fill(name);
+    await pair(await readCode(tv));
+    await expect(page.getByRole("list", { name: "Paired screens" }).getByText(name).first()).toBeVisible({ timeout: 15_000 });
+    await expect(tv.getByRole("heading", { name: "Here now" })).toBeVisible({ timeout: 45_000 });
+    const gone = async () => {
+      await page.goto(space("admin/settings/displays"));
+      await expect(ownText(page, "This settings page isn't available")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("button", { name: "Pair screen" })).toHaveCount(0);
+    };
+    await withFeaturesOff(staff, ["presence.public_display"], async () => {
+      // The open page reads its list again every 30 seconds.
+      await expect(page.getByText("Turn on public displays to pair a screen or make a screen link.").first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("button", { name: "Pair screen" })).toBeDisabled();
+      await expect(tv.getByRole("heading", { name: "Here now" })).toHaveCount(0, { timeout: 60_000 });
+      await expect(ownText(tv, "Paloma", { exact: false })).toHaveCount(0);
+      await gone();
+    });
+    await withModuleOff(staff, "presence", async () => {
+      await expectOff(staff, `${base}/presence-displays`);
+      await gone();
+    });
   });
   await tv.close();
 });

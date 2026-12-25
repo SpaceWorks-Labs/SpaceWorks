@@ -1,18 +1,19 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 import { watchConsoleMail } from "../consoleMail";
-import { API_URL, SEED } from "../helpers";
+import { API_URL, SEED, ownText } from "../helpers";
 import { MANAGER, StaffApi, publishedEvent, rowsOf, staffConsole, unique } from "../r2";
 import { DESK, PHONE, expectNoSideScroll, expectOff, expectPlainWords, newPerson, newStaff, withFeaturesOff, withModuleOff } from "./support-a";
-import { confirmIdentity, space } from "./support-b";
+import { confirmIdentity, moreAction, space } from "./support-b";
 
 // J27, a stranger buys, gives, and brings something back. r2-shop.spec.ts covers a signed-in member's order, a till sale
 // and a drawer closed by one person; r3-ux-c-donations-desk.spec.ts covers gifts written down at the desk.
 
 test.setTimeout(300_000);
 type Variant = { id: number; sku: string; price: string; on_hand: number; available: number };
-type Product = { id: number; name: string; variants: Variant[] };
-type Order = { id: number; status: string; total: string; pickup_code: string };
+type Product = { id: number; name: string; category: string; variants: Variant[] };
+type Order = { id: number; status: string; total: string; pickup_code: string; lines: { id: number }[] };
+type CashSession = { id: number; status: string; expected_now?: string; opening_float: string };
 const ON = ["shop.online", "shop.guest_checkout", "shop.holds", "shop.public_stock", "shop.receipts", "shop.returns", "shop.bundles", "shop.order_limits",
   "shop.event_pickup", "shop.cash_up", "charges.enabled", "charges.shop"];
 
@@ -25,15 +26,30 @@ async function shopFor(request: APIRequestContext) {
 
 async function stocked(staff: StaffApi, label: string, price: string, stock: number, extra: Record<string, unknown> = {}): Promise<Product> {
   const product = await staff.post<Product>(`/admin/makerspaces/${staff.makerspaceId}/shop/products/`, {
-    name: unique(label), kind: "merch", is_public: true, is_active: true, variants: [{ name: "Standard", sku: unique("SKU").replace(/\W/g, "").slice(0, 24), price }], ...extra,
+    name: unique(label), category: unique("Shelf"), kind: "merch", is_public: true, is_active: true, variants: [{ name: "Standard", sku: unique("SKU").replace(/\W/g, "").slice(0, 24), price }], ...extra,
   });
   if (stock) await staff.post(`/admin/shop/variants/${product.variants[0].id}/stock/`, { kind: "restock", quantity: stock, reason: "Journey stock" });
   return product;
 }
 const shelf = async (staff: StaffApi, product: Product) => (await staff.get<Product>(`/admin/shop/products/${product.id}/`)).variants[0].on_hand;
 
-async function fillBasket(page: Page, product: Product, quantity = 1) {
+const cashSessions = (staff: StaffApi) => `/admin/makerspaces/${staff.makerspaceId}/shop/cash-sessions/`;
+
+/** With the cash-up on, cash can only be taken while a drawer is open. */
+async function openDrawer(staff: StaffApi) {
+  const drawers = rowsOf(await staff.get<{ results: CashSession[] }>(cashSessions(staff)));
+  if (!drawers.some((row) => row.status === "open")) await staff.post(cashSessions(staff), { opening_float: "50.00" });
+}
+
+/** The list is by name, 24 to a page, and keeps what earlier runs sold: the item's own category finds it on any page. */
+async function openShelf(page: Page, product: Product) {
   await page.goto(space("shop"));
+  await page.getByRole("group", { name: "Filter by category" }).getByRole("button", { name: product.category, exact: true }).click();
+  await expect(page.getByText(product.name).first()).toBeVisible({ timeout: 15_000 });
+}
+
+async function fillBasket(page: Page, product: Product, quantity = 1) {
+  await openShelf(page, product);
   await page.getByRole("button", { name: `Add to basket ${product.name}` }).click();
   const basket = page.getByRole("dialog", { name: "Your basket" });
   await expect(basket.getByRole("list", { name: "Basket" })).toContainText(product.name, { timeout: 15_000 });
@@ -49,7 +65,7 @@ async function sayWho(page: Page, email: string) {
   await page.getByLabel("Your name").fill("Gita Guest");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
-  await expect(page.getByText(`Code sent to ${email}. It may take a minute.`)).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, `Code sent to ${email}. It may take a minute.`)).toBeVisible({ timeout: 15_000 });
   return mail.code();
 }
 
@@ -77,8 +93,8 @@ test("a stranger buys the last two with an emailed code, collects them, and one 
     const body = await (await answer).json() as { order: Order; status_token: string };
     [order, token] = [body.order, body.status_token];
     await expect(guest.getByText("Order placed").first()).toBeVisible({ timeout: 15_000 });
-    await expect(guest.getByText(order.pickup_code, { exact: true })).toBeVisible();
-    await expect(guest.getByText("We emailed you this code and a link to follow your order.")).toBeVisible();
+    await expect(ownText(guest, order.pickup_code, { exact: true })).toBeVisible();
+    await expect(ownText(guest, "We emailed you this code and a link to follow your order.")).toBeVisible();
   });
 
   await test.step("the order is readable only with its own link", async () => {
@@ -92,8 +108,7 @@ test("a stranger buys the last two with an emailed code, collects them, and one 
 
   await test.step("a second stranger is too late for the last ones", async () => {
     const late = await newPerson(browser, PHONE);
-    await late.goto(space("shop"));
-    await expect(late.getByText(product.name).first()).toBeVisible({ timeout: 15_000 });
+    await openShelf(late, product);
     await expect(late.getByRole("button", { name: `Add to basket ${product.name}` })).toHaveCount(0);
     await late.close();
   });
@@ -102,6 +117,7 @@ test("a stranger buys the last two with an emailed code, collects them, and one 
   await test.step("nothing leaves before it is paid; then it is paid and handed over for the code", async () => {
     const early = await staff.call("POST", `/admin/shop/orders/${order.id}/collect/`, { pickup_code: order.pickup_code }, false);
     expect(early.status).toBeGreaterThanOrEqual(400);
+    await openDrawer(staff);
     await staffConsole(page, "shop");
     await page.getByRole("button", { name: new RegExp(`^#${order.id} ·`) }).click();
     await page.getByRole("button", { name: "Take payment" }).click();
@@ -124,7 +140,7 @@ test("a stranger buys the last two with an emailed code, collects them, and one 
 
   await test.step("both come back: one to the shelf, one written off", async () => {
     for (const goesTo of ["Back to stock", "Write off"]) {
-      await page.getByRole("button", { name: "Return items" }).click();
+      await moreAction(page, "Return items");
       const back = page.getByRole("dialog", { name: "Return items" });
       await back.getByLabel("Quantity").fill("1");
       await back.getByLabel("Goes to").selectOption({ label: goesTo });
@@ -134,12 +150,19 @@ test("a stranger buys the last two with an emailed code, collects them, and one 
     }
     expect(await shelf(staff, product), "one is back on the shelf").toBe(1);
     const cases = page.getByRole("region", { name: "Returns" }).getByText(/Refund case #\d+: approve it in the Refunds tab\./);
+    await expect(cases).toHaveCount(2, { timeout: 15_000 });
     const numbers = (await cases.allInnerTexts()).map((text) => text.match(/#(\d+)/)![1]);
-    expect(new Set(numbers).size, "each return owes its money once").toBe(numbers.length);
-    expect(numbers.length).toBeGreaterThan(0);
-    const again = await staff.call("POST", `/admin/shop/orders/${order.id}/returns/`, { rows: [], reason: "Again" }, false);
-    expect(again.status).toBeGreaterThanOrEqual(400);
-    await expect(page.getByRole("button", { name: "Return items" })).toHaveCount(0);
+    expect(new Set(numbers).size, "both returns grow the order's one refund case").toBe(1);
+    const owed = await staff.get<{ due_amount: string }>(`/admin/makerspace/${staff.makerspaceId}/refund-cases/${numbers[0]}`);
+    expect(Number(owed.due_amount), "each return owes its money once").toBe(160);
+    const again = await staff.call<{ code?: string }>("POST", `/admin/shop/orders/${order.id}/returns/`,
+      { rows: [{ line_id: order.lines[0].id, quantity: 1, disposition: "restock" }], reason: "Again" }, false);
+    expect(again.status, "a third one cannot come back").toBeGreaterThanOrEqual(400);
+    expect(again.status).toBeLessThan(500);
+    expect(await shelf(staff, product)).toBe(1);
+    await page.getByRole("main").getByRole("button", { name: "More actions", exact: true }).first().click();
+    await expect(page.getByRole("menuitem", { name: "Receipt" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /^Return items/ })).toHaveCount(0);
   });
   await guest.close();
 });
@@ -168,9 +191,11 @@ test("a price that changed in the basket, a limit per order, a kit, and pickup a
     await basket.getByRole("button", { name: "Confirm the new total" }).click();
     const { order } = await (await answer).json() as { order: Order };
     expect(Number(order.total)).toBe(120);
-    await expect(guest.getByText(new RegExp(event.title)).first()).toBeVisible({ timeout: 15_000 });
+    await guest.getByRole("link", { name: "Follow this order" }).click();
+    await expect(guest.getByText(`Pick up at ${event.title}`, { exact: false }).first()).toBeVisible({ timeout: 15_000 });
   });
   await test.step("a kit takes its parts from the shelf when it is sold", async () => {
+    await openDrawer(staff);
     const sale = await staff.post<{ quote_digest?: string; digest?: string }>(`/admin/makerspaces/${staff.makerspaceId}/shop/pos/quote/`, { lines: [{ variant_id: kit.variants[0].id, quantity: 1 }] });
     await staff.post(`/admin/makerspaces/${staff.makerspaceId}/shop/pos/sale/`, {
       lines: [{ variant_id: kit.variants[0].id, quantity: 1 }], method: "cash", hand_over: true, quote_digest: sale.quote_digest ?? sale.digest,
@@ -184,11 +209,10 @@ test("the drawer is counted by one person and confirmed by another", async ({ pa
   const staff = await shopFor(request);
   await staff.setFeatures(["billing.maker_checker"]);
   try {
-    type Session = { id: number; status: string; expected_now?: string; opening_float: string };
-    const sessions = `/admin/makerspaces/${staff.makerspaceId}/shop/cash-sessions/`;
+    const sessions = cashSessions(staff);
     const colleague = await newStaff(request, staff, "Carla", "space_manager");
     const second = await StaffApi.openFor(request, colleague.account, SEED.slug);
-    for (const open of rowsOf(await staff.get<{ results: Session[] }>(sessions)).filter((row) => row.status !== "closed")) {
+    for (const open of rowsOf(await staff.get<{ results: CashSession[] }>(sessions)).filter((row) => row.status !== "closed")) {
       if (open.status === "open") await staff.post(`/admin/shop/cash-sessions/${open.id}/close/`, { counted_cash: open.expected_now ?? open.opening_float, note: "Left open by an earlier run" });
       await second.call("POST", `/admin/shop/cash-sessions/${open.id}/confirm/`, {}, false);
     }
@@ -201,22 +225,22 @@ test("the drawer is counted by one person and confirmed by another", async ({ pa
     await page.getByLabel("Note (optional)").fill("Ten short after the market");
     await page.getByRole("button", { name: "Close and record the count" }).click();
     await expect(page.getByText(/You cannot confirm your own count\.|A different staff member checks the count and confirms it\./).first()).toBeVisible({ timeout: 15_000 });
-    const mine = rowsOf(await staff.get<{ results: Session[] }>(sessions)).sort((a, b) => b.id - a.id)[0];
+    const mine = rowsOf(await staff.get<{ results: CashSession[] }>(sessions)).sort((a, b) => b.id - a.id)[0];
     expect((await staff.call("POST", `/admin/shop/cash-sessions/${mine.id}/confirm/`, {}, false)).status, "not your own count").toBeGreaterThanOrEqual(400);
     const desk = await newPerson(browser, DESK);
     await staffConsole(desk, "shop", colleague.account);
     await desk.getByRole("tab", { name: "Cash-up" }).click();
     await desk.getByRole("button", { name: "Confirm the count" }).click();
     await expect(desk.getByRole("heading", { name: "Drawer closed" })).toBeVisible({ timeout: 15_000 });
-    await expect(desk.getByText(/10\.00 short/)).toBeVisible();
-    expect(rowsOf(await staff.get<{ results: Session[] }>(sessions)).find((row) => row.id === mine.id)!.status).toBe("closed");
+    await expect(ownText(desk, /10\.00 short/)).toBeVisible();
+    expect(rowsOf(await staff.get<{ results: CashSession[] }>(sessions)).find((row) => row.id === mine.id)!.status).toBe("closed");
     await desk.close();
   } finally { await staff.setFeatures([], ["billing.maker_checker"]); }
 });
 
 test("a stranger gives with an emailed code and can follow the gift", async ({ request, browser }) => {
   const staff = await StaffApi.open(request);
-  await staff.setFeatures(["finance.donations", "charges.enabled", "charges.donations"]);
+  await staff.setFeatures(["finance.donations", "charges.enabled", "charges.donations"], ["payments.donations"]);
   const guest = await newPerson(browser, PHONE);
   const email = address();
   await guest.goto(space("donate"));

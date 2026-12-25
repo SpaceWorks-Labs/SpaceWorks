@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { Minus, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 
 import { shopMoney, type ShopQuote } from "./shopApi";
 import { SHOP_MAX_VARIANT_QUANTITY, type CartLine } from "./useShopCart";
@@ -22,7 +23,8 @@ export function ShopCartLines({ lines, currency, prices, onQuantity, onRemove, d
         <span className="flex items-center gap-1">
           <button type="button" className="desk-button min-h-11 min-w-11 px-0" aria-label={t`One fewer ${ph({ label: line.label })}`} disabled={disabled}
             onClick={() => onQuantity(line.variantId, line.quantity - 1)}><Minus aria-hidden="true" size={18} /></button>
-          <output className="min-w-8 text-center font-semibold tabular-nums" aria-label={t`${ph({ quantity: line.quantity })} of ${ph({ label: line.label })}`}>{line.quantity}</output>
+          <QuantityBox quantity={line.quantity} max={max} label={t`${ph({ quantity: line.quantity })} of ${ph({ label: line.label })}`}
+            disabled={disabled} onQuantity={next => onQuantity(line.variantId, next)} />
           <button type="button" className="desk-button min-h-11 min-w-11 px-0" aria-label={t`One more ${ph({ label: line.label })}`}
             disabled={disabled || line.quantity >= max} title={line.quantity >= max ? t`At most ${max} per order` : undefined}
             onClick={() => onQuantity(line.variantId, line.quantity + 1)}><Plus aria-hidden="true" size={18} /></button>
@@ -32,4 +34,19 @@ export function ShopCartLines({ lines, currency, prices, onQuantity, onRemove, d
       </li>;
     })}
   </ul>;
+}
+
+/** A quantity can be typed, so forty of one item is not forty presses. An empty or partial entry
+ * changes nothing and is put back on leaving the box; removing a line stays on its own button. */
+function QuantityBox({ quantity, max, label, disabled, onQuantity }: {
+  quantity: number; max: number; label: string; disabled: boolean; onQuantity: (quantity: number) => void;
+}) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return <input className="desk-input min-h-11 w-16 text-center font-semibold tabular-nums" inputMode="numeric" aria-label={label}
+    value={typed ?? String(quantity)} disabled={disabled} onBlur={() => setTyped(null)}
+    onChange={event => {
+      const text = event.target.value.replace(/\D/g, "").slice(0, 3);
+      setTyped(text);
+      if (Number(text) >= 1) onQuantity(Math.min(Number(text), max));
+    }} />;
 }

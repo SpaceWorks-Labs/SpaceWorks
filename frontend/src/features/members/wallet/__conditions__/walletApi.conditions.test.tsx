@@ -3,6 +3,7 @@ import { waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { StructuredApiError, memberRequest } from "../../../../lib/api";
 import { act, renderHook } from "@testing-library/react";
+import { answerLeaveThen, registerUnsavedWork } from "../../../../lib/unsavedWork";
 import { myCardsKey, useAcceptInvite, useEmailMyCard, useRotateCheckLink, useSaveCardSettings, useWalletPass,
   type CardSettings, type MyCard } from "../api";
 
@@ -100,4 +101,23 @@ it("invalidates both printed views for the card whose link was rotated", async (
   await act(async () => { await result.current.mutateAsync(); });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member", "card-image", "event_card", 4] });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member", "card-face", "event_card", 4] });
+});
+
+it("asks about unsaved text before Google's page replaces this one, never for Apple's file (leave-guard-r3 F5)", async () => {
+  const asked = vi.fn();
+  await new Promise(resolve => setTimeout(resolve, 520)); // The downloads of the tests before this one agreed to leave for 500 ms.
+  const stop = [answerLeaveThen(asked), registerUnsavedWork(null)];
+  const hash = window.location.hash;
+  try {
+    request.mockResolvedValue({ id: 78, state: "succeeded", save_url: "#google-pass", download_ready: false });
+    const { result } = mount(() => useWalletPass(card));
+    await act(async () => { await result.current.mutateAsync("google"); });
+    expect(asked).toHaveBeenCalledOnce();
+    expect(window.location.hash).toBe(hash);
+    asked.mock.calls[0][0].go();
+    expect(window.location.hash).toBe("#google-pass");
+  } finally {
+    stop.forEach(end => end());
+    window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
+  }
 });

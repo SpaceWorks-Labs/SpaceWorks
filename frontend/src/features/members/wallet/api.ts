@@ -9,7 +9,7 @@ import { uploadCardPhoto as uploadMemberPhoto } from "../memberCard/api";
 import { photoConsentRecord } from "../memberCard/photoConsentVersion";
 import { requireUrl, safeDownloadOrExternalUrl } from "../../../lib/urlSafety";
 import { uploadToStorage } from "../../../lib/storageUpload";
-import { startDownload } from "../../../lib/unsavedWork";
+import { agreeToLeave, leaveThen, startDownload } from "../../../lib/unsavedWork";
 
 // A staff card has no photo, e-mail or extras (those routes answer 404), so the page hides those actions.
 export type CardKind = "member_card" | "programme_card" | "event_card" | "staff_card";
@@ -130,8 +130,10 @@ export function useWalletPass(card: MyCard) {
       job = await memberRequest<PassJob>(`/member/card-jobs/${job.id}`);
     }
     if (job.state !== "succeeded") throw new Error(t`The wallet pass isn't ready. Try again in a minute.`);
-    const target = job.save_url || (await memberRequest<{ url: string }>(`/member/card-jobs/${job.id}/result`)).url;
-    startDownload(requireUrl(safeDownloadOrExternalUrl(target), t`The download address is invalid.`));
+    const address = (url: string) => requireUrl(safeDownloadOrExternalUrl(url), t`The download address is invalid.`);
+    // Google's save page replaces this one, so unsaved text is asked about first; Apple's pass is a file (leave-guard-r3 F5).
+    if (job.save_url) { const page = address(job.save_url); leaveThen(() => { agreeToLeave(); window.location.assign(page); }); }
+    else startDownload(address((await memberRequest<{ url: string }>(`/member/card-jobs/${job.id}/result`)).url));
   } });
 }
 

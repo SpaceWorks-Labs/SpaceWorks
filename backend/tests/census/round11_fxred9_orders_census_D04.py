@@ -92,6 +92,9 @@ def paid_admission(invoke, case, patch):
         payment = Payment.objects.create(makerspace=world.space, subject_type="membership_request", subject_id=row.pk,
                                          member=row.user, created_by=world.actor, amount=Decimal("10"),
                                          currency="usd", status="paid_offline")
+        # An old charge, so that its time to pay ends before the application's expiry.
+        Payment.objects.filter(pk=payment.pk).update(created_at=end - timedelta(days=30))
+        payment.refresh_from_db()
         advance.reset_mock()
         with transaction.atomic():
             assert invoke(row, payment, now=at).pk == row.pk

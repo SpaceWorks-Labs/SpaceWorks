@@ -126,6 +126,9 @@ def resume(case, patch):
         Payment.objects.filter(pk=row.admission_payment_id).update(status="paid_offline")  # settled, without the reconciler's own resume hook
         freeze(patch, case.now)
         set_expiry(row, case.now if expired else case.now + EDGE)
+        if expired:  # the time to pay is over too, not only the application's own expiry
+            Payment.objects.filter(pk=row.admission_payment_id).update(
+                created_at=case.now - timedelta(days=30), due_at=case.now - timedelta(days=30))
         out = resume_after_payment(row.admission_payment_id)
         row.refresh_from_db()
         if expired:

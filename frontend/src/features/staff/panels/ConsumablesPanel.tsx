@@ -91,6 +91,7 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
   const linkedScope = `${linked.scope}:${row.id}`;
   const [linkedLocked, setLinkedLocked] = useState(() => Boolean(linked.owner(row.id).current(linkedScope)));
   const [ordinaryUnknown, setOrdinaryUnknown] = useState(() => linked.ordinaryUnknown(row.id));
+  const [linkedBusy, setLinkedBusy] = useState(false);
   const amount = Number(quantity);
   const valid = Number.isInteger(amount) && amount >= 1;
   const use = useMutation({
@@ -105,19 +106,21 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
       onClose();
     },
   });
-  return <Modal open onClose={onClose} title={t`Log use of ${ph({ name: row.name })}`}>
+  // screens-02a-r5 F1: a stock dialog stays open while its request runs.
+  const busy = use.isPending || linkedBusy;
+  return <Modal open onClose={onClose} busy={busy} title={t`Log use of ${ph({ name: row.name })}`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!valid || !linked.admitted() || linked.owner(row.id).current(linkedScope)) return; const finish = linked.beginOrdinary(row.id); if (finish) { setOrdinaryUnknown(true); use.mutate(finish); } }}>
       <p className="text-sm text-muted"><span className="tabular-nums">{row.remaining}</span> {unitLabel(row.unit)}. {t`Used stock is never lent and does not come back.`}</p>
       <Field label={t`How many were used`}><input className="desk-input" type="number" min={1} step={1} required value={quantity} onChange={event => setQuantity(event.target.value)} /></Field>
       <Field label={t`Note (optional)`}><input className="desk-input" maxLength={200} value={note} onChange={event => setNote(event.target.value)} /></Field>
       <ErrorText message={use.error?.message} />
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
+        <button type="button" className="desk-button-ghost" disabled={busy} onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className="desk-button-primary" disabled={!valid || use.isPending || linkedLocked || ordinaryUnknown}>{use.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Log use`}</button>
       </div>
     </form>
     {ordinaryUnknown && !use.isPending ? <LiveStatus as="div" className="mt-4 grid gap-2 text-sm"><p className="text-ink">{t`The result may be unknown. Review the authorized audit history before recording another use.`}</p>
       {canReviewAudit() ? <div className="flex flex-wrap items-center gap-2"><RouteLink className="desk-button" href={auditHref}>{t`Open audit log`}</RouteLink><button type="button" className="desk-button" onClick={() => { if (linked.resolveOrdinary(row.id, canReviewAudit())) setOrdinaryUnknown(false); }}>{t`I reviewed the audit log`}</button></div> : <p>{t`Ask a manager to review the audit log.`}</p>}</LiveStatus> : null}
-    {linkedEnabled && linked.admitted() && !ordinaryUnknown ? <LinkedConsumableUse tenant={makerspaceId} product={row.id} scope={linkedScope} owner={linked.owner(row.id)} admitted={linked.admitted} acquire={() => linked.acquire(row.id)} onLockChange={setLinkedLocked} timeZone={timeZone} /> : null}
+    {linkedEnabled && linked.admitted() && !ordinaryUnknown ? <LinkedConsumableUse tenant={makerspaceId} product={row.id} scope={linkedScope} owner={linked.owner(row.id)} admitted={linked.admitted} acquire={() => linked.acquire(row.id)} onLockChange={setLinkedLocked} onBusyChange={setLinkedBusy} timeZone={timeZone} /> : null}
   </Modal>;
 }

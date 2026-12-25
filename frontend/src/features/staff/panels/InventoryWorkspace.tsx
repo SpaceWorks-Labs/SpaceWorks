@@ -232,7 +232,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
           </div>
         </Modal>
       ) : null}
-      <Modal open={Boolean(stock.fixTarget)} onClose={() => stock.openFix(null)} title={t`Move to repair shelf`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={stock.moveToFix.isPending} onClick={() => stock.openFix(null)}>{t`Cancel`}</button><button className="desk-button-warn" type="button" disabled={stock.moveToFix.isPending || !stock.fixTarget || Number(stock.fixQty) < 1 || Number(stock.fixQty) > (stock.fixTarget?.available_quantity ?? 0)} onClick={() => stock.applyFix()}>{stock.moveToFix.isPending ? t`Moving…` : t`Move to repair shelf`}</button></div>}>
+      <Modal open={Boolean(stock.fixTarget)} busy={stock.moveToFix.isPending} onClose={() => stock.openFix(null)} title={t`Move to repair shelf`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={stock.moveToFix.isPending} onClick={() => stock.openFix(null)}>{t`Cancel`}</button><button className="desk-button-warn" type="button" disabled={stock.moveToFix.isPending || !stock.fixTarget || Number(stock.fixQty) < 1 || Number(stock.fixQty) > (stock.fixTarget?.available_quantity ?? 0)} onClick={() => stock.applyFix()}>{stock.moveToFix.isPending ? t`Moving…` : t`Move to repair shelf`}</button></div>}>
         <div className="grid gap-3 text-sm">
           <p className="font-semibold text-ink">{stock.fixTarget?.name}</p>
           <p className="text-muted">{t`Move available units out of circulation for repair.`}</p>

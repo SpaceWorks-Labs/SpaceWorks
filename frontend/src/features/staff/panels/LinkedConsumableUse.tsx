@@ -19,13 +19,14 @@ function sourceLabel(source: UseSource, timeZone?: string) {
   return [source.label, source.starts_at ? formatDateTime(source.starts_at, { dateStyle: "medium", timeStyle: "short", timeZone }) : "", amounts].filter(Boolean).join(" · ");
 }
 
-export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, acquire, onLockChange, timeZone }: { tenant: number; product: number; scope: string; owner: PendingIntake<LinkedUseBody>; admitted: () => boolean; acquire: () => (() => void) | undefined; onLockChange: (locked: boolean) => void; timeZone?: string }) {
+export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, acquire, onLockChange, onBusyChange, timeZone }: { tenant: number; product: number; scope: string; owner: PendingIntake<LinkedUseBody>; admitted: () => boolean; acquire: () => (() => void) | undefined; onLockChange: (locked: boolean) => void; onBusyChange?: (busy: boolean) => void; timeZone?: string }) {
   const client = useQueryClient();
   const [page, setPage] = useState(1); const [selection, setSelection] = useState<UseSource | null>(null);
   const [quantity, setQuantity] = useState("1"); const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false); const [denied, setDenied] = useState(false); const [message, setMessage] = useState("");
   const [uncertain, setUncertain] = useState(() => Boolean(owner.current(scope)));
   const wasUncertain = useRef(uncertain);
+  useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false); }, [busy, onBusyChange]);
   useEffect(() => {
     const sync = () => { const exists = Boolean(owner.current(scope)); setUncertain(exists); onLockChange(exists); if (!exists) wasUncertain.current = false; };
     const unsubscribe = owner.subscribe(sync); sync(); return unsubscribe;

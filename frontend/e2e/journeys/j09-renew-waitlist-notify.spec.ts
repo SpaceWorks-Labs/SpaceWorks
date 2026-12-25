@@ -4,7 +4,7 @@ import { API_URL, SEED, alerts, ownText } from "../helpers";
 import { StaffApi, isoIn, localInput, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, acceptedRequest, evidence, expectAudit, expectNoSideScroll, expectStock, findRequest,
-  issuedRequest, makeReadyToBorrow, newContainer, newMember, newPerson, newProduct, space, withFeaturesOff,
+  issuedRequest, makeReadyToBorrow, newContainer, newMember, newPerson, newProduct, openActionCard, space, withFeaturesOff,
 } from "./support-a";
 
 // J09: a member keeps a loan longer, waits in line for an item that is out, and asks to hear when another is back.
@@ -13,13 +13,9 @@ import {
 type Policy = Record<string, unknown>;
 type Entry = { id: number; product: number; status: string; position: number | null };
 
-/** Opens an item with its borrowing card: beside the text on a desk, behind the "Request" bar on a phone. */
 async function openItem(page: Page, id: number) {
   await page.goto(space(`items/${id}`));
-  const phone = (page.viewportSize()?.width ?? 1440) < 768;
-  if (phone) await page.getByRole("button", { name: "Request", exact: true }).click();
-  const card = phone ? page.getByRole("dialog", { name: "Borrow this item" }) : page.getByRole("complementary", { name: "Borrow this item" });
-  await expect(card).toBeVisible({ timeout: 15_000 });
+  await openActionCard(page, "Borrow this item", "Request");
 }
 const policyPath = (staff: StaffApi) => `/admin/makerspace/${staff.makerspaceId}/return-policy`;
 const timingPath = (staff: StaffApi) => `/admin/makerspace/${staff.makerspaceId}/loan-reservation-policy`;

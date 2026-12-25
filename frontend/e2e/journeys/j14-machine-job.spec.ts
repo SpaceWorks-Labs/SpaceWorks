@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ownText, EVIDENCE_FIXTURE, SEED } from "../helpers";
 import { StaffApi, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
-  DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectStaffPageGone, fromMenu, makeReadyToBorrow, newMember, newPerson, newStaff,
+  DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectStaffPageGone, fromMenu, makeReadyToBorrow, newMachineManager, newMember, newPerson, newStaff,
   space, withModuleOff,
 } from "./support-a";
 
@@ -49,8 +49,8 @@ test("a job goes from a file to the member's hands, with a quote, a charge and a
   test.setTimeout(480_000);
   const staff = await StaffApi.open(request);
   const queue = await pricedQueue(staff);
-  const manager = await newStaff(request, staff, "Machines", "machine_manager");
-  const operator = await newStaff(request, staff, "Operator", "machine_manager");
+  const manager = await newMachineManager(request, staff, "Machines", queue.machine_type_id);
+  const operator = await newMachineManager(request, staff, "Operator", queue.machine_type_id);
   const counter = await newStaff(request, staff, "Pickup desk", "handover");
   const person = await newMember(staff, "Maker");
   const memberSide = await makeReadyToBorrow(staff, person);
@@ -68,11 +68,11 @@ test("a job goes from a file to the member's hands, with a quote, a charge and a
       const add = desk.getByRole("dialog", { name: "Add machine" });
       await add.getByLabel("Machine name").fill(machineName);
       await add.getByRole("button", { name: "Add machine", exact: true }).click();
-      await expect(add.getByText(`${machineName} was created. Photo and warranty details are optional.`)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(add, `${machineName} was created. Photo and warranty details are optional.`)).toBeVisible({ timeout: 15_000 });
       await add.getByRole("button", { name: "Done", exact: true }).last().click();
       const drawer = desk.getByRole("dialog", { name: machineName });
       await drawer.getByRole("tab", { name: "Operators" }).click();
-      const choice = drawer.getByLabel("Member", { exact: true });
+      const choice = drawer.getByRole("combobox", { name: "Member", exact: true });
       const option = choice.getByRole("option", { name: new RegExp(operator.account.username) });
       await expect(option).toHaveCount(1, { timeout: 15_000 });
       await choice.selectOption(await option.getAttribute("value"));
@@ -81,7 +81,7 @@ test("a job goes from a file to the member's hands, with a quote, a charge and a
       await drawer.getByRole("tab", { name: "Documents" }).click();
       await drawer.getByLabel("File", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
       await drawer.getByRole("button", { name: "Upload", exact: true }).click();
-      await expect(drawer.getByText("evidence.jpg")).toBeVisible({ timeout: 20_000 });
+      await expect(ownText(drawer, "evidence.jpg")).toBeVisible({ timeout: 20_000 });
     });
     const machine = rowsOf(await staff.get<{ results: MachineRow[] }>(`/admin/makerspace/${staff.makerspaceId}/machines`)).find((row) => row.name === machineName);
     expect(machine, "the machine exists").toBeTruthy();
@@ -101,7 +101,7 @@ test("a job goes from a file to the member's hands, with a quote, a charge and a
       await member.getByLabel("Title", { exact: true }).fill(title);
       await member.getByRole("button", { name: "Next: confirm" }).click();
       for (const tick of TICKS.slice(0, 2)) await member.getByRole("checkbox", { name: tick }).check();
-      await expect(member.getByText("Tick all three to send your request.")).toBeVisible();
+      await expect(ownText(member, "Tick all three to send your request.")).toBeVisible();
       await expect(member.getByRole("button", { name: "Send request" })).toBeDisabled();
       await member.getByRole("checkbox", { name: TICKS[2] }).check();
       await expectNoSideScroll(member);
@@ -119,7 +119,7 @@ test("a job goes from a file to the member's hands, with a quote, a charge and a
       await accept.getByLabel("Estimated minutes").fill("30");
       await accept.getByRole("button", { name: "Accept job" }).click();
       const quote = desk.getByRole("dialog", { name: `Send quote: ${title}` });
-      await expect(quote.getByText("This machine type needs a quote the member approves first. Send a quote instead.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(quote, "This machine type needs a quote the member approves first. Send a quote instead.")).toBeVisible({ timeout: 15_000 });
       await quote.getByLabel("Estimated minutes").fill("30");
       await quote.getByRole("button", { name: "Send quote" }).click();
       await expect(quote).toBeHidden({ timeout: 15_000 });
@@ -137,7 +137,7 @@ test("a job goes from a file to the member's hands, with a quote, a charge and a
       await desk.reload();
       await card(desk, title).getByRole("button", { name: "Start", exact: true }).click();
       const start = desk.getByRole("dialog", { name: `Start job: ${title}` });
-      await start.getByLabel("Machine", { exact: true }).selectOption(String(machine!.id));
+      await start.getByRole("combobox", { name: "Machine", exact: true }).selectOption(String(machine!.id));
       await start.getByRole("button", { name: "Start job" }).click();
       await expect.poll(status).toBe("in_progress");
       await card(desk, title).getByRole("button", { name: "Complete", exact: true }).click();
@@ -156,21 +156,21 @@ test("a job goes from a file to the member's hands, with a quote, a charge and a
     await expect(member.getByRole("heading", { name: "Ready to collect" })).toBeVisible({ timeout: 15_000 });
     await expect(member.getByText("Shelf B").first()).toBeVisible();
     const code = (await member.getByRole("img", { name: /^QR code of pickup code / }).getAttribute("alt"))!.replace("QR code of pickup code ", "");
-    await expect(member.getByText(code, { exact: true })).toBeVisible();
+    await expect(ownText(member, code, { exact: true })).toBeVisible();
 
     await test.step("the counter hands it over against the code, once", async () => {
       await staff.enableFeatures("machines.pay_before_pickup");
       await staffConsole(pickup, "handover", counter.account);
       await pickup.getByLabel("Search by requester").fill(person.account.username);
-      await expect(pickup.getByText(title)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(pickup, title)).toBeVisible({ timeout: 15_000 });
       await pickup.getByRole("button", { name: "Hand over" }).first().click();
       const hand = pickup.getByRole("dialog", { name: `Hand over: ${title}` });
       await hand.getByLabel("Pickup code").fill(code === "AAAA" ? "BBBB" : "AAAA");
       await hand.getByRole("button", { name: "Mark collected" }).click();
-      await expect(hand.getByText("That pickup code does not match this job. Check it with the member and try again.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(hand, "That pickup code does not match this job. Check it with the member and try again.")).toBeVisible({ timeout: 15_000 });
       await hand.getByLabel("Pickup code").fill(code);
       await hand.getByRole("button", { name: "Mark collected" }).click();
-      await expect(hand.getByText(/^This job’s charge must be paid before pickup\./)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(hand, /^This job’s charge must be paid before pickup\./)).toBeVisible({ timeout: 15_000 });
       expect(await status(), "unpaid work stays on the shelf").toBe("completed");
       await staff.setFeatures([], ["machines.pay_before_pickup"]);
       await hand.getByRole("button", { name: "Mark collected" }).click();
@@ -216,7 +216,7 @@ test("staff can ask for changes or turn a job down, and the member reads why", a
     await reject.getByRole("button", { name: "Reject job" }).click();
     await expect(reject).toBeHidden({ timeout: 15_000 });
     await memberArea(member, `machine-jobs/${job.id}`, person.account);
-    await expect(member.getByText("This job wasn't approved.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(member, "This job wasn't approved.")).toBeVisible({ timeout: 15_000 });
     await expect(member.getByText("Longer than our bed.").first()).toBeVisible();
     const stranger = await memberApi(request, (await newMember(staff, "Curious")).account);
     expect((await stranger.call("GET", `/member/machine-jobs/${job.id}`, undefined, false)).status, "a job is private to its owner").toBe(404);
@@ -238,7 +238,7 @@ test("without job service the machines stay, and without machines both are gone"
       await expectStaffPageGone(page, "handover");
       await page.goto(space(`admin/machines/${queue.machine_type_id}`));
       await expect(page.getByRole("button", { name: "Add machine", exact: true }).first()).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Queue board", { exact: true })).toHaveCount(0);
+      await expect(ownText(page, "Queue board", { exact: true })).toHaveCount(0);
       await visitor.goto(space("machine-jobs/new"));
       await expect(ownText(visitor, "Online machine requests aren't available here. Ask space staff for help.")).toBeVisible({ timeout: 15_000 });
     });

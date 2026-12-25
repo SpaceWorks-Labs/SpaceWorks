@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { ownText, SEED } from "../helpers";
 import { StaffApi, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
-  DESK, PHONE, expectNoSideScroll, expectOff, makeReadyToBorrow, newMachine, newMember, newPerson, newStaff, space, withFeaturesOff,
+  DESK, PHONE, expectNoSideScroll, expectOff, makeReadyToBorrow, newMachine, newMachineManager, newMember, newPerson, space, withFeaturesOff,
   withModuleOff, type Machine,
 } from "./support-a";
 
@@ -46,7 +46,7 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
     try {
       await memberArea(member, "", person.account);
       await member.goto(use);
-      await expect(member.getByText(NOT_GIVEN)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(member, NOT_GIVEN)).toBeVisible({ timeout: 15_000 });
       await expect(start).toBeDisabled();
       const forced = await memberSide.call<{ code: string }>("POST", `/member/machines/${machine.id}/sessions/start`, { digest: "" }, false);
       expect(forced.status, "the server refuses too").toBeGreaterThanOrEqual(400);
@@ -65,7 +65,7 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
 
       await member.reload();
       await start.click();
-      await expect(member.getByText("Session running")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(member, "Session running")).toBeVisible({ timeout: 15_000 });
       await expectNoSideScroll(member);
 
       // A second start from another phone, and somebody else at the same machine, are both refused.
@@ -80,7 +80,7 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
       }
 
       await member.getByRole("button", { name: "Stop session" }).click();
-      await expect(member.getByText(/^Session stopped after .+ Its charge is in your payments\.$/)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(member, /^Session stopped after .+ Its charge is in your payments\.$/)).toBeVisible({ timeout: 15_000 });
       const [session, ...others] = await sessionsOn(memberSide, machine);
       expect(others, "one session on this machine").toHaveLength(0);
       expect(session.charge_state).toBe("raised");
@@ -92,7 +92,7 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
 
       await staff.post(`/admin/machines/${machine.id}/set-status`, { status: "maintenance" });
       await member.reload();
-      await expect(member.getByText("This machine is down or under maintenance.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(member, "This machine is down or under maintenance.")).toBeVisible({ timeout: 15_000 });
       await expect(start).toBeDisabled();
       await staff.post(`/admin/machines/${machine.id}/set-status`, { status: "idle" });
       await member.reload();
@@ -105,7 +105,7 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
       await revoke.getByRole("button", { name: "Revoke", exact: true }).click();
       await expect(revoke).toBeHidden({ timeout: 15_000 });
       await member.reload();
-      await expect(member.getByText(NOT_GIVEN)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(member, NOT_GIVEN)).toBeVisible({ timeout: 15_000 });
       await expect(start).toBeDisabled();
     } finally {
       await member.context().close();
@@ -142,18 +142,18 @@ test("an instructor leads a supervised session and records who used the machine"
     await page.getByRole("option", { name: new RegExp(trainee.name) }).click();
     await page.getByRole("button", { name: "Add supervisee" }).click();
     await page.getByRole("button", { name: `Start use for ${trainee.name}` }).click();
-    await expect(page.getByText(/^Using the machine since /)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, /^Using the machine since /)).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: `End use for ${trainee.name}` }).click();
-    await expect(page.getByText("1 use so far")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, "1 use so far")).toBeVisible({ timeout: 15_000 });
     // Closing with a use still open is not refused: the screen says it ends that use, and it must.
     await page.getByRole("button", { name: `Start use for ${trainee.name}` }).click();
-    await expect(page.getByText(/^Using the machine since /)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, /^Using the machine since /)).toBeVisible({ timeout: 15_000 });
     await expectNoSideScroll(page);
     await page.getByRole("button", { name: "Close session" }).click();
     const close = page.getByRole("dialog", { name: "Close this supervised session?" });
-    await expect(close.getByText("Every use still in progress ends now, and supervisees can no longer use the machine under this session.")).toBeVisible();
+    await expect(ownText(close, "Every use still in progress ends now, and supervisees can no longer use the machine under this session.")).toBeVisible();
     await close.getByRole("button", { name: "Close session" }).click();
-    await expect(page.getByText("Closed", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, "Closed", { exact: true })).toBeVisible({ timeout: 15_000 });
 
     const row = rowsOf(await trainerSide.get<Supervised[] | { results: Supervised[] }>(`/member/makerspaces/${staff.makerspaceId}/supervised-sessions`))
       .find((item) => item.machine === machine.id);
@@ -175,7 +175,7 @@ test("a machine manager cannot give access, and each switch takes away only its 
   const machine = await newMachine(staff, "Journey drill");
   const person = await newMember(staff, "Driller");
   const memberSide = await makeReadyToBorrow(staff, person);
-  const manager = await StaffApi.open(request, (await newStaff(request, staff, "Workshop", "machine_manager")).account);
+  const manager = await StaffApi.open(request, (await newMachineManager(request, staff, "Workshop", machine.typeId)).account);
   const granted = await manager.call("POST", `/admin/makerspaces/${staff.makerspaceId}/machine-access`,
     { member_ids: [person.userId], machine_id: machine.id }, false);
   expect(granted.status, "access is given by a space manager only").toBe(403);
@@ -184,7 +184,7 @@ test("a machine manager cannot give access, and each switch takes away only its 
     await memberArea(page, "", person.account);
     await withFeaturesOff(staff, ["charges.machines"], async () => {
       await page.goto(space(`machines/${machine.id}/use`));
-      await expect(page.getByText("Free to use")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(page, "Free to use")).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: "Start session" }).click();
       await page.getByRole("button", { name: "Stop session" }).click();
       await expect(ownText(page, /^Session stopped after/)).toBeVisible({ timeout: 15_000 });
@@ -193,17 +193,18 @@ test("a machine manager cannot give access, and each switch takes away only its 
     });
     await withFeaturesOff(staff, ["machines.supervised_sessions"], async () => {
       await page.goto(space(`machines/${machine.id}/supervise`));
-      await expect(page.getByText("Supervised sessions aren't offered here. Ask staff if you think they should be.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(page, "Supervised sessions aren't offered here. Ask staff if you think they should be.")).toBeVisible({ timeout: 15_000 });
       const off = await memberSide.call("POST", `/member/machines/${machine.id}/supervised-sessions`, {}, false);
       expect(off.status).toBe(404);
     });
     await withFeaturesOff(staff, ["machines.sessions"], async () => {
       await page.goto(space(`machines/${machine.id}/use`));
-      await expect(page.getByText("This machine isn't available for sessions here. Ask staff if you think it should be.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(page, "This machine isn't available for sessions here. Ask staff if you think it should be.")).toBeVisible({ timeout: 15_000 });
     });
     await withModuleOff(staff, "machines", async () => {
       await expectOff(await memberApi(request, person.account), `/member/machines/${machine.id}/session`);
       await page.reload();
+      await expect(ownText(page, "This machine isn't available for sessions here. Ask staff if you think it should be.")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("button", { name: "Start session" })).toHaveCount(0);
     });
   } finally { await page.context().close(); }

@@ -1,17 +1,16 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { ownText, EVIDENCE_FIXTURE, SEED } from "../helpers";
+import { ownText, EVIDENCE_FIXTURE, SEED, alerts } from "../helpers";
 import { StaffApi, isoIn, localInput, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, allRows, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, expectStock, fromMenu,
-  makeReadyToBorrow, newMachine, newMember, newPerson, newProduct, newStaff, space, withFeaturesOff,
+  makeReadyToBorrow, newMachine, newMachineManager, newMember, newPerson, newProduct, newStaff, openActionCard, space, withFeaturesOff,
 } from "./support-a";
 
 // J13: a member finds a broken machine and something unsafe; a technician repairs it on a phone, staff follow the
 // incident to its end, and a tagged-out machine cannot be used or booked until it is signed off.
 // r3-repairs.spec walks a repair through the API, and r3-incidents.spec covers a member's near miss in the browser
-// with its follow-up through the API: here the staff side is on the screen. A visitor without an account cannot
-// report from a public page: the server has the route, no screen calls it (see the response file).
+// with its follow-up through the API: here the staff side is on the screen.
 
 type Issue = { id: number; title: string; state: string; parts: { kind: string }[]; events: { kind: string }[]; photos: unknown[]; payout_entry_id: number | null };
 type Incident = { id: number; title: string; status: string; actions: { done?: boolean }[] };
@@ -96,7 +95,7 @@ test("a member reports a broken machine and a technician repairs it, from triage
     await expectNoSideScroll(phone);
 
     await desk.reload();
-    await expect(desk.getByText("Quote awaiting approval")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(desk, "Quote awaiting approval")).toBeVisible({ timeout: 15_000 });
     await fromMenu(desk, desk.getByRole("main"), "Approve quote");
     await stepDialog(desk, "Approve the quote").getByRole("button", { name: "Approve", exact: true }).click();
     await expect(desk.getByText("Quote approved").first()).toBeVisible({ timeout: 15_000 });
@@ -165,7 +164,7 @@ test("staff follow a reported incident to its end, and another member cannot see
     expect([403, 404]).toContain((await other.call("GET", `/admin/incidents/${incident.id}`, undefined, false)).status);
     await memberArea(member, "", outsider.account);
     await expect(member.getByRole("heading", { name: "Your reports" })).toBeVisible({ timeout: 15_000 });
-    await expect(member.getByText(title)).toHaveCount(0);
+    await expect(ownText(member, title)).toHaveCount(0);
   } finally {
     await desk.context().close();
     await member.context().close();
@@ -183,14 +182,14 @@ test("a tagged-out machine cannot be started or booked, and works again once it 
   });
   const person = await newMember(staff, "User");
   const memberSide = await makeReadyToBorrow(staff, person);
-  const mechanic = await newStaff(request, staff, "Safety", "machine_manager");
+  const mechanic = await newMachineManager(request, staff, "Safety", machine.typeId);
   const startsAt = isoIn(28, 0);
   const endsAt = isoIn(29, 0);
   const desk = await newPerson(browser, DESK);
   const member = await newPerson(browser, PHONE);
   const book = async () => {
     await member.goto(space(`bookings?space=${bookable.public_token}`));
-    const panel = member.getByRole("complementary", { name: "Choose a time" });
+    const panel = await openActionCard(member, "Choose a time");
     await panel.getByLabel("Starts").fill(localInput(startsAt));
     await panel.getByLabel("Ends").fill(localInput(endsAt));
     await panel.getByRole("button", { name: /^(Submit booking request|Book this slot)$/ }).click();
@@ -206,14 +205,14 @@ test("a tagged-out machine cannot be started or booked, and works again once it 
 
     await memberArea(member, "", person.account);
     await member.goto(space(`machines/${machine.id}/use`));
-    await expect(member.getByText("This machine is tagged out for safety and cannot be used.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(member, "This machine is tagged out for safety and cannot be used.")).toBeVisible({ timeout: 15_000 });
     await expect(member.getByRole("button", { name: "Start session" })).toBeDisabled();
     const refused = await memberSide.call<{ code: string; detail: string }>("POST", `/public/${SEED.slug}/spaces/${bookable.public_token}/book/`,
       { starts_at: startsAt, ends_at: endsAt, website: "" }, false);
     expect(refused.status).toBe(409);
     expect(refused.body.code).toBe("machine_tagged_out");
     await book();
-    const why = member.getByRole("alert").first();
+    const why = alerts(member).first();
     await expectPlainWords(why);
     await expect(why, "the reason is the tag-out, not a taken slot").toContainText(/tagged out/i);
 
@@ -257,6 +256,8 @@ test("repairs, incidents and tag-out each switch off", async ({ page, request })
   });
   await withFeaturesOff(staff, ["machines.repairs", "inventory.repairs", "bookings.room_repairs"], async () => {
     await page.goto(space("admin/repairs"));
+    // Maintenance keeps the page itself; only the repair jobs are gone.
+    await expect(page.getByRole("heading", { name: "Repairs", exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "New repair job" })).toHaveCount(0);
     const refused = await staff.call("POST", `/admin/makerspaces/${staff.makerspaceId}/issues`,
       { subject_type: "machine", subject_id: machine.id, title: unique("Not possible"), description: "", priority: "normal" }, false);

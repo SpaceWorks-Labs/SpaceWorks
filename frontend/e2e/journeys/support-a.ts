@@ -367,6 +367,15 @@ export async function expectNoSideScroll(page: Page) {
   expect(overflow, "horizontal page scroll").toBeLessThanOrEqual(1);
 }
 
+/** The action card of a public page: beside the text on a desk, behind the button of the bottom bar on a phone. */
+export async function openActionCard(page: Page, title: string, bar = title): Promise<Locator> {
+  const phone = (page.viewportSize()?.width ?? DESK.width) < 768;
+  if (phone) await page.getByRole("button", { name: bar, exact: true }).click();
+  const card = phone ? page.getByRole("dialog", { name: title }) : page.getByRole("complementary", { name: title });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  return card;
+}
+
 /** Attaches a photo and waits until the server has it. */
 export async function attachPhoto(scope: Page | Locator, label: string | RegExp) {
   await scope.getByLabel(label, { exact: true }).setInputFiles(EVIDENCE_FIXTURE);

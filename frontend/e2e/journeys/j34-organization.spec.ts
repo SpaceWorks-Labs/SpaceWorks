@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { API_URL, ownText } from "../helpers";
 import { publishedEvent, uiSignIn, unique } from "../r2";
 import { DESK, PHONE, expectNoSideScroll, newPerson } from "./support-a";
 import { PLATFORM, confirmIdentity, newVisitorAccount, ownSpace, platformConsole } from "./support-b";
@@ -45,8 +46,8 @@ test("an organization is made, linked, joined by link, published, and one person
     await confirmIdentity(page, PLATFORM, async () => { await expect(heading).toBeVisible({ timeout: 20_000 }); });
     organization = (await linked.api.get<{ results: Organization[] }>(`/admin/organizations/?search=${slug}`)).results.find((row) => row.slug === slug)!;
     expect(organization.name).toBe(name);
-    await page.getByLabel("Makerspace", { exact: true }).selectOption({ label: linked.name });
-    await page.getByLabel("Relationship", { exact: true }).selectOption("affiliate");
+    await page.getByRole("combobox", { name: "Makerspace", exact: true }).selectOption({ label: linked.name });
+    await page.getByRole("combobox", { name: "Relationship", exact: true }).selectOption("affiliate");
     await page.getByRole("button", { name: "Link or update relationship" }).click();
     await page.getByRole("dialog", { name: "Change organization reach?" }).getByRole("button", { name: "Confirm" }).click();
     await confirmIdentity(page, PLATFORM, async () => {
@@ -67,7 +68,7 @@ test("an organization is made, linked, joined by link, published, and one person
     const late = await newVisitorAccount(request, "Late");
     const visitor = await newPerson(browser, PHONE);
     await uiSignIn(visitor, late.account, spoiled, visitor.getByRole("heading", { name: "Join an organization" }));
-    await expect(visitor.getByText("You're in")).toHaveCount(0);
+    await expect(ownText(visitor, "You're in")).toHaveCount(0);
     await expect(visitor.getByText(/revoked|no longer|expired/i).first()).toBeVisible({ timeout: 15_000 });
     await visitor.context().close();
   });
@@ -100,8 +101,13 @@ test("an organization is made, linked, joined by link, published, and one person
   const event = await publishedEvent(linked.api, unique("Guild evening"), { organization_ids: [organization.id] });
   await test.step("they publish the organization; a stranger finds it with its space and event", async () => {
     await guest.getByRole("checkbox", { name: "Publish this organization profile and its eligible event catalogue" }).check();
+    // The directory lists only who also chose to be found, and only where the server offers a directory at all.
+    await guest.getByRole("checkbox", { name: "List this organization in the event organizer directory" }).check();
     await guest.getByRole("button", { name: "Save changes" }).first().click();
-    await expect.poll(async () => (await linked.api.get<{ public_profile_enabled: boolean }>(`/admin/organizations/${organization.id}/`)).public_profile_enabled).toBe(true);
+    await expect.poll(async () => await linked.api.get<{ public_profile_enabled: boolean; is_discoverable: boolean }>(`/admin/organizations/${organization.id}/`))
+      .toMatchObject({ public_profile_enabled: true, is_discoverable: true });
+    expect((await request.get(`${API_URL}/api/v1/public/organizations/`)).status(),
+      "this server has no organization directory: set ORGANIZATION_PUBLIC_DIRECTORY_ENABLED=True on the test stack").toBe(200);
     const stranger = await newPerson(browser, PHONE);
     await stranger.goto("/organizations");
     await stranger.getByLabel("Search organizations").fill(name);
@@ -128,7 +134,7 @@ test("an organization is made, linked, joined by link, published, and one person
   await test.step("a suspended organization cannot invite anybody", async () => {
     await linked.api.post(`/admin/organizations/${organization.id}/review/`, { decision: "suspend", reason: "Made by a browser journey; suspended by it." });
     await page.reload();
-    await expect(page.getByText("Only active, approved organizations can create invitations.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, "Only active, approved organizations can create invitations.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "Create invitation" })).toHaveCount(0);
     const refused = await linked.api.call<{ detail?: string }>("POST", `/admin/organizations/${organization.id}/invitations/`,
       { governance_actions: [], granted_actions: ["manage_events"] }, false);

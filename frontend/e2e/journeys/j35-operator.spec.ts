@@ -72,7 +72,7 @@ test("a space reaches its limit, is paused with a reason, and is opened again", 
       const paused = person.getByRole("heading", { name: "This space is paused" });
       await uiSignIn(person, account, path, paused);
       await expect(paused).toBeVisible();
-      await expect(person.getByText(secret)).toHaveCount(0);
+      await expect(ownText(person, secret)).toHaveCount(0);
       await expectNoSideScroll(person);
       await person.context().close();
     }
@@ -122,13 +122,13 @@ test("somebody asks to host a space, is asked for a change, answers, and becomes
       link = await mail.link("/hosting/request");
       await visitor.goto(link);
       await expect(visitor.getByRole("heading", { name })).toBeVisible({ timeout: 15_000 });
-      await expect(visitor.getByText("Your email is confirmed and your request is waiting for review.")).toBeVisible();
+      await expect(ownText(visitor, "Your email is confirmed and your request is waiting for review.")).toBeVisible();
     });
 
     const drawer = page.getByRole("dialog", { name });
     const openRequest = async (status: string) => {
       await page.goto("/admin/platform-spaces?context=platform");
-      await page.getByLabel("Status", { exact: true }).selectOption({ label: status });
+      await page.getByRole("combobox", { name: "Status", exact: true }).selectOption({ label: status });
       await page.getByLabel("Search by applicant, email or space name").fill(name);
       await page.getByRole("button", { name: new RegExp(name) }).first().click();
       await expect(drawer).toBeVisible({ timeout: 15_000 });
@@ -144,7 +144,7 @@ test("somebody asks to host a space, is asked for a change, answers, and becomes
       await confirmIdentity(page, PLATFORM, async () => { await expect(drawer.getByText("Changes requested").first()).toBeVisible({ timeout: 20_000 }); });
       await visitor.goto("/about");
       await visitor.goto(await mail.link("/hosting/request"));
-      await expect(visitor.getByText("What to change: Please say which building it is in.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(visitor, "What to change: Please say which building it is in.")).toBeVisible({ timeout: 15_000 });
       await visitor.getByRole("button", { name: "Update and resubmit" }).click();
       await visitor.getByLabel("Location").fill("Old customs house, Kochi");
       await visitor.getByRole("button", { name: "Review changes" }).click();
@@ -185,7 +185,7 @@ test("somebody asks to host a space, is asked for a change, answers, and becomes
   }
   await visitor.goto("/about");
   await visitor.goto(link);
-  await expect(visitor.getByRole("heading", { name: "Request unavailable" }).or(visitor.getByText(/^Accepted/)).first(), "the old link shows no open request").toBeVisible({ timeout: 15_000 });
+  await expect(visitor.getByRole("heading", { name: "Request unavailable" }).or(ownText(visitor, /^Accepted/)).first(), "the old link shows no open request").toBeVisible({ timeout: 15_000 });
 });
 
 test("one space is brought back to its restore point; the space next to it does not move", async ({ page, request }) => {
@@ -195,7 +195,7 @@ test("one space is brought back to its restore point; the space next to it does 
   for (const space of [own, next]) await space.api.installModules("public_inventory");
   const kept = await newProduct(own.api, "Original", 3);
   await platformConsole(page, "/admin/platform-data");
-  await page.getByLabel("Scope", { exact: true }).selectOption({ label: `One space: ${own.name}` });
+  await page.getByRole("combobox", { name: "Scope", exact: true }).selectOption({ label: `One space: ${own.name}` });
   const points = page.getByRole("list", { name: "Restore points" }).getByRole("listitem");
 
   await test.step("back up now", async () => {
@@ -212,7 +212,7 @@ test("one space is brought back to its restore point; the space next to it does 
   await test.step("the preview says what goes; the wrong name does not start it", async () => {
     await points.getByRole("button", { name: "Restore…" }).first().click();
     const flow = page.getByRole("dialog", { name: `Restore ${own.name}` });
-    await confirmIdentity(page, PLATFORM, async () => { await expect(flow.getByText(/^Restore point taken /)).toBeVisible({ timeout: 180_000 }); });
+    await confirmIdentity(page, PLATFORM, async () => { await expect(ownText(flow, /^Restore point taken /)).toBeVisible({ timeout: 180_000 }); });
     const typed = flow.getByLabel(`Type ${own.slug} to confirm`);
     const go = flow.getByRole("button", { name: "Restore this space" });
     await typed.fill(next.slug);
@@ -225,7 +225,7 @@ test("one space is brought back to its restore point; the space next to it does 
     await go.click();
     await confirmIdentity(page, PLATFORM, async () => {
       if (await go.isVisible() && await go.isEnabled()) await go.click();
-      await expect(flow.getByText("Restored.", { exact: true })).toBeVisible({ timeout: 420_000 });
+      await expect(ownText(flow, "Restored.", { exact: true })).toBeVisible({ timeout: 420_000 });
     });
     expect(await auditRows(own.api, "backup.space_restore_completed")).toHaveLength(1);
     expect((await own.api.get<{ stage: string }>(`/admin/space-restores/${running.id}`)).stage).toBe("completed");
@@ -239,7 +239,7 @@ test("one space is brought back to its restore point; the space next to it does 
     const desk = await manager.newPage();
     await staffConsole(desk, "inventory", own.manager.account, own.slug);
     await expect(desk.getByText(kept.name).first()).toBeVisible({ timeout: 20_000 });
-    await expect(desk.getByText(extra.name)).toHaveCount(0);
+    await expect(ownText(desk, extra.name)).toHaveCount(0);
     await manager.close();
   });
 });
@@ -250,10 +250,14 @@ test("the whole platform is archived and downloaded encrypted; a restore needs t
   const make = page.getByRole("button", { name: "Create full deployment archive" });
   await expect(make, "the test stack runs in host mode with its own backup key").toBeVisible({ timeout: 20_000 });
   const download = page.getByRole("button", { name: "Download", exact: true });
+  // Earlier archives are still listed: count them only once the list is there.
+  await page.reload();
+  await expect(make).toBeVisible({ timeout: 20_000 });
+  await page.waitForLoadState("networkidle");
   const had = await download.count();
   await make.click();
   await confirmIdentity(page, PLATFORM, async () => {
-    if (await make.isEnabled() && await page.getByText(/^(Pending|Running)$/).count() === 0 && await download.count() === had) await make.click();
+    if (await make.isEnabled() && await ownText(page, /^(Pending|Running|Finishing)$/).count() === 0 && await download.count() === had) await make.click();
     await expect.poll(() => download.count(), { timeout: 600_000, intervals: [2_000] }).toBeGreaterThan(had);
   });
   const file = page.waitForEvent("download");
@@ -263,7 +267,7 @@ test("the whole platform is archived and downloaded encrypted; a restore needs t
 
   await page.getByRole("button", { name: /^Restore from a backup…?$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Restore this deployment" });
-  await expect(dialog.getByText(/All users may lose access while the restore runs\./)).toBeVisible();
+  await expect(ownText(dialog, /All users may lose access while the restore runs\./)).toBeVisible();
   const start = dialog.getByRole("button", { name: "Start restore…" });
   await expect(start).toBeDisabled();
   await dialog.getByLabel("Type deployment to confirm").fill("restore");

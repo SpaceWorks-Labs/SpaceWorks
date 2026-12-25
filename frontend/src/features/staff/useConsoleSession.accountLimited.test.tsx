@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { accountStatusRefusal, apiError } from "../../lib/api/errors";
+import { stopBeforeSignOut } from "../../lib/stopsBeforeSignOut";
 import { AccountLimitedPage } from "./AccountLimitedPage";
 import { useConsoleSession } from "./useConsoleSession";
 
@@ -54,6 +55,18 @@ describe("restricted and suspended staff accounts", () => {
     await waitFor(() => expect(result.current.accountLimited?.state).toBe("suspended"));
     await act(async () => { await result.current.signOut(); });
     expect(result.current.accountLimited).toBeNull();
+  });
+
+  it("stops what still runs at a machine before the session is given up (screens-02b-r4 F6)", async () => {
+    api.refreshAccessToken.mockResolvedValue(false);
+    const order: string[] = [];
+    const forget = stopBeforeSignOut(async () => { await Promise.resolve(); order.push("stop"); });
+    api.logout.mockImplementation(async () => { order.push("logout"); });
+    const { result } = renderHook(() => useConsoleSession(false), { wrapper });
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    await act(async () => { await result.current.signOut(); });
+    forget();
+    expect(order).toEqual(["stop", "logout"]);
   });
 
   it("explains the state and offers the member payments and sign-out", () => {

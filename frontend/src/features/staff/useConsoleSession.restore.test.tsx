@@ -55,3 +55,15 @@ it("with no sign-in in between, a failed restore still signs the person out", as
   expect(api.clearAccessToken).toHaveBeenCalled();
   expect(result.current.user).toBeNull();
 });
+
+it("an outage of the session check is not a sign-out, and another try restores the person (screens-08-r2 F1)", async () => {
+  api.refreshAccessToken.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(true);
+  api.fetchMe.mockResolvedValue(person);
+  const { result } = renderHook(() => useConsoleSession(false), { wrapper });
+  await waitFor(() => expect(result.current.sessionUnknown).toBe(true));
+  expect(result.current.restoring).toBe(false);
+  expect(api.clearAccessToken).not.toHaveBeenCalled();
+  act(() => { result.current.recheckSession(); });
+  await waitFor(() => expect(result.current.user).toBeTruthy());
+  expect(result.current.sessionUnknown).toBe(false);
+});

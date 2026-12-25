@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +37,15 @@ describe("one account per person: the console gate", () => {
     show("/admin?context=platform"); expect(screen.getByText("Platform sign-in")).toBeInTheDocument();
   });
 
+  it.each(["/m/a/admin", "/admin?context=platform"])("an outage of the session check offers another try, never a sign-in form: %s (screens-08-r2 F1)", url => {
+    const recheckSession = vi.fn();
+    session.mockReturnValue(base({ user: null, platform: url.includes("platform"), sessionUnknown: true, recheckSession }));
+    show(url);
+    expect(screen.queryByText(/sign-in$/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Retry|Try again/ }));
+    expect(recheckSession).toHaveBeenCalledOnce();
+  });
+
   it("deliberately signs out after the forced password change and shows a success notice", () => {
     const invalidateQueries = vi.fn();
     const signOut = vi.fn(async () => {
@@ -49,6 +59,18 @@ describe("one account per person: the console gate", () => {
     expect(invalidateQueries).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent("Password changed. Sign in with your new password.");
     expect(screen.getByLabelText("Username")).toHaveValue("root");
+  });
+
+  it("a superadmin recovered on the server is reminded on every console page until the second step is back", () => {
+    const root = (due: boolean) => base({ platform: true, queryClient: {}, user: person({ kind: "platform", role: "superadmin", is_superuser: true, mfa_recovery_reminder: due }) });
+    session.mockReturnValue(root(true));
+    const wrap = () => <QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/admin?context=platform"]}><StaffApp /></MemoryRouter></QueryClientProvider>;
+    const view = render(wrap());
+    expect(screen.getByText("Workspace")).toBeInTheDocument();
+    expect(screen.getByText("Only your password protects this account")).toBeInTheDocument();
+    session.mockReturnValue(root(false));
+    view.rerender(wrap());
+    expect(screen.queryByText("Only your password protects this account")).toBeNull();
   });
 
   it("a person without staff roles or grants gets no console", () => {

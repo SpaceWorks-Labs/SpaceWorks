@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
-  addAuthExpiredListener, clearAccessToken, fetchMe, logout, refreshAccessToken, setAccessToken, staffRequest,
+  addAuthExpiredListener, clearAccessToken, fetchMe, logout, setAccessToken, staffRequest,
   type PasswordLoginResponse, type StaffAuthUser,
 } from "../../lib/api";
 import { contextForRoute, consoleSessionHref } from "../../lib/api/sessionContext";
+import { sendStopsBeforeSignOut } from "../../lib/stopsBeforeSignOut";
 import { useTenant } from "../../lib/tenant";
-import { accountStatusRefusal } from "../../lib/api/errors";
+import { accountStatusRefusal, isRetryable } from "../../lib/api/errors";
+import { checkSession } from "../auth/sessionCheck";
 import { useLiveUpdates } from "../../lib/useLiveUpdates";
 import { isMfaChallenge, type MfaChallenge, type MfaCompleted } from "../auth/mfaApi";
 import { consoleSpaceIds, isSuperadminUser } from "./consoleAccess";
@@ -52,6 +54,10 @@ export function useConsoleSession(guestOnly: boolean) {
     if (state) setAccountLimited({ state, detail: error instanceof Error ? error.message : "" });
     return Boolean(state);
   }, []);
+  // An outage is not "signed out" (screens-08-r2 F1): the console says so and asks again, without a sign-in form.
+  const [sessionUnknown, setSessionUnknown] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const recheckSession = () => { setSessionUnknown(false); setRestoring(true); setAttempt(count => count + 1); };
   const [selected, setSelectedState] = useState<number | null>(() => readStoredMakerspace(context));
   const [oidcCallback] = useState(() => ["code", "state", "error"].some(key => new URLSearchParams(window.location.search).has(key)));
   const routeMakerspaceSlug = staffMakerspaceSlugFromPath(location.pathname, guestOnly);
@@ -94,20 +100,22 @@ export function useConsoleSession(guestOnly: boolean) {
     if (oidcCallback) { setUser(null); setRestoring(false); return; }
     void (async () => {
       const startedAt = signInEpoch.current;
-      const refreshed = await refreshAccessToken(context);
+      const answer = await checkSession(context);
+      let unknown = answer === "unknown";
       let next: StaffAuthUser | null = null;
-      if (refreshed) next = await fetchMe(context).catch((error: unknown) => { noteLimited(error); return null; });
+      if (answer === "in") next = await fetchMe(context).catch((error: unknown) => { noteLimited(error); unknown = isRetryable(error); return null; });
       // This restore may have been asked before the person typed their password (the tenant resolving
       // re-runs it). If a sign-in landed while it waited, its answer is stale: clearing the token or the
       // user now would drop a correct sign-in back to the form.
       if (!next && signInEpoch.current !== startedAt) { if (active) setRestoring(false); return; }
+      if (unknown) { if (active) { setUser(null); setSessionUnknown(true); setRestoring(false); } return; }
       if (!next) clearAccessToken(context);
       if (!active) return;
       if (next) hydrateUser(next); else setUser(null);
       setRestoring(false);
     })();
     return () => { active = false; };
-  }, [context, hydrateUser, noteLimited, oidcCallback, setUser]);
+  }, [attempt, context, hydrateUser, noteLimited, oidcCallback, setUser]);
 
   // Only the platform console has its own sign-in; people use the one person sign-in.
   const login = useMutation({
@@ -162,6 +170,8 @@ export function useConsoleSession(guestOnly: boolean) {
   useLiveUpdates(Boolean(user));
 
   const signOut = async () => {
+    // First, while the session may still do it: a pointer light, a microphone or a camera that this console has on.
+    await sendStopsBeforeSignOut();
     try { await logout(context); }
     finally {
       await clearOfflineAttendees(context);
@@ -170,7 +180,7 @@ export function useConsoleSession(guestOnly: boolean) {
   };
 
   return {
-    accountLimited, activeMakerspace, chooseMakerspace, consoleMakerspaces, login, mfaChallenge, setMfaChallenge, mfaCompleted,
+    accountLimited, recheckSession, sessionUnknown, activeMakerspace, chooseMakerspace, consoleMakerspaces, login, mfaChallenge, setMfaChallenge, mfaCompleted,
     makerspaces, personAuthenticated, platform, queryClient, recovery, refreshAuthUser, restoring, routeMakerspace,
     routeMakerspaceSlug, selected, setTab, setUser, signOut, singleTenantLocked, tenant, user,
   };

@@ -1,10 +1,12 @@
 import { t } from "@lingui/core/macro";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { CenteredCardLayout } from "../../components/layouts";
 import { Card } from "../../components/ui";
 import { onMfaEnrollmentRequired } from "../../lib/api/mfaEnrollment";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { MfaFlow } from "../auth/MfaFlow";
+import { sessionUnknownState } from "../auth/sessionCheck";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { ChangePasswordGate } from "./ChangePasswordGate";
 import { AccountLimitedPage } from "./AccountLimitedPage";
@@ -14,6 +16,7 @@ import { PlatformSignInPanel } from "./PlatformSignInPanel";
 import { RecoveryQuarantinePanel } from "./RecoveryQuarantinePanel";
 import { StaffAccessDenied } from "./StaffAccessDenied";
 import { LogoLoader } from "../../components/LogoLoader";
+import { RecoveredAccountReminder } from "./RecoveredAccountReminder";
 import { FrontDeskOffScreen, MfaEnrollmentScreen, MfaGraceBanner, NoStaffRoleScreen, SpacesLoadFailedScreen } from "./StaffGateScreens";
 import { StaffWorkspace } from "./StaffWorkspace";
 import { staffTabPath, SUPERADMIN_GLOBAL_TABS, tabFromStaffPath } from "./staffTabs";
@@ -52,6 +55,8 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
   useEffect(() => { if (user && mfaGate(user) === "none") setEnrolmentRequired(false); }, [user]);
   const memberHref = tenant.mode !== "single" && session.routeMakerspaceSlug ? `/m/${encodeURIComponent(session.routeMakerspaceSlug)}/member` : "/member";
   if (session.restoring) return <StaffLoading message={t`Restoring session...`} restoring />;
+  if (!user && session.sessionUnknown) return <CenteredCardLayout title={guestOnly ? t`Front desk` : t`Staff console`} body={null}
+    state={sessionUnknownState(session.recheckSession)} primary={{ label: t`Member area`, href: memberHref }} />;
   // MfaFlow is a whole page (CenteredCardLayout owns the main landmark and the h1).
   if (session.mfaChallenge) return <MfaFlow key={session.mfaChallenge.challenge} challenge={session.mfaChallenge} onComplete={session.mfaCompleted} onCancel={() => session.setMfaChallenge(undefined)} />;
   if (!user && session.platform) return <PlatformSignInPanel error={session.login.error?.message} isPending={session.login.isPending} initialUsername={changedPasswordFor} notice={passwordChangedNotice}
@@ -115,5 +120,6 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
     makerspaces={isSuperadmin ? makerspaces.data ?? [] : consoleMakerspaces} onAuthRefresh={session.refreshAuthUser} selected={selected}
     setSelected={session.chooseMakerspace} setTab={session.setTab} signOut={session.signOut} singleTenantLocked={singleTenantLocked}
     lockedMakerspaceId={tenant.makerspaceId ?? undefined} user={user}
-    notice={gate === "grace" && user.mfa_grace_ends_at ? <MfaGraceBanner endsAt={user.mfa_grace_ends_at} /> : undefined} />;
+    notice={gate === "grace" && user.mfa_grace_ends_at ? <MfaGraceBanner endsAt={user.mfa_grace_ends_at} />
+      : isSuperadmin && user.mfa_recovery_reminder ? <RecoveredAccountReminder onChanged={session.refreshAuthUser} /> : undefined} />;
 }

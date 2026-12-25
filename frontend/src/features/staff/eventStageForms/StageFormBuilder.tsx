@@ -47,7 +47,7 @@ function Builder({ scope, definition, allowedActions, onCreated, onDirtyChange }
   const path = `${stageAdminPath(scope)}stage-forms/${definition ? `${definition.id}/` : ""}`;
   return <FormPageLayout header={{ title: definition ? definition.title : t`Create stage form`, subtitle: t`Each publication preserves its immutable question revision.` }} state={{ status: "ready" }}
     submit={{ label: definition ? t`Save stage form` : t`Create draft stage`, pending: mutation.isPending, disabled: !canEdit || !dirty, disabledReason: t`You need authoring access and unsaved changes.`, onClick: () => {
-      mutation.mutate({ path, method: definition ? "PATCH" : "POST", body: { expected_version: definition?.version ?? 0, settings, ...(definition ? { schema } : {}) } }, {
+      mutation.mutate({ path, method: definition ? "PATCH" : "POST", body: { expected_version: definition?.version ?? 0, settings, ...(definition && JSON.stringify(schema) !== JSON.stringify(definition.schema) ? { schema } : {}) } }, {
         onSuccess: result => { setDirty(false); toast(t`Changes saved.`); if (!definition) onCreated(result.id); },
       });
     } }} form={<div className="grid gap-6"><fieldset disabled={!canEdit || mutation.isPending} className="grid min-w-0 gap-6"><legend className="sr-only">{t`Stage form editor`}</legend>

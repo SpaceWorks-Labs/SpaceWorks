@@ -9,7 +9,7 @@ from .definition_models import EventStageForm
 from .response_models import StageFormAssignment, StageFormResponse
 from .policy import require_stage_schema, validate_audience, validate_blocking
 from .activation_runs import process_activation_locked
-from .publication import editor_view, live_revision, staged, waiting_settings
+from .publication import asks_the_same, editor_view, live_revision, staged, waiting_settings
 from .trigger_service import LATE_COMPLETION_WINDOW, participation_resumed, schedule, trigger_at
 
 
@@ -82,9 +82,10 @@ def configure(*, event_id, actor, data, stage_form_id=None):
         row.save()
         if "schema" in data:
             require_stage_schema(data["schema"])
-            row.current_revision = append_locked(event=ctx.event, actor=ctx.actor,
-                target=row, schema=data["schema"])
-            row.save(update_fields=["current_revision"])
+            if not asks_the_same(data["schema"], row.current_revision):  # else no new revision
+                row.current_revision = append_locked(event=ctx.event, actor=ctx.actor,
+                    target=row, schema=data["schema"])
+                row.save(update_fields=["current_revision"])
         changed = {key: {"old": original[key], "new": getattr(view, key)}
                    for key in sorted(settings) if original[key] != getattr(view, key)}
         for change in changed.values():
@@ -123,6 +124,8 @@ def transition(*, event_id, actor, data, stage_form_id, publish):
         row.state, row.version = ("published" if publish else "retired"), row.version + 1
         if not publish:
             row.retired_at = timezone.now()
+            # Nobody received the waiting edits, and a retired form cannot publish them.
+            row.current_revision, row.draft_settings = live_revision(row), None
         row.save()
         ctx.audit("event.stage_form.published" if publish else "event.stage_form.retired", row,
                   stage_form_id=row.pk, revision_id=row.current_revision_id)

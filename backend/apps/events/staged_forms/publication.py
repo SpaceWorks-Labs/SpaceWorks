@@ -6,7 +6,10 @@ until staff publish again.
 """
 from copy import copy
 
+from django.core.exceptions import ValidationError
+
 from apps.events.programme.form_models import EventFormRevision
+from apps.forms_schema.schema_v2 import validate_schema
 
 
 def live_revision(definition):
@@ -16,6 +19,17 @@ def live_revision(definition):
         return current
     return EventFormRevision.objects.get(event_id=definition.event_id, form_key="stage",
         selector_kind="stage", selector_id=definition.pk, revision=number)
+
+
+def asks_the_same(schema, revision):
+    """Whether `schema` asks what `revision` already asks; the revision number is not a question."""
+    if revision is None:
+        return False
+    try:
+        schema = validate_schema(schema, context="stage")
+    except ValidationError:
+        return False
+    return {**schema, "revision": 0} == {**revision.schema, "revision": 0}
 
 
 def staged(row):
@@ -44,5 +58,10 @@ def waiting_settings(row, view, saved):
 
 def has_unpublished_changes(row):
     current = row.current_revision
-    return row.state == "published" and (bool(row.draft_settings) or current is not None
-        and row.published_revision_number not in (None, current.revision))
+    if row.state != "published":
+        return False
+    if row.draft_settings:
+        return True
+    if current is None or row.published_revision_number in (None, current.revision):
+        return False
+    return not asks_the_same(current.schema, live_revision(row))

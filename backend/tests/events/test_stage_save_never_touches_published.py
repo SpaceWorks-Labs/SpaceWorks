@@ -9,6 +9,8 @@ from apps.events import event_authority
 from apps.events.programme.form_models import EventFormRevision
 from apps.events.staged_forms import stage_workflow
 from apps.events.staged_forms.definition_models import EventStageForm
+from apps.events.staged_forms.publication import has_unpublished_changes
+from apps.forms_schema.schema_v2 import validate_schema
 from apps.payments.event_payouts.errors import PayoutError
 
 
@@ -81,3 +83,56 @@ def test_a_save_that_lost_the_race_with_publish_is_refused(form):
     with pytest.raises(PayoutError):
         save(row, version=seen, title="Late")
     assert stored[-1] == published and row.title == "Mine"
+
+
+def question(label):
+    return {"schema_version": 2, "form_id": "3f0c8a52-7d0e-4c55-9a43-0d3a6f1b2c4d", "revision": 1,
+            "questions": [{"id": "q1", "type": "short_text", "label": label, "required": False}]}
+
+
+@pytest.fixture
+def asked(form, monkeypatch):
+    """B03 r5 F1: a published form with questions; appended revisions are kept here."""
+    row, _ = form
+    revisions = [EventFormRevision(pk=1, revision=1, schema=validate_schema(question("Name"), context="stage"))]
+
+    def append(*, event, actor, target, schema):
+        number = len(revisions) + 1
+        canonical = {**validate_schema(schema, context="stage"), "revision": number}
+        revisions.append(EventFormRevision(pk=number, revision=number, schema=canonical))
+        return revisions[-1]
+
+    monkeypatch.setattr(stage_workflow, "append_locked", append)
+    monkeypatch.setattr(EventFormRevision, "objects", SimpleNamespace(
+        get=lambda **kwargs: revisions[kwargs["revision"] - 1]))
+    row.current_revision, row.published_revision_number = revisions[0], 1
+    return row, revisions
+
+
+def send(row, label):
+    schema = {**question(label), "revision": row.current_revision.revision}
+    stage_workflow.configure(event_id=1, actor=None, stage_form_id=row.pk,
+                             data={"expected_version": row.version, "settings": {}, "schema": schema})
+
+
+def test_saving_the_same_questions_adds_no_revision(asked):
+    row, revisions = asked
+    send(row, "Name")
+    assert len(revisions) == 1 and not has_unpublished_changes(row)
+
+
+def test_putting_the_published_questions_back_leaves_nothing_unpublished(asked):
+    row, revisions = asked
+    send(row, "Full name")
+    assert has_unpublished_changes(row)
+    send(row, "Name")
+    assert len(revisions) == 3 and not has_unpublished_changes(row)
+
+
+def test_a_retired_form_keeps_no_draft(asked):
+    row, revisions = asked
+    send(row, "Full name")
+    save(row, title="Waiting")
+    stage_workflow.transition(event_id=1, actor=None, stage_form_id=row.pk, publish=False,
+                              data={"expected_version": row.version})
+    assert row.draft_settings is None and row.current_revision is revisions[0]

@@ -54,12 +54,18 @@ say() { printf '[Space Works settings] %s\n' "$*"; }
 die() { printf '[Space Works settings] ERROR: %s\n' "$*" >&2; exit 1; }
 refuse() { printf '[Space Works settings] ERROR: %s\n' "$*" >&2; exit 64; }
 source "$APPLY_SCRIPT_DIR/../frontend/docker/control-plane-allowlist.sh"
+NEW_DOMAIN=''; NEW_TLS_EMAIL=''; NEW_LAYER=''; OLD_LAYER=''
 CP_MODE=''; NEW_CIDRS=''; NEW_PORT=''; CIDRS_GIVEN=0; PORT_GIVEN=0; LANDING_MODE=''
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --landing)
       [[ $# -ge 2 ]] || refuse "Missing value for $1."
       LANDING_MODE="$2"; [[ "$LANDING_MODE" == on || "$LANDING_MODE" == off ]] || refuse '--landing must be on or off.'
+      shift 2 ;;
+    --domain|--tls-email)
+      [[ $# -ge 2 ]] || refuse "Missing value for $1."
+      if [[ "$1" == --domain ]]; then NEW_DOMAIN="${2,,}"; [[ -n "$NEW_DOMAIN" ]] || refuse 'Missing value for --domain.'
+      else NEW_TLS_EMAIL="$2"; fi
       shift 2 ;;
     --control-plane|--allow-cidrs|--tunnel-port)
       [[ $# -ge 2 ]] || refuse "Missing value for $1."
@@ -73,6 +79,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "$CP_MODE" || ( "$CIDRS_GIVEN" == 0 && "$PORT_GIVEN" == 0 ) ]] || refuse '--allow-cidrs and --tunnel-port require --control-plane.'
+[[ -z "$NEW_TLS_EMAIL" || -n "$NEW_DOMAIN" ]] || refuse '--tls-email requires --domain.'
+[[ -z "$NEW_TLS_EMAIL" || "$NEW_TLS_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || refuse 'Invalid --tls-email.'
 [[ "$CP_MODE" != off || "$CIDRS_GIVEN" == 0 ]] || refuse '--allow-cidrs cannot be used with --control-plane off.'
 [[ -z "$NEW_CIDRS" ]] || cp_valid_cidr_list "$NEW_CIDRS" || refuse 'Invalid --allow-cidrs.'
 [[ -z "$NEW_PORT" ]] || cp_valid_port "$NEW_PORT" || refuse 'Invalid --tunnel-port.'
@@ -82,41 +90,35 @@ source "$APPLY_SCRIPT_DIR/spaceworks-repository.sh"
 # The lock below must be the one update, restore and retention take, so a different ambient path is refused.
 source "$APPLY_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
+LAYER=none
+[[ ! -f "$ROOT/.spaceworks-layer" ]] || LAYER="$(tr -d '[:space:]' < "$ROOT/.spaceworks-layer")"
+changes=()
+if [[ -n "$NEW_DOMAIN" ]]; then
+  source "$APPLY_SCRIPT_DIR/installer/domain.sh"
+  valid_public_domain "$NEW_DOMAIN" || refuse 'Invalid --domain: use a name such as tools.example.org, without https:// or a path.'
+  [[ "$LAYER" == none || "$LAYER" == tls ]] && [[ "$(deployment_value SPACEWORKS_HOSTING_MODEL)" != 3 \
+    && -z "$(deployment_value SPACEWORKS_TUNNEL)" && "$(deployment_value SPACEWORKS_RUN_FRONTEND)" != no ]] \
+    || refuse '--domain works for one server with its own website. See "Change the web address" in docs/self-hosting.md.'
+  [[ "$(deployment_value PUBLIC_DOMAIN)" != "$NEW_DOMAIN" ]] || refuse "The web address is already $NEW_DOMAIN."
+  web_address_changes "$NEW_DOMAIN" "$NEW_TLS_EMAIL"
+  if [[ "$NEW_LAYER" == tls ]]; then
+    [[ -n "$NEW_TLS_EMAIL$(deployment_value TLS_EMAIL)" ]] || refuse 'Automatic HTTPS needs --tls-email <address> once.'
+    names=("$NEW_DOMAIN")
+    [[ "$(deployment_value SPACEWORKS_STORAGE)" == external ]] || names+=("files.$NEW_DOMAIN")
+    check_domain_dns "${names[@]}" || refuse 'The new name must have an address first, or HTTPS cannot start. Nothing was changed.'
+  fi
+fi
 LOCK_DIR="$ROOT/.spaceworks-update.lock"
 source "$APPLY_SCRIPT_DIR/update-lock.sh"
-APPLY_STARTED=0; ENV_REWRITTEN=0; PROBE_BODY=''; ENV_TEMP=''; ENV_BACKUP=''
-backup_env() {
-  local backup
-  [[ ! -L "$ROOT/backups" ]] || die 'The backups directory must be local to this installation.'
-  mkdir -p -m 700 -- "$ROOT/backups" || return
-  backup="$(mktemp "$ROOT/backups/env-$1-$(date -u +%Y%m%dT%H%M%S.%NZ)-XXXXXX")" || return
-  if ! cp -- "$ROOT/.env" "$backup"; then
-    rm -f -- "$backup"
-    return 1
-  fi
-  ENV_BACKUP="$backup"
-}
-prune_env_backups() (
-  shopt -s nullglob
-  cd "$ROOT/backups" || exit
-  local file listing
-  local -a copies=()
-  for file in env-before-* env-applied-*; do
-    # Include older script backups. Keep the current rollback copy and leave operator files alone.
-    if [[ "$file" =~ ^env-(before|applied)-[0-9]{8}T[0-9]{6}(\.[0-9]{9})?Z-[[:alnum:]]+$ && "$file" != "${ENV_BACKUP##*/}" && -f "$file" && ! -L "$file" ]]; then
-      copies+=("$file")
-    fi
-  done
-  if (( ${#copies[@]} > 4 )); then
-    listing="$(printf '%s\n' "${copies[@]}" | LC_ALL=C sort -t- -k3,3r -k4,4r | tail -n +5)" || exit
-    mapfile -t copies <<< "$listing"
-    rm -f -- "${copies[@]}"
-  fi
-)
+APPLY_STARTED=0; APP_STOPPED=0; ENV_REWRITTEN=0; PROBE_BODY=''; ENV_TEMP=''; ENV_BACKUP=''
 rollback_control_plane() {
   ROLLBACK_STEP='restoring .env'
   ENV_TEMP="$(mktemp "$ROOT/.env.control-plane.XXXXXX")" || return
   cp -- "$ENV_BACKUP" "$ENV_TEMP" && mv -f -- "$ENV_TEMP" "$ROOT/.env" || return
+  if [[ -n "$OLD_LAYER" ]]; then
+    printf '%s\n' "$OLD_LAYER" > "$ROOT/.spaceworks-layer" || return
+    export SPACEWORKS_COMPOSE_LAYER="$OLD_LAYER"
+  fi
   ENV_TEMP=''
   if [[ "$APPLY_STARTED" == 0 ]]; then
     printf '%s\n' 'The previous .env was restored; nothing else changed.'
@@ -127,7 +129,7 @@ rollback_control_plane() {
   refresh_compose_config || return
   ROLLBACK_STEP='restarting services'
   "$ROOT/scripts/spaceworks-compose.sh" bundled up -d --remove-orphans --pull never --wait --wait-timeout "$(start_wait_seconds)" || return
-  printf '%s\n' 'Rolled back to the previous control-plane settings.'
+  printf '%s\n' 'Rolled back to the previous settings.'
 }
 cleanup() {
   local status=$?
@@ -141,8 +143,8 @@ cleanup() {
       printf 'Rollback incomplete (%s failed).\n' "$ROLLBACK_STEP" >&2
       printf 'The previous settings are kept at %s.\n' "${ENV_BACKUP#"$ROOT"/}" >&2
       printf 'To restore them from the install directory, run: cp -p -- %q .env\n' "${ENV_BACKUP#"$ROOT"/}" >&2
-      printf '%s\n' 'Then run: bash scripts/apply-settings.sh' \
-        'If that refuses because the app service is not running, first run: scripts/spaceworks-compose.sh bundled up -d --pull never' >&2
+      [[ -z "$OLD_LAYER" ]] || printf 'Also run: echo %s > .spaceworks-layer\n' "$OLD_LAYER" >&2
+      printf '%s\n' 'Then run: bash scripts/apply-settings.sh' >&2
     fi
   elif [[ "$status" != 0 && "$APPLY_STARTED" == 1 ]]; then
     printf '%s\n' 'Applying failed. Restore the .env you had before editing (the docs suggest keeping `.env.before-control-plane`), then rerun bash scripts/apply-settings.sh. The database was not touched.' >&2
@@ -153,11 +155,11 @@ cleanup() {
 }
 trap cleanup EXIT
 acquire_update_lock
-if [[ -n "$CP_MODE" || -n "$LANDING_MODE" ]]; then
+if [[ -n "$CP_MODE" || -n "$LANDING_MODE" || -n "$NEW_DOMAIN" ]]; then
   backup_env before
   prune_env_backups
   # Decision 300: --landing rewrites only HUB_LANDING_ENABLED; --control-plane only the CONTROL_PLANE_* keys.
-  changes=()
+  # Decision 2118: --domain rewrites the settings that hold the web address (installer/domain.sh).
   if [[ -n "$LANDING_MODE" ]]; then
     landing=true; [[ "$LANDING_MODE" == on ]] || landing=false
     changes+=("HUB_LANDING_ENABLED=$landing")
@@ -171,9 +173,11 @@ if [[ -n "$CP_MODE" || -n "$LANDING_MODE" ]]; then
   env_file_update "$ROOT/.env" "${changes[@]}" || die 'The settings were not changed.'
   chmod 600 "$ROOT/.env"
   ENV_REWRITTEN=1
+  if [[ -n "$NEW_LAYER" && "$NEW_LAYER" != "$LAYER" ]]; then
+    OLD_LAYER="$LAYER"; LAYER="$NEW_LAYER"
+    printf '%s\n' "$LAYER" > "$ROOT/.spaceworks-layer"
+  fi
 fi
-LAYER=none
-[[ ! -f "$ROOT/.spaceworks-layer" ]] || LAYER="$(tr -d '[:space:]' < "$ROOT/.spaceworks-layer")"
 case "$LAYER" in none|tls) ;; *) refuse 'Settings apply supports bundled release layers none and tls; build layers and saas are not supported.' ;; esac
 export SPACEWORKS_COMPOSE_LAYER="$LAYER"
 unset SPACEWORKS_COMPOSE_BUILD_LAYER
@@ -195,21 +199,28 @@ deployment_services
 running_container() {
   local containers
   local filters=(--filter "label=com.docker.compose.project.working_dir=$ROOT"
-    --filter "label=com.docker.compose.service=$1")
+    --filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False)
   [[ -z "$PROJECT" ]] || filters+=(--filter "label=com.docker.compose.project=$PROJECT")
-  containers="$(docker ps "${filters[@]}" --format '{{.ID}}')"
+  containers="$(docker ps "${@:2}" "${filters[@]}" --format '{{.ID}}')"
   [[ "$containers" != *$'\n'* ]] || refuse "Multiple running containers found for $1."
   printf '%s' "$containers"
 }
-PROJECT=''
+PROJECT='' tag=''
 container="$(running_container "$APP_SERVICE")"
-[[ -n "$container" ]] || refuse "The $APP_SERVICE service must be running."
-PROJECT="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$container")"
-[[ -n "$PROJECT" ]] || refuse 'The running application has no Compose project label.'
-export COMPOSE_PROJECT_NAME="$PROJECT"
+if [[ -z "$container" ]]; then
+  # A stopped app is started again with the new settings, on the release that is recorded as installed.
+  APP_STOPPED=1
+  tag="$(installed_release_tag)" || refuse "The $APP_SERVICE service must be running, because this server has no record of its installed release."
+  container="$(running_container "$APP_SERVICE" -a)"
+fi
+if [[ -n "$container" ]]; then
+  PROJECT="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$container")"
+  [[ -n "$PROJECT" ]] || refuse 'The application has no Compose project label.'
+  export COMPOSE_PROJECT_NAME="$PROJECT"
+fi
 configure_release_repository
+alias_renamed_release_images "$tag"
 declare -A references identities families
-tag=''
 for service in "${IMAGE_SERVICES[@]}"; do
   container="$(running_container "$service")"
   [[ -n "$container" ]] || continue
@@ -241,6 +252,7 @@ HOST_CONFIG_IMAGE="${identities[backend]:-}"
 if [[ -z "$HOST_CONFIG_IMAGE" ]]; then
   HOST_CONFIG_IMAGE="$(docker image inspect -f '{{.Id}}' "$MAKERSPACE_BACKEND_IMAGE:$tag")" || refuse 'The matching backend image must be available locally for host configuration.'
 fi
+[[ "$APP_STOPPED" == 0 ]] || refuse_unfinished_recovery "$HOST_CONFIG_IMAGE"
 OPS_HOST_DIR="$OPS_DIR"
 export HOST_CONFIG_IMAGE
 if [[ -z "$ENV_BACKUP" ]]; then
@@ -250,6 +262,7 @@ fi
 APPLY_STARTED=1
 source "$APPLY_SCRIPT_DIR/setup-host-orchestration.sh"
 refresh_compose_config
+[[ "$APP_STOPPED" == 0 ]] || say "The app was stopped. Starting release $tag with the new settings."
 "$ROOT/scripts/spaceworks-compose.sh" bundled up -d --remove-orphans --pull never --wait --wait-timeout "$(start_wait_seconds)"
 for service in "${!identities[@]}"; do
   container="$(running_container "$service")"
@@ -269,4 +282,13 @@ if [[ "$CONTROL_PLANE_PROXY" == true ]]; then say "Control plane: $(deployment_v
 else say "Control plane: off (see docs/self-hosting.md, 'Reaching the control plane')"; fi
 if [[ "$LAYER" == tls && -n "$CONTROL_PLANE_TUNNEL_PORT" ]]; then
   say "SSH tunnel: ssh -L 8443:127.0.0.1:$CONTROL_PLANE_TUNNEL_PORT <you>@<this server>, then https://localhost:8443/control/"
+fi
+if [[ -n "$NEW_DOMAIN" ]]; then
+  say "Web address: https://$NEW_DOMAIN"
+  if [[ "$LAYER" == none ]]; then
+    source "$APPLY_SCRIPT_DIR/setup-proxy-config.sh"
+    WEBHOST="$NEW_DOMAIN"; STORAGE=1; [[ "$(deployment_value SPACEWORKS_STORAGE)" != external ]] || STORAGE=2
+    if write_proxy_nginx_config; then say 'Your own proxy must forward the new name too: see spaceworks-proxy.nginx.conf.'
+    else say 'spaceworks-proxy.nginx.conf could not be written. Your own proxy must forward the new name too.'; fi
+  fi
 fi

@@ -191,3 +191,35 @@ build_settings_file() {
   env_file_flush "$SETTINGS_FILE" && mv -T -- "$SETTINGS_FILE" .env || die 'The settings file could not be saved.'
   trap -- "${3:--}" EXIT
 }
+
+# Keep a dated private copy of the settings (KIND is before or applied); ENV_BACKUP names it. The caller has die.
+backup_env() {
+  local backup
+  [[ ! -L "$ROOT/backups" ]] || die 'The backups directory must be local to this installation.'
+  mkdir -p -m 700 -- "$ROOT/backups" || return
+  backup="$(mktemp "$ROOT/backups/env-$1-$(date -u +%Y%m%dT%H%M%S.%NZ)-XXXXXX")" || return
+  if ! cp -- "$ROOT/.env" "$backup"; then
+    rm -f -- "$backup"
+    return 1
+  fi
+  ENV_BACKUP="$backup"
+}
+
+# Keep the five newest copies.
+prune_env_backups() (
+  shopt -s nullglob
+  cd "$ROOT/backups" || exit
+  local file listing
+  local -a copies=()
+  for file in env-before-* env-applied-*; do
+    # Include older script backups. Keep the current rollback copy and leave operator files alone.
+    if [[ "$file" =~ ^env-(before|applied)-[0-9]{8}T[0-9]{6}(\.[0-9]{9})?Z-[[:alnum:]]+$ && "$file" != "${ENV_BACKUP##*/}" && -f "$file" && ! -L "$file" ]]; then
+      copies+=("$file")
+    fi
+  done
+  if (( ${#copies[@]} > 4 )); then
+    listing="$(printf '%s\n' "${copies[@]}" | LC_ALL=C sort -t- -k3,3r -k4,4r | tail -n +5)" || exit
+    mapfile -t copies <<< "$listing"
+    rm -f -- "${copies[@]}"
+  fi
+)

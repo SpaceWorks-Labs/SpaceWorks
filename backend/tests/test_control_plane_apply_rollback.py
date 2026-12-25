@@ -7,7 +7,7 @@ import subprocess
 import pytest
 
 from tests.test_control_plane_apply_settings import (
-    BASH, ROOT, assert_no_refresh, installation, write_script,
+    BASH, ROOT, installation, write_script,
 )
 
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
@@ -53,9 +53,8 @@ def test_refresh_sees_only_new_control_settings_and_keeps_other_lines(installati
     result = run_toggle(installation, original=original)
     assert result.returncode == 72, result.stderr
     expected = (b"# Installed settings\nSPACEWORKS_RUN_FRONTEND=yes\n"
-                b"SECRET_KEY='keep me'\nHTTP_PORT=8081\n# Last setting\n"
-                b"CONTROL_PLANE_PROXY='true'\n"
-                b"CONTROL_PLANE_ALLOW_CIDRS='10.0.0.0/8 192.0.2.1'\n")
+                b"SECRET_KEY='keep me'\nCONTROL_PLANE_PROXY=true\nHTTP_PORT=8081\n"
+                b"CONTROL_PLANE_ALLOW_CIDRS='10.0.0.0/8 192.0.2.1'\n# Last setting\n")
     seen = root / "refresh-1.env"
     assert seen.read_bytes() == expected
     backup, = (root / "backups").glob("env-before-*")
@@ -82,7 +81,9 @@ def test_post_rewrite_preflight_restores_environment_without_applying(installati
     assert (root / ".env").read_bytes() == original
     backup, = (root / "backups").glob("env-before-*")
     assert backup.read_bytes() == original
-    assert_no_refresh(root)
+    assert not (root / "refreshed").exists() and not (root / "compose-called").exists()
+    assert (root / "ops/compose-topology.json").read_text() == "original record\n"
+    assert (root / "ops/database-pointer.env").read_text() == "original pointer\n"
 
 
 def test_compose_failure_refreshes_original_settings_and_restarts_on_rollback(installation):
@@ -98,7 +99,7 @@ def test_compose_failure_refreshes_original_settings_and_restarts_on_rollback(in
     assert len(commands) == 2
     assert commands[0] == commands[1]
     assert "bundled up -d" in commands[0]
-    assert "Rolled back to the previous control-plane settings." in result.stderr
+    assert "Rolled back to the previous settings." in result.stderr
     assert "Rollback incomplete" not in result.stderr
 
 
@@ -115,8 +116,9 @@ def test_rollback_refresh_failure_restores_env_and_prints_recovery_steps(install
     backup, = (root / "backups").glob("env-before-*")
     assert f"cp -p -- backups/{backup.name} .env" in result.stderr
     assert "bash scripts/apply-settings.sh" in result.stderr
-    assert "scripts/spaceworks-compose.sh bundled up -d --pull never" in result.stderr
-    assert "Rolled back to the previous control-plane settings." not in result.stderr
+    # apply-settings.sh also works while the app is stopped, so there is no second command to know.
+    assert "bundled up" not in result.stderr
+    assert "Rolled back to the previous settings." not in result.stderr
 
 
 def test_refresh_stops_at_first_failed_topology_record(tmp_path):
@@ -167,7 +169,7 @@ def test_rewrite_replaces_export_prefixed_and_indented_assignments(installation)
     result = run_toggle(installation, original=original)
     assert result.returncode == 72, result.stderr
     assert (root / "refresh-1.env").read_bytes() == (
-        b"SPACEWORKS_RUN_FRONTEND=yes\nCONTROL_PLANE_PROXY='true'\n"
+        b"SPACEWORKS_RUN_FRONTEND=yes\nCONTROL_PLANE_PROXY=true\n"
         b"CONTROL_PLANE_ALLOW_CIDRS='10.0.0.0/8 192.0.2.1'\n")
 
 

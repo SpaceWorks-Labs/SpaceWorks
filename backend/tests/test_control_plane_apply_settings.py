@@ -28,7 +28,7 @@ def installation(tmp_path):
     (scripts / "installer").mkdir(parents=True)
     for name in ("apply-settings.sh", "install-owner.sh", "compose-deployment.sh",
                  "spaceworks-repository.sh", "update-lock.sh", "installer/env-file.sh", "installer/host-paths.sh",
-                 "installer/setup-lock.sh"):
+                 "installer/setup-lock.sh", "installer/domain.sh"):
         (scripts / name).write_text((ROOT / "scripts" / name).read_text(), newline="\n")
     lib = tmp_path / "frontend/docker/control-plane-allowlist.sh"
     lib.parent.mkdir(parents=True)
@@ -141,7 +141,7 @@ def test_missing_flock_refuses_with_linux_guidance(installation):
 @pytest.mark.parametrize("changes,message", [
     ({"TEST_FRONTEND_TAG": "v2"}, "frontend has a different release tag"),
     ({"TEST_REPOINTED": "1"}, "repointed for frontend"),
-    ({"TEST_APP_MISSING": "1"}, "backend service must be running"),
+    ({"TEST_APP_MISSING": "1"}, "no record of its installed release"),
 ])
 def test_image_identity_refusals_preserve_record_and_pointer(installation, changes, message):
     result = apply(installation, **changes)

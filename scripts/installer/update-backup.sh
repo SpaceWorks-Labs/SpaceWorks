@@ -22,7 +22,7 @@ require_applied_settings() {
   local message installed remedy='bash scripts/apply-settings.sh'
   message="$("${COMPOSE[@]}" version 2>&1 >/dev/null)" && return 0
   case "$message" in
-    *'digest drifted'*|*'changed since they were last applied'*) ;;
+    *'digest drifted'*|*'record is missing or unreadable'*|*'changed since they were last applied'*) ;;
     *) printf '%s\n' "$message" >&2; die 'The installed Compose setup could not be checked. Nothing was changed.' ;;
   esac
   if [[ ! -f "$ROOT/scripts/apply-settings.sh" ]]; then

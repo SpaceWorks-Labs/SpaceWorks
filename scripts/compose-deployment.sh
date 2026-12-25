@@ -166,3 +166,27 @@ deployment_services() {
   fi
   [[ "$(deployment_value SPACEWORKS_STORAGE)" == external ]] || RUN_ONCE_SERVICES+=(createbuckets)
 }
+
+# Settings can be applied while the app is stopped: the installed release is then the recorded one.
+installed_release_tag() {
+  local tag
+  [[ -f "$ROOT/.spaceworks-version" ]] && tag="$(tr -d '[:space:]' < "$ROOT/.spaceworks-version")" \
+    && [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] || return
+  printf '%s' "$tag"
+}
+
+# An import, a rollback or a restore that was cut off leaves the app stopped on purpose: starting it would
+# let people write to a half-replaced database. IMAGE is a local backend image. Callers hold both locks.
+refuse_unfinished_recovery() {
+  local image="$1" marker status=0
+  for marker in .spaceworks-import-pending.json:'an import' .spaceworks-transition.json:'an upgrade' .spaceworks-rollback-active:'a rollback'; do
+    [[ ! -e "$ROOT/${marker%%:*}" && ! -L "$ROOT/${marker%%:*}" ]] \
+      || { echo "The app is stopped because ${marker##*:} did not finish. Finish it first: docs/update-recovery.md." >&2; return 64; }
+  done
+  # Only root can look into a restore's private folder.
+  docker run --rm --user 0:0 --network none --read-only -v "$OPS_DIR:/ops:ro" --entrypoint python "$image" -c \
+    'import glob, sys; sys.exit(3 if glob.glob("/ops/work/restore-*/destructive-started") else 0)' || status=$?
+  [[ "$status" != 3 ]] \
+    || { echo 'The app is stopped because a restore did not finish. Finish it first: docs/runbooks/restore.md.' >&2; return 64; }
+  return "$status"
+}

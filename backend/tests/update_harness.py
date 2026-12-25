@@ -100,7 +100,7 @@ case "$*" in
   "run "*/validate-compose-wrapper.py*|"run "*/configure-compose-wrapper.py*|"run "*records.json*|"run "*/update-rollback-record.py*)
     MSYS_NO_PATHCONV=1 exec "$TEST_PYTHON" "$TEST_FAKE_DOCKER" "$TEST_REPO" "$@" ;;
   "run "*" -s") cat >/dev/null; printf 'age1%058d\n' 0; exit 0 ;;
-  "image inspect "*) [[ " ${TEST_MISSING_IMAGES:-} " != *" ${!#} "* ]]; exit $? ;;
+  "image inspect "*) [[ " ${TEST_MISSING_IMAGES:-} " != *" ${!#} "* ]] || exit 1; printf 'sha256:%064d\n' 0; exit 0 ;;
 esac
 exec base-docker "$@"
 '''

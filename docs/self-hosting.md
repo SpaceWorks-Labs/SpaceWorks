@@ -58,7 +58,7 @@ free `.env`; a directory that already holds a full installation is refused.
 ## Deployment questionnaire and confirmation
 
 The pinned archive is first unpacked in temporary storage. Its shared questionnaire asks hosting model
-(one space, several `/m/<slug>` spaces, or subdomain platform), whether to run the website here, HTTPS,
+(your own space or several at `/m/<slug>`, or a subdomain platform), whether to run the website here, HTTPS,
 and bundled/external storage. It then asks the web address if needed,
 organization name (its own question; it becomes the makerspace's owner), makerspace name/subdomain,
 platform two-step sign-in, chosen providers, eight yes/no areas with immediate follow-up settings, a
@@ -423,9 +423,9 @@ apply all the security settings above. No upstream runner or setting is shared w
 
 The upstream GitHub org was renamed from `SpaceWorks-HQ` to `SpaceWorks-Labs`,
 and its images moved from `ghcr.io/spaceworks-hq/*` to `ghcr.io/spaceworks-labs/*`. An existing install
-needs no manual step: the updater, an installer re-run and the compose wrapper rewrite a saved
-`SPACEWORKS_REPOSITORY=SpaceWorks-HQ/...` or `ghcr.io/spaceworks-hq/...` image value to the new name,
-persist it to `.env` and print a `NOTICE:` line. Any other owner, including a fork, is left as it is.
+needs no manual step: every script uses the new name from the start. The next update, setup or
+`apply-settings.sh` also saves it in `.env`, in place of `SPACEWORKS_REPOSITORY=SpaceWorks-HQ/...` or a
+`ghcr.io/spaceworks-hq/...` image value, and prints a `NOTICE:` line. Any other owner, including a fork, is left as it is.
 
 For example:
 
@@ -605,7 +605,9 @@ or changes the version), refreshes the Compose trust records, restarts what chan
 it from Linux or WSL2 (it needs `flock`). After a failed manual edit, restore `.env.before-control-plane` and
 run it again; the database is not touched. Updates keep these settings, because `.env` is preserved — but
 apply an edited `.env` with this script before the next update, or the updater refuses the changed file.
-This script is for these proxy settings; credential rotation and topology changes have their own procedures.
+To change a key, read [Rotate encryption and secret keys](how-to/rotate-keys.md) first. The passwords of the bundled
+database, file storage (MinIO root) and Redis have no change tool yet. Do not change the database password in `.env` alone:
+PostgreSQL keeps the old one, and the app can no longer reach it.
 
 **Through the website (`CONTROL_PLANE_PROXY=true`, opt-in).** Open `https://<your-domain>/control/`. Nothing
 extra is needed for DNS, certificates, `ALLOWED_HOSTS` or `CSRF_TRUSTED_ORIGINS`: it is the same host. Set
@@ -831,6 +833,28 @@ Upgrade like any install (see **Updating**). The migrations for this section are
 the feature on or off never needs a migration. To go from the legacy presets to this model, remove
 `MANAGED_PLANS_ENABLED` from the environment so the console switch takes over, or keep it to pin the behaviour.
 
+## Change the web address
+
+Use this to move from a trial on `localhost` to a real name with HTTPS, or to move to another name. It is for one
+server that runs its own website. It does not work for a subdomain platform, an API-only server or a Cloudflare Tunnel.
+
+1. Where you bought the domain, add an `A` record for the name (for example `tools.example.org`). If your files are stored
+   on this server, add one for `files.tools.example.org` too. Both point to the public address of this server.
+2. Let TCP ports 80 and 443 in, on the server and in your provider's firewall.
+3. Run the installer again and choose **9) Change the web address or turn on HTTPS**. Or run this in the install folder:
+
+   ```bash
+   bash scripts/apply-settings.sh --domain tools.example.org --tls-email you@example.org
+   ```
+
+The command stops before it changes anything if a name has no address yet. It changes every setting that holds the web
+address, restarts the services and checks the site. If a step fails, it puts the old address back. The database is not
+touched. `--tls-email` is needed once, for automatic HTTPS. If you use your own reverse proxy, the command keeps it and
+writes a new `spaceworks-proxy.nginx.conf` for you to install.
+
+Afterwards everybody signs in again at the new address. A passkey belongs to the old address, so people sign in with their
+password and add a new passkey. At Google, GitHub or another sign-in provider, change the callback address to the new name.
+
 ## Custom domain (self-host)
 
 On a self-hosted instance (the default — `PLATFORM_DOMAIN_SUFFIX` is **blank**) you own both DNS and
@@ -840,24 +864,9 @@ box; it stays dormant here.) End-to-end:
 
 1. **Point DNS at the server.** Create an `A`/`AAAA` record for the hostname (for example
    `tools.example.org`) pointing at this deployment's public IP.
-2. **Enable automatic HTTPS.** Staff login on a custom domain requires HTTPS — the staff-auth
-   allowlist only trusts the `https://` origin (localhost dev is the sole `http` exception). Set the
-   TLS env and bring up the Caddy overlay:
-
-   ```env
-   PUBLIC_DOMAIN=tools.example.org
-   CSRF_TRUSTED_ORIGINS=https://tools.example.org
-   # Django's own host check (CommonMiddleware) is separate from the tenant host
-   # middleware — add every custom hostname here or requests 400 with DisallowedHost.
-   ALLOWED_HOSTS=localhost,127.0.0.1,tools.example.org
-   ```
-
-   ```bash
-   SPACEWORKS_COMPOSE_LAYER=tls scripts/spaceworks-compose.sh bundled --profile tls up -d
-   ```
-
-   Caddy (`deploy/Caddyfile`) terminates HTTPS and forwards both the public site and the `/admin`
-   staff console to this deployment.
+2. **Give the server this address.** Staff can sign in on a custom domain only over HTTPS. Follow
+   [Change the web address](#change-the-web-address). Caddy then gets the certificate and forwards both the
+   public site and the `/admin` staff console.
 3. **Set the domain in Settings.** As a **superadmin**, open the makerspace's Settings → **Your own
    domain or frontend**, enter the hostname, and Save. It is **Verified** immediately (no TXT record,
    no Verify step): the operator's word is enough. A **Space Manager** may set a domain too,

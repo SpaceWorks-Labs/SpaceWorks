@@ -115,15 +115,15 @@ it.each([
   if (gate === "membership") expect(await screen.findByRole("heading", { name: "Member activity" })).toBeVisible();
 });
 
-it("hides the account self-service link with member_accounts off", async () => {
+it("hides the account link with the membership module off, and needs no other module (decision 2126)", async () => {
   const features = ["membership.self_service"];
-  setup(["membership"], true, "active", features);
+  setup(["member_accounts"], true, "active", features);
   const off = show("account");
   await screen.findByRole("navigation", { name: "Personal account tools" });
   expect(screen.queryAllByRole("link", { name: "Manage your account" })).toHaveLength(0);
   off.unmount();
 
-  setup(["membership", "member_accounts"], true, "active", features);
+  setup(["membership"], true, "active", []);
   show("account");
   expect(await screen.findByRole("link", { name: "Manage your account" })).toBeVisible();
 });

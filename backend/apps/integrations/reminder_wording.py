@@ -86,10 +86,11 @@ def subject_values(space, user, source_kind, event, source_id):
     elif source_kind == APPLICATION_SOURCE:
         pass
     else:
-        from apps.makerspaces.notifications_p2_terms import load
+        from apps.makerspaces.notifications_p2_terms import MEMBERSHIP_PAGE, load
         from apps.makerspaces.membership_renewals import grace_end
         term = load(SimpleNamespace(makerspace_id=space.pk, source_id=source_id))
         if term:
+            values["link"] = public_url(space, *MEMBERSHIP_PAGE)
             values["plan"] = term.plan.name
             end = grace_end(term) if event in {"grace_started", "lapsed"} else term.ends_at
             values["due_date"] = to_local(space, end).date().isoformat()

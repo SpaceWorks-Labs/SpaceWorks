@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { MemberDues, MemberTerm } from "./MemberDashboardSections";
+import { MemoryRouter } from "react-router-dom";
+import { MemberDues, MemberNotices, MemberTerm } from "./MemberDashboardSections";
 
 describe("MemberTerm", () => {
   it("renders nothing for a member who never held a plan", () => {
@@ -20,6 +21,23 @@ describe("MemberTerm", () => {
     render(<MemberTerm term={{ plan_name: "Yearly", starts_at: "2025-10-01T00:00:00Z", ends_at: "2026-10-01T00:00:00Z", current: false, blocks_borrowing: true }} />);
     expect(screen.getByText(/Ended/)).toBeInTheDocument();
     expect(screen.getByText("Borrowing is paused until your membership is renewed.")).toBeInTheDocument();
+  });
+});
+
+// persona-fx-membership-r2 F2: the way to "Cancel renewal" is named where the member sees the plan and the notice.
+describe("the way to the membership page", () => {
+  const href = "/m/lab/member/account?section=membership";
+
+  it("is on the plan card", () => {
+    render(<MemoryRouter><MemberTerm membershipHref={href} term={{ plan_name: "Monthly", starts_at: "2026-10-01T00:00:00Z", ends_at: "2026-11-01T00:00:00Z", current: true, blocks_borrowing: false }} /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Cancel renewal or leave" })).toHaveAttribute("href", href);
+  });
+
+  it("is in the notice that asks for the details again, and in no other", () => {
+    render(<MemoryRouter><MemberNotices membershipHref={href} notices={[
+      { event: "renewal_reask_pending", level: "warning", title: "Confirm your details to renew", body: "Open Account, then Membership." },
+      { event: "loan_overdue", level: "critical", title: "1 item(s) are overdue", body: "Return them." }]} /></MemoryRouter>);
+    expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([href]);
   });
 });
 

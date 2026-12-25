@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { formatDate } from "../../lib/format";
 import { formatMoney } from "../../lib/money";
 import { ph, plural, t } from "@lingui/core/macro";
@@ -13,19 +14,20 @@ import { MemberRequestWithdraw, WITHDRAWABLE } from "./MemberRequestWithdraw";
  * is module-gated. Notices are DERIVED server-side from the member's own rows rather
  * than read from the staff notification table, which has no recipient column.
  */
-export function MemberNotices({ notices }: { notices: MemberActivity["notices"] }) {
+export function MemberNotices({ notices, membershipHref }: { notices: MemberActivity["notices"]; membershipHref?: string }) {
   if (!notices?.length) return null;
   return (
     <section className="desk-panel p-5">
       <h2 className="title-panel">{t`Needs your attention`}</h2>
-      <div className="mt-3 grid gap-3">{notices.map(notice => <ListRow key={notice.event + notice.title} title={notice.title} meta={notice.body}
+      <div className="mt-3 grid gap-3">{notices.map(notice => <ListRow key={notice.event + notice.title} title={notice.title} meta={notice.event === "renewal_reask_pending" && membershipHref
+        ? <>{notice.body} <Link className="underline" to={membershipHref}>{t`Open Membership`}</Link></> : notice.body}
         right={<StatusPill label={notice.level === "critical" ? t`Action needed` : notice.level === "warning" ? t`Attention` : t`Update`} tone={notice.level === "critical" ? "danger" : notice.level === "warning" ? "warn" : "info"} />} />)}</div>
     </section>
   );
 }
 
 /** The member's own plan term. Hidden when they never held one: plans are optional. */
-export function MemberTerm({ term }: { term: MemberActivity["membership_term"] }) {
+export function MemberTerm({ term, membershipHref }: { term: MemberActivity["membership_term"]; membershipHref?: string }) {
   if (!term) return null;
   const ends = formatDate(term.ends_at);
   return (
@@ -38,6 +40,7 @@ export function MemberTerm({ term }: { term: MemberActivity["membership_term"] }
       {term.blocks_borrowing ? (
         <p className="mt-1 text-sm text-danger">{t`Borrowing is paused until your membership is renewed.`}</p>
       ) : null}
+      {membershipHref ? <Link className="desk-button mt-3 inline-flex" to={membershipHref}>{t`Cancel renewal or leave`}</Link> : null}
     </section>
   );
 }

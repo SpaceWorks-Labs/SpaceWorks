@@ -9,7 +9,7 @@ Your **Home** tab shows your **Membership plan** and the date it is current unti
 
 ## Renew
 
-1. If your space renews automatically, a renewal charge appears in **Payments** before the end date. Otherwise renew from your membership page or at the desk.
+1. If your space renews automatically, a renewal charge appears in **Payments** before the end date. Otherwise ask the desk to renew it.
 2. Pay it online with **Pay now**, or pay at the space. See [Pay what you owe](help:member/pay-what-you-owe).
 
 ![Screenshot: the Membership plan card on Home with its end date](screenshot:member-renewal)
@@ -18,7 +18,7 @@ Spaces usually remind you 14, 7 and 1 days before your membership ends. If a spa
 
 ## Stop renewing
 
-1. Open **Account**, then **Membership**.
+1. On **Home**, press **Cancel renewal or leave** on the **Membership plan** card. Or open **Account**, then **Membership**.
 2. Press **Cancel renewal**, give a reason and press **Confirm cancellation**.
 
 Your membership stays active until its end date.

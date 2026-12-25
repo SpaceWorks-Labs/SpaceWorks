@@ -21,4 +21,11 @@ describe("static import graph", () => {
       expect(staticImports(entry)).not.toContain("features/auth/AuthShowcase.tsx");
     }
   });
+
+  it("loads the member hub's other sections only when they are opened", () => {
+    const files = staticImports("features/members/MemberArea.tsx");
+    expect(files).toContain("features/members/memberPanels.tsx");
+    for (const file of ["features/members/PartnerEvents.tsx", "features/members/MemberProfilePanel.tsx",
+      "features/profile/edit/GlobalProfileEditor.tsx", "features/bookings/MyBookings.tsx"]) expect(files).not.toContain(file);
+  });
 });

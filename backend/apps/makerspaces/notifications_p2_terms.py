@@ -9,6 +9,8 @@ from .models import MembershipTerm
 from .platform import feature_enabled
 
 SOURCE = "membership.term"
+# Where the member sees the renewal and can cancel it, also with account self-service off (decision 2126).
+MEMBERSHIP_PAGE = ("member", "account?section=membership")
 EVENTS = {"renewal_due", "lapsed", "renewal_failed", "renewed", "grace_started"}
 
 
@@ -66,7 +68,7 @@ def term_body(term, event):
     space = term.membership.makerspace
     return template(space, "membership", "requester", event,
         {"makerspace": bag(name=space.name), "event_name": event,
-         "subject": bag(id=term.membership_id, status=term.status)}, link=local_link(space, "member"))
+         "subject": bag(id=term.membership_id, status=term.status)}, link=local_link(space, *MEMBERSHIP_PAGE))
 
 
 def render(envelope):

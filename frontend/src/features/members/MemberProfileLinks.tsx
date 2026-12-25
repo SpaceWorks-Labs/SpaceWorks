@@ -13,8 +13,8 @@ export function MemberProfileLinks({ slug, modules = [], features = [] }: { slug
   const portal = `${base}/account-portal`;
   const notices = useProjectNoticeCount(true);
   const links = [
-    // The Membership section of the account page exists only with account self-service (same switches as MemberAccountPage).
-    ...(modules.includes("membership") && modules.includes("member_accounts") && features.includes("membership.self_service")
+    // Stopping the renewal and leaving need no self-service (decision 2126), and the way there must be easy to find.
+    ...(modules.includes("membership")
       ? [{ label: t`Membership, plan and pauses`, href: `${base}/account?section=membership` }] : []),
     ...(modules.includes("membership") ? [
       { label: t`ID card and photo`, href: `${portal}?section=card` },

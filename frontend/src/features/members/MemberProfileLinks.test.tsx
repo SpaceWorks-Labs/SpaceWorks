@@ -24,12 +24,14 @@ describe("You in this space", () => {
     expect(await within(nav).findByRole("link", { name: /Profile, skills and projects 3/ })).toHaveAttribute("href", "/m/lab/member/account-portal?section=profile");
   });
 
-  it("hides the membership link while account self-service is off, and shows no dead link", () => {
-    show({ features: ["membership.showcase"] });
-    expect(screen.queryByRole("link", { name: /Membership, plan and pauses/ })).toBeNull();
-    for (const link of within(screen.getByRole("navigation", { name: "Your membership and profile" })).getAllByRole("link")) {
-      expect(link.getAttribute("href")).not.toContain("/account?section=membership");
-    }
+  it("links the membership page with self-service off, because Cancel renewal is there (persona-fx-membership-r2 F2)", () => {
+    show({ modules: ["membership"], features: [] });
+    expect(screen.getByRole("link", { name: "Membership, plan and pauses" })).toHaveAttribute("href", "/m/lab/member/account?section=membership");
+  });
+
+  it("shows no membership link without the membership module", () => {
+    show({ modules: ["machines", "member_accounts"], features: ["membership.self_service"] });
+    expect(screen.queryByRole("link", { name: "Membership, plan and pauses" })).toBeNull();
   });
 
   it("renders nothing when every module is off", () => {

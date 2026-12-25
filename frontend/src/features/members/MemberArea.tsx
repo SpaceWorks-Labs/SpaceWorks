@@ -24,25 +24,22 @@ import { MemberAuthPanel } from "./MemberAuthPanel";
 import { ChangePasswordGate } from "../staff/ChangePasswordGate";
 import { useMemberReturn } from "./useMemberReturn";
 import { hasPendingSocialCallback } from "../auth/socialSdk";
-import { MyBookings } from "../bookings/MyBookings";
+import { MemberMachineAccess, MemberNotifications, MemberPhoneVerification, MemberProfilePanel, MyBookings, MyNotificationSettings, PartnerEvents } from "./memberPanels";
 import { InvitationRequestForm } from "./InvitationRequestForm";
 import { JoinMembershipCta } from "./JoinMembershipCta";
 import { PresencePanel } from "../presence/PresencePanel";
 import { usePresenceCurrent } from "../presence/api";
-import { MemberMachineAccess } from "../machine-access/MemberMachineAccess";
 import { MemberActivityPanel, type MemberActivity } from "./MemberActivity";
 import { MemberDues, MemberHistory, MemberIncludedHours, MemberNotices, MemberTerm } from "./MemberDashboardSections";
 import { MemberComingUp } from "./MemberComingUp";
 import { MemberAllowances } from "./MemberAllowances";
 import { MemberWaitlist } from "./MemberWaitlist";
-import { PartnerEvents } from "./PartnerEvents";
 import { MemberDirectory } from "./MemberDirectory";
 import { ShowcaseTabs } from "../showcase/ShowcaseTabs";
 import { MakerspaceDiscovery } from "./MakerspaceDiscovery";
 import { MemberCardPanel } from "./MemberCardPanel";
 import { MemberInstall } from "./MemberInstall";
 import { forgetOfflineMemberData } from "./memberCard/offlineCard";
-import { MemberProfilePanel } from "./MemberProfilePanel";
 import { MemberReferrals, type ClaimableInvitation } from "./MemberReferrals";
 import { MemberPaymentRows, useMemberCheckout } from "./MemberPayments";
 import { MemberWaiverCard, type Waiver } from "./MemberWaiverCard";
@@ -57,12 +54,9 @@ import { MemberAdmission, MemberVouch } from "./MemberAdmission";
 import { MemberDetailsPrompt } from "./MemberDetailsPrompt";
 import { admissionKeys, publicAdmission, ownAdmission, type AdmissionRequest } from "./membershipAdmissionApi";
 import type { CustomAnswers } from "../forms/customFormTypes";
-import { MemberNotifications } from "../notifications/MemberNotifications";
 import { MemberEventHistoryLink } from "./MemberEventHistoryLink";
 import { MemberShopOrdersLink } from "./shopOrders/MemberShopOrdersLink";
-import { MyNotificationSettings } from "../notifications/MyNotificationSettings";
 import { usePreferences } from "../notifications/channelsApi";
-import { MemberPhoneVerification } from "./MemberPhoneVerification";
 import { MemberCommunityArea } from "../community/member/MemberCommunityArea";
 import { JOIN_ANCHOR } from "../community/member/JoinButton";
 import { membershipRoleLabel, membershipStatusLabel } from "./membershipLabels";
@@ -131,7 +125,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   const requestedSection = search.has("state") || search.get("section") === "messaging" ? "channels" : search.get("section");
   const section = activeTab === "account" ? requestedSection && accountSections.includes(requestedSection) ? requestedSection : accountSections[0] || "access"
     : requestedSection || (activeTab === "loans" ? "current" : activeTab === "events" ? "going" : activeTab === "inbox" ? "notices" : "");
-  const accountSelfService = Boolean(membershipModuleOn && membership?.membership_status === "active" && bootstrap.data?.modules.includes("member_accounts") && (bootstrap.data.features?.includes("membership.self_service") || bootstrap.data.features?.includes("membership.self_export")));
+  const accountSelfService = Boolean(membershipModuleOn && membership?.membership_status === "active"); // decision 2126: "Cancel renewal" lives there, so no other switch hides the way
   useEffect(() => {
     if (membershipRefused || (memberships.isSuccess && bootstrap.isSuccess && (!membership || membership.membership_status !== "active" || !membershipModuleOn))) forgetOfflineMemberData();
   }, [membershipRefused, memberships.isSuccess, bootstrap.isSuccess, membership, membershipModuleOn]);
@@ -223,18 +217,18 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {!membership ? presencePanel : null}{/* An applicant reads the waiver they will be asked to accept. */}{activeTab === "overview" && requestRecord && membership?.membership_status !== "active" && waiver.data?.has_waiver ? <MemberWaiverCard waiver={waiver.data} /> : null}
     {activeTab === "account" && !claimSession ? <nav aria-label={t`Personal account tools`} className="flex flex-wrap gap-3"><Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account/saved-details`}>{t`Saved details`}</Link><Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account/security-activity`}>{t`Security activity`}</Link></nav> : null}
     {membership ? <>{activeTab === "overview" ? <section className={`desk-panel ${membership.membership_status === "active" ? "border-success" : "border-warn"} p-5`}><h2 className="title-panel">{t`Membership`}</h2><div className="mt-2 flex flex-wrap items-center gap-3"><StatusPill label={membershipStatusLabel(membership.membership_status)} tone={membership.membership_status === "active" ? "success" : "warn"} /><p className="text-sm text-muted">{membership.makerspace.name} · {membershipRoleLabel(membership.role)}</p></div></section> : null}
-      {activeTab === "account" && membershipModuleOn && bootstrap.data?.modules.includes("member_accounts") && membership.membership_status === "active" && (bootstrap.data?.features?.includes("membership.self_service") || bootstrap.data?.features?.includes("membership.self_export")) ? <Link className="desk-button-brand inline-flex" to={`${slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"}/account`}>{t`Manage your account`}</Link> : null}
+      {activeTab === "account" && accountSelfService ? <Link className="desk-button-brand inline-flex" to={`${slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"}/account`}>{t`Manage your account`}</Link> : null}
       {activeTab === "overview" && membership.membership_status === "active" && waiver.data?.has_waiver ? <MemberWaiverCard waiver={waiver.data} required={membership.waiver_acceptance_required} pending={accept.isPending} error={accept.error} onAccept={() => accept.mutate()} /> : null}
       {activeTab === "overview" && membershipModuleOn && membership.membership_status === "active" && membership.can_verify ? <MemberVerifierPanel makerspaceId={makerspaceId} /> : null}
       {activeTab === "overview" && membershipModuleOn && membership.membership_status === "active" && admission.data?.vouching ? <MemberVouch makerspaceId={makerspaceId} /> : null}
       {/* The check-in action lives with its status, so it survives on layouts whose header primary is something else. */}
       {presencePanel}
       {/* Notices first: they are the reason to open a dashboard at all. */}
-      {(activeTab === "overview" || activeTab === "inbox" && section === "notices") && memberActivity ? <MemberNotices notices={memberActivity.notices} /> : null}{activeTab === "overview" && memberActivity ? <MemberComingUp timeZone={bootstrap.data?.makerspace.timezone} activity={memberActivity} modules={bootstrap.data?.modules ?? []} features={bootstrap.data?.features ?? []} memberBase={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"} /> : null}
+      {(activeTab === "overview" || activeTab === "inbox" && section === "notices") && memberActivity ? <MemberNotices notices={memberActivity.notices} membershipHref={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account?section=membership`} /> : null}{activeTab === "overview" && memberActivity ? <MemberComingUp timeZone={bootstrap.data?.makerspace.timezone} activity={memberActivity} modules={bootstrap.data?.modules ?? []} features={bootstrap.data?.features ?? []} memberBase={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"} /> : null}
       {activeTab === "account" && section === "machine-access" && membership?.membership_status === "active" && (bootstrap.data?.modules ?? []).includes("machines") ? <MemberMachineAccess key={makerspaceId} makerspaceId={makerspaceId} /> : null}
       {activeTab === "inbox" && membership.membership_status === "active" && bootstrap.data?.modules.includes("notifications") ? <MemberNotifications makerspaceId={makerspaceId} features={bootstrap.data.features ?? []} /> : null}
       {(["overview", "events", "bookings"].includes(activeTab) && section !== "partners" && !ownBookings || activeTab === "loans" && section !== "history") && memberActivity ? <MemberActivityPanel timeZone={bootstrap.data?.makerspace.timezone} modules={bootstrap.data?.modules ?? []} features={bootstrap.data?.features ?? []} section={activeTab === "overview" ? "overview" : activeTab as "loans" | "bookings" | "events"} activity={memberActivity} eventPeriod={section === "past" ? "past" : "going"} makerspaceId={makerspaceId} makerspaceSlug={resolvedSlug} makerspaceName={spaceName} /> : null}
-      {activeTab === "overview" && memberActivity ? <><MemberTerm term={memberActivity.membership_term} /><MemberIncludedHours rows={memberActivity.included_hours} /><MemberAllowances makerspaceId={makerspaceId} /></> : null}
+      {activeTab === "overview" && memberActivity ? <><MemberTerm term={memberActivity.membership_term} membershipHref={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account?section=membership`} /><MemberIncludedHours rows={memberActivity.included_hours} /><MemberAllowances makerspaceId={makerspaceId} /></> : null}
       {activeTab === "overview" && membershipModuleOn && membership.membership_status === "active" ? <MemberCardPanel compact cardHref={`${slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"}/account-portal?section=card`} makerspaceId={makerspaceId} spaceName={membership.makerspace.name} /> : null}
       {activeTab === "payments" && memberActivity && membershipCharges ? <MemberDues dues={memberActivity.membership_dues} term={memberActivity.membership_term} currency={admission.data?.joining_fee_currency ?? admission.data?.default_plan?.currency} /> : null}
       {activeTab === "loans" && section === "history" && memberActivity ? <MemberHistory loans={memberActivity.loan_history} requests={memberActivity.request_history}

@@ -9,7 +9,7 @@ Dein Tab **Start** zeigt deinen **Mitgliedschaftstarif** und das Datum, bis zu d
 
 ## Verlängern
 
-1. Verlängert dein Space automatisch, erscheint vor dem Enddatum in **Zahlungen** eine Verlängerungsforderung. Sonst verlängerst du auf deiner Mitgliedschaftsseite oder am Tresen.
+1. Verlängert dein Space automatisch, erscheint vor dem Enddatum in **Zahlungen** eine Verlängerungsforderung. Sonst bitte den Tresen, sie zu verlängern.
 2. Bezahle sie online mit **Jetzt bezahlen** oder im Space. Siehe [Bezahle, was du schuldest](help:member/pay-what-you-owe).
 
 ![Screenshot: the Membership plan card on Home with its end date](screenshot:member-renewal)
@@ -18,7 +18,7 @@ Spaces erinnern dich üblicherweise 14, 7 und 1 Tag vor dem Ende deiner Mitglied
 
 ## Die Verlängerung beenden
 
-1. Öffne **Konto**, dann **Mitgliedschaft**.
+1. Tippe auf dem **Start** auf der Karte **Mitgliedschaftstarif** auf **Verlängerung abbrechen oder austreten**. Oder öffne **Konto**, dann **Mitgliedschaft**.
 2. Tippe auf **Verlängerung abbrechen**, nenne einen Grund und tippe auf **Stornierung bestätigen**.
 
 Deine Mitgliedschaft bleibt bis zu ihrem Enddatum aktiv.

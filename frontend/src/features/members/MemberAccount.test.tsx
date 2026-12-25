@@ -165,6 +165,19 @@ describe("Member account", () => {
     expect(screen.queryByText("Account self-service is disabled for this makerspace.")).toBeNull();
   });
 
+  it("opens Membership, not Delete account, from the plain account link while self-service is off (persona-fx-membership-r2 F2)", async () => {
+    vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 7 }, modules: ["membership"], features: [] } as never);
+    let answer: (row: unknown) => void = () => {};
+    vi.mocked(memberRequest).mockImplementation(async path => path === "/auth/account/deletion" ? deletion
+      : path === `${prefix}/membership` ? new Promise(resolve => { answer = resolve; }) : String(path).endsWith("/renewal") ? null : page([]));
+    show(<Routes><Route path="/m/:slug/member/account" element={<MemberAccountPage />} /></Routes>, "/m/lab/member/account");
+    await waitFor(() => expect(vi.mocked(memberRequest)).toHaveBeenCalledWith(`${prefix}/membership`));
+    expect(screen.queryByRole("heading", { name: "Delete account" })).toBeNull(); // not while the answer is on its way either
+    answer({ status: "active", renewal_cancelled_at: null });
+    expect(await screen.findByRole("button", { name: /^Cancel renewal/ })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: "Delete account" })).toBeNull();
+  });
+
   it("opens Your data when exports are the only available self-service section", async () => {
     vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 7, name: "Lab" }, modules: ["membership", "member_accounts"], features: ["membership.self_export"] } as never);
     vi.mocked(memberRequest).mockResolvedValue(page([]));

@@ -34,7 +34,9 @@ There are no staff chat deliveries for these renewal notices.
 ## Own account
 
 The member area links to `/m/<slug>/member/account` (or `/member/account` on a tenant
-domain). Members may edit display name, first/last name and contact phone. This
+domain). The links to it show for every active member while `membership` is on, with
+self-service off too, because cancelling a renewal is done there (decision 2126). The
+renewal reminder links to the same page. Members may edit display name, first/last name and contact phone. This
 does not alter verified login email/phone. Profile values stay out of audit metadata.
 
 Sessions include browser sessions and native device grants. New browser tokens

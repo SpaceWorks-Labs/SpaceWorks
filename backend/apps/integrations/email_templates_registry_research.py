@@ -69,6 +69,10 @@ REQUESTER_EVENT_TEXT = {
     ("payments", "refund_case_opened_member"): gettext_noop(
         "Your payment for {{ subject.name }} will be reviewed for a refund; staff will confirm the amount. "
         "Review your payment history at {{ makerspace.name }}."),
+    # The reminder names the way to stop the renewal, as the law asks (persona-fx-membership-r2 F2).
+    **{("membership", event): gettext_noop(
+        "Your membership at {{ makerspace.name }}: {{ event_label }}. "
+        "To see your renewal or to cancel it, open Account, then Membership.") for event in ("renewal_due", "grace_started")},
 }
 
 

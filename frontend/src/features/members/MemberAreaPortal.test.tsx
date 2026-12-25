@@ -159,13 +159,33 @@ it("uses the unscoped self-service URL on a single-space portal", async () => {
 
 it.each([
   [[], ["membership.self_service"], "active"],
-  [["membership"], ["membership.self_export"], "active"],
-  [["membership", "member_accounts"], [], "active"],
   [["membership", "member_accounts"], ["membership.self_service"], "revoked"],
-] as const)("hides self-service when its module, feature or membership gate closes (%j)", async (enabled, features, status) => {
+] as const)("hides the account link when the membership module is off or the membership has ended (%j)", async (enabled, features, status) => {
   setup([...enabled], true, [...features], status); show("account-portal");
   await screen.findByRole("link", { name: "Manage two-step sign-in" });
   expect(screen.queryByRole("link", { name: "Manage your account" })).toBeNull();
+});
+
+// persona-fx-membership-r2 F2: "Cancel renewal" is behind these links, and cancelling needs no self-service (2126).
+it.each([[["membership"]], [["membership", "member_accounts"]]])("shows an active member the way to Cancel renewal with every self-service switch off (%j)", async (enabled) => {
+  setup([...enabled], true, []);
+  const account = show("account-portal");
+  expect(await screen.findByRole("link", { name: "Manage your account" })).toHaveAttribute("href", "/m/lab/member/account");
+  expect(screen.getByRole("link", { name: /Account & security/ })).toHaveAttribute("href", "/m/lab/member/account");
+  account.unmount();
+  show("overview");
+  expect(await screen.findByRole("link", { name: "Membership, plan and pauses" })).toHaveAttribute("href", "/m/lab/member/account?section=membership");
+});
+
+it("shows a former member neither link", async () => {
+  setup(["membership", "member_accounts"], true, ["membership.self_service"], "revoked");
+  const home = show("overview");
+  await screen.findByRole("navigation", { name: "Your activity history" });
+  expect(screen.queryByRole("link", { name: "Membership, plan and pauses" })).toBeNull();
+  home.unmount();
+  show("account-portal");
+  await screen.findByRole("link", { name: "Manage two-step sign-in" });
+  expect(screen.queryByRole("link", { name: /Manage your account|Account & security/ })).toBeNull();
 });
 
 it("hides cached account controls when their modules turn off", async () => {

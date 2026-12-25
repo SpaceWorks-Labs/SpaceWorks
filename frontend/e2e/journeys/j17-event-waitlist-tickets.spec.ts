@@ -1,13 +1,13 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { SEED } from "../helpers";
+import { SEED, ownText } from "../helpers";
 import {
   E2E_PHONE, StaffApi, blockThirdParty, isoIn, localInput, memberApi, publishedEvent, registerByApi, rowsOf, staffConsole, unique,
   type EventRow, type MemberPayment,
 } from "../r2";
 import {
   DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, newMember, newPerson, space,
-  withFeaturesOff, withModuleOff, type Person,
+  openActionCard, withFeaturesOff, withModuleOff, type Person,
 } from "./support-a";
 import { mailCount, mailTexts, memberPage, verifiedMember } from "./support-b";
 
@@ -31,6 +31,12 @@ async function expectConfirmed(staff: StaffApi, event: EventRow, count: number) 
     { message: `confirmed places of "${event.title}"` }).toBe(count);
 }
 
+/** Opens the event's page and its registration card, which on a phone waits behind the button of the bottom bar. */
+async function openEntry(page: Page, event: EventRow, button: "Apply" | "Register") {
+  await page.goto(eventPath(event));
+  return openActionCard(page, button === "Apply" ? "Apply to join" : "Join this event", button);
+}
+
 type Mine = { registration_id: number; checkin_token: string | null; event_title: string };
 async function mine(member: StaffApi, event: EventRow): Promise<Mine> {
   const { event_registrations } = await member.get<{ event_registrations: Mine[] }>(`/member/makerspaces/${SEED.makerspaceId}/activity`);
@@ -41,8 +47,7 @@ async function mine(member: StaffApi, event: EventRow): Promise<Mine> {
 
 /** Fills and sends the registration form on the event page; a new account is asked for a phone number once. */
 async function signUp(page: Page, event: EventRow, button: "Apply" | "Register", result: RegExp) {
-  await page.goto(eventPath(event));
-  const press = page.getByRole("main").getByRole("button", { name: button, exact: true }).last();
+  const press = (await openEntry(page, event, button)).getByRole("button", { name: button, exact: true });
   await press.click();
   const done = page.getByRole("heading", { name: result }).first();
   const phone = page.getByLabel("Contact phone");
@@ -100,9 +105,11 @@ test("one place, three applicants: approve, waitlist, turn down, and a freed pla
     await page.getByLabel("Capacity", { exact: true }).fill("1");
     await page.getByLabel("Registration audience").selectOption("members");
     await page.getByRole("checkbox", { name: "Anyone with the link can open this event" }).check();
-    await page.getByText("More options", { exact: true }).click();
+    await ownText(page, "More options", { exact: true }).click();
     await page.getByRole("checkbox", { name: "Organizer approves each registration" }).check();
     await page.getByRole("button", { name: "Create event", exact: true }).click();
+    // The preview beside the form shows the title already, so only the new event's own address says that it was made.
+    await expect(page).toHaveURL(/[?&]event=\d+/, { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: title }).first()).toBeVisible({ timeout: 15_000 });
 
     const made = rowsOf(await staff.get<{ results: EventRow[] }>(`/admin/makerspaces/${staff.makerspaceId}/events/?q=${encodeURIComponent(title)}`));
@@ -210,15 +217,17 @@ test("two people press for the last place at the same moment and only one gets i
     const event = await publishedEvent(staff, unique("J17 Last place"), { capacity: 1 });
     const people = [await newMember(staff, unique("Dina")), await newMember(staff, unique("Eli"))];
     const pages: Page[] = [];
+    const buttons: Locator[] = [];
     for (const person of people) {
       // The form asks for a phone number the account lacks; saving it first lets both press once, together.
       await givePhone(await memberApi(request, person.account));
       const own = await memberPage(browser, person, "", PHONE);
-      await own.goto(eventPath(event));
-      await expect(own.getByRole("main").getByRole("button", { name: "Register", exact: true }).last()).toBeVisible({ timeout: 15_000 });
+      const button = (await openEntry(own, event, "Register")).getByRole("button", { name: "Register", exact: true });
+      await expect(button).toBeEnabled({ timeout: 15_000 });
       pages.push(own);
+      buttons.push(button);
     }
-    await Promise.all(pages.map((own) => own.getByRole("main").getByRole("button", { name: "Register", exact: true }).last().click()));
+    await Promise.all(buttons.map((button) => button.click()));
     const placed = pages.map((own) => own.getByRole("heading", { name: "Registration received" }));
     const waiting = pages.map((own) => own.getByRole("heading", { name: "You’re on the waitlist" }));
     for (const index of [0, 1]) await expect(placed[index].or(waiting[index]).first()).toBeVisible({ timeout: 15_000 });
@@ -253,7 +262,7 @@ test("a ticket with an add-on and a promo code adds up, the code counts once, an
     await tickets.getByRole("button", { name: "Add ticket type" }).click();
     await expect(tickets.getByRole("listitem").filter({ hasText: "Bench" })).toContainText("0 of 2 taken");
 
-    await page.getByText("Add-ons", { exact: true }).first().click();
+    await page.locator("summary").filter({ hasText: /^Add-ons$/ }).click();
     const addons = page.getByRole("region", { name: "Ticket add-ons" });
     await addons.getByLabel("Name", { exact: true }).fill("Apron");
     await addons.getByLabel("Price").fill("5");
@@ -272,10 +281,10 @@ test("a ticket with an add-on and a promo code adds up, the code counts once, an
 
   /** Fills the basket and asks for the price. */
   const review = async (own: Page) => {
-    await own.goto(eventPath(event));
+    await openEntry(own, event, "Register");
     await own.getByRole("list", { name: "Tickets" }).getByRole("button", { name: "More Bench" }).click();
     await own.getByRole("button", { name: "More Apron" }).click();
-    await own.getByText("Have a code?", { exact: true }).click();
+    await ownText(own, "Have a code?", { exact: true }).click();
     await own.getByLabel("Promo code").fill(code);
     await own.getByRole("button", { name: "Review order" }).click();
   };
@@ -328,8 +337,8 @@ test("a ticket with an add-on and a promo code adds up, the code counts once, an
       await page.reload();
       await expect(tickets).toBeVisible({ timeout: 15_000 });
       await expect(promos).toHaveCount(0);
-      await buyer.goto(eventPath(event));
-      await buyer.getByText("Have a code?", { exact: true }).click();
+      await openEntry(buyer, event, "Register");
+      await ownText(buyer, "Have a code?", { exact: true }).click();
       await expect(buyer.getByLabel("Access code")).toBeVisible();
       await expect(buyer.getByLabel("Promo code")).toHaveCount(0);
     });
@@ -347,10 +356,10 @@ test("a buyer whose account has no phone number gets the place they paid for", a
   const person = await newMember(staff, unique("Kai"));
   const member = await memberApi(request, person.account);
   const own = await memberPage(browser, person, "", PHONE);
-  await own.goto(eventPath(event));
+  await openEntry(own, event, "Register");
   await own.getByRole("list", { name: "Tickets" }).getByRole("button", { name: "More Stool" }).click();
   await own.getByRole("button", { name: "Review order" }).click();
-  // The space needs a number for a registration, so the shop has to ask here, as the registration form does.
+  // The space may need a number for a registration: then the shop has to ask here, as the registration form does.
   const phone = own.getByLabel("Contact phone");
   const pay = own.getByRole("button", { name: "Continue to payment" });
   await expect(phone.or(pay).first()).toBeVisible({ timeout: 15_000 });
@@ -364,7 +373,7 @@ test("a buyer whose account has no phone number gets the place they paid for", a
   await expect.poll(async () => (await ordersOf(member, event))[0].status).toBe("paid");
   await expectConfirmed(staff, event, 1);
   await own.reload();
-  await expect(own.getByText("Claimed", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(own, "Claimed", { exact: true })).toBeVisible({ timeout: 15_000 });
 });
 
 test("a ticket is passed on by link: the old code stops, the new one opens the door, and the link works once", async ({ page, browser, request }) => {
@@ -388,16 +397,22 @@ test("a ticket is passed on by link: the old code stops, the new one opens the d
   };
 
   await test.step("until staff allow it, the ticket stays with its owner", async () => {
-    await offer();
-    const refusal = holder.getByRole("alert").filter({ hasText: "This ticket cannot be transferred or changed now." });
-    await expect(refusal).toBeVisible({ timeout: 15_000 });
+    // The ticket does not offer what would be refused, and the server refuses it all the same.
+    await holder.goto(ticket);
+    await expect(holder.getByRole("button", { name: "Cancel registration", exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(holder.getByRole("heading", { name: "Transfer this ticket" })).toHaveCount(0);
+    const refused = await giverApi.call<{ code?: string; detail?: string }>("POST",
+      `/member/makerspaces/${SEED.makerspaceId}/event-registrations/${before.registration_id}/transfer/`, { email: taker.account.email }, false);
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe("transfer_not_allowed");
+    expect(refused.body.detail).toBe("This ticket cannot be transferred or changed now.");
   });
 
   await test.step("staff allow passing tickets on", async () => {
     await blockThirdParty(page);
     await page.setViewportSize(DESK);
     await staffConsole(page, `events?event=${event.id}&eventTab=tickets`);
-    await page.getByText("Sales rules", { exact: true }).click();
+    await page.locator("summary").filter({ hasText: /^Sales rules$/ }).click();
     await page.getByRole("checkbox", { name: "Attendees may pass their ticket to someone else" }).check();
     await page.getByRole("button", { name: "Save sales rules" }).click();
     await expect.poll(async () => (await staff.get<{ transfers_allowed: boolean }>(`/admin/events/${event.id}/sales-settings/`)).transfers_allowed).toBe(true);
@@ -408,7 +423,7 @@ test("a ticket is passed on by link: the old code stops, the new one opens the d
     const subject = `A ticket to ${event.title} for you`;
     const since = new Date(Date.now() - 60_000);
     await offer();
-    await expect(holder.getByText(/^Offer sent\. It expires /)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(holder, /^Offer sent\. It expires /)).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => {
       link = mailTexts(taker.account.email!, subject, since).at(-1)?.match(/https?:\/\/[^\s/]+(\/\S*member\/ticket-transfers\/\S+)/)?.[1] ?? "";
       return link;
@@ -420,20 +435,24 @@ test("a ticket is passed on by link: the old code stops, the new one opens the d
   const own = await memberPage(browser, taker, "", PHONE);
   await test.step("the owner cannot accept it for them", async () => {
     await holder.goto(link);
-    await expect(holder.getByText("You are signed in with a different email address than the one this ticket was sent to.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(holder, "You are signed in with a different email address than the one this ticket was sent to.")).toBeVisible({ timeout: 15_000 });
     await expect(holder.getByRole("button", { name: "Accept the ticket" })).toBeDisabled();
   });
   await test.step("the other person accepts it once", async () => {
     await own.goto(link);
     await expect(own.getByRole("main")).toContainText(event.title, { timeout: 15_000 });
     await own.getByRole("button", { name: "Accept the ticket" }).click();
-    await expect(own.getByText("The ticket is now yours.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(own, "The ticket is now yours.")).toBeVisible({ timeout: 15_000 });
     await expectNoSideScroll(own);
     await own.getByRole("link", { name: "View my ticket" }).click();
     // Soft: a dead link here must not hide whether the ticket itself moved.
     await expect.soft(own.getByRole("heading", { name: "Your event ticket" }), "the link after accepting opens the ticket").toBeVisible({ timeout: 15_000 });
+    // Opened again, the link shows its taker the ticket they have and gives nothing twice; for anybody else it is dead.
     await own.goto(link);
-    await expect(own.getByText("This link is not valid any more. Ask the sender for a new one.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(own, "The ticket is now yours.")).toBeVisible({ timeout: 15_000 });
+    await expect(own.getByRole("button", { name: "Accept the ticket" })).toHaveCount(0);
+    await holder.goto(link);
+    await expect(ownText(holder, "This link is not valid any more. Ask the sender for a new one.")).toBeVisible({ timeout: 15_000 });
     await expectConfirmed(staff, event, 1);
     await expectAudit(staff, "event.ticket_transferred", before.registration_id, taker.userId);
   });
@@ -463,6 +482,10 @@ test("ticket passing and events each switch off", async ({ page, browser, reques
   await registerByApi(member, event);
   const { registration_id } = await mine(member, event);
   const own = await memberPage(browser, person, "", PHONE);
+  const rules = `/admin/events/${event.id}/sales-settings/`;
+  await staff.put(rules, { ...await staff.get<Record<string, unknown>>(rules), transfers_allowed: true });
+  await own.goto(space(`member/events/${registration_id}/ticket`));
+  await expect(own.getByRole("heading", { name: "Transfer this ticket" }), "offered while the switch is on").toBeVisible({ timeout: 15_000 });
 
   await withFeaturesOff(staff, ["events.transfers"], async () => {
     const refused = await member.call<{ code?: string }>("POST",
@@ -482,7 +505,7 @@ test("ticket passing and events each switch off", async ({ page, browser, reques
     await expectStaffPageGone(page, "events");
     const visitor = await newPerson(browser, PHONE);
     await visitor.goto(eventPath(event));
-    await expect(visitor.getByRole("main")).toBeVisible({ timeout: 15_000 });
+    await expect(visitor.getByRole("heading", { name: "Event not found" })).toBeVisible({ timeout: 15_000 });
     await expect(visitor.getByRole("heading", { name: event.title })).toHaveCount(0);
     await expect(visitor.getByRole("button", { name: "Register", exact: true })).toHaveCount(0);
   });

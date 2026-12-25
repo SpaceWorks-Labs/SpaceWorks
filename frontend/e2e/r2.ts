@@ -40,6 +40,20 @@ export function localInput(iso: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/**
+ * The same, on the space's clock: booking and event forms read what is typed there in the makerspace's time zone
+ * (decision 2306), not in the browser's. A test that compares the saved instant has to type it that way.
+ */
+export async function spaceClock(staff: StaffApi): Promise<(iso: string) => string> {
+  const { timezone } = await staff.get<{ timezone: string }>(`/admin/makerspaces/${staff.makerspaceId}`);
+  const format = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit" });
+  return (iso) => {
+    const part = Object.fromEntries(format.formatToParts(new Date(iso)).map(({ type, value }) => [type, value]));
+    return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}`;
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Third-party network guard. The flows must never reach a real provider, CDN or font host: every
 // request that is not to the local stack is aborted. A spec that fakes a provider page registers

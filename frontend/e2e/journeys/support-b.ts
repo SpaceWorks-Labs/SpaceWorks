@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { watchConsoleMail } from "../consoleMail";
-import { API_URL, SEED } from "../helpers";
+import { API_URL, SEED, ownText } from "../helpers";
 import { BASE_URL, StaffApi, escapeRegExp, memberApi, memberArea, staffConsole, unique, type Account } from "../r2";
 import { hasPlatformCredentials, platformCredentials } from "../ui-overlap/seedResources";
 import { PHONE, THROWAWAY_PASSWORD, evidence, findRequest, newMember, newPerson, newStaff, platformApi, space, type Container, type Person } from "./support-a";
@@ -41,7 +41,7 @@ export async function pressSwitch(page: Page, { key, label }: Switch, on: boolea
   const saved = page.getByText(`${label} switched ${on ? "on" : "off"}.`).first();
   await expect(dialog.or(saved).first()).toBeVisible({ timeout: 15_000 });
   if (await dialog.isVisible()) {
-    if (!on) await expect(dialog.getByText(/Nothing is deleted\./)).toBeVisible();
+    if (!on) await expect(ownText(dialog, /Nothing is deleted\./)).toBeVisible();
     await dialog.getByRole("button", { name: /^Switch (on|off|on both|all on)$/ }).click();
   }
   await expect(saved).toBeVisible({ timeout: 15_000 });

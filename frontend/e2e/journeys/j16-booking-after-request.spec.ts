@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ownText, SEED } from "../helpers";
-import { StaffApi, blockThirdParty, isoIn, localInput, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
+import { alerts, ownText, SEED } from "../helpers";
+import { StaffApi, blockThirdParty, isoIn, memberApi, memberArea, rowsOf, spaceClock, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, fromMenu, makeReadyToBorrow, newMember,
   newPerson, space, withFeaturesOff, withModuleOff, type Person,
@@ -66,20 +66,22 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]] as const) {
     const [moved, movedEnd] = [isoIn(33, 0), isoIn(34, 0)];
     await book(member, room, first, last);
     await book(other, room, taken, takenEnd);
+    const clock = await spaceClock(staff);
     const page = await newPerson(browser, viewport);
     try {
       await myBookings(page, person);
       await rowOf(page, room).getByRole("button", { name: "Reschedule booking" }).click();
       const move = page.getByRole("dialog", { name: "Reschedule booking" });
       const save = async (start: string, end: string) => {
-        await move.getByLabel(/^New start/).fill(localInput(start));
-        await move.getByLabel(/^New end/).fill(localInput(end));
+        await move.getByLabel(/^New start/).fill(clock(start));
+        await move.getByLabel(/^New end/).fill(clock(end));
         await move.getByRole("button", { name: "Save new time" }).click();
       };
       await save(taken, takenEnd);
-      await expect(move.getByRole("alert")).toHaveText("That time overlaps another booking. Choose a different time.", { timeout: 15_000 });
+      await expect(alerts(move)).toHaveText("That time overlaps another booking. Choose a different time.", { timeout: 15_000 });
       await save(isoIn(-3, 0), isoIn(-2, 0));
-      await expectPlainWords(move.getByRole("alert"));
+      await expect(alerts(move), "a new answer, not the one about the overlap").not.toHaveText(/overlaps another booking/, { timeout: 15_000 });
+      await expectPlainWords(alerts(move));
       expect((await ownBooking(member, room)).starts_at, "a refused move changes nothing").toBe((await bookingsOf(staff, room))
         .find((row) => Date.parse(row.starts_at) === Date.parse(first))?.starts_at);
       await expectNoSideScroll(page);
@@ -126,11 +128,11 @@ test("staff scan an arrival, take it back, and hear about a problem at check-out
       await phone.getByRole("button", { name: "Find", exact: true }).click();
     };
     await find(wrongRoom);
-    await expect(phone.getByText("Couldn’t record arrival")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(phone, "Couldn’t record arrival")).toBeVisible({ timeout: 15_000 });
     await expect(phone.getByRole("button", { name: "Confirm arrival" })).toHaveCount(0);
     await phone.getByRole("button", { name: "Scan another" }).first().click();
     await find(code);
-    await expect(phone.getByText(/No active arrival/)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(phone, /No active arrival/)).toBeVisible({ timeout: 15_000 });
     await phone.getByRole("button", { name: "Confirm arrival" }).click();
     await expect(phone.getByText(/Arrival recorded/).first()).toBeVisible({ timeout: 15_000 });
     await expectNoSideScroll(phone);
@@ -147,7 +149,7 @@ test("staff scan an arrival, take it back, and hear about a problem at check-out
     const out = page.getByRole("dialog", { name: `Check out of ${room.name}` });
     await out.getByRole("radio", { name: "Something was wrong" }).check();
     await out.getByRole("button", { name: "Check out", exact: true }).click();
-    await expect(out.getByText("Describe what was wrong so staff can follow up.")).toBeVisible();
+    await expect(ownText(out, "Describe what was wrong so staff can follow up.")).toBeVisible();
     await out.getByLabel("Remark (required)").fill("The projector lamp is broken.");
     await out.getByRole("button", { name: "Check out", exact: true }).click();
     await expect(out).toBeHidden({ timeout: 15_000 });
@@ -157,7 +159,7 @@ test("staff scan an arrival, take it back, and hear about a problem at check-out
     const row = phone.getByRole("main").getByRole("listitem").filter({ hasText: room.name });
     await expect(row.getByText("Issue reported at check-out")).toBeVisible({ timeout: 15_000 });
     await phone.goto(space(`admin/bookings?space=${room.id}&bookingTab=issues`));
-    await expect(phone.getByText("The projector lamp is broken.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(phone, "The projector lamp is broken.")).toBeVisible({ timeout: 15_000 });
   } finally {
     await phone.context().close();
     await page.context().close();
@@ -196,18 +198,18 @@ test("a weekly booking skips the week that is taken and says which one", async (
   await makeReadyToBorrow(staff, person);
   const rival = await makeReadyToBorrow(staff, await newMember(staff, "Early bird"));
   const start = new Date(isoIn(48, 0));
-  // The third week, at the same wall-clock hour the form will use.
-  const clash = new Date(start);
-  clash.setDate(clash.getDate() + 14);
+  // The third week, at the same hour (the seeded space keeps UTC, so no clock change lies between).
+  const clash = new Date(start.getTime() + 14 * 86_400_000);
   await book(rival, room, clash.toISOString(), new Date(clash.getTime() + 3_600_000).toISOString());
+  const clock = await spaceClock(staff);
   await staffConsole(page, `bookings?space=${room.id}`);
   await page.getByRole("button", { name: "New booking" }).first().click();
   const form = page.getByRole("dialog", { name: "New booking" });
   await expect(form.getByRole("button", { name: "Review price" })).toBeDisabled();
   await form.getByRole("combobox", { name: "Member" }).fill(person.name);
   await form.getByRole("option", { name: new RegExp(person.name) }).click();
-  await form.getByLabel("Starts (your local time)").fill(localInput(start.toISOString()));
-  await form.getByLabel("Ends (your local time)").fill(localInput(new Date(start.getTime() + 3_600_000).toISOString()));
+  await form.getByLabel(/^Starts \(space time/).fill(clock(start.toISOString()));
+  await form.getByLabel(/^Ends \(space time/).fill(clock(new Date(start.getTime() + 3_600_000).toISOString()));
   await form.getByLabel("Repeat weekly in makerspace local time").check();
   await form.getByLabel("Occurrences").fill("4");
   await form.getByRole("button", { name: "Create booking" }).click();
@@ -242,7 +244,7 @@ test("a room gets its own page, and a helper with rights on it runs that room on
     await expect(ownText(editor, "Website updated.")).toBeVisible({ timeout: 15_000 });
     await visitor.goto(space(`bookings/${room.public_token}`));
     await expect(visitor.getByRole("heading", { name: room.name }).first()).toBeVisible({ timeout: 15_000 });
-    await expect(visitor.getByText("Two sofas and a")).toHaveCount(0);
+    await expect(ownText(visitor, "Two sofas and a")).toHaveCount(0);
     await editor.getByRole("button", { name: "Release website" }).click();
     await expect(editor.getByText("Released", { exact: true })).toBeVisible({ timeout: 15_000 });
     await visitor.reload();
@@ -277,7 +279,7 @@ test("a room gets its own page, and a helper with rights on it runs that room on
     await expect(ownText(helping, "Your resource staff access is active. Open your helper workspace to use it.")).toBeVisible({ timeout: 15_000 });
     await helping.getByRole("button", { name: "Open helper workspace" }).click();
     await expect(helping.getByRole("heading", { name: "Assigned booking resources" })).toBeVisible({ timeout: 20_000 });
-    await expect(helping.getByText(closed.name)).toHaveCount(0);
+    await expect(ownText(helping, closed.name)).toHaveCount(0);
     await helping.getByRole("button", { name: new RegExp(`^${room.name}`) }).click();
     await expect(helping.getByRole("button", { name: "New booking" })).toBeVisible({ timeout: 15_000 });
     await expect(helping.getByRole("tab", { name: "Arrivals" }), "check-in was not given").toHaveCount(0);
@@ -300,6 +302,8 @@ test("bookings, arrivals and room pages each switch off", async ({ page, browser
   await staff.enableFeatures("bookings.checkin", "bookings.website");
   const visitor = await newPerson(browser, PHONE);
   try {
+    await visitor.goto(space(`bookings/${room.public_token}`));
+    await expect(visitor.getByRole("heading", { name: room.name }).first(), "the page is there while bookings are on").toBeVisible({ timeout: 15_000 });
     await staffConsole(page, "bookings");
     await withFeaturesOff(staff, ["bookings.checkin", "bookings.website"], async () => {
       const off = await staff.call<{ code: string }>("POST", `/admin/spaces/${room.id}/arrival/resolve/`, { credential: "x" }, false);
@@ -307,13 +311,14 @@ test("bookings, arrivals and room pages each switch off", async ({ page, browser
       await expectOff(staff, `/admin/spaces/${room.id}/website/`, "capability_disabled");
       await page.goto(space(`admin/bookings?space=${room.id}`));
       await expect(page.getByRole("button", { name: "New booking" }).first()).toBeVisible({ timeout: 15_000 });
-      for (const gone of ["Arrivals", "Website"]) await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
+      for (const gone of ["Arrivals", "Website"]) await expect(ownText(page, gone, { exact: true })).toHaveCount(0);
     });
     await withModuleOff(staff, "bookings", async () => {
       await expectOff(staff, `/public/${SEED.slug}/spaces/`);
       await expectStaffPageGone(page, "bookings");
       await visitor.goto(space(`bookings/${room.public_token}`));
-      await expect(visitor.getByText(room.name)).toHaveCount(0);
+      await expect(visitor.getByText(/Resource unavailable/).first()).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(visitor, room.name)).toHaveCount(0);
     });
   } finally { await visitor.context().close(); }
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { SEED } from "../helpers";
+import { SEED, alerts, ownText } from "../helpers";
 import { StaffApi, blockThirdParty, isoIn, memberApi, publishedEvent, registerByApi, staffConsole, unique, type EventRow } from "../r2";
 import {
   TABLET, expectAudit, expectNoSideScroll, expectOff, expectStaffPageGone, newMember, newPerson, space, withFeaturesOff, withModuleOff,
@@ -53,6 +53,9 @@ const station = (staff: StaffApi, event: EventRow) =>
 
 const wrong = (pin: string) => pin.replace(/\d/g, (digit) => String((Number(digit) + 3) % 10));
 
+/** The station's settings are folded away on the event's check-in tab, also after a reload. */
+const openStationSettings = (page: Page) => page.locator("summary").filter({ hasText: /^Check-in stations$/ }).click();
+
 /** Presses the digits on the keypad, as a thumb would, and sends them. */
 async function enterPin(tablet: Page, pin: string) {
   const keypad = tablet.getByRole("group", { name: "PIN keypad" });
@@ -65,10 +68,18 @@ async function enterPin(tablet: Page, pin: string) {
 const lockScreen = (tablet: Page) => tablet.getByRole("group", { name: "PIN keypad" });
 const workScreen = (tablet: Page) => tablet.getByRole("region", { name: "Offline-ready check-in" });
 
+/** Sends a PIN and returns the status of the server's answer, so that nothing is read from the screen before it came. */
+async function sendPin(tablet: Page, pin: string): Promise<number> {
+  const answered = tablet.waitForResponse((response) => /\/event-checkin-stations\/[^/]+\/session\/$/.test(new URL(response.url()).pathname)
+    && response.request().method() === "POST");
+  await enterPin(tablet, pin);
+  return (await answered).status();
+}
+
 /** The PIN is refused and the tablet stays locked. */
 async function expectRefused(tablet: Page, pin: string) {
-  await enterPin(tablet, pin);
-  const alert = tablet.getByRole("alert").first();
+  expect(await sendPin(tablet, pin), "the server refuses the PIN").toBeGreaterThanOrEqual(400);
+  const alert = alerts(tablet).first();
   await expect(alert).toBeVisible({ timeout: 15_000 });
   await expect(alert, "the hourly PIN limit of this address is used up: raise THROTTLE_EVENT_STATION_PIN_IP").not.toContainText(TOO_MANY);
   await expect(lockScreen(tablet)).toBeVisible();
@@ -104,7 +115,7 @@ async function admit(tablet: Page, person: Guest) {
 
 async function synchronize(tablet: Page) {
   await tablet.getByRole("button", { name: "Synchronize", exact: true }).click();
-  await expect(tablet.getByText(/^0 queued check-ins\./)).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(tablet, /^0 queued check-ins\./)).toBeVisible({ timeout: 15_000 });
 }
 
 test("the door runs from an unsigned tablet, also without a connection, until staff take the PIN away", async ({ page, browser, request }) => {
@@ -135,6 +146,7 @@ test("the door runs from an unsigned tablet, also without a connection, until st
 
   await test.step("staff create the PIN and copy the address", async () => {
     await staffConsole(page, `events?event=${event.id}&eventTab=checkin`);
+    await openStationSettings(page);
     await expect(settings.getByText("No station PIN has been created.")).toBeVisible({ timeout: 15_000 });
     await settings.getByRole("button", { name: "Create PIN" }).click();
     pin = await shownPin();
@@ -179,18 +191,18 @@ test("the door runs from an unsigned tablet, also without a connection, until st
 
   await test.step("without a connection two guests are let in, and both arrive with the time of the scan", async () => {
     await tablet.context().setOffline(true);
-    await expect(tablet.getByText("Offline · attendee names are encrypted on this device.")).toBeVisible();
+    await expect(ownText(tablet, "Offline · attendee names are encrypted on this device.")).toBeVisible();
     const scannedFrom = Date.now();
     await admit(tablet, bo);
     await admit(tablet, cat);
     const scannedUntil = Date.now();
-    await expect(tablet.getByText(/^2 queued check-ins\./)).toBeVisible();
+    await expect(ownText(tablet, /^2 queued check-ins\./)).toBeVisible();
     await expect(tablet.getByRole("button", { name: "Synchronize", exact: true })).toBeDisabled();
     expect(await checkIns(staff, event), "nothing has reached the server yet").toHaveLength(1);
     // The sync has to be clearly later than the scans, or the two times could not be told apart.
     await expect.poll(() => Date.now() - scannedUntil, { intervals: [500], timeout: 15_000 }).toBeGreaterThan(4_000);
     await tablet.context().setOffline(false);
-    await expect(tablet.getByText("Online · attendee names are encrypted on this device.")).toBeVisible();
+    await expect(ownText(tablet, "Online · attendee names are encrypted on this device.")).toBeVisible();
     await synchronize(tablet);
 
     const rows = await checkIns(staff, event);
@@ -209,6 +221,7 @@ test("the door runs from an unsigned tablet, also without a connection, until st
 
   await test.step("rotating the PIN locks the tablet out", async () => {
     const old = pin;
+    await openStationSettings(page);
     await settings.getByRole("button", { name: "Rotate PIN" }).click();
     const confirm = page.getByRole("dialog", { name: "Rotate the station PIN?" });
     await expect(confirm).toContainText("The old PIN stops working at once");
@@ -217,12 +230,15 @@ test("the door runs from an unsigned tablet, also without a connection, until st
     // Dev was still on the downloaded list; the check-in must not get through with the old session.
     await admit(tablet, dev);
     await tablet.getByRole("button", { name: "Synchronize", exact: true }).click();
-    await expect(tablet.getByRole("alert").first()).toBeVisible({ timeout: 15_000 });
+    await expect(alerts(tablet).filter({ hasText: "This station was signed out." })).toBeVisible({ timeout: 15_000 });
+    await expect(lockScreen(tablet)).toBeVisible();
     expect(await checkIns(staff, event)).toHaveLength(3);
     await tablet.reload();
     await expect(lockScreen(tablet)).toBeVisible({ timeout: 15_000 });
     await expectRefused(tablet, old);
     await unlock(tablet, pin);
+    // Dev was let in on an ended session: the door is told to check them in again.
+    await expect(workScreen(tablet).getByRole("listitem").filter({ hasText: dev.name })).toBeVisible({ timeout: 15_000 });
   });
 
   await test.step("disabling the station ends the link", async () => {
@@ -244,13 +260,10 @@ test("guessing the PIN is stopped, and the tablet says why, on a wide tablet", a
   const { public_token, pin } = await station(staff, event);
   const tablet = await openStation(browser, public_token, WIDE_TABLET);
   await expectNoSideScroll(tablet);
-  const alert = tablet.getByRole("alert").first();
+  const alert = alerts(tablet).first();
   let tries = 0;
   for (; tries < 11; tries += 1) {
-    const answered = tablet.waitForResponse((response) => response.url().includes(`/event-checkin-stations/${public_token}/session/`)
-      && response.request().method() === "POST");
-    await enterPin(tablet, wrong(pin));
-    const status = (await answered).status();
+    const status = await sendPin(tablet, wrong(pin));
     await expect(alert).toBeVisible({ timeout: 15_000 });
     if (status === 429) break;
     expect(status).toBe(403);
@@ -259,8 +272,8 @@ test("guessing the PIN is stopped, and the tablet says why, on a wide tablet", a
   }
   expect(tries, "guessing is stopped after at most ten tries").toBeLessThan(11);
   await expect(alert).toContainText(TOO_MANY);
-  await enterPin(tablet, pin);
-  await expect(alert, "the right PIN has to wait too").toContainText(TOO_MANY, { timeout: 15_000 });
+  expect(await sendPin(tablet, pin), "the right PIN has to wait too").toBe(429);
+  await expect(alert).toContainText(TOO_MANY, { timeout: 15_000 });
   await expect(workScreen(tablet)).toHaveCount(0);
 });
 
@@ -282,6 +295,7 @@ test("without door stations staff still check people in, and without events both
   await blockThirdParty(page);
   await page.setViewportSize(WIDE_TABLET);
   await staffConsole(page, `events?event=${event.id}&eventTab=checkin`);
+  await openStationSettings(page);
   await expect(page.getByRole("region", { name: "PIN check-in station" })).toBeVisible({ timeout: 15_000 });
 
   await withFeaturesOff(staff, ["events.offline_checkin"], async () => {
@@ -289,7 +303,7 @@ test("without door stations staff still check people in, and without events both
     await expectRefused(await openStation(browser, public_token), pin);
     await page.reload();
     await page.getByRole("button", { name: "Scan online" }).click();
-    await expect(page.getByRole("region", { name: "PIN check-in station" })).toHaveCount(0);
+    await expect(page.locator("summary").filter({ hasText: /^Check-in stations$/ })).toHaveCount(0);
     await page.getByLabel("Find a guest by check-in code").fill(fred.code);
     await page.getByRole("button", { name: "Find", exact: true }).click();
     await page.getByRole("button", { name: "Confirm attendance" }).click();

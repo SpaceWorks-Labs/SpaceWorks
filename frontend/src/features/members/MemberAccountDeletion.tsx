@@ -37,8 +37,8 @@ export function MemberAccountDeletion({ slug, onDeleted }: { slug: string; onDel
       <p className="mt-2 text-sm text-muted">{t`Audit logs; payments, refunds, manual settlements and historical payer labels; accountability and return events; evidence metadata (photos follow evidence retention); machine usage, attendance certificates and feedback; staff notification emails, delivery-log text and staff actor snapshots on other members’ records. Notification logs and backups follow their existing retention periods.`}</p>
     </details>
     {guestRecords ? <p className="text-sm text-muted">{plural(guestRecords, {
-      one: "# record you made without signing in, with your confirmed e-mail address, is cleared of your details too: a donation, pledge, shop order or issue report.",
-      other: "# records you made without signing in, with your confirmed e-mail address, are cleared of your details too: donations, pledges, shop orders and issue reports.",
+      one: "# record you made without signing in, with your confirmed e-mail address, is cleared of your details too: a donation, pledge, order, issue report, event place, booking, machine job or loan.",
+      other: "# records you made without signing in, with your confirmed e-mail address, are cleared of your details too: donations, pledges, orders, issue reports, event places, bookings, machine jobs and loans.",
     })}{" "}{t`Amounts stay, and a donation with a tax receipt keeps your name.`}</p> : null}
     <p className="text-sm text-muted">{t`If you used Apple, we will attempt to revoke its authorization. If no token is available or revocation fails, remove Space Works under Sign in with Apple in your Apple Account settings.`}</p>
     <a className="text-brand-ink underline" href="https://account.apple.com/account/manage">{t`Manage Sign in with Apple`}</a>

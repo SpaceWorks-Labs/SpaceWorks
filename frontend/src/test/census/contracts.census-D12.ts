@@ -154,8 +154,13 @@ export const FAILURE_COPY = [
   "Census service unavailable.", "Couldn't load this page. Try again.",
   "Couldn't load this item. Try again.", "Couldn't load this space. Try again.",
   "We couldn't load the makerspaces. Please try again.", "Something went wrong.",
+  // persona-fx-public r2 F8 F10 (d90883c56): public pages (publicErrorState.ts) show their own translated sentence
+  // for an outage, never the server's English detail.
+  "Couldn't load events. Try again.", "Couldn't load bookings. Try again.", "Couldn't load machines. Try again.",
+  "Couldn't load public stats. Try again.",
 ];
-export const PERMISSION_COPY = ["Census access denied."];
+// The same change: a public page answers a refusal with this translated sentence, and no Retry.
+export const PERMISSION_COPY = ["Census access denied.", "This page isn't available."];
 export const MODULE_COPY = [
   "Census module is disabled.", "Events aren't turned on at this makerspace.",
   "Bookings aren't turned on at this makerspace.", "Machines aren't turned on at this makerspace.",

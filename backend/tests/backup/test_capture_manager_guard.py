@@ -29,10 +29,8 @@ EXEMPT_RECEIVERS = {
     ("backup/recovery.py", "challenge"): "loop over five named challenge models",
     ("backup/space_restore_objects.py", "archive"): "SpaceArchive.objects() is a method",
     ("backup/space_restore_preview.py", "archive"): "SpaceArchive.objects() is a method",
-    ("backup/space_restore_runner.py", "space.__class__"): "the Makerspace row itself",
     ("tenant_migration/target_cutover.py", "import_job.__class__"): "the import job row itself",
     ("tenant_migration/tenant_restore_objects.py", "type(makerspace)"): "the Makerspace row itself",
-    ("makerspaces/lifecycle_purge.py", "makerspace.__class__"): "the Makerspace row itself",
 }
 RELATED_READS = {"all", "filter", "exclude", "get", "values", "values_list", "count", "exists",
                  "iterator", "order_by", "select_related", "first", "last"}

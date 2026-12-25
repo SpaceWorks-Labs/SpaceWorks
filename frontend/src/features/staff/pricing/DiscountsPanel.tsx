@@ -40,7 +40,7 @@ export function DiscountsPanel({ makerspaceId, currency, domains, membershipOn, 
   if (editing) {
     return <DiscountEditor makerspaceId={makerspaceId} rule={editing === "new" ? null : editing} currency={currency}
       // Membership fees are never discounted (decision 2121): offered only so an old rule can be taken off them.
-      domains={domains.filter(domain => domain !== "membership" || (editing !== "new" && editing.domains.includes("membership")))} membershipOn={membershipOn} onDone={() => setEditing(null)} />;
+      domains={domains.filter(domain => domain !== "membership" || (editing !== "new" && (editing.domains ?? []).includes("membership")))} membershipOn={membershipOn} onDone={() => setEditing(null)} />;
   }
   const shown = (rules.data ?? []).filter(rule => (rule.archived_at !== null) === archived);
   return <ListLayout
@@ -58,7 +58,7 @@ export function DiscountsPanel({ makerspaceId, currency, domains, membershipOn, 
       {shown.map(rule => <ListRow key={rule.id} title={rule.name}
         identityContent={<span className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted">
           <BadgePercent aria-hidden="true" size={18} /></span>}
-        meta={`${describeDiscount(rule, currency)}${windowText(rule, spaceZone)}${rule.domains.includes("membership") ? ` · ${t`Not applied to membership fees`}` : ""}`}
+        meta={`${describeDiscount(rule, currency)}${windowText(rule, spaceZone)}${(rule.domains ?? []).includes("membership") ? ` · ${t`Not applied to membership fees`}` : ""}`}
         onClick={canEdit && !archived ? () => setEditing(rule) : undefined}
         right={<div className="flex flex-wrap items-center gap-2">
           <StatusPill label={archived ? t`Archived` : rule.is_active ? t`Active` : t`Paused`}

@@ -8,8 +8,8 @@ import { invalidateInventoryViews, invalidatePublicInventory } from "./queryInva
 const hooks = [
   ["panels/InventoryWorkspace.tsx", "create", "invalidate"],
   ["panels/InventoryWorkspace.tsx", "update", "invalidate"],
-  ["panels/InventoryWorkspace.tsx", "adjust", "invalidate"],
-  ["panels/InventoryWorkspace.tsx", "moveToFix", "invalidate"],
+  ["panels/useStockWrites.ts", "adjust", "invalidate"],
+  ["panels/useStockWrites.ts", "moveToFix", "invalidate"],
   ["panels/InventoryPanelParts.tsx", "action", "invalidateInventoryViews"],
   ["panels/NeedsFixShelf.tsx", "act", "invalidateInventoryViews"],
   ["panels/StocktakeSessionPanel.tsx", "action", "invalidateInventoryViews"],
@@ -63,8 +63,12 @@ it.each(hooks)("%s refreshes inventory after %s succeeds", (file, mutation, hand
 
 it("keeps stock-changing callbacks wired to the central invalidation", () => {
   const workspace = source("panels/InventoryWorkspace.tsx");
-  expect(workspace).toMatch(/const invalidate = \(\) => \{\s*void queryClient\.invalidateQueries\(\{ queryKey: allowancesKey\(makerspace\.id\) \}\);\s*invalidateInventoryViews\(/);
+  expect(workspace).toMatch(/const invalidate = \(\) => \{\s*void queryClient\.invalidateQueries\(\{ queryKey: allowancesKey\(makerspace\.id\) \}\);\s*(?:void queryClient\.invalidateQueries\(\{[^}]*\}\);\s*)*(?:return )?invalidateInventoryViews\(/);
   expect(workspace).toContain("useInventoryArchive(invalidate,");
+  // The two stock writes live in their own hook: it gets the same function, and a saved correction still calls it.
+  expect(workspace).toMatch(/useStockWrites\(\{[^}]*\binvalidate,\s*onAdjusted: updated => \{[^}]*\binvalidate\(\);/);
+  expect(successCallback("panels/useStockWrites.ts", "adjust")).toContain("onAdjusted(item)");
+  expect(successCallback("panels/useStockWrites.ts", "adjust")).toContain("else void invalidate()");
   const archive = "panels/useInventoryArchive.ts";
   for (const mutation of ["archive", "unarchive"]) {
     expect(successCallback(archive, mutation)).toContain("invalidate()");

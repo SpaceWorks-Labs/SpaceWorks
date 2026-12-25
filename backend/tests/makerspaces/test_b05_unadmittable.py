@@ -122,3 +122,9 @@ def test_an_applicant_cannot_cancel_while_staff_check_their_payment(monkeypatch)
     with pytest.raises(Exception, match="checking your payment"):
         views_admission.MemberAdmissionCancelView().post(SimpleNamespace(user=None), 1, 5)
     close.assert_not_called()
+
+
+def test_the_release_sweep_runs_wherever_admissions_expire():
+    from apps.space_controls.write_policy import READ_ONLY_OPERATIONS
+
+    assert {"membership_admission_expiry", "membership_admission_release"} <= READ_ONLY_OPERATIONS

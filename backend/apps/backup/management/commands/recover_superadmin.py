@@ -61,6 +61,10 @@ class Command(BaseCommand):
         self.stdout.write(link)
         self.stdout.write("Then set up two-step sign-in again. Your password has not changed." if has_password else
                           "This account still has no password, so this link is its only way in.")
+        self.stdout.write(f"The e-mail address of this account is {user.email}. Password resets go there."
+                          if user.email else "This account has no e-mail address, so nobody can reset its password.")
+        self.stdout.write("If that is not your address, correct it in /control/ and set a new password at once: "
+                          "someone else may have been signed in.")
         told, everyone = superadmin_recovery.tell_superadmins(user)
         if not told:
             self.stderr.write("No e-mail could be sent. Tell the other superadmins yourself.")

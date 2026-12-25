@@ -35,7 +35,7 @@ class Rows:
 
 @pytest.fixture
 def host(monkeypatch):
-    state = SimpleNamespace(done=[], told=2, everyone=2, allowed=True, password=True)
+    state = SimpleNamespace(done=[], told=2, everyone=2, allowed=True, password=True, email="root@space.example")
 
     def assert_recoverable(user):
         if not state.allowed:
@@ -47,7 +47,7 @@ def host(monkeypatch):
     state.mode = mode
     mode("normal")
     monkeypatch.setattr(command, "User", SimpleNamespace(objects=Rows(SimpleNamespace(
-        username="root", pk=1, has_usable_password=lambda: state.password))))
+        username="root", pk=1, email=state.email, has_usable_password=lambda: state.password))))
     monkeypatch.setattr(superadmin_recovery, "assert_recoverable", assert_recoverable)
     monkeypatch.setattr(superadmin_recovery, "recover", lambda user: state.done.append(user.username) or LINK)
     monkeypatch.setattr(superadmin_recovery, "tell_superadmins", lambda user: (state.told, state.everyone))
@@ -66,6 +66,13 @@ def test_the_right_name_prints_one_link_and_never_a_password(host, monkeypatch):
     out, err = run()
     assert host.done == ["root"] and out.count(LINK) == 1 and "30 minutes" in out
     assert "One-time displayed password" not in out and err == ""
+
+
+def test_it_names_the_address_resets_go_to(host, monkeypatch):
+    out = run(yes=True)[0]
+    assert "root@space.example" in out and "correct it in /control/ and set a new password at once" in out
+    command.User.objects.value.email = ""
+    assert "has no e-mail address" in run(yes=True)[0]
 
 
 @pytest.mark.parametrize("typed", ["", "Root", "someone"])

@@ -16,6 +16,10 @@ function refundedPart(value: Record<string, string | number | undefined>): strin
 /** Plain sentences explaining how the due figure was reached. */
 export function policySentence(snapshot: unknown): string | null {
   if (!snapshot || typeof snapshot !== "object") return null;
+  const shares = (snapshot as { shares?: unknown }).shares;
+  if (Array.isArray(shares) && shares.some(share => (share as { payment_time_unknown?: boolean })?.payment_time_unknown)) {
+    return t`We do not know when this was paid. It may have been before the deadline. Check before you refund.`;
+  }
   const difference = differenceSentence(snapshot as { shares?: unknown });
   if (difference) return difference;
   const value = policyFacts(snapshot as Record<string, unknown>);

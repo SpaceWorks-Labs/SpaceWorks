@@ -23,7 +23,7 @@ class ShopAuditTests(TestCase):
         order = SimpleNamespace(
             makerspace=SimpleNamespace(name="Shop"), lines=SimpleNamespace(all=lambda: []), pk=1, paid_at=None,
             is_guest=False, pickup_code="ABCD23", channel="pos", currency="inr", subtotal=Decimal("20"),
-            discount_total=Decimal("0"), tax_total=Decimal("2"), amount_due=Decimal("20"), status="collected",
+            discount_total=Decimal("0"), tax_total=Decimal("2"), amount_due=Decimal("20"), total=Decimal("20"), status="collected",
         )
         document = SimpleNamespace(tax_breakdown={"supplier_gstin": "frozen supplier", "title": "Tax invoice"})
         with (
@@ -77,7 +77,8 @@ class ShopAuditTests(TestCase):
 
     def test_invalid_report_dates_do_not_trigger_an_unbounded_export(self):
         with (
-            patch("apps.shop.views_staff_pos.staff_space", return_value=SimpleNamespace(timezone="UTC")),
+            patch("apps.shop.views_staff_pos.staff_space", return_value=SimpleNamespace(pk=1, timezone="UTC")),
+            patch("apps.makerspaces.member_unit_scope.require_space_wide"),
             patch("apps.operations.reports_shop.shop_summary") as summary,
         ):
             for value in ("invalid", "2026-02-30", "9999-12-31"):

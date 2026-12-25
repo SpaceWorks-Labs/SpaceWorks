@@ -38,7 +38,7 @@ ENTRIES = (
     P("tenant_migration.staff_roles_left_out", gettext_noop("Tenant migration staff role left out for a person without an address"),
       ("import_id", "role", "source_user_id")),
     P("tenant_migration.import_stopped", gettext_noop("Tenant migration import stopped for good by a superadmin"),
-      ("import_id", "source_archive_digest")),
+      ("import_id", "other_copy", "source_archive_digest")),
     P("tenant_migration.import_created", gettext_noop("Tenant migration import created"),
       ("format_version", "identity_count", "import_id", "source_archive_digest")),
     P("tenant_migration.import_read", gettext_noop("Tenant migration import read"),

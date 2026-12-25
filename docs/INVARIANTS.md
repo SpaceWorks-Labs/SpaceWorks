@@ -548,7 +548,9 @@ only platform operators and never promote an existing person.
   (`import_not_aborted`) unless this server signed the abort receipt of every import into it and none is running, because
   until then the old server could still switch over. The one exception is a hand-carried import that
   `offline_stop.stop_offline_import` ended (job `abandoned`, started offline, and no `MigrationPairing` names it): no old
-  server waits for its answer, so none is signed. A paired import always needs the receipt. The people the import
+  server waits for its answer, so none is signed. It never runs without `--other-copy`: whoever stops it says where another
+  copy is, and the audit entry keeps the answer. A paired import always needs the receipt; one that was paired after its
+  stop was interrupted can still get it, because `_abort_target_transaction` signs for a space that is already `aborted`. The people the import
   *created* go too, unless a sign-in, a platform
   role or any other row on this server still points at them (`aborted_import_purge._without_ties`); an account it only
   *linked* is never deleted. A person also stays when somebody restricted them here, or verified or registered an

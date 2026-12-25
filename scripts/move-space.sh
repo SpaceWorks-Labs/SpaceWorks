@@ -9,12 +9,15 @@ usage() {
   cat <<'USAGE'
 usage: scripts/move-space.sh key
        scripts/move-space.sh import <file> --sha256 <code> [options]
-       scripts/move-space.sh stop <number> [--confirm <name>]
+       scripts/move-space.sh stop <number> [--confirm <name> --other-copy old-server|file]
 
   key      Show the key of this server. Paste it into the export on the old server.
   import   Check the file that was downloaded from the old server, and import the space.
   stop     Give up an import that cannot be finished, and delete the unfinished space it made.
-           Without --confirm it deletes nothing and names the space to confirm.
+           Without both answers it deletes nothing and names the space to confirm.
+
+  --other-copy <where> For stop: the old server still has the space (old-server), or you have
+                       a file of it that you can import (file). Otherwise this is the only copy.
 
   --sha256 <code>      The SHA-256 the old server shows beside the move (16 characters or more).
   --admin <username>   The platform superadmin of this server. Needed only when there are several.
@@ -65,18 +68,22 @@ if [[ "$action" == key ]]; then
 fi
 
 if [[ "$action" == stop ]]; then
-  number="${1:-}" confirm='' admin=''
+  number="${1:-}" confirm='' admin='' copy=''
   [[ "$number" =~ ^[0-9a-fA-F-]{32,36}$ ]] || wrong_use 'Name the import number to stop.'
   shift
   while (($#)); do
-    [[ ( "$1" == --confirm || "$1" == --admin ) && $# -ge 2 && -n "$2" && "$2" != -* ]] || wrong_use "Unknown option or missing value: $1"
-    if [[ "$1" == --confirm ]]; then confirm="$2"; else admin="$2"; fi
+    [[ "$1" =~ ^--(confirm|admin|other-copy)$ && $# -ge 2 && -n "$2" && "$2" != -* ]] || wrong_use "Unknown option or missing value: $1"
+    case "$1" in
+      --confirm) confirm="$2" ;;
+      --admin) admin="$2" ;;
+      --other-copy) [[ "$2" == old-server || "$2" == file ]] || wrong_use '--other-copy is old-server or file.'; copy="$2" ;;
+    esac
     shift 2
   done
   deployment_services
   find_admin
   app "$APP_SERVICE" --role management python manage.py stop_portable_import "$number" --actor-id "$actor" \
-    ${confirm:+--confirm "$confirm"} < /dev/null || refuse 'The import was not stopped; the reason is above.'
+    ${confirm:+--confirm "$confirm"} ${copy:+--other-copy "$copy"} < /dev/null || refuse 'Not finished; the reason is above.'
   exit 0
 fi
 

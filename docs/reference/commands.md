@@ -127,7 +127,7 @@ Use the full, resolved path to the install directory.
 | `export_portable_tenant_dump` | A complete encrypted copy of one space as a PostgreSQL dump with its files, to keep or to open with your own tools. **Not for a move:** the import refuses it |
 | `export_tenant_migration_archive` | The move format, locked to this server's own platform key. Another server cannot open it; export from the **Self-host moves** screen |
 | `import_portable_tenant_dump --retry <import number>` | Finish a tenant import that stopped after it created the space, from the same archive |
-| `scripts/move-space.sh stop <import number>` | Give up an import from a file that cannot be finished, and delete the unfinished space it made. It asks for the short name of that space first |
+| `scripts/move-space.sh stop <import number>` | Give up an import from a file that cannot be finished, and delete the unfinished space it made. It asks for the short name of that space first, and where another copy is (`--other-copy old-server` or `file`) |
 | `stop_portable_import <import number>` | What `move-space.sh stop` runs. It never touches a space that was switched on, or an import whose old server waits for a receipt |
 | `recover_source_migration_gate` | Reopen an expired or orphaned source migration gate; earlier archives can then no longer retire the space |
 | `rls_status`, `rls_sync` | Row-level security mode and policies |

@@ -105,7 +105,8 @@ def test_several_superadmins_are_named(server):
 
 
 @pytest.mark.parametrize("args", [["export"], ["import"], ["import", "a", "b"], ["import", "a", "--slgu", "x"], [],
-                                  ["stop"], ["stop", "abc"], ["stop", "1" * 32, "--now"], ["stop", "1" * 32, "--confirm"]])
+                                  ["stop"], ["stop", "abc"], ["stop", "1" * 32, "--now"], ["stop", "1" * 32, "--confirm"],
+                                  ["stop", "1" * 32, "--confirm", "forge", "--other-copy", "nowhere"]])
 def test_wrong_use_shows_the_help(server, args):
     done, log = server[0](*args)
     assert done.returncode == 64 and "usage:" in done.stderr and log == ""
@@ -116,9 +117,10 @@ def test_stop_needs_no_file_and_passes_the_name_that_was_typed(server):
     done, log = server[0]("stop", number)
     command = log.splitlines()[-1]
     assert done.returncode == 0 and f"stop_portable_import {number} --actor-id 7" in command, done.stderr
-    assert "--confirm" not in command
-    done, log = server[0]("stop", number, "--confirm", "forge", FAIL="1")
-    assert done.returncode == 1 and "was not stopped" in done.stderr and log.splitlines()[-1].strip().endswith("--confirm forge")
+    assert "--confirm" not in command and "--other-copy" not in command
+    done, log = server[0]("stop", number, "--confirm", "forge", "--other-copy", "file", FAIL="1")
+    assert done.returncode == 1 and "Not finished" in done.stderr
+    assert log.splitlines()[-1].strip().endswith("--confirm forge --other-copy file")
 
 
 def test_the_script_uses_options_the_import_has():

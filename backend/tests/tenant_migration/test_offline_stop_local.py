@@ -28,16 +28,18 @@ def stop(monkeypatch):
     """The real function with stubbed rows; `done` is the order of what it changed."""
     done, saved = [], []
 
-    def run(*, status=Status.FAILED, state="importing", offline=True, paired=False, lock=True, confirm="forge", job=True):
+    def run(*, status=Status.FAILED, state="importing", offline=True, paired=False, lock=True, confirm="forge", copy="file", signed=False,
+            job=True):
         space = state and SimpleNamespace(pk=3, name="Forge", slug="forge", lifecycle_state=state)
         row = SimpleNamespace(pk="job-1", status=status, target_makerspace=space, target_makerspace_id=3, terminal_at=None,
                               run_request={"offline": True} if offline else {}, source_archive_digest="a" * 64,
                               save=lambda update_fields: saved.append(update_fields))
         monkeypatch.setattr(offline_stop.TenantImportJob, "objects", Rows([row] if job else []))
         monkeypatch.setattr(offline_stop.MigrationPairing, "objects", Rows([1] if paired else []))
+        monkeypatch.setattr(offline_stop.MigrationReceipt, "objects", Rows([1] if signed else []))
         monkeypatch.setattr(offline_stop, "import_run_lock", lambda _pk: nullcontext(SimpleNamespace(acquired=lock)))
         monkeypatch.setattr(offline_stop, "lock_makerspace", lambda _pk, role: done.append("space lock") or space)
-        offline_stop.stop_offline_import(object(), "job-1", confirm)
+        offline_stop.stop_offline_import(object(), "job-1", confirm, copy)
         return row
 
     def moved(_pk, expected, new):
@@ -48,13 +50,14 @@ def stop(monkeypatch):
     monkeypatch.setattr(offline_stop, "_abort", offline_stop._abort.__wrapped__)  # without its transaction
     monkeypatch.setattr(offline_stop, "lock_archive", lambda _digest: done.append("archive lock"))
     monkeypatch.setattr(target_state, "transition_target", moved)
-    monkeypatch.setattr(offline_stop.audit, "record", lambda _actor, action, **_kw: done.append(action))
+    monkeypatch.setattr(offline_stop.audit, "record", lambda _actor, action, **kw: done.append((action, kw["meta"]["other_copy"])))
     monkeypatch.setattr("apps.tenant_migration.object_import.rollback_import_objects", lambda _job: done.append("files"))
     monkeypatch.setattr("apps.makerspaces.lifecycle_purge.purge", lambda _space, _actor: done.append("purge"))
     return run, done
 
 
-ALL = ["superadmin", "archive lock", "space lock", "importing to aborted", "tenant_migration.import_stopped", "files", "purge"]
+STOPPED = ("tenant_migration.import_stopped", "file")
+ALL = ["superadmin", "archive lock", "space lock", "importing to aborted", STOPPED, "files", "purge"]
 
 
 @pytest.mark.parametrize("status", [Status.FAILED, Status.COMPLETED, Status.ABANDONED])
@@ -66,7 +69,67 @@ def test_an_import_that_stopped_is_aborted_and_what_it_made_is_deleted(stop, sta
 def test_a_deletion_that_was_interrupted_goes_on(stop):
     run, done = stop
     run(status=Status.ABANDONED, state="aborted")
-    assert done == ["superadmin", "archive lock", "space lock", "files", "purge"]
+    assert done == ["superadmin", "archive lock", "space lock", STOPPED, "files", "purge"]
+
+
+def test_a_stop_that_was_interrupted_and_then_paired_goes_on_once_the_receipt_is_signed(stop):
+    """backend-B07-r7 F3: before the receipt the old server waits, so the screen signs it first."""
+    run, done = stop
+    with pytest.raises(SelfHostImportError, match="on the screen"):
+        run(status=Status.ABANDONED, state="aborted", paired=True)
+    assert done == ["superadmin"]
+    run(status=Status.ABANDONED, state="aborted", paired=True, signed=True)
+    assert done[-2:] == ["files", "purge"]
+
+
+def test_storage_that_does_not_answer_leaves_a_stop_that_can_be_repeated(stop, monkeypatch):
+    run, done = stop
+
+    def dead(_job):
+        raise OSError("storage")
+
+    with monkeypatch.context() as broken:
+        broken.setattr("apps.tenant_migration.object_import.rollback_import_objects", dead)
+        with pytest.raises(SelfHostImportError, match="stopped, but the space is not deleted yet") as refused:
+            run()
+    assert refused.value.code == "not_deleted_yet" and "purge" not in done
+    run(status=Status.ABANDONED, state="aborted")
+    assert done[-2:] == ["files", "purge"]
+
+
+@pytest.mark.parametrize("copy", ["", "nowhere"])
+def test_nothing_is_deleted_until_somebody_says_where_the_other_copy_is(stop, copy):
+    """backend-B07-r7 F1: this server cannot see whether the old one still has the space."""
+    run, done = stop
+    with pytest.raises(SelfHostImportError) as refused:
+        run(copy=copy)
+    text = str(refused.value)
+    assert refused.value.code == "confirm_needed" and done == ["superadmin"]
+    assert "may be the only copy" in text and "the old server still has it" in text and "--other-copy" in text
+
+
+@pytest.mark.parametrize("status, state, signs", [
+    (Status.ABANDONED, "aborted", True), (Status.COMPLETED, "aborted", False), (Status.ABANDONED, "active", False)])
+def test_the_screen_signs_for_an_import_that_was_stopped_before_it_was_paired(monkeypatch, status, state, signs):
+    """The real step behind "stop for good": a space that is already aborted can never go live."""
+    from apps.tenant_migration import target_cutover
+    from apps.tenant_migration.protocol_errors import TransitionConflictError
+    job = SimpleNamespace(status=status, Status=Status)
+    receipt = SimpleNamespace(**dict.fromkeys(("migration_id", "receipt_id", "signer_fingerprint", "source_deployment_id",
+                                               "target_deployment_id", "format_version"), "x"))
+    space = SimpleNamespace(pk=3)
+    monkeypatch.setattr(target_cutover, "lock_archive", lambda _digest: None)
+    monkeypatch.setattr(target_cutover, "_lock_target_scope", lambda pairing, _job: (pairing, job, space))
+    monkeypatch.setattr(target_cutover.MigrationReceipt, "objects", Rows())
+    monkeypatch.setattr(target_cutover, "require_no_other_copy", lambda _pairing: None)
+    monkeypatch.setattr(target_state, "target_has_state", lambda _pk, wanted: wanted == state)
+    monkeypatch.setattr(target_state, "transition_target", lambda *_args: 0)
+    monkeypatch.setattr(target_cutover, "issue_local_receipt", lambda *_args: receipt)
+    monkeypatch.setattr(target_cutover, "persisted_envelope", lambda row: row)
+    monkeypatch.setattr(target_cutover.audit, "record", lambda *_args, **_kw: None)
+    sign = target_cutover._abort_target_transaction.__wrapped__
+    with nullcontext() if signs else pytest.raises(TransitionConflictError):
+        assert sign(pairing=SimpleNamespace(archive_digest="a" * 64), import_job=job, actor=object()) is receipt
 
 
 @pytest.mark.parametrize("case, code", [
@@ -88,9 +151,9 @@ def test_a_space_that_goes_live_in_between_is_not_touched(stop, monkeypatch):
     live = SimpleNamespace(pk=3, name="Forge", slug="forge", lifecycle_state="active")
     real = run.__globals__["offline_stop"]._abort
 
-    def late(actor, job):
+    def late(actor, job, other_copy):
         monkeypatch.setattr(offline_stop, "lock_makerspace", lambda _pk, role: live)
-        real(actor, job)
+        real(actor, job, other_copy)
 
     monkeypatch.setattr(offline_stop, "_abort", late)
     with pytest.raises(SelfHostImportError, match="switched on"):

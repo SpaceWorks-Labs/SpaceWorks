@@ -130,7 +130,7 @@ def abort_target(*, pairing, import_job, actor):
 @transaction.atomic
 def _abort_target_transaction(*, pairing, import_job, actor):
     lock_archive(pairing.archive_digest)
-    pairing, _job, target = _lock_target_scope(pairing, import_job)
+    pairing, job, target = _lock_target_scope(pairing, import_job)
     existing = MigrationReceipt.objects.filter(
         pairing=pairing,
         operation=MigrationReceipt.Operation.TARGET_ABORT,
@@ -143,7 +143,9 @@ def _abort_target_transaction(*, pairing, import_job, actor):
             )
         return persisted_envelope(existing)
     require_no_other_copy(pairing)
-    if target_state.transition_target(
+    # offline_stop may have ended the import before it was paired here; an aborted space can never go live.
+    ended = job.status == job.Status.ABANDONED and target_state.target_has_state(target.pk, target_state.ABORTED)
+    if not ended and target_state.transition_target(
         target.pk, target_state.IMPORTING, target_state.ABORTED
     ) != 1:
         raise TransitionConflictError(

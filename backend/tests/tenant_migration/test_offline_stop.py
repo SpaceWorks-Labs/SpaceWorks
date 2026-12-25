@@ -50,14 +50,53 @@ def test_an_import_that_cannot_be_finished_is_stopped_and_imported_again(move_ke
         assert Makerspace.objects.filter(pk=first.pk, lifecycle_state="importing").exists()
 
         call_command("stop_portable_import", str(job.pk), f"--actor-id={root.pk}", "--confirm=cmd-stop-first",
+                     "--other-copy=file",
                      stdout=io.StringIO())
         assert not Makerspace.objects.filter(pk=first.pk).exists() and not User.objects.filter(pk=person).exists()
         assert not TenantImportJob.objects.filter(pk=job.pk).exists()
-        assert AuditLog.objects.filter(action="tenant_migration.import_stopped", actor=root).count() == 1
+        assert AuditLog.objects.get(action="tenant_migration.import_stopped", actor=root).meta["other_copy"] == "file"
 
         bring("cmd-stop-second")
         assert Makerspace.objects.get(slug="cmd-stop-second").lifecycle_state == "active"
         live = TenantImportJob.objects.get(target_makerspace__slug="cmd-stop-second")
         with pytest.raises(CommandError, match="already_live"):
             call_command("stop_portable_import", str(live.pk), f"--actor-id={root.pk}", "--confirm=cmd-stop-second",
+                         "--other-copy=file",
                          stdout=io.StringIO())
+
+
+def test_a_stop_that_was_interrupted_and_then_paired_can_still_be_ended(monkeypatch, settings):
+    """backend-B07-r7 F3: the old server gets its receipt, and the space goes."""
+    from cryptography.fernet import Fernet
+
+    from apps.tenant_migration import cutover
+    from apps.tenant_migration.offline_stop import stop_offline_import
+    from apps.tenant_migration.selfhost_move_import import SelfHostImportError
+    from tests.tenant_migration.protocol_helpers import import_job, target_pairing
+
+    settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode("ascii")
+    root = superadmin("stop-then-paired")
+    pairing, _source, _key = target_pairing(root)
+    job = import_job(pairing, status="failed")
+    TenantImportJob.objects.filter(pk=job.pk).update(run_request={"offline": True})
+    space = job.target_makerspace
+
+    def stop():
+        return stop_offline_import(root, job.pk, space.slug, "old-server")
+
+    def dead(_job):
+        raise OSError("storage")
+
+    with monkeypatch.context() as unpaired:
+        unpaired.setattr("apps.tenant_migration.offline_stop.is_hand_carried", lambda _job: True)  # not paired yet
+        unpaired.setattr("apps.tenant_migration.object_import.rollback_import_objects", dead)
+        with pytest.raises(SelfHostImportError, match="not deleted yet"):
+            stop()
+    space.refresh_from_db()
+    assert space.lifecycle_state == "aborted"
+    with pytest.raises(SelfHostImportError, match="on the screen"):
+        stop()
+    receipt = cutover.abort_target(pairing=pairing, import_job=job, actor=root)
+    assert receipt["payload"]["operation"] == "target_abort"
+    stop()
+    assert not Makerspace.objects.filter(pk=space.pk).exists()

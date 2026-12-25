@@ -83,3 +83,74 @@ def test_the_handover_says_that_the_old_label_was_revoked(boxed):
     _new_code(client, space, box)
     assert unmatched_box_text(space.pk, old.payload, "other") == SAYS_REVOKED
     assert unmatched_box_text(space.pk, "never-printed", "other") == "other"
+
+
+@pytest.fixture
+def lent(db, monkeypatch):
+    from unittest.mock import Mock
+
+    from tests.return_helpers import authenticated_client, make_member, make_product, make_space
+    monkeypatch.setattr("apps.evidence.storage.object_exists", Mock(return_value=True))
+    space = make_space("l1-lent")
+    actor = make_member("l1-lent-staff", space)
+    box = Box.objects.create(makerspace=space, label="Blue bin")
+    old = QrCode.objects.create(makerspace=space, payload=box.code, target_type="box", target_id=box.pk)
+    return space, actor, authenticated_client(actor), box, old, make_product(space)
+
+
+def _replace_label(client, space, box, old):
+    assert client.post(reverse("qr-revoke", args=[old.pk])).status_code == 200
+    assert _new_code(client, space, box).status_code == 201
+    box.refresh_from_db()
+
+
+def _return_with(client, row, evidence, code):
+    from tests.return_helpers import return_payload, return_url
+    return client.post(return_url(row), return_payload(row, evidence, box_code=code), format="json")
+
+
+def test_a_new_code_while_the_box_is_in_an_accepted_request(lent):
+    """r3 F4: the request holds the box, not the code; it is issued and returned with the new one."""
+    from apps.hardware_requests import workflow
+    from apps.hardware_requests.workflow_errors import BoxValidationError
+    from tests.accounts.account_factories import make_membership
+    from tests.return_helpers import make_accepted_request, make_issue_evidence, make_return_evidence
+    space, actor, client, box, old, product = lent
+    product.available_quantity, product.reserved_quantity = 9, 1
+    product.save()
+    row = make_accepted_request(space, product, 1)
+    make_membership(row.requester, space)
+    row = workflow.assign_box(actor, row, box.code)
+    _replace_label(client, space, box, old)
+    row.refresh_from_db()
+    assert row.assigned_box_id == box.pk
+    with pytest.raises(BoxValidationError) as refused:
+        workflow.assign_box(actor, row, old.payload)
+    assert (str(refused.value), refused.value.replay_code) == (SAYS_REVOKED, "qr_revoked")
+    row = workflow.assign_box(actor, row, box.code)
+    row = workflow.issue_request(actor, row, make_issue_evidence(space, actor).pk)
+    assert row.status == "issued"
+    assert _return_with(client, row, make_return_evidence(space, actor), box.code).status_code == 200
+
+
+def test_a_new_code_while_the_box_is_out(lent):
+    """r3 F4: a return with the old label is refused with the reason; the same return goes through with the new one."""
+    from apps.hardware_requests import workflow
+    from apps.hardware_requests.models import HardwareRequest
+    from apps.hardware_requests.workflow_errors import ReturnValidationError
+    from tests.return_helpers import make_issued_request, make_return_evidence, return_payload
+    space, actor, client, box, old, product = lent
+    row = make_issued_request(space, actor, [(product, 1)])
+    HardwareRequest.objects.filter(pk=row.pk).update(assigned_box=box)
+    row.refresh_from_db()
+    _replace_label(client, space, box, old)
+    evidence = make_return_evidence(space, actor)
+    refused = _return_with(client, row, evidence, old.payload)
+    assert (refused.status_code, refused.data["detail"]) == (400, SAYS_REVOKED)
+    with pytest.raises(ReturnValidationError) as reason:
+        body = return_payload(row, evidence, box_code=old.payload)
+        workflow.return_items(actor, row, evidence.pk, body["remark"], old.payload, body["resolutions"])
+    assert reason.value.replay_code == "qr_revoked"
+    assert _return_with(client, row, evidence, box.code).status_code == 200
+    row.refresh_from_db()
+    assert row.status == "returned"

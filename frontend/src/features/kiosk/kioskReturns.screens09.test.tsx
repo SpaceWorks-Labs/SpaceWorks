@@ -55,7 +55,7 @@ describe("online issue of tracked tools (screens-09 F1)", () => {
   it.each([
     [400, "validation_error", "qr_mismatch", /not one of the tools on this request/],
     [409, "invalid_transition", "qr_mismatch", /not one of the tools on this request/],
-    [400, "validation_error", "qr_revoked", /no longer in use/],
+    [400, "validation_error", "qr_revoked", /no longer in use. Ask a manager for the current label/],
     [400, "validation_error", "evidence_invalid", /Take a new photo/],
   ])("names what is wrong for %s %s %s", (status, code, reason, text) => {
     expect(api.kioskOperationError(new StructuredApiError(status, { code, reason, detail: "x" }), "fallback")).toMatch(text);

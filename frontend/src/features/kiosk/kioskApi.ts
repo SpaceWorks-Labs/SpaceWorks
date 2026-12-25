@@ -91,7 +91,7 @@ export function kioskOperationError(error: unknown, fallback: string) {
   }
   // `reason` names what the workflow refused, beside its broader code (screens-09 F1).
   if (error.body.reason === "qr_mismatch") return t`A scanned label is not one of the tools on this request, or that tool is not free to lend. Check the tool labels and scan them again.`;
-  if (error.body.reason === "qr_revoked") return t`A scanned label is no longer in use. Ask a manager for the tool's current label.`;
+  if (error.body.reason === "qr_revoked") return t`A scanned label is no longer in use. Ask a manager for the current label.`;
   if (error.body.reason === "evidence_invalid") return t`The photo can't be used. Take a new photo.`;
   if (["box_mismatch", "box_validation_error", "box_unavailable"].includes(error.code ?? "")) {
     return t`Check that the box belongs to this request and is available.`;

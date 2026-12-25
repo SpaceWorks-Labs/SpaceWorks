@@ -93,7 +93,8 @@ def mapped_failure(exc, kind):
     )
     for cls, code in class_codes:
         if isinstance(exc, cls):
-            return ReplayFailure(code)
+            named = getattr(exc, "replay_code", None)
+            return ReplayFailure(named if named in CATALOG else code)
     if isinstance(exc, APIException) and 400 <= exc.status_code < 500 and exc.status_code != 429:
         return ReplayFailure("permission_revoked" if exc.status_code in (401, 403) else "domain_invalid")
     if isinstance(exc, errors.WorkflowRefusal):

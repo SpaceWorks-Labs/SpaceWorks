@@ -43,6 +43,11 @@ def unmatched_box_text(space_id, code, otherwise):
     return revoked_label_text() if old else otherwise
 
 
+def unmatched_box_reason(text):
+    """What a kiosk is told beside `text`: a replaced label is not a wrong box (journeys-leads-2-r3 F4)."""
+    return "qr_revoked" if text == revoked_label_text() else "box_mismatch"
+
+
 def check_box_label(box):
     # Box.code is the legacy label. Some legacy boxes have no QrCode row,
     # but a registered label must remain active and linked to this box.

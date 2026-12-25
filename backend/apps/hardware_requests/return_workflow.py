@@ -11,7 +11,7 @@ from apps.evidence.finalization import charge_storage_once, lock_evidence_for_at
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests import notifications
 from apps.hardware_requests.direct_loan_return_details import is_return_replay, return_operation
-from apps.hardware_requests.handover_boxes import unmatched_box_text
+from apps.hardware_requests.handover_boxes import unmatched_box_reason, unmatched_box_text
 from apps.hardware_requests.models import (
     PublicToolLoan,
     ReturnEvent,
@@ -119,8 +119,8 @@ def _require_returnable(locked):
 def _matching_box(locked, box_code):
     box = Box.objects.filter(makerspace=locked.makerspace, code=box_code).first()
     if box is None or box.pk != locked.assigned_box_id:
-        raise ReturnValidationError(unmatched_box_text(
-            locked.makerspace_id, box_code, gettext("Scanned box does not match this loan.")), replay_code="box_mismatch")
+        text = unmatched_box_text(locked.makerspace_id, box_code, gettext("Scanned box does not match this loan."))
+        raise ReturnValidationError(text, replay_code=unmatched_box_reason(text))
     return box
 
 

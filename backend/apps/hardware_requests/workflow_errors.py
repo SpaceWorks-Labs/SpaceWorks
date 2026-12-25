@@ -33,6 +33,10 @@ class ReturnValidationError(WorkflowRefusal):
 class BoxValidationError(Exception):
     """Bad box input (unknown/inactive box code) - maps to 400."""
 
+    def __init__(self, message, *, replay_code=None):
+        super().__init__(message)
+        self.replay_code = replay_code
+
 
 class BoxUnavailable(Exception):
     """Box is already out on another active loan - maps to 409."""

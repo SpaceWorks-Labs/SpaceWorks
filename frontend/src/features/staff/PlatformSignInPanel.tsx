@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { Link } from "react-router-dom";
 import { AuthLayout } from "../../components/layouts";
-import { AuthShowcase } from "../auth/AuthShowcase";
 import { PasswordInput } from "../auth/PasswordInput";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+
+const AuthShowcase = lazy(() => import("../auth/AuthShowcase").then((m) => ({ default: m.AuthShowcase })));
 
 /**
  * The platform superadmin's own sign-in (`?context=platform`). It is the only separate

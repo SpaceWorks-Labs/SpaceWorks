@@ -1,10 +1,25 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "../../test/axe";
 import { LayoutGalleryExample } from "./LayoutGalleryExamples";
 import { AuthLayout } from "./AuthLayout";
 
+const screenIsWide = (matches: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
+  matches, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+}));
+
 describe("AuthLayout", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("does not mount the showcase on a screen too narrow to show it", () => {
+    screenIsWide(false);
+    render(<AuthLayout state={{ status: "ready" }} title="Sign in" brand={{ showcase: <span data-testid="sample" /> }} form={<p>Form</p>} />);
+    expect(screen.queryByTestId("sample")).toBeNull();
+  });
+  it("mounts it where the panel shows it", () => {
+    screenIsWide(true);
+    render(<AuthLayout state={{ status: "ready" }} title="Sign in" brand={{ showcase: <span data-testid="sample" /> }} form={<p>Form</p>} />);
+    expect(screen.getByTestId("sample")).toBeInTheDocument();
+  });
   it("renders slots, one heading, one main and a focusable skip target", async () => {
     const { container } = render(<LayoutGalleryExample example="Auth" />);
     expect(screen.getByText("Sample content")).toBeInTheDocument();
@@ -35,6 +50,7 @@ describe("AuthLayout", () => {
     expect(container.querySelector("#main-content")).toBeInTheDocument();
   });
   it("draws the Space Works panel as a Deep Ink island with one accent phrase, one logo and the facets", () => {
+    screenIsWide(true);
     const { container } = render(<LayoutGalleryExample example="Auth" />);
     const panel = screen.getByRole("complementary", { name: "Space Works" });
     expect(panel).toHaveClass("sw-auth-brand", "sw-island-dark", "sw-field-ink");

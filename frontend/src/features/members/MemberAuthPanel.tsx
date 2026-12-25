@@ -1,11 +1,10 @@
 import { t } from "@lingui/core/macro";
 import { MfaFlow } from "../auth/MfaFlow";
 import { isMfaChallenge, type MfaChallenge } from "../auth/mfaApi";
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AuthLayout } from "../../components/layouts";
 import { SegmentedControl } from "../../components/ui";
 import { AuthStepCard } from "../auth/AuthStepCard";
-import { AuthShowcase } from "../auth/AuthShowcase";
 import { PasswordInput } from "../auth/PasswordInput";
 import { PasswordStrength } from "../auth/PasswordStrength";
 import {
@@ -30,6 +29,8 @@ import type { UsernameStatus } from "../profile/username/usernameApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { Smartphone } from "lucide-react";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+
+const AuthShowcase = lazy(() => import("../auth/AuthShowcase").then((m) => ({ default: m.AuthShowcase })));
 
 export function MemberAuthPanel({
   onAuthenticated,
@@ -254,7 +255,7 @@ export function MemberAuthPanel({
   // UIUX-AUDIT-1.0.0 (UX-A): Enter in the Email field must not fire a password sign-in this space does not offer.
   const form = <form onSubmit={(event) => { event.preventDefault(); if (mode === "signup" || passwordLogin) void submit(); }}>
     <fieldset className="grid gap-4" disabled={pending}>
-      <p className="text-sm text-muted">{mode === "signup" ? t`Use one global account across every makerspace you join.`
+      <p className="text-sm text-muted">{mode === "signup" ? t`Use one global account across every makerspace you join. Borrowed at the desk before? Ask staff for an account link.`
         : passwordLogin ? t`Sign in to manage memberships, waivers, visits, and payments.`
         : t`This space signs members in through an identity provider.`}</p>
       {mode === "signup" ? <label className="grid gap-2 text-sm font-semibold" htmlFor="member-name">{t`Name`}<input id="member-name" className="desk-input w-full" autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required />

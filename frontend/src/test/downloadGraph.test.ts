@@ -1,0 +1,24 @@
+/** aud-webperf F1-F3: code that a surface does not draw stays out of what it downloads first. */
+import { describe, expect, it } from "vitest";
+import { staticImports } from "./staticImports";
+
+describe("static import graph", () => {
+  it("keeps the card designer out of the staff console until a card page is opened", () => {
+    const files = staticImports("features/staff/StaffApp.tsx");
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.filter((file) => file.startsWith("components/card-designer/"))).toEqual([]);
+  });
+
+  it("keeps the kiosk desk, the scanner and the request panel out of every page's first load", () => {
+    const files = staticImports("main.tsx");
+    expect(files).toContain("AppRoutes.tsx");
+    for (const file of ["features/kiosk/ScannerPage.tsx", "features/kiosk/PublicDeskKioskPage.tsx",
+      "features/inventory/PublicRequestPanel.tsx"]) expect(files).not.toContain(file);
+  });
+
+  it("keeps the sign-in showcase in its own chunk", () => {
+    for (const entry of ["features/members/MemberArea.tsx", "features/staff/StaffApp.tsx"]) {
+      expect(staticImports(entry)).not.toContain("features/auth/AuthShowcase.tsx");
+    }
+  });
+});

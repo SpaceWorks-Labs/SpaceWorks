@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { BrandFacets } from "../BrandFacets";
 import { MakerspaceBrand } from "../MakerspaceBrand";
 import { AnimatedLogoMark } from "../brand/AnimatedLogoMark";
 import { PageHeader, SegmentedControl } from "../ui";
 import type { SegmentedControlProps } from "../ui";
 import { LayoutFrame, QueryContent } from "./LayoutFrame";
+import { useLayoutMedia } from "./useLayoutMedia";
 import type { LayoutProps } from "./types";
 
 export type AuthLayoutProps = LayoutProps & {
@@ -26,6 +27,8 @@ export type AuthLayoutProps = LayoutProps & {
 export function AuthLayout({ brand, eyebrow, title, modeSwitch, social, dividerLabel = t`or with email`, form, legal,
   standalone = true, width, ...query }: AuthLayoutProps) {
   const tenant = brand.tenant;
+  // Not only hidden by CSS below xl: not mounted, so a phone downloads none of the showcase or what it loads.
+  const wide = useLayoutMedia("(min-width: 1280px)");
   return <LayoutFrame standalone={standalone} width={width}>
     <div className="sw-auth">
       <div className="flex min-w-0 flex-col">
@@ -51,7 +54,7 @@ export function AuthLayout({ brand, eyebrow, title, modeSwitch, social, dividerL
         className={`sw-auth-brand relative min-w-0 flex-col justify-center overflow-hidden rounded-[28px] p-6 xl:p-10 ${tenant ? "sw-field-brand" : "sw-island-dark sw-field-ink"}`}>
         <p className="sw-auth-phrase relative z-10 max-w-lg break-words font-accent text-2xl font-semibold xl:text-5xl xl:leading-[56px] min-[1680px]:text-[64px] min-[1680px]:leading-[72px]">
           {brand.headline ?? t`Less searching. More making.`}</p>
-        {brand.showcase ? <div aria-hidden="true" inert className="sw-auth-showcase sw-island-dark relative z-10 mt-10 hidden min-w-0 max-w-md xl:grid xl:gap-4 [&>*]:shadow-overlay">{brand.showcase}</div> : null}
+        {brand.showcase && wide ? <div aria-hidden="true" inert className="sw-auth-showcase sw-island-dark relative z-10 mt-10 hidden min-w-0 max-w-md xl:grid xl:gap-4 [&>*]:shadow-overlay"><Suspense fallback={null}>{brand.showcase}</Suspense></div> : null}
         {tenant ? null : <BrandFacets size="md" className="absolute -bottom-[88px] -right-6 h-auto w-[216px] xl:-bottom-[72px] xl:-right-12 xl:w-[360px] min-[1680px]:w-[440px]" />}
       </aside>
     </div>

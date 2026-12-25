@@ -22,8 +22,8 @@ import { ReportProblem } from "../repairs/ReportProblem";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** The "Use this machine" sheet: what a session costs and its rules, then Start. */
-function StartSheet({ preview, onStart, starting, error, makerspaceId, eventId, onEvent, timeZone }: {
-  preview: SessionPreview; onStart: () => void; starting: boolean; error?: string; timeZone?: string;
+function StartSheet({ testsHref, preview, onStart, starting, error, makerspaceId, eventId, onEvent, timeZone }: {
+  testsHref: string; preview: SessionPreview; onStart: () => void; starting: boolean; error?: string; timeZone?: string;
   makerspaceId?: number; eventId: string; onEvent: (eventId: string) => void;
 }) {
   return <section className="desk-panel grid gap-4 p-5" aria-labelledby="use-machine-title">
@@ -41,6 +41,7 @@ function StartSheet({ preview, onStart, starting, error, makerspaceId, eventId, 
     <p className="text-sm text-muted">{t`A session you forget to stop ends by itself at the longest length, when you check out or at closing time.`}{preview.billing ? t` The price shown is the price used; staff confirm any charge.` : ""}</p>
     <EventPurposePicker makerspaceId={makerspaceId} value={eventId} onChange={onEvent} disabled={starting} />
     {preview.can_start ? null : <LiveStatus as="div"><Callout size="inline" tone="warn" lead={refusalText(preview.refusal)} /></LiveStatus>}
+    {preview.refusal?.code === "machine_quiz_required" ? <RouteLink className="desk-button min-h-11 justify-self-start" href={testsHref}>{t`Take the test`}</RouteLink> : null}
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     <button type="button" className="desk-button-brand min-h-12 justify-self-stretch sm:justify-self-start"
       disabled={!preview.can_start || starting} onClick={onStart}>{starting ? <><BoxArt size={16} mono />{t`Starting…`}</> : t`Start session`}</button>
@@ -80,7 +81,7 @@ function UseMachine({ machineId, context }: { machineId: number; context: Member
       {live ? null : <MachineTypeGuide makerspaceId={context.makerspaceId} typeId={data.machine_type_id} when="session_start" />}
       {live ? <SessionTimerCard session={live} maxMinutes={data.max_minutes} onStop={() => stop.mutate(live.id)} stopping={stop.isPending}
         error={stop.isError ? sessionErrorMessage(stop.error) : undefined} />
-        : <StartSheet preview={data} onStart={() => start.mutate(data.digest)} starting={start.isPending}
+        : <StartSheet testsHref={`${context.path("member")}#tests`} preview={data} onStart={() => start.mutate(data.digest)} starting={start.isPending}
           makerspaceId={context.makerspaceId} eventId={eventId} onEvent={setEventId} timeZone={context.timeZone}
           error={start.isError ? sessionErrorMessage(start.error) : undefined} />}
       {stop.isError && !live ? <p role="alert" className="text-sm text-danger">{sessionErrorMessage(stop.error)}</p> : null}

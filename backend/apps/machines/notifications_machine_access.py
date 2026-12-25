@@ -15,7 +15,7 @@ from apps.integrations.email_templates import render
 from apps.integrations.email_templates_registry_helpers import bag
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_sources import NotificationSource, register_source
-from apps.makerspaces.local_time import to_local
+from apps.makerspaces.local_time import clock_text
 
 KIND = "machines.access_grant"
 WORDS = {"granted": gettext_noop("granted"), "revoked": gettext_noop("revoked")}
@@ -49,16 +49,18 @@ def eligible(envelope):
 @safe_adapter
 def notify_access(grant, event):
     space = grant.makerspace
-    expiry = to_local(space, grant.expires_at).isoformat() if grant.expires_at else ""
+    expiry = clock_text(space.timezone, grant.expires_at) if grant.expires_at else ""
     context = {"makerspace": bag(name=space.name), "event_name": event,
                "subject": bag(id=grant.pk, name=label(grant), expires_at=expiry)}
     if event == "expiring":
         own = content(render(space, "certifications", "requester", event, context))
     else:
         what = gettext(WORDS[event])
+        # A grant without an end says nothing about one: "Expiry: none." under a revoked access reads as if it went on.
+        text = (gettext("Your access to %(name)s was %(what)s. Expiry: %(expiry)s.") if expiry
+                else gettext("Your access to %(name)s was %(what)s."))
         own = {"subject": gettext("Machine access %(what)s") % {"what": what},
-               "text": gettext("Your access to %(name)s was %(what)s. Expiry: %(expiry)s.") % {
-                   "name": label(grant), "what": what, "expiry": expiry or gettext("none")}}
+               "text": text % {"name": label(grant), "what": what, "expiry": expiry}}
     own["link"] = local_link(space, "member")
     scope = NotificationScope(machine=grant.machine_id) if grant.machine_id else NotificationScope(
         machine_type=grant.machine_type_id)

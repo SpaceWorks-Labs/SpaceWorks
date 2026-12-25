@@ -45,6 +45,7 @@ class RequiredMachineTestSerializer(serializers.Serializer):
     machine_id = serializers.IntegerField()
     machine_name = serializers.CharField()
     quiz_title = serializers.CharField(allow_null=True)
+    quiz_id = serializers.IntegerField(allow_null=True, help_text="The test to open; null while it cannot be taken.")
     passed = serializers.BooleanField()
 
 
@@ -100,4 +101,6 @@ def _required_tests(user, space, ids, type_ids):
     ).distinct()) if enabled else set()
     return [{"machine_id": machine.pk, "machine_name": machine.name,
              "quiz_title": machine.required_quiz.title if enabled and not machine.required_quiz.archived_at else None,
+             # What the member can open: nothing while tests are off or this one is archived.
+             "quiz_id": machine.required_quiz_id if enabled and not machine.required_quiz.archived_at else None,
              "passed": machine.required_quiz_id in passed} for machine in rows]

@@ -86,3 +86,18 @@ it("opens an archived test's graded attempts without requesting its questions", 
   expect(screen.queryByRole("button", { name: "Submit answers" })).toBeNull();
   expect(request.mock.calls.map(([path]) => path)).toEqual(["/member/makerspaces/7/quizzes", "/member/makerspaces/7/quizzes/3/attempts"]);
 });
+
+it("opens the test a machine linked to, and brings it into view (persona-fx-workshop F2)", async () => {
+  const quiz = { id: 3, title: "Shop safety", description: "", revision: 1, attempts_left: null };
+  vi.mocked(memberRequest).mockReset().mockImplementation(async path => {
+    if (path.endsWith("/attempts")) return { attempts_left: null, results: [] };
+    if (path.endsWith("/quizzes")) return { count: 1, next: null, previous: null, results: [quiz] };
+    return { ...quiz, schema: newQuizSchema() };
+  });
+  window.history.replaceState(null, "", "/m/lab/member?test=3#tests");
+  try {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemberQuizzes makerspaceId={7} /></QueryClientProvider>);
+    expect(await screen.findByRole("button", { name: "Submit answers" })).toBeVisible();
+    expect(document.getElementById("tests")).toHaveFocus();
+  } finally { window.history.replaceState(null, "", "/"); }
+});

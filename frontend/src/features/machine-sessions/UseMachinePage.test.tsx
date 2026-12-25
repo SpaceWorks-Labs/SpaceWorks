@@ -63,8 +63,16 @@ describe("Use this machine", () => {
     api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false,
       refusal: { code: "no_machine_access", detail: "x" } }));
     show();
-    expect(await screen.findByText(/A space manager has not given you access to this machine yet/)).toBeVisible();
+    expect(await screen.findByText(/You have not been given access to this machine yet\. Ask the machine's manager/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Start session" })).toBeDisabled();
+  });
+
+  it("a required test comes with a link to it (persona-fx-workshop F2)", async () => {
+    api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false,
+      refusal: { code: "machine_quiz_required", detail: "Pass the required test in your membership dashboard before using this machine." } }));
+    show();
+    expect(await screen.findByText("Pass the required test before using this machine.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Take the test" })).toHaveAttribute("href", "/m/lab/member#tests");
   });
 
   it("shows the live session with Stop instead of Start", async () => {

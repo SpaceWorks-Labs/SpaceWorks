@@ -16,7 +16,7 @@ type Session = { id: number; machine_id: number; minutes: number; status: string
 type Charge = { id: number; subject_type: string; subject_id: number; amount: string };
 type Supervised = { id: number; machine: number; is_open: boolean; instructor_name: string };
 
-const NOT_GIVEN = "A space manager has not given you access to this machine yet. Ask them to.";
+const NOT_GIVEN = "You have not been given access to this machine yet. Ask the machine's manager.";
 const FEATURES = ["machines.sessions", "machines.supervised_sessions", "charges.enabled", "charges.machines"];
 
 async function ready(staff: StaffApi) {

@@ -48,6 +48,6 @@ export type MyMachineAccess = {
   grants: MyGrant[];
   open_machines: { id: number; name: string }[];
   tagged_out_machines?: { machine_id: number; since: string }[];
-  required_tests?: { machine_id: number; machine_name: string; quiz_title: string | null; passed: boolean }[];
+  required_tests?: { machine_id: number; machine_name: string; quiz_title: string | null; quiz_id?: number | null; passed: boolean }[];
 };
 export const getMyAccess = (space: number) => memberRequest<MyMachineAccess>(`/member/makerspaces/${space}/machine-access`);

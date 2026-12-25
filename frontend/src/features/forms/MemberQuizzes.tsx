@@ -117,9 +117,15 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
   </section>;
 }
 
+/** The test a machine sent the member to: `?test=<id>#tests` (persona-fx-workshop F2). Its title comes with the test itself. */
+function linkedTest(): MemberQuiz | null {
+  const id = Number(new URLSearchParams(window.location.search).get("test"));
+  return Number.isInteger(id) && id > 0 && window.location.hash === "#tests" ? { id, title: "", description: "" } as MemberQuiz : null;
+}
+
 /** Member Home › Tests (JOIN-B). Renders nothing while the switch is off (the server answers 404) or when there is no test. */
 export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
-  const [open, setOpen] = useState<MemberQuiz | null>(null);
+  const [open, setOpen] = useState<MemberQuiz | null>(linkedTest);
   const searchId = useId();
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState(false);
@@ -136,12 +142,19 @@ export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
     listRef.current?.querySelector<HTMLElement>(`[data-focus-key="open-${origin.current}"]`)?.focus();
     origin.current = null;
   }, [open]);
+  // A link to `#tests` arrives before the list has loaded, so the page's own hash scroll finds nothing.
+  const shown = Boolean(list.data);
+  useEffect(() => {
+    if (!shown || window.location.hash !== "#tests") return;
+    listRef.current?.scrollIntoView?.({ block: "start" });
+    listRef.current?.focus({ preventScroll: true });
+  }, [shown]);
   if (list.error && isSurfaceOff(list.error)) return null;
   const rows = list.data?.results ?? [];
   const paged = page > 1 || Boolean(list.data?.next);
   if (list.isSuccess && !rows.length && !open && !searched) return null;
   if (!list.data && !list.error && !searched) return null;
-  return <section ref={listRef} aria-label={t`Tests`} className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
+  return <section ref={listRef} id="tests" tabIndex={-1} aria-label={t`Tests`} className="scroll-mt-24 grid gap-3 rounded-2xl border border-line bg-panel p-4">
     <h2 className="title-section">{t`Tests`}</h2>
     {list.error ? <ErrorText message={guestErrorText(list.error)} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} /> : null}
     {!open && (searched || paged) ? <div className="grid max-w-xs gap-1 text-sm">

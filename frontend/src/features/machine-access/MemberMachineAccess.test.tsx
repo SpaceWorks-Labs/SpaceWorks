@@ -25,7 +25,7 @@ describe("my machine access", () => {
     expect(screen.getByText("Mill 1")).toBeVisible();
     expect(screen.getByText("Has access")).toBeVisible();
     expect(screen.getByText("Ended")).toBeVisible();
-    expect(screen.getByText("Ask a space manager to renew it.", { exact: false })).toBeVisible();
+    expect(screen.getByText("Ask the machine's manager to renew it.", { exact: false })).toBeVisible();
     expect(screen.getByText("Bench saw")).toBeVisible();
     expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/machine-access");
   });
@@ -56,4 +56,14 @@ describe("tag-out notice on my machines (decision 977)", () => {
     await screen.findByText("Mill 1");
     expect(screen.getAllByText("Locked out")).toHaveLength(2);
   });
+});
+
+it("a required test that is not passed yet links to that test (persona-fx-workshop F2)", async () => {
+  vi.mocked(memberRequest).mockResolvedValue({ grants: [], open_machines: [{ id: 4, name: "Bench saw" }], required_tests: [
+    { machine_id: 4, machine_name: "Bench saw", quiz_title: "Saw safety", quiz_id: 12, passed: false },
+    { machine_id: 5, machine_name: "Lathe", quiz_title: "Lathe safety", quiz_id: 13, passed: true },
+    { machine_id: 6, machine_name: "Mill", quiz_title: null, quiz_id: null, passed: false }] });
+  show();
+  expect(await screen.findByRole("link", { name: "Take the test: Saw safety" })).toHaveAttribute("href", "/member?test=12#tests");
+  expect(screen.getAllByRole("link")).toHaveLength(1);
 });

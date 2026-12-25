@@ -23,8 +23,8 @@ NO_ACCESS = "no_machine_access"
 EXPIRED = "machine_access_expired"
 QUIZ_REQUIRED = "machine_quiz_required"
 REASON_TEXT = {
-    NO_ACCESS: "You have not been given access to this machine. Ask a space manager.",
-    EXPIRED: "Your access to this machine has expired. Ask a space manager to renew it.",
+    NO_ACCESS: gettext_noop("You have not been given access to this machine. Ask the machine's manager."),
+    EXPIRED: gettext_noop("Your access to this machine has expired. Ask the machine's manager to renew it."),
     QUIZ_REQUIRED: gettext_noop("Pass the required test in your membership dashboard before using this machine."),
 }
 

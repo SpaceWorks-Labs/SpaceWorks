@@ -14,10 +14,10 @@ EVENTS = ("pay_window_opened", "pay_window_expired")
 
 
 def _copy(registration, event_name):
-    from apps.makerspaces.local_time import to_local
+    from apps.makerspaces.local_time import in_zone
     values = {"title": registration.event.title}
     if event_name == "pay_window_opened":
-        values["until"] = (to_local(registration.event.makerspace, registration.pay_by).strftime("%d %b %Y %H:%M")
+        values["until"] = (in_zone(registration.event.timezone_name, registration.pay_by).strftime("%d %b %Y %H:%M %Z")
                            if registration.pay_by else "")
         return (gettext("Pay to keep your place at %(title)s") % values,
                 gettext("Your place at %(title)s is held until %(until)s. Pay before then or it goes to the next "

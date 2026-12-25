@@ -56,9 +56,9 @@ def annotate(rendered, event, makerspace=None):
     window = ""
     if event.get("starts_at") and event.get("ends_at"):
         from django.utils import timezone
-        from apps.makerspaces.local_time import to_local
-        local = (lambda value: to_local(makerspace, value)) if makerspace is not None else timezone.localtime
-        start, end = (local(event[key]).strftime("%Y-%m-%d %H:%M") for key in ("starts_at", "ends_at"))
+        from apps.makerspaces.local_time import clock_text
+        zone = makerspace.timezone if makerspace is not None else timezone.get_current_timezone()
+        start, end = (clock_text(zone, event[key]) for key in ("starts_at", "ends_at"))
         window = gettext("Event window: %(start)s to %(end)s") % {"start": start, "end": end}
     lines = [out.get("text", "").rstrip(), "", gettext("For event: %(title)s") % {"title": title}] + ([window] if window else [])
     out["text"] = "\n".join(lines)

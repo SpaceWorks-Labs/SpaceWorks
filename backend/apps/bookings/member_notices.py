@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from django.utils.translation import gettext
 
+from apps.makerspaces.local_time import clock_text
 from apps.makerspaces.platform import module_enabled
 
 from .decision_reasons import reason_text
@@ -37,7 +38,7 @@ def booking_notices(membership, now):
                            space__approval_mode="approve").order_by("starts_at")[:LIMIT]
     for row in approved:
         feed.append({"level": "info", "event": "booking_confirmed", "title": gettext("Booking confirmed: %(space)s") % {"space": row.space.name},
-                     "body": gettext("Starts %(when)s.") % {"when": row.starts_at.isoformat()}})
+                     "body": gettext("Starts %(when)s.") % {"when": clock_text(makerspace.timezone, row.starts_at)}})
     awaiting = rows.filter(status__in=("confirmed", "completed"), departed_at__isnull=True, ends_at__lte=now,
                            ends_at__gte=now - MEMBER_GRACE_AFTER_END).count()
     if awaiting:

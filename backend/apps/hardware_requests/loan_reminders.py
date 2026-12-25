@@ -94,9 +94,9 @@ def _current(makerspace, reminder):
 
 def reminder_line(loan, now, local_tz):
     """One whole translatable sentence per variant, naming the items, with the date in the ACTIVE locale's format."""
-    from django.utils import formats
+    from apps.makerspaces.local_time import clock_text
 
-    due = formats.date_format(loan.return_due_at.astimezone(local_tz), "DATETIME_FORMAT")
+    due = clock_text(local_tz, loan.return_due_at)
     items = ", ".join(item.product.name for item in loan.items.select_related("product").order_by("product__name"))
     if now > loan.return_due_at:
         return gettext("Request #{pk} ({items}) is overdue. It was due back {due}.").format(pk=loan.pk, items=items, due=due)

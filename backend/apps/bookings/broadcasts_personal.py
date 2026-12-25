@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.integrations.notification_links import local_link
 from apps.integrations.broadcasts_templates import render
 from apps.integrations.broadcasts_preferences import has_personal_choice as category_has_personal_choice
+from apps.makerspaces.local_time import clock_text
 from apps.makerspaces.platform import member_area_url
 
 from .notification_sources import BROADCAST_SOURCE
@@ -27,8 +28,8 @@ def personal_content(campaign, account):
     with timezone.override(campaign.makerspace.timezone):
         values = render(campaign.subject, campaign.body, {
             "name": account.get_full_name() or account.username, "resource_name": campaign.space.name,
-            "booking_start": timezone.localtime(row.starts_at).isoformat(),
-            "booking_end": timezone.localtime(row.ends_at).isoformat(),
+            "booking_start": clock_text(campaign.makerspace.timezone, row.starts_at),
+            "booking_end": clock_text(campaign.makerspace.timezone, row.ends_at),
             "booking_url": member_area_url(campaign.makerspace),
         })
     return {"subject": values["subject"], "text": values["text_body"], "html": values.get("html_body", ""),

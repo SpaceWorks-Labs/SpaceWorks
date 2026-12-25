@@ -5,6 +5,7 @@ detail is ever a placeholder. `organization` names the first active co-hosting
 organisation, else the venue makerspace.
 """
 
+from apps.makerspaces.local_time import clock_text
 from apps.makerspaces.website_directory import public_url
 
 
@@ -23,7 +24,7 @@ def _site(event, page):
 
 def placeholder_context(event, *, name, ticket_url):
     return {
-        "name": name, "event_title": event.title, "event_date": event.starts_at.isoformat(),
+        "name": name, "event_title": event.title, "event_date": clock_text(event.timezone_name, event.starts_at),
         "event_location": event.location, "ticket_url": ticket_url,
         "event_url": public_url(event.makerspace, "events", str(event.public_token)),
         "feedback_url": _site(event, "feedback"), "schedule_url": _site(event, "schedule"),

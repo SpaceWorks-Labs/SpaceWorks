@@ -22,7 +22,7 @@ DIRECT_EVENTS = ("ticket_claim_invite", "ticket_transfer_received")
 
 
 def _copy(order, event_name, extra):
-    from apps.makerspaces.local_time import to_local
+    from apps.makerspaces.local_time import in_zone
     title = order.series.title if order.series_id else order.event.title
     amount = f"{order.currency.upper()} {order.total}"
     if event_name == "order_confirmed":
@@ -39,7 +39,7 @@ def _copy(order, event_name, extra):
         return (f"Your ticket for {title} changed", f"Your ticket type change for {title} is done.")
     if event_name == "pass_occurrence_cancelled":
         event = extra.get("event")
-        when = to_local(order.makerspace, event.starts_at).strftime("%d %b %Y") if event else "one date"
+        when = in_zone(event.timezone_name, event.starts_at).strftime("%d %b %Y %H:%M %Z") if event else "one date"
         due = extra.get("due")
         tail = (f" A refund of {order.currency.upper()} {due.amount} is waiting for staff approval." if due else "")
         return (f"An occurrence of {title} was cancelled",

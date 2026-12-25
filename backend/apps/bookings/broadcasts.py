@@ -10,6 +10,7 @@ from apps.integrations.broadcasts_registry import BroadcastAdapter, register
 from apps.integrations.broadcasts_templates import render
 from apps.makerspaces.guards import require_feature, require_module
 from apps.makerspaces.member_unit_scope import narrow_user_queryset
+from apps.makerspaces.local_time import clock_text
 from apps.makerspaces.platform import member_area_url
 from . import booking_authority
 from .booking_permissions import MANAGE_RESERVATIONS
@@ -80,8 +81,8 @@ def render_recipient(campaign, account):
     with timezone.override(campaign.makerspace.timezone):
         values = render(campaign.subject, campaign.body, {
             "name": account.get_full_name() or account.username, "resource_name": campaign.space.name,
-            "booking_start": timezone.localtime(row.starts_at).isoformat(),
-            "booking_end": timezone.localtime(row.ends_at).isoformat(),
+            "booking_start": clock_text(campaign.makerspace.timezone, row.starts_at),
+            "booking_end": clock_text(campaign.makerspace.timezone, row.ends_at),
             # Authenticated navigation, no booking/feed/check-in credential.
             "booking_url": member_area_url(campaign.makerspace),
         })

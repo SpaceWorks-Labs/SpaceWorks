@@ -15,6 +15,7 @@ event and the room; never the booker or the outage reason.
 """
 
 from apps.integrations.notification_outbox import emit
+from apps.makerspaces.local_time import clock_text
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
 
 from .event_permissions import PUBLISH_SCHEDULE
@@ -31,7 +32,8 @@ def _version(outage, event):
 
 def _copy(outage, event, room):
     blocking = outage.mode == outage.Mode.BLOCK
-    back = f" It is expected back {outage.expected_back_at:%Y-%m-%d %H:%M}." if outage.expected_back_at else ""
+    back = (f" It is expected back {clock_text(event.timezone_name, outage.expected_back_at)}."
+            if outage.expected_back_at else "")
     subject = f"The venue for {event.title} is out of service"[:200]
     text = (f"{room.name}, which holds the room for {event.title}, is out of service"
             f"{'' if blocking else ' (bookings are still allowed)'}.{back} The event and its booking were not "

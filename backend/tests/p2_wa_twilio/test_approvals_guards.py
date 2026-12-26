@@ -70,6 +70,7 @@ def test_refresh_batches_are_bounded_and_unknown_fields_refused(wa):
     assert client(wa.user).post(path, {"unknown": True}, format="json").status_code == 400
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself rotates the installation during the provider call.")
 def test_rotation_during_provider_approval_cannot_approve_next_installation(wa, monkeypatch):
     from apps.integrations.models_endpoints import ChannelConfiguration
     from apps.integrations.notification_wa_twilio_http import call

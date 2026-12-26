@@ -16,6 +16,7 @@ from apps.card_designs.images import ALLOWED, MAX_UPLOAD_BYTES
 from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.servability import is_servable, servable_queryset
 from apps.organizations.models import Organization
+from apps.space_controls.errors import SpaceSuspended
 
 from .cards import add
 from .models import IdProgramme, IdProgrammeCard
@@ -64,7 +65,10 @@ def join(user, programme, *, answers, photo_object_key="", photo_consent=False):
     from apps.card_designs.photos import finalize
     from apps.card_designs.switches import programmes_on
     require_joiner(user)
-    space = lock_makerspace(programme.makerspace_id, role="write", no_key=True)
+    try:
+        space = lock_makerspace(programme.makerspace_id, role="write", no_key=True)
+    except SpaceSuspended:  # paused after the page was read: the public is not told, as for any hidden host
+        raise NotFound() from None
     organization = Organization.objects.select_for_update(no_key=True).filter(
         pk=programme.organization_id, is_active=True, public_profile_enabled=True,
         review_status=Organization.ReviewStatus.APPROVED,

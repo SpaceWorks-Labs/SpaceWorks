@@ -14,6 +14,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts import pii_presentation, rbac
 from apps.audit.models import AuditLog
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.member_unit_scope import holds_space_wide
 
 from . import embedding, provisioning
@@ -262,6 +263,9 @@ def embed(scope, actor, dashboard_id):
         raise AnalyticsError("analytics_dashboard_unknown", "That dashboard is not listed for this space.")
     require_window_for_names(scope, actor, row)
     url, expires_at = embedding.dashboard_url(row.metabase_url, row.get_embed_secret(), dashboard_id)
-    record(actor, "analytics.dashboard_viewed", makerspace=scope.makerspace, target=row,
-           meta={"scope": scope.label, "dashboard": dashboard_id})
+    with transaction.atomic():
+        if scope.makerspace is not None:  # this read writes a receipt: the space takes it like any other write
+            lock_makerspaces((scope.makerspace.pk,), role="write")
+        record(actor, "analytics.dashboard_viewed", makerspace=scope.makerspace, target=row,
+               meta={"scope": scope.label, "dashboard": dashboard_id})
     return {"url": url, "expires_at": expires_at}

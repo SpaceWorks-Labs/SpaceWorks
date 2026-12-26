@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.backup.models import BackupArchive, MakerspaceRestoreOperation
+from apps.backup.space_restore_people import as_seen_by
 
 
 class SpaceRestoreSerializer(serializers.ModelSerializer):
@@ -16,6 +17,13 @@ class SpaceRestoreSerializer(serializers.ModelSerializer):
             "blocked", "created_at", "preview_ready_at", "applied_at", "finished_at",
         )
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        viewer = self.context["request"].user
+        for name in ("preview", "report"):
+            data[name] = as_seen_by(viewer, instance.makerspace_id, data[name])
+        return data
 
     def get_blocked(self, instance) -> bool:
         return bool(instance.preview.get("blocked"))

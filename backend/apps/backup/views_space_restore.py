@@ -36,7 +36,7 @@ class SpaceRestoreListCreateView(APIView):
     def get(self, request, makerspace_id):
         space = get_object_or_404(Makerspace, pk=makerspace_id)
         rows = MakerspaceRestoreOperation.objects.filter(makerspace=space).select_related("makerspace")[:20]
-        return Response(SpaceRestoreSerializer(rows, many=True).data)
+        return Response(SpaceRestoreSerializer(rows, many=True, context={"request": request}).data)
 
     @extend_schema(tags=TAGS, summary="Start restoring a makerspace from one of its restore points",
                    description="Creates the restore and computes its preview in the background. Nothing "
@@ -47,7 +47,7 @@ class SpaceRestoreListCreateView(APIView):
         serializer = SpaceRestoreCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         op = services.request_restore(request.user, space, serializer.validated_data["archive"])
-        return Response(SpaceRestoreSerializer(op).data, status=status.HTTP_202_ACCEPTED)
+        return Response(SpaceRestoreSerializer(op, context={"request": request}).data, status=status.HTTP_202_ACCEPTED)
 
 
 class SpaceRestoreDetailView(APIView):
@@ -57,7 +57,7 @@ class SpaceRestoreDetailView(APIView):
                    responses={200: SpaceRestoreSerializer, 404: NOT_FOUND, **AUTH_ERRORS})
     def get(self, request, restore_id):
         op = get_object_or_404(MakerspaceRestoreOperation.objects.select_related("makerspace"), pk=restore_id)
-        return Response(SpaceRestoreSerializer(op).data)
+        return Response(SpaceRestoreSerializer(op, context={"request": request}).data)
 
 
 class SpaceRestoreConfirmView(APIView):
@@ -73,7 +73,7 @@ class SpaceRestoreConfirmView(APIView):
         serializer = SpaceRestoreConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         op = services.confirm_restore(request.user, op, serializer.validated_data["confirm_slug"])
-        return Response(SpaceRestoreSerializer(op).data, status=status.HTTP_202_ACCEPTED)
+        return Response(SpaceRestoreSerializer(op, context={"request": request}).data, status=status.HTTP_202_ACCEPTED)
 
 
 class SpaceRestoreAbortView(APIView):
@@ -83,7 +83,7 @@ class SpaceRestoreAbortView(APIView):
                    responses={200: SpaceRestoreSerializer, 400: VALIDATION_ERROR, 404: NOT_FOUND, **AUTH_ERRORS})
     def post(self, request, restore_id):
         op = get_object_or_404(MakerspaceRestoreOperation.objects.select_related("makerspace"), pk=restore_id)
-        return Response(SpaceRestoreSerializer(services.abort_restore(request.user, op)).data)
+        return Response(SpaceRestoreSerializer(services.abort_restore(request.user, op), context={"request": request}).data)
 
 
 class BackupScheduleView(APIView):

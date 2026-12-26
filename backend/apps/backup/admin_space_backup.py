@@ -18,6 +18,7 @@ from apps.accounts.reauthentication import require_recent_reauth
 
 from .models import BackupArchive, BackupRunCoverage, MakerspaceRestoreOperation
 from . import space_restore_services as services
+from .space_restore_people import as_seen_by
 from django.utils.translation import gettext, gettext_lazy
 
 
@@ -126,7 +127,8 @@ class MakerspaceBackupAdminMixin:
             return redirect(reverse("admin:makerspaces_makerspace_space_restore", args=[space.pk, op.pk]))
         return TemplateResponse(request, "admin/backup/space_restore.html", {
             **self.admin_site.each_context(request), "title": f"Restore {space.name}", "space": space,
-            "op": op, "preview": op.preview, "report": op.report, "opts": self.model._meta,
+            "op": op, "preview": as_seen_by(request.user, space.pk, op.preview),
+            "report": as_seen_by(request.user, space.pk, op.report), "opts": self.model._meta,
             "refresh": op.stage in ("requested", "staging", "applying"),
         })
 

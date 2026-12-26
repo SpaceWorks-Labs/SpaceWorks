@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.integrations import timing_settings, views_platform_chat_templates, views_push, webhooks
 from apps.integrations.models_chat_templates import ChatTemplate
 from apps.integrations.models_push import PushDevice
@@ -26,7 +27,8 @@ def test_webhook_does_not_repost_after_response_timeout(monkeypatch):
     second.getresponse.return_value = SimpleNamespace(status=200, getheader=Mock(return_value=None))
     connections = Mock(side_effect=[first, second])
     monkeypatch.setattr(webhooks, "_PinnedHTTPSConnection", connections)
-    target = SimpleNamespace(addresses=("first", "second"), request_target="/events", host_header="example.test")
+    target = SimpleNamespace(url="https://example.test/events", addresses=("first", "second"),
+                             request_target="/events", host_header="example.test")
 
     with pytest.raises(TimeoutError):
         webhooks._post_to_target(target, b"{}")
@@ -42,7 +44,8 @@ def test_webhook_can_fail_over_before_any_post(monkeypatch):
     first.connect.side_effect = TimeoutError
     second.getresponse.return_value = SimpleNamespace(status=200, getheader=Mock(return_value=None))
     monkeypatch.setattr(webhooks, "_PinnedHTTPSConnection", Mock(side_effect=[first, second]))
-    target = SimpleNamespace(addresses=("first", "second"), request_target="/events", host_header="example.test")
+    target = SimpleNamespace(url="https://example.test/events", addresses=("first", "second"),
+                             request_target="/events", host_header="example.test")
 
     assert webhooks._post_to_target(target, b"{}") == (200, None)
     first.request.assert_not_called()
@@ -90,6 +93,7 @@ def test_unregister_rechecks_after_waiting_for_space_lock(native, monkeypatch):
 
     def first_delete_wins(*args, **kwargs):
         lock(*args, **kwargs)
+        PushDevice.objects.select_for_update().get(pk=device.pk)  # the other delete holds the row as this one does
         PushDevice.objects.filter(pk=device.pk).update(active=False, invalidated_at=invalidated_at)
         audit.record(user, "push.device_deleted", makerspace=space, target=device)
 
@@ -125,6 +129,7 @@ def test_reimbursement_timing_rechecks_module_after_taking_space_lock(monkeypatc
     real_lock = timing_settings.require_module_locked
 
     def lock_after_uninstall(*args):
+        lock_makerspace(space.pk, role="write", no_key=True)  # an uninstall writes under the space lock
         type(space).objects.filter(pk=space.pk).update(
             enabled_modules=[key for key in space.enabled_modules if key != "event_reimbursements"],
         )

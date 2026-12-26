@@ -199,7 +199,7 @@ def test_made_up_names_are_refused():
     row = "| `{}` | {} | {} |".format
     tools, exports = "/api/v1/public/{makerspace_slug}/tools", "/api/v1/admin/makerspace/{makerspace_id}/data-exports"
     grafana = "/api/v1/admin/makerspaces/{makerspace_id}/grafana"
-    channels = "/api/v1/integrations/makerspace/{makerspace_id}/channels"
+    channels = "/api/v1/integrations/makerspace/{makerspace_id}/channels-test"
     assert route_problems("hardware_requests", row(tools, 1, "public"))
     assert route_problems("hardware_requests", row("/api/v1/admin/makerspaces/{makerspace_id}/requests/issue", 1, "staff"))
     assert route_problems("data_export", row(exports, 999, "staff with `MANAGE_MAKERSPACE`"))

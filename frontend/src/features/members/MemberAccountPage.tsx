@@ -30,6 +30,7 @@ import { ThemeChoice } from "../../components/ThemeChoice";
 import { memberRequest } from "../../lib/api/requests";
 import { accountLanguageInit } from "../../lib/accountLanguage";
 import { isRetryable } from "../../lib/api/errors";
+import { ErrorText } from "../../components/ui";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function MemberAccountPage() {
@@ -72,8 +73,10 @@ export function MemberAccountPage() {
   const showData = selfExport || Boolean(prepared.data?.count);
   // Decision 2126: stopping renewal and leaving need an own active membership only, never self-service.
   const own = useQuery({ queryKey: [...accountKey(data?.makerspace.id ?? 0), "membership"], queryFn: () => ownMembership(data!.makerspace.id), retry: false,
-    enabled: Boolean(!restoring && !signIn && !unknown && !hasClaimSession() && data?.modules?.includes("membership")) });
+    enabled: Boolean(!selfService && !restoring && !signIn && !unknown && !hasClaimSession() && data?.modules?.includes("membership")) });
   const membershipTab = selfService || own.isSuccess;
+  // Without these answers the page would leave out the Membership or Your data section without a word.
+  const missing = [own, prepared].filter(query => query.error && isRetryable(query.error));
   // Until the server has answered, a link to Membership must not open "Delete account" instead.
   const membershipUnknown = !selfService && own.isLoading && ["membership", "profile"].includes(requestedSection);
   const lifecycleOn = (key: string) => Boolean(data?.modules?.includes("membership") && data.features?.includes(`membership.${key}`));
@@ -98,6 +101,7 @@ export function MemberAccountPage() {
       state={restoring || membershipUnknown || (bootstrap.isLoading && !["security", "deletion"].includes(section)) ? { status: "loading" } : bootstrap.error && !["security", "deletion"].includes(section) ? { status: "error", error: isRetryable(bootstrap.error) ? (t`Couldn't load your account. Try again.`) : (bootstrap.error instanceof Error ? bootstrap.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(bootstrap.error) ? () => void bootstrap.refetch() : undefined } : { status: "ready" }}
       tabs={tabs} activeTab={section} sections={[{ id: section, title: tabs.find(tab => tab.key === section)?.label || t`Account access`, rows: <>
         {left ? <LiveStatus>{t`You have left this makerspace. Your account remains available.`}</LiveStatus> : null}
+        {missing.length ? <ErrorText resource={t`all sections of your account`} onRetry={() => missing.forEach(query => { void query.refetch(); })} /> : null}
         {mergeSuggested && section === defaultSection ? <AccountLinkCard suggested /> : null}
         {!restoring && hasClaimSession() ? <p>{t`Sign in with a full account to manage profile, sessions or exports.`}</p> : null}
         {!restoring && !hasClaimSession() && section === "deletion" ? <MemberAccountDeletion slug={slug} onDeleted={setDeleted} /> : null}

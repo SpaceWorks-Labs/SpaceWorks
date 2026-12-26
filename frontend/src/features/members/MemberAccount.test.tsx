@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TenantProvider } from "../../lib/tenant";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as offlineCard from "./memberCard/offlineCard";
@@ -10,6 +10,7 @@ import { MemberAccountProfile } from "./MemberAccountProfile";
 import { MemberAccountSessions } from "./MemberAccountSessions";
 import { MemberAccountMembership } from "./MemberAccountMembership";
 import { MemberAccountExports } from "./MemberAccountExports";
+import { StructuredApiError } from "../../lib/api/errors";
 import type { DeletionPreview } from "./accountDeletionApi";
 
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual("../../lib/api"), memberRequest: vi.fn(), bootstrapTenant: vi.fn(), refreshAccessToken: vi.fn(), clearAccessToken: vi.fn(), logout: vi.fn() }));
@@ -163,6 +164,22 @@ describe("Member account", () => {
     show(<Routes><Route path="/m/:slug/member/account" element={<MemberAccountPage />} /></Routes>, "/m/lab/member/account?section=membership");
     expect(await screen.findByRole("button", { name: /^Cancel renewal/ })).toBeEnabled();
     expect(screen.queryByText("Account self-service is disabled for this makerspace.")).toBeNull();
+  });
+
+  it("says when it could not find out whether a membership exists, and finds it on a retry (census D12)", async () => {
+    vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 7 }, modules: ["membership"], features: [] } as never);
+    let down = true;
+    vi.mocked(memberRequest).mockImplementation(async path => {
+      if (path === `${prefix}/membership` && down) throw new StructuredApiError(503, { detail: "Down" });
+      return path === "/auth/account/deletion" ? deletion : path === `${prefix}/membership` ? { status: "active", renewal_cancelled_at: null }
+        : String(path).endsWith("/renewal") ? null : page([]);
+    });
+    show(<Routes><Route path="/m/:slug/member/account" element={<MemberAccountPage />} /></Routes>, "/m/lab/member/account");
+    const failed = await screen.findByText("Couldn't load all sections of your account. Try again.");
+    down = false;
+    fireEvent.click(within(failed.parentElement!).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: /^Cancel renewal/ })).toBeEnabled();
+    expect(screen.queryByText(/Couldn't load all sections/)).toBeNull();
   });
 
   it("opens Membership, not Delete account, from the plain account link while self-service is off (persona-fx-membership-r2 F2)", async () => {

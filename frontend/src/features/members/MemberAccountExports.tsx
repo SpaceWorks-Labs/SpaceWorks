@@ -57,6 +57,7 @@ export function MemberAccountExports({ makerspaceId, canRequest = true }: { make
     <ErrorBlock error={create.error} onRetry={dailyLimit ? undefined : () => { if (!create.isPending) create.mutate(); }} />
     <ErrorBlock error={download.error} onRetry={() => { if (!download.isPending && download.variables) download.mutate(download.variables); }} />
     <DataRequestPaused errors={[create.error, download.error]} />
+    {canRequest && rows.data?.results.length === 0 ? <p className="text-sm text-muted">{t`No data exports yet.`}</p> : null}
     {rows.data?.results.map((job) => <div key={job.id} className="border-t border-line pt-3"><p className="flex flex-wrap items-center gap-2 break-words text-sm text-ink">{t`Requested ${ph({ createdAt: formatDateTime(job.created_at) })}`}<StatusPill tone={exportStatusTone(shownStatus(job))} label={exportStatusLabel(shownStatus(job))} /></p>
       {job.status === "failed" ? <p role="alert" className="text-sm text-danger">{exportFailureLabel(job.failure_code)}</p> : null}
       {shownStatus(job) === "expired" ? <p className="text-sm text-muted">{canRequest ? t`This file is no longer available. Request a new export.` : t`This file is no longer available. Ask the makerspace for a new one.`}</p> : null}

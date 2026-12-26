@@ -88,12 +88,13 @@ the backend image checks and the installer assets, with no write access and noth
 and creating the release happen only on `main`.
 
 If a release run fails, use "Re-run failed jobs" or "Re-run all jobs". A half-made release stays a draft that
-installers and updaters do not see, and the next attempt completes it.
+installers and updaters do not see, and the next attempt completes it. Once a release is published, "Re-run all
+jobs" stops at once, because a published image is never rebuilt; use "Re-run failed jobs".
 
 ## After a release
 
-- Older images and releases are pruned, keeping the current and previous builds for automatic application
-  rollback; the release history itself is kept.
+- Every release and its images are kept, because a whole-server backup restores only on the exact release that
+  made it. Only container versions of builds that were never released are pruned.
 - Servers with the optional GitHub Actions runner and `SPACEWORKS_DEPLOY=true` deploy the new release
   automatically; others update with the installer menu or `scripts/update.sh`. See
   [Upgrades](../hosting/upgrades.md).

@@ -154,6 +154,13 @@ jobs:
           IMAGE: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}:${{ needs.prepare.outputs.version }}
         run: bash scripts/ci/verify-published-backend.sh
 
+      - name: Verify the published frontend image
+        if: matrix.image == 'spaceworks-frontend'
+        shell: bash
+        env:
+          IMAGE: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}:${{ needs.prepare.outputs.version }}
+        run: bash scripts/ci/verify-published-frontend.sh
+
   # Installer assets include keyless signing of SHA256SUMS through GitHub OIDC (decision 232).
   assets:
     needs: prepare

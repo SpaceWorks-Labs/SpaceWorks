@@ -54,6 +54,14 @@ jobs:
           bash scripts/ci/verify-published-backend.sh
           docker run --rm --user 0:0 --entrypoint python "$IMAGE" /app/scripts/install_producer_capability.py --help
 
+      - name: Verify the built frontend image
+        if: matrix.image == 'spaceworks-frontend'
+        shell: bash
+        env:
+          IMAGE: rehearsal/spaceworks-frontend
+          VERIFY_LOCAL_PLATFORM: linux/${{ matrix.arch }}
+        run: bash scripts/ci/verify-published-frontend.sh
+
   assets:
     name: release installer assets
     runs-on: ubuntu-latest

@@ -48,6 +48,18 @@ if [[ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]]; then
   fi
 fi
 
+# A published version is never built again: servers already pull its images, and a rebuild takes new OS
+# packages. A half-made release is still a draft and may be completed by building again.
+if ! published="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft \
+    --jq ".[] | select(.tagName == \"v${version}\") | .isDraft")"; then
+  echo "::error::Could not read the releases, so it is unknown whether v${version} is already public. Run again."
+  exit 1
+fi
+if [[ "$published" == false ]]; then
+  echo "::error::v${version} is already published and its images are not rebuilt. If a later step failed, use \"Re-run failed jobs\"; for new images, start a new run."
+  exit 1
+fi
+
 echo "release=$release" >> "$GITHUB_OUTPUT"
 echo "base=$base" >> "$GITHUB_OUTPUT"
 echo "version=$version" >> "$GITHUB_OUTPUT"

@@ -164,6 +164,42 @@ def test_rerunning_all_jobs_accepts_its_own_tag_only(tmp_path, tags, status):
     assert result.returncode == status, result.stdout + result.stderr
 
 
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
+@pytest.mark.parametrize(("draft", "status"), [("false", 1), ("true", 0)])
+def test_a_published_version_stops_the_run_before_any_build(tmp_path, event, draft, status):
+    (tmp_path / "VERSION").write_text("1.0.0\n")
+    script = (ROOT / "scripts/ci/prepare-release.sh").as_posix()
+    stub = (
+        'gh() { case "$*" in *contents/VERSION*) printf "0.9.3" | base64 ;; '
+        f'"release list"*) echo {draft} ;; *) : ;; esac; }}\nexport -f gh\n'
+        f"export GITHUB_SHA=abcdef012345{'0' * 28} GITHUB_RUN_NUMBER=7 GITHUB_REPOSITORY=o/r "
+        f"GITHUB_REPOSITORY_OWNER=O GITHUB_EVENT_NAME={event} GITHUB_OUTPUT=out BEFORE=" + "b" * 40 + "\n"
+    )
+    result = subprocess.run([bash(), "-c", f"{stub}bash '{script}'"], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == status, result.stdout + result.stderr
+    assert (tmp_path / "out").exists() == (status == 0)
+    assert load(".github/workflows/release.yml")["jobs"]["build"]["needs"] == "prepare"
+
+
+def test_both_frontend_platforms_are_checked_before_the_release_job(tmp_path):
+    jobs = load(".github/workflows/release.yml")["jobs"]
+    step = next(row for row in jobs["publish"]["steps"]
+                if row.get("run") == "bash scripts/ci/verify-published-frontend.sh")
+    assert step["if"] == "matrix.image == 'spaceworks-frontend'"
+    assert "publish" in jobs["github-release"]["needs"]
+    script = (ROOT / "scripts/ci/verify-published-frontend.sh").as_posix()
+    stub = 'docker() { echo "$1 $*" >> calls; [[ "$1 $*" != *"run "*arm64* ]] || return "${BROKEN:-0}"; }\nexport -f docker\n'
+    for broken, status in (("0", 0), ("1", 1)):
+        (tmp_path / "calls").write_text("")
+        command = f"{stub}export IMAGE=img BROKEN={broken}\nbash '{script}'"
+        result = subprocess.run([bash(), "-c", command], cwd=tmp_path, capture_output=True, text=True, timeout=60)
+        assert result.returncode == status, result.stdout + result.stderr
+    calls = (tmp_path / "calls").read_text()
+    for platform in ("linux/amd64", "linux/arm64"):
+        assert f"pull --platform {platform} img" in calls and f"run --rm --platform {platform}" in calls
+
+
 def test_the_failed_update_rehearsal_reaches_the_container_and_parses():
     main = (ROOT / "scripts/ci/install-rehearsal.sh").read_text(encoding="utf-8")
     name = "install-rehearsal-failure.sh"

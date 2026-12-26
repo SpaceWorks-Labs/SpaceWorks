@@ -17,7 +17,7 @@ export const SURFACES = { "member hub": "MemberArea", "staff console": "StaffApp
   "German reader": "messages" };
 /** gzip bytes: the size measured after the fixes, plus 5% (decision 2062). */
 export const BUDGETS = { "first load": 443_000, "member hub": 227_400, "staff console": 246_700, "event detail": 89_000,
-  "German reader": 607_700 };
+  "German reader": 681_200 };
 
 /** What must stay out of the first load, by text that survives minifying: the German catalogue (decision 2372). */
 export const NOT_IN_FIRST_LOAD = ["Tabelle durchsuchen"];

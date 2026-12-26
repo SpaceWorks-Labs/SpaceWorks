@@ -70,7 +70,7 @@ def test_a_limited_manager_marks_only_the_units_item_bought():
         assert item.status == "requested"
     assert not LedgerEntry.objects.exists()
     listing = {row["name"]: row["outside_own_unit"] for row in
-               api.get(f"/api/v1/procurement/makerspace/{space.pk}/to-buy").json()["results"]}
+               api.get(f"/api/v1/procurement/makerspace/{space.pk}/to-buy").json()}
     assert listing == {"Own": False, "Theirs": True, "Raised": True}
     assert api.post(url(own), body, format="json").status_code == 200
     for item in (theirs, raised):
@@ -150,7 +150,7 @@ def test_what_whole_space_staff_asked_for_is_no_units_item():
         assert refused_response(patch(api, item, actual_unit_cost="4.00"))
     assert list(ToBuyItem.objects.order_by("pk").values()) == before and not LedgerEntry.objects.exists()
     listing = {row["name"]: row["outside_own_unit"] for row in
-               api.get(f"/api/v1/procurement/makerspace/{space.pk}/to-buy").json()["results"]}
+               api.get(f"/api/v1/procurement/makerspace/{space.pk}/to-buy").json()}
     assert listing == {"Boss and member": True, "Before the limit": True, "After the limit": False}
     assert patch(api, shared[0], estimated_unit_cost="4.00").status_code == 200
     assert patch(api, own, actual_unit_cost="4.00").status_code == 200

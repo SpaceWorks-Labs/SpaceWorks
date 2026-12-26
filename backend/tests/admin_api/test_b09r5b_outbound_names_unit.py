@@ -72,9 +72,13 @@ def test_chat_installations_are_refused(shut):
 
     with patch.object(views, "channel_write_space", return_value=SimpleNamespace(pk=4)), \
             patch.object(views, "require_recent_reauth"), patch.object(views, "configuration") as configuration:
-        _refused(lambda: views.ChatInstallationView().post(_request(), 4))
-        _refused(lambda: views.SlackInstallStartView().post(_request(), 4))
-    configuration.assert_not_called()
+        # The switches answer first (a channel that is off says so); nothing is read or installed without the window.
+        with patch.object(views, "install_mattermost") as mattermost, patch.object(views, "install_discord") as discord, \
+                patch.object(views.ChatInstallationView, "serializer_class") as serializer:
+            _refused(lambda: views.ChatInstallationView().post(_request(), 4))
+            _refused(lambda: views.SlackInstallStartView().post(_request(), 4))
+    for untouched in (mattermost, discord, serializer, configuration.return_value.get_credentials):
+        untouched.assert_not_called()
 
 
 def test_channel_settings_are_refused_but_switching_off_is_not(shut):

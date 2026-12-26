@@ -148,7 +148,7 @@ def test_reminder_discovery_ignores_offsets_before_the_offer_existed(world, monk
     assert list(reminders.discover_awards(world.space, now, 1, zone)) == []
 
 
-@pytest.mark.parametrize(("module", "count"), [("views_admin", 16), ("views_member", 10), ("views_receipts", 4)])
+@pytest.mark.parametrize(("module", "count"), [("views_admin", 17), ("views_member", 10), ("views_receipts", 4)])
 def test_every_reimbursement_operation_has_a_summary(module, count):
     path = Path(__file__).resolve().parents[2] / "apps" / "event_reimbursements" / f"{module}.py"
     operations = [method for cls in ast.parse(path.read_text(encoding="utf-8")).body if isinstance(cls, ast.ClassDef)

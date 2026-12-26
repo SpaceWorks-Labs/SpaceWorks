@@ -17,7 +17,7 @@ def test_a_capacity_change_promotes_as_if_crew_were_not_there(django_capture_on_
     pks = list(row.registrations.order_by("pk").values_list("pk", flat=True))
     EventRegistration.objects.filter(pk__in=pks[8:10]).update(is_crew=True)
     EventRegistration.objects.filter(pk__in=pks[10:]).update(status="waitlisted")
-    root = account("cp-root", is_superuser=True, role="superadmin")
+    root = account("cp-root", account_kind="platform", is_superuser=True, role="superadmin")
 
     with transaction.atomic():
         _promote_waitlist(row, root)

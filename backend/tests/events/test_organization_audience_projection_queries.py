@@ -42,6 +42,7 @@ def test_list_projection_uses_three_queries_with_prefetched_organizers(
     ).prefetch_related("organizers__organization", "audience_organizations__organization").order_by("pk"))
     for row in events:
         row.confirmed_count = 0
+        row.crew_going_count = row.crew_attended_count = 0  # every list annotates these with the other counts
         row.public_ticket_rows = []
         for status in EventRegistration.Status.values:
             setattr(row, f"{status}_count", 0)

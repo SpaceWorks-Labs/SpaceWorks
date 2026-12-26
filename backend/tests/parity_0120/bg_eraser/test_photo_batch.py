@@ -2,6 +2,7 @@
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from rest_framework.exceptions import PermissionDenied
 
 from apps.audit.models import AuditLog
 from apps.card_designs import photo_batch, photo_batch_apply
@@ -159,7 +160,7 @@ def test_an_apply_chunk_stops_when_the_creator_loses_authority(store, applied, m
     api.post(_url(space, "admin-card-photo-batch-apply", batch_id))
 
     def refuse(*args, **kwargs):
-        raise PermissionError
+        raise PermissionDenied  # what `authorise` answers once the role is gone
     monkeypatch.setattr(photo_batch_apply.roster, "authorise", refuse)
     photo_batch_apply.apply_chunk(batch_id)
     assert not applied

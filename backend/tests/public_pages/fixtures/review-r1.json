@@ -15,7 +15,8 @@
     "title": "Workshop",
     "starts_at": "2026-10-20T09:00:00Z",
     "ends_at": "2026-10-20T11:00:00Z",
-    "event_url": "https://space-works.example/e/46582470-dbbf-4b92-b563-2b09c335ffd1"
+    "event_url": "https://space-works.example/e/46582470-dbbf-4b92-b563-2b09c335ffd1",
+    "timezone": "Asia/Kolkata"
   },
   "revision": {
     "id": "10000000-0000-4000-8000-000000000001",

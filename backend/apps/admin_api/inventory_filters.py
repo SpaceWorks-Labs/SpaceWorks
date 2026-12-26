@@ -21,6 +21,8 @@ def apply_inventory_list_filters(queryset, query_params):
         queryset = queryset.filter(available_quantity__gt=0)
     archived = query_params.get("archived", "")
     low_stock = query_params.get("low_stock", "")
+    if archived == "all":  # the console's own word for both; documented beside "omitted"
+        archived = ""
     for field, value in (("archived", archived), ("low_stock", low_stock)):
         if value not in {"", "true", "false"}:
             raise ValidationError({field: gettext("Use true or false.")})

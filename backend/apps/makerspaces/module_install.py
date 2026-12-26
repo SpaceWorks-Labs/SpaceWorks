@@ -45,7 +45,7 @@ def replace_modules(makerspace, modules, actor=None, *, keep_stored=False):
     with transaction.atomic():
         locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
         added = set(modules) - set(canonical_module_keys(locked.enabled_modules) if keep_stored else ())
-        if any(key not in BY_KEY or not module_available(key) for key in added):
+        if any(key not in BY_KEY or not module_available(key) for key in modules if key in added):  # caller order
             raise ModuleInstallError(gettext("Unknown or unavailable module."))
         _apply(locked, set(modules), actor)
     makerspace.refresh_from_db()

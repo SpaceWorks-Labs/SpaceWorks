@@ -19,10 +19,10 @@ from tests.billing_docs.test_r2_email import assert_mail_owner, document_ledger_
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def contend_at_envelope_lock(produce, *, legacy=False):
-    """Observe contention on the existing row or the lazy-creation unique key."""
+def contend_at_envelope_lock(produce):
+    """Run two producers so that the second waits on the first and then takes the same reservation."""
     assert connection.vendor == "postgresql"
-    first_locked, second_entered, second_locked, release = Event(), Event(), Event(), Event()
+    first_locked, second_locked, release = Event(), Event(), Event()
     pids, errors = {}, []
     table = DocumentEmailIntent._meta.db_table
 
@@ -38,11 +38,6 @@ def contend_at_envelope_lock(produce, *, legacy=False):
 
             def observe(execute, sql, params, many, context):
                 locked_query = "FOR UPDATE" in sql and f'FROM "{table}"' in sql
-                # A pre-530 intent has no committed row yet: the second producer
-                # waits on get_or_create's unique INSERT before its FOR UPDATE.
-                insert_query = sql.lstrip().startswith(f'INSERT INTO "{table}"')
-                if index == 2 and (insert_query if legacy else locked_query):
-                    second_entered.set()
                 result = execute(sql, params, many, context)
                 if locked_query and index == 2:
                     second_locked.set()
@@ -63,17 +58,19 @@ def contend_at_envelope_lock(produce, *, legacy=False):
         threads[0].start()
         assert first_locked.wait(5), "Producer did not acquire the reservation lock"
         threads[1].start()
-        assert second_entered.wait(5), "Second producer did not reach the same reservation"
-        assert pids[1] != pids[2]
+        # The second producer may queue one lock earlier, on the space row that admits a send, so
+        # the proof is who blocks it here and that it takes the reservation row afterwards.
         blockers = []
-        deadline = monotonic() + 3
+        deadline = monotonic() + 5
         while monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_blocking_pids(%s)", [pids[2]])
-                blockers = cursor.fetchone()[0]
-            if pids[1] in blockers:
-                break
+            if 2 in pids:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_blocking_pids(%s)", [pids[2]])
+                    blockers = cursor.fetchone()[0]
+                if pids[1] in blockers:
+                    break
             sleep(0.01)
+        assert pids[1] != pids[2] and not second_locked.is_set()
         assert pids[1] in blockers, "Second producer did not wait on the first reservation"
         # The empty reservation window, not an already-visible pending attempt.
         assert EmailLog.objects.filter(event="document_issued", status="pending").count() == 0
@@ -127,7 +124,7 @@ def test_two_connections_reemit_document_key_with_one_reservation_and_one_send(
                 document_reference={"document_id": current.pk, "kind": current.kind})
 
     with patch("apps.integrations.dispatch._deliver", side_effect=lambda log: log) as transport:
-        contend_at_envelope_lock(produce, legacy=pre_marker)
+        contend_at_envelope_lock(produce)
     assert transport.call_count == (1 if path == "direct" else 0)
     assert lane.enqueued.count(envelope.pk) == queued + (1 if path == "envelope" else 0)
     if path == "direct":

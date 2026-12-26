@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces import domain_verification, provisioning
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace, SubdomainRequest
@@ -98,6 +99,7 @@ class SubdomainRequestListCreateView(generics.ListCreateAPIView):
         if current_domain and current_domain.endswith(platform_suffix):
             raise ValidationError(gettext("This space already has a subdomain."))
 
+        lock_makerspaces((makerspace.pk,), role="write")
         target = f"{normalized}{platform_suffix}"
         if Makerspace.objects.filter(frontend_domain__iexact=target).exists():
             raise ValidationError(gettext("That subdomain is already taken."))

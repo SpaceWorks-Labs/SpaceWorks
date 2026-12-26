@@ -21,6 +21,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.models_station_leases import StationOperatorLease
 
 
@@ -86,6 +87,7 @@ def issue_lease(*, station, credential, session_id, session_expires_at, user):
         now + timedelta(seconds=settings.KIOSK_OPERATOR_LEASE_TTL_SECONDS),
         session_expires_at,
     )
+    lock_makerspaces((station.makerspace_id,), role="write")
     lease = StationOperatorLease.objects.create(
         makerspace_id=station.makerspace_id,
         station=station,
@@ -135,8 +137,6 @@ def current_actions(lease, user, station):
 
 @transaction.atomic
 def revoke_lease(lease, *, user):
-    from apps.core.lock_order import lock_makerspaces
-
     lock_makerspaces((lease.station.makerspace_id,), role="write")
     updated = StationOperatorLease.objects.filter(
         pk=lease.pk, revoked_at__isnull=True

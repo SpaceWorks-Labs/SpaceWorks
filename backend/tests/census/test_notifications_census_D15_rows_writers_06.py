@@ -254,5 +254,5 @@ WRITERS = (
     ('apps/makerspaces/space_pack_services.py::_apply_pack_locked', '98366bb20897fbace422e5c8a86e966691c6528fde3520cc06bc516c4f8f17d5'),
     ('apps/makerspaces/space_pack_services.py::save_profile', 'f22d225e1ffb7d49a0a319715074aea08684bb76aa77a0ffed4859453894fcaf'),
     ('apps/makerspaces/staff_role_grants.py::grant_staff_role', '593f0ff0539be8ceb926a714c7f1918260deb1fb190991cc141150752d78838d'),
-    ('apps/makerspaces/station_operator_leases.py::issue_lease', '87c79ddb92b341afa27457cbff62bc83139da12fa0b65fe30e2faccff7c6ee27'),
+    ('apps/makerspaces/station_operator_leases.py::issue_lease', '7927933a6635aba98f7de03d80cf88edd9deba0398d13f79e57e9ef951ceb3ac'),
 )

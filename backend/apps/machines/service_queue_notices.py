@@ -16,8 +16,10 @@ for pooled work, the bucket's ``Machine`` row for bucket work -- so the head it 
 stable for the transaction. Reads never call into this module.
 """
 
+from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.integrations.notification_outbox import emit
 
 from .models import MachineServiceRequest
@@ -66,6 +68,7 @@ def _emit(row, event, owner, *, marker, initiator):
 
 
 @deferred_fanout()
+@transaction.atomic
 def reserve_milestone(row, event, *, initiator):
     """Mark and reserve one started/completed/cancelled intent; idempotent per row.
 
@@ -73,6 +76,8 @@ def reserve_milestone(row, event, *, initiator):
     was already set (repeated legacy calls) or the row has no valid personal owner.
     """
     field = MARKERS[event]
+    # The space and its PII fence before the request row the marker writes: a deferred job holds neither yet.
+    lock_makerspaces((row.makerspace_id,), role="write", for_pii=True)
     now = timezone.now()
     marked = MachineServiceRequest.objects.filter(pk=row.pk, **{f"{field}__isnull": True}).update(**{field: now})
     if not marked:

@@ -52,7 +52,8 @@ class InventoryProductAdminGuards:
 
     def get_object(self, request, object_id, from_field=None):
         obj = super().get_object(request, object_id, from_field)
-        if obj is None or request.method != "POST":
+        # The history page takes a POST too and saves nothing: it runs outside a transaction, where no lock holds.
+        if obj is None or request.method != "POST" or not transaction.get_connection(obj._state.db).in_atomic_block:
             return obj
         # Django saves every loaded column. Read the product under the same tenant/product
         # lock order as stock writers so a metadata edit cannot restore stale quantities.

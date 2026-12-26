@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.makerspaces import lifecycle
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import cutover
+from apps.tenant_migration.archive_abort import ArchiveAbortedError
 from apps.tenant_migration.models import (
     MigratedOutHandoff,
     MigrationReceipt,
@@ -86,7 +87,7 @@ def test_aborted_target_cannot_activate(monkeypatch):
     bind_job_state(monkeypatch, job)
 
     cutover.abort_target(pairing=pairing, import_job=job, actor=actor)
-    with pytest.raises(TransitionConflictError, match="IMPORTING"):
+    with pytest.raises(ArchiveAbortedError):  # the receipt speaks for the archive (backend-B07-r3 F1)
         cutover.activate_target(
             pairing=pairing,
             import_job=job,

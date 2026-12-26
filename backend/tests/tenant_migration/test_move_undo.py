@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from cryptography.fernet import Fernet
 from django.conf import settings
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -13,10 +14,11 @@ from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import cutover
+from apps.tenant_migration.archive_abort import ArchiveAbortedError
 from apps.tenant_migration.import_job_cleanup import cleanup_expired_import_jobs
 from apps.tenant_migration.models import MigratedOutHandoff, MigrationReceipt, SourceMigrationGate, TenantImportJob
 from apps.tenant_migration.models_import_job import ImportIdentityDecision
-from apps.tenant_migration.protocol_errors import ImportStateError, ReceiptReplayError, TransitionConflictError
+from apps.tenant_migration.protocol_errors import ReceiptReplayError, TransitionConflictError
 from apps.tenant_migration.models_protocol import ReceiptConsumption
 from apps.tenant_migration.receipts import verify_and_persist_peer_receipt
 from tests.accounts.reauth_helpers import session_token
@@ -42,7 +44,8 @@ def _spaceless(pairing, status, **fields):
 
 
 def _client(user, *, recent=False, monkeypatch=None):
-    client = APIClient()
+    # A platform session is only accepted from a platform origin.
+    client = APIClient(**({"HTTP_ORIGIN": settings.PLATFORM_STAFF_ORIGINS[0]} if settings.PLATFORM_STAFF_ORIGINS else {}))
     client.force_authenticate(user, token=session_token(user))
     if recent:
         monkeypatch.setattr("apps.tenant_migration.views_reopen.require_recent_reauth", lambda _request: None)
@@ -79,7 +82,7 @@ def test_an_import_without_a_space_gives_its_abort_receipt_and_can_never_run(sta
     assert AuditLog.objects.filter(action="tenant_migration.target_aborted").count() == 1
 
     from apps.tenant_migration.services_import_job import claim_import_job
-    with pytest.raises(ImportStateError):
+    with pytest.raises(ArchiveAbortedError):  # the receipt speaks for the archive (backend-B07-r3 F1)
         claim_import_job(actor=actor, job=job)
     job.refresh_from_db()
     assert job.status == Status.ABANDONED
@@ -198,8 +201,9 @@ def test_the_pairing_list_says_where_an_abort_receipt_can_be_signed_or_shown():
     assert shown()[str(here.pk)] == (True, True)
 
     live, source, key = target_pairing(actor)
-    receipt = verify_and_persist_peer_receipt(
-        live, signed_envelope(live, "source_cutover", source, key), MigrationReceipt.Operation.SOURCE_CUTOVER)
+    with transaction.atomic():
+        receipt = verify_and_persist_peer_receipt(
+            live, signed_envelope(live, "source_cutover", source, key), MigrationReceipt.Operation.SOURCE_CUTOVER)
     ReceiptConsumption.objects.create(receipt=receipt, purpose="activate_target", consumed_by=actor)
     rows = {str(row["id"]): row["activated_here"] for row in client.get(reverse("tenant-migration-pairings")).data}
     assert rows == {str(here.pk): False, str(away.pk): False, str(live.pk): True}
@@ -263,4 +267,4 @@ def test_a_space_that_did_not_move_has_nothing_to_undo(monkeypatch):
     assert _force(client, space, pairing, "Live").status_code == 409
     assert _force(client, other, pairing, "Other").status_code == 404
     person = User.objects.create_user(username="undo-person", email="undo-person@example.test", password="pw")
-    assert _force(_client(person), space, pairing, "Live").status_code == 403
+    assert _force(_client(person), space, pairing, "Live").status_code == 404  # an outsider learns nothing (593)

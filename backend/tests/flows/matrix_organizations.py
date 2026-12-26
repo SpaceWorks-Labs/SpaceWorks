@@ -28,8 +28,8 @@ EDIT_FLOW_MATRIX = {
     ),
     ("admin-organization-list", "POST"): E(
         "generic",
-        states={"live": ["tests/organizations/test_admin_create_link.py::test_create_is_superadmin_only_and_audited", "tests/organizations/test_organization_role_conditions_246.py::test_a_duplicate_slug_is_a_400_and_one_organization_stands", "tests/organizations/test_organization_role_conditions_246.py::test_anonymous_is_refused_on_every_organization_admin_route"]},
-        roles=["tests/organizations/test_organization_role_conditions_246.py::test_a_duplicate_slug_is_a_400_and_one_organization_stands", "tests/organizations/test_organization_role_conditions_246.py::test_anonymous_is_refused_on_every_organization_admin_route", "tests/organizations/test_organization_role_conditions_246.py::test_create_validation_rejects_missing_or_malformed_fields"],
+        states={"live": ["tests/organizations/test_admin_create_link.py::test_create_is_superadmin_only_and_audited", "tests/organizations/test_organization_role_conditions_246.py::test_a_duplicate_slug_is_a_409_and_one_organization_stands", "tests/organizations/test_organization_role_conditions_246.py::test_anonymous_is_refused_on_every_organization_admin_route"]},
+        roles=["tests/organizations/test_organization_role_conditions_246.py::test_a_duplicate_slug_is_a_409_and_one_organization_stands", "tests/organizations/test_organization_role_conditions_246.py::test_anonymous_is_refused_on_every_organization_admin_route", "tests/organizations/test_organization_role_conditions_246.py::test_create_validation_rejects_missing_or_malformed_fields"],
     ),
     ("admin-organization-resubmit", "POST"): E(
         "generic",

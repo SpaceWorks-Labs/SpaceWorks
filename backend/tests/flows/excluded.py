@@ -5,7 +5,10 @@ same shape as ``EDIT_FLOW_MATRIX``; prefixes match the normalised route.
 """
 from __future__ import annotations
 
-EXCLUDED: dict = {}
+EXCLUDED: dict = {
+    ("command", "preflight_upgrade"): "Reads the old data in a read-only transaction before an update; it changes nothing.",
+    ("command", "migrate"): "Django's own schema migration with a progress counter, run by the updater: not an edit of a record by a user.",
+}
 
 # route-name regex -> reason (full, namespaced route name)
 EXCLUDED_NAME_PATTERNS: list = [

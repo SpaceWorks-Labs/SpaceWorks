@@ -14,7 +14,7 @@ const CLASSIFIED: Record<string, string> = {
   "features/staff/panels/machine/MaintenanceTab.tsx": "history (maintenance performed at)",
   "features/staff/panels/machine/UsageAttributionFields.tsx": "history (usage recorded)",
   "features/staff/RefundReceiptAmendDialog.tsx": "history (money returned)",
-  "features/staff/RefundReceiptFields.tsx": "history (money received)",
+  "features/staff/RefundReceiptFields.tsx": "history (money returned)",
   "features/staff/SettlementDialog.tsx": "history (money received)",
   "features/staff/sponsors/DeskGiftForm.tsx": "history (gift received)",
   "features/staff/sponsors/GiftActions.tsx": "history (gift received)",
@@ -31,9 +31,15 @@ const CLASSIFIED: Record<string, string> = {
   "features/staff/pricing/DiscountEditor.tsx": "converted by discountForm.ts",
   "features/staff/StaffBookingAvailability.tsx": "toLocalInput: unused export kept under 2157 (space-clock L3)",
   "features/events/stagedForms/formPayload.ts": "localDateTime reads the browser's offset and has no caller; event instants come from EventTimeInput (utcInstant)",
-  // A picked day sent as the reader's midnight: leads in space-clock-r3.response.md, open in other lanes' files.
-  "features/staff/panels/AuditLogFilters.tsx": "lead: audit filter days are the reader's (space-clock-r3 L1)",
-  "features/staff/groupings/groupingsApi.ts": "lead: grouping filter days are the reader's (space-clock-r3 L2)",
+  // A picked day sent as the reader's midnight, on purpose.
+  "features/staff/panels/AuditLogFilters.tsx": "log times and their filter days are both on the reader's clock (2306)",
+  "features/staff/groupings/groupingsApi.ts": "log times and their filter days are both on the reader's clock (2306)",
+};
+
+/** `localDateIn()` without a zone is the reader's own day (space-clock-r6 F2): only where the day is not a space's. */
+const READERS_DAY: Record<string, string> = {
+  "features/profile/edit/AchievementsEditor.tsx": "a person's own achievements, on their own day",
+  "features/staff/platformSpaces/InvoiceDialogs.tsx": "platform",
 };
 
 const ROOT = join(__dirname, "..");
@@ -71,9 +77,15 @@ it("lists only files that still need it", () => {
 
 it("passes a zone to every helper that otherwise falls back to the browser's clock", () => {
   // `accessEndIso(day)` alone ended machine access on the reader's day (space-clock-r3 F1); a one-argument
-  // `wallTimeToIso` or `isoToWallTime` is the same fault.
-  const oneArgument = /\b(accessEndIso|wallTimeToIso|typedInstant|isoToWallTime)\((?:[^(),]|\([^()]*\))*\)/g;
+  // `wallTimeToIso` or `isoToWallTime` is the same fault, and so is one of the form helpers of `clockChange.ts`.
+  const oneArgument = /\b(accessEndIso|dayEndIso|wallTimeToIso|typedInstant|isoToWallTime|formTime|formInstant|formWall)\((?:[^(),]|\([^()]*\))*\)/g;
   const offenders = sources(join(ROOT, "features")).flatMap(file => [...readFileSync(file, "utf8").matchAll(oneArgument)]
     .map(match => `${relative(ROOT, file).split("\\").join("/")}: ${match[0]}`));
   expect(offenders).toEqual([]);
+});
+
+it("asks for the space's day, or says whose day it is", () => {
+  const readers = sources(join(ROOT, "features")).filter(file => /\blocalDateIn\(\s*\)/.test(readFileSync(file, "utf8")))
+    .map(file => relative(ROOT, file).split("\\").join("/"));
+  expect(readers.sort()).toEqual(Object.keys(READERS_DAY).sort());
 });

@@ -1,6 +1,6 @@
 """Durable tenant upload admission; all mutations serialize on the makerspace."""
 from apps.core.ascii_int import ascii_int
-from apps.core.lock_order import lock_makerspace
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from datetime import timedelta
 from contextlib import contextmanager
 from functools import wraps
@@ -161,7 +161,7 @@ def record_final_key(key, final_key):
 def release(space, key):
     """Only a caller that confirmed removal of both object keys may release debt."""
     with transaction.atomic():
-        lock_makerspace(space.pk, role="write", no_key=True, nowait=True)
+        list(lock_makerspace_rows((space.pk,), role="write", no_key=True, nowait=True, archived_cleanup=(space.pk,)))
         Reservation.objects.filter(makerspace=space, object_key=key).update(released=True)
 
 @contextmanager

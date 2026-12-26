@@ -7,7 +7,7 @@ from botocore.exceptions import ClientError
 from django.utils import timezone
 
 from apps.evidence import receipt_recovery, services_retention, storage
-from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
+from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto, EvidenceUploadFinalization
 from apps.storage_capabilities import CapabilityError
 
 FINAL = "evidence/1/issue/abc"
@@ -359,6 +359,7 @@ def test_a_refused_file_ends_unusable_after_three_tries_and_blocks_nothing(lab, 
     from apps.tenant_migration.object_export import capture_tenant_objects
     from tests.test_evidence import authenticated_client, detail_url
     photo = _stuck(lab, "refused")
+    EvidenceUploadFinalization.objects.create(evidence=photo, status="finalized", size_bytes=7, content_type="image/jpeg")
     bucket = Bucket({storage.staging_key(photo.object_key)})
     _use(monkeypatch, bucket)
 

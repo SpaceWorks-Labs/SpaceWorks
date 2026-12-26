@@ -217,7 +217,9 @@ def free_storage(makerspace, size_bytes) -> None:
     if not size_bytes:
         return
     with transaction.atomic():
-        locked = lock_makerspace_rows((makerspace.pk,), role="write", no_key=True).only("pk").first()
+        # The file is gone, so an archived space gives its bytes back too.
+        locked = lock_makerspace_rows((makerspace.pk,), role="write", no_key=True,
+                                      archived_cleanup=(makerspace.pk,)).only("pk").first()
         if locked is not None:
             release_storage_locked(locked, size_bytes)
 

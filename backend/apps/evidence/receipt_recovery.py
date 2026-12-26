@@ -23,7 +23,7 @@ from django.db.models import Q
 
 from apps.audit import services as audit
 from apps.backup.models import DeploymentRecoveryState
-from apps.core.lock_order import lock_makerspace
+from apps.core.lock_order import lock_makerspace_rows
 from apps.makerspaces.models import Makerspace
 from apps.space_controls.write_policy import retention_makerspaces
 from apps.storage_capabilities import CapabilityError
@@ -44,6 +44,11 @@ def _stuck(now):
     return State.objects.filter(
         Q(claim_token__isnull=True) | Q(claimed_at__isnull=True) | Q(claimed_at__lte=stale),
         status=State.Status.EXPIRING)
+
+
+def lock_space(pk):
+    """The write lock for ending a started expiry: an archived space has to finish it too."""
+    return lock_makerspace_rows((pk,), role="write", no_key=True, archived_cleanup=(pk,)).get()
 
 
 def recover_interrupted_expiries(*, now):
@@ -86,7 +91,7 @@ def _settle_space(makerspace, *, now, run_id, limit):
     for evidence_id in list(rows.order_by("updated_at", "pk").values_list("evidence_id", flat=True)[:limit]):
         tried += 1
         with transaction.atomic():
-            lock_makerspace(makerspace.pk, role="write", no_key=True)
+            lock_space(makerspace.pk)
             photo = EvidencePhoto.objects.select_for_update().get(pk=evidence_id, makerspace_id=makerspace.pk)
             token = uuid.uuid4()
             if not State.objects.filter(pk__in=_stuck(now).filter(evidence_id=evidence_id).values("pk")).update(
@@ -203,7 +208,7 @@ def _refusal(exc):
 def _refuse(claim, photo, reason):
     from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
     with transaction.atomic():
-        lock_makerspace(claim.makerspace_id, role="write", no_key=True)
+        lock_space(claim.makerspace_id)
         state = State.objects.select_for_update().filter(
             evidence_id=claim.evidence_id, claim_token=claim.token, status=State.Status.EXPIRING).first()
         if state is None:
@@ -225,7 +230,7 @@ def _refuse(claim, photo, reason):
 def _keep(claim, photo):
     from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
     with transaction.atomic():
-        lock_makerspace(claim.makerspace_id, role="write", no_key=True)
+        lock_space(claim.makerspace_id)
         state = State.objects.select_for_update().filter(
             evidence_id=claim.evidence_id, claim_token=claim.token, status=State.Status.EXPIRING).first()
         if state is not None:

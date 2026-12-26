@@ -14,7 +14,6 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
-from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from apps.backup.models import DeploymentRecoveryState
 from apps.evidence import storage
 from apps.evidence.models import (
@@ -22,7 +21,7 @@ from apps.evidence.models import (
     EvidencePhoto,
     EvidenceUploadFinalization,
 )
-from apps.evidence.receipt_recovery import recover_interrupted_expiries
+from apps.evidence.receipt_recovery import lock_space, recover_interrupted_expiries
 from apps.evidence.retention_policy import lock_eligible_object, object_candidates, preview_object_expiry
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
@@ -227,7 +226,7 @@ def _accounting_receipt(evidence_id, part):
 
 def _complete(claim, *, size, outcomes, run_id):
     with transaction.atomic():
-        lock_makerspace(claim.makerspace_id, role="write", no_key=True)
+        lock_space(claim.makerspace_id)
         photo = EvidencePhoto.objects.select_for_update().get(pk=claim.evidence_id, makerspace_id=claim.makerspace_id)
         finalization = EvidenceUploadFinalization.objects.select_for_update().filter(
             evidence_id=claim.evidence_id
@@ -281,8 +280,7 @@ def _complete(claim, *, size, outcomes, run_id):
 
 def _release(claim, exc):
     with transaction.atomic():
-        if not lock_makerspace_rows((claim.makerspace_id,), role="write", no_key=True).exists():
-            return
+        lock_space(claim.makerspace_id)
         EvidencePhoto.objects.select_for_update().filter(pk=claim.evidence_id).first()
         EvidenceUploadFinalization.objects.select_for_update().filter(evidence_id=claim.evidence_id).first()
         state = EvidenceObjectRetentionState.objects.select_for_update().filter(

@@ -68,7 +68,6 @@ def _clean_crop(crop):
     return values
 
 
-@transaction.atomic
 def finalize(user, *, object_key, consent, crop=None, consent_version=PROFILE_PHOTO_CONSENT_VERSION, consent_locale=""):
     _validate_key(user, object_key)
     if not consent:
@@ -77,27 +76,43 @@ def finalize(user, *, object_key, consent, crop=None, consent_version=PROFILE_PH
         raise ValidationError({"consent_version": [gettext("This consent text is out of date. Reload and agree again.")]})
     box = _clean_crop(crop)
     from apps.accounts.account_obligations import lock_obligation_owner
+    from apps.card_designs.images import normalise
+    from apps.makerspaces.storage_reservations import object_operation
 
-    user = lock_obligation_owner(user)
-    existing = AccountProfilePhoto.objects.select_for_update().filter(user=user).first()
-    if existing is not None and existing.object_key == object_key:
-        return existing
+    # No row lock is held while storage works; the per-key fence serialises a double submit.
+    with object_operation(object_key):
+        existing = AccountProfilePhoto.objects.filter(user=user).first()
+        if existing is not None and existing.object_key == object_key:
+            return existing
+        _require_usable(object_key)
+        staging = storage.staging_key(object_key)
+        size = storage.object_size(staging)
+        if not size:
+            raise ValidationError({"object_key": [gettext("Upload not found; upload the photo first.")]})
+        if size > max_bytes():
+            storage.delete_object(staging)
+            raise ValidationError({"object_key": [gettext("Photo exceeds the size limit.")]})
+        storage.validate_evidence_object(staging)
+        data = _read(staging)
+        if not data:
+            raise ValidationError({"object_key": [gettext("Upload not found; upload the photo first.")]})
+        png, width, height, _mean = normalise(data, max_edge=MAX_EDGE, keep_alpha=False)
+        # Claim before the write: if no row follows (crash, refusal), the released-file sweep deletes the key.
+        with transaction.atomic():
+            record_released_files(object_key)
+        _write(object_key, png)
+        with transaction.atomic():
+            user = lock_obligation_owner(user)
+            return _attach(user, object_key, staging, png, width, height, box, consent_version, consent_locale)
+
+
+def _require_usable(object_key):
     if was_released(object_key):  # a second use of an old upload link, while the sweep may still delete that key
         raise ValidationError({"object_key": [gettext("Upload not found; upload the photo first.")]})
-    staging = storage.staging_key(object_key)
-    size = storage.object_size(staging)
-    if not size:
-        raise ValidationError({"object_key": [gettext("Upload not found; upload the photo first.")]})
-    if size > max_bytes():
-        storage.delete_object(staging)
-        raise ValidationError({"object_key": [gettext("Photo exceeds the size limit.")]})
-    storage.validate_evidence_object(staging)
-    from apps.card_designs.images import normalise
-    data = _read(staging)
-    if not data:
-        raise ValidationError({"object_key": [gettext("Upload not found; upload the photo first.")]})
-    png, width, height, _mean = normalise(data, max_edge=MAX_EDGE, keep_alpha=False)
-    _write(object_key, png)
+
+
+def _attach(user, object_key, staging, png, width, height, box, consent_version, consent_locale):
+    existing = AccountProfilePhoto.objects.select_for_update().filter(user=user).first()
     transaction.on_commit(lambda: storage.delete_object(staging), robust=True)
     now = timezone.now()
     old_key = existing.object_key if existing else ""

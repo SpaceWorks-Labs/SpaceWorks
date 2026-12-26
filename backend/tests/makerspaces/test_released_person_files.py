@@ -1,5 +1,6 @@
 """A person's picture is remembered until storage has really deleted it (servability-r4 L1). No database."""
 import ast
+import contextlib
 from types import SimpleNamespace
 
 import pytest
@@ -93,7 +94,10 @@ def test_a_released_key_is_never_taken_again(monkeypatch, settings, call):
     monkeypatch.setattr(TenantPurgeObjectReceipt, "objects", SimpleNamespace(filter=lambda **kw: SimpleNamespace(
         exists=lambda: (kw["bucket"], kw["object_key"]) in released)))
     locked = SimpleNamespace(select_for_update=lambda: SimpleNamespace(
-        filter=lambda **_kw: SimpleNamespace(first=lambda: None), get=lambda **_kw: holder))
+        filter=lambda **_kw: SimpleNamespace(first=lambda: None), get=lambda **_kw: holder),
+        filter=lambda **_kw: SimpleNamespace(first=lambda: None))
+    monkeypatch.setattr("apps.makerspaces.storage_reservations.object_operation",
+                        lambda *_args, **_kw: contextlib.nullcontext(True))
     holder = type("Holder", (), {"objects": locked, "pk": 3, "user": None, "avatar_key": ""})()
     monkeypatch.setattr(profile_photo_storage, "AccountProfilePhoto", SimpleNamespace(objects=locked))
     monkeypatch.setattr("apps.accounts.account_obligations.lock_obligation_owner", lambda user: user)
@@ -103,7 +107,7 @@ def test_a_released_key_is_never_taken_again(monkeypatch, settings, call):
     monkeypatch.setattr(profile_images.public_image_storage, "public_image_key_in_use", lambda *_args, **_kw: False)
     with pytest.raises(ValidationError, match="Upload not found"):
         if call == "face":
-            profile_photo_storage.finalize.__wrapped__(SimpleNamespace(pk=3), object_key=FACE, consent=True)
+            profile_photo_storage.finalize(SimpleNamespace(pk=3), object_key=FACE, consent=True)
         else:
             profile_images._swap(holder, holder, "avatar_key", PICTURE)
 

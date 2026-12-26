@@ -1,6 +1,8 @@
 """Response shapes of the module install routes (#193 OpenAPI contract): documentation only."""
 from rest_framework import serializers
 
+from apps.makerspaces.open_work import OpenWorkSerializer
+
 
 class ModuleRowSerializer(serializers.Serializer):
     key = serializers.CharField()
@@ -61,6 +63,7 @@ class LimitedStaffSerializer(serializers.Serializer):
 
 class ModuleGroupListSerializer(serializers.Serializer):
     groups = ModuleGroupSerializer(many=True)
+    open_work = OpenWorkSerializer(help_text="What members still have open, named before a switch-off.")
     deployment = DeploymentStatusSerializer(allow_null=True, help_text="Superadmin only; otherwise null.")
     profiles = ModuleProfileSerializer(many=True)
     limited_staff = LimitedStaffSerializer(help_text="Names of the staff each kind of limit confines now: who would see "

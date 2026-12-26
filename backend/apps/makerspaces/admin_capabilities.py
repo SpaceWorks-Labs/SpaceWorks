@@ -15,6 +15,7 @@ from apps.makerspaces.admin_capability_sections import capability_sections
 from apps.makerspaces.admin_capability_completion import FEATURES, complete_selection, matrix_rules
 from apps.makerspaces.module_aliases import canonical_module_keys
 from apps.makerspaces.module_registry import BY_KEY, MODULES, module_available
+from apps.makerspaces.open_work import open_work, open_work_note
 from apps.makerspaces.request_access import effective_policy
 from apps.makerspaces.servability import is_servable
 from apps.makerspaces.admin_security import MakerspaceSecurityAdminMixin
@@ -106,6 +107,10 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
             for item in FEATURE_DEFINITIONS if item.key not in RETIRED_FEATURES
         )
         self.fields["capabilities"].choices = choices
+        note = open_work_note(open_work(self.instance.pk)) if self.instance.pk else ""
+        if note:  # decision 2405: staff read this before they untick an area
+            self.fields["capabilities"].help_text = note + " " + gettext(
+                "Apart from loans, members no longer see these once their area is off.")
         selected = [f"module:{key}" for key in stored_modules]
         selected.extend(f"feature:{key}" for key in self.instance.enabled_features or [])
         self.initial["capabilities"] = selected

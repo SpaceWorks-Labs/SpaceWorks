@@ -4,6 +4,7 @@ import { toast } from "../../components/ui/toastStore";
 import { moduleList, workflowLabel } from "../../lib/moduleLabels";
 import type { LimitedStaff } from "./units/limitRelease";
 import { appLabel } from "./modules/appLabel";
+import type { OpenWork } from "./modules/openWork";
 
 export type ModuleRow = {
   key: string; label: string; description: string; installed: boolean; core: boolean;
@@ -29,6 +30,7 @@ export type ModulesResponse = {
   feature_requirements?: Record<string, { modules: string[]; features: string[] }>;
   /** Who would see every member if a limit on staff were switched off (decision 2200). */
   limited_staff?: LimitedStaff;
+  open_work?: OpenWork;
   deployment: { apps: { app_label: string; label?: string; shipped: boolean; note: string }[]; env_line: string; requires_restart: boolean } | null;
 };
 

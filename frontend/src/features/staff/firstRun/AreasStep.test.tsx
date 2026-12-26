@@ -12,7 +12,7 @@ const rows = (on: string[], limited: string[] = []) => ({ areas: keys.map(key =>
 const saved = vi.fn();
 const posts = () => request.mock.calls.filter(([, options]) => options?.method === "POST").map(([, options]) => JSON.parse(String(options?.body)));
 
-function show(first = rows(["inventory"])) {
+function show(first: ReturnType<typeof rows> & { open_work?: Record<string, number> } = rows(["inventory"])) {
   request.mockImplementation(async (_path, options) => (options?.method === "POST" ? rows(JSON.parse(String(options.body)).areas) : first) as never);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <AreasStep makerspace={{ id: 7, name: "Lab" } as Makerspace} onSaved={saved} /><button type="submit" form="first-run-step">Save and continue</button></QueryClientProvider>);
@@ -89,4 +89,13 @@ it("shows what somebody else switched on, keeps the own tick, and saves both (pe
   fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
   await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
   expect(current).toEqual(["inventory", "events", "reports"]);
+});
+
+it("names what is still open before its area goes off (decision 2405)", async () => {
+  show({ ...rows(["inventory", "bookings"]), open_work: { loans: 4, bookings: 2, event_places: 0, machine_jobs: 0, shop_orders: 0 } });
+  fireEvent.click(await screen.findByRole("checkbox", { name: /^Bookings/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+  const dialog = await screen.findByRole("dialog", { name: "Switch off Bookings?" });
+  expect(dialog).toHaveTextContent("2 bookings are still open. Members can no longer see them while bookings are off.");
+  expect(dialog).not.toHaveTextContent("loans are still out");
 });

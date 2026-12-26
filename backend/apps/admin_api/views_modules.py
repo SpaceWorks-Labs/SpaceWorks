@@ -35,6 +35,7 @@ from apps.makerspaces.module_install import (
     uninstall_precheck,
 )
 from apps.makerspaces.module_profiles import PROFILES
+from apps.makerspaces.open_work import open_work
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.staff_limit_release import limited_staff_names, staff_limits_confirmed
 from apps.makerspaces.switch_off_guards import require_switch_authority
@@ -156,6 +157,7 @@ class ModuleGroupListView(APIView):
                 "feature_locks": feature_locks(),
                 "feature_requirements": feature_requirements(),
                 "limited_staff": limited_staff_names(makerspace, request.user),
+                "open_work": open_work(makerspace.pk),
                 # TOMBSTONED_APPS is a deployment decision: the superadmin's alone.
                 "deployment": deployment_app_status() if is_platform_superadmin(request.user) else None,
                 # The real /control/ URL (reverse on the admin site), never composed by the client.

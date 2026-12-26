@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ConfirmDialog, ErrorText } from "../../../components/ui";
 import type { SetupArea, SetupAreas } from "../../../generated/api";
+import { openWorkLines, type WithOpenWork } from "../modules/openWork";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import type { Makerspace } from "../panels/shared";
@@ -25,11 +26,16 @@ function areaText(key: AreaKey): [label: string, line: string] {
   }
 }
 
+/** What each area switches off that members can still have something open in. */
+const AREA_SWITCHES: Partial<Record<AreaKey, string[]>> = {
+  inventory: ["request_workflow"], machines: ["machines"], events: ["events"], bookings: ["bookings"],
+};
+
 /** The areas a space runs, one line each; the server switches the right modules and features for them (persona-fx-setup F1). */
 export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Makerspace; onSaved: () => void; onStatus?: (status: StepStatus) => void }) {
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspace.id}/setup-areas`;
-  const areas = useQuery({ queryKey: ["setup-areas", makerspace.id], queryFn: () => staffRequest<SetupAreas>(path) });
+  const areas = useQuery({ queryKey: ["setup-areas", makerspace.id], queryFn: () => staffRequest<SetupAreas & WithOpenWork>(path) });
   // Only what this person ticked or unticked: a list that is read again brings the others' changes and keeps these.
   const [changes, setChanges] = useState<Partial<Record<AreaKey, boolean>>>({});
   const [asking, setAsking] = useState(false);
@@ -61,6 +67,7 @@ export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
     if (leaving.length) setAsking(true); else save.mutate(undefined);
   };
   const names = leaving.map(key => areaText(key)[0]).join(", ");
+  const stillOpen = openWorkLines(areas.data.open_work, leaving.flatMap(key => AREA_SWITCHES[key] ?? []));
   return <form id="first-run-step" className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
     <fieldset disabled={isPending} className="grid min-w-0 gap-2">
       <legend className="sr-only">{t`Areas of your space`}</legend>
@@ -77,7 +84,7 @@ export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
     <p className="text-sm text-muted">{t`Fine-tune each area later in Settings › Areas & add-ons.`}</p>
     {save.error && !lifts ? <ErrorText message={save.error.message} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
     <ConfirmDialog open={asking} title={t`Switch off ${ph({ names })}?`} confirmLabel={t`Switch off and save`}
-      message={t`Its pages disappear from your public site and the staff console, for everybody. The data is kept, and it all comes back when you switch it on again.`}
+      message={[...stillOpen, t`Its pages disappear from your public site and the staff console, for everybody. The data is kept, and it all comes back when you switch it on again.`].join(" ")}
       onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); save.mutate(undefined); }} />
     <ConfirmDialog open={Boolean(lifts)} title={t`Let limited staff see every member?`} message={lifts?.message ?? ""} confirmLabel={t`Save areas`}
       onCancel={() => save.reset()} onConfirm={() => { if (lifts) save.mutate(agreementIn(lifts)); }} />

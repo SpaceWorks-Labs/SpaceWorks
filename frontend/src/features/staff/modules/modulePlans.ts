@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import type { AreaModel, CardModel, FeatureModel } from "./moduleModel";
+import { openWorkLines, type OpenWork } from "./openWork";
 import { agreeTo, LIMIT_SWITCHES, limitReleaseText, type LimitAgreement, type LimitedStaff, type LimitKind } from "../units/limitRelease";
 
 export type Step =
@@ -140,6 +141,15 @@ export function planArea(areas: AreaModel[], area: AreaModel, turnOn: boolean, l
     confirm: { title: turnOn ? t`Switch on everything in ${label}?` : t`Switch off everything in ${label}?`, confirmLabel: turnOn ? t`Switch all on` : t`Switch all off`,
       message: (turnOn ? t`These switch on.` : t`These switch off and their features are hidden. Nothing is deleted.`) + (skipped ? ` ${t`${skipped} locked switches stay as they are.`}` : ""),
       lines } }, turnOn ? [] : ordered, limited);
+}
+
+/** Decision 2405: a switch-off names what members still have open, asking even when the plan did not. */
+export function warnOpenWork(plan: Plan, open?: OpenWork): Plan {
+  const off = plan.steps.flatMap(step => step.kind === "features" ? step.remove ?? [] : step.action === "uninstall" ? [step.key] : []);
+  const warning = openWorkLines(open, off).join(" ");
+  if (!warning) return plan;
+  return { ...plan, confirm: plan.confirm ? { ...plan.confirm, message: `${warning} ${plan.confirm.message}` }
+    : { title: t`Switch this off?`, confirmLabel: t`Switch off`, lines: [], message: warning } };
 }
 
 /** The steps that undo `steps`, in reverse; switching a module back on also restores the features it had. */

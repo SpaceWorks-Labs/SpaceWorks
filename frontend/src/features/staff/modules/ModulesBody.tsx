@@ -5,7 +5,8 @@ import type { StaffRole } from "../panels/rolesApi";
 import { AreaSection } from "./AreaSection";
 import { ModuleConfirm } from "./ModuleConfirm";
 import { areasForRole, cardState, matches, roleUsage, type AreaModel, type CardModel, type FeatureModel, type StateFilter } from "./moduleModel";
-import { planArea, planFeature, planModule, type Plan } from "./modulePlans";
+import { planArea, planFeature, planModule, warnOpenWork, type Plan } from "./modulePlans";
+import type { OpenWork } from "./openWork";
 import { ModulesToolbar, type ViewMode } from "./ModulesToolbar";
 import type { useModuleSwitches } from "./useModuleSwitches";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -14,7 +15,7 @@ import type { LimitedStaff } from "../units/limitRelease";
 
 type Switches = ReturnType<typeof useModuleSwitches>;
 
-export function ModulesBody({ areas, roles, switches, unitLimited = false, limitedStaff, askLimits }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; unitLimited?: boolean; limitedStaff?: LimitedStaff; askLimits: () => Promise<LimitedStaff | undefined> }) {
+export function ModulesBody({ areas, roles, switches, unitLimited = false, limitedStaff, askLimits, openWork }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; unitLimited?: boolean; limitedStaff?: LimitedStaff; askLimits: () => Promise<LimitedStaff | undefined>; openWork?: OpenWork }) {
   const [view, setView] = useState<ViewMode>("area");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StateFilter>("all");
@@ -42,7 +43,7 @@ export function ModulesBody({ areas, roles, switches, unitLimited = false, limit
       catch (failure) { setAskError(failure instanceof Error ? failure.message : t`Couldn't change this switch. Try again.`); return; }
       finally { setAsking(false); }
     }
-    await submit(plan);
+    await submit(warnOpenWork(plan, openWork));
   };
   const actions = {
     busy: switches.busy || asking, unitLimited,

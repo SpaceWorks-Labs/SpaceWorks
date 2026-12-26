@@ -10,6 +10,7 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_staff_limits import agreed, confirm_field, shown_field
 from apps.admin_api.views_modules import _apply_module_change
 from apps.makerspaces.module_install import ModuleInstallError
+from apps.makerspaces.open_work import OpenWorkSerializer, open_work
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.setup_areas import AREAS
 from apps.makerspaces.setup_areas_web import area_rows, save_areas
@@ -26,6 +27,7 @@ class SetupAreaSerializer(serializers.Serializer):
 
 class SetupAreasSerializer(serializers.Serializer):
     areas = SetupAreaSerializer(many=True)
+    open_work = OpenWorkSerializer()
 
 
 class SetupAreasChoiceSerializer(serializers.Serializer):
@@ -51,7 +53,8 @@ class MakerspaceSetupAreasView(APIView):
     @extend_schema(tags=["Makerspaces"], summary="List the setup areas and whether each is on",
                    request=None, responses={200: SetupAreasSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
-        response = Response({"areas": area_rows(request.user, self._space(makerspace_id))})
+        space = self._space(makerspace_id)
+        response = Response({"areas": area_rows(request.user, space), "open_work": open_work(space.pk)})
         response["Cache-Control"] = "no-store"
         return response
 
@@ -76,4 +79,4 @@ class MakerspaceSetupAreasView(APIView):
             return Response({"detail": str(exc), "code": "module_install_refused"}, status=400)
         except ValidationError as exc:
             return Response({"detail": "; ".join(exc.messages), "code": "module_install_refused"}, status=400)
-        return Response({"areas": area_rows(request.user, space)})
+        return Response({"areas": area_rows(request.user, space), "open_work": open_work(space.pk)})

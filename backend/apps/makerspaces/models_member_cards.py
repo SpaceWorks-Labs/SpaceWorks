@@ -1,7 +1,6 @@
 """Member ID cards: a durable, revocable QR credential over one membership.
 
-Design: docs/plans/2026-09-02-codex-plans/ev_artifacts.md §2 (reviewed), built in forward-plan
-phase 5. The card is `membership`-module behaviour with no module key of its own; its QR is
+The card is `membership`-module behaviour with no module key of its own; its QR is
 a core `qr_management` `QrCode` with target type `member_card`, so revocation, active-target
 uniqueness and the immutable scan history are the ones every other QR already has.
 

@@ -10,7 +10,7 @@ from apps.analytics.db_sync import sync
 
 
 class Command(BaseCommand):
-    help = "Rebuild the curated analytics views and provisioning functions (lane L25)."
+    help = "Rebuild the curated analytics views and provisioning functions."
 
     def add_arguments(self, parser):
         parser.add_argument("--force", action="store_true", help="Rebuild even when the fingerprint matches.")

@@ -142,7 +142,7 @@ def email_enabled() -> bool:
     # the backend CLASS. So a configured SMTP *host* (platform DB row or env EMAIL_HOST) only
     # delivers when EMAIL_BACKEND is the SMTP backend - with the console/locmem backend the
     # host args are ignored and mail is merely logged. Reporting enabled in that case would
-    # advertise a Forgot-Password path that silently never sends (Codex Stage-4 P2).
+    # advertise a Forgot-Password path that silently never sends.
     if _is_smtp_backend():
         return platform_email_configured() or bool((settings.EMAIL_HOST or "").strip())
     # Non-SMTP backend (console/locmem): a dev convenience only, and only under DEBUG.

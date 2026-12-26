@@ -2,7 +2,7 @@
 
 COMBINED mode flattens rows across makerspaces, which the report-grouping invariant
 otherwise forbids ("aggregate output groups by makerspace_id and never flattens
-cross-tenant data"). A Stage-4 review flagged that correctly, and the invariant was
+cross-tenant data"). A review flagged that correctly, and the invariant was
 amended on 2026-08-20 with a bounded exception -- see docs/INVARIANTS.md under
 "Reports/analytics extend one registry". This module is condition (1) of that exception:
 the id set is resolved HERE, server-side, and never accepted from a client. Condition (2)

@@ -2,7 +2,7 @@
 
 The DRF views validate, authorize and shape responses; the lock / read / merge / storage backfill / save /
 audit sequence lives here once, so the single-space editor, the bulk editor and any control-plane caller
-cannot drift apart (Codex arch-1 #10). Every function runs in one transaction and writes its audit row in it.
+cannot drift apart. Every function runs in one transaction and writes its audit row in it.
 """
 from django.db import transaction
 from django.shortcuts import get_object_or_404

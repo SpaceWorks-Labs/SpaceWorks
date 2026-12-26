@@ -140,7 +140,9 @@ def test_every_import_operation_every_builtin_role(import_world, native, role):
                 before = domain()
                 with no_domain_writes():
                     response = request(client, operation, space, job)
-                assert response_pair(response) == (403, "permission_denied")
+                # A plain web member has no staff standing here: the space is not there for them.
+                assert response_pair(response) == (
+                    (403, "permission_denied") if native or role.slug != "member" else (404, "not_found"))
                 assert domain() == before
 
 

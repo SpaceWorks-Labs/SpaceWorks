@@ -100,7 +100,9 @@ def test_every_import_creator_requires_inventory_authority(native, slug, route, 
     response = client.post(reverse(route, args=[space.pk]), {
         "mode": "apply", "rows": [{"name": "أداة 🔧", "total_quantity": 2, "available_quantity": 2}]}, format="json")
     if slug not in {"space_manager", "inventory_manager"}:
-        assert response_pair(response) == (403, "permission_denied")
+        # A plain web member has no staff standing here: the space is not there for them.
+        assert response_pair(response) == (
+            (403, "permission_denied") if native or slug != "member" else (404, "not_found"))
         assert snapshot() == before
     elif route.endswith("preview"):
         assert response_pair(response) == (200, None)

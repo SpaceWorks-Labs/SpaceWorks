@@ -106,7 +106,7 @@ def test_a_container_field_edit_is_allowed_in_every_state_and_touches_nothing_it
     assert (box.label, box.location, box.description) == ("Renamed shelf", "Rack 4", "Edited")
     assert box.is_active is (state != "archived")
     assert fingerprint(product, request, child) == held
-    assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[audits:]) == ["container.moved"]
+    assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[audits:]) == ["container.updated"]
 
 
 @pytest.mark.parametrize("state", ["empty", "holds_items", "linked_to_open_request"])

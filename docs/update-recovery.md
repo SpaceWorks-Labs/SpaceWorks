@@ -27,7 +27,8 @@ checkpoint. Use the supervised recovery procedure below if the updater stopped b
 
 Before it stops anything, the updater asks the new release whether a migration would refuse data that is already there
 (`manage.py preflight_upgrade`, which only reads). If so it names the entries and what to change, and the old release
-keeps running.
+keeps running. If the check itself cannot run (the database does not answer, for example), the updater says that instead;
+nothing is changed then either.
 
 A failed update never starts the old release on a changed database:
 

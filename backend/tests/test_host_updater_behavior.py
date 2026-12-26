@@ -154,7 +154,7 @@ case "$*" in
   *"/rollback-state/rollback-state.py migrations "*)
     if [[ -e "$TEST_RECOVERY_DIR/migrated" ]]; then echo '101|101'; else echo '100|100'; fi ;;
   *"up -d orchestration-ready"*) [[ "${TEST_MIGRATES:-0}" != 1 ]] || : > "$TEST_RECOVERY_DIR/migrated" ;;
-  *"manage.py preflight_upgrade"*) [[ "${TEST_PREFLIGHT_FAILS:-0}" != 1 ]] || exit 1 ;;
+  *"manage.py preflight_upgrade"*) [[ "${TEST_PREFLIGHT_FAILS:-0}" == 0 ]] || exit "$TEST_PREFLIGHT_FAILS" ;;
   *"manage.py recompute_storage"*) [[ "${TEST_FAILURE:-}" != storage ]] || exit 1 ;;
   *"ps -a -q"*) printf '%064d\\n' 2 ;;
   *"ps --quiet backend"*) printf '%064d\\n' 1 ;;

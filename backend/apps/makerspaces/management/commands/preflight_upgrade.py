@@ -6,6 +6,10 @@ from django.db import connection, transaction
 from apps.makerspaces.migration_support.upgrade_preflight import upgrade_problems, upgrade_warnings
 
 
+# Only this exit status means "the data would be refused". Any other failure says nothing about the data.
+DATA_REFUSED = 3
+
+
 class Command(BaseCommand):
     help = "Name the old data that the update's migrations would refuse (no writes)."
     # The database is older than the code: no check may look at tables that do not exist yet.
@@ -25,4 +29,4 @@ class Command(BaseCommand):
             self.stdout.write("The existing data can be updated.")
             return
         self.stdout.write("\n".join(lines))
-        raise CommandError("The update cannot take over this data yet.")
+        raise CommandError("The update cannot take over this data yet.", returncode=DATA_REFUSED)

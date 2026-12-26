@@ -4,11 +4,14 @@
 # forward. The explicit --rollback path restores the database before it starts old images.
 
 # Asked with the new release while the old one still serves: would a migration refuse the data that is there?
+# Status 3 is the check's own "these rows would be refused"; anything else means it did not get that far.
 check_data_before_update() {
-  "${COMPOSE[@]}" run --rm --no-deps -T migrate --role migrate python manage.py preflight_upgrade \
-    && return 0
+  local status=0
+  "${COMPOSE[@]}" run --rm --no-deps -T migrate --role migrate python manage.py preflight_upgrade || status=$?
+  [[ "$status" != 0 ]] || return 0
   say_how_to_continue
-  die "The check of the existing data did not pass; see above. ${previous_version:-The old release} keeps running and nothing was migrated. Change those entries in the app first."
+  [[ "$status" != 3 ]] || die "The check of the existing data did not pass; see above. ${previous_version:-The old release} keeps running and nothing was migrated. Change those entries in the app first."
+  die "The check of the existing data could not run (status $status); see the error above. It says nothing about your data. ${previous_version:-The old release} keeps running and nothing was migrated. Check that the database runs and the disk has free space, then run the command above."
 }
 
 # The applied migrations as the database owner reads them: "how many|last one".

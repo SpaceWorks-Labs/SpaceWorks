@@ -1,10 +1,12 @@
 """Old data that a migration would refuse, asked before the update closes the site. Reads only.
 
-A published release before 1.0.0 is a 0.9.x one. From there two migrations can refuse because of rows that
+A published release before 1.0.0 is a 0.9.x one. From there these migrations can refuse because of rows that
 are already in the database:
 - ``makerspaces.0092_fixed_roles_data``: a notification rule names a custom or obsolete role;
-- ``events.0043_events_programme_backfills``: one person holds two live places at one event.
-A new data migration that can refuse belongs in this list too.
+- ``events.0043_events_programme_backfills``: one person holds two live places at one event;
+- ``accounts.0042_deployment_app_identity``: two approved apps for the whole server on one platform;
+- ``backup.0034_main_component_only``: records of per-space parts of old archives.
+``tests/test_upgrade_migration_ledger.py`` fails for a new migration that could refuse and is not looked at.
 """
 
 from django.apps import apps
@@ -12,6 +14,7 @@ from django.db.migrations.recorder import MigrationRecorder
 
 from apps.makerspaces.migration_support.fixed_roles_projection import build_projection
 from apps.makerspaces.migration_support.fixed_roles_snapshot import PRE_SCHEMA_FIELDS, read_snapshot
+from apps.makerspaces.migration_support.upgrade_preflight_records import duplicate_app_problems, old_archive_problems
 
 # The statuses that events.0043 counts.
 LIVE = "('pending_approval', 'registered', 'waitlisted', 'attended')"
@@ -47,7 +50,8 @@ def duplicate_place_problems(cursor):
         return []
     return [
         "People with two places at one event. In the current app, open the registrations of the event and cancel "
-        "the extra place (keep the one marked attended):",
+        "the extra place (keep the one marked attended). The app cannot cancel a place marked attended: if both "
+        "are, stop here (nothing is changed, the current release keeps running) and report it to the project:",
         *(f"  event {event} ({title}): {username}, registration {pk} ({status})"
           for event, title, username, pk, status in rows),
     ]
@@ -98,4 +102,11 @@ def upgrade_problems(connection):
     if ("events", "0043_events_programme_backfills") not in applied and "events_eventregistration" in tables:
         with connection.cursor() as cursor:
             lines += duplicate_place_problems(cursor)
+    for migration, table, problems in (
+        (("accounts", "0042_deployment_app_identity"), "accounts_nativeappregistration", duplicate_app_problems),
+        (("backup", "0034_main_component_only"), "backup_backupartifactcomponent", old_archive_problems),
+    ):
+        if migration not in applied and table in tables:
+            with connection.cursor() as cursor:
+                lines += problems(cursor)
     return lines

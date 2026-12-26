@@ -138,13 +138,23 @@ def test_a_failure_after_a_migration_keeps_the_site_closed_and_names_the_one_com
     finished(server, server.update())
 
 
-def test_data_that_a_migration_would_refuse_stops_before_the_app_is_closed(server):
-    failed = server.update(TEST_PREFLIGHT_FAILS="1")
-    assert failed.returncode != 0 and "nothing was migrated" in failed.stderr, failed.stdout + failed.stderr
+@pytest.mark.parametrize("status, said", [("3", "did not pass"), ("1", "says nothing about your data")])
+def test_a_check_that_refuses_or_cannot_run_stops_before_the_app_is_closed(server, status, said):
+    failed = server.update(TEST_PREFLIGHT_FAILS=status)
+    assert failed.returncode != 0 and said in failed.stderr, failed.stdout + failed.stderr
+    assert "nothing was migrated" in failed.stderr and ("Change those entries" in failed.stderr) == (status == "3")
     log = server.compose_log()
     assert "bundled stop " not in log and "up -d orchestration-ready" not in log, log
     assert server.version() == OLD and not (server.root / JOURNAL).exists()
     assert (server.root / "VERSION").read_text(encoding="utf-8").strip() == "0.5.0"
+
+
+def test_the_backup_of_a_run_that_stopped_before_any_change_expires(server):
+    log = server.root / "docker.log"
+    log.write_text("", encoding="utf-8")
+    assert server.update(TEST_PULL_FAILS="1").returncode != 0
+    sealed = [line for line in log.read_text(encoding="utf-8").splitlines() if "retention-receipts.py" in line]
+    assert len(sealed) == 1 and " rolled_back " in sealed[0] and "/retention-root/backups/pre-update-" in sealed[0], sealed
 
 
 def test_a_failed_download_says_that_nothing_changed(server):

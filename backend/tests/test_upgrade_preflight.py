@@ -5,6 +5,7 @@ from pathlib import Path
 from apps.makerspaces.migration_support.upgrade_preflight import (
     NEWLY_RESERVED, duplicate_place_problems, held_address_warnings, role_rule_problems,
 )
+from apps.makerspaces.migration_support.upgrade_preflight_records import duplicate_app_problems, old_archive_problems
 from apps.makerspaces.public_profile_reserved import RESERVED_SEGMENTS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +33,31 @@ def test_an_attended_place_beside_a_live_one_is_named_with_the_remedy():
 def test_cancelled_places_and_places_without_an_account_are_fine():
     assert places([(9, 5, 1, "cancelled"), (12, 5, 1, "registered"),
                    (13, 5, None, "registered"), (14, 5, None, "registered")]) == []
+
+
+def records(rows_sql, table, columns):
+    db = sqlite3.connect(":memory:")
+    db.execute(f"CREATE TABLE {table} ({columns})")
+    db.executemany(f"INSERT INTO {table} VALUES ({', '.join('?' * (columns.count(',') + 1))})", rows_sql)
+    return db.cursor()
+
+
+def test_two_approved_apps_for_the_server_are_named():
+    columns = "id INTEGER, app_id TEXT, platform TEXT, environment TEXT, status TEXT, makerspace_id INTEGER"
+    rows = [(1, "one.app", "android", "production", "approved", None),
+            (2, "two.app", "android", "production", "approved", None),
+            (3, "own.app", "android", "production", "approved", 4),
+            (4, "old.app", "ios", "production", "revoked", None), (5, "new.app", "ios", "production", "approved", None)]
+    lines = duplicate_app_problems(records(rows, "accounts_nativeappregistration", columns))
+    assert "revoke" in lines[0] and [line.split("app ")[1] for line in lines[1:]] == ["one.app", "two.app"]
+    assert duplicate_app_problems(records(rows[2:], "accounts_nativeappregistration", columns)) == []
+
+
+def test_old_parts_of_backup_archives_are_refused_with_a_way_to_stop():
+    table = "backup_backupartifactcomponent"
+    lines = old_archive_problems(records([(1, "main"), (2, "slice")], table, "id INTEGER, kind TEXT"))
+    assert lines[0].startswith("1 record(s)") and "nothing is changed" in lines[0]
+    assert old_archive_problems(records([(1, "main")], table, "id INTEGER, kind TEXT")) == []
 
 
 def snapshot(kind):

@@ -1,9 +1,26 @@
 import { t } from "@lingui/core/macro";
-import { EmptyState } from "../../components/ui";
+import { RouteLink } from "../../components/ui/RouteLink";
+import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 
-/** The server closes the list of charges once a membership has ended, so an empty list says nothing about money still
- *  owed (screens-08-r4 F1). */
+/** Above the charges of somebody whose membership has ended: what still works here, and what does not (decision 2382). */
 export function FormerMemberCharges({ slug }: { slug: string }) {
-  return <EmptyState message={t`Your membership here has ended, so charges from that time are not shown. You may still owe something: ask the space.`}
-    action={{ label: t`Contact the space`, href: `${slug ? `/m/${encodeURIComponent(slug)}` : ""}/#contact` }} />;
+  return <section className="desk-panel grid justify-items-start gap-3 p-5">
+    <p className="text-sm text-muted">{t`Your membership here has ended. You can still see and pay your own charges. To ask for a refund, contact the space.`}</p>
+    <RouteLink className="desk-button" href={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/#contact`}>{t`Contact the space`}</RouteLink>
+  </section>;
+}
+
+type OwnMembership = { makerspace: { slug: string; name: string }; membership_status: string };
+
+/** The way back to the charges of spaces this person has left. A space's own domain shows that space only, so not there. */
+export function LeftSpacePayments({ currentSlug, memberships }: { currentSlug: string; memberships: OwnMembership[] }) {
+  const central = useOptionalTenant()?.mode === "central";
+  const left = memberships.filter(row => row.membership_status === "revoked" && row.makerspace.slug !== currentSlug);
+  if (!central || !left.length) return null;
+  return <section className="desk-panel p-5" aria-labelledby="left-spaces-title">
+    <h2 id="left-spaces-title" className="title-panel">{t`Payments at spaces you have left`}</h2>
+    <p className="mt-1 text-sm text-muted">{t`You can still see and pay your own charges there.`}</p>
+    <ul className="mt-4 flex flex-wrap gap-3">{left.map(({ makerspace: { slug, name } }) => <li key={slug}>
+      <RouteLink className="desk-button" href={`${tenantPath("central", slug, "member")}/payments`}>{t`Payments at ${name}`}</RouteLink></li>)}</ul>
+  </section>;
 }

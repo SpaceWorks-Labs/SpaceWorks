@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { bootstrapTenant, memberRequest, StructuredApiError } from "../../lib/api";
@@ -7,20 +7,27 @@ import { AccountDeletionBlockers } from "./AccountDeletionBlockers";
 import type { DeletionBlocker } from "./accountDeletionApi";
 import { MemberArea } from "./MemberArea";
 
+const mode = vi.hoisted(() => ({ value: "central" }));
+vi.mock("../../lib/tenant", async original => ({ ...await original<typeof import("../../lib/tenant")>(),
+  useOptionalTenant: () => ({ mode: mode.value }) }));
 vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(),
   bootstrapTenant: vi.fn(), memberRequest: vi.fn(), refreshAccessToken: vi.fn().mockResolvedValue(false), getAccessToken: vi.fn().mockReturnValue("") }));
 
-// screens-08-r4 F1: the server closes the list of charges after leaving; the page said "Nothing to pay" about money still owed.
+// Decision 2382: a former member sees and pays their own old charges. The server refuses (403) only somebody who has none here.
 const SETTLED = "Nothing to pay. You are all settled.";
-const FORMER = "Your membership here has ended, so charges from that time are not shown. You may still owe something: ask the space.";
+const FORMER = "Your membership here has ended. You can still see and pay your own charges. To ask for a refund, contact the space.";
 let memberships: () => Promise<unknown>;
 let payments: () => Promise<unknown>;
-const closed = async () => { throw new StructuredApiError(403, { code: "permission_denied", detail: "An active membership is required." }); };
+const closed = async () => { throw new StructuredApiError(403, { code: "permission_denied", detail: "An active membership or an existing charge is required." }); };
+const charge = { id: 41, subject_type: "loan_late_fee", subject_label: "Late fee: drill", status: "pending", amount: "9.00", currency: "usd",
+  checkout_url: "", online_payment_available: true, created_at: "2026-08-11T08:00:00Z", refunds: [], refund_requestable: false };
+const owed = async () => ({ count: 1, next: null, previous: null, results: [charge] });
 const empty = async () => ({ count: 0, next: null, previous: null, results: [] });
 const row = (slug: string, status: string) => ({ makerspace: { slug, name: slug }, membership_status: status, role: "member" });
 
 beforeEach(() => {
-  payments = closed;
+  mode.value = "central";
+  payments = owed;
   memberships = async () => ({ memberships: [row("lab", "revoked")], requests: [] });
   vi.mocked(bootstrapTenant).mockResolvedValue({
     makerspace: { id: 7, slug: "lab", name: "Lab", membership_policy: "request", geofence_enabled: false },
@@ -42,12 +49,38 @@ async function open(at = "/m/lab/member/payments") {
   await waitFor(() => expect(["success", "error"]).toContain(client.getQueryState(["member", "lab", "payments", 7, 1])?.status));
 }
 
-it("tells a former member that the list is closed, that money may be open and whom to ask", async () => {
+it("lists a former member's own charge with the way to pay it, and says what has ended", async () => {
   await open();
-  expect(await screen.findByText(FORMER, { selector: "p" })).toBeVisible();
+  expect(await screen.findByText("Late fee: drill")).toBeVisible();
+  expect(screen.getByText(FORMER)).toBeVisible();
   expect(screen.getByRole("link", { name: "Contact the space" })).toHaveAttribute("href", "/m/lab/#contact");
-  expect(screen.getByRole("link", { name: "desk@lab.example" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /request refund/i })).toBeNull();
   expect(screen.queryByText(SETTLED)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Pay online" }));
+  await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/payments/41/checkout", { method: "POST" }));
+});
+
+it("shows the debt and how to settle it where the space takes no online payments", async () => {
+  payments = async () => ({ count: 1, next: null, previous: null, results: [{ ...charge, online_payment_available: false }] });
+  await open();
+  expect(await screen.findByText("Pay at the space")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Pay online" })).toBeNull();
+});
+
+it.each([["overview"], ["payments"]])("leads from the %s of one space to the charges at a space the person has left", async tab => {
+  memberships = async () => ({ memberships: [row("lab", "active"), row("old-lab", "revoked"), row("other", "active")], requests: [] });
+  await open(`/m/lab/member/${tab}`);
+  expect(await screen.findByRole("link", { name: "Payments at old-lab" })).toHaveAttribute("href", "/m/old-lab/member/payments");
+  expect(screen.queryByRole("link", { name: "Payments at other" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Payments at lab" })).toBeNull();
+});
+
+it("offers no way to another space on a space's own domain, which cannot open it", async () => {
+  mode.value = "single";
+  memberships = async () => ({ memberships: [row("lab", "active"), row("old-lab", "revoked")], requests: [] });
+  await open();
+  expect(await screen.findByText("Late fee: drill")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Payments at old-lab" })).toBeNull();
 });
 
 it("is where the account deletion check leads for unpaid charges", async () => {
@@ -56,14 +89,14 @@ it("is where the account deletion check leads for unpaid charges", async () => {
   const href = screen.getByRole("link", { name: "View charges" }).getAttribute("href")!;
   check.unmount();
   await open(href);
-  expect(await screen.findByText(FORMER, { selector: "p" })).toBeVisible();
+  expect(await screen.findByText("Late fee: drill")).toBeVisible();
 });
 
-it("does not call a rejoining member settled either, whose list holds the new charge only", async () => {
-  payments = empty;
+it.each([["the server knows no charge", closed], ["the list is empty", empty]])("calls a former member settled when %s", async (_why, answer) => {
+  payments = answer;
   await open();
-  expect(await screen.findByText(FORMER, { selector: "p" })).toBeVisible();
-  expect(screen.queryByText(SETTLED)).toBeNull();
+  expect(await screen.findByText(SETTLED, { selector: "p" })).toBeVisible();
+  expect(screen.queryByText(FORMER)).toBeNull();
 });
 
 it("says nothing about money while the membership itself is unknown", async () => {

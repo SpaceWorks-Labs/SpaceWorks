@@ -33,6 +33,6 @@ Staff check that the money arrived and confirm your payment.
 
 Staff can send a pay link for a charge, even to someone without an account. Open it to see what is owed and the **Pay by** deadline; after that the link expires and you ask the space for a new one. After you pay online you return to a page with the amount paid, a reference and a button back to the space. If the provider is still confirming, press **Refresh**. A cancelled checkout charges nothing and offers **Back to the payment**.
 
-If you owe a charge, you can see it here with a live account even without a membership, for example a loan late fee. After your membership has ended, this tab no longer lists the charges from that time and says so. You may still owe something: press **Contact the space** and ask. An unpaid charge also stops you from deleting your account until it is settled with the space.
+If you owe a charge, you can see it here with a live account even without a membership, for example a loan late fee. After your membership has ended, you can still see and pay your own charges from that time: open **Payments** there, or press the space under **Payments at spaces you have left** in the member area of another space. To ask for a refund, press **Contact the space**. An unpaid charge also stops you from deleting your account until it is settled with the space.
 
 > **Who can do this:** anyone who owes a charge, with or without a membership. "Nothing to pay. You are all settled." means you're clear.

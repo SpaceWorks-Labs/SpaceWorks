@@ -20,7 +20,7 @@ import type { ArchivedPaymentSummary, MembershipPolicyEnum } from "../../generat
 import { bootstrapTenant, expireStaffAuthSession, memberRequest, StructuredApiError } from "../../lib/api";
 import { checkSession, sessionUnknownState } from "../auth/sessionCheck";
 import { signOut } from "../auth/signOut";
-import { FormerMemberCharges } from "./FormerMemberCharges";
+import { FormerMemberCharges, LeftSpacePayments } from "./FormerMemberCharges";
 import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 import { ChangePasswordGate } from "../staff/ChangePasswordGate";
@@ -205,6 +205,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {membershipModuleOn && activeTab === "overview" ? <MemberInstall name={bootstrap.data?.branding?.display_name || bootstrap.data?.makerspace.name || "Space Works member"} /> : null}
     {activeTab === "account" && profile.data ? <Link className="desk-button-brand inline-flex" to="/mfa">{t`Manage two-step sign-in`}</Link> : null}
     {archivedPayments.data?.length ? <section className="desk-panel p-5"><h2 className="title-panel">{t`Payments from closed makerspaces`}</h2><p className="mt-1 text-sm text-muted">{t`Receipts and outstanding charges remain available after a makerspace closes.`}</p><Link className="desk-button-brand mt-4 inline-flex" to="/member/archived">{t`View archived payments`}</Link></section> : null}
+    {memberAccess && ["overview", "payments"].includes(activeTab) ? <LeftSpacePayments currentSlug={resolvedSlug} memberships={memberAccess.memberships} /> : null}
     {archivedUnknown ? <section className="desk-panel p-5"><h2 className="title-panel">{t`Closed makerspace?`}</h2><p className="mt-1 text-sm text-muted">{t`If a makerspace you belonged to has closed, its receipts and any outstanding charges are still reachable. You may need to sign in there.`}</p><Link className="desk-button-brand mt-4 inline-flex" to="/member/archived">{t`View archived payments`}</Link></section> : null}
     {bootstrap.isLoading ? <LogoLoader label={t`Loading makerspace joining options…`} size={48} className="min-h-16 py-3" /> : null}
     {activeTab === "overview" && policy && canApply && !requested && memberships.isLoading ? <LogoLoader label={t`Checking your sign-in status…`} size={48} className="min-h-16 py-3" /> : null}
@@ -247,6 +248,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {activeTab === "account" && section === "phone" && (messagingAllowed || membership?.membership_status === "active") ? <MemberPhoneVerification /> : null}
     {activeTab === "overview" && memberships.data ? <MakerspaceDiscovery currentSlug={resolvedSlug} memberships={memberships.data.memberships} requests={memberships.data.requests} /> : null}
     {!unauthenticated && !claimSession ? <MemberCheckoutReturn onPaymentsTab={activeTab === "payments"} /> : null}
+    {activeTab === "payments" && formerMember && paymentRows?.length ? <FormerMemberCharges slug={slug} /> : null}
     {activeTab === "payments" && paymentRows?.length ? <section className="desk-panel p-5"><h2 className="title-panel">{t`Payments`}</h2><MemberPaymentRows makerspaceId={makerspaceId} timeZone={bootstrap.data?.makerspace.timezone} refunds morePages={Boolean(payments.data?.next || payments.data?.previous)} owedTotals={memberActivity?.membership_dues?.outstanding_by_currency} payments={paymentRows} checkoutPaymentId={generatePaymentLink.isPending ? generatePaymentLink.variables : undefined} onCheckout={(paymentId) => generatePaymentLink.mutate(paymentId)} /><PagePager {...payments.pager} />{generatePaymentLink.error ? <ErrorText message={isSurfaceOff(generatePaymentLink.error) || (generatePaymentLink.error instanceof StructuredApiError && generatePaymentLink.error.status === 404 && (generatePaymentLink.error.code === "not_found" || !generatePaymentLink.error.code)) ? generatePaymentLink.error.message : memberPaymentErrorText(generatePaymentLink.error)} onRetry={isRetryable(generatePaymentLink.error) && generatePaymentLink.variables !== undefined ? () => generatePaymentLink.mutate(generatePaymentLink.variables!) : undefined} /> : null}</section> : null}
     {((activeTab === "account" && section === "invitations") || (overviewJoin && spaceInvitations.length > 0))
       && memberAccess && resolvedSlug && makerspaceId >= 0 ? <MemberReferrals fromOverview={activeTab === "overview"}
@@ -281,8 +283,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {activeTab === "inbox" && section === "notices" && memberActivity && !memberActivity.notices?.length && !(bootstrap.data?.modules.includes("notifications") && bootstrap.data.features?.includes("notifications.member_inbox")) ? <EmptyState message={t`No notices need your attention.`} /> : null}
     {["loans", "bookings", "events", "inbox"].includes(activeTab) && activity.isLoading ? <LogoLoader label={t`Loading your activity...`} size={48} className="min-h-16 py-3" /> : null}
     {activeTab === "payments" && payments.isLoading ? <LogoLoader label={t`Loading payments...`} size={48} className="min-h-16 py-3" /> : null}
-    {activeTab === "payments" && formerMember && (payments.isSuccess || paymentsNotApplicable) ? <FormerMemberCharges slug={slug} /> : null}
-    {activeTab === "payments" && !unauthenticated && !formerMember && (payments.isSuccess || (paymentsNotApplicable && memberAccess)) && !paymentRows?.length ? <EmptyState message={t`Nothing to pay. You are all settled.`} /> : null}
+    {activeTab === "payments" && !unauthenticated && (payments.isSuccess || (paymentsNotApplicable && memberAccess)) && !paymentRows?.length ? <EmptyState message={t`Nothing to pay. You are all settled.`} /> : null}
     {activeTab === "payments" && payments.error && !paymentsNotApplicable && !unauthenticated ? <div className="grid justify-items-start gap-2"><p role="alert" className="text-sm text-danger">{message(payments.error)}</p>{isRetryable(payments.error) ? <button type="button" className="desk-button" onClick={() => void payments.refetch()}>{t`Retry`}</button> : null}</div> : null}
     <SupportContact branding={bootstrap.data?.branding} />
     </MemberScreenLayout>

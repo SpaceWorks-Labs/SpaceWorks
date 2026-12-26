@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from botocore.exceptions import EndpointConnectionError
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -152,12 +153,11 @@ def test_an_import_that_created_no_space_says_to_start_again(tmp_path):
 
 @pytest.mark.parametrize("loss", ["deleted", "demoted"])
 def test_an_import_whose_requester_lost_authority_fails_instead_of_looping(monkeypatch, loss):
-    actor = superadmin(f"finalizing-{loss}")
+    # A platform account keeps its kind and flags for life, so "lost authority" is a requester who is no superadmin.
+    actor = get_user_model().objects.create_user(f"finalizing-{loss}", f"finalizing-{loss}@example.test", "pw")
     job = TenantImportJob.objects.create(
         actor=None if loss == "deleted" else actor, target_makerspace=make_space(f"finalizing-{loss}"),
         source_archive_digest="a" * 64, status=Status.FINALIZING, expires_at=timezone.now() + timedelta(days=1))
-    if loss == "demoted":
-        type(actor).objects.filter(pk=actor.pk).update(is_superuser=False)
     monkeypatch.setattr("apps.tenant_migration.tasks.run_import_job_task.delay",
                         lambda job_id, actor_id: run_import_job(job_id, actor_id=actor_id))
     alerts = []

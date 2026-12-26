@@ -109,7 +109,7 @@ def test_payment_failures_log_only_ids_and_keep_the_recorded_charge(
 
     monkeypatch.setattr(service_payments, "online_payments_enabled", lambda *args: failure != "cancel")
     monkeypatch.setattr(service_payments, {
-        "schedule": "_schedule_checkout", "checkout": "create_checkout", "cancel": "cancel_or_hold",
+        "schedule": "_schedule_checkout", "checkout": "create_checkout", "cancel": "cancel_pending",
     }[failure], unavailable)
     with django_capture_on_commit_callbacks(execute=True):
         assert signup(event, user, ticket_type_id=ticket.pk).status_code == 201

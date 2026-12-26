@@ -124,7 +124,7 @@ def test_cancelled_pending_event_charge_refuses_checkout_and_native(
     if rail == "checkout":
         Payment.objects.filter(pk=payment.pk).update(checkout_url="https://checkout.stripe.com/fx-e-stale")
 
-    monkeypatch.setattr(event_payments, "cancel_or_hold", _cannot_release)
+    monkeypatch.setattr(event_payments, "cancel_pending", _cannot_release)
     with django_capture_on_commit_callbacks(execute=True):
         if subject == "event":
             assert event_services.cancel(event, actor=staff).status == "cancelled"
@@ -164,7 +164,7 @@ def test_pending_release_failure_audits_original_terms_and_sweeps_once(
                 enable_charges(space)
                 target = register(paid_event(space), member)
                 payment = _event_payment(target)
-                patch.setattr(event_payments, "cancel_or_hold", _cannot_release)
+                patch.setattr(event_payments, "cancel_pending", _cannot_release)
                 cancelled = event_services.cancel_registration(target, actor=member, member_cancel=True)
             else:
                 room = BookableSpace.objects.create(makerspace=space, name="Bench", approval_mode="instant")

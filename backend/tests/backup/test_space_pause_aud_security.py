@@ -100,7 +100,8 @@ def test_two_due_spaces_of_one_tick_wait_once(monkeypatch, waits):
         archive = BackupArchive.objects.get(pk=archive_id)
         with space_pause.copying(archive):
             states.append([_state(space) for space in spaces])
-        BackupArchive.objects.filter(pk=archive_id).update(status="available", completed_at=timezone.now())
+        BackupArchive.objects.filter(pk=archive_id).update(
+            status="available", completed_at=timezone.now(), expires_at=timezone.now() + timedelta(days=7))
         archive.refresh_from_db()
         return archive
 
@@ -172,7 +173,8 @@ def test_the_schedule_counts_the_spaces_a_night_did_not_reach(monkeypatch):
     Makerspace.objects.filter(pk__in=[reached.pk, missed.pk]).update(created_at=timezone.now() - timedelta(days=9))
     for space, hours in ((reached, 5), (missed, 33)):
         BackupArchive.objects.filter(pk=_archive(space).pk).update(
-            status="available", completed_at=timezone.now() - timedelta(hours=hours))
+            status="available", completed_at=timezone.now() - timedelta(hours=hours),
+            expires_at=timezone.now() + timedelta(days=7))
     assert space_backup_schedule.schedule_overview()["spaces_missed"] == 1
     PlatformBackupSettings.objects.update(automatic_backups_enabled=False)
     assert space_backup_schedule.schedule_overview()["spaces_missed"] == 0

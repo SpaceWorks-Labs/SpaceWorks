@@ -2,11 +2,13 @@
 
 The first tests are database-free (the ORM and outbox seams are replaced); the last ones need PostgreSQL.
 """
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest import mock
 
 import pytest
 
+from apps.encryption.events_admission import issue_grant, require_grant, strict_scope
 from apps.events import collaboration_notices as notices
 
 
@@ -18,7 +20,13 @@ def _send(event_name, monkeypatch):
     host, partner = _space(1, "Host Lab"), _space(2, "Partner Lab")
     event = SimpleNamespace(pk=9, title="Solder night", makerspace=host)
     emitted = []
-    monkeypatch.setattr(notices, "emit", lambda **kwargs: emitted.append(kwargs))
+
+    def emit(**kwargs):
+        require_grant(tenant_id=kwargs["makerspace"].pk)  # what writing the encrypted envelope asks for
+        emitted.append(kwargs)
+
+    monkeypatch.setattr(notices, "emit", emit)
+    monkeypatch.setattr(notices, "http_boundary_tenant_write", lambda pk: nullcontext(), raising=False)
     monkeypatch.setattr(notices, "local_link", lambda space, kind, tail="": f"/{space.pk}/{kind}/{tail}")
     resolved = []
 
@@ -53,6 +61,15 @@ def test_each_notice_goes_to_the_other_space_as_a_staff_envelope(monkeypatch, ev
     assert row["context"] == {"event_id": 9, "collaboration_id": 77, "notice": event_name}
     body = row["rendered"]()
     assert other in body["subject"] and "Solder night" in body["subject"]
+
+
+@pytest.mark.parametrize("event_name", notices.EVENTS)
+def test_the_hosts_admission_reaches_the_receiving_space(monkeypatch, event_name):
+    """An invited or removed partner is not among the event's own spaces, so its notice was refused and lost."""
+    with strict_scope(fresh=True):
+        issue_grant(event_ids={9}, tenant_ids={1}, account_ids=(), subject=("notice",), capabilities=("read",))
+        emitted, _resolved = _send(event_name, monkeypatch)
+    assert [row["makerspace"].pk for row in emitted] == [2 if event_name in notices.TO_PARTNER else 1]
 
 
 def test_an_unknown_notice_sends_nothing(monkeypatch):

@@ -14,11 +14,15 @@ A series collaboration (how co-hosted courses run; occurrences inherit it) uses 
 with the SERIES as the subject: its context carries `series_id` instead of `event_id` (r2 F7).
 """
 
+from contextlib import contextmanager
+
 from django.utils.translation import gettext, gettext_noop
 
 from apps.integrations.fanout_jobs import deferred_fanout
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_outbox import emit
+from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
+from apps.tenant_rls.context import tenant_context
 
 SOURCE = "events.collaboration"
 INVITED, ACCEPTED, DECLINED, REMOVED, LEFT = (
@@ -59,6 +63,18 @@ def _admit(target, function):
     return _admit_lifecycle(target, function)
 
 
+@contextmanager
+def _writing_to(space, host):
+    """The notice belongs to the receiving space, which the host's admission does not cover before it accepted."""
+    from apps.encryption.events_admission import current_grant
+    from .runtime_admission import declare_private_scope
+    with tenant_context({host.pk, space.pk}, label="events.collaboration_notice"), http_boundary_tenant_write(space.pk):
+        grant = current_grant()
+        if grant is not None:
+            declare_private_scope(grant.events, grant.tenants | {space.pk}, grant.accounts)
+        yield
+
+
 def _is_series(subject):
     from .models import EventSeries
     return isinstance(subject, EventSeries)
@@ -80,13 +96,14 @@ def send_collaboration_notice(event, event_name, partner_id, collaboration_id, r
     tab = "events" if event_name in TO_PARTNER or series else f"events?event={event.pk}"
     rendered = _copy(event_name, event.title, other.name, space, tab)
     key, kind = (f"series-{collaboration_id}", "series_id") if series else (collaboration_id, "event_id")
-    ids = staff_user_ids_for_feature(space, "events", event=event_name)
-    for user in User.objects.filter(pk__in=ids).order_by("pk"):
-        emit(makerspace=space, recipient=user, feature="events", stream="events", event=event_name,
-             audience="staff", dedup_key=f"ev:{SOURCE}:{key}:{event_name}:{revision}:{user.pk}",
-             source_kind=SOURCE, source_id=str(collaboration_id), revision=revision, subject=event,
-             context={kind: event.pk, "collaboration_id": collaboration_id, "notice": event_name},
-             rendered=rendered)
+    with _writing_to(space, host):
+        ids = staff_user_ids_for_feature(space, "events", event=event_name)
+        for user in User.objects.filter(pk__in=ids).order_by("pk"):
+            emit(makerspace=space, recipient=user, feature="events", stream="events", event=event_name,
+                 audience="staff", dedup_key=f"ev:{SOURCE}:{key}:{event_name}:{revision}:{user.pk}",
+                 source_kind=SOURCE, source_id=str(collaboration_id), revision=revision, subject=event,
+                 context={kind: event.pk, "collaboration_id": collaboration_id, "notice": event_name},
+                 rendered=rendered)
 
 
 def collaboration_notice(event, event_name, *, partner_id, collaboration_id, stamp=""):

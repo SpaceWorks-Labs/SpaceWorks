@@ -3,11 +3,13 @@ import json
 from uuid import uuid4
 
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
+from apps.integrations.messaging.legacy_probe import WHATSAPP_PROBE_DEADLINE
 from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
 from apps.integrations.models_cutover import NotificationCutover
 from apps.integrations.models_endpoints import NotificationEndpoint
@@ -50,7 +52,12 @@ def assert_failed_attempt(row, *, state, code, ambiguous, retryable, before):
             row.provider_id, row.accepted_at, row.sent_at, row.claim_until) == (
         state, code, 1, int(ambiguous), retryable, "", None, None, None)
     assert (row.next_attempt_at is not None) is retryable
-    assert snapshot() == before
+    after = snapshot()
+    if row.channel == "whatsapp":
+        # The one addition: the end of the window in which this first message may be tried again.
+        envelope = next(item for item in after[NotificationEnvelope._meta.label] if item["id"] == row.envelope_id)
+        assert parse_datetime(envelope["routing_snapshot"].pop(WHATSAPP_PROBE_DEADLINE)) > timezone.now()
+    assert after == before
 
 
 def assert_failure_receipts(before, *, space_id, integration, source):

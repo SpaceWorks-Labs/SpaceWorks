@@ -127,11 +127,32 @@ describe("account-wide sign-out", () => {
     }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
-    await screen.findByRole("alert");
+    expect(await screen.findByRole("alert")).toHaveTextContent("You may still be signed in here and on your other devices.");
     expect(getAccessToken("person")).toBe(token(7));
     expect(client.getQueryData(["private"])).toBe("kept");
     expect(screen.getByRole("button", { name: "Sign out everywhere" })).toBeEnabled();
     expect(screen.queryByText(/^Sign in:/)).not.toBeInTheDocument();
+  });
+
+  it.each(["sign-out", "refresh"])("says after 10 seconds that a %s without an answer confirms nothing", async hanging => {
+    setAccessToken(token(7), "person");
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    const fetcher = vi.fn((url: string, options?: RequestInit) => hanging === "refresh" && url.endsWith("/logout-all")
+      ? Promise.resolve(reply({ detail: "Expired" }, 401))
+      : new Promise<Response>((_resolve, reject) => { options?.signal?.addEventListener("abort", () => reject(options.signal!.reason)); }));
+    vi.stubGlobal("fetch", fetcher);
+    show("person");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(hanging === "refresh" ? 2 : 1));
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(screen.getByRole("button", { name: "Signing out…" })).toBeDisabled();
+    limit.abort(new DOMException("Too slow", "TimeoutError"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't confirm the sign-out. You may still be signed in here and on your other devices.");
+    expect(screen.getByRole("button", { name: "Sign out everywhere" })).toBeEnabled();
+    expect(screen.queryByText(/^Sign in:/)).toBeNull();
+    timeout.mockRestore();
   });
 
   it("disables duplicate clicks until the server confirms revocation", async () => {

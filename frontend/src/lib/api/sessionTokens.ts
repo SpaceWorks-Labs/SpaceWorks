@@ -147,7 +147,7 @@ export function refreshAccessToken(context = currentSessionContext()): Promise<b
 }
 
 /** A connection that never answers must not keep the last person's page on screen (screens-08-r5 F2). */
-const SIGN_OUT_TIMEOUT_MS = 10_000;
+export const SIGN_OUT_TIMEOUT_MS = 10_000;
 
 /** Rejects when the server did not confirm, since the sign-in cookie may then still work. */
 export async function logout(context = currentSessionContext()): Promise<void> {

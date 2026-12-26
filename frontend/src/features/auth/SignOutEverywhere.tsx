@@ -3,11 +3,19 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
-import { currentSessionContext } from "../../lib/api/sessionContext";
-import { clearAccountSessions } from "../../lib/api/sessionTokens";
+import { currentSessionContext, type SessionContext } from "../../lib/api/sessionContext";
+import { clearAccountSessions, SIGN_OUT_TIMEOUT_MS } from "../../lib/api/sessionTokens";
+import { isRetryable } from "../../lib/api/errors";
 import { listQueues, stopQueue, wipeQueueIfSynced } from "../kiosk/offlineQueueStore";
 import { BoxArt } from "../../components/BoxSpinner";
 import { ConfirmDialog } from "../../components/ui";
+
+/** Ends every session, or rejects after the time limit of the ordinary sign-out, also when a token refresh hangs. */
+function endEverySession(context: SessionContext) {
+  const signal = AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS);
+  const late = new Promise<never>((_resolve, reject) => { signal.addEventListener("abort", () => reject(signal.reason), { once: true }); });
+  return Promise.race([staffRequest<void>("/auth/logout-all", { method: "POST", credentials: "include", signal }, context), late]);
+}
 
 export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: string; onSignedOut?: () => void }) {
   const navigate = useNavigate();
@@ -19,7 +27,7 @@ export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: str
     setConfirming(false); setPending(true); setError("");
     const context = currentSessionContext();
     try {
-      await staffRequest<void>("/auth/logout-all", { method: "POST", credentials: "include" }, context);
+      await endEverySession(context);
       const owner = await clearAccountSessions(context);
       // Also clear providers supplied outside SessionBoundary (including embeds).
       client.clear();
@@ -33,7 +41,9 @@ export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: str
       // Drop stale section/return URLs and router state along with queued UI actions.
       void navigate(signInHref, { replace: true, state: null });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : t`Couldn't sign out everywhere. Try again.`);
+      // Without an answer the server may or may not have ended the sessions: claim neither (review packs DGKL P5).
+      setError(failure instanceof Error && !isRetryable(failure) ? failure.message
+        : t`We couldn't confirm the sign-out. You may still be signed in here and on your other devices. Check the connection and try again.`);
     } finally { setPending(false); }
   };
   return <section className="grid gap-3" aria-label={t`Sign out everywhere`}>

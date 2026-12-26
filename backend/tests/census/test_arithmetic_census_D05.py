@@ -91,7 +91,7 @@ def test_discounts_and_event_promo_use_the_quote_currency(currency, expected):
 def test_event_seat_and_shop_unit_refund_shares_floor_without_overpaying(currency, share):
     # The final unit takes the balance left by earlier refunded or pending units.
     row = NS(line_total=Decimal("10"), quantity=3, seats_per_unit=1, order=NS(currency=currency),
-             returns=NS(aggregate=lambda **_: {"total": None}))
+             returned_amount=Decimal(0))  # the query sums what earlier returns took
     assert orders_refunds.seat_share(NS(line=row)) == Decimal(share)
     first = _share(row, 1, row.line_total)
     assert first == Decimal(share)

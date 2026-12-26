@@ -6,13 +6,12 @@ dashboard is limited by the space's read-only login (only its own rows, curated 
 """
 
 import json
+from contextlib import contextmanager
 
-from django.db import transaction
 from django.utils.translation import gettext, gettext_noop
 
 from apps.audit.services import record
 from apps.core.closing_receipt import closing_receipt
-from apps.core.lock_order import lock_makerspaces
 
 from . import grafana_client
 from .grafana_services import configured_row, listed
@@ -75,20 +74,21 @@ def check_connection(scope, actor):
     except grafana_client.GrafanaUnreachable as exc:
         checks.append({"name": "search" if checks else "health", "ok": False, "detail": _reason(exc)})
     ok = len(checks) == 2 and all(check["ok"] for check in checks)
-    meta = {"scope": scope.label, "ok": ok}
-    if scope.platform:
-        record(actor, "analytics.grafana_connection_tested", makerspace=None, target=row, meta=meta)
-    else:
-        with closing_receipt(scope.makerspace.pk) as receipt:  # Grafana has been called with the saved token
-            record(actor, "analytics.grafana_connection_tested", makerspace=receipt.space, target=row, meta=meta)
+    with _receipt_space(scope) as space:
+        record(actor, "analytics.grafana_connection_tested", makerspace=space, target=row,
+               meta={"scope": scope.label, "ok": ok})
     return {"ok": ok, "version": version, "dashboards_found": found, "checks": checks}
 
 
-def _record_view(scope, actor, row, uid, mode):
-    with transaction.atomic():
-        lock_makerspaces((None if scope.platform else scope.makerspace.pk,), role="write")
-        record(actor, "analytics.grafana_dashboard_viewed", makerspace=scope.makerspace, target=row,
-               meta={"scope": scope.label, "dashboard": uid, "mode": mode})
+@contextmanager
+def _receipt_space(scope):
+    """Where the receipt of a look or a test goes. Neither changes anything in the space, so both work while the
+    space is being backed up or moved; the platform's log keeps the row then."""
+    if scope.platform:
+        yield None
+        return
+    with closing_receipt(scope.makerspace.pk) as receipt:
+        yield receipt.space
 
 
 def embed(scope, actor, uid):
@@ -97,7 +97,9 @@ def embed(scope, actor, uid):
     if entry["mode"] != "public":
         raise AnalyticsError("grafana_dashboard_unknown", gettext("That dashboard is shown as an image, not embedded."))
     require_window_for_names(scope, actor, row)
-    _record_view(scope, actor, row, uid, "public")
+    with _receipt_space(scope) as space:
+        record(actor, "analytics.grafana_dashboard_viewed", makerspace=space, target=row,
+               meta={"scope": scope.label, "dashboard": uid, "mode": "public"})
     return {"mode": "public", "url": f"{row.grafana_url}/public-dashboards/{entry['public_token']}"}
 
 
@@ -120,5 +122,7 @@ def render(scope, actor, uid, *, width, height, theme):
     if status != 200 or not content_type.startswith("image/png"):
         raise AnalyticsError("grafana_unreachable", gettext(
             "Grafana did not return an image. Check the token and that the image renderer is installed."))
-    _record_view(scope, actor, row, uid, "render")
+    with _receipt_space(scope) as space:
+        record(actor, "analytics.grafana_dashboard_viewed", makerspace=space, target=row,
+               meta={"scope": scope.label, "dashboard": uid, "mode": "render"})
     return body

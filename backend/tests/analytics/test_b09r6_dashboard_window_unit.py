@@ -21,7 +21,7 @@ def _open(kind, details, visible):
     entry = {"uid": "u", "mode": "public" if kind == "embed" else "render", "public_token": "p"}
     with patch.object(pii_presentation, "pii_visible", return_value=visible), \
             patch.object(grafana_live, "configured_row", return_value=_row(details)), \
-            patch.object(grafana_live, "listed", return_value=entry), patch.object(grafana_live, "_record_view"), \
+            patch.object(grafana_live, "listed", return_value=entry), patch.object(grafana_live, "_receipt_space"), patch.object(grafana_live, "record"), \
             patch.object(grafana_live.grafana_client, "private_hosts_allowed", return_value=False), \
             patch.object(grafana_live.grafana_client, "fetch", return_value=(200, "image/png", b"png")) as fetch:
         try:

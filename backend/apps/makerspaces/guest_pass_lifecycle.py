@@ -118,7 +118,7 @@ def _void_unpaid_day_charge(row, now):
 def _expire_pass(row_id, now):
     row = lock_related_makerspaces(
         GuestPass.objects.select_related('makerspace')
-        .filter(pk=row_id), role="write",
+        .filter(pk=row_id), role="write", no_key=True,  # a sale already holds the space this way
     ).select_for_update(of=('self',)).get()
     if row.status not in GuestPass.LIVE_STATUSES:
         return False

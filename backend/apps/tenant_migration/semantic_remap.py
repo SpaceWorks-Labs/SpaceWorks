@@ -66,8 +66,12 @@ def remap_semantic_references(label, source, row, pk_map, references):
         from .semantic_finance import remap_refund_snapshot
         row["policy_snapshot"] = remap_refund_snapshot(row["policy_snapshot"], pk_map)
     elif label == "audit.AuditLog":
+        gone = left_out_target(row, references)
+        old_id, row["target_id"] = row["target_id"], "" if gone else row["target_id"]
         references.unresolved_audit_meta_ids += _remap_audit(row, pk_map)
-        if not row["target_id"] and "id" in source:
+        if gone:
+            _keep_target_provenance(row, gone, str(old_id))
+        elif not row["target_id"] and "id" in source:
             _preserve_deleted_audit_target(row, references.get(label, source["id"], "target_type+target_id"))
     elif label == "forms_quiz.FormVersion":
         row["form_key"] = remap_quiz_form_key(row["form_key"], pk_map)
@@ -94,6 +98,14 @@ def _remap_discriminator(label, source, row, pk_map, references):
 
 def _remap_list(label, values, map_id):
     return [map_id(label, value) for value in (values or [])]
+
+
+def left_out_target(row, references):
+    """The model of an audit row's target when that target gets no row here (decision 2374), else None."""
+    disposition = AUDIT_TARGET_DISPOSITIONS.get(normalize_audit_target_type(row["target_type"]))
+    label = disposition.target_model_label if disposition else None
+    gone = getattr(references, "left_out", {}).get(label, ())
+    return label if str(row["target_id"]) in gone else None
 
 
 def _remap_audit(row, pk_map):
@@ -132,6 +144,10 @@ def _preserve_deleted_audit_target(row, reference):
     disposition = AUDIT_TARGET_DISPOSITIONS.get(target_type)
     if disposition is None or disposition.target_model_label != label:
         return
+    _keep_target_provenance(row, label, source_id)
+
+
+def _keep_target_provenance(row, label, source_id):
     if isinstance(row["meta"], dict):
         row["meta"]["source_target_provenance"] = {
             "id": f"{SOURCE_ID_PREFIX}{source_id}", "model": label,

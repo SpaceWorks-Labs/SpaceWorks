@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from django.apps import apps
 
+from apps.audit.services import record
 from apps.data_export.models import EXPORTED_MODELS
 from apps.encryption.preparation import prepare_tenants
 from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context
@@ -80,6 +81,9 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
         # Both ways a command holds the keys of the space: tax and payout details take only the second.
         with prepare_tenants((space.pk,)), tenant_key_context(prepare_tenant_key(space.pk)):
             refused.update(make_rows([label for label in _labels() if label not in without], made, organization))
+        if linked:  # an audit row always travels, so one names the programme that gets no row
+            record(user, "id_programme.created", makerspace=space, target=made[_PROGRAMME],
+                   meta={"programme_id": made[_PROGRAMME].pk})
 
     with enabled_encryption():
         user, source = make_user("every-model"), make_space("every-model")
@@ -105,6 +109,10 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
         links = case.job.materialization_report["organization_links"]
         assert {row["record"] for row in links["cleared"]} == set(_CLEARED)
         assert _PROGRAMME in {row["record"] for row in links["left_out"]}
+        history = apps.get_model("audit.AuditLog")._base_manager.filter(
+            makerspace_id=result.target_makerspace_id, action="id_programme.created",
+            meta__has_key="source_target_provenance")
+        assert [row.target_id for row in history] == [""]
         for label in _CLEARED:
             rows = apps.get_model(label)._base_manager.filter(makerspace_id=result.target_makerspace_id)
             assert rows.exists() and not rows.filter(organization__isnull=False).exists()

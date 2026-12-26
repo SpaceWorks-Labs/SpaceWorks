@@ -7,6 +7,7 @@ from apps.tenant_migration import organization_links
 from apps.tenant_migration.import_report_lines import report_lines
 from apps.tenant_migration.missing_pictures import MEMBER, left_out_count
 from apps.tenant_migration.row_dispositions import row_disposition
+from apps.tenant_migration.semantic_remap import remap_semantic_references
 from apps.tenant_migration.serializers import PendingClosureSerializer
 
 
@@ -65,3 +66,20 @@ def test_the_report_tells_how_many_pictures_were_left_out(tmp_path):
 def test_the_export_screen_is_told_how_many_records_point_to_an_organization():
     closure = {"digest": "a" * 64, "identities": [], "organization_linked_records": 3}
     assert PendingClosureSerializer(closure).data["organization_linked_records"] == 3
+
+
+class NoMapping:
+    def lookup(self, model, source_pk):
+        raise AssertionError(f"looked up {model._meta.label} {source_pk}, which gets no row here")
+
+
+def test_the_history_of_a_left_out_record_keeps_its_old_number_as_text():
+    references = SimpleNamespace(
+        left_out={"id_programmes.IdProgramme": {"1"}}, get=lambda *a: None, unresolved_audit_meta_ids=0)
+    source = {"id": "30", "actor_id": "2", "action": "id_programme.created", "meta": {},
+              "target_type": "id_programmes.idprogramme", "target_id": "1"}
+    row = dict(source, meta={})
+    remap_semantic_references("audit.AuditLog", source, row, NoMapping(), references)
+    assert row["target_id"] == ""
+    assert row["meta"]["source_target_provenance"]["model"] == "id_programmes.IdProgramme"
+    assert row["meta"]["source_target_provenance"]["id"].endswith("1")

@@ -6,7 +6,7 @@ from .purged_payment_subjects import is_purged, verify_inert
 from .references import (AUDIT_TARGET_DISPOSITIONS, SOURCE_LOCAL_SNAPSHOT_FIELDS,
                          DISCRIMINATOR_REFERENCES, PAYMENT_SUBJECT_REFERENCES, normalize_audit_target_type)
 from .audit_references import AuditReferenceDisposition
-from .semantic_remap import _remap_notification_url, remap_quiz_form_key
+from .semantic_remap import _remap_notification_url, left_out_target, remap_quiz_form_key
 from .soft_references import mapper
 
 
@@ -71,6 +71,9 @@ def _verify_semantic_row(label, source, actual, pk_map, references):
         expected = map_id("accounts.User", source["owner_user_id"])
         if actual["owner_user_id"] != expected:
             raise ImportVerificationError("A raw user reference is unresolved.")
+    elif label == "audit.AuditLog" and source["target_id"] and left_out_target(source, references):
+        if actual["target_id"]:
+            raise ImportVerificationError("An audit row names a record that was left out.")
     elif label == "audit.AuditLog" and source["target_id"]:
         disposition = AUDIT_TARGET_DISPOSITIONS.get(
             normalize_audit_target_type(source["target_type"])

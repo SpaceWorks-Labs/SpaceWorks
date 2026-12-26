@@ -65,8 +65,8 @@ def test_image_attach_on_a_live_machine_stores_the_key_and_audits_once(monkeypat
     assert response_pair(presigned) == (201, None), presigned.data
     key = presigned.data["object_key"]
     attached = client.put(_image_url(w.machine), {"object_key": key}, format="json")
-    assert response_pair(attached) == (409, "machine_retired"), attached.data
-    assert Machine.objects.get(pk=w.machine.pk).image_key != key
+    assert response_pair(attached) == (200, None), attached.data
+    assert Machine.objects.get(pk=w.machine.pk).image_key == key
     assert _audits("machine.image_updated") == 1
 
 

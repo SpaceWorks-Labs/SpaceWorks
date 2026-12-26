@@ -48,8 +48,13 @@ def test_staff_can_register_a_returning_attendee_without_inventing_a_membership(
     event.registrations.update(status="cancelled")
     event.is_public = False
     event.save(update_fields=["is_public"])
-    response = client_for(staff).post(reverse("admin-event-registration-list", args=[event.pk]), {"member_id": user.pk}, format="json")
+    url = reverse("admin-event-registration-list", args=[event.pk])
+    # Someone from outside the space: staff type the address, the account's own is never filled in for them.
+    refused = client_for(staff).post(url, {"member_id": user.pk}, format="json")
+    assert refused.status_code == 400 and "email" in refused.data
+    response = client_for(staff).post(url, {"member_id": user.pk, "email": "desk@example.test"}, format="json")
     assert response.status_code == 201, response.data
+    assert response.data["email"] == "desk@example.test"
     assert event.registrations.get().member == user
     assert not MakerspaceMembership.objects.filter(user=user).exists()
 
@@ -75,15 +80,23 @@ def test_audience_feature_off_refuses_and_module_off_is_400():
     assert signup(event, user).status_code == 404
 
 
-@pytest.mark.parametrize("missing,value", [("phone", "1234567890"), ("email", "fallback@example.test")])
-def test_account_signup_with_missing_contact_can_supply_a_fallback(missing, value):
+@pytest.mark.parametrize("missing,value,needed", [
+    ("phone", "1234567890", False),  # decision 2265: nobody has to give a number
+    ("email", "fallback@example.test", True),
+])
+def test_account_signup_with_missing_contact_can_supply_a_fallback(missing, value, needed):
     space = event_space()
     event = open_event(space)
     user = account()
     setattr(user, missing, "")
     user.save(update_fields=[missing])
-    refused = signup(event, user)
-    assert refused.status_code == 400 and missing in refused.data
+    if needed:
+        refused = signup(event, user)
+        assert refused.status_code == 400 and missing in refused.data
+    else:
+        bare = open_event(space)
+        assert signup(bare, user).status_code == 201
+        assert getattr(bare.registrations.get(), missing) == ""
     assert signup(event, user, **{missing: value}).status_code == 201
     assert getattr(event.registrations.get(), missing) == value
 

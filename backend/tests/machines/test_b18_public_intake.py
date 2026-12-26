@@ -17,3 +17,17 @@ def test_material_intake_follows_the_public_site_switch():
     w.space.save(update_fields=["public_inventory_enabled", "public_site_enabled"])
     url = reverse("public-machine-intake", args=[w.space.slug, w.kind.pk])
     assert APIClient().get(url).status_code == 200
+
+
+@pytest.mark.parametrize("name", ["public-machines", "public-machine-details"])
+def test_machine_pages_do_not_need_the_hardware_catalogue(name):
+    w = world("b18-public-list")
+    w.space.public_inventory_enabled, w.space.public_site_enabled = False, True
+    w.space.enabled_features = sorted({*(w.space.enabled_features or []), "machines.public_detail"})
+    w.space.save(update_fields=["public_inventory_enabled", "public_site_enabled", "enabled_features"])
+    machine = w.machines[0]
+    machine.is_public = True
+    machine.save(update_fields=["is_public"])
+    answer = APIClient().get(reverse(name, args=[w.space.slug]))
+    assert answer.status_code == 200
+    assert [row["name"] for row in answer.data["results"]] == [machine.name]

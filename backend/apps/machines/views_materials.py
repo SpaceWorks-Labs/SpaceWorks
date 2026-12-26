@@ -163,7 +163,8 @@ class PublicTypeIntakeView(APIView):
             raise ValidationError({"detail": gettext("Public site is disabled.")})
         machine_type = type_for(space, type_id)
         from .models import Machine
-        published = rbac.scope_public_catalogue(Machine.objects.all(), space).filter(
+        # The public site switch decides here, not the hardware catalogue switch.
+        published = rbac.scope_verified_tenant(Machine.objects.all(), space).filter(
             machine_type=machine_type, is_active=True, is_public=True).exists()
         from .printer_capabilities import is_printer_type
         from apps.makerspaces.platform import module_enabled

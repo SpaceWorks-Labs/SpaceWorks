@@ -41,7 +41,8 @@ class PublicMachineDetailMixin:
             raise feature_off("machines.public_detail", "Public machine details are turned off.")
         if not getattr(space, "public_site_enabled", space.public_inventory_enabled):
             raise ValidationError({"detail": gettext("Public site is disabled.")})
-        machines = rbac.scope_public_catalogue(
+        # The site switch above decides, as on the machine list, not the hardware catalogue switch.
+        machines = rbac.scope_verified_tenant(
             Machine.objects.select_related("machine_type", "makerspace"), space,
         ).filter(is_public=True, is_active=True).order_by("name", "pk")
         if getattr(self, "list_filters", False):

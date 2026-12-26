@@ -75,3 +75,27 @@ def test_a_fee_that_is_still_owed_is_answered_as_before(monkeypatch):
     monkeypatch.setattr(programme_charges, "find_charge",
                         lambda *args, **kwargs: SimpleNamespace(status=Payment.Status.PENDING))
     entry_fees._require_still_in(SimpleNamespace(pk=1), SimpleNamespace(pk=7, state="withdrawn"))
+
+
+def test_a_repeated_promotion_still_names_the_refunded_fees(monkeypatch):
+    from apps.events.submissions import stage_shortlists
+    from apps.events.submissions.boundary_adapter import ProgrammeReceipts
+
+    receipts, stored = ProgrammeReceipts(), Mock()
+    monkeypatch.setattr(receipts, "model", lambda: stored, raising=False)
+    receipts.store_receipt(event_id=1, actor_id=1, operation_id="x", digest="d",
+                           result={"id": 9, "entries": ["private"], "fee_refunded_submission_ids": [7]})
+    kept = stored.objects.create.call_args.kwargs["response_reference"]
+    assert kept == {"id": 9, "fee_refunded_submission_ids": [7]}
+
+    port = Mock()
+    port.locked.return_value = nullcontext(SimpleNamespace(event=object()))
+    port.receipt.return_value = kept
+    monkeypatch.setattr(stage_promotion, "boundary", lambda: port)
+    monkeypatch.setattr(event_authority, "require", Mock())
+    monkeypatch.setattr(stage_shortlists, "_stage", lambda event, pk: pk)
+    monkeypatch.setattr(stage_shortlists, "projection", lambda event, stage: {"entries": []})
+    again = stage_promotion.promote_next(actor=SimpleNamespace(pk=1), event_id=1, stage_id=2,
+                                         values={"withdrawn_submission_id": 3, "operation_id": "x"})
+    assert again == {"entries": [], "fee_refunded_submission_ids": [7]}
+    port.store_receipt.assert_not_called()

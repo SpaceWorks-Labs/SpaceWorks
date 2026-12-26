@@ -39,7 +39,8 @@ def promote_next(*, actor, event_id, stage_id, values):
         replay = port.receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(values["operation_id"]), digest=digest)
         if replay is not None:  # References only are stored; rebuild the answer from the live shortlist.
             from .stage_shortlists import _stage, projection
-            return projection(ctx.event, _stage(ctx.event, stage_id))
+            return {**projection(ctx.event, _stage(ctx.event, stage_id)),  # A retry still names the refunded fees.
+                    "fee_refunded_submission_ids": replay.get("fee_refunded_submission_ids", [])}
         stage = SubmissionStage.objects.select_for_update().filter(event=ctx.event, pk=stage_id, shortlist_after=True).first()
         current = published_shortlist(stage) if stage else None
         if current is None:

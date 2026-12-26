@@ -16,6 +16,7 @@ from tests.census.inventory_census_D07 import answer, clients_for
 from tests.fixed_roles.helpers import staff_account
 from tests.fixed_roles.test_role_access_matrix import STORED
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
+from tests.return_helpers import authenticated_client
 from tests.rbac_f6_helpers import community_member
 
 SPACE_MANAGER = frozenset({"space_manager"})
@@ -33,6 +34,8 @@ class Subject:
     url: str
     ok: int
     body: object = None
+    #: Named people beyond the catalogue roles (a mentor, a starter): (account, status, error code).
+    people: tuple = ()
 
 
 def _send(client, subject):
@@ -69,4 +72,10 @@ def check_roles(route, subject, admitted, *, denied=DENIED, public=False):
         with transaction.atomic():
             response = _send(client, subject)
             assert response.status_code == subject.ok, (route, answer(response))
+            transaction.set_rollback(True)
+
+    for person, status, code in subject.people:
+        with transaction.atomic():
+            response = _send(authenticated_client(person), subject)
+            assert answer(response) == (status, code), (route, person.username, answer(response))
             transaction.set_rollback(True)

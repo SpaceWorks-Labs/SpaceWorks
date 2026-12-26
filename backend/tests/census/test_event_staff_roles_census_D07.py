@@ -1,11 +1,15 @@
 """Role cases for the event staff routes: registrations, cards, orders, claims and mentor help."""
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
 
 from apps.events import id_cards
+from apps.events.mentoring.models_queue import MentorProfile
 from apps.events.models import EventRegistration
 from tests.census.role_case_harness_census_D07 import Subject, check_roles
 from tests.events.checkin_helpers import make_event
+from tests.events.programme.mentoring.helpers import setup_help
 from tests.events.test_card_routes_conditions_mod2b import world as card_world
 from tests.events.test_collect_at_desk import _pending
 from tests.events.test_paid_place_money_back import empty_place  # noqa: F401 - fixture
@@ -80,11 +84,14 @@ def _staff_claim(request):
 
 
 def _help_teams(request):
-    # The list is for a mentor on shift; an event manager who is not one gets the 404 (success:
-    # tests/events/programme/mentoring/test_help_teams.py).
-    space = live_space("d07-case-help", MODULE_KEYS)
-    event = make_event(space)
-    return Subject(space, "GET", _url("events-programme-admin-help-teams", event.pk), 404)
+    # The list is for a mentor on shift.  An event manager who is no mentor passes the event check and gets the 404;
+    # the on-shift mentor's 200 on the same URL shows that the event itself is not hidden.
+    space, event, _users, mentors, roles, _team, _adapter = setup_help(request.getfixturevalue("settings"))
+    ended = [{"starts_at": (event.starts_at - timedelta(days=2)).isoformat(),
+              "ends_at": (event.starts_at - timedelta(days=1)).isoformat()}]
+    MentorProfile.objects.filter(assignment=roles[1]).update(availability=ended)
+    people = ((mentors[0], 200, None), (mentors[1], 403, "mentor_off_shift"))
+    return Subject(space, "GET", _url("events-programme-admin-help-teams", event.pk), 404, people=people)
 
 
 CASES = {

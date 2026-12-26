@@ -76,15 +76,17 @@ def _take_over():
                    {"recipient_emails": ["auditor@example.test"]})
 
 
-def _stocktake(slug):
+def _stocktake(slug, starter=None):
     space, boss = _space(slug)
-    return space, StocktakeSession.objects.create(makerspace=space, started_by=boss)
+    who = staff_account(space, f"d07-{slug}-starter", starter) if starter else boss
+    return space, StocktakeSession.objects.create(makerspace=space, started_by=who)
 
 
 def _cancel():
-    # Started by somebody else, so only a manage_makerspace approver may cancel it.
-    space, session = _stocktake("cancel")
-    return Subject(space, "POST", _url("stocktake-cancel", session.pk), 200)
+    # The person who started it may cancel; of everybody else only a manage_makerspace approver.
+    # The starter is an Inventory Manager, so a colleague of that same role is refused below.
+    space, session = _stocktake("cancel", starter="inventory_manager")
+    return Subject(space, "POST", _url("stocktake-cancel", session.pk), 200, people=((session.started_by, 200, None),))
 
 
 def _line_delete():

@@ -14,7 +14,8 @@ def run(monkeypatch):
     job = SimpleNamespace(pk=1, state="pending", actor=object(), cursor=0, version=1, failures=[],
                           participant_ids=[11, 22], effective_due_at=timezone.now() + timedelta(days=1),
                           pinned_form_revision_id=4, save=lambda: None,
-                          stage_form=SimpleNamespace(state="published", current_revision_id=4))
+                          stage_form=SimpleNamespace(state="published", published_revision_number=None,
+                                                     current_revision=SimpleNamespace(pk=4)))
     rows = SimpleNamespace(select_for_update=lambda: rows, select_related=lambda *a: rows, get=lambda **k: job)
     monkeypatch.setattr(work_models, "StageActivationJob", SimpleNamespace(objects=rows))
     monkeypatch.setattr(transactions, "require_outer", lambda *a: None)

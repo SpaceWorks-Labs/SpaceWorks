@@ -47,7 +47,7 @@ def world(settings, monkeypatch, refusal=None):
     monkeypatch.setattr(runtime, "configured_contracts", lambda: {"private": value})
     monkeypatch.setattr(capacity, "identity_for", lambda *a: value.identity.fingerprint)
     CloudObjectAccount.objects.create(identity=value.identity.fingerprint, used=0, sampled_at=timezone.now(), reason="")
-    provider = Mock(meta=SimpleNamespace(endpoint_url="https://storage.test"))
+    provider = Mock(meta=SimpleNamespace(endpoint_url="https://storage.test", region_name="us-east-1"))
     provider.generate_presigned_url.return_value = "https://storage.test/put"
     monkeypatch.setattr(service_storage, "_public_client", lambda: provider)
     monkeypatch.setattr(service_storage, "_client", lambda: provider)

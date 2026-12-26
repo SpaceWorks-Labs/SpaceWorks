@@ -39,7 +39,7 @@ def orders(limits, monkeypatch):  # noqa: F811
     for module, name in ((services_orders, "cancel_unpaid"), (services_orders, "cancel_uncollected"),
                          (services_returns, "record_return"), (services_pos, "collect_payment"),
                          (receipts, "email_receipt")):
-        monkeypatch.setattr(module, name, lambda *args, _name=name, **kwargs: state.done.append(_name) or {})
+        monkeypatch.setattr(module, name, lambda *args, _name=name, **kwargs: state.done.append(_name) or ([{}] if _name == "record_return" else {}))  # returns are rows
 
     # Nobody else is in the unit.
     def outside(actor, space_id, user_id, action):

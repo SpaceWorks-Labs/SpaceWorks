@@ -34,7 +34,7 @@ def test_measured_status_command_from_every_live_pair(source, target, enabled):
     facts = MachineStatusEvent.objects.count()
     with transaction.atomic():
         locked = Machine.objects.select_for_update().get(pk=machine.pk)
-        assert change_status(locked, target, source="census", actor=w.actor, reason="D10 measured move") is None
+        assert change_status(locked, target, source="census", actor=w.actor, reason="D10 measured move") == []  # no booking to cancel here
     machine.refresh_from_db()
     assert machine.status == target
     changed = source != target
@@ -64,5 +64,5 @@ def test_measured_status_command_from_every_live_pair(source, target, enabled):
     after = (MachineStatusEvent.objects.count(), list(periods.order_by("pk").values()), AuditLog.objects.count())
     with transaction.atomic():
         locked = Machine.objects.select_for_update().get(pk=machine.pk)
-        assert change_status(locked, target, source="census", actor=w.actor) is None
+        assert change_status(locked, target, source="census", actor=w.actor) == []
     assert (MachineStatusEvent.objects.count(), list(periods.order_by("pk").values()), AuditLog.objects.count()) == after

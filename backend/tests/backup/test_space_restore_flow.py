@@ -159,7 +159,10 @@ def test_restore_api_is_superadmin_only_and_confirm_needs_reauth(restore_keys):
     force_recent_authenticate(admin, root)
     created = admin.post(url, {"archive": str(archive.pk)}, format="json")
     assert created.status_code == 202, created.data
-    runner.run_preview(created.data["id"])
+    with enabled_encryption():  # the preview opens the archived values, so the server still holds its master key
+        runner.run_preview(created.data["id"])
+    preview = Op.objects.get(pk=created.data["id"])
+    assert preview.stage == "preview_ready", preview.error_detail
     confirm = reverse("admin-space-restore-confirm", args=[created.data["id"]])
     stale = bearer_client(root).post(confirm, {"confirm_slug": space.slug}, format="json")
     assert stale.status_code == 403 and stale.data["code"] == "recent_reauth_required"

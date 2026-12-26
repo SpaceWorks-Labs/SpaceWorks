@@ -102,14 +102,20 @@ def _require_unused(card, object_key):
 def finalize_photo(actor, card, *, object_key, content_type, consent, source="upload",
                    consent_version=PHOTO_CONSENT_VERSION, consent_locale="", prepared=None):
     """Attach an upload. A caller that holds row locks passes `prepared` from `photo_upload`, opened before them."""
+    wanted = (object_key, source, consent_version, consent_locale)
     if prepared is None:
         with photo_upload(card, object_key=object_key, consent=consent, consent_version=consent_version) as png:
-            return finalize_photo(actor, card, object_key=object_key, content_type=content_type, consent=consent,
-                                  source=source, consent_version=consent_version, consent_locale=consent_locale,
-                                  prepared=png)
+            return _finish_upload(actor, card, png, *wanted)
+    return _finish_upload(actor, card, prepared, *wanted)
+
+
+def _finish_upload(actor, card, png, object_key, source, consent_version, consent_locale):
+    """The row part of an upload; a caller's locks may be held, so no storage call runs before the commit."""
     with transaction.atomic():
-        card = _attach_upload(actor, card, object_key, prepared, source, consent_version, consent_locale)
-    storage.delete_object(storage.staging_key(object_key))  # after the row; its reservation covers a lost delete
+        card = _attach_upload(actor, card, object_key, png, source, consent_version, consent_locale)
+    # Only once the row is committed (at once outside a caller's transaction): a failed commit keeps it for a retry.
+    staging = storage.staging_key(object_key)
+    transaction.on_commit(lambda: storage.delete_object(staging), robust=True)
     return card
 
 
@@ -162,10 +168,14 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None, prepared=None):
         check_upload_size(card.makerspace, len(data))
         from .storage_reservations import record_final_key
         key = record_final_key(upload_key, key) or key
-        from apps.card_designs.photo_batch import consume_file
-        consume_file(upload_key)
-    with boundary_tenant_write(card.makerspace_id):
-        png = prepared[1] if prepared else store_new_photo(data, key)[1]
+        if not prepared:  # a prepared batch photo had its source consumed before the locks
+            from apps.card_designs.photo_batch import consume_file
+            consume_file(upload_key)
+    if prepared:
+        png = prepared[1]
+    else:
+        with boundary_tenant_write(card.makerspace_id):
+            png = store_new_photo(data, key)[1]
     with transaction.atomic():
         lock_makerspace(card.makerspace_id, role="write", no_key=True)
         card = type(card).objects.select_for_update().get(pk=card.pk)

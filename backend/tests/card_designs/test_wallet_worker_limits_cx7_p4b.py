@@ -56,7 +56,8 @@ def test_wallet_worker_max_next_exact_refusal_keeps_queued_pass_untouched(platfo
         jobs[0].refresh_from_db()
         assert jobs[0].params["save_url"].startswith("https://pay.google.com/gp/v/save/")
     else:
-        assert jobs[0].parts == [f"card-jobs/{space.pk}/{jobs[0].pk}/pass.pkpass"]
+        [part] = jobs[0].parts  # a new key per attempt
+        assert part.startswith(f"card-jobs/{space.pk}/{jobs[0].pk}/") and part.endswith(".pkpass")
 
 
 @pytest.mark.django_db(transaction=True)

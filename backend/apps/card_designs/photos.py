@@ -80,7 +80,7 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
     if upload_key:
         from apps.makerspaces.storage_reservations import record_final_key
         key = record_final_key(upload_key, key) or key
-        if upload_key.startswith("card-photo-batches/"):
+        if upload_key.startswith("card-photo-batches/") and not prepared:  # else consumed already
             from .photo_batch import consume_file
             consume_file(upload_key)
     with transaction.atomic():

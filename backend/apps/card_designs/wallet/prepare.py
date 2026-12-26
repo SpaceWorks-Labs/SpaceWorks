@@ -1,4 +1,6 @@
-"""The Apple pass file, built and stored before any lock (the job lease keeps one worker on its key)."""
+"""The Apple pass file, built and stored before any lock, under a key of its own."""
+import uuid
+
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 
 from ..models import WalletPass
@@ -6,7 +8,8 @@ from .content import content_digest, pass_content
 
 
 def pass_key(job):
-    return f"card-jobs/{job.makerspace_id}/{job.pk}/pass.pkpass"
+    """A new key for every attempt: a worker that lost its lease can never overwrite the pass the next one issued."""
+    return f"card-jobs/{job.makerspace_id}/{job.pk}/{uuid.uuid4().hex}.pkpass"
 
 
 def prepare_pass(job):
@@ -28,7 +31,8 @@ def prepare_pass(job):
         return None
     content = pass_content(kind, card)
     from .apple import build_pkpass
+    key = pass_key(job)
     with boundary_tenant_write(job.makerspace_id):
-        claim_key(pass_key(job))
-        put_bytes(pass_key(job), build_pkpass(row, content), "application/vnd.apple.pkpass")
-    return pass_key(job), content_digest(content)
+        claim_key(key)
+        put_bytes(key, build_pkpass(row, content), "application/vnd.apple.pkpass")
+    return key, content_digest(content)

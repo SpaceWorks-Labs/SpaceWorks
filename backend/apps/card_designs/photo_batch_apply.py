@@ -20,7 +20,7 @@ from apps.core.lock_order import lock_makerspace_rows
 from . import cutouts, photo_batch_holders as roster
 from .models_cutout import CardPhotoBatch, CardPhotoBatchItem
 from .photo_batch import ATTACH, discard_file
-from .storage import get_bytes
+from .photo_batch_prepare import prepare_chunk
 
 logger = logging.getLogger(__name__)
 CHUNK = 10
@@ -38,30 +38,30 @@ def _member_card_for(kind, card):
                                      revoked_at__isnull=True).first()
 
 
-def _attach(actor, kind, card, data, upload_key):
+def _attach(actor, kind, card, data, upload_key, prepared=None):
     """-> the card kind and row that now hold the photo."""
     from . import photos
+    stored = {} if prepared is None else {"prepared": prepared}
     if kind == "event_card":
-        attached = photos.attach_bytes(actor, "event_card", card, data, consent=True, upload_key=upload_key)
+        attached = photos.attach_bytes(actor, "event_card", card, data, consent=True, upload_key=upload_key, **stored)
         return kind, attached
     from apps.makerspaces.member_card_storage import replace_photo_bytes
     member = _member_card_for(kind, card)
     if member is None:
         raise LookupError("no_member_card")
-    member = replace_photo_bytes(actor, member, data, upload_key=upload_key)
+    member = replace_photo_bytes(actor, member, data, upload_key=upload_key, **stored)
     photos.resolve_requests("member_card", member)
     return "member_card", member
 
 
-def _apply_item(batch, space, event, item):
+def _apply_item(batch, space, event, item, stored):
     card = roster.load_card(batch.kind, space, item.holder_id, event, actor=batch.created_by)
-    data = get_bytes(item.file_key) if item.file_key else None
     if card is None:
         return "holder_gone"
-    if not data:
-        return "photo_missing"
+    if isinstance(stored, str):
+        return stored
     try:
-        okind, ocard = _attach(batch.created_by, batch.kind, card, data, item.file_key)
+        okind, ocard = _attach(batch.created_by, batch.kind, card, stored[1], item.file_key, prepared=stored)
     except LookupError as exc:
         return str(exc)
     audit.record(batch.created_by, "card_photo_batch.item_applied", makerspace=space, target=batch,
@@ -135,15 +135,18 @@ def apply_chunk(batch_id):
     One chunk at a time per batch: the batch row is claimed FOR UPDATE with ``skip_locked`` (the same single-flight
     claim ``expire_stalled`` takes), so a worker chunk and a stalled-batch sweep can never apply the same photo twice;
     whoever loses the claim returns False and the winner re-queues itself. Inside the sweep's own transaction the
-    claim is re-entrant."""
+    claim is re-entrant.
+
+    The photos are stored first, with no lock (`prepare_chunk`); the locked part only writes rows."""
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     space_id = CardPhotoBatch.objects.filter(pk=batch_id).values_list("makerspace_id", flat=True).first()
     if space_id is None:
         return False
+    prepared = prepare_chunk(batch_id, space_id, CHUNK)
     with transaction.atomic():
         if _lock_storage_owner(space_id) is None:
             return False
-        # Storage calls below run under the batch row lock; a hung one must not pin it (the sweeper resumes the batch).
+        # A hung call must not pin the batch row lock (the sweeper resumes the batch).
         with connection.cursor() as cursor:
             cursor.execute("SELECT set_config('idle_in_transaction_session_timeout', %s, true)", [CHUNK_IDLE_TIMEOUT])
         batch = CardPhotoBatch.objects.select_for_update(skip_locked=True, of=("self",)).select_related(
@@ -151,10 +154,10 @@ def apply_chunk(batch_id):
         if batch is None:
             return False
         assert_write_allowed(space_id)
-        return _apply_locked(batch)
+        return _apply_locked(batch, prepared)
 
 
-def _apply_locked(batch):
+def _apply_locked(batch, prepared):
     """The chunk body; ``batch`` is the row apply_chunk holds FOR UPDATE."""
     try:
         space, event = roster.authorise(batch.created_by, batch.kind, batch.makerspace_id, batch.event_id)
@@ -169,9 +172,11 @@ def _apply_locked(batch):
             item.state = CardPhotoBatchItem.State.SKIPPED
             item.save(update_fields=["state"])
             continue
+        if item.pk not in prepared:  # not stored yet (the list moved): the next chunk takes it
+            continue
         try:
             with transaction.atomic():  # a savepoint: a failed photo rolls back its own rows, not the chunk
-                problem = _apply_item(batch, space, event, item)
+                problem = _apply_item(batch, space, event, item, prepared[item.pk])
         except Exception:
             logger.exception("photo_batch_item_failed")
             problem = "apply_failed"
@@ -196,7 +201,7 @@ def _resume(batch_id):
     from apps.space_controls.write_policy import enforcing_read_only
     try:
         # Attaching photos creates records, so a read-only space refuses it here (a failed resume, then closed).
-        with enforcing_read_only(), transaction.atomic():  # a savepoint: a failed resume rolls back its own half-chunk, nothing else
+        with enforcing_read_only():  # each chunk is its own transaction, so a failed one rolls back alone
             for _ in range(RESUME_CHUNKS):
                 if not apply_chunk(batch_id):
                     break
@@ -225,14 +230,17 @@ def expire_stalled(limit=20):
               fanout_tenant_write(space_id, operation="card_photo_batch_expiry", counts=counts) as ok):
             if not ok:
                 continue
+            batch = CardPhotoBatch.objects.select_related("makerspace").filter(
+                pk=batch_id, state=CardPhotoBatch.State.APPLYING).first()
+            # Resumed with no lock held: `apply_chunk` claims the batch itself.
+            if batch is None or (is_servable(batch.makerspace) and _resume(batch_id)):
+                continue
             with transaction.atomic():
                 if _lock_storage_owner(space_id, archived_cleanup=(space_id,)) is None:
                     continue
                 batch = CardPhotoBatch.objects.select_for_update(skip_locked=True, of=("self",)).select_related(
                     "makerspace", "created_by").filter(pk=batch_id, makerspace_id=space_id, state=CardPhotoBatch.State.APPLYING).first()
                 if batch is None:  # locked by another worker, or it finished meanwhile
-                    continue
-                if is_servable(batch.makerspace) and _resume(batch.pk):
                     continue
                 batch.refresh_from_db()
                 batch.items.filter(state="pending").update(state="skipped", error_code="expired")

@@ -119,7 +119,7 @@ maintenance/storage.py::finalize_upload
 makerspaces/application_files.py::complete
 makerspaces/event_asset_work.py::perform
 makerspaces/member_card_photo_review_views.py::MemberCardPhotoFromProfileView.post
-makerspaces/member_card_storage.py::finalize_photo
+makerspaces/member_card_storage.py::_finish_upload
 makerspaces/member_card_storage.py::photo_upload
 makerspaces/membership_join_fields.py::apply_join_photo
 makerspaces/profile_image_views.py::_discard

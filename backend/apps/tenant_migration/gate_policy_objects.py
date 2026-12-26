@@ -60,7 +60,7 @@ OBJECT_MUTATION_PARTICIPANTS = {
     ),
     "apps.events.services_images.remove_image": "Called by the tenant-resolved event image route.",
     "apps.makerspaces.member_card_storage.presign_photo": "Called only by the tenant-resolved member-card photo route.",
-    "apps.makerspaces.member_card_storage.finalize_photo": "Called only by the tenant-resolved member-card photo route.",
+    "apps.makerspaces.member_card_storage._finish_upload": "Drops the staged upload after the commit; reached from the tenant-resolved member-card routes and the join and renewal apply, after `photo_upload` checked the space gate.",
     "apps.makerspaces.membership_renewal_photo.presign_photo": "Called only by the tenant-resolved member renewal photo route (own_active_membership resolves the space).",
     "apps.card_designs.font_fetch.fetch_family": (
         "Platform card-font library: writes only shared font objects and CardFont rows, never tenant data."
@@ -177,6 +177,7 @@ OBJECT_MUTATION_PARTICIPANTS = {
     ),
     "apps.accounts.profile_photo_storage._attach": "Reached only through finalize of the account-global profile photo; drops its own staged upload after commit.",
     "apps.card_designs.wallet.prepare.prepare_pass": "Writes the job's own pass file inside boundary_tenant_write, before the issue transaction.",
+    "apps.card_designs.photo_batch_prepare._store": "Reached only through prepare_chunk, inside boundary_tenant_write of the batch's space.",
     "apps.card_designs.stored_photo.store_new_photo": "Reached only through the cleanup accept and card photo replacement, each inside boundary_tenant_write.",
     "apps.makerspaces.claimed_copies.ClaimedCopies.claim": "Reached only through clone_space, inside boundary_tenant_write of the source space.",
     "apps.accounts.profile_photo_storage._write": "Reached only through finalize of the account-global profile photo.",

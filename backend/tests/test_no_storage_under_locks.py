@@ -14,7 +14,7 @@ SLOW = {
     "validate_evidence_object", "object_size", "get_bytes", "put_bytes", "_scan", "_read", "_write", "_probe_image",
     "_image_size", "delete_object", "delete", "cleanup_upload", "create_dek", "deauthorize_account",
     "claim", "copy_object", "take_staging", "store_new_photo", "_write_photo", "_read_upload",
-    "photo_upload",
+    "photo_upload", "consume_file", "prepare_chunk",
 }
 FUNCTIONS = {
     "makerspaces/application_files.py": ("complete",),
@@ -22,8 +22,9 @@ FUNCTIONS = {
     "maintenance/services_documents.py": ("finalize_log_document", "_attach_log_document"),
     "warranty/services.py": ("finalize_document", "_attach_document"),
     "accounts/profile_photo_storage.py": ("finalize", "_attach"),
-    "makerspaces/member_card_storage.py": ("delete_photo", "_attach_upload"),
+    "makerspaces/member_card_storage.py": ("delete_photo", "_attach_upload", "_finish_upload"),
     "card_designs/photos.py": ("_admit", "finalize"),
+    "card_designs/photo_batch_apply.py": ("apply_chunk", "_apply_locked", "_apply_item", "expire_stalled", "_resume"),
     "card_designs/wallet/prepare.py": ("prepare_pass",),
     "card_designs/photo_cleanup.py": ("discard", "_delete_consumed_candidate", "_ready", "accept"),
     "card_designs/views_holder_photo.py": ("post",),
@@ -32,7 +33,8 @@ FUNCTIONS = {
     "admin_api/bulk_import_apply.py": ("apply_import", "_apply_import_row", "_account_for_image"),
     "bookings/services_clone.py": ("clone_space", "_create"),
 }
-HELD = {"_attach_log_document", "_attach_document", "_attach", "_apply_import_row", "_account_for_image", "_create"}
+HELD = {"_attach_log_document", "_attach_document", "_attach", "_apply_import_row", "_account_for_image", "_create",
+        "_apply_locked", "_apply_item", "_finish_upload"}
 
 
 def _atomic(node):
@@ -111,3 +113,19 @@ def test_a_replaced_card_photo_gives_its_quota_back_with_the_row():
 def test_the_claim_of_a_kept_profile_photo_is_retired():
     text = (APPS / "accounts/profile_photo_storage.py").read_text(encoding="utf-8")
     assert "update(next_reconcile_at=DONE)" in text[text.index("def _attach("):]
+
+
+def test_every_pass_attempt_gets_a_key_of_its_own():
+    from types import SimpleNamespace
+
+    from apps.card_designs.wallet.prepare import pass_key
+
+    job = SimpleNamespace(makerspace_id=1, pk=2)
+    first, second = pass_key(job), pass_key(job)
+    assert first != second and first.startswith("card-jobs/1/2/") and second.endswith(".pkpass")
+
+
+def test_a_batch_chunk_stores_its_photos_before_any_lock():
+    text = (APPS / "card_designs/photo_batch_apply.py").read_text(encoding="utf-8")
+    body = text[text.index("def apply_chunk("):text.index("def _apply_locked(")]
+    assert body.index("prepare_chunk(") < body.index("transaction.atomic()")

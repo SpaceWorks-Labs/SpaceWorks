@@ -50,7 +50,8 @@ export const BOOTSTRAP = {
 };
 export const SPACE = { ...BOOTSTRAP.makerspace, enabled_modules: BOOTSTRAP.modules, enabled_features: BOOTSTRAP.features,
   branding_config: BOOTSTRAP.branding, theme_config: {}, hidden_from_central_directory: false,
-  unavailable_apps: [], telegram_group_chat_id: "", frontend_domain: null };
+  // The server sends this on every space row (admin_api serializers); without it the unit list is read as a fallback.
+  staff_limited: false, unavailable_apps: [], telegram_group_chat_id: "", frontend_domain: null };
 export const USER = { id: 1, username: "d12-operator", display_name: "D12 Operator", email: "d12@example.test",
   kind: "person", role: "space_manager", is_superuser: false, is_platform: false, has_staff_role: true,
   has_elevated_authority: true, email_verified: true, must_change_password: false, mfa_enrolment_due: false,

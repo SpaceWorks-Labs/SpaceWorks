@@ -1,14 +1,15 @@
 """Bound event venue-payment provenance lookup without rewriting audit history."""
-from django.contrib.postgres.operations import AddIndexConcurrently
 from django.db import migrations, models
 from django.db.models.fields.json import KeyTextTransform
+
+from apps.core.repeatable_migrations import AddIndexConcurrentlyOnce
 
 
 class Migration(migrations.Migration):
     atomic = False
     dependencies = [("audit", "0010_plain_admin_names")]
     operations = [
-        AddIndexConcurrently(
+        AddIndexConcurrentlyOnce(
             model_name="auditlog",
             index=models.Index(
                 models.F("makerspace"), KeyTextTransform("payment_id", "meta"),

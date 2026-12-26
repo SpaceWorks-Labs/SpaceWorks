@@ -98,6 +98,12 @@
   `ls backend/apps/<app>/migrations/` and chain off the **actual** leaf, not the spec number. A new
   migration whose dep is a rewound app can break migration-executor tests (rewind the full graph forward in
   the test's `finally`).
+- **A migration with `atomic = False` must survive a stop.** It commits step by step and is recorded only at
+  the end, so the next update runs every step again. Use the steps of `apps/core/repeatable_migrations.py`,
+  write data steps that skip what is done, and give the reason in `REPEATABLE_DATA_STEPS`
+  (`tests/deep_migrations/test_stopped_migrations.py`), which fails otherwise. Prefer an atomic migration.
+- **A new migration needs its row in `docs/upgrade-to-1.0.0.md`** ("New migrations"), in the same commit;
+  `tests/docs/test_docs_upgrade.py` compares the table with the files.
 
 ## Running tests on a small machine
 

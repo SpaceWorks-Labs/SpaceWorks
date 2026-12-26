@@ -1,5 +1,6 @@
 from django.db import migrations, models
 
+from apps.core.repeatable_migrations import AddConstraintOnce, AddFieldOnce
 from apps.makerspaces.vouch_codes import new_vouch_code
 
 OPEN = ("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
@@ -13,15 +14,15 @@ def backfill(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    atomic = False
+    atomic = False  # every step may run twice: a stopped update runs all of them again
 
     dependencies = [("makerspaces", "0177_rollback_defaults")]
 
     operations = [
-        migrations.AddField("membershiprequest", "vouch_code",
-                            models.CharField(blank=True, db_default="", default="", editable=False, max_length=8)),
+        AddFieldOnce("membershiprequest", "vouch_code",
+                     models.CharField(blank=True, db_default="", default="", editable=False, max_length=8)),
         migrations.RunPython(backfill, migrations.RunPython.noop),
-        migrations.AddConstraint("membershiprequest", models.UniqueConstraint(
+        AddConstraintOnce("membershiprequest", models.UniqueConstraint(
             condition=~models.Q(vouch_code=""), fields=("makerspace", "vouch_code"),
             name="uniq_membership_request_vouch_code")),
     ]

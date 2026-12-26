@@ -3,7 +3,8 @@
 ## Owns
 
 Small shared building blocks with no domain of their own: the one lock order for space rows, the boundary every tenant
-write passes, and safe number and size parsing. Not an installed Django app.
+write passes, safe number and size parsing, and schema steps that can run twice (`repeatable_migrations`). Not an
+installed Django app.
 
 Entry points for other apps: `lock_makerspaces`, `lock_domain_parent`, `makerspace_write_boundary`.
 

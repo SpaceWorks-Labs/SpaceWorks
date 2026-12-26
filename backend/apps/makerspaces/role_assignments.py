@@ -70,7 +70,7 @@ def set_membership_roles(*, makerspace, actor, membership, roles, audit_membersh
         assert_write_allowed(makerspace.pk)
         if membership.track == MakerspaceMembership.Track.STAFF:
             enter_pii_fence((makerspace.pk,))
-        makerspace = lock_makerspace(makerspace.pk, role="write")
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)  # the strength staff_write callers hold
         from apps.accounts.models import User
         actor = User.objects.get(pk=actor.pk)
         # Keep the pre-existing primary-role lock in its original position.

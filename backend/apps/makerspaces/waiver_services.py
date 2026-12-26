@@ -26,7 +26,7 @@ def publish_waiver(actor, makerspace, body, version):
     if not body or not version:
         raise ValidationError({"detail": gettext("Waiver body and version are required.")})
     with transaction.atomic():
-        makerspace = lock_makerspace(makerspace.pk, role="write")
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)  # the strength a space pack holds
         if MakerspaceWaiver.objects.filter(makerspace=makerspace, version=version).exists():
             raise ValidationError({"version": gettext("This version already exists.")})
         now = timezone.now()

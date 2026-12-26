@@ -50,6 +50,21 @@ from apps.payments.stripe_client import (
 
 logger = logging.getLogger(__name__)
 
+def _revoke_previous(makerspace, actor, merchant, account_id):
+    """Stripe is called after the commit, with no space or user lock. A failure or a crash leaves the old grant
+    authorised but unused (no payment routes to it); it is logged and can be revoked in the Stripe dashboard."""
+    if not account_id:
+        return
+    try:
+        deauthorize_account(account_id)
+    except Exception as exc:
+        log_provider_failure(logger, "stripe_connect_previous_revoke_failed", exc, makerspace_id=makerspace.pk)
+        return
+    with transaction.atomic():
+        audit.record(actor, "payments.connect_previous_authorization_revoked", makerspace=makerspace,
+                     target=merchant, meta={"connect_account_id": account_id})
+
+
 class StripeConnectCallbackView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -167,19 +182,6 @@ class StripeConnectCallbackView(APIView):
                 merchant = MakerspacePaymentSettings.objects.select_for_update().get(
                     makerspace=makerspace, connect_account_id=account_id
                 )
-                old_account_id = previous_mapping.get("connect_account_id")
-                if old_account_id:
-                    try:
-                        deauthorize_account(old_account_id)
-                    except Exception as exc:
-                        raise _PostExchangeRejected from exc
-                    audit.record(
-                        actor,
-                        "payments.connect_previous_authorization_revoked",
-                        makerspace=makerspace,
-                        target=merchant,
-                        meta={"connect_account_id": old_account_id},
-                    )
                 merchant.connect_account_assigned_at = timezone.now()
                 merchant.save(update_fields=["connect_account_assigned_at"])
                 update_account_status(merchant, account)
@@ -189,6 +191,7 @@ class StripeConnectCallbackView(APIView):
                     makerspace=makerspace,
                     target=merchant,
                 )
+            _revoke_previous(makerspace, actor, merchant, previous_mapping.get("connect_account_id"))
         except _PostExchangeRejected:
             if revoke_new_grant:
                 rollback_oauth_mapping(

@@ -1,9 +1,11 @@
 """Damaged return evidence precedes the natural return-line repair handoff key."""
 import pytest
+from django.db import transaction
 from django.urls import reverse
 from rest_framework.fields import DateTimeField
 
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.evidence.storage import EvidenceValidationResult
 from apps.hardware_requests import workflow
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem, RequesterAccountability
@@ -269,7 +271,8 @@ def test_loan_repair_retry_rechecks_the_capability_after_the_view_admits_it(repl
     def switch_off_before_handoff(actor, stale_space, *args, **kwargs):
         nonlocal before
         assert "inventory.repairs" in stale_space.enabled_features
-        switch(Makerspace.objects.get(pk=stale_space.pk), off=("inventory.repairs",))
+        with transaction.atomic():  # the switch writes the space, so it is admitted like the settings screen
+            switch(lock_makerspace(stale_space.pk, role="write"), off=("inventory.repairs",))
         before = command.effects()
         return hand_off(actor, stale_space, *args, **kwargs)
 

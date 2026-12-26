@@ -41,7 +41,8 @@ def test_the_import_command_imports_a_move_archive_and_activates_the_new_space(m
         pii_access.open_grant(root, space, "Exporting the space for its move")
         moves.start_export(root, move, move_keys["target"][1])
         User.objects.exclude(pk=root.pk).update(email="")  # same database: no email may clash
-        done = moves.run_export(move.pk, move_keys["target"][1], root.pk)
+        done = moves.run_export(move.pk, move_keys["target"][1], root.pk,
+                                SelfHostMoveRequest.objects.get(pk=move.pk).export_attempt)
         assert done.status == SelfHostMoveRequest.Status.EXPORTED, done.failure_code
 
         out = io.StringIO()
@@ -100,7 +101,8 @@ def test_a_written_draft_links_creates_and_leaves_out(move_keys, tmp_path):  # n
         moves.decide(root, move, approve=True)
         pii_access.open_grant(root, space, "Exporting the space for its move")
         moves.start_export(root, move, move_keys["target"][1])
-        done = moves.run_export(move.pk, move_keys["target"][1], root.pk)
+        done = moves.run_export(move.pk, move_keys["target"][1], root.pk,
+                                SelfHostMoveRequest.objects.get(pk=move.pk).export_attempt)
         assert done.status == SelfHostMoveRequest.Status.EXPORTED, done.failure_code
         # Same database: only the addresses of the stranger and of the second manager are still used by an account here.
         User.objects.filter(pk__in=[manager.pk, people["created"].pk, people["left"].pk]).update(email="")

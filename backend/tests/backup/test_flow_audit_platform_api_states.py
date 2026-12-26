@@ -44,10 +44,16 @@ def test_a_download_url_is_issued_only_for_an_available_unexpired_archive(status
         assert archive.download_token_digest == ""
 
 
-def test_an_available_archive_past_its_expiry_gets_no_download_url():
+def test_an_expired_archive_keeps_its_download_url_only_while_no_newer_one_replaces_it():
+    """Decision 2202: the newest good archive stays downloadable whatever its expiry."""
     archive = _archive(A.AVAILABLE, expires=False)
-    assert api(superadmin()).post(f"{ADMIN}/backups/{archive.pk}/download-url").status_code == 400
-    assert _audited("backup.download_url_issued") == 0
+    BackupArchive.objects.filter(pk=archive.pk).update(completed_at=timezone.now() - timedelta(days=2))
+    client = api(superadmin())
+    assert client.post(f"{ADMIN}/backups/{archive.pk}/download-url").status_code == 200
+    newer = _archive(A.AVAILABLE)
+    BackupArchive.objects.filter(pk=newer.pk).update(completed_at=timezone.now(), object_key="backup-archives/newer")
+    assert client.post(f"{ADMIN}/backups/{archive.pk}/download-url").status_code == 400
+    assert _audited("backup.download_url_issued") == 1
 
 
 def test_an_unknown_archive_is_a_404_for_a_download_url():

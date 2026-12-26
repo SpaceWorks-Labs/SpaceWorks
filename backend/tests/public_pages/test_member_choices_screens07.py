@@ -7,13 +7,14 @@ from apps.makerspaces.account_profile import account_profile_for
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.models_profiles import MemberProfile, PublicHandle
 from apps.makerspaces.public_page_member_choices import member_choices
+from tests.accounts.account_factories import make_membership
 
 pytestmark = pytest.mark.django_db
 
 
 def person(space, name, *, public=True, handle=True, status="active"):
     user = User.objects.create_user(username=f"u-{name.lower()}", password="test-only-password", display_name=name)
-    MakerspaceMembership.objects.create(user=user, makerspace=space, status=status)
+    make_membership(user, space, status=status)
     profile = account_profile_for(user)
     profile.is_visible, profile.public_visible = True, public
     profile.public_consented_at = timezone.now() if public else None

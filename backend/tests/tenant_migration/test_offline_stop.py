@@ -12,6 +12,7 @@ from apps.encryption.services import get_or_create_active_dek
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import selfhost_move as moves
 from apps.tenant_migration.models import TenantImportJob
+from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 from tests.accounts.account_factories import make_staff
 from tests.data_export.portable_helpers import make_space
 from tests.encryption.conftest import enabled_encryption
@@ -31,7 +32,8 @@ def test_an_import_that_cannot_be_finished_is_stopped_and_imported_again(move_ke
         moves.decide(root, move, approve=True)
         pii_access.open_grant(root, space, "Exporting the space for its move")
         moves.start_export(root, move, move_keys["target"][1])
-        done = moves.run_export(move.pk, move_keys["target"][1], root.pk)
+        done = moves.run_export(move.pk, move_keys["target"][1], root.pk,
+                                SelfHostMoveRequest.objects.get(pk=move.pk).export_attempt)
         User.objects.filter(pk=manager.pk).update(email="")  # one database plays both servers
 
         def bring(slug, *extra):

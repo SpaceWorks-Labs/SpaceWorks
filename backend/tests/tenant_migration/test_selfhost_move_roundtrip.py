@@ -90,7 +90,8 @@ def test_a_space_moves_to_a_fresh_server_and_its_staff_sign_in_there(move_keys):
             moves.start_export(root, move, "not-a-key")
         moves.start_export(root, move, move_keys["target"][1])
         User.objects.exclude(pk=root.pk).update(email="")  # same database: no email may clash
-        done = moves.run_export(move.pk, move_keys["target"][1], root.pk)
+        done = moves.run_export(move.pk, move_keys["target"][1], root.pk,
+                                SelfHostMoveRequest.objects.get(pk=move.pk).export_attempt)
         assert done.status == "exported", done.failure_code
         status = _client(manager).get(url).data["request"]
         assert status["status"] == "exported" and "artifact_path" not in status

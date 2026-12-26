@@ -46,7 +46,7 @@ def test_a_hosting_invoice_is_payable_online_only_with_the_secret(monkeypatch, p
     row = PlatformHostingBillingSettings(provider=provider, **KEYS[provider])
     setattr(row, f"{provider}_webhook_secret", secret)
     load = Mock(return_value=row)
-    monkeypatch.setattr(PlatformHostingBillingSettings, "load", load)
+    monkeypatch.setattr(PlatformHostingBillingSettings, "current", load)
     monkeypatch.setattr("apps.managed_hosting.serializers.online_billing_enabled", lambda: True)
     serializer = HostingInvoiceSerializer()
     invoice = SimpleNamespace(status=HostingInvoice.Status.OPEN)

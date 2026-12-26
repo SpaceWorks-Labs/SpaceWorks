@@ -128,7 +128,7 @@ class HostingInvoiceSerializer(serializers.ModelSerializer):
         if obj.status != HostingInvoice.Status.OPEN or not online_billing_enabled():
             return False
         if not hasattr(self, "_checkout_ready"):  # one read for a whole list
-            self._checkout_ready = PlatformHostingBillingSettings.load().checkout_ready()
+            self._checkout_ready = PlatformHostingBillingSettings.current().checkout_ready()
         return self._checkout_ready
 
 

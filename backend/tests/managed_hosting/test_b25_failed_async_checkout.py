@@ -13,7 +13,7 @@ from tests.managed_hosting.test_checkout_idempotent_845 import world  # noqa: F4
 
 
 def _verify(monkeypatch, event_type, session_id, invoice_id="5", amount=100, currency="inr"):
-    monkeypatch.setattr(online.PlatformHostingBillingSettings, "load",
+    monkeypatch.setattr(online.PlatformHostingBillingSettings, "current",
                         lambda: SimpleNamespace(secret=lambda _name: "whsec_test"))
     status = "unpaid" if event_type.endswith("failed") else "paid"
     session = {"id": session_id, "payment_status": status, "metadata": {"hosting_invoice_id": invoice_id},

@@ -39,7 +39,7 @@ def test_an_older_razorpay_link_is_named_by_its_event(monkeypatch):
     import hmac
     import json
 
-    monkeypatch.setattr(PlatformHostingBillingSettings, "load", lambda: SETTINGS)
+    monkeypatch.setattr(PlatformHostingBillingSettings, "current", lambda: SETTINGS)
     payload = json.dumps({"event": "payment_link.paid",
                           "payload": {"payment_link": {"entity": {"id": "plink_old"}}}}).encode()
     signature = hmac.new(b"s", payload, hashlib.sha256).hexdigest()

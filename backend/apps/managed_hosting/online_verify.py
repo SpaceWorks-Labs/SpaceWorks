@@ -15,7 +15,7 @@ class _PaidEvent(dict):
 def verify_stripe(payload, signature):
     import stripe
 
-    settings_row = PlatformHostingBillingSettings.load()
+    settings_row = PlatformHostingBillingSettings.current()
     secret = settings_row.secret("stripe_webhook_secret")
     if not secret:
         raise ValueError("No Stripe webhook secret.")
@@ -41,7 +41,7 @@ def verify_stripe(payload, signature):
 
 
 def verify_razorpay(payload, signature):
-    secret = PlatformHostingBillingSettings.load().secret("razorpay_webhook_secret")
+    secret = PlatformHostingBillingSettings.current().secret("razorpay_webhook_secret")
     if not secret or not signature:
         raise ValueError("Missing Razorpay secret or signature.")
     expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()

@@ -174,6 +174,11 @@ class PlatformHostingBillingSettings(models.Model):
         row, _ = cls.objects.get_or_create(pk=1)
         return row
 
+    @classmethod
+    def current(cls):
+        """Read only: the saved row, else the unsaved defaults. A caller nobody proved yet never creates the row."""
+        return cls.objects.filter(pk=1).first() or cls(pk=1)
+
     def save(self, *args, **kwargs):
         # #187A: the platform's provider keys are encrypted at rest whatever path writes them
         # (a shell or admin write that skipped set_secret is encrypted here, never stored raw).

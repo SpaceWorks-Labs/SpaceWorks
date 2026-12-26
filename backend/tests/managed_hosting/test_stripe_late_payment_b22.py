@@ -8,7 +8,7 @@ from apps.managed_hosting import online
 
 
 def _verify(monkeypatch, event_type, payment_status):
-    monkeypatch.setattr(online.PlatformHostingBillingSettings, "load",
+    monkeypatch.setattr(online.PlatformHostingBillingSettings, "current",
                         lambda: SimpleNamespace(secret=lambda _name: "whsec_test"))
     session = {"id": "cs_1", "payment_status": payment_status, "metadata": {"hosting_invoice_id": "5"},
                "amount_total": 100, "currency": "inr", "payment_intent": "pi_1"}

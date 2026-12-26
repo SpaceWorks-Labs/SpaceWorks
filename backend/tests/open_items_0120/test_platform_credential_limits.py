@@ -149,7 +149,8 @@ def test_checkout_answers_typed_409_and_offline_settlement_still_works(switch_of
     _limit(space, platform_payments_monthly_count=0)
     with pytest.raises(PlatformRailLimitReached):
         from apps.payments import checkout_coordination as cc
-        with patch.object(cc, "source_for_payment", return_value=object()):
+        with (patch.object(cc, "source_for_payment", return_value=object()),
+              patch.object(cc, "online_payments_enabled_for", return_value=True)):  # the rail is on; only the limit refuses
             cc._create_checkout_url_atomic(payment.pk)
     # Offline settlement is not part of the online rail: the limit never reads on that path.
     import inspect

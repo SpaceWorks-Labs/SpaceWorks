@@ -181,6 +181,10 @@ class AdmissionExportSerializer(serializers.Serializer):
     requests = AdmissionRequestSerializer(many=True)
 
 
+class AdmissionVouchInputSerializer(serializers.Serializer):
+    confirm = serializers.BooleanField(required=False)
+
+
 class AdmissionVouchOutcomeSerializer(serializers.ModelSerializer):
     """A voucher receives the outcome, never the applicant's private submission."""
     class Meta:

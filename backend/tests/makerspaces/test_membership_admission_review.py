@@ -48,6 +48,20 @@ def test_vouch_http_scopes_local_member_and_refuses_foreign_or_revoked_member():
     assert AuditLog.objects.filter(makerspace=makerspace, actor=eligible, action="membership.vouched").exists()
 
 
+@pytest.mark.parametrize("body, field", [
+    ([{"confirm": True}], "non_field_errors"), ({"confirm": "perhaps"}, "confirm"), ({"confirm": None}, "confirm"),
+])
+def test_vouch_with_a_body_of_the_wrong_type_is_a_400_and_records_nothing(body, field):
+    makerspace, _, applicant, _, _ = _setup("vouch")
+    row = _application(makerspace, applicant)
+    voucher, _ = _voucher(makerspace, "typed-body-voucher")
+    url = f"/api/v1/member/makerspaces/{makerspace.pk}/admission/{row.vouch_code}/vouch"
+    refused = client(voucher).post(url, body, format="json")
+    assert refused.status_code == 400 and field in refused.data
+    assert not MembershipVouch.objects.filter(request=row).exists()
+    assert not AuditLog.objects.filter(makerspace=makerspace, action="membership.vouched").exists()
+
+
 @pytest.mark.parametrize("settled", [False, True])
 def test_revocation_cancels_only_unpaid_activate_then_charge_admission(settled):
     makerspace, actor, applicant, _, _ = _setup("open", True, "after_activation")

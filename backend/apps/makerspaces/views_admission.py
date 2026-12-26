@@ -1,8 +1,7 @@
 """Community admission reads and mutations, scoped to the person or active voucher."""
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
-from rest_framework import serializers
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -23,7 +22,8 @@ from apps.makerspaces.membership_plan_policy import plan_policy, public_schema
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.serializers_admission import (
-    AdmissionExportSerializer, AdmissionRequestSerializer, AdmissionVouchOutcomeSerializer, PublicAdmissionSerializer,
+    AdmissionExportSerializer, AdmissionRequestSerializer, AdmissionVouchInputSerializer, AdmissionVouchOutcomeSerializer,
+    PublicAdmissionSerializer,
 )
 from apps.makerspaces.servability import servable_queryset
 
@@ -162,15 +162,17 @@ class MemberAdmissionVouchView(APIView):
     @extend_schema(
         summary="Vouch for a membership applicant",
         description="The path takes the applicant's 8-character vouch code. Without `confirm` the answer names the applicant and records nothing.",
-        request=inline_serializer("AdmissionVouchInput", {"confirm": serializers.BooleanField(required=False)}), tags=["Memberships"], responses={200: AdmissionVouchOutcomeSerializer, **ERRORS})
+        request=AdmissionVouchInputSerializer, tags=["Memberships"], responses={200: AdmissionVouchOutcomeSerializer, **ERRORS})
     def post(self, request, makerspace_id, request_id):
         if not active_user(request.user):
             raise PermissionDenied()
         space = get_object_or_404(rbac.scope_by_makerspace(request.user, servable_queryset(), makerspace_field="id"), pk=makerspace_id)
         require_module(space, "membership")
         from apps.makerspaces.membership_vouching import applicant_summary, open_request_for_code, vouch_for_request
+        body = AdmissionVouchInputSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         row = open_request_for_code(request.user, space, request_id)
-        if request.data.get("confirm") is not True:
+        if not body.validated_data.get("confirm"):
             return Response(applicant_summary(request.user, row))
         vouch_for_request(request.user, row)
         row.refresh_from_db()

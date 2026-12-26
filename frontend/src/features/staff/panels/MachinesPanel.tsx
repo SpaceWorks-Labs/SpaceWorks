@@ -1,7 +1,8 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { ph, plural, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { LogoLoader } from "../../../components/LogoLoader";
 import { LinkedJob } from "./machine/LinkedJob";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useTransitionNavigate } from "../../../lib/motion";
@@ -31,11 +32,12 @@ import { WorkOrdersScreen } from "./machine/workOrders/WorkOrdersScreen";
 import { SessionsScreen } from "./machine/sessions/SessionsScreen";
 import { AllJobsScreen } from "./machine/AllJobsScreen";
 import { MachineBookingsScreen } from "./machine/MachineBookingsScreen";
-import { AdaptersScreen } from "./machine/adapters/AdaptersScreen";
 import { MachineAccessScreen } from "../../machine-access/MachineAccessScreen";
 import { adapterSwitches } from "./machine/adapters/adaptersApi";
 import { isRetryable } from "../../../lib/api/errors";
 
+/** Its own chunk: only spaces with device bridges open it. */
+const AdaptersScreen = lazy(() => import("./machine/adapters/AdaptersScreen").then(module => ({ default: module.AdaptersScreen })));
 type StatusFilter = "all" | MachineStatus;
 /** The type page's tab views (MachineTypePage); `work-orders` and `sessions` stay `?view=` screens. */
 const TYPE_VIEWS = ["machines", "queue", "board", "consumables", "access", "settings"];
@@ -186,8 +188,8 @@ function MachinesWorkspace({
       onBack={() => setParams(current => { const next = new URLSearchParams(current); next.delete("view"); return next; })} />;
   }
   if (adapterConsole && params.get("view") === "adapters") {
-    return <AdaptersScreen makerspaceId={makerspaceId} switches={adapterSwitches(enabledFeatures)}
-      onBack={() => setParams(current => { const next = new URLSearchParams(current); ["view", "adapter", "adapter_tab", "adapter_view"].forEach(key => next.delete(key)); return next; })} />;
+    return <Suspense fallback={<LogoLoader label={t`Loading panel`} />}><AdaptersScreen makerspaceId={makerspaceId} switches={adapterSwitches(enabledFeatures)}
+      onBack={() => setParams(current => { const next = new URLSearchParams(current); ["view", "adapter", "adapter_tab", "adapter_view"].forEach(key => next.delete(key)); return next; })} /></Suspense>;
   }
   if (sessionsEnabled && params.get("view") === "sessions") {
     return <SessionsScreen makerspaceId={makerspaceId} machines={allMachines}

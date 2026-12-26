@@ -23,7 +23,6 @@ from rest_framework.test import APIClient
 from rest_framework.views import APIView
 from rest_framework.viewsets import ViewSet
 
-from apps.core.lock_order import enter_pii_fence
 from apps.accounts.models import User
 from apps.apiclients import scope_registry
 from apps.makerspaces.origin_scope_routes import MODEL_LOOKUPS
@@ -350,7 +349,7 @@ def test_signed_client_and_ordinary_member_see_the_missing_tenant_response(locke
     assert (integration.last_seen_at, integration.last_seen_ip) == (None, None)
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)  # setup writes commit one by one, so its locks do not outlive them
 def test_public_pay_link_claim_resolves_the_locked_charge_before_dispatch(settings, monkeypatch):
     from apps.payments.pay_links import create_link
     from apps.payments.views_pay_links import PublicPayLinkClaimView
@@ -360,7 +359,6 @@ def test_public_pay_link_claim_resolves_the_locked_charge_before_dispatch(settin
     space, manager, _ = setup("lim-b5-pay-link", "billing.pay_links", "billing.offline_claims")
     payment = accountless(space, manager)
     _, token = create_link(actor=manager, makerspace_id=space.pk, payment_id=payment.pk)
-    enter_pii_fence((space.pk,))  # this setup stands in for another transaction; fences come before space rows
     _lock(space, "frozen")
     sentinel = Mock(side_effect=AssertionError("Refused pay link reached the claim handler"))
     monkeypatch.setattr(PublicPayLinkClaimView, "post", sentinel)

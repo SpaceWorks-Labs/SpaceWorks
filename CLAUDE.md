@@ -261,7 +261,9 @@ rows inside a request or job bound to a makerspace, but views must still scope e
   that gate**: `member_may_see_own_charges` admits a live account that owns a charge here —
   including a restricted or suspended one, since paying is how a restriction clears (decision 260
   G-1) — and holds no membership, so an account-only loan borrower can read and pay their own debt;
-  a REVOKED or inactive member is still refused.
+  a former member, also a REVOKED one, sees and pays their own old charges in the same way
+  (decision 2382), but gets no member page, refund request or new purchase, and paying never
+  revives the membership; an inactive account is still refused.
 - **A paused (suspended) or read-only space is refused in ONE place** (#185): `space_controls.write_policy`,
   called from the source gate's single `_assert_gate_state`, which every tenant write already passes. Never
   add a per-view or per-task check. The live platform superadmin is admitted there and audited (#195,

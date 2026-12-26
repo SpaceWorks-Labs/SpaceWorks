@@ -179,6 +179,18 @@ PRODUCTION_ALLOWLIST = {
              "A backup only reads the space; a paused or archived space is still backed up."),
             ("backup/services_archives.py", "create_archive", "INSERT", AUDIT_TABLE,
              "The backup request is recorded for a paused or archived space too."),
+            # The build's own status writes take no source gate on purpose: spaces copied together are already closed
+            # when `_claim_archive` runs (`space_pause.together`), a paused space is still backed up, and a failure
+            # refused by a move's freeze would leave the archive running for ever. A move omits these rows.
+            *(("backup/services_archives.py", step, "UPDATE", "backup_backuparchive",
+               "A backup records its own progress while its space is closed for the copy.")
+              for step in ("_claim_archive", "_claim_promotion", "_commit_archive_available")),
+            ("backup/services_archives.py", "_commit_archive_available", "INSERT", AUDIT_TABLE,
+             "A finished backup is recorded whatever state the space is in by then."),
+            ("backup/services_archive_failures.py", "_commit_archive_failed", "UPDATE", "backup_backuparchive",
+             "A backup refused because its space is closed still records that it failed."),
+            ("backup/services_archive_failures.py", "_commit_archive_failed", "INSERT", AUDIT_TABLE,
+             "The failure is recorded for a space that is closed, paused or moving."),
             ("backup/services_access.py", "_claim_download", "UPDATE", "backup_backuparchive",
              "Spending a download link changes the archive row only, never the space."),
             ("backup/services_access.py", "_claim_download", "INSERT", AUDIT_TABLE,

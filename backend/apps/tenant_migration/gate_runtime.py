@@ -11,7 +11,7 @@ from apps.tenant_migration.gate_errors import (
     SourceMigrationGateUnavailable,
     SourceMigrationOwnershipError,
 )
-from apps.tenant_migration.gate_locks import acquire_shared, is_tenant_lock_key, shared_boundary
+from apps.tenant_migration.gate_locks import acquire_shared, holds_shared, is_tenant_lock_key, shared_boundary
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from apps.transaction_guards import in_domain_transaction
 
@@ -28,7 +28,7 @@ def assert_write_allowed(makerspace_id):
     # A boundary already protects all application transactions through commit.
     # Reacquiring on another connection can queue behind an exclusive waiter that
     # is itself waiting for our boundary, so consult boundary ownership FIRST.
-    if makerspace_id in _boundary_shared_locks.get():
+    if makerspace_id in _boundary_shared_locks.get() or holds_shared(makerspace_id):  # plain boundaries too
         _assert_gate_state(makerspace_id)
         return
     if transaction.get_connection().in_atomic_block:
@@ -92,10 +92,10 @@ def boundary_tenant_write(makerspace_id):
         assert_write_allowed(makerspace_id)
         yield
         return
-    in_atomic = in_domain_transaction()
-    if in_atomic:
+    in_atomic, held = in_domain_transaction(), holds_shared(makerspace_id)  # a second request can deadlock
+    if in_atomic and not held:
         acquire_shared(makerspace_id)
-    with nullcontext() if in_atomic else shared_boundary(makerspace_id):
+    with nullcontext() if in_atomic or held else shared_boundary(makerspace_id):
         token = _boundary_shared_locks.set(
             _boundary_shared_locks.get() + (makerspace_id,)
         )

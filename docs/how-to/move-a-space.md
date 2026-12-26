@@ -108,6 +108,7 @@ When `--retry` fails every time, or the file is gone, give the import up. This d
 **First make sure that this is not the only copy.** The old server must still have the space, open or archived, or you must
 have a file of it that you can import. This server cannot check that for you. If neither is true, do not go on. If the old
 server says that the space has moved, pair the two servers and stop the import on the **Move a space** screen instead.
+That screen asks you to check the old server too.
 
 ```bash
 bash scripts/move-space.sh stop <import number>
@@ -121,8 +122,9 @@ bash scripts/move-space.sh stop <import number> --confirm <short name> --other-c
 ```
 
 It deletes that space, its files and the people who came only with it. If it says that the space is not deleted yet, run
-the same command again. Then import the space again, from the same file or a new export. A space that was switched on is
-never touched.
+the same command again. Then import the space again, from the same file or a new export. If this server signed an
+abort receipt for the import, the same file is refused: the receipt opens the space on the old server, and you export it
+again there. A space that was switched on is never touched.
 
 ### Someone already has an account on the new server
 

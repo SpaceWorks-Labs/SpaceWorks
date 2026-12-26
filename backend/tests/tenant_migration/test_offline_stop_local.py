@@ -1,8 +1,11 @@
 """A hand-carried import that nobody can finish has a safe way out (backend-B07-r6 F3, decision 2345). No database."""
+import io
+import uuid
 from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
+from django.core.management import call_command
 
 from apps.tenant_migration import aborted_import_purge, offline_stop, target_state
 from apps.tenant_migration.selfhost_move_import import SelfHostImportError
@@ -66,10 +69,18 @@ def test_an_import_that_stopped_is_aborted_and_what_it_made_is_deleted(stop, sta
     assert run(status=status).status == Status.ABANDONED and done == ALL
 
 
-def test_a_deletion_that_was_interrupted_goes_on(stop):
+def test_a_deletion_that_was_interrupted_goes_on(stop, monkeypatch):
+    from apps.tenant_migration.management.commands import stop_portable_import
+
     run, done = stop
+    again = ["superadmin", "archive lock", "space lock", STOPPED, "files", "purge"]
     run(status=Status.ABANDONED, state="aborted")
-    assert done == ["superadmin", "archive lock", "space lock", STOPPED, "files", "purge"]
+    assert done == again
+    done.clear()  # the same rows once more, through the command itself
+    monkeypatch.setattr(stop_portable_import.User, "objects", Rows([object()]))
+    said = io.StringIO()
+    call_command("stop_portable_import", str(uuid.uuid4()), "--actor-id=1", "--confirm=forge", "--other-copy=file", stdout=said)
+    assert done == again and "deleted Forge" in said.getvalue()
 
 
 def test_a_stop_that_was_interrupted_and_then_paired_goes_on_once_the_receipt_is_signed(stop):
@@ -78,8 +89,18 @@ def test_a_stop_that_was_interrupted_and_then_paired_goes_on_once_the_receipt_is
     with pytest.raises(SelfHostImportError, match="on the screen"):
         run(status=Status.ABANDONED, state="aborted", paired=True)
     assert done == ["superadmin"]
-    run(status=Status.ABANDONED, state="aborted", paired=True, signed=True)
+    run(status=Status.ABANDONED, state="aborted", paired=True, signed=True, copy="old-server")
     assert done[-2:] == ["files", "purge"]
+
+
+@pytest.mark.parametrize("copy, code", [("file", "file_refused"), ("", "confirm_needed")])
+def test_after_the_receipt_the_file_is_no_other_copy(stop, copy, code):
+    """backend-B07-r8 F3: this server never lets that file in again."""
+    run, done = stop
+    with pytest.raises(SelfHostImportError, match="same file can") as refused:
+        run(status=Status.ABANDONED, state="aborted", paired=True, signed=True, copy=copy)
+    assert refused.value.code == code and done == ["superadmin"]
+    assert "old server" in str(refused.value) and "--other-copy old-server" in str(refused.value)
 
 
 def test_storage_that_does_not_answer_leaves_a_stop_that_can_be_repeated(stop, monkeypatch):

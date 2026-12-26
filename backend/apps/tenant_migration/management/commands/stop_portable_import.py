@@ -43,4 +43,4 @@ class Command(BaseCommand):
             detail = getattr(exc, "detail", None) or getattr(exc, "messages", None) or str(exc)
             raise CommandError(f"{'Not finished' if code == 'not_deleted_yet' else 'Not stopped'} ({code}): {detail}") from None
         self.stdout.write(self.style.SUCCESS(
-            f"Stopped the import and deleted {space.name}. The space can be imported again."))
+            f"Stopped the import and deleted {space.name}."))

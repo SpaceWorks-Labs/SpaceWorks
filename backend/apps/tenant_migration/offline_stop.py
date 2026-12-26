@@ -1,8 +1,9 @@
 """End an import from a hand-carried file that nobody can finish, and remove what it made (decision 2345).
 
 The way out when ``--retry`` keeps failing or the file is gone. No receipt is signed: no old server waits for an answer
-about such a file, so the same file may be imported again afterwards. An import that a pairing names is stopped on the
-Move a space screen instead, because the old server needs the signed receipt. A space that went live is never touched.
+about such a file, so the same file may be imported again afterwards, unless a receipt was signed for it since. An import
+that a pairing names is stopped on the Move a space screen instead, because the old server needs the signed receipt. A
+space that went live is never touched.
 
 This server cannot see whether the old one still has the space (backend-B07-r7 F1). So whoever runs it must say where
 another copy is, and the answer is kept in the audit log.
@@ -41,6 +42,19 @@ def _may_end_here(job):
             migration_id=job.pk, operation=MigrationReceipt.Operation.TARGET_ABORT, issued_here=True).exists())
 
 
+def _abort_signed(job):
+    """This server promised that the archive never goes live here, so its file is no other copy any more (B07-r8 F3)."""
+    return MigrationReceipt.objects.filter(archive_digest=job.source_archive_digest.lower(),
+                                           operation=MigrationReceipt.Operation.TARGET_ABORT, issued_here=True).exists()
+
+
+def _file_refused():
+    return SelfHostImportError("file_refused", gettext(
+        "Nothing was deleted. This server signed the abort receipt for this file, so the same file can never be imported here "
+        "again. Take the receipt to the old server: it opens the space there. When the old server has the space, run the "
+        "command again with --other-copy old-server."))
+
+
 def stop_offline_import(actor, job_id, confirm_slug="", other_copy=""):
     """Abort the import, delete its space, files and people. Runs again safely if the deletion was interrupted."""
     from apps.makerspaces.lifecycle_purge import purge
@@ -55,7 +69,16 @@ def stop_offline_import(actor, job_id, confirm_slug="", other_copy=""):
         job = TenantImportJob.objects.select_related("target_makerspace").filter(pk=job_id).first()
         _require_stoppable(job)
         space = job.target_makerspace
+        if other_copy == "file" and _abort_signed(job):
+            raise _file_refused()
         if confirm_slug != space.slug or other_copy not in OTHER_COPIES:
+            if _abort_signed(job):
+                raise SelfHostImportError("confirm_needed", gettext(
+                    "This deletes the unfinished space %(name)s, its files and the people who came only with it. Nothing was "
+                    "deleted yet. This may be the only copy of the space. The same file cannot be imported here again, because "
+                    "this server signed the abort receipt for it. First make sure that the old server still has the space: "
+                    "the receipt opens it there. If it has not, do not go on. To go on, run the command again with "
+                    "--confirm %(slug)s --other-copy old-server.") % {"name": space.name, "slug": space.slug})
             raise SelfHostImportError("confirm_needed", gettext(
                 "This deletes the unfinished space %(name)s, its files and the people who came only with it. Nothing was "
                 "deleted yet. This may be the only copy of the space. First make sure that the old server still has it, "
@@ -99,6 +122,8 @@ def _abort(actor, job, other_copy):
     locked = TenantImportJob.objects.select_for_update().get(pk=job.pk)
     locked.target_makerspace = space
     _require_stoppable(locked)
+    if other_copy == "file" and _abort_signed(locked):  # signed since the first look
+        raise _file_refused()
     if space.lifecycle_state != target_state.ABORTED:  # an earlier try may have got this far
         if target_state.transition_target(space.pk, target_state.IMPORTING, target_state.ABORTED) != 1:
             raise import_running()

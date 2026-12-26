@@ -95,6 +95,12 @@ export function protocolFor(row: RouteCase): BrowserCommand | undefined {
     path: "/auth/walk-in-contact/confirm", body: { token: PROOF }, fragment: `#token=${PROOF}`, button: "Confirm this address",
     idle: "Confirm that this is your e-mail address. You then get receipts and reminders for what you borrow. This does not make an account.",
   };
+  // Decision 2365: the page reads nothing of the space; the button asks for the one file the link names.
+  if (row.screen === "PreparedCopyPage") {
+    const [spaceId, jobId] = row.path.split("/").slice(-2);
+    return { path: `/member/makerspaces/${spaceId}/account/exports/${jobId}/download`, body: undefined, fragment: "",
+      button: "Prepare download link", idle: "The copy of your data that was prepared for you." };
+  }
   if (row.screen === "NotMePage") return {
     path: "/auth/security-alerts/not-me", body: { token: PROOF }, fragment: `#token=${PROOF}`, button: "Secure my account",
     idle: "If you don't recognise the activity in the email, secure your account now. This will:",

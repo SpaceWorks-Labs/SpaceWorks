@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
+import { BoxArt } from "../../components/BoxSpinner";
 import { CenteredCardLayout } from "../../components/layouts";
 import { ErrorBlock } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api/errors";
@@ -26,7 +27,8 @@ export function PreparedCopyPage() {
   return <CenteredCardLayout title={title} width={480} primary={primary} state={{ status: session === "checking" ? "loading" : "ready" }}
     body={t`The copy of your data that was prepared for you.`}
     content={<div className="grid gap-3">
-      <button type="button" className="desk-button-brand" disabled={download.isPending} onClick={() => download.mutate()}>{t`Prepare download link`}</button>
+      <button type="button" className="desk-button-brand" disabled={download.isPending} aria-busy={download.isPending || undefined} onClick={() => download.mutate()}>
+        {download.isPending ? <><BoxArt size={16} mono />{t`Preparing the link…`}</> : t`Prepare download link`}</button>
       <ErrorBlock error={download.error} />
       {/* The space is paused and this file is not one the operator prepared: say who can make one (decision 2365). */}
       {download.error instanceof StructuredApiError && download.error.code === "space_suspended" ? <PausedCopyHint /> : null}

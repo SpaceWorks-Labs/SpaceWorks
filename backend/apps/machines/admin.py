@@ -104,6 +104,7 @@ class MachineAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
             super().save_model(request, obj, form, change)
             audit.record(request.user, "machine.created", makerspace=obj.makerspace, target=obj)
         elif form.changed_data:
+            self.admit_written_spaces(obj)
             obj.save(update_fields=[*form.changed_data, "updated_at"])
             audit.record(request.user, "machine.updated", makerspace=obj.makerspace, target=obj)
 

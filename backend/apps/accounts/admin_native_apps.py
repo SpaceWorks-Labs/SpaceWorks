@@ -48,7 +48,7 @@ class NativeAppRegistrationAdmin(AuditedControlChangeMixin, SuperuserOnlyModelAd
 
     @transaction.atomic
     def save_model(self, request, obj, form, change):
-        lock_makerspaces((obj.makerspace_id,), role="write")
+        lock_makerspaces((obj.makerspace_id,), role="write", serialize=True)
         becoming_revoked = (
             obj.status == NativeAppRegistration.Status.REVOKED
             and (not change or "status" in (form.changed_data or []))

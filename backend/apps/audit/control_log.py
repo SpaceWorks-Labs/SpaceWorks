@@ -73,16 +73,14 @@ def audit_control_log_entry(sender, instance, created, raw, **kwargs):
 
 def _admit_spaces(modeladmin, queryset):
     """Lock the spaces whose rows a bulk delete removes, as any other tenant write does."""
-    from apps.core.lock_order import lock_makerspace_rows
     from apps.makerspaces.models import Makerspace
+    from config.admin_source_gate import admit_spaces
 
     resolve = getattr(modeladmin, "resolve_hidden_lookup", None)
     lookup = resolve() if resolve else None
     if lookup is None or modeladmin.model is Makerspace:  # a space's own purge takes its locks
         return
-    ids = set(queryset.order_by().values_list(lookup, flat=True).distinct()) - {None}
-    if ids:  # an archived space's rows may still be cleared, as before
-        list(lock_makerspace_rows(ids, role="write", no_key=True, archived_cleanup=tuple(ids)))
+    admit_spaces(queryset.order_by().values_list(lookup, flat=True).distinct())
 
 
 def _audited(action):

@@ -33,6 +33,7 @@ class InventoryAssetAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmi
     @transaction.atomic
     def save_model(self, request, obj, form, change):
         if form.changed_data:
+            self.admit_written_spaces(obj)
             obj.save(update_fields=[*form.changed_data, "updated_at"])
             audit.record(request.user, "inventory.asset_updated", makerspace=obj.makerspace, target=obj,
                          meta={"fields": sorted(form.changed_data), "product_id": obj.product_id})

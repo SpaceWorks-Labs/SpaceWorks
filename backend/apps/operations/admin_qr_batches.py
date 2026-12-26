@@ -66,12 +66,12 @@ class QrPrintBatchAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
                 return super()._changeform_view(request, object_id, form_url, extra_context)
             queryset = rbac.scope_by_action(request.user, rbac.Action.MANAGE_QR, self.get_queryset(request))
             batch = get_object_or_404(queryset, pk=batch_id)
-            lock_makerspaces((batch.makerspace_id,), role="write")
+            lock_makerspaces((batch.makerspace_id,), role="write", serialize=True)
             get_object_or_404(queryset.select_for_update(), pk=batch_id)
         return super()._changeform_view(request, object_id, form_url, extra_context)
 
     def save_model(self, request, obj, form, change):
-        lock_makerspaces((obj.makerspace_id,), role="write")
+        lock_makerspaces((obj.makerspace_id,), role="write", serialize=True)
         super().save_model(request, obj, form, change)
 
     def save_related(self, request, form, formsets, change):

@@ -2,11 +2,46 @@
 
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.options import IncorrectLookupParameters
+from django.db import transaction
 
 from config.admin_confirm import posted_action, selects_across
 
 
+def admit_spaces(ids):
+    """Lock and admit the spaces a control-plane write touches. The caller holds a transaction."""
+    from apps.core.lock_order import lock_makerspace_rows
+
+    ids = tuple(set(ids) - {None})
+    if ids:  # an archived space's rows may still be edited or cleared, as before
+        list(lock_makerspace_rows(ids, role="write", no_key=True, archived_cleanup=ids))
+
+
 class AdminSourceGateMixin:
+    def admit_written_spaces(self, obj):
+        """Admit the space ``obj`` belongs to (and the one it belonged to) until the write commits.
+
+        Accounts are global and a space's own page takes its locks itself."""
+        lookup = self.resolve_hidden_lookup()
+        if lookup is None or self.model._meta.label in ("accounts.User", "makerspaces.Makerspace"):
+            return
+        value = obj
+        for part in lookup.split("__"):
+            value = getattr(value, part, None)
+        ids = {value}
+        if obj.pk is not None:
+            ids.update(self.model._base_manager.filter(pk=obj.pk).values_list(lookup, flat=True))
+        admit_spaces(ids)
+
+    def save_model(self, request, obj, form, change):
+        with transaction.atomic():
+            self.admit_written_spaces(obj)
+            super().save_model(request, obj, form, change)
+
+    def delete_model(self, request, obj):
+        with transaction.atomic():
+            self.admit_written_spaces(obj)
+            super().delete_model(request, obj)
+
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         if request.method == "POST":
             self._assert_source_gate(request, object_id=object_id)

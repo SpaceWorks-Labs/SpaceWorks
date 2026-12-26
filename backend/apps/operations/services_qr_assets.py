@@ -60,9 +60,10 @@ def add_qr_to_batch(batch, qr, label_text="", sort_order=None):
         raise OperationsInvalidTransition(gettext("Only draft QR print batches can be modified."))
     if qr.makerspace_id != batch.makerspace_id:
         raise ValidationError(gettext("QR code belongs to a different makerspace."))
+    # A retired unit's code is revoked as well: the label check comes first, so staff read the real reason.
+    resolved_label = _bounded_text(_target_label(qr, label_text), QrPrintBatchItem, "label_text")
     if qr.status != QrCode.Status.ACTIVE:  # the printed ZIP keeps active codes only
         raise ValidationError(gettext("This QR code is revoked."))
-    resolved_label = _bounded_text(_target_label(qr, label_text), QrPrintBatchItem, "label_text")
     explicit_sort_order = sort_order is not None
     if sort_order is None:
         sort_order = batch.items.count()

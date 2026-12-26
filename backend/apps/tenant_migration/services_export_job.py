@@ -37,7 +37,7 @@ from .protocol_errors import (
     TransitionConflictError,
 )
 from . import source_gate
-from .source_gate_release import release_failed_run
+from .source_gate_release import record_after_release, release_failed_run
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +147,8 @@ def _fail_and_reopen(job, code, detail, claimed):
                 return
             # First: a frozen space refuses the write that records the failure.
             release_failed_run(claimed[0], actor=job.requested_by)
-        export_services._fail_job(job, code, detail, delete_on_commit=True)
+        record_after_release(
+            lambda: export_services._fail_job(job, code, detail, delete_on_commit=True), job.makerspace_id)
 
 
 def claim_completed_export(*, migration_export, actor):

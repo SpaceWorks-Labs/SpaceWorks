@@ -24,7 +24,7 @@ from .models_selfhost_move import SelfHostMoveRequest
 from .models_source_gate import SourceMigrationGate
 from .models_tenant_dump import TenantDumpCapture
 from .source_gate import _lease
-from .source_gate_release import release_failed_run
+from .source_gate_release import record_after_release, release_failed_run
 
 State = SourceMigrationGate.State
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ def release_interrupted_freezes(*, now=None):
                 gate = closed.filter(pk=space_id).first()
                 record = None if gate is None else _record_of_ended_run(gate, now)
                 if record is not None and release_failed_run(_lease(gate)):
-                    record()  # after the release: a frozen space refuses the write
+                    record_after_release(record, space_id)  # after: a frozen space refuses the write
                     released += 1
         except Exception:  # one space must not keep every later one frozen; the next sweep tries it again
             logger.exception("tenant_migration.freeze_release_failed", extra={"makerspace_id": space_id})

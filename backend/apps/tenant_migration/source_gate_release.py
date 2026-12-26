@@ -1,14 +1,19 @@
 """Fenced releases of a source freeze: a completed copy capture, and any run that failed."""
 
+import logging
+
 from django.db import connection, transaction
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from apps.audit import services as audit
 
-from .gate_errors import SourceMigrationOwnershipError
+from .gate_errors import SourceMigrationGateError, SourceMigrationOwnershipError
 from .gate_locks import acquire_exclusive
 from .models_source_gate import SourceMigrationGate
 from .source_gate import _gate_for_update, _require_live_owner
+
+logger = logging.getLogger(__name__)
 
 
 def release_after_copy_capture(lease, *, actor=None):
@@ -44,6 +49,19 @@ def release_after_copy_capture(lease, *, actor=None):
             },
         )
         return gate.fencing_token
+
+
+def record_after_release(record, makerspace_id):
+    """Write a run's failure after its freeze ended; a paused or archived space may refuse it.
+
+    The release stands either way. A job left unrecorded is ended by the expiry sweep once the space is open.
+    """
+    try:
+        with transaction.atomic():
+            record()
+    except (APIException, SourceMigrationGateError):
+        logger.warning("tenant_migration.failed_run_not_recorded", extra={"makerspace_id": makerspace_id},
+                       exc_info=True)
 
 
 def release_failed_run(lease, *, actor=None):

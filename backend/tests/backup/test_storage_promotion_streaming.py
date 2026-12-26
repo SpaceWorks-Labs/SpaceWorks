@@ -12,14 +12,14 @@ from apps.backup import storage, storage_promotion
 
 class NonSeekableBody:
     def __init__(self, *, fail=False):
-        self.remaining = storage_promotion.CHUNK_SIZE * 3 + 17
+        self.remaining = storage_promotion.OBJECT_STREAM_CHUNK_BYTES * 3 + 17
         self.size = self.remaining
         self.reads = []
         self.closed = False
         self.fail = fail
 
     def read(self, amount=-1):
-        assert 0 < amount <= storage_promotion.CHUNK_SIZE
+        assert 0 < amount <= storage_promotion.OBJECT_STREAM_CHUNK_BYTES
         self.reads.append(amount)
         if self.fail:
             raise OSError("source disconnected")
@@ -52,13 +52,13 @@ def test_nonseekable_source_streams_in_bounded_chunks_to_a_rewindable_put(monkey
         # Model checksum/signature calculation followed by the real send.
         for _ in range(2):
             digest = hashlib.sha256()
-            while chunk := body.read(storage_promotion.CHUNK_SIZE):
+            while chunk := body.read(storage_promotion.OBJECT_STREAM_CHUNK_BYTES):
                 digest.update(chunk)
             assert digest.hexdigest() == hashlib.sha256(b"x" * source.size).hexdigest()
             body.seek(0)
         return {}
 
-    monkeypatch.setattr(storage, "client", lambda: SimpleNamespace(
+    monkeypatch.setattr(storage, "private_client", lambda: SimpleNamespace(
         head_object=lambda **kw: {"ContentLength": source.size, "ETag": "staging-etag"},
         get_object=get_object, put_object=put_object,
     ))
@@ -76,7 +76,7 @@ def test_nonseekable_source_streams_in_bounded_chunks_to_a_rewindable_put(monkey
 def test_stream_failure_closes_the_source_and_never_publishes(monkeypatch):
     source = NonSeekableBody(fail=True)
     puts = []
-    monkeypatch.setattr(storage, "client", lambda: SimpleNamespace(
+    monkeypatch.setattr(storage, "private_client", lambda: SimpleNamespace(
         head_object=lambda **kw: {"ContentLength": source.size, "ETag": "staging-etag"},
         get_object=lambda **kwargs: {"Body": source},
         put_object=lambda **kwargs: puts.append(kwargs),
@@ -98,7 +98,7 @@ def test_conditional_conflict_is_typed_and_closes_both_streams(monkeypatch, stat
         raise ClientError({"Error": {"Code": "PreconditionFailed"},
                            "ResponseMetadata": {"HTTPStatusCode": status}}, "PutObject")
 
-    monkeypatch.setattr(storage, "client", lambda: SimpleNamespace(
+    monkeypatch.setattr(storage, "private_client", lambda: SimpleNamespace(
         head_object=lambda **kw: {"ContentLength": source.size, "ETag": "staging-etag"},
         get_object=lambda **kwargs: {"Body": source}, put_object=reject,
     ))

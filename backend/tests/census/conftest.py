@@ -1,4 +1,5 @@
 """Census probes use explicit external-service doubles; real DNS must fail fast."""
+from contextvars import ContextVar
 from unittest.mock import patch
 
 import pytest
@@ -21,6 +22,28 @@ def pytest_collection_modifyitems(config, items):
     apply(items)
 
 
+_IN_REQUEST = ContextVar("census_in_request", default=False)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_protocol(item, nextitem):
+    """A test that runs in one transaction takes no source-gate lock outside its requests.
+
+    The write services take that lock and hold it to the end of the transaction, so after a world was
+    built (or a service called) in it, the guard below refused every request. The gate state is still
+    checked and a request locks as in the product. Tests with real transactions are left alone.
+    """
+    marker = item.get_closest_marker("django_db")
+    if (marker and marker.kwargs.get("transaction")) or "transactional_db" in getattr(item, "fixturenames", ()):
+        yield
+        return
+    from apps.tenant_migration import gate_runtime
+    real = gate_runtime.acquire_shared
+    with patch.object(gate_runtime, "acquire_shared",
+                      lambda makerspace_id: real(makerspace_id) if _IN_REQUEST.get() else None):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def census_http_gate_lock_guard(monkeypatch):
     from django.test.client import ClientHandler
@@ -30,8 +53,12 @@ def census_http_gate_lock_guard(monkeypatch):
     def guarded(handler, environ):
         assert_no_gate_locks()
         from tests.census.lock_watch_census_D07 import fail_fast_on_self_blocking
-        with fail_fast_on_self_blocking():
-            return dispatch(handler, environ)
+        token = _IN_REQUEST.set(True)
+        try:
+            with fail_fast_on_self_blocking():
+                return dispatch(handler, environ)
+        finally:
+            _IN_REQUEST.reset(token)
 
     monkeypatch.setattr(ClientHandler, "__call__", guarded)
 

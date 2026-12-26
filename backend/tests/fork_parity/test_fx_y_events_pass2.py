@@ -69,7 +69,10 @@ def test_e48_reconcile_keeps_late_requirements_and_advances_catchup(stage_env):
     assert StageFormAssignment.objects.get(stage_form=opens_normally, registration=early).state == "open"
     assert StageFormAssignment.objects.get(stage_form=catchup, registration=late).state == "open"
     job.refresh_from_db()
-    assert (job.state, job.cursor) == ("completed", 2)
+    # Someone who cannot take part is skipped by name, so the run ends partial.
+    assert (job.state, job.cursor) == ("partial", 2)
+    assert job.failures == [{"participant_id": ineligible.pk, "reason": "not_eligible",
+                             "attempts": 1, "retry": False}]
     assert not StageFormAssignment.objects.filter(owner_member=ineligible).exists()
     assert StageReconcileCursor.objects.get(event=env.event).last_owner_id == max(early_owner.pk, late.member_id)
 
@@ -145,8 +148,10 @@ def test_e50_reregistration_blocks_until_a_fresh_response_is_submitted(stage_env
         assert (refused.value.status_code, refused.value.detail["code"]) == (409, "stage_incomplete")
 
     assert pair(submit()) == (200, None)
-    if not between_sweeps:
-        with outer(env) as (event, locks):
+    with outer(env) as (event, locks):
+        # The history the product writes for every cancellation; a new place is told apart by it.
+        record(env.owner, "event.registration_cancelled", makerspace=env.space, target=registration)
+        if not between_sweeps:
             cancel_participant_locked(subject=Participant(event, env.owner.pk, registration, application), locks=locks)
     EventRegistration.objects.filter(pk=registration.pk).update(created_at=timezone.now())
     readiness_refusal()
@@ -250,10 +255,11 @@ def test_e31_editing_one_occurrence_preserves_series_revocation():
     assert list(occurrence.organizers.values_list("organization_id", flat=True)) == [extra.pk]
 
 
-def test_e32_e35_replacing_website_images_retires_history_and_frees_quota(objects):
+def test_e32_e35_replacing_website_images_retires_history_and_frees_quota(objects, monkeypatch):
     from django.core.files.uploadedfile import SimpleUploadedFile
     from apps.events.models_website import EventPageAsset
     from apps.events.services_website import set_release
+    from apps.events import website_asset_cleanup
     from apps.events.website_asset_cleanup import collect_unattached
     from tests.events.test_website_assets import image_bytes, upload
     from tests.events.website_helpers import make_session, snapshot, website_fixture
@@ -302,10 +308,13 @@ def test_e32_e35_replacing_website_images_retires_history_and_frees_quota(object
         "revision": page.revision}
     assert page.published_revision_id == published
     assert page.revisions.count() <= 21
-    EventPageAsset.objects.filter(page=page).update(created_at=timezone.now() - timedelta(days=2))
     space.refresh_from_db()
     before = space.storage_bytes_used
-    removed = collect_unattached(page.pk)
+    # Image rows cannot be edited, so the clean-up looks from two days later instead.
+    later = timezone.now() + timedelta(days=2)
+    with monkeypatch.context() as patch:
+        patch.setattr(website_asset_cleanup, "timezone", SimpleNamespace(now=lambda: later))
+        removed = collect_unattached(page.pk)
     assert removed > 0
     space.refresh_from_db()
     cleanup = AuditLog.objects.get(action="event.website_unattached_assets_removed").meta
@@ -338,6 +347,7 @@ def test_e33_analytics_follow_attendance_and_ever_waitlisted_history():
     old_scan = EventCheckInEvent.objects.create(event=event, makerspace=space, registration=checked, source="legacy")
     assert arrivals(event)[:2] == ([], [])
     manager = make_staff(space)
+    EventRegistration.objects.filter(pk=checked.pk).update(attendance_revision=1)  # a correction names it
     EventAttendanceCorrection.objects.create(event=event, registration=checked, attendance_revision=1,
                                             invalidated_through_checkin_id=old_scan.pk, actor=manager)
     EventRegistration.objects.filter(pk=checked.pk).update(status="attended", attendance_revision=2)
@@ -425,7 +435,8 @@ def test_e37_cancellation_revokes_cards_and_closes_credential_output(desk):
     card = EventIdCard.objects.get(event=event, registration=registration)
     token = tokens.live("event_card", card)
     verification = reverse("public-card-verification", kwargs={"token": token.token})
-    assert APIClient().get(verification).data["valid"] is True
+    public = APIClient(HTTP_HOST="localhost")  # the public check answers only on a known host
+    assert public.get(verification).data["valid"] is True
 
     services.cancel(event, actor=manager, notify=False)
 
@@ -433,7 +444,7 @@ def test_e37_cancellation_revokes_cards_and_closes_credential_output(desk):
     assert card.status == "revoked" and card.revoked_reason == "event_cancelled"
     audit = AuditLog.objects.get(makerspace=space, action="event_card.revoked", target_id=str(card.pk))
     assert audit.meta["reason_code"] == "event_cancelled"
-    checked = APIClient().get(verification)
+    checked = public.get(verification)
     assert pair(checked) == (200, None)
     assert (checked.data["status"], checked.data["valid"], checked.data["holder"]) == ("revoked", False, None)
     assert pair(call(station, desk, "badge")) == (404, "not_found")
@@ -525,7 +536,7 @@ def test_e39_recusal_excludes_the_pair_on_preview_and_apply(stage_env, strategy)
     from apps.events.hackathons.admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageReviewer
 
     env = stage_env
-    enable(env.space, "events.hackathons", "events.application_stages")
+    enable(env.space, "events.hackathons", "events.applications", "events.application_stages")
     _, app = participant(env, status="pending_approval")
     reviewer = make_member(env.space, username="reviewer")
     stage = AdmissionStage.objects.create(event=env.event, position=1, name="Review", state="open")
@@ -559,7 +570,7 @@ def test_e40_panel_ids_conceal_missing_foreign_and_stub_accounts(stage_env):
     from tests.events.checkin_helpers import make_space
 
     env = stage_env
-    enable(env.space, "events.hackathons", "events.application_stages")
+    enable(env.space, "events.hackathons", "events.applications", "events.application_stages")
     stage = AdmissionStage.objects.create(event=env.event, position=1, name="Review", state="open")
     reviewer = make_member(env.space, username="eligible")
     foreign = make_member(make_space("other-panel"), username="foreign")

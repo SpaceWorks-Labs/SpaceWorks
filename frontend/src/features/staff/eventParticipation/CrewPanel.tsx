@@ -8,6 +8,7 @@ import { SpaceMemberPicker } from "../eventPickers";
 import { useCrewOrder } from "./useCrewOrder";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 /** Who can use the crew link; the server decides (`crew_workflow.require_reach`). */
 export type CrewLinkReach = "public" | "known" | "invited";
@@ -34,6 +35,7 @@ export function CrewPanel({ eventId, signupUrl, kinds = false, reach = "public" 
   const switches = useStaffQuery<Switches>(eventId, "/participation-settings/");
   const command = useStaffCommand<CrewRow>(eventId), save = useStaffCommand<Switches>(eventId), reorder = useStaffCommand<CrewRow[]>(eventId);
   const [member, setMember] = useState<PickerOption | null>(null), [role, setRole] = useState(""), [newKind, setNewKind] = useState<CrewKind | "">("");
+  useUnsavedForm([member, role, newKind]);
   const toggle = (key: keyof Switches, value: boolean) =>
     save.mutate({ suffix: "/participation-settings/", method: "PATCH", body: { [key]: value } });
   const error = command.error ?? save.error ?? reorder.error;

@@ -13,6 +13,7 @@ import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { boxText, shownBoxText } from "../../../lib/typedNumber";
 import { SearchField } from "../../../components/ui/SearchField";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Unit = { id: number; asset_tag: string; qr_code_id: number | null };
 type Conflict = { code?: string; detail?: string; target?: ResolveTarget };
@@ -45,6 +46,7 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
   const unitQuery = useDebouncedValue(unitSearch.trim());
   const [newTag, setNewTag] = useState("");
   const [confirming, setConfirming] = useState(false);
+  useUnsavedWork((mode === "create" && Boolean(name)) || (mode === "link" && Boolean(newTag)));
   const query = useDebouncedValue(search.trim());
   const products = useStaffGet<ListResponse<Product>>(
     ["external-qr-products", makerspace.id, query],

@@ -11,6 +11,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 
 export function EventTicketsPanel({ visible = true,  eventId, disabled = false, readOnly = false, currency }: { visible?: boolean;  eventId: number; disabled?: boolean;
@@ -27,6 +28,7 @@ export function EventTicketsPanel({ visible = true,  eventId, disabled = false, 
   const [capacity, setCapacity] = useState(0);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  useUnsavedForm(name);
   const error = rows.error || create.error;
   const chargesOn = useStaffChargesOn("events"); // #184: free events take no ticket price
   if (!visible) return null;

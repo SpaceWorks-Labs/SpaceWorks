@@ -7,6 +7,7 @@ import { rowResultLabel } from "./registerModel";
 import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi } from "../membershipLifecycleApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Row = { id: number; kind: string; state: string; invite_email?: string; user: { display_name?: string; username?: string } | null };
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
@@ -16,6 +17,7 @@ export function BulkDecideBar({ makerspaceId, rows, onDone }: { makerspaceId: nu
   const open = rows.filter((row) => row.kind === "request" && ["requested", "awaiting_vouches"].includes(row.state));
   const [selected, setSelected] = useState<number[]>([]);
   const [reason, setReason] = useState("");
+  useUnsavedWork(open.length > 0 && Boolean(reason.trim()));
   // UX-B: rejecting many applicants at once is confirmed, with the reason they will read shown before it is sent.
   const [confirmReject, setConfirmReject] = useState(false);
   const decide = useMutation({

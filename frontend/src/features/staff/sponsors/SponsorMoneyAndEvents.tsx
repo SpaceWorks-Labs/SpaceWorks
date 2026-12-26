@@ -14,6 +14,7 @@ import { donationStaffApi, invalidateFundraising } from "./staffDonationsApi";
 import { fundraisingError, sponsorApi, sponsorPaymentStatusLabel, sponsorKeys, type Charge, type ChargeInput } from "./staffSponsorsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { UnitLimitNote, useUnitLimited } from "../units/unitLimit";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 /** Hack-money G8: the body for "record as owed"; a prize-pool earmark always names its event. */
 export function chargeBody(amount: string, description: string, eventId: string, prizePool: boolean): ChargeInput {
@@ -46,6 +47,7 @@ function SponsorChargeList({ makerspaceId, sponsorId, canRecord, moneyOn = true 
   const searchId = useId();
   const [eventSearch, setEventSearch] = useState("");
   const [prizePool, setPrizePool] = useState(false);
+  useUnsavedForm([amount, description, eventId, prizePool]);
   const [returning, setReturning] = useState<number | null>(null);
   const [settling, setSettling] = useState<number | null>(null);
   const refresh = (event?: number | null) => {

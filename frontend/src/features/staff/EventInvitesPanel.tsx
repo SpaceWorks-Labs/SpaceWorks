@@ -10,6 +10,7 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 export function EventInvitesPanel({ visible = true,  eventId, disabled = false }: { visible?: boolean;  eventId: number; disabled?: boolean }) {
   const [page, setPage] = useState(1);
@@ -19,12 +20,13 @@ export function EventInvitesPanel({ visible = true,  eventId, disabled = false }
   const [limit, setLimit] = useState(1);
   const [expires, setExpires] = useState("");
   const [code, setCode] = useState("");
+  const sent = useUnsavedForm([email, limit, expires]);
   const error = rows.error || create.error || revoke.error;
   if (!visible) return null;
   return <section className="grid gap-4" aria-label={t`Event invitations`}>
     <h3 className="title-section">{t`Invitations`}</h3>
     <Card><EventBulkInvites eventId={eventId} disabled={disabled} /></Card>
-    <Card><form className="grid gap-4" aria-label={t`Invitation code`} onSubmit={(e) => { e.preventDefault(); create.mutate({ email, max_uses: limit, expires_at: expires || null }, { onSuccess: (row) => setCode(row.code ?? "") }); }}>
+    <Card><form className="grid gap-4" aria-label={t`Invitation code`} onSubmit={(e) => { e.preventDefault(); create.mutate({ email, max_uses: limit, expires_at: expires || null }, { onSuccess: (row) => { sent(); setCode(row.code ?? ""); } }); }}>
       <label className={panelField}>{t`Recipient email (optional)`}<input className={panelInput} type="email" autoComplete="email" value={email} disabled={disabled} onChange={(e) => setEmail(e.target.value)} /></label>
       <label className={panelField}>{t`Maximum uses`}<NumberInput className={panelInput} min="1" required value={limit} disabled={disabled} onChange={next => setLimit(next)} /></label>
       <EventTimeInput label={t`Expires`} value={expires} disabled={disabled} onChange={iso => setExpires(iso ?? "")} />

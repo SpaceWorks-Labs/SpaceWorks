@@ -8,6 +8,7 @@ import { currencyExponent } from "../../../lib/money";
 import { formatMoney } from "../paymentsApi";
 import { caseErrorMessage, formatWindow, type PolicyBody, type RefundPolicy } from "./refundsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const HOURS = 60;
 // A space with no policy yet starts from a common shape. Nothing is saved until Save.
@@ -57,6 +58,7 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
   });
   const [form, setForm] = useState(fromPolicy);
   const [mode, setMode] = useState<"percent" | "pro_rata">(start.partial_mode ?? "percent");
+  useUnsavedWork(editing && JSON.stringify([form, mode]) !== JSON.stringify([fromPolicy(), start.partial_mode ?? "percent"]));
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // Every opening starts from what is saved; figures someone abandoned with Cancel must not look saved.

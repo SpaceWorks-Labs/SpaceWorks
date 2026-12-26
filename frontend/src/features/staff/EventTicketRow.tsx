@@ -12,6 +12,7 @@ import { eventErrorText } from "./eventUi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 
 const referenced = (error: unknown) => error instanceof StructuredApiError && error.status === 409 && error.code === "ticket_type_referenced";
@@ -21,16 +22,17 @@ export function EventTicketRow({ row, eventId, disabled, currency }: { row: Staf
   const { update, remove } = useTicketTypeChanges(eventId);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [draft, setDraft] = useState(() => ({ name: row.name, amount: row.amount, audience: row.audience, capacity: row.capacity,
-    start: row.sales_start_at, end: row.sales_end_at, active: row.is_active ?? true }));
   const active = row.is_active ?? true;
+  const stored = { name: row.name, amount: row.amount, audience: row.audience, capacity: row.capacity, start: row.sales_start_at, end: row.sales_end_at, active };
+  const [draft, setDraft] = useState(stored);
+  useUnsavedWork(editing && JSON.stringify(draft) !== JSON.stringify(stored));
   const used = row.has_registrations ?? (row.registration_count ?? 0) > 0;
   // Lane L24 (#163A): with price-drop refunds on, a sold fixed-price ticket may only get cheaper.
   const drop = usePriceDropCheck();
   const dropOn = usePriceDropOn();
   const chargesOn = useStaffChargesOn("events"); // #184: free events show and edit no ticket price
   const lowerable = used && dropOn && ((row as Partial<TicketOrderFields>).pricing_mode ?? "fixed") === "fixed";
-  const open = () => { update.reset(); remove.reset(); setDraft({ name: row.name, amount: row.amount, audience: row.audience, capacity: row.capacity, start: row.sales_start_at, end: row.sales_end_at, active }); setEditing(true); };
+  const open = () => { update.reset(); remove.reset(); setDraft(stored); setEditing(true); };
   // Only changed fields travel, so an untouched price on a ticket in use never trips the 409.
   const save = async () => {
     const next: StaffTicketPatch = { name: draft.name, amount: draft.amount, audience: draft.audience, capacity: draft.capacity,

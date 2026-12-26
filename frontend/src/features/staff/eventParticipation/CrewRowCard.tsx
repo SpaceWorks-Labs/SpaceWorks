@@ -3,6 +3,7 @@ import { useState, type DragEvent } from "react";
 import { ArrowDown, ArrowUp, EyeOff, GripVertical, Pencil } from "lucide-react";
 import { ActionControl, StatusBadge, StatusPill } from "../../../components/ui";
 import type { CrewKind, CrewRow } from "./api";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export const CREW_KINDS: CrewKind[] = ["organiser", "volunteer", "mentor", "judge"];
 export const crewKindLabel = (kind: CrewKind) =>
@@ -19,7 +20,9 @@ export type CrewRowProps = {
 /** One crew member: kind chip, hidden flag, review buttons, the staff edit form and the reorder handles (C8). */
 export function CrewRowCard({ row, kinds, pending, onDecide, onRemove, onSave, reorder }: CrewRowProps) {
   const [edit, setEdit] = useState<Edit | null>(null);
-  const start = () => setEdit({ version: row.version, crew_role: row.crew_role ?? "", kind: row.kind ?? "", staff_hidden: !!row.staff_hidden });
+  const stored = { version: row.version, crew_role: row.crew_role ?? "", kind: row.kind ?? "", staff_hidden: !!row.staff_hidden } satisfies Edit;
+  const start = () => setEdit(stored);
+  useUnsavedWork(edit !== null && [edit.crew_role !== stored.crew_role, edit.kind !== stored.kind, edit.staff_hidden !== stored.staff_hidden].some(Boolean));
   const save = () => {
     if (!edit) return;
     // The version seen when editing began; the form stays open, with the text, until the server has taken it.

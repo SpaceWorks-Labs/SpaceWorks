@@ -11,6 +11,7 @@ import type { SavedStage, ShortlistPlan } from "./types";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 type RoundRow = { id: number; key: string; state: string; submission_stage_id?: number | null };
 
@@ -31,6 +32,7 @@ export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage
     queryFn: () => eventOptions<RoundRow>(`/admin/events/${eventId}/judging-rounds/`) });
   const [selection, setSelection] = useState<"top_n" | "manual">("manual"); const [topN, setTopN] = useState(10);
   const [round, setRound] = useState(""); const [picked, setPicked] = useState<number[]>([]); const [confirm, setConfirm] = useState(false);
+  const sent = useUnsavedForm([selection, topN, round, picked]);
   const plan: ShortlistPlan | undefined = preview.data; const data = query.data;
   const eligible = (data?.stage_entries ?? []).filter(row => row.triage === "eligible");
   const finalized = (rounds.data ?? []).filter(row => row.state === "finalized" && row.submission_stage_id === stage.id);
@@ -65,7 +67,7 @@ export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage
         <p className="text-sm text-ink">{t`${ph({ entriesCount: plan.entries.length })} of ${ph({ candidates: plan.candidates })} eligible teams continue.`}</p>
         {plan.tied_at_cutoff ? <p className="text-sm text-warn-ink">{t`Teams tied at the cutoff are all included.`}</p> : null}
         <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={apply.isPending || !plan.entries.length}
-          onClick={() => apply.mutate({ ...body, fingerprint: plan.fingerprint }, { onSuccess: () => preview.reset() })}>{t`Apply this ${ph({ label: label.toLowerCase() })}`}</button></div> : null}
+          onClick={() => apply.mutate({ ...body, fingerprint: plan.fingerprint }, { onSuccess: () => { sent(); preview.reset(); } })}>{t`Apply this ${ph({ label: label.toLowerCase() })}`}</button></div> : null}
     </div> : null}
     {data.current && data.allowed_actions.includes("publish") ? <button type="button" className="desk-button-primary min-h-11 justify-self-start" onClick={() => { publish.reset(); setConfirm(true); }}>{t`Publish the ${ph({ label: label.toLowerCase() })}`}</button> : null}
     {data.allowed_actions.includes("promote") ? <PromoteNext eventId={eventId} stageId={stage.id} shortlist={data} /> : null}

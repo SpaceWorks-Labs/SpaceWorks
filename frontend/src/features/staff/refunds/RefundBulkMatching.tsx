@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ConfirmDialog, Field } from "../../../components/ui";
 import { MATCHING_LIMIT, collectMatching, decideMatching, type MatchingDecision, type MatchingResult } from "./refundMatchingBatches";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Interrupted = Error & Partial<MatchingResult>;
 
@@ -19,6 +20,7 @@ export function RefundBulkMatching({ makerspaceId, eventId, count, onDone }: {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  useUnsavedWork(open && Boolean(reason.trim()));
   const [confirming, setConfirming] = useState<MatchingDecision | null>(null);
   const run = useMutation({
     mutationFn: async (decision: MatchingDecision) => {

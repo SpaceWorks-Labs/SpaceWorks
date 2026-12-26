@@ -5,6 +5,7 @@ import { ConfirmDialog, ErrorText, Field, Modal } from "../../../components/ui";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export const BULK_LIMIT = 50;
 /** `version`: the row as it was on screen; sent with a decision that must not approve what nobody read (decision 2331). */
@@ -62,6 +63,7 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone, onRefused }: 
   // Only rows still on screen are sent: a row decided elsewhere drops out of the list and the batch.
   const selected = [...picked.keys()].filter(value => rows.some(row => row.id === value));
   const [reason, setReason] = useState("");
+  useUnsavedWork(open && Boolean(reason.trim()));
   // UX-8.7: a danger decision (reject, decline) for many people asks first, naming the count.
   const [confirming, setConfirming] = useState<BulkDecision | null>(null);
   const [keepMembership, setKeepMembership] = useState<boolean | null>(null);

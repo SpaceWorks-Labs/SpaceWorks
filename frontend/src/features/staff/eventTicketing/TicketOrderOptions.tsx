@@ -7,6 +7,7 @@ import { useEventTicketing, useTicketTypeChanges, type StaffTicket, type TicketO
 import { panelField, panelInput, panelRow } from "../eventPanelStyles";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 type OrderTicket = StaffTicket & Partial<OrderFields>;
 
@@ -16,6 +17,7 @@ function OptionsRow({ ticket, eventId, disabled }: { ticket: OrderTicket; eventI
   const [values, setValues] = useState<OrderFields>({ tier_group: ticket.tier_group ?? "", tier_rank: ticket.tier_rank ?? 0,
     pricing_mode: ticket.pricing_mode ?? "fixed", min_amount: ticket.min_amount ?? "0.00", seats_per_ticket: ticket.seats_per_ticket ?? 1,
     is_hidden: ticket.is_hidden ?? false, min_quantity: ticket.min_quantity ?? 1, per_order_limit: ticket.per_order_limit ?? 0 });
+  const sent = useUnsavedForm(values);
   const set = <K extends keyof OrderFields>(key: K, value: OrderFields[K]) => setValues(current => ({ ...current, [key]: value }));
   return <li className={`${panelRow} grid`}>
     <form className="grid w-full gap-3 sm:grid-cols-2" aria-label={t`Order options for ${ph({ ticketName: ticket.name })}`}
@@ -23,7 +25,7 @@ function OptionsRow({ ticket, eventId, disabled }: { ticket: OrderTicket; eventI
         event.preventDefault();
         if (disabled || submitting.current) return;
         submitting.current = true;
-        update.mutate({ id: ticket.id, patch: values }, { onSettled: () => { submitting.current = false; } });
+        update.mutate({ id: ticket.id, patch: values }, { onSuccess: sent, onSettled: () => { submitting.current = false; } });
       }}>
       <p className="font-semibold text-ink sm:col-span-2">{ticket.name}</p>
       <label className={panelField}>{t`Tier group`}<input className={panelInput} value={values.tier_group} disabled={disabled} onChange={event => set("tier_group", event.target.value)} /></label>

@@ -6,6 +6,7 @@ import { actionErrorText } from "../platformSpaces/ActionDialog";
 import { fieldError } from "./parityRequest";
 import { useCreateOidcProvider, useUpdateOidcProvider, type OidcProvider, type OidcProviderBody, type OidcProviderKind } from "./ssoApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 type Form = Required<Omit<OidcProviderBody, "upstream_providers" | "client_secret" | "clear_client_secret">> & { upstream: string; client_secret: string };
 const EMPTY: Form = { slug: "", display_name: "", issuer: "", jwks_url: "", client_id: "", is_enabled: true, allow_auto_link: true,
@@ -38,6 +39,7 @@ export function SsoProviderForm({ row, onDone, onClearSecret }: { row?: OidcProv
   const change = useUpdateOidcProvider(row?.id ?? 0);
   const create = row ? change : add;
   const [form, setForm] = useState(() => row ? fromRow(row) : EMPTY);
+  const sent = useUnsavedForm(form);
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm(current => ({ ...current, [key]: value }));
   const fields: readonly TextField[] = KIND_FIELDS[form.kind];
   const local: Partial<Record<TextField, string>> = {
@@ -59,7 +61,7 @@ export function SsoProviderForm({ row, onDone, onClearSecret }: { row?: OidcProv
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid || create.isPending) return;
-    if (row) { change.mutate(edits, { onSuccess: () => { toast(t`Provider saved.`); onDone?.(); } }); return; }
+    if (row) { change.mutate(edits, { onSuccess: () => { sent(); toast(t`Provider saved.`); onDone?.(); } }); return; }
     const { upstream, client_secret, ...rest } = form;
     const body: OidcProviderBody = { ...rest };
     for (const name of fields) if (name !== "upstream") body[name] = form[name].trim();

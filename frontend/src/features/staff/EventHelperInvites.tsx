@@ -16,6 +16,7 @@ import { AccessLimitNote, useUnitLimited } from "./units/unitLimit";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 type HelperRole = "volunteer" | "mentor" | "judge" | "sponsor_rep";
 
@@ -49,6 +50,7 @@ export function EventHelperInvites({ eventId, makerspaceId, held, myLimit }: { e
   const [link, setLink] = useState("");
   // Starts from the co-organizer's own track/window (221(i)): the widest invitation they may send.
   const [limit, setLimit] = useState(() => inviteLimitFromMine(myLimit));
+  useUnsavedForm([email, limit]);
   const [problem, setProblem] = useState("");
   // Hackathon tracks, when the event has any and this co-organizer may read them.
   const timeZone = useContext(EventTimeZone);

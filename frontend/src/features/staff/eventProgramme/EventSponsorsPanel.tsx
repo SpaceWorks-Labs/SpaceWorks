@@ -6,6 +6,7 @@ import { isSurfaceOff, isRetryable } from "../../../lib/api/errors";
 import { errorText, useProgrammeCommand, useProgrammeList } from "../../events/contributions/api";
 import type { Aggregate, EventScope } from "../../events/contributions/types";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 type Sponsor = Aggregate & { label: string; active: boolean; track_ids: number[] };
 type Track = Aggregate & { name: string };
@@ -47,6 +48,7 @@ function SponsorEditor({ scope, sponsor, programme, onClose, onDeleted }: {
   const [active, setActive] = useState(sponsor?.active ?? true);
   const [tracks, setTracks] = useState(sponsor?.track_ids ?? []);
   const [tracksChanged, setTracksChanged] = useState(false);
+  useUnsavedForm([label, active, tracks]);
   const [trackPage, setTrackPage] = useState(1);
   const [deleting, setDeleting] = useState(false);
   const options = useProgrammeList<Track>(scope, "admin", "/tracks/", trackPage, false, programme);

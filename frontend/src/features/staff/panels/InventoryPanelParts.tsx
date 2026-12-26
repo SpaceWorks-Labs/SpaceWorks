@@ -29,6 +29,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 import { inventoryRefusalText } from "./inventoryRefusals";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export function ItemModal({ title, open, onClose, pending, onSubmit, ...fields }: {
   title: string; open: boolean; onClose: () => void; form: ItemForm; setForm: (updater: (current: ItemForm) => ItemForm) => void; categories: Category[];
@@ -43,6 +44,7 @@ export function ItemModal({ title, open, onClose, pending, onSubmit, ...fields }
 }
 
 export function QuantityAdjust({ product, form, setForm, pending, error, onSubmit }: { product: AdminProduct; form: AdjustmentForm; setForm: (updater: (current: AdjustmentForm) => AdjustmentForm) => void; pending: boolean; error?: string; onSubmit: () => void }) {
+  useUnsavedWork([form.delta_available, form.delta_damaged, form.delta_lost, form.reason].some(value => value !== "" && value !== "0"));
   return (
     <div className="@container grid gap-3 border-t border-line pt-3">
       <h3 className="title-section">{t`Adjust quantities`}</h3>

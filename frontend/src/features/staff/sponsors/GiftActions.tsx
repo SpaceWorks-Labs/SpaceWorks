@@ -10,6 +10,7 @@ import { GIFT_STATUS, donationStaffApi, invalidateFundraising, type StaffDonatio
 import { fundraisingError } from "./staffSponsorsApi";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Mode = "cancel" | "return" | "received" | null;
 // The receipt's received time defaults to now, in the browser's local wall clock for the datetime-local input.
@@ -24,6 +25,7 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
   const [reason, setReason] = useState("");
   const [method, setMethod] = useState("cash");
   const [reference, setReference] = useState("");
+  useUnsavedWork(mode === "received" ? Boolean(reference) : mode !== null && Boolean(reason));
   const [receivedAt, setReceivedAt] = useState(localNow);
   const receivedValid = !Number.isNaN(new Date(receivedAt).getTime());
   const refresh = () => invalidateFundraising(client, makerspaceId);

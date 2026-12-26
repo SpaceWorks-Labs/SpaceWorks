@@ -15,6 +15,7 @@ import { AccessLimitNote, useUnitLimited } from "./units/unitLimit";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useUnsavedForm, useUnsavedWork } from "../../lib/unsavedWork";
 
 const permissionList = (permissions: string[]) => permissions.map(eventPermissionLabel).join(", ");
 const rowCard = "grid min-w-0 gap-3 rounded-2xl border border-line bg-panel p-4";
@@ -30,12 +31,14 @@ export function EventStaffAccess({ target, makerspaceId }: { target: StaffGrantT
   const [link, setLink] = useState("");
   const [editing, setEditing] = useState<EventStaffGrant | null>(null);
   const [limit, setLimit] = useState(emptyInviteLimit);
+  useUnsavedForm([email, permissions, role, limit]);
   const [problem, setProblem] = useState("");
   const timeZone = useContext(EventTimeZone);
   const dateTime = useEventDateTime();
   const tracks = useEventTracks(target.id, target.kind === "event").data?.results ?? [];
   const grants = useEventStaffGrants(target, grantPage);
   useStepBackPage(grants, grantPage, setGrantPage);
+  useUnsavedWork(editing !== null && JSON.stringify(editing) !== JSON.stringify(grants.data?.results.find(grant => grant.id === editing.id)));
   const invites = useEventStaffInvites(target, invitePage);
   useStepBackPage(invites, invitePage, setInvitePage);
   const { invite, update, revoke, revokeInvite } = useEventStaffGrantActions(target);

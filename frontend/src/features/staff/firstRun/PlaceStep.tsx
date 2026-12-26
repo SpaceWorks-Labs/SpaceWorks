@@ -9,6 +9,7 @@ import { CurrencyChangeDialog, needsCurrencyConfirmation } from "../CurrencyChan
 import type { MakerspaceProfile } from "../makerspaceProfileForm";
 import type { Makerspace } from "../panels/shared";
 import type { StepStatus } from "./FirstRunSteps";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Values = { location: string; timezone: string; default_currency: string; support_email: string };
 
@@ -39,6 +40,7 @@ export function PlaceStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
     },
   });
   const { isPending } = save;
+  useUnsavedWork(!save.isSuccess && JSON.stringify(values) !== JSON.stringify(stored));
   const blocked = !profile.isSuccess;
   useEffect(() => { onStatus?.({ pending: isPending, blocked }); }, [onStatus, isPending, blocked]);
   if (profile.isPending) return <LogoLoader label={t`Loading your details…`} />;

@@ -15,6 +15,7 @@ import { ScopePicker } from "./ScopePicker";
 import { SigningSecretReveal } from "./SigningSecretReveal";
 import { type ScopeOptions } from "./scopeOptions";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 export function DestinationForm({
   basePath,
@@ -43,6 +44,8 @@ export function DestinationForm({
   const [scope, setScope] = useState<DestinationScope>(destination?.scope ?? EMPTY_SCOPE);
   // Parity A10: on create the server generates the webhook secret and returns it this once.
   const [generatedSecret, setGeneratedSecret] = useState("");
+
+  const sent = useUnsavedForm([channel, label, webhookUrl, chatId, signingSecret, isActive, payloadVersion, scope]);
 
   const save = useMutation({
     mutationFn: () =>
@@ -82,7 +85,7 @@ export function DestinationForm({
       className="@container grid gap-3 rounded-md border border-line bg-bg p-3"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate();
+        save.mutate(undefined, { onSuccess: sent });
       }}
     >
       <div className="grid gap-2 @md:grid-cols-2">

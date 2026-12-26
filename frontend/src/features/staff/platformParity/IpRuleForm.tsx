@@ -8,6 +8,7 @@ import { actionErrorText } from "../platformSpaces/ActionDialog";
 import { useCreateIpRule, type IpRule } from "./ipAccessApi";
 import { fieldError, isoOrNull } from "./parityRequest";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 const EMPTY = { cidr: "", action: "deny" as IpRule["action"], note: "", expires: "" };
 
@@ -15,6 +16,7 @@ const EMPTY = { cidr: "", action: "deny" as IpRule["action"], note: "", expires:
 export function IpRuleForm() {
   const create = useCreateIpRule();
   const [form, setForm] = useState(EMPTY);
+  useUnsavedForm(form);
   const set = <K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) => setForm(current => ({ ...current, [key]: value }));
   const expiresInPast = Boolean(form.expires && !unreadableDate(form.expires) && (isoOrNull(form.expires) ?? "") <= new Date().toISOString());
   const valid = form.cidr.trim() && !expiresInPast && !unreadableDate(form.expires);

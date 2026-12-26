@@ -12,6 +12,7 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 type Promo = EventPromo & { kind?: "discount" | "access" };
 
@@ -37,6 +38,7 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
   const [limit, setLimit] = useState(1);
   const [expiry, setExpiry] = useState("");
   const [code, setCode] = useState("");
+  const sent = useUnsavedForm([kind, mode, amount, appliesPer, ticketType, customCode, percent, limit, expiry]);
   const error = rows.error || create.error || revoke.error;
   const access = kind === "access";
   const ticketTypes = (types.data ?? []).filter(row => row.is_active !== false && (!access || row.is_hidden));
@@ -53,7 +55,7 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
         ...(access ? { kind: "access" } : { ...discount, ...(ordersOn && appliesPer === "order" ? { applies_per: "order" } : {}) }),
         ...(typesOn && selectedType ? { ticket_type_id: selectedType.id } : {}),
         ...(customCode ? { code: customCode } : {}), max_uses: limit, expires_at: expiry || null,
-      }, { onSuccess: row => setCode(row.code ?? "") });
+      }, { onSuccess: row => { sent(); setCode(row.code ?? ""); } });
     }}>
       <fieldset className="grid gap-4" disabled={formDisabled}>
         {typesOn ? <label className={panelField}>{t`Code type`}<select className={panelInput} value={kind} onChange={e => {

@@ -10,6 +10,7 @@ import { ProjectCard } from "../../showcase/ProjectCard";
 import { MemberSkillRow } from "../../showcase/SkillsDirectory";
 import { PAGE_SIZE } from "../../showcase/types";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Hide (and restore) an abusive skill or project in THIS space's lists. The member's own profile is never changed. */
 export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
@@ -18,6 +19,7 @@ export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
   const [text, setText] = useState("");
   const [page, setPage] = useState(1);
   const [reason, setReason] = useState("");
+  useUnsavedWork(Boolean(reason.trim()));
   const [selectedHide, setSelectedHide] = useState<number>();
   const hideReason = useHideReason(makerspaceId, selectedHide);
   const skills = useStaffSkills(makerspaceId, q, page, kind === "skills");

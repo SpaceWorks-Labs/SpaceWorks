@@ -15,6 +15,7 @@ import { boxText, shownBoxText, typedNumberOrNaN } from "../../../lib/typedNumbe
 import { categoryResults, type Category, type CategoryListResponse, type Makerspace, useStaffGet } from "./shared";
 import { invalidatePublicInventory } from "../queryInvalidation";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type CategoryForm = {
   name: string;
@@ -38,6 +39,10 @@ function categoryPayload(form: CategoryForm, includeSlug: boolean) {
     icon: form.icon.trim(),
   };
 }
+
+const formOf = (category: Category): CategoryForm => ({
+  name: category.name, slug: category.slug, display_order: String(category.display_order), icon: category.icon ?? "",
+});
 
 export function Categories({ makerspace }: { makerspace: Makerspace }) {
   const queryClient = useQueryClient();
@@ -93,6 +98,8 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
     },
   });
   const rows = categoryResults(categories.data);
+  const edited = rows.find(category => category.id === editingId);
+  useUnsavedWork(Boolean(edited && JSON.stringify(editForm) !== JSON.stringify(formOf(edited))));
   // UX-B: an Add 400 sits on the field it names; anything else stays in the alert.
   const createPlaced = placeFieldErrors(create.error, ["name", "slug", "display_order", "icon"]);
   // line-web-04b r6: a new category may leave its order blank (the server's own); a saved order is changed only by a clear number.
@@ -100,12 +107,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
   const editOrderProblem = parseIntegerDraft(editForm.display_order, 0).error;
   const startEdit = (category: Category) => {
     setEditingId(category.id);
-    setEditForm({
-      name: category.name,
-      slug: category.slug,
-      display_order: String(category.display_order),
-      icon: category.icon ?? "",
-    });
+    setEditForm(formOf(category));
   };
   const columns: DataTableColumn<Category>[] = [
     {

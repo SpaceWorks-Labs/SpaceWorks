@@ -5,8 +5,16 @@ import { ActionControl, Card, ErrorBlock } from "../../../components/ui";
 import { panelEmpty, panelField, panelInput, panelRow } from "../eventPanelStyles";
 import { useEventAddons, type StaffAddon } from "./staffTicketingApi";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** G30: kit, lunch, T-shirts with sizes, session seats -- event-local stock, never hardware inventory. */
+/** What the form holds before anyone types: a new add-on, or the one being edited. */
+function fieldsOf(addon: StaffAddon | null) {
+  const sold = addon?.variants.filter(variant => variant.is_active !== false) ?? [];
+  return { name: addon?.name ?? "", amount: addon?.amount ?? "0.00", kind: addon?.kind ?? "other", stock: addon?.stock ?? 0,
+    sizes: sold.map(variant => variant.label).join(", "), sizeStock: Object.fromEntries(sold.map(variant => [variant.label, variant.stock])) as Record<string, number> };
+}
+
 export function EventAddonsEditor({ eventId, disabled = false, currency }: { eventId: number; disabled?: boolean; currency?: string }) {
   const { rows, create, update, remove } = useEventAddons(eventId);
   const [editing, setEditing] = useState<StaffAddon | null>(null);
@@ -20,10 +28,11 @@ export function EventAddonsEditor({ eventId, disabled = false, currency }: { eve
   const save = editing ? update : create;
   const error = create.error || update.error || remove.error;
   const labels = [...new Set(sizes.split(",").map(label => label.trim()).filter(Boolean))];
+  const start = fieldsOf(editing);
+  useUnsavedWork(JSON.stringify({ name, amount, kind, stock, sizes, sizeStock }) !== JSON.stringify(start));
   const fill = (addon: StaffAddon | null) => {
-    const sold = addon?.variants.filter(variant => variant.is_active !== false) ?? [];
-    setEditing(addon); setName(addon?.name ?? ""); setAmount(addon?.amount ?? "0.00"); setKind(addon?.kind ?? "other"); setStock(addon?.stock ?? 0);
-    setSizes(sold.map(variant => variant.label).join(", ")); setSizeStock(Object.fromEntries(sold.map(variant => [variant.label, variant.stock])));
+    const next = fieldsOf(addon);
+    setEditing(addon); setName(next.name); setAmount(next.amount); setKind(next.kind); setStock(next.stock); setSizes(next.sizes); setSizeStock(next.sizeStock);
   };
   const submit = () => {
     const body = { name, amount, kind, stock, variants: labels.map(label => ({ label, stock: sizeStock[label] ?? 0 })) };

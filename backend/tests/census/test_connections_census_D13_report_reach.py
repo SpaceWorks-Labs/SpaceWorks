@@ -50,7 +50,7 @@ def test_report_reach_reads_scope_switches_and_keeps_only_reachable_members(feat
                                                             dimension=dimension, value=value)
     digest = sha256(f"{inside.pk}\n".encode()).hexdigest()
     empty = sha256(b"").hexdigest()
-    expected = [[action, digest, empty] for action in (None, "manage_members", "view_audit", "view_finance")]
+    expected = [(action, digest, empty) for action in (None, "manage_members", "view_audit", "view_finance")]
     definition = REPORT_REGISTRY["recently-added"]
 
     def call():

@@ -7,6 +7,10 @@ always confined to one space, so a code from another tenant simply finds nothing
 """
 import re
 
+from django.db import transaction
+
+from apps.core.lock_order import lock_makerspaces
+
 from .holders import registered
 from .models import CardVerifyToken
 from .tokens import SHAPE
@@ -66,8 +70,10 @@ def person_for(makerspace, payload, *, actor=None):
         return None, None
     if actor is not None:
         from apps.boxes.models import QrScanEvent
-        QrScanEvent.objects.create(makerspace=makerspace, qr_code=qr, actor=actor,
-                                   context=QrScanEvent.Context.MEMBER_LOOKUP)
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")  # a frozen or paused space takes no new scan row
+            QrScanEvent.objects.create(makerspace=makerspace, qr_code=qr, actor=actor,
+                                       context=QrScanEvent.Context.MEMBER_LOOKUP)
     card = MemberCard.objects.select_related("membership").filter(pk=qr.target_id, makerspace=makerspace).first()
     if card is None or not card.is_active:
         return None, None

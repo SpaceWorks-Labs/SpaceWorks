@@ -11,10 +11,12 @@ contact) stay empty. Approval is respected: only a published design prints. Ever
 import csv
 import io
 
+from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from .data_fields import SENSITIVE_TAGS, valid_tag
 from .layout import normalize_document
@@ -100,7 +102,9 @@ def render(actor, design, text, *, paper="a4", order="duplex", crop_marks=True):
     document, space_name, shared = _published(design)
     cards = [(document, RenderContext(values=_values(row, space_name), **shared)) for row in rows]
     pdf = render_sheets(cards, paper=paper, order=order, crop_marks=crop_marks, title=design.name or "Cards")
-    audit.record(actor, "card_design.csv_merged", makerspace=space, target=design,
-                 meta={"design_id": design.pk, "rows": len(rows), "columns": columns, "paper": paper,
-                       "revision": design.published_revision})
+    with transaction.atomic():
+        lock_makerspaces((design.makerspace_id,), role="write")  # a frozen or paused space prints nothing
+        audit.record(actor, "card_design.csv_merged", makerspace=space, target=design,
+                     meta={"design_id": design.pk, "rows": len(rows), "columns": columns, "paper": paper,
+                           "revision": design.published_revision})
     return pdf

@@ -209,6 +209,8 @@ class MemberCardPresenceView(APIView):
             raise Http404
         account = get_user_model().objects.get(pk=account_id)
         session = staff_check_in(request.user, account, space, data.validated_data["duration_minutes"])
-        audit.record(request.user, "card.scanned_for_checkin", makerspace=space, target=card,
-                     meta={"place": "presence", "session_id": session.pk})
+        with transaction.atomic():
+            lock_makerspace(space.pk, role="write")
+            audit.record(request.user, "card.scanned_for_checkin", makerspace=space, target=card,
+                         meta={"place": "presence", "session_id": session.pk})
         return Response({"session_id": session.pk, "account_id": account_id}, status=201)

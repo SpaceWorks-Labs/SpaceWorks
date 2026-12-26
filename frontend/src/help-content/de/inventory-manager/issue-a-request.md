@@ -15,6 +15,7 @@ Jede Übergabe hinterlässt einen Nachweis: einen Box-QR-Scan, ein Foto und eine
 3. **Ausweis der ausleihenden Person prüfen**: Scanne den Ausweis des Mitglieds oder sieh ihn dir an und hake ab, dass du die Person mit der Anfrage abgeglichen hast.
 4. **Artikel prüfen**: Bestätige jeden Artikel. Werkzeuge mit eigenem QR-Code scannst du mit **Artikel fortlaufend scannen** einzeln.
 5. **Foto und Bestätigung**: Mache das Ausgabefoto, füge eine Bemerkung hinzu und drücke **Ausgabe bestätigen**.
+   Wenn der Space das Einchecken nutzt, muss die ausleihende Person jetzt eingecheckt sein. Sie checkt auf dem eigenen Handy im Mitgliederbereich ein, oder wer Mitglieder verwaltet, checkt sie unter **Mitglieder** ein.
 6. Drücke **Beleg drucken**, falls die ausleihende Person einen möchte.
 
 ![Screenshot: die geführte Übergabe im Schritt „Foto und Bestätigung“](screenshot:im-issue-photo)

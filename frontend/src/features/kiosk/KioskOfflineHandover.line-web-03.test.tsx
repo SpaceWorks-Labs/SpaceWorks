@@ -95,6 +95,7 @@ it("refuses offline what the server would refuse at sync", () => {
   // The borrower's own refusals come first, as at the server; assigning a box is still possible (screens-09-r3 F4).
   expect(offlineRefusal("reviewed_issue", of({ box: null, issue_blocked_reason: "deposit_due" }), [], 2)).toBe("The deposit is not paid yet. Reconnect to check it again.");
   expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "overdue" }), [], 2)).toMatch(/overdue loan/);
+  expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "not_checked_in" }), [], 2)).toMatch(/not checked in/);
   expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "guest_pass" }), [], 2)).toMatch(/guest pass/);
   expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "borrow_limit" }), [], 2)).toMatch(/over the loan limit/);
   // A restricted borrower reads like any other refusal: bystanders see this screen (screens-09-r4 F1).

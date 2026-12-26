@@ -15,6 +15,7 @@ Every handover leaves evidence: a box QR scan, a photo and a note. Space Works w
 3. **Check borrower card**: scan or look at the member's card and tick that you checked them against the request.
 4. **Check items**: confirm each item. Tools with their own QR are scanned one by one with **Scan items continuously**.
 5. **Photo and confirmation**: take the issue photo, add a remark, and press **Confirm issue**.
+   If the space uses check-in, the borrower must be checked in by now. They check in on their own phone in their member area, or someone who manages members checks them in under **Members**.
 6. Press **Print receipt** if the borrower wants one.
 
 ![Screenshot: the guided handover on the Photo and confirmation step](screenshot:im-issue-photo)

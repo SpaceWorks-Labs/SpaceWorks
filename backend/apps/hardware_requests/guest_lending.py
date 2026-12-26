@@ -11,6 +11,8 @@ issue, so the paths cannot drift:
 * `guest_issue_gate` -- the reviewed-issue check for a non-member requester: a live pass with
   borrowing, the current waiver, and for `full_with_deposit` the mandatory deposit (the item's
   own deposit; an item with none cannot be taken away by a guest -- `guest_pass_deposit_required`).
+* `require_checked_in` -- the reviewed-issue check for members and pass holders alike: asking may be done from
+  home, but whoever takes the item is checked in, as for a desk handout (decision 2132).
 
 Per-person accountability is unchanged: the pass holder is the requester of record.
 """
@@ -20,8 +22,11 @@ from apps.makerspaces.guest_pass_policy import GuestPassError, guest_passes_on
 from apps.makerspaces.guest_pass_queries import active_pass_for, pass_entitlements
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.opening_hours import previous_close
+from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.request_access import require_current_term
-from apps.presence.guest_guard import require_borrowing, require_guest_waiver, require_member_or_guest
+from apps.presence.guard import PresenceRequired
+from apps.presence.guest_guard import open_session, require_borrowing, require_guest_waiver, require_member_or_guest
+from apps.separability.registry import runtime_active
 
 
 def admit_borrower(makerspace, borrower, *, presence=True, planning=False):
@@ -136,6 +141,20 @@ def require_guest_deposit(request, actor, guest_pass):
     if payment is not None and payment.status == Payment.Status.PENDING:
         raise DepositRequired(payment)
     return payment
+
+
+def require_checked_in(request):
+    """A borrow request may be sent from home, so its issue is where the borrower's check-in is asked for (decision 2132).
+
+    Only where people borrow as members or pass holders: without the membership module nobody can check in.
+    """
+    makerspace, requester = request.makerspace, request.requester
+    if (requester is None or requester.pk == makerspace.anonymous_requester_id or not is_person(requester)
+            or not runtime_active("presence")
+            or not all(module_enabled(makerspace, key) for key in ("membership", "presence"))):
+        return
+    if open_session(requester, makerspace) is None:
+        raise PresenceRequired()
 
 
 def guest_issue_gate(request, actor):

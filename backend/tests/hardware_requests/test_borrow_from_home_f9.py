@@ -48,3 +48,42 @@ def test_a_lapsed_member_is_still_refused():
     MakerspaceMembership.objects.filter(user=borrower, makerspace=space).update(status="revoked")
     response = _submit(space, borrower, make_product(space, "Refused drill"))
     assert response.status_code in (403, 404), response.data
+
+
+def _presence_session(borrower, space):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.presence.models import PresenceSession
+    now = timezone.now()
+    return PresenceSession.objects.create(makerspace=space, member=borrower, account=borrower,
+                                          started_at=now, expires_at=now + timedelta(hours=1))
+
+
+def test_the_reviewed_issue_waits_for_the_borrower_to_check_in():
+    from apps.hardware_requests.issue_blocks import issue_blocked_reason
+    from apps.hardware_requests.models import HardwareRequest
+
+    space = _space()
+    borrower = user("borrow-from-home-issue")
+    make_membership(borrower, space)
+    assert _submit(space, borrower, make_product(space, "Planned saw")).status_code == 201
+    HardwareRequest.objects.update(status="accepted")
+    request = HardwareRequest.objects.get()
+    assert issue_blocked_reason(request) == "not_checked_in"
+    _presence_session(borrower, space)
+    assert issue_blocked_reason(request) == ""
+
+
+def test_self_checkout_without_a_check_in_is_still_refused():
+    from apps.hardware_requests import guest_lending
+    from apps.presence.guard import PresenceRequired
+
+    space = _space()
+    borrower = user("borrow-from-home-self")
+    make_membership(borrower, space)
+    with pytest.raises(PresenceRequired):
+        guest_lending.admit_self_checkout(space, borrower, taking=True)
+    _presence_session(borrower, space)
+    guest_lending.admit_self_checkout(space, borrower, taking=True)

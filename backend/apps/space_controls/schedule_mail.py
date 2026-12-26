@@ -105,16 +105,20 @@ def send_reminder(state, now=None):
 
     fix839: the control-state row is locked and re-read, and `reminders_sent` is recorded in the same
     transaction as the (on_commit) mail, so two overlapping beat sweeps cannot both send the same reminder or
-    overwrite each other's `reminders_sent`."""
+    overwrite each other's `reminders_sent`.
+
+    A schedule from before the space moved will never run (backend-B07-r8 P4). It is cleared here instead of
+    announcing a deletion that does not happen."""
     from django.db import transaction
 
-    from .models import SpaceControlState
+    from .services_schedule import _dropped_for_move, _locked_pair
+    from .write_policy import control_context
 
     with transaction.atomic():
-        locked = SpaceControlState.objects.select_for_update(of=("self",)).select_related("makerspace").filter(
-            pk=state.pk).first()
-        if locked is None:
-            return False
+        with control_context():
+            space, locked = _locked_pair(state.pk)
+            if locked is None or (locked.has_schedule and _dropped_for_move(space, locked)):
+                return False
         return _send_reminder_locked(locked, now)
 
 

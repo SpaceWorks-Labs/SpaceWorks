@@ -30,11 +30,12 @@ from .write_policy import control_context
 
 PURGE_REFUSED = inline_serializer("SpacePurgeRefused", {
     "detail": serializers.CharField(),
-    "code": serializers.CharField(help_text="purge_refused_unsettled_money, space_not_archived, import_not_aborted or lifecycle_refused."),
+    "code": serializers.CharField(help_text="purge_refused_unsettled_money, space_moved_unconfirmed, space_not_archived, import_not_aborted or lifecycle_refused."),
     "amounts": inline_serializer("SpacePurgeUnsettledAmounts", {
         "pending_payments": serializers.DictField(child=serializers.CharField()),
         "open_event_payouts_minor": serializers.DictField(child=serializers.IntegerField()),
     }, required=False),
+    "moved_out": s.SpaceMovedOutSerializer(required=False),
 })
 
 
@@ -42,7 +43,7 @@ def _conflict(exc):
     """A lifecycle refusal as the typed 409. A refusal that carries its own code (``PurgeRefusedUnsettledMoney``:
     ``purge_refused_unsettled_money`` plus per-currency ``amounts``) keeps it; a plain one stays ``lifecycle_refused``."""
     code = getattr(exc, "code", None) or "lifecycle_refused"
-    extra = {"amounts": exc.amounts} if hasattr(exc, "amounts") else {}
+    extra = {name: getattr(exc, name) for name in ("amounts", "moved_out") if hasattr(exc, name)}
     return SpaceControlConflict(code, " ".join(exc.messages), **extra)
 
 
@@ -114,7 +115,7 @@ class PurgeView(_ControlView):
             raise SpaceControlConflict("space_not_archived", gettext("Only an archived space can be purged."))
         try:
             with control_context():
-                lifecycle.purge(space, actor)
+                lifecycle.purge(space, actor, confirm_moved=data["confirm_moved"])
         except DjangoValidationError as exc:
             raise _conflict(exc) from exc
 
@@ -123,7 +124,8 @@ class PurgeView(_ControlView):
                    description="409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and "
                                "`open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals "
                                "are `space_not_archived`, `import_not_aborted` (the old server could still switch over to "
-                               "this space), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
+                               "this space), `space_moved_unconfirmed` with `moved_out` (the space runs on another server: "
+                               "send `confirm_moved`), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
                    responses={204: OpenApiResponse(description="Purged."), **CONTROL_ERRORS, **errors(423, 503),
                               409: OpenApiResponse(PURGE_REFUSED, description="Refused (typed `code`).")})
     def post(self, request, makerspace_id):

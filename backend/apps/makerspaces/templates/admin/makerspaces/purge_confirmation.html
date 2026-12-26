@@ -20,6 +20,8 @@
       {{ owned_pending }} owned pending, {{ routed_pending }} routed pending,
       {{ total_pending }} total pending. Counts may change before purge.{% endblocktranslate %}</p>
     {% for line in row.import_lines %}<p><strong>{{ row.object.name }}:</strong> {{ line }}</p>{% endfor %}
+    {% if row.moved %}<p><label><input type="checkbox" name="moved_{{ row.object.pk }}" value="1">
+      {% translate "The space is switched on there, or nobody needs it any more." %}</label></p>{% endif %}
   {% endfor %}
 
   <table>

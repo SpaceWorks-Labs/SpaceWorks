@@ -143,15 +143,21 @@ class SpaceControlEmptySerializer(serializers.Serializer):
     pass
 
 
+CONFIRM_MOVED = ("Needed for a space that moved to another server: it is switched on there, or nobody needs it any more. "
+                 "Without it the answer is 409 `space_moved_unconfirmed`.")
+
+
 class SpaceScheduleRequestSerializer(serializers.Serializer):
     archive_on = serializers.DateTimeField(required=False, allow_null=True, default=None)
     purge_grace_days = serializers.IntegerField(min_value=1, max_value=3650, default=90)
     note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
     confirm_slug = serializers.CharField(max_length=50)
+    confirm_moved = serializers.BooleanField(default=False, help_text=CONFIRM_MOVED)
 
 
 class SpacePurgeRequestSerializer(serializers.Serializer):
     confirm_slug = serializers.CharField(max_length=50)
+    confirm_moved = serializers.BooleanField(default=False, help_text=CONFIRM_MOVED)
 
 
 class SpaceTransferRequestSerializer(serializers.Serializer):

@@ -137,6 +137,8 @@ class ScheduleView(_ControlView):
         services_schedule.schedule(actor, pk, **data)
 
     @extend_schema(tags=TAGS, summary="Schedule a space's archive and its purge after a grace period",
+                   description="409 `space_moved_unconfirmed` carries `moved_out`: the space runs on another server, so send "
+                               "`confirm_moved` once that is checked.",
                    request=s.SpaceScheduleRequestSerializer, responses={200: s.HealthCardSerializer, **CONTROL_ERRORS})
     def post(self, request, makerspace_id):
         return self.control(request, makerspace_id)

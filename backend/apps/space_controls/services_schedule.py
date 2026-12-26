@@ -22,6 +22,7 @@ from apps.integrations.notification_cutover import guarded
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import is_servable
+from apps.tenant_migration import moved_out_notice
 
 from .errors import SpaceControlConflict
 from .models import SpaceControlState
@@ -46,7 +47,7 @@ def _clean(grace_days, note):
     return note
 
 
-def schedule(actor, makerspace_id, *, archive_on=None, purge_grace_days=90, note=""):
+def schedule(actor, makerspace_id, *, archive_on=None, purge_grace_days=90, note="", confirm_moved=False):
     require_platform_superadmin(actor)
     note = _clean(purge_grace_days, note)
     now = timezone.now()
@@ -65,6 +66,10 @@ def schedule(actor, makerspace_id, *, archive_on=None, purge_grace_days=90, note
             state.archive_on, state.purge_due_at = archive_on, None
         else:
             raise SpaceControlConflict("space_not_active", gettext("This space is being imported and cannot be scheduled."))
+        try:
+            moved_out_notice.require_confirmed(space, confirm_moved)  # every schedule ends in a purge
+        except moved_out_notice.MovedSpaceUnconfirmed as exc:
+            raise SpaceControlConflict(exc.code, " ".join(exc.messages), moved_out=exc.moved_out) from exc
         state.purge_grace_days, state.schedule_note = purge_grace_days, note
         state.scheduled_by, state.scheduled_at, state.reminders_sent = actor, now, []
         state.last_schedule_error_at, state.schedule_retry_at, state.schedule_failures = None, None, 0
@@ -154,10 +159,9 @@ def schedule_purge_after_archive(state, actor, *, now):
 def _dropped_for_move(space, state):
     """Clear a schedule that was set before the space moved: nobody said this copy may go (backend-B07-r8 P4).
 
-    A schedule set after the move was confirmed in the dialog, which says where the space went.
+    A schedule set after the move was confirmed: `schedule` refuses it otherwise.
     """
-    from apps.tenant_migration.moved_out_notice import moved_out
-    told = moved_out(space)
+    told = moved_out_notice.moved_out(space)
     if told is None or (state.scheduled_at is not None and state.scheduled_at >= told["moved_at"]):
         return False
     _clear(state)
@@ -224,7 +228,7 @@ def run_purge(state_id, now=None):
         if actor is None:
             return False
         slug = space.slug
-        purge_locked(space, actor, clear_presentations)
+        purge_locked(space, actor, clear_presentations, confirm_moved=True)  # confirmed when it was scheduled
         audit.record(actor, "space_control.scheduled_purge_ran", makerspace=None, target=None,
                      meta={"makerspace_id": space_id, "slug": slug})
     return True

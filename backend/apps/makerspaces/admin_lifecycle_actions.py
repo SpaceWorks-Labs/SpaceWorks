@@ -10,6 +10,7 @@ from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import ValidationError
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 
 from apps.makerspaces.models import MakerspaceArchiveRequest
@@ -21,12 +22,25 @@ def visible_archive_impacts(makerspaces):
     from apps.tenant_migration.aborted_import_purge import notice_lines
     from apps.tenant_migration.moved_out_notice import moved_out_lines
 
-    return [{"object": space, "import_lines": notice_lines(space) + moved_out_lines(space), **lifecycle.archive_impact(space)}
-            for space in makerspaces]
+    rows = []
+    for space in makerspaces:
+        moved = moved_out_lines(space)
+        rows.append({"object": space, "import_lines": notice_lines(space) + moved, "moved": bool(moved),
+                     **lifecycle.archive_impact(space)})
+    return rows
 
 
 class MakerspaceLifecycleActionsMixin:
     def delete_view(self, request, object_id, extra_context=None):
+        shown = self.get_object(request, unquote(object_id))
+        if shown is not None and self.has_delete_permission(request, shown):
+            from apps.tenant_migration.moved_out_notice import moved_out_lines
+            if moved := moved_out_lines(shown):
+                # Django's own page has no box to confirm a moved space; the purge action has (B07-r8 F1).
+                text = gettext('Nothing was deleted. Choose this space in the list and use the action "Purge selected '
+                               'archived makerspaces or aborted imports".')
+                self.message_user(request, " ".join([*moved, text]), level=messages.WARNING)
+                return redirect(f"admin:{self.opts.app_label}_{self.opts.model_name}_changelist")
         if request.method == "POST" and request.POST:
             obj = self.get_object(request, unquote(object_id))
             if obj is not None and self.has_delete_permission(request, obj):
@@ -147,7 +161,7 @@ class MakerspaceLifecycleActionsMixin:
             name = makerspace.name
             slug = makerspace.slug
             try:
-                lifecycle.purge(makerspace, request.user)
+                lifecycle.purge(makerspace, request.user, confirm_moved=f"moved_{makerspace.pk}" in request.POST)
             except ValidationError as err:
                 self.message_user(
                     request,

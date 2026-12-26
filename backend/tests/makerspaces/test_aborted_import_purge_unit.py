@@ -13,7 +13,7 @@ from apps.makerspaces import lifecycle_purge
 from apps.makerspaces.models import Makerspace
 from apps.space_controls import views_lifecycle
 from apps.space_controls.errors import SpaceControlConflict
-from apps.tenant_migration import aborted_import_purge
+from apps.tenant_migration import aborted_import_purge, moved_out_notice
 
 State = Makerspace.LifecycleState
 
@@ -38,6 +38,7 @@ def purge(monkeypatch):
     monkeypatch.setattr("apps.card_designs.org_default_home.rehome_before_purge", lambda *args: None)
     monkeypatch.setattr("apps.makerspaces.lifecycle_purge_money.require_money_settled",
                         lambda locked: asked.append("money"))
+    monkeypatch.setattr(moved_out_notice, "moved_out", lambda locked: None)
     monkeypatch.setattr(aborted_import_purge, "require_signed_abort", lambda locked: asked.append("abort"))
 
     def admit(*args):
@@ -105,13 +106,13 @@ def test_write_authority_for_an_aborted_import_is_for_the_purge_only(monkeypatch
 
 def test_the_console_route_offers_the_same(monkeypatch):
     purged = []
-    monkeypatch.setattr("apps.makerspaces.lifecycle.purge", lambda row, actor: purged.append(row.lifecycle_state))
+    monkeypatch.setattr("apps.makerspaces.lifecycle.purge", lambda row, actor, confirm_moved: purged.append(row.lifecycle_state))
     monkeypatch.setattr(views_lifecycle, "control_context", nullcontext)
     monkeypatch.setattr(views_lifecycle, "is_archived", lambda row: False)
     for state in (State.ABORTED, State.IMPORTING):
         monkeypatch.setattr(Makerspace, "objects", SimpleNamespace(get=lambda pk, state=state: space(state)))
         with nullcontext() if state == State.ABORTED else pytest.raises(SpaceControlConflict):
-            views_lifecycle.PurgeView().run(User(pk=1), 7, {"confirm_slug": "north-lab"})
+            views_lifecycle.PurgeView().run(User(pk=1), 7, {"confirm_slug": "north-lab", "confirm_moved": False})
     assert purged == [State.ABORTED]
 
 

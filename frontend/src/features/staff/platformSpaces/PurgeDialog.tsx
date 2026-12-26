@@ -6,7 +6,7 @@ import { toast } from "../../../components/ui/toastStore";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { formatMinorMoney } from "../../../lib/money";
 import { ActionDialog } from "./ActionDialog";
-import { MovedOutNotice, movedOut } from "./MovedOutNotice";
+import { useMovedOut } from "./MovedOutNotice";
 import { useSpaceAction, type HealthCard } from "./spacesApi";
 import { ConfirmWordInput } from "../../../components/ui/ConfirmWordInput";
 
@@ -30,7 +30,6 @@ function importPurge(card: object): { unsettled?: unknown; peopleRecorded: boole
 /** Purge deletes an archived space, or an aborted import, for good, so the slug must be typed out to confirm. */
 export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () => void }) {
   const [slug, setSlug] = useState("");
-  const [runsThere, setRunsThere] = useState(false);
   const mutation = useSpaceAction<void>(card.id, "purge", () => { toast(t`${ph({ cardName: card.name })} was purged.`); onClose(); });
   // Decision 1132(a): a space that still owes or is owed money is never purged. The service raises 409
   // `purge_refused_unsettled_money` with `amounts`; the purge route today re-wraps it as `lifecycle_refused` with the
@@ -39,17 +38,17 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
   const unsettled = refusal?.code === "purge_refused_unsettled_money";
   const owed = unsettled ? unsettledLines(refusal?.body.amounts) : [];
   const copy = importPurge(card);
-  const moved = movedOut(card);
+  const moved = useMovedOut(card, mutation.error);
   const copied = unsettledLines(copy.unsettled);
   const refused = Boolean(refusal) && (unsettled || refusal?.code === "lifecycle_refused");
   return <ActionDialog title={t`Purge this space`} tone="danger" confirmLabel={t`Purge for good`} pending={mutation.isPending}
-    error={mutation.error} canSubmit={slug.trim() === card.slug && (!moved || runsThere)} onCancel={onClose}
+    error={mutation.error} canSubmit={slug.trim() === card.slug && moved.ready} onCancel={onClose}
     message={<><Trans>Every record, file and account link of <strong className="text-ink">{ph({ cardName: card.name })}</strong> is deleted. This cannot be undone.</Trans>
       {card.lifecycle_state === "aborted" ? <>{" "}{copy.peopleRecorded
         ? <Trans>People who came only with this import are deleted too.</Trans>
         : <Trans>This import has no record of the people it created, so they stay.</Trans>}</> : null}</>}
-    onSubmit={() => mutation.mutate({ confirm_slug: slug.trim() })}>
-    {moved ? <MovedOutNotice moved={moved} checked={runsThere} onChange={setRunsThere} /> : null}
+    onSubmit={() => mutation.mutate({ confirm_slug: slug.trim(), ...moved.confirmed })}>
+    {moved.notice}
     {copied.length ? <div role="note" className="grid gap-1 text-sm text-muted">
       <ul className="list-disc pl-5">{copied.map(line => <li key={line}>{line}</li>)}</ul>
       <p>{t`This money is settled on the old server. Make sure that server has the space back before you delete this copy.`}</p>

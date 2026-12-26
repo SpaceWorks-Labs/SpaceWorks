@@ -67,7 +67,9 @@ def test_hidden_migrated_out_purge_keeps_source_quiescence_exemption(managed, se
     source_id = source.pk
     monkeypatch.setattr(lifecycle, "_delete_storage_keys", lambda keys: None)
     monkeypatch.setattr(lifecycle, "_delete_public_image_keys", lambda keys: None)
-    lifecycle.purge(source, actor)
+    with pytest.raises(ValidationError, match="moved to another server"):
+        lifecycle.purge(source, actor)
+    lifecycle.purge(source, actor, confirm_moved=True)
     assert not Makerspace.objects.filter(pk=source_id).exists()
     assert not SourceMigrationGate.objects.filter(pk=gate.pk).exists()
 

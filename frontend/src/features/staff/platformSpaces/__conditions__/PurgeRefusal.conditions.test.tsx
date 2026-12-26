@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiError } from "../../../../lib/api/errors";
@@ -60,6 +60,7 @@ describe("purge of an aborted import (decision 2305)", () => {
 });
 
 describe("purge of a space that moved away (backend-B07-r8 F1)", () => {
+  beforeEach(() => vi.resetAllMocks());
   it("names the new server and waits until somebody checked that the space runs there", () => {
     render(<QueryClientProvider client={new QueryClient()}><PurgeDialog onClose={vi.fn()} card={{ ...card,
       ...{ moved_out: { server: "server-new", fingerprint: "abc123", moved_at: "2026-12-01T10:00:00Z" } } }} /></QueryClientProvider>);
@@ -69,5 +70,19 @@ describe("purge of a space that moved away (backend-B07-r8 F1)", () => {
     expect(purge.matches(":disabled, [aria-disabled=true]")).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: /switched on there/ }));
     expect(purge.matches(":disabled, [aria-disabled=true]")).toBe(false);
+  });
+  it("shows the move when only the server knows of it, asks, and sends the answer", async () => {
+    staffRequest.mockRejectedValueOnce(apiError(409, { code: "space_moved_unconfirmed", detail: "This space moved.",
+      moved_out: { server: "server-new", fingerprint: "abc123", moved_at: "2026-12-01T10:00:00Z" } })).mockResolvedValue(undefined);
+    const onClose = open();
+    const box = await screen.findByRole("checkbox", { name: /switched on there/ });
+    expect(screen.getByText(/server-new, fingerprint abc123/)).toBeVisible();
+    const purge = screen.getByRole("button", { name: "Purge for good" });
+    expect(purge).toBeDisabled();
+    fireEvent.click(box);
+    fireEvent.click(purge);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const sent = staffRequest.mock.calls.filter(([url]) => String(url).endsWith("/purge")).map(([, init]) => JSON.parse(init.body));
+    expect(sent).toEqual([{ confirm_slug: "north-lab" }, { confirm_slug: "north-lab", confirm_moved: true }]);
   });
 });

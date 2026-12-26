@@ -3,6 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.machines import job_refunds
@@ -53,7 +54,7 @@ def test_a_stopped_re_run_opens_no_case_when_a_later_one_uses_the_money(monkeypa
     rows = MachineServiceRequest.objects
     root = job(w)
     stopped = job(w, "Second try", member=root.member)
-    rows.filter(pk=root.pk).update(prepay=True, status="failed")
+    QuerySet.update(rows.filter(pk=root.pk), prepay=True, status="failed")  # past the workflow guard
     rows.filter(pk=stopped.pk).update(prepay=True, reprint_of=root)
     payment = Payment.objects.create(
         makerspace=w.space, subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST, subject_id=root.pk,
@@ -65,7 +66,7 @@ def test_a_stopped_re_run_opens_no_case_when_a_later_one_uses_the_money(monkeypa
     monkeypatch.setattr(job_refunds, "refund_stopped_job", real)
     if later:
         third = job(w, "Third try", member=root.member)
-        rows.filter(pk=third.pk).update(prepay=prepay, reprint_of=root, status=later)
+        QuerySet.update(rows.filter(pk=third.pk), prepay=prepay, reprint_of=root, status=later)
 
     refund_case_sweeper.rebuild_missed_refund_cases(makerspace_id=w.space.pk)
 

@@ -64,6 +64,10 @@ def world(slug):
     request = MachineServiceRequest.objects.create(
         queue=queue, makerspace=case["space"], requester=member, member=member, assigned_machine=case["machine"],
         title="D07 lane B run", status="in_progress", started_at=timezone.now() - timedelta(minutes=5))
+    from apps.audit import services as audit
+    # `start_for_job_owner` ties the watch to its job with this record; without it the viewer must be staff
+    audit.record(member, "devices.adapter_watch_viewed", makerspace=case["space"], target=binding.device,
+                 meta={"watch_id": str(watch.pk), "service_request_id": request.pk})
     from apps.devices.models import AdapterArtifact
     artifact = AdapterArtifact.objects.create(
         makerspace=case["space"], binding=binding, operation_id=uuid.uuid4(), kind="thumbnail", content_type="image/jpeg", size_bytes=4,

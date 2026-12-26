@@ -118,8 +118,12 @@ def test_stripe_poll_preserves_unknown_outcome(site, fault, monkeypatch, caplog)
         event = "gateway_poll_refund_lookup_failed" if lookup else "gateway_poll_refund_failed"
         field, pk = "refund_id", 12
     selected.assert_called_once()
-    logs = [(r.getMessage(), getattr(r, field, None)) for r in caplog.records
+    logs = [(r.getMessage().split(" ")[0], getattr(r, field, None)) for r in caplog.records
             if r.name == provider_poll.__name__]
+    for record in (r for r in caplog.records if r.name == provider_poll.__name__):
+        # decision 2211: our id, the exception class and the provider's code, never the exception's own words
+        assert record.getMessage() == (f"{event} {field}={pk} error_class={record.error_class} "
+                                       f"error_code={record.error_code}")
     if result is not None or logs != [(event, pk)]:
         raise StripeContractFailure(f"expected unknown + {(event, pk)!r}; got {result!r}, {logs!r}")
     assert_sanitized(caplog.records)

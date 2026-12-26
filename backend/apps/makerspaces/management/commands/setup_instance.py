@@ -3,6 +3,7 @@ import secrets
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand, CommandError
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -75,6 +76,8 @@ class Command(BaseCommand):
         password = options["password"] or env_password or secrets.token_urlsafe(24)
 
         User = get_user_model()
+        generated = os.getenv("SETUP_SUPERADMIN_PASSWORD_GENERATED", "false").lower() in {"1", "true", "yes"}
+        # Written once, complete: a second save would lock the account before the space below is locked.
         user, created = User.objects.get_or_create(
             username=username,
             defaults={
@@ -83,6 +86,8 @@ class Command(BaseCommand):
                 "role": User.Role.SUPERADMIN,
                 "is_staff": True,
                 "is_superuser": True,
+                "password": lambda: make_password(password),  # hashed only when the account is created
+                "must_change_password": generated or not explicit_password,
             },
         )
         # CLI access already overrides application rules; this assertion makes an
@@ -91,12 +96,7 @@ class Command(BaseCommand):
             raise CommandError("Setup requires a separate platform account; existing member/staff accounts cannot be promoted.")
         if not created and user.is_walk_in:
             raise CommandError(f"Cannot set up {username!r}: the existing user is a walk-in.")
-        if created:
-            user.set_password(password)
-            generated = os.getenv("SETUP_SUPERADMIN_PASSWORD_GENERATED", "false").lower() in {"1", "true", "yes"}
-            user.must_change_password = generated or not explicit_password
-            user.save()
-        else:
+        if not created:
             changed = False
             if not user.is_superuser:
                 user.is_superuser = True

@@ -178,8 +178,15 @@ The generated configuration redirects HTTP to HTTPS and forwards `<domain>` to `
 It keeps `/api/v1/live/` SSE streams unbuffered and keeps calendar subscription `.ics` URLs out of
 access and error logs because those URLs are bearer credentials. With bundled storage only, it also
 forwards `files.<domain>` to `127.0.0.1:9000`, preserving the Host header for presigned uploads.
-No request to the app is larger than 10 MiB: the generated configuration, the bundled website, the API-only
-edge and Caddy all refuse more, take in a whole body before passing it on and drop a slow sender. Larger files
+No request to the app is larger than 10 MiB: the app, the generated configuration, the bundled website, the API-only
+edge and Caddy all refuse more. How far a slow sender is held off depends on the proxy:
+
+- **nginx** takes in a whole body (on disk) before passing it on and drops a sender that pauses for 30 seconds; it has no
+  limit on the total time. The generated configuration also allows 100 requests in flight per client address.
+- **Caddy** gives a body 5 minutes and holds only its first 1 MiB, in memory. It has no limit per address. A sender
+  who passes 1 MiB and then stalls keeps one of the app's 3 workers until the app's own 60 second timeout, and about
+  200 such uploads at once would use up Caddy's 256 MB and restart it. An upload over 1 MiB also has to arrive within
+  those 60 seconds. Use a proxy or a CDN that limits connections in front if this matters to you. Larger files
 go in several requests (card photos, space move archives) or straight to storage through a presigned URL
 (`files.<domain>` allows those). A space move archive is sent from the move screen in 8 MiB parts into the
 `tenant-imports` folder of the operations directory (`/var/lib/spaceworks/ops` by default; on a managed host,

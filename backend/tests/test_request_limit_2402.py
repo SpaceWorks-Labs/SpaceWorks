@@ -42,7 +42,14 @@ def test_every_caddy_edge_limits_and_buffers_what_it_passes_to_the_app():
     for name in ("Caddyfile", "Caddyfile.saas", "Caddyfile.saas-install"):
         source = _read(f"deploy/{name}")
         assert "max_size 10MiB" in source and "    import app_limit\n" in source, name
-        assert "read_header 10s" in source and "read_body" in source, name
+        assert "read_header 10s" in source and "read_timeout 5m" in source, name
+        # Held in memory for every upload, signed in or not.
+        assert re.findall(r"request_buffers (\S+)", source) == ["1MiB"], name
+
+
+def test_the_host_proxy_limits_requests_per_address():
+    app = _read("scripts/setup-proxy-config.sh").split("server_name files.", 1)[0]
+    assert "limit_conn_zone $binary_remote_addr" in app and "limit_conn spaceworks_per_ip 100;" in app
 
 
 def test_no_route_limit_of_the_app_exceeds_the_request_limit():

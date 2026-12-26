@@ -9,7 +9,7 @@ from cryptography.fernet import Fernet
 from django.utils import timezone
 
 from apps.accounts import account_purge as purge
-from apps.accounts.models import EmailVerificationChallenge, PasswordResetEnvelope, SocialIdentity
+from apps.accounts.models import EmailVerificationChallenge, PasswordResetEnvelope, SocialIdentity, User
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress, AppleRevocation
 from apps.audit.models import AuditLog
 from apps.integrations.models import EmailLog

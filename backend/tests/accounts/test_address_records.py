@@ -4,6 +4,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from cryptography.fernet import Fernet
 from django.utils import timezone
 
 from apps.accounts import account_deletion
@@ -32,8 +33,10 @@ pytestmark = pytest.mark.django_db
 
 
 def _gift(space, address, **extra):
+    """A gift without an account is made by the space's nameless guest, as the service does."""
+    maker = extra.get("donor") or get_or_create_anonymous_requester(space)
     return Donation.objects.create(makerspace=space, donor_name="Private", donor_email=address, amount=Decimal("20"),
-                                   currency="INR", status="paid", **extra)
+                                   currency="INR", status="paid", created_by=maker, **extra)
 
 
 def _records(space, address):
@@ -42,7 +45,8 @@ def _records(space, address):
         "gift": _gift(space, address, donor_note="Private"),
         "receipt": _gift(space, address, wants_tax_receipt=True),
         "pledge": DonationPledge.objects.create(makerspace=space, donor_name="Private", donor_email=address,
-                                                amount=Decimal("5"), currency="INR", starts_on=today, next_due_on=today),
+                                                amount=Decimal("5"), currency="INR", starts_on=today, next_due_on=today,
+                                                created_by=get_or_create_anonymous_requester(space)),
         "order": ShopOrder.objects.create(makerspace=space, guest_name="Private", guest_email=address, total=100,
                                           currency="inr", pickup_code=f"P{space.pk}", pricing_snapshot={"total": "100"}),
         "report": IssueReport.objects.create(makerspace=space, area="inventory", subject_type="inventory_product",
@@ -139,8 +143,10 @@ def test_records_under_an_earlier_confirmed_address_go_and_a_later_holders_stay(
     assert (theirs.donor_name, theirs.donor_email) == ("Private", old)
 
 
-def test_an_erased_persons_receipt_and_restored_rows_never_reach_the_next_holder():
+@pytest.mark.django_db(transaction=True)  # the PAN needs a tenant key, made outside a transaction
+def test_an_erased_persons_receipt_and_restored_rows_never_reach_the_next_holder(settings):
     """aud-security-3-r4 F1."""
+    settings.PII_MASTER_KEY = Fernet.generate_key().decode()
     person, space = account(), f.space()
     address = person.email
     detail = DonorTaxDetail.objects.create(makerspace=space, pan="FGHIJ5678K", address="42 Maker Street")

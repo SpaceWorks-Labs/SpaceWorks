@@ -47,7 +47,7 @@ say() { printf '[Space Works updater] %s\n' "$*"; }
 warn() { printf '[Space Works updater] WARNING: %s\n' "$*" >&2; }
 die() { printf '[Space Works updater] ERROR: %s\n' "$*" >&2; exit 1; }
 retry_after_health_check() {
-  die "Release $version is healthy. $1 Retry with: bash scripts/update.sh --version $version --no-module-changes"
+  die "Release $version is healthy. $1 Retry with: bash $(printf %q "$ROOT/scripts/update.sh") --version $version --no-module-changes"
 }
 write_installed_version() {
   local temporary
@@ -88,6 +88,7 @@ source "$UPDATE_SCRIPT_DIR/update-release-bundle.sh"
 source "$UPDATE_SCRIPT_DIR/update-proxy-edges.sh"
 source "$UPDATE_SCRIPT_DIR/installer/update-backup.sh"
 source "$UPDATE_SCRIPT_DIR/installer/update-rollback-state.sh"
+source "$UPDATE_SCRIPT_DIR/installer/update-resume.sh"
 source "$UPDATE_SCRIPT_DIR/installer/update-restore-release.sh"
 source "$UPDATE_SCRIPT_DIR/installer/privileged-target.sh"
 source "$UPDATE_SCRIPT_DIR/installer/key-backfill.sh"
@@ -236,6 +237,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$version"
   source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
   install_producer_capability
+  keep_applied_settings
   save_release_rollback "$previous_version" \
     "$SPACEWORKS_PRIVILEGED_TARGET_NAME|$SPACEWORKS_PRIVILEGED_TARGET_OID|$SPACEWORKS_PRIVILEGED_TARGET_UUID"
   write_update_journal stopped || die 'Could not record the progress of the update.'
@@ -269,7 +271,6 @@ fi
 [[ ! -L "$RETENTION_PENDING" ]] && { [[ -d "$RETENTION_PENDING" ]] || (umask 077; mkdir -- "$RETENTION_PENDING"); } \
   || retry_after_health_check 'Could not mark retention maintenance as pending.'
 write_installed_version || retry_after_health_check 'Could not write the installed release version.'
-clear_update_journal
 retained_paths=("$ROOT/backups/$backup_name" "$ROOT/backups/$backup_name.state.json")
 [[ -z "${HOST_CONFIG_BACKUP_DIR:-}" ]] || retained_paths+=("$HOST_CONFIG_BACKUP_DIR")
 source "$UPDATE_SCRIPT_DIR/installer/retention.sh"
@@ -281,12 +282,13 @@ if [[ -n "${PRE_H1_BACKUP:-}" ]]; then
 else
   seal_update_backups updated || warn 'Terminal backup receipt failed; recovery files will not expire automatically.'
 fi
+clear_update_journal
 cleanup_run_once_jobs report-migration-repairs || warn "Could not remove finished start-up jobs."
 expire_recovery_batches "$UPDATE_SCRIPT_DIR" "$ROOT" "${retained_paths[@]}" \
   || warn 'Private backup retention was refused; inspect the retained backups.'
 finish_verified_release
 say "Release update complete: $version."
-[[ -z "$previous_version" || "$previous_version" == "$version" ]] || say "Make a new whole-server backup now: bash scripts/backup-now.sh. Older ones restore only on the release that made them; the last was $previous_version."
+[[ -z "$previous_version" || "$previous_version" == "$version" ]] || say "Make a new whole-server backup now: bash $(printf %q "$ROOT/scripts/backup-now.sh"). Older ones restore only on the release that made them; the last was $previous_version."
 if [[ "$MODULE_REQUESTED" == 1 ]]; then
   change_modules || die "Release $version is healthy, but one or more module changes were not applied."
 fi

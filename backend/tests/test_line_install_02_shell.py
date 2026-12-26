@@ -718,9 +718,11 @@ class InstallerShellTests(unittest.TestCase):
             verify_running_release() { echo verified >> "$ROOT/actions"; }
             persist_verified_release() { echo revision >> "$ROOT/actions"; [[ "$TEST_FAILURE" != revision ]]; }
             """)
-        self.stub("scripts/installer/update-rollback-state.sh", """
+        self.stub("scripts/installer/update-rollback-state.sh", ":")
+        self.stub("scripts/installer/update-resume.sh", """
             resume_interrupted_update() { :; }
             write_update_journal() { :; }
+            keep_applied_settings() { :; }
             clear_update_journal() { :; }
             begin_update_migration() { :; }
             record_update_checkpoint() { :; }
@@ -781,7 +783,7 @@ class InstallerShellTests(unittest.TestCase):
                 result = self.bash("scripts/update.sh")
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn(f"Release {new} is healthy.", result.stderr)
-                self.assertIn(f"bash scripts/update.sh --version {new} --no-module-changes", result.stderr)
+                self.assertRegex(result.stderr, rf"bash /\S+/scripts/update\.sh --version {new} --no-module-changes")
                 self.assertEqual(marker.read_text(encoding="utf-8").strip(), new, result.stderr)
                 self.assertEqual((self.root / "restore-key-calls").read_text(encoding="utf-8").splitlines()[-1],
                                  "restore-key no-refresh")

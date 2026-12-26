@@ -45,7 +45,7 @@ case "$ACTION" in
 esac
 if [[ "$ACTION" != fresh && "$ACTION" != resume ]]; then
   update_options+=" --version '$VERSION'"
-  run_installed "SPACEWORKS_REPOSITORY='$REPOSITORY' SPACEWORKS_UPDATE_INSTALL_DIR='$INSTALL_DIR' bash '$STAGE_DIR/scripts/update.sh' $update_options"
+  run_installed "SPACEWORKS_ACCEPT_CHANGES='${SPACEWORKS_ACCEPT_CHANGES:+1}' SPACEWORKS_REPOSITORY='$REPOSITORY' SPACEWORKS_UPDATE_INSTALL_DIR='$INSTALL_DIR' bash '$STAGE_DIR/scripts/update.sh' $update_options"
   exit 0
 fi
 if [[ "$ACTION" == fresh ]]; then

@@ -5,10 +5,15 @@ updater may change the file itself only right before it makes a new record; a ch
 stops it. These tests run the real updater, wrapper and check on a throwaway server.
 """
 
+import os
+import shlex
+import subprocess
+import sys
+
 import pytest
 
 from tests.test_host_updater_behavior import BASH, host  # noqa: F401
-from tests.update_harness import NEW, OLD, ROOT, Server, script
+from tests.update_harness import NEW, OLD, ROOT, Server, script, windows_stand_ins
 
 pytestmark = pytest.mark.skipif(not BASH or not (ROOT / "scripts/update.sh").exists(), reason="requires bash and repository scripts")
 
@@ -18,6 +23,13 @@ RENAMED = "SPACEWORKS_REPOSITORY=SpaceWorks-HQ/SpaceWorks\nMAKERSPACE_BACKEND_IM
 @pytest.fixture
 def server(host):  # noqa: F811
     return Server(host, RENAMED)
+
+
+@pytest.fixture
+def applying(server):
+    """For the tests that run apply-settings.sh; the updater tests keep the shell as it is."""
+    windows_stand_ins(server.root / "bin")
+    return server
 
 
 def test_a_wrapper_call_never_changes_the_settings_it_checks(server):
@@ -73,7 +85,15 @@ def test_a_change_by_somebody_else_during_the_backup_stops_the_update(server):
     assert "stop backend" not in server.compose_log()
 
 
-CHANGED = "The settings or a server file changed since they were last applied. Run: bash scripts/apply-settings.sh"
+CHANGED = "The settings or a server file changed since they were last applied."
+
+
+def shown_command(server, result, script_name="apply-settings.sh"):
+    """The command in the message; it names the whole path, so that it works in every folder (r5 F4)."""
+    message, _, command = result.stderr.strip().partition(" Run: ")
+    assert message.endswith(CHANGED), result.stderr
+    assert shlex.split(command)[-1] == server.environment["SPACEWORKS_UPDATE_INSTALL_DIR"] + "/scripts/" + script_name
+    return command
 
 
 def change_by_hand(server):
@@ -85,7 +105,7 @@ def test_a_wrapper_call_after_a_change_by_hand_says_what_to_run(server):
     change_by_hand(server)
     result = server.wrapper()
     assert result.returncode != 0
-    assert result.stderr.strip() == CHANGED
+    assert result.stderr.startswith(CHANGED) and shown_command(server, result)
     server.settings.write_text("not a setting\n", encoding="utf-8")
     result = server.wrapper()
     assert result.returncode != 0 and "Traceback" not in result.stderr
@@ -96,18 +116,39 @@ def test_an_update_after_a_change_by_hand_says_the_same_and_changes_nothing(serv
     before = server.settings.read_bytes()
     result = server.update()
     assert result.returncode != 0
-    assert result.stderr.strip().endswith(CHANGED), result.stderr
+    assert shown_command(server, result)
     assert "Start the app" not in result.stderr
     assert server.settings.read_bytes() == before and server.version() == OLD
     assert not list((server.root / "backups").glob("*"))
     # A 0.9.x server has no apply-settings.sh; its own script makes the record without the running app.
     (server.root / "scripts/apply-settings.sh").unlink()
     result = server.update()
-    assert result.stderr.strip().endswith(f"MAKERSPACE_IMAGE_TAG={OLD} bash scripts/init-host-orchestration.sh"), result.stderr
+    assert f"MAKERSPACE_IMAGE_TAG={OLD} bash " in shown_command(server, result, "init-host-orchestration.sh")
 
 
-def test_settings_are_applied_while_the_app_is_stopped(server):
+def test_the_shown_command_works_in_another_folder(applying, tmp_path):
+    server = applying
+    script(server.root / "bin/curl", "echo 200\n")
+    change_by_hand(server)
+    command = shown_command(server, server.wrapper())
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    result = server.bash("-c", f'cd "$1" && {command}', "bash", elsewhere.as_posix())
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert server.wrapper().returncode == 0
+
+
+def test_the_shown_command_is_quoted():
+    source = "import runpy, sys; print(runpy.run_path(sys.argv[1])['refusal']('Compose configuration digest drifted.', 'bundled'))"
+    result = subprocess.run(
+        [sys.executable, "-c", source, str(ROOT / "scripts/validate-compose-wrapper.py")], capture_output=True, text=True,
+        timeout=60, env={**os.environ, "SPACEWORKS_SHOWN_INSTALL_DIR": "/srv/our space"})
+    assert result.stdout.strip() == CHANGED + " Run: bash '/srv/our space/scripts/apply-settings.sh'", result.stderr
+
+
+def test_settings_are_applied_while_the_app_is_stopped(applying):
     """Container commands find no app here, as on a server whose app does not start with its settings."""
+    server = applying
     script(server.root / "bin/curl", "echo 200\n")
     change_by_hand(server)
     result = server.bash("scripts/apply-settings.sh")
@@ -118,8 +159,9 @@ def test_settings_are_applied_while_the_app_is_stopped(server):
 
 
 @pytest.mark.parametrize("layer", ["saas", "build", "build-tls", "build-saas"])
-def test_the_command_in_the_message_works_for_every_layer(server, layer):
+def test_the_command_in_the_message_works_for_every_layer(applying, layer):
     """A server with a subdomain for each space, and one that builds its own images (r5 F1)."""
+    server = applying
     script(server.root / "bin/curl", "echo 200\n")
     (server.root / ".spaceworks-layer").write_text(layer + "\n", encoding="utf-8")
     server.environment["SPACEWORKS_COMPOSE_LAYER"] = ""
@@ -133,7 +175,8 @@ def test_the_command_in_the_message_works_for_every_layer(server, layer):
 
 
 @pytest.mark.parametrize("left", [".spaceworks-import-pending.json", ".spaceworks-rollback-active", "restore"])
-def test_an_app_that_an_unfinished_recovery_stopped_is_not_started(server, left):
+def test_an_app_that_an_unfinished_recovery_stopped_is_not_started(applying, left):
+    server = applying
     if left == "restore":
         base = server.root / "bin/base-docker"
         base.write_text(base.read_text(encoding="utf-8").replace("\n", '\n[[ "$*" != *destructive-started* ]] || exit 3\n', 1),

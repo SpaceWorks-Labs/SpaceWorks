@@ -9,7 +9,7 @@ import json
 import pytest
 
 from tests.test_host_updater_behavior import BASH, host  # noqa: F401
-from tests.update_harness import NEW, OLD, ROOT, Server
+from tests.update_harness import NEW, OLD, ROOT, Server, windows_stand_ins
 
 pytestmark = pytest.mark.skipif(not BASH or not (ROOT / "scripts/update.sh").exists(), reason="requires bash and repository scripts")
 JOURNAL = ".spaceworks-update-pending"
@@ -46,11 +46,15 @@ def finished(server, result):
 def test_killed_while_the_server_files_change(server, where):
     kill(server, where)
     assert (server.root / "VERSION").read_text(encoding="utf-8").strip() == "0.6.0"
+    windows_stand_ins(server.root / "bin")  # only apply-settings.sh needs them
     refused = server.bash("scripts/apply-settings.sh")
     assert refused.returncode == 64 and "Run the update again first" in refused.stderr
     with server.settings.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write("EMAIL_HOST=smtp.example.org\n")
-    result = server.update()
+    stopped = server.update()
+    assert stopped.returncode != 0 and "not by the update: EMAIL_HOST\n" in stopped.stderr, stopped.stderr
+    assert "SPACEWORKS_ACCEPT_CHANGES=1" in stopped.stderr and "smtp.example.org" not in stopped.stdout + stopped.stderr
+    result = server.update(SPACEWORKS_ACCEPT_CHANGES="1")
     finished(server, result)
     assert "Putting back the server files" in result.stdout
     assert "EMAIL_HOST=smtp.example.org\n" in server.settings.read_text(encoding="utf-8")
@@ -65,9 +69,41 @@ def test_killed_while_the_app_is_stopped(server, where):
     first, = (server.root / "backups").glob("host-config-*")
     result = server.update()
     record = finished(server, result)
-    assert "Finishing it now" in result.stdout
+    assert "Finishing it now" in result.stdout and "not by the update" not in result.stderr
     assert record["host"] == first.name and list((server.root / "backups").glob("host-config-*")) == [first]
     assert "checkpoint" in record and "activity" not in record
+
+
+def test_an_update_that_only_added_its_own_settings_asks_nothing(server):
+    kill(server, "after-refresh_compose_config")
+    result = server.update()
+    finished(server, result)
+    assert "Putting back the server files" in result.stdout and "not by the update" not in result.stderr
+
+
+def test_a_change_while_the_app_is_stopped_is_named_and_needs_a_yes(server):
+    kill(server, "before-check_update_backup_before_migration")
+    with (server.root / "docker-compose.prod.yml").open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write("# by hand\n")
+    before = server.compose_log().count("orchestration-ready")
+    stopped = server.update()
+    assert stopped.returncode != 0 and "not by the update: docker-compose.prod.yml\n" in stopped.stderr, stopped.stderr
+    assert "Traceback" not in stopped.stderr and "apply-settings" not in stopped.stderr
+    assert server.version() == OLD and server.compose_log().count("orchestration-ready") == before
+    finished(server, server.update(SPACEWORKS_ACCEPT_CHANGES="1"))
+
+
+def test_an_update_killed_at_its_last_step_still_gives_its_copies_an_end(server):
+    kill_at = server.update(TEST_STOP="before-seal_update_backups")
+    assert kill_at.returncode == 137 and server.version() == NEW and (server.root / JOURNAL).exists()
+    (server.root / ".spaceworks-update.lock/owner").write_text("999999 0\n")
+    log = server.root / "docker.log"
+    log.write_text("", encoding="utf-8")
+    server.update()
+    sealed = [line for line in log.read_text(encoding="utf-8").splitlines() if " updated " in line]
+    assert len(sealed) == 1 and "retention-receipts.py" in sealed[0]
+    assert sealed[0].count("/retention-root/backups/") == 3
+    assert not (server.root / JOURNAL).exists()
 
 
 def test_an_app_started_by_hand_in_between_makes_a_later_rollback_refuse(server):

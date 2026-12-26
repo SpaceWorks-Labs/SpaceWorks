@@ -115,6 +115,7 @@ PRIVILEGED_SCRIPT_NAMES = (
     'installer/update-restore-release.sh',
     'installer/update-restore-reset.sql',
     'installer/update-rollback-record.py',
+    'installer/update-resume.sh',
     'installer/update-rollback-state.sh',
     'installer/verify-archive-dump.py',
     'installer/work-path.py',

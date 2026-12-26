@@ -4,6 +4,7 @@
 import argparse
 import os
 from pathlib import Path
+import shlex
 import sys
 
 
@@ -24,7 +25,8 @@ def refusal(error, topology):
     """One sentence for the person at the terminal; never the traceback or a value from the settings."""
     if str(error) not in CHANGED_ERRORS:
         return f"The Compose settings were refused: {error}"
-    return CHANGED + (" Run: bash scripts/apply-settings.sh" if topology == "bundled" else "")
+    command = shlex.quote(os.environ.get("SPACEWORKS_SHOWN_INSTALL_DIR", ".") + "/scripts/apply-settings.sh")
+    return CHANGED + (f" Run: bash {command}" if topology == "bundled" else "")
 
 
 def arguments(argv):

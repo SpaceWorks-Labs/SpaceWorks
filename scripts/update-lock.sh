@@ -43,10 +43,10 @@ acquire_update_lock() {
   if [[ "${SPACEWORKS_LEGACY_LOCK_ONLY:-0}" == 1 && ! -f "$OPS_DIR/operation.lock" ]]; then
     return 0
   fi
-  mkdir -p "$OPS_DIR" || die "Cannot access $OPS_DIR. Run bash scripts/init-host-orchestration.sh as the install owner, then rerun the update."
+  mkdir -p "$OPS_DIR" || die "Cannot access $OPS_DIR. Run bash $(printf %q "$ROOT/scripts/init-host-orchestration.sh") as the install owner, then rerun the update."
   if command -v flock >/dev/null 2>&1; then
     [[ ! -e "$OPS_DIR/operation.lock" || -w "$OPS_DIR/operation.lock" ]] \
-      || die "The host operation lock is not writable. Run bash scripts/init-host-orchestration.sh as the install owner, then retry."
+      || die "The host operation lock is not writable. Run bash $(printf %q "$ROOT/scripts/init-host-orchestration.sh") as the install owner, then retry."
     exec 8>"$OPS_DIR/operation.lock"
     flock -n 8 || die "Another backup, restore, verification, or update is running."
     SPACEWORKS_OPERATION_LOCK_HELD=1

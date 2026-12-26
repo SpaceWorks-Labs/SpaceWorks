@@ -139,6 +139,8 @@ if [[ "$TOPOLOGY" == bundled ]]; then
   fi
 fi
 
+# The check names a command to run; inside its container the install folder has another name.
+export SPACEWORKS_SHOWN_INSTALL_DIR="$ROOT"
 VALIDATE=(python3 "$WRAPPER_SCRIPT_DIR/validate-compose-wrapper.py"
   --topology "$TOPOLOGY" --static-env "$STATIC_ENV"
   --pointer "$POINTER" --record "$RECORD")
@@ -172,7 +174,7 @@ else
   done
   MSYS_NO_PATHCONV=1 docker run --rm --network none --read-only \
     --user "$(id -u):$(id -g)" ${groups[@]+"${groups[@]}"} --entrypoint python \
-    -e SPACEWORKS_UPDATE_INSTALL_DIR=/repo \
+    -e SPACEWORKS_UPDATE_INSTALL_DIR=/repo -e SPACEWORKS_SHOWN_INSTALL_DIR \
     -v "$ROOT:/repo:ro" -v "$STATIC_ENV:/static.env:ro" -v "$OPS_DIR:/ops:ro" \
     -v "$WRAPPER_SCRIPT_DIR/..:/validation-code:ro" \
     "$image" /validation-code/scripts/validate-compose-wrapper.py ${container_args[@]+"${container_args[@]}"}

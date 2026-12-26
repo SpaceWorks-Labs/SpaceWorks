@@ -85,8 +85,10 @@ def publish_tenant_dump(capture_id):
     raw_token = secrets.token_urlsafe(32)
     refusal = ""
     with transaction.atomic():
-        makerspace = lock_makerspace(_makerspace_id(capture_id), role="lock_only")
-        acquire_audit_scope_lock(makerspace.pk)
+        # Lock order: the audit scope (level 0) comes before the makerspace row.
+        makerspace_id = _makerspace_id(capture_id)
+        acquire_audit_scope_lock(makerspace_id)
+        makerspace = lock_makerspace(makerspace_id, role="lock_only")
         prove_no_external_anchor(makerspace.pk)
         capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)
         if capture.status != TenantDumpCapture.Status.PENDING_PUBLICATION:

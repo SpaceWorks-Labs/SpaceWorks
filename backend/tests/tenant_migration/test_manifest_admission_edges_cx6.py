@@ -118,7 +118,7 @@ def test_snapshot_approval_rejects_each_post_review_change(mutation):
     with pytest.raises(ClosureChangedError) as error:
         validate_snapshot_approval(approval, identities)
     assert error.value.code == "closure_changed"
-    assert str(error.value) == "The disclosure closure changed after approval; the export was refused."
+    assert str(error.value) == "The list of people changed after approval. Review it and approve it again, then export."
 
 
 @pytest.mark.django_db

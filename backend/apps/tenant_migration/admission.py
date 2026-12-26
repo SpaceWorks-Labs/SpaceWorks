@@ -172,7 +172,7 @@ def validate_snapshot_approval(approval, identities):
         or not approved.issubset(ids)
     ):
         raise ClosureChangedError(
-            "The disclosure closure changed after approval; the export was refused."
+            "The list of people changed after approval. Review it and approve it again, then export."
         )
     return {int(value) for value in approved}
 

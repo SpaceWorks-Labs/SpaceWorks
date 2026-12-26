@@ -81,6 +81,9 @@ export function TenantMigrationExports({
       target_age_recipient: recipient.trim(),
     }),
     onSuccess: () => { setRecipient(""); return client.invalidateQueries({ queryKey: tenantMigrationKeys.exports(makerspaceId) }); },
+    // A refused list is stale here too: read it again so the review above asks for a new approval.
+    onError: () => Promise.all([tenantMigrationKeys.closure(makerspaceId), tenantMigrationKeys.approvals(makerspaceId)]
+      .map((queryKey) => client.invalidateQueries({ queryKey }))),
   });
   const download = useMutation({
     mutationFn: (jobId: string) => issueMigrationDownload(makerspaceId, jobId),

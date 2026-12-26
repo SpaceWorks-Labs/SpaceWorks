@@ -3,9 +3,10 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.integrations.mail_providers.delivery import send as smtp_send
 from apps.integrations.models import EmailLog
 from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
@@ -19,6 +20,13 @@ from tests.billing_docs.test_email_recovery_history import remove_marker
 from tests.billing_docs.test_email_recovery_orderings import DISABLED, business_snapshot
 
 pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def as_a_writer(space, write):
+    """A change made by somebody else while the task runs takes the space's write lock, as a real writer does."""
+    with transaction.atomic():
+        lock_makerspace(space.pk, role="write", no_key=True)
+        write()
 
 
 @pytest.mark.parametrize("switch", ["email", "billing.documents"])
@@ -73,7 +81,7 @@ def test_same_generation_disabled_pass_releases_unused_approval(
         assert EmailLog.objects.filter(event="document_issued").count() == len(history)
         assert smtp.call_count == 0 and document_mail.rendered == [] and mailoutbox == []
         if restore == "before_completion":
-            set_switch(lane.space, switch, True)
+            as_a_writer(lane.space, lambda: set_switch(lane.space, switch, True))
         mark_processed(current)
 
     with patch("apps.integrations.notification_outbox.mark_processed", side_effect=paused_completion) as finish:
@@ -236,7 +244,7 @@ def test_no_target_completion_preserves_usable_initial_or_approved_work(
         assert list(EmailLog.objects.filter(event="document_issued").order_by("pk").values()) == history
         assert smtp.call_count == 0 and mailoutbox == [] and document_mail.rendered == []
         if restore == "before_completion":
-            eligibility(True)
+            as_a_writer(lane.space, lambda: eligibility(True))
         mark_processed(current)
 
     completed_at = timezone.now()

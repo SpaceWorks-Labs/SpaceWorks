@@ -65,7 +65,7 @@ def call_keys(source, owner, target, position, keyword, *, default=None, allow_n
 
 
 @lru_cache(maxsize=None)
-def literal_callers(module, function, position, keyword, *, allow_none=False):
+def literal_callers(module, function, position, keyword, *, allow_none=False, forwarding=()):
     definition = next(node for node in _tree(BACKEND.joinpath(*module.split('.')).with_suffix('.py')).body
                       if isinstance(node, ast.FunctionDef) and node.name == function)
     if position is None:
@@ -88,7 +88,9 @@ def literal_callers(module, function, position, keyword, *, allow_none=False):
         found, unknown = call_keys(source, owner, (module, function), position, keyword,
                                   default=default, allow_none=allow_none, constants=imported_constants(path))
         keys.update(found)
-        unresolved.extend((path.relative_to(BACKEND).as_posix(), *row) for row in unknown)
+        where = path.relative_to(BACKEND).as_posix()
+        # `forwarding` names a wrapper's own pass-through call; the caller resolves the wrapper's callers too.
+        unresolved.extend((where, *row) for row in unknown if (where, row[1]) not in forwarding)
     # Returning None preserves the caller's unresolved obligation. A known subset
     # cannot certify independence while any call can pass an unknown key.
     return None if unresolved else keys

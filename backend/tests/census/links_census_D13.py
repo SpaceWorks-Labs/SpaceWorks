@@ -61,7 +61,13 @@ def registry_keys(path, function, kind, expression):
         "apps/machines/views_materials.py", "managed_space", "feature", "feature"
     ):
         from tests.census.caller_keys_census_D13 import literal_callers
-        return literal_callers("apps.machines.views_materials", "managed_space", 2, "feature")
+        # `whole_space` passes its `feature` on (decision 2301): its callers count as callers of this reader.
+        module, call = "apps.machines.views_materials", "managed_space(actor, pk, feature)"
+        assert (APPS / "machines/views_materials.py").read_text(encoding="utf-8").count(f"= {call}\n") == 1
+        direct = literal_callers(module, "managed_space", 2, "feature",
+                                 forwarding=(("apps/machines/views_materials.py", call),))
+        forwarded = literal_callers(module, "whole_space", 2, "feature")
+        return None if direct is None or forwarded is None else direct | forwarded
     if (path, function, kind, expression) == ("apps/events/views_ticketing_money.py", "feature_event", "feature", "feature"):
         # 1290 sweep (1467): every caller passes a literal, directly (website admin) or through money_event's `feature` keyword
         from tests.census.caller_keys_census_D13 import call_keys, literal_callers

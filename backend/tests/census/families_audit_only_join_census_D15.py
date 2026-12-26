@@ -6,7 +6,7 @@ Each writer below changes state and is audited; nobody else is told by it (modul
 from tests.census.families_module_rules_census_D15 import M1, M2, M3, M5, M6, rule
 
 RULES = (
-    rule("join-account-photo", r"^apps/accounts/profile_photo_storage\.py::(finalize|remove)$", M2),
+    rule("join-account-photo", r"^apps/accounts/profile_photo_storage\.py::(finalize|_attach|remove)$", M2),
     rule("join-queue-reads", r"^apps/(event_reimbursements/queue_filters\.py::filtered|events/contributions/role_queue\.py::filtered"
          r"|events/hackathons/application_queue\.py::state_counts|operations/requests_hub/listing\.py::HubParams\.__init__)$", M3),
     rule("join-accounting-export-read", r"^apps/payments/views_accounting_export\.py::AccountingJournalExportView\.get$", M3),

@@ -22,6 +22,7 @@ def test_apple_serial_watermark_and_cache_policy(monkeypatch):
         step.append("watermark")
         return datetime(2026, 1, 1, tzinfo=UTC)
 
+    rows.filter.return_value = rows
     rows.values_list.side_effect = serials
     monkeypatch.setattr(views_apple, "WalletPass", SimpleNamespace(objects=Mock(filter=Mock(return_value=rows))))
     monkeypatch.setattr(views_apple, "timezone", SimpleNamespace(now=now))

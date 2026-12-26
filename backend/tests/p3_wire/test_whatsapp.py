@@ -57,7 +57,8 @@ def test_shared_window_and_twilio_choose_the_same_boundary(age, expected, monkey
             {"Body": "Workshop: bookings confirmed. Please check your account."}, delivery.pk)
         template.assert_not_called()
     else:
-        template.assert_called_once_with(config, "confirmed", "member", "en", {"makerspace.name": "Workshop"})
+        template.assert_called_once_with(config, "confirmed", "member", "en", {"makerspace.name": "Workshop"},
+                                          feature="bookings")
         assert sent.call_args.args == (endpoint.destination, {"ContentSid": "HX123"}, delivery.pk)
 
 
@@ -70,7 +71,7 @@ def test_dispatcher_window_does_not_bypass_template_with_future_time(world, age,
         locale="en", template_name="approved", approved=True)
     now = timezone.now()
     endpoint = SimpleNamespace(configuration=config, last_inbound_at=now - timedelta(seconds=age))
-    delivery = SimpleNamespace(endpoint=endpoint, envelope=SimpleNamespace(event="confirmed", audience="member", context={}))
+    delivery = SimpleNamespace(endpoint=endpoint, envelope=SimpleNamespace(event="confirmed", audience="member", feature="bookings", context={}))
     assert whatsapp_template(delivery, now=now) == (binding if uses_template else None)
 
 

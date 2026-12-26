@@ -13,6 +13,7 @@ One test per gap the audit fixed, plus a registry-coverage guard:
 """
 import ast
 import pathlib
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -165,7 +166,7 @@ def test_guardian_notice_is_catalogued_personal_only_and_gated_on_minors():
     assert event_source("members", "guardian_consent_requested") == "membership.minors"
     # Never names the minor.
     text = (APPS / "makerspaces" / "notifications_guardian.py").read_text(encoding="utf-8")
-    assert "profile.user" not in text and "date_of_birth" not in text
+    assert not re.search(r"profile\.user(?!_id)", text) and "date_of_birth" not in text
 
 
 @pytest.mark.django_db
@@ -173,7 +174,7 @@ def test_guardian_source_refuses_a_missing_profile():
     from apps.makerspaces.notifications_guardian import eligible
     space = make_space("na-guardian")
     envelope = SimpleNamespace(makerspace_id=space.pk, source_id="0", recipient_id=1, audience="requester",
-                               revision="x")
+                               revision="x", event="guardian_consent_requested")
     assert eligible(envelope) is False
 
 

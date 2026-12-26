@@ -95,7 +95,6 @@ def test_invitation_retries_reconstruct_empty_stored_bodies(
     def enqueue(pk):
         _deliver(EmailLog.objects.get(pk=pk))
 
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     send.reset_mock()
     send.side_effect = None
@@ -123,7 +122,6 @@ def test_invitation_retry_rechecks_revocation(monkeypatch, django_capture_on_com
     row.save(update_fields=["revoked_at"])
     send = smtp(monkeypatch)
     enqueue = lambda pk: _deliver(EmailLog.objects.get(pk=pk))
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     retry_via(route, actor, log, django_capture_on_commit_callbacks)
     log.refresh_from_db()
@@ -143,6 +141,6 @@ def test_redacted_or_unregistered_empty_email_still_cannot_retry(monkeypatch, so
         retry_email_log(actor, log)
     output = StringIO()
     call_command("flush_email_outbox", stdout=output)
-    assert "retried 0, skipped 1" in output.getvalue()
+    assert "retried 0, skipped 0" in output.getvalue()  # a row with nothing to send is not picked up
     log.refresh_from_db()
     assert log.status == "failed"

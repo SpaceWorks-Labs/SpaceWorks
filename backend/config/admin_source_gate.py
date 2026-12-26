@@ -16,7 +16,7 @@ def admit_spaces(ids):
 
     ids = tuple(set(ids) - {None})
     if ids:  # an archived space's rows may still be edited or cleared, as before
-        list(lock_makerspace_rows(ids, role="write", no_key=True, archived_cleanup=ids))
+        list(lock_makerspace_rows(ids, role="write", no_key=True, archived_cleanup=ids, control_repair=True))
 
 
 class AdminSourceGateMixin:

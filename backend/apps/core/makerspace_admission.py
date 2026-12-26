@@ -177,9 +177,9 @@ def assert_gates(writes):
             assert_write_allowed(pk)
 
 
-def require_servable(spaces, writes, *, paid_settlement=False, archived_cleanup=()):
+def require_servable(spaces, writes, *, paid_settlement=False, archived_cleanup=(), control_repair=False):
     from apps.makerspaces.models import Makerspace
-    from apps.makerspaces.servability import is_servable, servable_states
+    from apps.makerspaces.servability import is_servable
     from apps.space_controls.write_policy import archived_settlement_permitted, paused_cleanup_permitted
     from rest_framework.exceptions import NotFound
 
@@ -193,8 +193,10 @@ def require_servable(spaces, writes, *, paid_settlement=False, archived_cleanup=
             or ((allow_paused_retention or pk == paused_outbox_retry_tenant)
                 and space.lifecycle_state == Makerspace.LifecycleState.SUSPENDED
                 and space.archived_at is None)
-            or (pk in archived_cleanup and space.lifecycle_state in servable_states()  # paused: superadmin only
-                and space.archived_at is not None)
+            or (pk in archived_cleanup and space.archived_at is not None
+                and (space.lifecycle_state == Makerspace.LifecycleState.ACTIVE
+                     # Only /control/ passes control_repair: it also repairs a space that is paused as well.
+                     or (control_repair and space.lifecycle_state == Makerspace.LifecycleState.SUSPENDED)))
         ):
             continue
         error = NotFound()

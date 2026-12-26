@@ -155,7 +155,7 @@ def _makerspace_rows(ids, *, role, using, rows=None, nowait=False, pii_tenants=N
 
 
 def lock_makerspace_rows(makerspace_ids, *, role, no_key=False, nowait=False, rows=None,
-                        pii_tenants=None, paid_settlement=False, archived_cleanup=()):
+                        pii_tenants=None, paid_settlement=False, archived_cleanup=(), control_repair=False):
     """Lock and admit write-role tenants before returning the composable queryset."""
     using = _write_database(rows) if rows is not None else "default"
     ids = set(makerspace_ids) - {None}
@@ -163,7 +163,8 @@ def lock_makerspace_rows(makerspace_ids, *, role, no_key=False, nowait=False, ro
     locked = spaces.select_for_update(no_key=no_key, nowait=nowait, of=("self",))
     if writes:
         fresh = {row.pk: row for row in _acquire_rows(locked, writes=writes)}
-        require_servable(fresh, writes, paid_settlement=paid_settlement, archived_cleanup=archived_cleanup)
+        require_servable(fresh, writes, paid_settlement=paid_settlement, archived_cleanup=archived_cleanup,
+                         control_repair=control_repair)
     if _write_admission_observer is not None:
         if writes:
             kinds = {pk: "archived_cleanup" if pk in archived_cleanup and row.archived_at else "write"

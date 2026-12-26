@@ -3,7 +3,7 @@
 A plain member of the space used to get a 400 that disclosed the body schema. Now (733) a member, a borrower and a
 caller from another space all get the byte-identical 404 an id that does not exist gets, and STAFF standing without
 MANAGE_DEVICES gets 403 `permission_denied` (593). Only after authority passes does the body validate (a manager
-sending `{}` still gets the 400).
+sending a wrong body still gets the 400).
 """
 from uuid import uuid4
 
@@ -32,7 +32,8 @@ ROUTES = [
 
 
 def _send(client, name, method, pk):
-    return getattr(client, method)(reverse(f"devices:{name}", args=[pk]), {}, format="json")
+    # An unknown field is refused by every one of these bodies, also where each field is optional.
+    return getattr(client, method)(reverse(f"devices:{name}", args=[pk]), {"unexpected": True}, format="json")
 
 
 @pytest.mark.parametrize("name,method,target", ROUTES, ids=lambda v: str(v))
@@ -48,7 +49,7 @@ def test_member_gets_403_foreign_equals_missing_manager_gets_400(name, method, t
     for outsider in (client_for(w.member, w.space, False), w.foreign):  # plain member / foreign tenant: concealed
         answer = _send(outsider, name, method, pk)
         assert (answer.status_code, answer.json()) == (missing.status_code, missing.json())
-    assert _send(w.client, name, method, pk).status_code == 400  # authority passed, THEN the empty body is refused
+    assert _send(w.client, name, method, pk).status_code == 400  # authority passed, THEN the wrong body is refused
 
 
 @pytest.mark.parametrize("name,method,extra", [("admin-adapter-credentials", "post", []),

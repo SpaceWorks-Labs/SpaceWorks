@@ -138,19 +138,19 @@ def test_a_start_that_ended_is_still_answered_once(monkeypatch):
 @pytest.mark.django_db(transaction=True)
 def test_the_routes_never_lease_an_old_power_on_again(settings):
     from django.utils import timezone
-    from tests.parity_0120.adapter_api.adapter_case import adapter_case, call
+    from tests.parity_0120.adapter_api.adapter_case import adapter_case
     case = adapter_case("stop-ends-start")
     url = reverse("devices:admin-adapter-binding-command", args=[case["binding_id"]])
     send = lambda on: case["client"].post(url, {"capability": "control", "command": "power", "params": {"on": on}}, format="json")  # noqa: E731
     assert send(True).status_code == 201
-    first = call(case, "devices:device-adapter-command-lease").data["command"]
+    first = case["sim"].post("commands/lease").data["command"]
     assert send(False).status_code == 201
-    off = call(case, "devices:device-adapter-command-lease").data["command"]
+    off = case["sim"].post("commands/lease").data["command"]
     assert off["params"] == OFF
     AdapterCommand.objects.filter(status="leased").update(lease_expires_at=timezone.now() - timedelta(seconds=1))
     row = AdapterCommand.objects.get(pk=first["command_id"])
     assert (row.status, row.result_code) == ("failed", "superseded")
-    late = call(case, "devices:device-adapter-command-ack", [first["command_id"]], {"lease_token": first["lease_token"], "outcome": "succeeded"})
+    late = case["sim"].post(f"commands/{first['command_id']}/ack", {"lease_token": first["lease_token"], "outcome": "succeeded"})
     assert (late.status_code, late.data["code"]) == (409, "command_superseded")
-    again = call(case, "devices:device-adapter-command-lease").data["command"]
+    again = case["sim"].post("commands/lease").data["command"]
     assert again["command_id"] == off["command_id"]

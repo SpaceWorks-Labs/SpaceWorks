@@ -120,53 +120,75 @@ def _scan(data):
     return result.status
 
 
-@transaction.atomic
+def _replay(user, question, key):
+    existing = File.objects.filter(object_key=key).first()
+    if existing is None:
+        return None
+    if existing.owner_id != user.pk or existing.question_id != question["id"] or existing.state == File.State.DELETING:
+        raise Http404()
+    return project(existing)
+
+
 def complete(user, space, question, *, file_key, size, content_type, by_staff=False):
-    """Validate and promote the staged bytes once, then create the row. Repeating a finished call returns the same row."""
+    """Validate and promote the staged bytes once, then create the row. Repeating a finished call returns the same row.
+
+    Storage and the scanner run with no row lock; the per-key fence serialises a double submit and the short
+    transaction checks again. A crash after the write leaves the upload's unconverted reservation, whose expiry
+    sweep deletes the staged and the final object.
+    """
     from apps.card_designs.storage import get_bytes, put_bytes
     from apps.makerspaces.limits_uploads import charge_upload
-    from apps.tenant_migration.gate_runtime import assert_write_allowed
-    assert_write_allowed(space.pk)
-    lock_makerspace(space.pk, role="write", no_key=True)  # serialises a double submit of one key
+    from apps.makerspaces.storage_reservations import object_operation
+    from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
     key = _token(user, file_key, space)
-    existing = File.objects.filter(object_key=key).first()
-    if existing is not None:
-        if existing.owner_id != user.pk or existing.question_id != question["id"] or existing.state == File.State.DELETING:
-            raise Http404()
-        return project(existing)
-    config = question["file"]
-    if (type(size) is not int or not 0 < size <= min(MAX_BYTES, config["max_bytes_each"])
-            or content_type not in allowed_mimes(question)):
-        raise refuse("application_file_invalid", gettext("That file type or size is not accepted for this question."))
-    _require_pending_room(user, space)
-    staged = storage.staging_key(key)
-    actual = storage.object_size(staged)
-    if not actual:
-        raise refuse("application_file_not_uploaded", gettext("Upload not found; upload the file first."))
-    if actual != size:
-        storage.delete_object(staged)
-        raise refuse("application_file_size_mismatch", gettext("The uploaded file is not the size that was declared."))
-    data = get_bytes(staged, size)
-    try:
-        result = inspect(data, declared_mime=content_type, expected_bytes=size)
-    except FileRefused as exc:
-        storage.delete_object(staged)
-        raise refuse(exc.code, gettext("That file could not be read as the type it claims to be.")) from exc
-    try:
-        status = _scan(data)
-    except ValidationError:
-        storage.delete_object(staged)
-        raise
-    charge_upload(space, size, object_key=key)
-    put_bytes(key, data, result["canonical_mime"])
-    now = timezone.now()
-    row = File.objects.create(makerspace=space, owner=user, question_id=question["id"], state=File.State.READY,
-                              expected_bytes=size, declared_mime=content_type, object_key=key, scan_status=status,
-                              ready_at=now, expires_at=now + PENDING_TTL, **result)
-    audit.record(user, "membership.application_file_uploaded", makerspace=space, target=row,
-                 meta={"question": question["id"], "by_staff": bool(by_staff)})
-    transaction.on_commit(lambda: storage.delete_object(staged), robust=True)
-    return project(row)
+    # The gate stays held from the first storage write to the row; no row lock is held for storage.
+    with boundary_tenant_write(space.pk), object_operation(key):
+        if (done := _replay(user, question, key)) is not None:
+            return done
+        config = question["file"]
+        if (type(size) is not int or not 0 < size <= min(MAX_BYTES, config["max_bytes_each"])
+                or content_type not in allowed_mimes(question)):
+            raise refuse("application_file_invalid", gettext("That file type or size is not accepted for this question."))
+        _require_pending_room(user, space)
+        staged = storage.staging_key(key)
+        actual = storage.object_size(staged)
+        if not actual:
+            raise refuse("application_file_not_uploaded", gettext("Upload not found; upload the file first."))
+        if actual != size:
+            storage.delete_object(staged)
+            raise refuse("application_file_size_mismatch", gettext("The uploaded file is not the size that was declared."))
+        data = get_bytes(staged, size)
+        try:
+            result = inspect(data, declared_mime=content_type, expected_bytes=size)
+        except FileRefused as exc:
+            storage.delete_object(staged)
+            raise refuse(exc.code, gettext("That file could not be read as the type it claims to be.")) from exc
+        try:
+            status = _scan(data)
+        except ValidationError:
+            storage.delete_object(staged)
+            raise
+        put_bytes(key, data, result["canonical_mime"])
+        try:
+            with transaction.atomic():
+                assert_write_allowed(space.pk)
+                locked = lock_makerspace(space.pk, role="write", no_key=True)
+                if (done := _replay(user, question, key)) is not None:
+                    return done
+                _require_pending_room(user, locked)
+                charge_upload(locked, size, object_key=key)
+                now = timezone.now()
+                row = File.objects.create(
+                    makerspace=locked, owner=user, question_id=question["id"], state=File.State.READY,
+                    expected_bytes=size, declared_mime=content_type, object_key=key, scan_status=status,
+                    ready_at=now, expires_at=now + PENDING_TTL, **result)
+                audit.record(user, "membership.application_file_uploaded", makerspace=locked, target=row,
+                             meta={"question": question["id"], "by_staff": bool(by_staff)})
+                transaction.on_commit(lambda: storage.delete_object(staged), robust=True)
+                return project(row)
+        except APIException:
+            storage.delete_object(key)  # refused (quota, pending cap): no row will ever name these bytes
+            raise
 
 
 def discard(user, space, asset_id):

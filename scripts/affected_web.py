@@ -53,6 +53,10 @@ def frontend(changed: list[str], root: Path = REPO / "frontend") -> list[str]:
     """``vitest related`` follows importers itself; add the tests it cannot reach through imports."""
     if any(WEB_SHARED.match(f) or SHARED.match(f) and f.startswith(("scripts/ci/", ".github/")) for f in changed):
         return ["ALL"]
+    # A deleted or renamed source leaves no import graph to say who depended on it.
+    if any(f.startswith("frontend/src/") and WEB_SOURCE.match(f) and ".test." not in f
+           and not (root / f[len("frontend/"):]).is_file() for f in changed):
+        return ["ALL"]
     inputs = {f[len("frontend/"):] for f in changed
               if WEB_SOURCE.match(f) and (root / f[len("frontend/"):]).is_file()}
     # Everything else may be read by a web test: backend fixtures, documentation, deploy files.

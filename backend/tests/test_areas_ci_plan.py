@@ -3,6 +3,8 @@
 No database and no network: git and the API are replaced where a case needs them.
 """
 from collections import Counter
+import os
+from pathlib import Path
 import re
 import sys
 
@@ -141,9 +143,25 @@ def test_only_this_repositorys_own_full_run_of_the_same_commit_skips_the_night(m
     assert JOBS["full-suite"]["steps"][-1]["name"] == plan_tests.PASSED_STEP + "${{ needs.plan.outputs.ref }}"
 
 
+def test_every_node_test_file_in_the_repository_runs():
+    found = set()
+    for folder, below, files in os.walk(ROOT):
+        # A folder with its own .git is another repository (the design-system submodule, not checked out on CI).
+        below[:] = [d for d in below if d not in ("node_modules", "dist", ".venv", ".git", ".claude")
+                    and not (Path(folder) / d / ".git").exists()]
+        found |= {(Path(folder) / f).relative_to(ROOT).as_posix() for f in files
+                  if f.endswith((".test.mjs", ".test.cjs", ".test.js"))}
+    for job in ("contracts", "areas"):
+        command = next(s["run"] for s in JOBS[job]["steps"] if "node --test" in s.get("run", ""))
+        patterns = command.split("node --test", 1)[1].split(";;")[0].split()
+        run = {p.relative_to(ROOT).as_posix() for pattern in patterns for p in ROOT.glob(pattern)}
+        assert found - run == set(), job
+    assert all(plan_tests.affected_tests.NODE_SUITES.match(f) for f in found)
+
+
 def test_the_node_suites_run_in_every_run_and_verdicts_carry_results_only():
     assert JOBS["contracts"]["if"] == "${{ needs.plan.outputs.mode == 'quick' || needs.plan.outputs.mode == 'full' }}"
-    assert "documentation.test.cjs" in JOBS["contracts"]["steps"][-1]["run"]
+    assert "backend/tests/docs/*.test.cjs" in JOBS["contracts"]["steps"][-1]["run"]
     assert "contracts" in tests_result.FULL_JOBS
     for name in ("result", "full-suite"):
         sent = next(step["env"]["NEEDS"] for step in JOBS[name]["steps"] if "env" in step)

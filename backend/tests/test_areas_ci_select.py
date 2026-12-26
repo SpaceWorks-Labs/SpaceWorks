@@ -153,5 +153,7 @@ def test_web_inputs_add_the_whole_tree_guards_to_changed_sources(tmp_path):
                          "src/tree.test.ts": "readdirSync(dir)", "src/other.test.ts": ""}.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(source, encoding="utf-8")
-    assert selector.frontend(["frontend/src/a.ts", "frontend/src/gone.ts"], tmp_path) == [
+    assert selector.frontend(["frontend/src/a.ts", "frontend/src/gone.test.ts"], tmp_path) == [
         "src/a.ts", "src/tree.test.ts", "src/x.guard.test.ts"]
+    # Who imported a deleted source cannot be known any more: the whole web suite.
+    assert selector.frontend(["frontend/src/a.ts", "frontend/src/gone.ts"], tmp_path) == ["ALL"]

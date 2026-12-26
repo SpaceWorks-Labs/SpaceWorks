@@ -48,7 +48,7 @@ DOC_GUARDS = ("tests/docs/test_*.py", "tests/test_*_doc.py", "tests/test_environ
 HEAVY = ("tests/census/test_role_matrix_census_D07.py", "tests/census/test_factory_census_D02.py")
 REWIND_MARK = "MigrationExecutor"
 # node:test files; every run of the workflow runs them in their own job.
-NODE_SUITES = re.compile(r"^(frontend/scripts/.*\.test\.mjs|backend/tests/docs/documentation\.test\.cjs)$")
+NODE_SUITES = re.compile(r"^(frontend/scripts/[^/]*\.test\.mjs|backend/tests/docs/[^/]*\.test\.cjs)$")
 TEMPLATE_TESTS = ("tests/i18n/test_*.py", "tests/test_admin_*.py")
 
 

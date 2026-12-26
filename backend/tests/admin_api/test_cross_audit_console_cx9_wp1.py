@@ -33,7 +33,9 @@ def test_console_creation_exactly_admits_inventory_roles_and_refuses_other_roles
     if slug not in {"space_manager", "inventory_manager"}:
         with no_domain_writes():
             response = send(client, "POST", url, body)
-        assert response_pair(response) == (403, "permission_denied")
+        # Decision 733: a member has no staff standing, so the batch route does not say that it exists.
+        hidden = kind == "batch" and slug == "member" and not native
+        assert response_pair(response) == ((404, "not_found") if hidden else (403, "permission_denied"))
         assert snapshot() == before
         return
     response = send(client, "POST", url, body)

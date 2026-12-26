@@ -102,6 +102,7 @@ class StocktakePolicyView(APIView):
         space = space_for(request.user, makerspace_id)
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, space.pk)
         require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2297
+        lock_makerspaces((space.pk,), role="write")
         policy, _ = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
                                          StocktakePolicy.objects.all()).get_or_create(makerspace=space)
         serializer = PolicySerializer(policy, data=request.data)
@@ -179,6 +180,7 @@ class StocktakeScheduleDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        lock_makerspaces((instance.makerspace_id,), role="write")
         _whole_space(self.request.user, instance.makerspace_id)
         record(self.request.user, "stocktake.schedule_deleted", makerspace=instance.makerspace, target=instance)
         instance.delete()

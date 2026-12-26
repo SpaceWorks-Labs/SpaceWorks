@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { EventVenueReplacement } from "./EventVenueReplacement";
 import { RefundReceiptAmendDialog } from "./RefundReceiptAmendDialog";
+import { GiftActions } from "./sponsors/GiftActions";
 import { UsageTab } from "./panels/machine/UsageTab";
 
 // space-clock-r7 L1: a year such as 20266 answered "Invalid time value"; each screen now names the date box instead.
@@ -54,6 +55,14 @@ it("replacing an event's room waits for a valid date", async () => {
   expect(screen.getByText("Enter a valid date")).toBeVisible();
   expect(review).toBeDisabled();
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("recording a gift as received says why the button is off", async () => {
+  show(<GiftActions makerspaceId={7} canRecord taxOn={false} gift={{ id: 4, payment_id: 9, status: "pending", amount: "5.00", currency: "usd", donor_name: "Ada", open_claim: null } as never} />);
+  fireEvent.click(screen.getByRole("button", { name: "Mark received" }));
+  fireEvent.change(screen.getByLabelText(/^Received/), { target: { value: "20266-12-20T10:00" } });
+  expect(screen.getByText("Enter a valid date")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Record as received" })).toBeDisabled();
 });
 
 it("logging machine hours asks for a valid date and sends nothing", async () => {

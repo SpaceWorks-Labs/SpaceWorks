@@ -10,6 +10,7 @@ import { GIFT_STATUS, donationStaffApi, invalidateFundraising, type StaffDonatio
 import { fundraisingError } from "./staffSponsorsApi";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { DateBox } from "../../../components/ui/DateBox";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Mode = "cancel" | "return" | "received" | null;
@@ -77,7 +78,7 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
         onChange={event => setMethod(event.target.value)}>{SETTLEMENT_METHODS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Reference (optional)`}<input className="desk-input" maxLength={64}
         value={reference} onChange={event => setReference(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Received`}<input className="desk-input" type="datetime-local" required
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Received`}<DateBox className="desk-input" type="datetime-local" required
         value={receivedAt} onChange={event => setReceivedAt(event.target.value)} /></label>
       <button type="submit" className="desk-button" disabled={received.isPending || !receivedValid}>
         {received.isPending ? t`Saving…` : t`Record as received`}</button>

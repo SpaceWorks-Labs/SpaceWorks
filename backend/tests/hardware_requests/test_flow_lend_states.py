@@ -26,12 +26,13 @@ ALLOWED = {
     "request-return-due": {"accepted", "issued", "partially_returned"},
     "request-return": {"issued", "partially_returned"},
     "guest-admin-request-return": {"issued", "partially_returned"},
+    "request-declare-lost": {"issued", "partially_returned"},  # decision 2129
     "staff-request-cancel": {"pending_approval", "accepted"},
     "staff-loan-renew": {"issued", "partially_returned"},
 }
 DESTINATION = {"request-accept": "accepted", "request-reject": "rejected", "request-issue": "issued",
                "request-return": "returned", "guest-admin-request-return": "returned",
-               "staff-request-cancel": "cancelled"}
+               "staff-request-cancel": "cancelled", "request-declare-lost": "closed_with_issue"}
 
 
 def test_every_staff_command_has_an_allowed_set():

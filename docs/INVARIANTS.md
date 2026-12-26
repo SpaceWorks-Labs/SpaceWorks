@@ -2319,7 +2319,11 @@ domain row -> Payment -> RefundCase -> Refund (the same Payment-first order as `
   release path is `release-deposit`).
 - **Due arithmetic** (`refund_policy.assess`): balance cap first; a space-cancelled event and a booking
   staff cancelled on a member's behalf (`staff_cancelled`, decision 72) owe the full balance; otherwise the area policy band (full / percent / nothing) minus the fee (space currency only)
-  minus refunds already made, floored at zero, rounded DOWN to min(ISO exponent, 2). Policy areas are
+  minus refunds already made, floored at zero, rounded DOWN to min(ISO exponent, 2). Without a policy nothing is owed,
+  with one exception (decision 2396): an event place the SPACE took away (rejected, or cancelled by staff) offers the whole
+  rest (`space_ended_no_policy`) for staff to approve or decline. A person who cancels their own place is offered nothing.
+  Who ended a place is `registration_decision_money.who_ended`: the status `rejected`, or `ended_by` in the latest
+  `event.registration_cancelled` audit entry, which only the server writes. Policy areas are
   `events`, `bookings` and `membership` (owner decision 68, superseding the membership half of #60). No
   per-event override in v1.
 - **Membership terms** (`refund_policy_membership`): a renewal charge raised against term T pays for the
@@ -2355,7 +2359,7 @@ domain row -> Payment -> RefundCase -> Refund (the same Payment-first order as `
   seven days by the mark they leave, and `refund_case_sweeper` repeats them. A new step must leave such a mark and be added
   there. Staff get `refund_needs_check` when the repeated step fails twice in a row (at most weekly), and when refunds that
   name no place already cover what a cancelled place would be owed (`refund_step_notice.py`).
-- **Rejecting a registration owes what a cancellation owes.** Accepting the person again takes an open offer back, and is
+- **Rejecting a registration owes what a cancellation by staff owes.** Accepting the person again takes an open offer back, and is
   refused (`place_refunded`) once the place is void or the money is on its way (`events/registration_decision_money.py`).
 - **One amount is never asked for twice.** An open price-drop item asks for no more than the charge holds beside its waiting
   case (`price_drop/open_items.py`). A part refund beside a smaller waiting case is refused; naming places lets it pass only
@@ -7886,6 +7890,7 @@ responsibility; local purges never delete shared global organizations or foreign
 - **Every refund goes through a staff-approved refund case (#59, #94).** Event cancelled: each paid
   order is owed its full balance (decision 60). One seat cancelled: that seat's share of its line under
   the event's policy (its override, else the space's), less the policy fee; the booking fee is kept.
+  Without a policy a seat staff took away owes its whole share, one its holder gave up nothing (decision 2396).
   A series-pass occurrence cancelled: the pass type's `occurrence_refund_amount`. A cheaper ticket
   type: the difference. Each becomes an append-only `EventOrderDue` and a share on the order's case
   (`payments.services_refund_partial.add_due_share`: grows the active case, else opens one). Nothing

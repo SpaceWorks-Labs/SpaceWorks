@@ -43,4 +43,6 @@ On an unpaid row in **Registrations**, open **Collect payment**, choose how it w
 
 Under **Refund policy**, tick to use this event's own policy and set it. After the first sale it can only become more generous. Refunds stay staff-approved.
 
+Without any refund policy, a paid place you reject or cancel opens a refund case for the full remaining amount. You approve or decline it. If a person cancels their own place, nothing opens.
+
 > **Who can do this:** Event Managers and the Space Manager; desk payments by staff with check-in access.

@@ -41,7 +41,7 @@ Choosing Events during setup does not silently enable hackathons, mentoring, rou
 
 - Audience per event: member, signed-in account or invitation; organizations can be an audience with `events.organization_audience`.
 - Ticket types with public and member prices, sales windows and capacity.
-- Refund policy per space: full refund up to a set time before, then a percentage, then none, with an optional cancellation fee. An event may override it only to be more generous.
+- Refund policy per space: full refund up to a set time before, then a percentage, then none, with an optional cancellation fee. Without a policy, a place the space takes away opens a refund case for the full remaining amount, and a person who cancels their own place is owed nothing unless staff approve their request. An event may override it only to be more generous.
 - Waiver rules for non-members before they are on site (a Space Manager setting, required by default).
 - Minors: `membership.minors` records people under the age of majority and requires a guardian's e-signed consent before registration, check-in or other steps, as the space's minors settings decide.
 - Saved details: a member's answers can be saved to their own account and pre-fill later forms; sensitive fields are saved only if the member opts in.

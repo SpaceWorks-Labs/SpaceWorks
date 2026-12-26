@@ -69,7 +69,9 @@ money. Only a staff approval creates a `Refund`, under the Payment then case row
   member cancelled registration or booking follows that area's `RefundPolicy` (a booking
   staff cancel on a member's behalf is owed in full, `staff_cancelled`)
   (full window, partial window and percent, fee in the space currency, rounded down to
-  min(currency exponent, 2) places, minus anything already refunded). Bookings open the
+  min(currency exponent, 2) places, minus anything already refunded). Without a policy an
+  event place that staff reject or cancel opens a case over the full remaining amount, and a
+  place its holder cancels opens none. Bookings open the
   case in the cancellation's own transaction; the events path is post-commit and a
   missed case is rebuilt by the hourly `rebuild-refund-cases` sweep (beat and beat-less),
   which looks back 7 days but never before the deploy watermark (the apply time of the

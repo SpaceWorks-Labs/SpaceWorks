@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.accounts import rbac
 from apps.accounts.session_issuance import lock_session_user
@@ -100,11 +101,12 @@ def revoke(actor, space):
 def resolve(pk, token):
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token or ""):
         return None
-    return rbac.scope_verified_tenant(
+    row = rbac.scope_verified_tenant(
         MaintenanceCalendarFeed.objects.select_related("user", "makerspace"), pk,
     ).filter(token_digest=hashlib.sha256(token.encode("ascii")).digest(),
         revoked_at__isnull=True,
     ).first()
+    return None if row is None or is_dead(row) else row
 
 
 def render(actor, space):

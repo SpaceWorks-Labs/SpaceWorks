@@ -11,6 +11,7 @@ from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.integrations.firebase_web_config import effective
 from apps.integrations.models_push import PlatformPushSettings
 from apps.integrations.push_fcm import PushProviderError
@@ -72,7 +73,7 @@ def deliver_registration(pk):
 def _deliver(pk, *, context=None):
     row = BrowserFirebaseRegistration.objects.select_related("makerspace", "user").filter(pk=pk).first()
     config = PlatformPushSettings.objects.filter(pk=1).first()
-    if not row or not config or not config.fcm_configured:
+    if not row or not config or not config.fcm_configured or is_dead(row):
         return False
 
     state = effective(config)

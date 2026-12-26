@@ -49,6 +49,7 @@ function removedLines(removed: NotMeResult["removed"]) {
     (removed.calendar_links ?? 0) > 0 && t({ id: "auth.notMe.removedCalendarLinks", message: `We switched off newly made calendar links: ${ph({ count: removed.calendar_links ?? 0 })}.` }),
     (removed.browser_alerts ?? 0) > 0 && t({ id: "auth.notMe.removedBrowserAlerts", message: "We switched off browser notifications. Turn them on again in the browsers you use." }),
     (removed.staff_invitations ?? 0) > 0 && t({ id: "auth.notMe.removedInvitations", message: `We ended open staff invitations sent from your account: ${ph({ count: removed.staff_invitations ?? 0 })}. Send the ones you meant again.` }),
+    (removed.staff_roles ?? 0) > 0 && t({ id: "auth.notMe.removedStaffRoles", message: `We took back staff roles given by invitations sent from your account: ${ph({ count: removed.staff_roles ?? 0 })}.` }),
     olderCalendars(removed),
   ].filter((line): line is string => Boolean(line));
 }
@@ -65,6 +66,7 @@ function plannedLines(removed: NonNullable<NotMeResult["removed"]>) {
     (removed.calendar_links ?? 0) > 0 && t({ id: "auth.notMe.planCalendarLinks", message: `switch off newly made calendar links: ${ph({ count: removed.calendar_links ?? 0 })};` }),
     (removed.browser_alerts ?? 0) > 0 && t({ id: "auth.notMe.planBrowserAlerts", message: "switch off browser notifications in every browser;" }),
     (removed.staff_invitations ?? 0) > 0 && t({ id: "auth.notMe.planInvitations", message: `end open staff invitations sent from your account: ${ph({ count: removed.staff_invitations ?? 0 })};` }),
+    (removed.staff_roles ?? 0) > 0 && t({ id: "auth.notMe.planStaffRoles", message: `take back staff roles given by invitations sent from your account: ${ph({ count: removed.staff_roles ?? 0 })};` }),
   ].filter((line): line is string => Boolean(line));
   return lines.length ? lines : [t({ id: "auth.notMe.planNothing", message: "keep your phone number, providers and passkeys: there is nothing to remove." })];
 }
@@ -126,6 +128,7 @@ export function NotMePage() {
           : result.sign_in_link === "failed" ? t({ id: "auth.notMe.linkFailed", message: "Password sign-in is switched off here and we couldn't email you a sign-in link. Ask the platform administrator to help you back in." })
           : t`We emailed you a code to choose a new password. Use it to sign in again.`}</p>
         {removedLines(result.removed).map(line => <p key={line}>{line}</p>)}
+        {result.closing_later ? <p>{t({ id: "auth.notMe.closingLater", message: "A space could not be changed just now. Links and open invitations there no longer work. They are closed, and staff roles taken back, once the space allows it. Until then, check that space's staff list or ask the platform administrator." })}</p> : null}
         {result.check_spaces ? <p>{t({ id: "auth.notMe.checkSpaces", message: "You have a role in a space. Look through the staff invitations, API clients, devices and report schedules made there in the last days. The managers of your spaces get a notice." })}</p> : null}<p>{resetRule(result)}</p></LiveStatus>}
       content={result.sign_in_link ? <SendLinkAgain token={token} /> : undefined}
       primary={result.sign_in_link || result.deletion_pending || barred ? { label: t`Done`, href: "/" } : { label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;

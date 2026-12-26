@@ -56,6 +56,7 @@ class NotMeRemovedSerializer(serializers.Serializer):
     older_calendar_links = serializers.IntegerField(help_text="Calendar links made before the activity; they stay.")
     staff_invitations = serializers.IntegerField(help_text="Open staff invitations the person sent since the activity.")
     browser_alerts = serializers.IntegerField(help_text="Browsers that got this person's notifications.")
+    staff_roles = serializers.IntegerField(help_text="Staff roles taken back, given by invitations sent since the activity.")
 
 
 class NotMeResultSerializer(serializers.Serializer):
@@ -77,6 +78,9 @@ class NotMeResultSerializer(serializers.Serializer):
         help_text="The account is waiting for deletion: the mail that was requested restores it.")
     linked_elsewhere = serializers.BooleanField(
         help_text="The account was linked to another one. Nothing was changed; the platform administrator can help.")
+    closing_later = serializers.BooleanField(
+        help_text="Something is in a space that refused the change: links and open invitations there no longer work, "
+                  "and it is closed, and a role taken back, once the space allows it.")
     check_spaces = serializers.BooleanField(
         help_text="The person has staff or organization authority and should check what was made in their spaces.")
 

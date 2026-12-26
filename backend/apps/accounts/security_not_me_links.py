@@ -5,6 +5,8 @@ A calendar link is read without signing in, so signing out does not end it. It g
 since the earliest open alert; an older one stays, or every honest calendar would go silent. An open staff
 invitation of that time goes too: an honest one can be sent again. A browser keeps no time of its last opt-in, so
 all of them go with the sessions, as phones that get push messages do (``credential_revocation_helpers``).
+
+A space that refuses the write does not keep anything alive: ``security_not_me_left``.
 """
 
 import logging
@@ -64,11 +66,13 @@ def _invitations(user, since):
 
 def count(user, since):
     """What ends, and how many older calendar links stay. Reads only."""
+    from apps.accounts.security_not_me_left import given
+
     new = sum(rows.count() for rows, _also in _calendars(user, since))
     every = sum(rows.count() for rows in (_live(*item, user) for item in CALENDARS) if rows is not None)
     return {"calendar_links": new, "older_calendar_links": every - new,
             "browser_alerts": sum(rows.count() for rows, _also in _browsers(user)),
-            "staff_invitations": _invitations(user, since).count()}
+            "staff_invitations": _invitations(user, since).count(), "staff_roles": len(given(user, since))}
 
 
 def end(user, since):
@@ -127,19 +131,21 @@ def _end_invitations(user, since, now):
                 audit.record(user, "staff_invitation.revoked", makerspace=row.makerspace, target=row,
                              meta={"reason": "account_secured"})
                 ended += 1
-        except Exception:  # a space that is being moved, as in ``_revoke``
+        except Exception:  # a space that is being moved: ``security_not_me_left`` keeps it dead
             logger.exception("not_me_invitation_not_ended", extra={"invitation_id": row.pk})
     return ended
 
 
 def _revoke(rows, also, now):
-    try:
-        with transaction.atomic():
-            return rows.update(revoked_at=now, **also)
-    except DatabaseError:
-        # A space that is being moved refuses writes. Securing the account must not wait for it.
-        logger.exception("not_me_link_not_ended", extra={"model": rows.model._meta.label})
-        return 0
+    ended = 0
+    for pk in list(rows.values_list("pk", flat=True)):  # one space's refusal must not keep the others alive
+        try:
+            with transaction.atomic():
+                ended += rows.filter(pk=pk).update(revoked_at=now, **also)
+        except DatabaseError:
+            # A space that is being moved refuses writes. Securing the account must not wait for it.
+            logger.exception("not_me_link_not_ended", extra={"model": rows.model._meta.label})
+    return ended
 
 
 def _cancel_merges(user, now):

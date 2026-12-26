@@ -89,6 +89,16 @@ describe("NotMePage", () => {
     expect(screen.getByText(/We ended open staff invitations sent from your account: 2\./)).toBeInTheDocument();
   });
 
+  it("says what was taken back and what a space could not change yet", async () => {
+    answers(200, { ...RESULT, closing_later: true, removed: { phone: false, providers: [], authenticator: false,
+      passkeys: 0, recovery_codes: false, staff_roles: 1 } });
+    render(<NotMePage />);
+    await screen.findByText("take back staff roles given by invitations sent from your account: 1;");
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    expect(await screen.findByText(/We took back staff roles given by invitations sent from your account: 1\./)).toBeInTheDocument();
+    expect(screen.getByText(/A space could not be changed just now\./)).toBeInTheDocument();
+  });
+
   it("shows no such reminder to a member", async () => {
     answers(200, { ...RESULT, check_spaces: false });
     render(<NotMePage />);

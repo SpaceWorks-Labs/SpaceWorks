@@ -24,6 +24,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import login_codes
 from apps.accounts.mfa_challenges import digest
@@ -52,7 +53,7 @@ def _open(token, makerspace_slug, *, lock=False):
         rows = rows.select_for_update(of=("self",))
     row = rows.filter(token_digest=digest(token), makerspace__slug=makerspace_slug).first()
     if (row is None or row.accepted_at or row.revoked_at or row.expires_at <= timezone.now()
-            or row.failed_attempts >= MAX_FAILURES):
+            or row.failed_attempts >= MAX_FAILURES or is_dead(row)):
         raise ValidationError({"detail": GENERIC_ERROR})
     return row
 

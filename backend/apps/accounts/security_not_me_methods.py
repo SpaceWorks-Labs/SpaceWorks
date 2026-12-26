@@ -83,7 +83,7 @@ def summary(found):
     return {"phone": bool(found.get("phone")), "providers": found["providers"],
             **{key: found.get(key, False) for key in ("authenticator", "recovery_codes")},
             **{key: found.get(key, 0) for key in ("calendar_links", "older_calendar_links", "browser_alerts",
-                                                  "staff_invitations")},
+                                                  "staff_invitations", "staff_roles")},
             "passkeys": len(found["passkeys"])}
 
 

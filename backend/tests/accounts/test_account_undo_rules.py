@@ -209,6 +209,7 @@ def test_a_restored_account_without_a_way_in_gets_a_sign_in_link(queries, monkey
 
 def test_every_browser_ends_with_the_sessions(queries, monkeypatch):
     monkeypatch.setattr(security_not_me_links.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(QuerySet, "values_list", lambda rows, *a, **k: [1])  # one live row each, ended one by one
     assert security_not_me_links.end_browsers(User(pk=7), NOW) == 2
     assert [label for label, _values in queries.updated] == [label for label, _also in security_not_me_links.BROWSERS]
     assert all(values["revoked_at"] for _label, values in queries.updated)

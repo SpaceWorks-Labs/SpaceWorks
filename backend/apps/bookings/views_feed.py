@@ -18,6 +18,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.accounts import rbac
 from apps.accounts.session_issuance import lock_session_user
 from apps.audit import services as audit
@@ -156,7 +157,7 @@ class PublicBookingFeedView(APIView):
             raise NotFound()
         hashed = digest(raw_token)
         row = _feeds(space).select_related('user').filter(token_digest=hashed, revoked_at__isnull=True).first()
-        if row is None or not hmac.compare_digest(bytes(row.token_digest), hashed):
+        if row is None or not hmac.compare_digest(bytes(row.token_digest), hashed) or is_dead(row):
             raise NotFound()
         require_active_account(row.user, space)
         if rbac.personal_notification_membership_refused(row.user, space.pk):

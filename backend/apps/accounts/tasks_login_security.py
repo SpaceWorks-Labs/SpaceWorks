@@ -46,4 +46,7 @@ def purge_login_security_telemetry():
 
 @shared_task(name="apps.accounts.tasks_login_security.purge_login_security_task")
 def purge_login_security_task():
+    from apps.accounts.security_not_me_left import close_all
+
+    close_all()  # links a "this wasn't me" could not mark while their space refused writes
     return purge_login_security_telemetry()

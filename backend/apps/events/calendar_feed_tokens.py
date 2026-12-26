@@ -12,6 +12,7 @@ import secrets
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.accounts.session_issuance import lock_session_user
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
@@ -69,6 +70,6 @@ def resolve(space, raw, kind):
     digest = token_digest(raw)
     row = PersonalCalendarFeed.objects.select_related("user").filter(
         makerspace=space, kind=kind, token_digest=digest, revoked_at__isnull=True).first()
-    if row is None or not hmac.compare_digest(bytes(row.token_digest), digest):
+    if row is None or not hmac.compare_digest(bytes(row.token_digest), digest) or is_dead(row):
         return None
     return row

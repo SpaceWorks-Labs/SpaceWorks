@@ -453290,6 +453290,10 @@
                     "browser_alerts": {
                         "type": "integer",
                         "description": "Browsers that got this person's notifications."
+                    },
+                    "staff_roles": {
+                        "type": "integer",
+                        "description": "Staff roles taken back, given by invitations sent since the activity."
                     }
                 },
                 "required": [
@@ -453301,7 +453305,8 @@
                     "phone",
                     "providers",
                     "recovery_codes",
-                    "staff_invitations"
+                    "staff_invitations",
+                    "staff_roles"
                 ]
             },
             "NotMeRequest": {
@@ -453374,6 +453379,10 @@
                         "type": "boolean",
                         "description": "The account was linked to another one. Nothing was changed; the platform administrator can help."
                     },
+                    "closing_later": {
+                        "type": "boolean",
+                        "description": "Something is in a space that refused the change: links and open invitations there no longer work, and it is closed, and a role taken back, once the space allows it."
+                    },
                     "check_spaces": {
                         "type": "boolean",
                         "description": "The person has staff or organization authority and should check what was made in their spaces."
@@ -453381,6 +453390,7 @@
                 },
                 "required": [
                     "check_spaces",
+                    "closing_later",
                     "deletion_pending",
                     "email_restored",
                     "linked_elsewhere",

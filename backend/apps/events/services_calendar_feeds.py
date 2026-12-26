@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.accounts.session_issuance import lock_session_user
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
@@ -101,6 +102,6 @@ def resolve_feed(raw_token):
     feed = MemberCalendarFeed.objects.select_related(
         "membership__makerspace", "membership__user"
     ).filter(token_digest=digest, revoked_at__isnull=True).first()
-    if feed is None or not hmac.compare_digest(bytes(feed.token_digest), digest):
+    if feed is None or not hmac.compare_digest(bytes(feed.token_digest), digest) or is_dead(feed):
         return None
     return feed

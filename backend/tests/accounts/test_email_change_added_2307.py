@@ -112,7 +112,7 @@ def test_calendar_links_browsers_and_a_merge_in_progress_end(mail, django_captur
     assert old.revoked_at is None and renewed.revoked_at and machines.revoked_at and browser.revoked_at
     assert merge.state == "cancelled" and merge.cancelled_at
     assert security_not_me_links.count(user, timezone.now() - timedelta(days=1)) == {
-        "calendar_links": 0, "older_calendar_links": 1, "browser_alerts": 0, "staff_invitations": 0}
+        "calendar_links": 0, "older_calendar_links": 1, "browser_alerts": 0, "staff_invitations": 0, "staff_roles": 0}
 
 
 def test_an_unproven_old_address_is_told_without_a_link(mail, django_capture_on_commit_callbacks):  # noqa: F811

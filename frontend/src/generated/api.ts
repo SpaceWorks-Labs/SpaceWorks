@@ -22506,6 +22506,7 @@ export type NotMeRemoved = {
   "older_calendar_links": number;
   "staff_invitations": number;
   "browser_alerts": number;
+  "staff_roles": number;
 };
 
 export type NotMeRequest = {
@@ -22523,6 +22524,7 @@ export type NotMeResult = {
   "sign_in_link": SignInLinkEnum | NullEnum | null;
   "deletion_pending": boolean;
   "linked_elsewhere": boolean;
+  "closing_later": boolean;
   "check_spaces": boolean;
 };
 

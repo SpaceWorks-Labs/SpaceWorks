@@ -34,7 +34,7 @@ def test_a_notice_carries_no_link_and_goes_to_the_address_given(mails, what):
 
 
 REMOVED = {"phone": False, "providers": ["google"], "authenticator": False, "passkeys": 1,
-           "recovery_codes": False, "calendar_links": 0, "browser_alerts": 0, "staff_invitations": 0,
+           "recovery_codes": False, "calendar_links": 0, "browser_alerts": 0, "staff_invitations": 0, "staff_roles": 0,
            "sign_in_link": False}
 PAGE = ("page", "Check this account's phone number, sign-in providers and two-step sign-in too: changing the address "
                 "leaves them as they are.")

@@ -2,6 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
+import { keyed, sendOnce } from "../../eventProgramme/useOperationId";
+import { StructuredApiError } from "../../../../lib/api/errors";
 import { imageUploadMime } from "../../../../components/ui/galleryUpload";
 import { loadDocumentInWindow } from "../../machineDocumentsApi";
 import { machineKeys } from "../../machinesApi";
@@ -186,22 +188,24 @@ export function useDeactivateMaintenanceSchedule(makerspaceId: number, machineId
 
 export function useLogMaintenance(makerspaceId: number, machineId: number) {
   const client = useQueryClient();
+  const refresh = () => Promise.all([
+    client.invalidateQueries({ queryKey: maintenanceKeys.logs(machineId) }),
+    client.invalidateQueries({ queryKey: maintenanceKeys.schedules(machineId) }),
+    client.invalidateQueries({ queryKey: machineKeys.detail(machineId) }),
+    client.invalidateQueries({ queryKey: machineKeys.all }),
+    client.invalidateQueries({ queryKey: ["dashboard", makerspaceId] }),
+    client.invalidateQueries({ queryKey: ["machine-lockout", machineId] }),
+    client.invalidateQueries({ queryKey: ["machine-downtime", machineId] }),
+  ]);
   return useMutation({
-    mutationFn: (input: LogInput) =>
+    // money-once: a log with a cost is money, so the same log after a lost answer keeps its key and is booked once.
+    mutationFn: (input: LogInput) => sendOnce(`maintenance-log:${machineId}`, input, key =>
       staffRequest<MaintenanceLog>(logPath(makerspaceId, machineId), {
-        method: "POST", body: JSON.stringify(input),
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: maintenanceKeys.logs(machineId) }),
-        client.invalidateQueries({ queryKey: maintenanceKeys.schedules(machineId) }),
-        client.invalidateQueries({ queryKey: machineKeys.detail(machineId) }),
-        client.invalidateQueries({ queryKey: machineKeys.all }),
-        client.invalidateQueries({ queryKey: ["dashboard", makerspaceId] }),
-        client.invalidateQueries({ queryKey: ["machine-lockout", machineId] }),
-        client.invalidateQueries({ queryKey: ["machine-downtime", machineId] }),
-      ]);
-    },
+        method: "POST", body: JSON.stringify(input), ...keyed(key),
+      })),
+    onSuccess: async () => { await refresh(); },
+    // A lost answer may have been saved, so the lists are loaded again; a refusal changed nothing.
+    onError: async error => { if (!(error instanceof StructuredApiError)) await refresh(); },
   });
 }
 

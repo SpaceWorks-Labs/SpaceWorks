@@ -11,6 +11,7 @@ import type { Makerspace } from "../panels/shared";
 import { opsQueryState } from "../opsPresentation";
 import { StepDialog } from "./StepDialog";
 import { useSubjectOptions } from "./subjectsApi";
+import { keyed, sendOnce } from "../eventProgramme/useOperationId";
 import { COST_METHODS } from "../panels/machine/MaintenanceCostInput";
 import { MaintenanceFeedControl } from "../panels/machine/MaintenanceFeedControl";
 
@@ -49,9 +50,12 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
   const itemMaintenanceOn = capabilityOn(makerspace, "inventory.maintenance");
   const subjectVisible = (subjectType: string) => subjectType === "bookable_space" || itemMaintenanceOn;
   const run = useMutation({
-    mutationFn: ({ due, body }: { due: Due; body: Record<string, unknown> }) => staffRequest(due.kind === "machine"
-      ? `/admin/maintenance/schedules/${due.id}/run` : `/admin/subject-maintenance/${due.id}/run`, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: () => { setRunning(null); void client.invalidateQueries({ queryKey: key }); },
+    mutationFn: ({ due, body }: { due: Due; body: Record<string, unknown> }) => {
+      const path = due.kind === "machine" ? `/admin/maintenance/schedules/${due.id}/run` : `/admin/subject-maintenance/${due.id}/run`;
+      return sendOnce(path, body, sent => staffRequest(path, { method: "POST", body: JSON.stringify(body), ...keyed(sent) })); // money-once
+    },
+    onSuccess: () => setRunning(null),
+    onSettled: () => { void client.invalidateQueries({ queryKey: key }); }, // after a lost answer too: it may have been saved
   });
   const rows: Due[] = [
     ...(query.data?.machine_schedules ?? []).map(row => ({ kind: "machine" as const, id: row.id, label: row.machine_name, description: row.description, next_due: row.next_due, machine: row })),

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Makerspace } from "../panels/shared";
 import { MaintenanceView } from "./MaintenanceView";
+import { answers } from "../../../test/lostAnswers";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async () => ({ ...(await vi.importActual<object>("../../../lib/api")), staffRequest }));
@@ -82,4 +83,20 @@ describe("MaintenanceView calendar feed (decision 220(d)3)", () => {
     expect(await screen.findByText("Oil the column")).toBeInTheDocument();
     expect(screen.queryByText("Maintenance calendar control")).toBeNull();
   });
+});
+
+it("money-once: the same run after a lost answer keeps its key, and the list is loaded again", async () => {
+  const sent = answers(staffRequest, "/admin/subject-maintenance/5/run", ["lost", {}], () => ({ machine_schedules: [], schedules: [schedule()] }));
+  show(true);
+  fireEvent.click(await screen.findByRole("button", { name: /^Oil the column/ }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("What was done"), { target: { value: "Oiled" } });
+  fireEvent.change(dialog.getByLabelText("Cost (optional)"), { target: { value: "30" } });
+  const reads = staffRequest.mock.calls.length;
+  fireEvent.click(dialog.getByRole("button", { name: "Log maintenance" }));
+  expect(await dialog.findByText(/Your change may already be saved/)).toBeInTheDocument();
+  await waitFor(() => expect(staffRequest.mock.calls.length).toBeGreaterThan(reads + 1));
+  fireEvent.click(dialog.getByRole("button", { name: "Log maintenance" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(sent.keys()[1]).toBe(sent.keys()[0]);
 });

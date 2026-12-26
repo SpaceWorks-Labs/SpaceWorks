@@ -105,6 +105,12 @@ curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/downloa
 **The settings changed since they were last applied?** The update stops before it changes anything and prints the command
 to run. It prints the full command for 0.9.x, which has no `apply-settings.sh`. Then run the installer again.
 
+**Memory and time for the database step.** The update runs one short-lived `migrate` container that now may use 2048 MB
+(it was 768 MB). If your `.env` sets `SPACEWORKS_MIGRATION_MEM_LIMIT` lower than `2048m`, remove that line or raise it.
+The server needs at least 2 GB of RAM plus 2 GB of swap; 4 GB is recommended. The website, API and background jobs start
+only when this step has finished. It can take up to 45 minutes on a small server. If it is stopped for lack of memory
+(exit code 137), the installer names the setting to raise; then run the same command again.
+
 **Make a new backup right after the update.** A whole-server backup from 0.9.x cannot be restored on 1.0.0 or newer. In
 the staff console open **Platform > Data & recovery > Backup & restore**, choose **Whole platform**, press **Create full
 deployment archive** and download it. Then
@@ -138,7 +144,8 @@ Before it stops the app, the updater names these if your server has them. Nothin
   keeps one place and cancels the other: a paid place is kept before an unpaid one, then the attended one. The unpaid
   charge of the cancelled place is cancelled; money paid on an open checkout page after that is flagged to staff as a
   late payment. If both places were paid, the update opens a full refund case for the cancelled one; staff approve or
-  decline it, and nothing is paid back by itself.
+  decline it, and nothing is paid back by itself. These cases are made without an audit log entry or a notice, so look
+  in the refund queue after the update.
   Certificates and check-in times stay on the record, but a cancelled place no longer shows as attended. At its end the
   updater prints a `SpaceWorks pre-1.0 repair:` line with the number of each cancelled registration, charge and refund
   case.
@@ -222,7 +229,35 @@ Before 1.0.0 a space manager could set or see the password of a member. Now only
 
 A candidate build was never a published tag, so the updater cannot select it as the installed release. Treat it as a source build: back up, then update to the published 1.0.0 tag. Only the migrations listed below are new relative to the candidate tree.
 
+If your server already had refund cases before this update, missed cases from the seven days before it can arrive
+together, so the refund queue may be longer than usual once. A server updated from 0.9.x does not look back before the
+update.
+
 ## Review changed behavior and settings
+
+**Protected-data encryption is off unless you turn it on** (`PII_ENCRYPTION_ENABLED`, default `False`). Without it the
+server cannot collect ages: events that already ask for an age keep taking registrations without that question, and
+staff are told so on the form. Turning encryption on takes planned steps; see [protected-data
+encryption](scoped-pii-encryption.md).
+
+**Refunds are checked again in the background.** When a cancelled or rejected event place, pass or prepaid machine job
+should have led to a refund decision but that step failed, SpaceWorks finds it within about an hour and adds it to your
+refund queue. It does not send money back by itself. Finance staff are told when a refund needs checking. A refund the
+payment provider has still not confirmed after 30 days stays shown as pending and is asked about once a week; check it
+with the provider. It cannot be marked as settled by hand.
+
+**A charge kept for a rejected or waiting-listed registration cannot be paid** until the person has a place again.
+
+**Evidence photos of an archived space do not expire.** An archived space does not stop the photo clean-up of the other
+spaces.
+
+**Known limits.**
+
+- A prepaid machine job that finished below its quote should open a refund case for the difference. If that step fails it
+  is not tried again, so compare quote and final price and refund by hand where needed.
+- After a registration is rejected, a payment sheet already open in the phone app can still be paid. Money that arrives
+  more than seven days after the rejection, there or on a payment page the provider would not close, is recorded without
+  a refund case.
 
 **Automatic backups that are off are reported.** If you have not turned on automatic backups, the superadmins get one mail
 about it, and another every 30 days. Turn them on under **Backup & restore**. If you back the server up another way, set

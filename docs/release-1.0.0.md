@@ -176,6 +176,9 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 ### Needs your action
 
 - **Read the [upgrade guide](upgrade-to-1.0.0.md) first.** It has the steps, the settings to check and what cannot be undone.
+- **Make a new backup right after the update.** A whole-server backup from 0.9.x cannot be restored on 1.0.0 or newer.
+- **Give the database step room.** The `migrate` container may now use 2048 MB (`SPACEWORKS_MIGRATION_MEM_LIMIT`; remove
+  a lower value from `.env`). A first install builds the database and can take up to 45 minutes on a small server.
 - **Reload open check-in pages.** A check-in page that was left open during the update must be reloaded before the next event.
 - **Open a personal data window before you look for a person in `/control/`.** Without one, the search leaves out names,
   addresses and phone numbers and says so, and notes about one person are hidden. The help article "Work inside a space" shows how.
@@ -198,6 +201,12 @@ A separate Inventory page and makerspace overview, light mode by default, delega
   projects, event feedback and quizzes the answers from the backup come back. The preview says so before you start.
 - **Refunds** after cancelled events, places and bookings are followed up automatically. Staff are told when one needs their
   attention.
+- **Missed refund decisions** for cancelled or rejected places, passes and prepaid machine jobs are found within about an
+  hour and added to the refund queue. No money is sent back by itself. A refund the provider has not confirmed after 30
+  days is asked about once a week, and staff are told to check it.
+- **Ages** can only be collected with protected-data encryption on, which is off by default on your own server. Without
+  it, older events take registrations without the age question.
+- **Archived spaces.** Their evidence photos do not expire, and they do not stop the photo clean-up of other spaces.
 - **Former members** can see and pay their own old charges online. Nothing else opens for them, and paying does not bring
   the membership back.
 - **Walk-ins.** The desk can send a walk-in a link to make their own account. Their loans stay with them.
@@ -212,6 +221,13 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Saved once.** Pressing Save again after a lost connection no longer books maintenance or machine use twice.
 - **Machines.** Offline, starting a job at a machine fails at once and does not happen later.
 - **Settings file.** Lists in `.env` may have spaces after the commas.
+
+### Known limits
+
+- If opening the refund case for a prepaid machine job that finished below its quote fails, it is not tried again.
+- A payment sheet already open in the phone app stays payable after a rejection, and money that arrives more than seven
+  days after the rejection is recorded without a refund case. The [upgrade
+  guide](upgrade-to-1.0.0.md#review-changed-behavior-and-settings) has the details.
 
 ## Verification status
 

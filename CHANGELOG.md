@@ -21,6 +21,11 @@ carries the design rule each change introduced.
 its changes ship in 1.0.0 and its section is kept as history. Notes: [release](docs/release-1.0.0.md),
 [upgrade](docs/upgrade-to-1.0.0.md), [security verification](docs/security-summary-0.12.0.md).
 
+**Before you update.** A whole-server backup from 0.9.x cannot be restored on 1.0.0; make a new one right after the
+update. The `migrate` step may now use 2048 MB (`SPACEWORKS_MIGRATION_MEM_LIMIT`), and a first install can take up to 45
+minutes. Ages are collected only with protected-data encryption on (off by default). The [upgrade
+guide](docs/upgrade-to-1.0.0.md#review-changed-behavior-and-settings) lists refund follow-up and known limits.
+
 **Images.** 1.0.0 publishes exactly two images, `spaceworks-backend` and `spaceworks-frontend` (amd64 and arm64).
 The all-in-one image is retired and `ghcr.io/spaceworks-labs/spaceworks-allinone` has been removed from the
 registry (no installation used it). A single-box install must move to standard containers before updating —

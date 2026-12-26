@@ -78,5 +78,9 @@ def test_artwork_finalization_retries_return_the_same_resource_without_more_stor
     before, objects, storage_calls = command.effects(), deepcopy(fake.objects), list(calls)
     retry = command.send()
     assert (retry.status_code, retry.json()) == (200, first.json())
-    assert fake.objects == objects and calls == storage_calls and len(fake.puts) == 1
+    assert fake.objects == objects and len(fake.puts) == 1
+    # An event retry may sweep a staging upload that an earlier cleanup left behind, and touches nothing else.
+    swept = calls[len(storage_calls):]
+    assert calls[:len(storage_calls)] == storage_calls and bool(swept) == (owner == "event")
+    assert all(call == "client" or call[1] == "staging/" + row.object_key for call in swept), swept
     unchanged(before)

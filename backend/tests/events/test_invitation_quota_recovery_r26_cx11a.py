@@ -17,7 +17,8 @@ from apps.managed_hosting.platform_limits import platform_used
 from apps.space_controls.write_policy import _permits
 from tests.events.invitation_recovery_support_r26 import held_invitation, frozen, original_intent
 
-pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events,
+              pytest.mark.usefixtures("events_rail")]  # the pending order must hold its seat (decision 2144)
 
 
 @pytest.mark.parametrize("older", [False, True], ids=["this-month", "long-pause"])

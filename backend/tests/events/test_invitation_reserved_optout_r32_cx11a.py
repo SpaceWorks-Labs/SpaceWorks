@@ -20,7 +20,8 @@ from tests.events.test_invitation_credential_quota_r30_cx11a import (
 from tests.events.test_invitation_transport_provenance_r31_cx11a import token_from
 from tests.modules.test_switch_matrix_objects_ev_support import no_writes
 
-pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events,
+              pytest.mark.usefixtures("events_rail")]  # the pending order must hold its seat (decision 2144)
 
 
 @pytest.mark.parametrize("kind", ["tickets", "pass"])

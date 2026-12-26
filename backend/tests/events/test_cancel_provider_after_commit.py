@@ -12,7 +12,8 @@ from apps.payments import reconciliation
 
 from .test_checkout_holds import place, ticketed_event, verified
 
-pytestmark = pytest.mark.django_db(transaction=True)
+# The sweep finds an order by its seat hold, which only a live rail creates (decision 2144).
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("events_rail")]
 
 
 @pytest.mark.parametrize("path", ["buyer", "event", "sweep"])

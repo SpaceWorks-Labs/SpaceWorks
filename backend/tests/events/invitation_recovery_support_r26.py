@@ -6,15 +6,12 @@ from apps.integrations.models import EmailLog
 from apps.payments.models import ManualSettlement
 from tests.events.orders_helpers import settle_offline
 from tests.events.test_paid_order_paused_settlement_r23_cx11a import suspend
-from tests.events.test_settlement_invitation_delivery_r25_cx11a import named_order
+from tests.events.test_settlement_invitation_delivery_r25_cx11a import name_somebody_else, named_order
 
 
 def held_invitation(kind):
     world = named_order(kind)
-    seat = world.order.seats.order_by("pk").first()
-    world.order.seats.exclude(pk=seat.pk).update(attendee_email="")
-    seat.attendee_email = "r26-attendee@example.org"
-    seat.save(update_fields=["attendee_email"])
+    seat = name_somebody_else(world, "r26-attendee@example.org")
     with transaction.atomic():
         transaction.on_commit(lambda: suspend(world))
         settle_offline(world.payment, world.staff)

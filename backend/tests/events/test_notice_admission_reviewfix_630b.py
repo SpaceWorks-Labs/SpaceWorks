@@ -15,7 +15,8 @@ from tests.events.invitation_recovery_support_r26 import held_invitation
 from tests.l2_local.helpers import on
 from tests.l2_local.test_approval_digest import pending_space
 
-pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events,
+              pytest.mark.usefixtures("events_rail")]  # the pending order must hold its seat (decision 2144)
 
 
 def _gone_event():

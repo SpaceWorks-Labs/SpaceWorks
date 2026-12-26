@@ -10,6 +10,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.db import connection, transaction
 
 from apps.audit.models import AuditLog
+from apps.audit.services import record
 from apps.events.orders_claims import find_claim
 from apps.events.orders_settlement import settle_paid_order
 from apps.events.models import EventCheckoutHold, EventPassType
@@ -56,6 +57,20 @@ def named_order(kind):
         seats=list(order.seats.order_by("pk").values_list("pk", "event_id")))
 
 
+def name_somebody_else(world, address):
+    """The buyer gives every place away and names one person, with the marks `assign_attendees` leaves behind.
+
+    A place nobody was named for is the buyer's own and is filled when the order is paid.
+    """
+    world.order.seats.update(attendee_email="", buyer_seat=False)
+    seat = world.order.seats.order_by("pk").first()
+    seat.attendee_email = address
+    seat.save(update_fields=["attendee_email"])
+    record(world.buyer, "event.order_attendees_updated", makerspace=world.space, target=world.order,
+           meta={"order_id": world.order.pk, "seats": [pk for pk, _event in world.seats]})
+    return seat
+
+
 @pytest.mark.parametrize("kind", ["tickets", "pass"])
 @pytest.mark.parametrize("paused", [False, True], ids=["active", "suspended"])
 def test_settled_named_seat_has_one_recoverable_redacted_invitation(kind, paused, monkeypatch, settings):
@@ -86,11 +101,8 @@ def test_settled_named_seat_has_one_recoverable_redacted_invitation(kind, paused
         while queued:
             deliver_email_task.apply(args=[queued.pop(0)])
     world = named_order(kind)
-    seat = world.order.seats.order_by("pk").first()
     address = "named-attendee@example.org"
-    world.order.seats.exclude(pk=seat.pk).update(attendee_email="")
-    seat.attendee_email = address
-    seat.save(update_fields=["attendee_email"])
+    seat = name_somebody_else(world, address)
     before_transport = len(transports)
     assert len(world.seats) == (3 if kind == "pass" else 1)
     assert (world.order.total, world.payment.amount, world.payment.status) == (

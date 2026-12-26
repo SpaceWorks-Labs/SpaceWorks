@@ -20,9 +20,10 @@ from apps.managed_hosting.platform_limits import platform_used
 from apps.space_controls.write_policy import _permits
 from tests.events.invitation_recovery_support_r26 import frozen, original_intent
 from tests.events.orders_helpers import settle_offline
-from tests.events.test_settlement_invitation_delivery_r25_cx11a import named_order
+from tests.events.test_settlement_invitation_delivery_r25_cx11a import name_somebody_else, named_order
 
-pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events,
+              pytest.mark.usefixtures("events_rail")]  # the pending order must hold its seat (decision 2144)
 
 
 @pytest.mark.parametrize("kind", ["tickets", "pass"])
@@ -32,10 +33,7 @@ def test_active_invitation_requires_one_canonical_reservation_before_retry_claim
         kind, quota, exhausted, settings, monkeypatch):
     monkeypatch.setattr(EmailMultiAlternatives, "send", lambda *args, **kwargs: 1)
     world = named_order(kind)
-    world.seat = world.order.seats.order_by("pk").first()
-    world.order.seats.exclude(pk=world.seat.pk).update(attendee_email="")
-    world.seat.attendee_email = "active-r27@example.org"
-    world.seat.save(update_fields=["attendee_email"])
+    world.seat = name_somebody_else(world, "active-r27@example.org")
     settings.MANAGED_PLANS_ENABLED = True
     settings.PLATFORM_DOMAIN_SUFFIX = ".space-works.test"
     SpaceHostingType.objects.update_or_create(makerspace=world.space, defaults={"hosting_type": "hosted"})

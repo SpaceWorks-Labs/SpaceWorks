@@ -13,9 +13,9 @@ describe("payloadFromForm", () => {
     for (const key of ["kit_components", "is_consumable", "public_show_expected_back", "event_only", "total_quantity", "available_quantity"]) expect(payload).not.toHaveProperty(key);
   });
   it("sends a missing category as null", () => expect(payloadFromForm(emptyForm, false).category).toBeNull());
-  it("includes quantities only on request, treating blanks as 0", () => {
+  it("includes quantities only on request, and never treats blanks as 0 (decision 2273)", () => {
     expect(payloadFromForm({ ...emptyForm, total_quantity: "8", available_quantity: "5" }, true)).toMatchObject({ total_quantity: 8, available_quantity: 5 });
-    expect(payloadFromForm({ ...emptyForm, total_quantity: "", available_quantity: "" }, true)).toMatchObject({ total_quantity: 0, available_quantity: 0 });
+    expect(payloadFromForm({ ...emptyForm, total_quantity: "", available_quantity: "" }, true)).toMatchObject({ total_quantity: Number.NaN, available_quantity: Number.NaN });
   });
   it("includes the lane L12 flags and kit components exactly when the form carries them, even when false or empty", () => {
     const payload = payloadFromForm({ ...emptyForm, is_consumable: false, public_show_expected_back: false, event_only: false, kit_components: [] }, false);

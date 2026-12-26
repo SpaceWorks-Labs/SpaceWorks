@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
@@ -11,7 +12,8 @@ vi.mock("./AppRoutes", () => ({ AppRoutes: () => <p>Routes</p> }));
 vi.mock("./features/auth/ReauthenticationDialog", () => ({ ReauthenticationDialog: () => null }));
 
 it("shows the paused page for a paused own-domain space", () => {
-  render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
+  // The paused page links the legal pages, which read the server.
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/"]}><App /></MemoryRouter></QueryClientProvider>);
   expect(screen.getByText("This space is paused")).toBeInTheDocument();
   expect(screen.queryByText("Site unavailable")).toBeNull();
 });

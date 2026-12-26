@@ -17,7 +17,7 @@ from apps.payments.models import Payment, Refund
 from apps.payments.money import AmountNotCapturable, quantize_money, to_provider_minor_units
 from apps.payments.providers import PaymentsUnavailable, RefundRequest, get_provider
 from apps.payments.refund_dispatch_lookup import flag_duplicate_refund, follow_sent_refund
-from apps.payments.refund_reversal import record_late_failure, reopen_voided_cases
+from apps.payments.refund_reversal import paid_after_all, record_late_failure, return_direct_refund
 from apps.payments.resolution import source_for_payment
 from apps.payments.unit_payer_scope import require_payer_in_scope
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
@@ -101,8 +101,7 @@ def _open_refund(payment, *, amount, reason, actor, idempotency_key="", seat_ids
                     raise RefundCaseConflict(gettext("That Idempotency-Key was used for a different refund."),
                                              "idempotency_key_reused")
                 return prior
-        if not seat_ids:
-            refuse_smaller_case(locked, amount)
+        refuse_smaller_case(locked, amount, seat_ids)
         places = places_for(locked, amount, seat_ids=seat_ids)
         refund = open_refund_locked(locked, amount=amount, reason=reason, actor=actor, request_key_hash=key_hash)
         name_places(refund, places, actor=actor)
@@ -290,11 +289,12 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
                 cases = approve_released_cases(released, locked, actor=actor)
             notify_approved(cases)
             if late:
+                paid_after_all(locked, actor=actor)
                 void_exhausted_cases(locked.payment, actor=actor, refund=locked)
                 flag_duplicate_refund(locked, actor=actor)
         else:
             # Synchronous refusal or a later webhook: the approved case goes back to
             # staff for a retry or a decline (R2), whichever path reports the failure.
             mark_approval_failed(cases, locked, actor=actor)
-            reopen_voided_cases(locked, actor=actor)
+            return_direct_refund(locked, cases, actor=actor)
         return locked

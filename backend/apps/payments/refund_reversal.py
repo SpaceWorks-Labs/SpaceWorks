@@ -4,11 +4,13 @@ The settled row is never edited. A FAILED row amends it, which takes it out of e
 total (so the balance reopens), its credit note is offset, and staff get the case back.
 """
 
+from decimal import Decimal
+
 from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
-from apps.payments.models import Refund, RefundCase
+from apps.payments.models import Payment, Refund, RefundCase
 
 
 def record_late_failure(refund, cases, *, actor):
@@ -58,10 +60,64 @@ def reopen_voided_cases(refund, *, actor):
     return [case]
 
 
+def return_direct_refund(refund, cases, *, actor):
+    """A refund staff sent outside every case did not go through. While it was on its way its money counted
+    as gone, so a cancellation in that time was offered too little or nothing: staff decide about it now.
+
+    Caller holds the Payment lock. A refusal in the same request is shown to whoever pressed the button and
+    needs no case, unless the booking or the place ended in between."""
+    from apps.payments.services_refund_cases import _active, _notify
+
+    if reopen_voided_cases(refund, actor=actor) or cases or refund.capture_payment_key:
+        return
+    payment = refund.payment
+    answered_at_once = not refund.external_refund_id and refund.not_found_at is None
+    if answered_at_once and not _ended_since(payment, refund.created_at):
+        return
+    active = _active(payment)
+    if active is None:
+        _open_failed_case(payment, refund, actor=actor)
+        return
+    _add_failed_amount(payment, active, refund, actor)
+    _notify(active, "refund_due_opened")
+
+
+def _ended_since(payment, when):
+    """A booking or a place of an order ended after `when`. The sweep finds registrations and terms itself."""
+    from apps.separability.tombstones import app_is_tombstoned
+
+    if payment.subject_type == Payment.SubjectType.BOOKING and not app_is_tombstoned("bookings"):
+        from apps.bookings.models import Booking
+        return Booking.objects.filter(pk=payment.subject_id, cancelled_at__gte=when).exists()
+    if payment.subject_type == Payment.SubjectType.EVENT_ORDER and not app_is_tombstoned("events"):
+        from apps.events.models import EventOrderSeat
+        return EventOrderSeat.objects.filter(order_id=payment.subject_id, voided_at__gte=when).exists()
+    return False
+
+
+def paid_after_all(refund, *, actor):
+    """The provider made a refund that was given up: what the waiting case owed for it is paid."""
+    from apps.payments.refund_case_money import shares_of
+    from apps.payments.services_refund_cases import _active, record_case
+
+    case = _active(refund.payment)
+    shares = shares_of(case) if case is not None else []
+    kept = [share for share in shares if not (
+        share.get("reason_code") == RefundCase.ReasonCode.PROVIDER_REFUND_FAILED and share.get("refund_id") == refund.pk)]
+    if len(kept) == len(shares):
+        return
+    gone = sum(Decimal(share["share"]) for share in shares if share not in kept)
+    case.due_amount = max(case.due_amount - gone, Decimal("0"))
+    case.policy_snapshot = {**case.policy_snapshot, "shares": kept}
+    case.save(update_fields=["due_amount", "policy_snapshot", "updated_at"])
+    case.payment = refund.payment
+    record_case(actor, "payment.refund_case_updated", case, due_amount=str(case.due_amount),
+                reason_code=RefundCase.ReasonCode.PROVIDER_REFUND_FAILED)
+
+
 def _return_to_staff(payment, failed, cases, *, actor):
     """Put the retry-or-decline work back in the queue, opening a case when there was none."""
-    from apps.payments.refund_policy import area_for
-    from apps.payments.services_refund_cases import mark_approval_failed, record_case
+    from apps.payments.services_refund_cases import mark_approval_failed
 
     reopen_voided_cases(failed.amends, actor=actor)  # it owes again, and the failed amount joins it below
     separate = any(case.separate_capture for case in cases)
@@ -73,19 +129,27 @@ def _return_to_staff(payment, failed, cases, *, actor):
         _add_failed_amount(payment, active, failed, actor)
     targets = [active] if active is not None else list(cases)
     if not targets:
-        case = RefundCase.objects.create(
-            payment=payment, kind=RefundCase.Kind.REQUEST, area=area_for(payment),
-            reason_code=RefundCase.ReasonCode.PROVIDER_REFUND_FAILED, due_amount=failed.amount,
-            approved_amount=failed.amount, status=RefundCase.Status.APPROVAL_FAILED,
-        )
-        record_case(actor, "payment.refund_case_opened", case, due_amount=str(failed.amount),
-                    reason_code=case.reason_code)
-        targets = [case]
+        _open_failed_case(payment, failed, actor=actor)
+        return
     for case in targets:
         case.payment = payment
         case.refund = failed
         case.save(update_fields=["refund", "updated_at"])
     mark_approval_failed(targets, failed, actor=actor)
+
+
+def _open_failed_case(payment, failed, *, actor):
+    from apps.payments.refund_policy import area_for
+    from apps.payments.services_refund_cases import mark_approval_failed, record_case
+
+    case = RefundCase.objects.create(
+        payment=payment, kind=RefundCase.Kind.REQUEST, area=area_for(payment), refund=failed,
+        reason_code=RefundCase.ReasonCode.PROVIDER_REFUND_FAILED, due_amount=failed.amount,
+        approved_amount=failed.amount, status=RefundCase.Status.APPROVAL_FAILED,
+    )
+    record_case(actor, "payment.refund_case_opened", case, due_amount=str(failed.amount),
+                reason_code=case.reason_code)
+    mark_approval_failed([case], failed, actor=actor)
 
 
 def _add_failed_amount(payment, case, failed, actor):
@@ -94,7 +158,7 @@ def _add_failed_amount(payment, case, failed, actor):
     from apps.payments.services_refund_cases import record_case
 
     total = round_down(min(case.due_amount + failed.amount, refundable_balance(payment)), payment.currency)
-    facts = {"rule": "provider_refund_failed", "share": str(failed.amount), "refund_id": failed.amends_id,
+    facts = {"rule": "provider_refund_failed", "share": str(failed.amount), "refund_id": failed.amends_id or failed.pk,
              "reason_code": RefundCase.ReasonCode.PROVIDER_REFUND_FAILED}
     shares = list((case.policy_snapshot or {}).get("shares", []))
     case.due_amount = total

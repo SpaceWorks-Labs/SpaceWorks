@@ -86,7 +86,16 @@ def test_money_said_to_be_for_no_place_is_asked_too(monkeypatch, pay):
     (100, 100, [11]),    # a place is named: the order asks whether this place's money waits
 ])
 def test_a_refund_that_cannot_pay_twice_goes_through(monkeypatch, due, amount, seat_ids, pay):
-    payment, _asked = _world(monkeypatch, due=due)
+    payment, _asked = _world(monkeypatch, due=due, subject="event_order" if seat_ids else "booking")
 
     with pytest.raises(Passed):
         pay(payment, amount, seat_ids=seat_ids)
+
+
+@pytest.mark.parametrize("pay", [_online, _offline])
+@pytest.mark.parametrize("subject", ["booking", "event_registration", "makerspace_membership"])
+def test_place_names_change_nothing_on_a_charge_without_places(monkeypatch, subject, pay):
+    payment, _asked = _world(monkeypatch, due=100, subject=subject)
+
+    with pytest.raises(RefundCaseConflict):
+        pay(payment, 100, seat_ids=[11])

@@ -13,13 +13,16 @@ def _asks(payment):
     return payment.subject_type == Payment.SubjectType.EVENT_ORDER and not app_is_tombstoned("events")
 
 
-def refuse_smaller_case(payment, amount):
+def refuse_smaller_case(payment, amount, seat_ids=None):
     """The ledger's rule for a direct refund that names no place, on every kind of charge (B25-r9 O1): a part
     refund beside a smaller waiting case pays that money twice.
 
     A case for all that is left cannot: its approval only pays what the refund left. Nor can a refund of
     all that is left: it closes the case. The approval of a case is not asked, it is the waiting money.
+    `seat_ids` name places only on a ticket order; on any other charge they change nothing.
     """
+    if seat_ids and _asks(payment):
+        return
     from apps.payments.exceptions_refunds import RefundCaseConflict
     from apps.payments.models import RefundCase
     from apps.payments.refund_policy import refundable_balance

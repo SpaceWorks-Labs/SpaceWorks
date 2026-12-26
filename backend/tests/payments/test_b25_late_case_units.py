@@ -26,6 +26,7 @@ def test_a_released_case_is_closed_by_the_late_refund(monkeypatch):
     monkeypatch.setattr(services_refund_cases, "released_cases_for_refund", lambda _pk: [case])
     monkeypatch.setattr(services_refund_cases, "record_case", Mock())
     monkeypatch.setattr(services_refund_cases, "void_exhausted_cases", Mock())
+    monkeypatch.setattr(services_refund_cases, "_active", lambda _payment: None)
     notified = Mock()
     monkeypatch.setattr(services_refund_cases, "notify_approved", notified)
     monkeypatch.setattr("apps.payments.documents.issue_credit_note", Mock())

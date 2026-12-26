@@ -101,8 +101,8 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
         retry_meta = {"retry_key": key_hash, "retry_digest": digest}
     if Refund.counted_total(locked) + data["amount"] > locked.amount:
         raise RefundNotAllowed(gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance")
-    if case is None and not seat_ids:
-        refuse_smaller_case(locked, data["amount"])
+    if case is None:
+        refuse_smaller_case(locked, data["amount"], seat_ids)
     places = places_for(locked, data["amount"], seat_ids=seat_ids) if case is None else []
     refund = Refund.objects.create(
         payment=locked, amount=data["amount"], currency=locked.currency,

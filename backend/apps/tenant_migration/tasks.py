@@ -57,9 +57,11 @@ def cleanup_refused_tenant_dump_artifacts_task():
 
 @shared_task(name="apps.tenant_migration.tasks.resume_expired_finalizing_import_jobs_task")
 def resume_expired_finalizing_import_jobs_task():
+    from .selfhost_move_recovery import fail_interrupted_selfhost_move_exports
     from .source_gate_sweep import release_interrupted_freezes
 
     try:  # a killed export leaves its space frozen: look every few minutes, not only at night (review G2-14)
+        fail_interrupted_selfhost_move_exports()  # first: its freeze ends only once it is failed (review G3-4)
         release_interrupted_freezes()
     except Exception as exc:
         logger.warning("tenant_migration_freeze_release_failed", extra={"exception_type": type(exc).__name__})

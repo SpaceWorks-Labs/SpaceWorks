@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from ..models_image_adapter import MakerspaceImageAdapter, PlatformImageAdapter
 from . import client, url_policy
@@ -126,6 +127,7 @@ def test(actor, row, *, scope, makerspace=None):
     tested_at, ok = timezone.now(), outcome == "ok"
     error = "" if ok else outcome
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk if makerspace else None,), role="write")
         # Health calls can finish after credentials have changed. Only the saved generation may be updated.
         recorded = type(row).objects.filter(pk=row.pk, updated_at=row.updated_at).update(
             last_test_at=tested_at, last_test_ok=ok, last_test_error=error, updated_at=tested_at)

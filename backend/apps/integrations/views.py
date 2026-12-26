@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from .notification_cutover import guarded, sending_allowed, CutoverClosed
 import logging
 
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -12,6 +13,7 @@ from rest_framework.views import APIView
 
 from .delivery_views import whole_space
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.models import User
 from apps.integrations import outbound_names
 from apps.integrations.serializers import (
@@ -137,7 +139,9 @@ class TelegramTestAlertView(APIView):
         # alert is a diagnostic, so a delivery failure is an expected outcome, not a
         # server error.
         # A test send reaches a real group chat, so it is audited like DeliveryTestView's.
-        audit.record(request.user, "telegram.test_sent", makerspace=makerspace, target=makerspace)
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
+            audit.record(request.user, "telegram.test_sent", makerspace=makerspace, target=makerspace)
         try:
             delivered = send_message(makerspace, serializer.validated_data["message"])
         except TelegramDeliveryError:

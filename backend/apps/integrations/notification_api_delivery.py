@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.integrations import outbound_names
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.member_unit_scope import is_narrowed
 from .notification_api_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -78,6 +79,7 @@ class ContractTestView(APIView):
             result = ProviderResult(bool(row and row.state in {"accepted", "sent", "delivered", "read"}),
                 provider_id=row.provider_id if row else "", error_code=row.last_error if row else "not_configured")
             with tenant_write(space.pk):
+                lock_makerspaces((space.pk,), role="write")
                 audit.record(request.user, "notification.channel_tested", makerspace=space, target=envelope,
                              meta={"channel": data["channel"], "accepted": result.accepted})
             return Response(ProviderResultSerializer(asdict(result)).data)
@@ -99,6 +101,7 @@ class ContractTestView(APIView):
         except Exception:
             result = ProviderResult(False, error_code="provider_error")
         with tenant_write(space.pk):
+            lock_makerspaces((space.pk,), role="write")
             audit.record(request.user, "notification.channel_tested", makerspace=space, target=config,
                          meta={"channel": config.channel, "accepted": result.accepted})
         response = asdict(result)

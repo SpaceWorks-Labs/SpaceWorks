@@ -21,6 +21,7 @@ from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.secrets import encrypt_value
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from apps.tenant_migration.gate_runtime import tenant_write
 from .display_config import clean_display_settings, clean_panels
 from .display_provision import provision  # noqa: F401
@@ -129,7 +130,12 @@ def resolve(token):
 def touch(row, now=None):
     now = now or timezone.now()
     if row.last_seen_at is None or now - row.last_seen_at > timedelta(seconds=30):
-        DisplayScreen.objects.filter(pk=row.pk).update(last_seen_at=now)
+        try:
+            with transaction.atomic():
+                lock_makerspaces((row.makerspace_id,), role="write")
+                DisplayScreen.objects.filter(pk=row.pk).update(last_seen_at=now)
+        except (NotFound, SourceMigrationGateError):
+            pass  # A moving, paused or archived space keeps its rows as they are. The screen still gets its answer.
 
 
 def clean_config(values, *, current=None):
@@ -161,7 +167,9 @@ def claim(actor, space, code, values):
     # L-D2: the failure is recorded AFTER the write transaction closes. Raising inside `tenant_write` (an
     # atomic block) would roll the audit row back with it, so a wrong code spent the budget but left no trail.
     failures = _bump(CLAIM_FAILURE_KEY.format(space.pk), 3600)
-    audit.record(actor, "presence.display_claim_failed", makerspace=space, meta={"failures": failures})
+    with tenant_write(space.pk):
+        lock_makerspaces((space.pk,), role="write")
+        audit.record(actor, "presence.display_claim_failed", makerspace=space, meta={"failures": failures})
     raise PresenceError("invalid_pairing_code",
                         gettext("That code is not recognised or has expired. Check the screen."),
                         status_code=404)

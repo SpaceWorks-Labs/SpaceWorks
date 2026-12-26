@@ -57,7 +57,7 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 {% endif %}
 {% if preview.payment_accounts_changed %}
 <p><strong>{% translate "This restore changes where online payments go." %}</strong> {% translate "The payment account or keys go back to those in the backup for the providers below. The people who manage payments are told." %}</p>
-<ul>{% for key in preview.payment_accounts_changed %}<li>{% if key == "connect" %}Stripe Connect{% else %}{{ key|title }}{% endif %}</li>{% endfor %}</ul>
+<ul>{% for key in preview.payment_accounts_changed %}<li>{% if key == "connect" %}{% translate "Stripe Connect" %}{% else %}{{ key|title }}{% endif %}</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.no_manager_left %}
 <p><strong>{% translate "After this restore nobody can manage the whole space." %}</strong> {% translate "The managers in the backup have left since, have no working account any more, or are limited to a part of the space. Name a Space Manager right after the restore, with Transfer ownership in the space's platform controls." %}</p>

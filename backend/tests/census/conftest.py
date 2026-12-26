@@ -23,6 +23,8 @@ def pytest_collection_modifyitems(config, items):
 
 
 _IN_REQUEST = ContextVar("census_in_request", default=False)
+# Spaces whose shared gate lock a request of the running test left on the test's connection.
+_REQUEST_HELD = ContextVar("census_request_held", default=frozenset())
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -38,10 +40,15 @@ def pytest_runtest_protocol(item, nextitem):
         yield
         return
     from apps.tenant_migration import gate_runtime
-    real = gate_runtime.acquire_shared
-    with patch.object(gate_runtime, "acquire_shared",
-                      lambda makerspace_id: real(makerspace_id) if _IN_REQUEST.get() else None):
-        yield
+    from tests.census.gate_guard_census_D13 import request_only
+    held = set()
+    token = _REQUEST_HELD.set(held)
+    try:
+        with patch.object(gate_runtime, "acquire_shared",
+                          request_only(gate_runtime.acquire_shared, _IN_REQUEST.get, held)):
+            yield
+    finally:
+        _REQUEST_HELD.reset(token)
 
 
 @pytest.fixture(autouse=True)
@@ -51,7 +58,7 @@ def census_http_gate_lock_guard(monkeypatch):
     dispatch = ClientHandler.__call__
 
     def guarded(handler, environ):
-        assert_no_gate_locks()
+        assert_no_gate_locks(_REQUEST_HELD.get())
         from tests.census.lock_watch_census_D07 import fail_fast_on_self_blocking
         token = _IN_REQUEST.set(True)
         try:

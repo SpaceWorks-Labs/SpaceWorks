@@ -57,37 +57,42 @@ def owe_whole_charge(payment, actor):
 
 
 def on_cancel_before_start(job, actor, *, by_owner):
-    """A prepaid job cancelled before it ran: void its pending charge, or open its case."""
-    from apps.machines.job_charges import payment_for, prepaid_payment
+    """A prepaid job cancelled before it ran: void its pending charge, or open its case. An error is logged and
+    never undoes the cancellation; `job_refund_sweep` tries again."""
     try:
         with transaction.atomic():
-            payment = prepaid_payment(job)
-            if payment is None:
-                return None
-            if payment.status == Payment.Status.PENDING:
-                own = payment_for(job)
-                if own is not None and own.pk == payment.pk:
-                    from apps.payments.reconciliation import cancel_pending
-                    # It answers the paid row when a checkout settled while we waited for the lock.
-                    payment = cancel_pending(makerspace=job.makerspace, subject_type=payment.subject_type,
-                                             subject_id=payment.subject_id, actor=actor)
-                else:
-                    return None
-            if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
-                return None
-            if not by_owner:
-                return owe_whole_charge(payment, actor)
-            if not _tracking(job):
-                return None
-            from apps.payments.refund_policy import refundable_balance
-            from apps.payments.services_refund_partial import add_due_share
-            return add_due_share(payment, amount=refundable_balance(payment), actor=actor,
-                                 reason_code=RefundCase.ReasonCode.JOB_CANCELLED,
-                                 snapshot={"source": "job_cancelled", "item": _item(payment),
-                                           "service_request_id": job.pk})
+            return refund_stopped_job(job, actor, by_owner=by_owner)
     except Exception:
         logger.exception("machine_job_cancel_refund_not_opened", extra={"service_request_id": job.pk})
         return None
+
+
+def refund_stopped_job(job, actor, *, by_owner):
+    from apps.machines.job_charges import payment_for, prepaid_payment
+
+    payment = prepaid_payment(job)
+    if payment is None:
+        return None
+    if payment.status == Payment.Status.PENDING:
+        own = payment_for(job)
+        if own is None or own.pk != payment.pk:
+            return None
+        from apps.payments.reconciliation import cancel_pending
+        # It answers the paid row when a checkout settled while we waited for the lock.
+        payment = cancel_pending(makerspace=job.makerspace, subject_type=payment.subject_type,
+                                 subject_id=payment.subject_id, actor=actor)
+    if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
+        return None
+    if not by_owner:
+        return owe_whole_charge(payment, actor)
+    if not _tracking(job):
+        return None
+    from apps.payments.refund_policy import refundable_balance
+    from apps.payments.services_refund_partial import add_due_share
+    return add_due_share(payment, amount=refundable_balance(payment), actor=actor,
+                         reason_code=RefundCase.ReasonCode.JOB_CANCELLED,
+                         snapshot={"source": "job_cancelled", "item": _item(payment),
+                                   "service_request_id": job.pk})
 
 
 def open_difference(job, actor, *, outcome="completed", failure_charge=None):

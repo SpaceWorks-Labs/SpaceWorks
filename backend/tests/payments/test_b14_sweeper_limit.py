@@ -28,7 +28,7 @@ def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
     monkeypatch.setattr(sweeper, "missed_admission_cases", lambda *a, **k: [])
     monkeypatch.setattr(sweeper, "_open_late_membership_cases", lambda *a, **k: None)
     monkeypatch.setattr(sweeper, "missed_registration_cases", lambda *a, **k: [])  # its own limit: test_b14_r7_*
-    monkeypatch.setattr(sweeper, "_repeat_event_steps", lambda *a, **k: None)  # test_refund_sweep_units.py
+    monkeypatch.setattr(sweeper, "_repeat_steps", lambda *a, **k: None)  # test_refund_sweep_units.py
     monkeypatch.setattr(sweeper, "missed_membership_cases",
                         lambda *a, **k: [(row, "membership_cancelled", at) for row in (zero_one, zero_two, owed)])
     monkeypatch.setattr(sweeper.rotation, "hour", lambda: 0)
@@ -36,7 +36,7 @@ def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
     monkeypatch.setattr(tasks_loans, "sweep_missing_loan_charges", lambda **k: None)
     monkeypatch.setattr(refund_membership_term, "retry_term_ends", lambda *a, **k: None)
     monkeypatch.setattr(donation_tasks, "sweep_paid_donations", lambda *a, **k: None)
-    monkeypatch.setattr(tombstones, "app_is_tombstoned", lambda label: label == "procurement")
+    monkeypatch.setattr(tombstones, "app_is_tombstoned", lambda label: label in ("procurement", "machines"))
     monkeypatch.setattr(membership_admission_payments, "open_admission_refund", lambda payment: None)
     monkeypatch.setattr(services_refund_cases, "open_due_case",
                         lambda payment, **k: opened.append(payment.pk) or payment)

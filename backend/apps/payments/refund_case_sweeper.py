@@ -109,11 +109,9 @@ def _rebuild_registration_cases(space, *, since, limit, counts):
             step_failed(space, registration_id=registration.pk)
 
 
-def _repeat_event_steps(space, *, since, limit, counts):
-    """Places and orders, then programme charges, whose refund step failed or never ran (`refund_sweep`)."""
-    from apps.events import refund_sweep
-
-    for steps in (refund_sweep.order_steps, refund_sweep.programme_steps):
+def _repeat_steps(space, searches, *, since, limit, counts):
+    """Refund steps that failed or never ran; each search yields `(charge, work)` for one kind of them."""
+    for steps in searches:
         for (subject_type, subject_id), work in _in_turn(
                 space, limit, counts, lambda steps=steps: steps(space, since=since))[:limit]:
             try:
@@ -269,8 +267,13 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
                         step_failed(space, pk=payment.pk)
                 _open_late_membership_cases(space, since=since, limit=limit, counts=counts)
                 if events_live:
+                    from apps.events import refund_sweep
                     _rebuild_registration_cases(space, since=since, limit=limit, counts=counts)
-                    _repeat_event_steps(space, since=since, limit=limit, counts=counts)
+                    _repeat_steps(space, (refund_sweep.order_steps, refund_sweep.programme_steps),
+                                  since=since, limit=limit, counts=counts)
+                if not app_is_tombstoned("machines"):
+                    from apps.machines.job_refund_sweep import job_steps
+                    _repeat_steps(space, (job_steps,), since=since, limit=limit, counts=counts)
                 attempted = 0
                 for payment, reason, at in _in_turn(
                         space, limit, counts, lambda: missed_membership_cases(space, since=since)):

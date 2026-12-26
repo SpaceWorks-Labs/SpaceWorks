@@ -3,7 +3,7 @@ from django.utils.translation import gettext
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef
+from django.db.models import Exists, F, OuterRef, Q
 
 from apps.accounts import rbac
 from apps.makerspaces.local_time import local_day_bounds, to_local
@@ -63,9 +63,11 @@ def discover(space, now, limit, local_tz):
     complete = complete.filter(subject=OuterRef("subject_key"))
     terms = terms.annotate(complete_schedule=Exists(complete)).filter(complete_schedule=False)
     for term in terms.order_by("ends_at", "pk")[:limit]:
-        finished = set(_schedules(space).filter(source=SOURCE,
-                            subject=str(term.pk)).values_list("kind", flat=True))
-        for kind, at in _steps(space, term):
+        planned = dict(_steps(space, term))
+        # A pending step of an earlier end date is planned again, which moves it.
+        finished = {kind for kind, due, state in _schedules(space).filter(source=SOURCE, subject=str(term.pk))
+                    .values_list("kind", "due_at", "state") if state != "pending" or due == planned.get(kind)}
+        for kind, at in planned.items():
             if kind not in finished:
                 yield ReminderSubject(str(term.pk), kind, at)
 
@@ -88,9 +90,20 @@ def _current(space, reminder, now):
     return term
 
 
+def _forget_if_end_moved(space, reminder):
+    """A pause, an extension or a correction moved the term's end: its steps are planned afresh, so
+    the member hears about the new date. Every path that moves an end is met here."""
+    term = _terms(space).filter(pk=int(reminder.subject)).first() if reminder.subject.isdecimal() else None
+    if term is None or dict(_steps(space, term)).get(reminder.kind) in (None, reminder.due_at):
+        return
+    _schedules(space).filter(source__in=(SOURCE, "membership.grace_ending"), subject=reminder.subject).filter(
+        Q(state__in=("pending", "completed", "failed")) | Q(pk=reminder.pk)).delete()
+
+
 def build(space, reminder, now, local_tz):
     term = _current(space, reminder, now)
     if term is None:
+        _forget_if_end_moved(space, reminder)
         return None
     event = "lapsed" if reminder.kind == "lapsed" else "renewal_due"
     if reminder.kind == "grace_started":

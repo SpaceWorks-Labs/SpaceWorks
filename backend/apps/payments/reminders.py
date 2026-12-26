@@ -66,9 +66,19 @@ def discover_payments(makerspace, now, limit, local_tz):
     # Remove fully scheduled subjects BEFORE the limit so later debts cannot starve.
     horizon = to_local(makerspace, now).date() + timedelta(days=max(0, -min(days)) + 1)
     queryset = queryset.filter(outstanding, due_at__lt=local_day_bounds(makerspace, horizon)[0])
+    # A charge on hold gets no rows until the hold ends, and takes no place in the batch.
+    from apps.payments.checkout_coordination import settlement_pending_ids
+    from apps.payments.checkout_subject import subject_is_cancelled
+    queryset = queryset.exclude(pk__in=settlement_pending_ids(makerspace.pk))
     # F1's limit counts reminder identities, not payments. Each yield fits one step;
     # Existing steps are omitted so a small batch can advance through the ladder.
-    for payment in queryset.order_by("due_at", "pk")[:limit]:
+    taken = 0
+    for payment in queryset.order_by("due_at", "pk").iterator(chunk_size=100):
+        if taken >= limit:
+            break
+        if subject_is_cancelled(payment):
+            continue
+        taken += 1
         due, offsets = _steps(makerspace, payment)
         finished = set(rbac.scope_for_scheduled_work(
             ReminderSchedule.objects.all(), makerspace_id=makerspace.pk,
@@ -108,8 +118,28 @@ def _current_payment(makerspace, reminder, now):
     return payment
 
 
+def _release_if_waiting(makerspace, reminder):
+    """A step that cannot go out for now is forgotten, not spent: discovery plans it again, so the
+    debt is reminded once the claim is rejected, the transfer fails or the charge is open again."""
+    from apps.payments.checkout_coordination import settlement_in_progress
+    from apps.payments.checkout_subject import subject_is_cancelled
+    from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
+    if not reminder.subject.isdecimal():
+        return
+    payment = _payments(makerspace).filter(pk=int(reminder.subject)).first()
+    if payment is None:
+        waiting = rbac.scope_for_scheduled_work(Payment.objects.all(), makerspace_id=makerspace.pk).filter(
+            pk=int(reminder.subject)).exclude(status__in=PAID_OR_WAIVED_PAYMENT_STATUSES).exists()
+    else:
+        waiting = subject_is_cancelled(payment) or settlement_in_progress(payment)
+    if waiting:
+        rbac.scope_for_scheduled_work(ReminderSchedule.objects.all(), makerspace_id=makerspace.pk).filter(
+            pk=reminder.pk).delete()
+
+
 def build_payment_message(makerspace, reminder, now, local_tz):
     if _current_payment(makerspace, reminder, now) is None:
+        _release_if_waiting(makerspace, reminder)
         return None
     today, due_day = to_local(makerspace, now).date(), to_local(makerspace, reminder.due_at).date()
     event = ("payment_overdue" if today > due_day else

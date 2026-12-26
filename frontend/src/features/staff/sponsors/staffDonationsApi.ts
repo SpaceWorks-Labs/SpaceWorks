@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import type { QueryClient } from "@tanstack/react-query";
 import { invalidateRefundViews } from "../refunds/refundsApi";
 import { downloadStaffFile, staffRequest } from "../../../lib/api";
+import { keyed } from "../eventProgramme/useOperationId";
 
 // Hand-written mirrors of `apps/payments/donations/serializers_staff.py` and `serializers_sponsors.py`
 // (lane L18). Swap for the generated client once the OpenAPI snapshot is refreshed.
@@ -70,7 +71,7 @@ const json = (method: string, body?: unknown): RequestInit => ({ method, body: b
 
 export const donationStaffApi = {
   gifts: (id: number, filters: string) => staffRequest<StaffDonation[]>(`${base(id)}${filters ? `?${filters}` : ""}`),
-  recordDesk: (id: number, body: DeskGiftInput) => staffRequest<StaffDonation>(base(id), json("POST", body)),
+  recordDesk: (id: number, body: DeskGiftInput, key: string) => staffRequest<StaffDonation>(base(id), { ...json("POST", body), ...keyed(key) }),
   cancel: (id: number, gift: number, reason: string) =>
     staffRequest<StaffDonation>(`${base(id)}/${gift}/cancel`, json("POST", { reason })),
   openReturn: (id: number, gift: number, reason: string) =>

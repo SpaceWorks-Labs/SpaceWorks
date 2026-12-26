@@ -9,6 +9,7 @@ import { SETTLEMENT_METHODS } from "../paymentsApi";
 import { donationStaffApi, invalidateFundraising, type DeskGiftInput, type StaffCampaign } from "./staffDonationsApi";
 import { fundraisingError } from "./staffSponsorsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { sendOnce } from "../eventProgramme/useOperationId";
 const now = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 /** A gift handed over in person: the charge and its offline receipt in one go (maker-checker still applies). */
@@ -18,10 +19,18 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
   const client = useQueryClient();
   const [form, setForm] = useState<DeskGiftInput>({ amount: "", donor_name: "", donor_email: "", campaign: null, note: "",
     wants_tax_receipt: false, donor_pan: "", donor_address: "", settlement: { method: "cash", reference: "", received_at: now() } });
+  const [openedAt] = useState(form.settlement.received_at);
   const [waiting, setWaiting] = useState(false);
   const save = useMutation({
-    mutationFn: () => donationStaffApi.recordDesk(makerspaceId, {
-      ...form, settlement: { ...form.settlement, received_at: new Date(form.settlement.received_at).toISOString() } }),
+    // money-once: a lost answer keeps the key. The time the form filled in itself is no difference: the same gift typed
+    // again a minute later is sent with the time of the first try.
+    mutationFn: () => {
+      const typed = form.settlement.received_at === openedAt ? "" : form.settlement.received_at;
+      return sendOnce(`desk-gift:${makerspaceId}`, { ...form, settlement: { ...form.settlement, received_at: typed } },
+        (key, body) => donationStaffApi.recordDesk(makerspaceId, body, key),
+        async () => ({ ...form, settlement: { ...form.settlement, received_at: new Date(form.settlement.received_at).toISOString() } }));
+    },
+    onError: () => invalidateFundraising(client, makerspaceId), // a lost answer may have been saved
     onSuccess: gift => {
       invalidateFundraising(client, makerspaceId);
       if (gift?.awaiting_confirmation) setWaiting(true);  // recorded, but not received until a second person agrees

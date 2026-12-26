@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts import services_phone
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 from apps.accounts.models import MemberClaimCode
 from apps.accounts.models_phone import PhoneChallengePurpose, PhoneVerificationChallenge
 from apps.audit.models import AuditLog
@@ -65,7 +66,7 @@ def test_a_walk_in_holding_a_valid_link_code_is_still_refused_the_phone_and_it_i
         expires_at=timezone.now() + timedelta(minutes=10),
     )
 
-    with pytest.raises(ValidationError, match=str(services_phone.GENERIC_CONFIRM_ERROR)):
+    with pytest.raises(ValidationError, match=str(INVALID_VERIFICATION_CODE)):
         services_phone.confirm_link(walk_in, number, "123456")
 
     walk_in.refresh_from_db()

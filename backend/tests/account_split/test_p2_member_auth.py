@@ -10,6 +10,7 @@ from rest_framework.test import APIRequestFactory
 from rest_framework_simplejwt.exceptions import TokenError
 
 from apps.accounts import services_phone, services_phone_login, services_registration
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 from apps.accounts.claim_tokens import mint_claim_tokens
 from apps.accounts.claim_sessions import ClaimSessionInvalid, validated_claim_session
 from apps.accounts.models import User
@@ -128,7 +129,7 @@ def test_phone_login_and_linking_refuse_nonmembers(principals, target, monkeypat
     )
     with pytest.raises(ValidationError) as exc:
         services_phone_login.confirm_login(PHONE, "123456")
-    assert exc.value.detail["detail"] == services_phone.GENERIC_CONFIRM_ERROR
+    assert exc.value.detail["detail"] == INVALID_VERIFICATION_CODE
 
 
 @pytest.mark.skip(reason="U-A1: a verified phone belongs to exactly ONE account (uniq_member_phone_e164); a staff-track "

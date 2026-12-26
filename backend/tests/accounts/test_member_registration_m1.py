@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import DailyOtpEmailCounter, EmailVerificationChallenge, User
 from apps.accounts import services_registration
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 from apps.makerspaces import limits
 
 SIGNUP_URL = "/api/v1/auth/member-sign-up"
@@ -87,7 +88,7 @@ def test_confirm_expiry_attempt_limit_and_foreign_safety(monkeypatch):
     # Confirm is scoped to the caller's own challenge, so a foreign account cannot burn
     # the victim's attempts by submitting bad codes.
     bad = authenticated(other).post(CONFIRM_URL, {"code": "000000"}, format="json")
-    assert bad.status_code == 400 and bad.data["detail"] == services_registration.GENERIC_CONFIRM_ERROR
+    assert bad.status_code == 400 and bad.data["detail"] == INVALID_VERIFICATION_CODE
     assert EmailVerificationChallenge.objects.get(pk=challenge.pk).failed_attempts == 0
 
     client = authenticated(user)

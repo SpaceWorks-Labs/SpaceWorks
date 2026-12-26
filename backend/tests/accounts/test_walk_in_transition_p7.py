@@ -12,6 +12,7 @@ from rest_framework_simplejwt.token_blacklist.models import (
 from apps.accounts.tokens import SpaceWorksRefreshToken
 
 from apps.accounts import services_registration
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 from apps.accounts.models import EmailVerificationChallenge, User
 from apps.accounts.models_devices import DeviceGrant
 from apps.accounts.services_device_tokens import issue_device_token_pair
@@ -233,7 +234,7 @@ def test_walk_in_email_verification_issue_and_confirm_are_generic(monkeypatch):
     )
 
     assert confirmed.status_code == 400
-    assert confirmed.data == {"detail": services_registration.GENERIC_CONFIRM_ERROR, "code": "invalid"}
+    assert confirmed.data == {"detail": INVALID_VERIFICATION_CODE, "code": "invalid"}
     challenge.refresh_from_db()
     confirmer.refresh_from_db()
     assert challenge.consumed_at is not None

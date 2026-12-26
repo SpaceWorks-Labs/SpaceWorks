@@ -44,7 +44,8 @@ def test_bulk_delete_locks_all_organizations_in_pk_order_before_first_change_lin
     original_change_link = admin_links.change_link
 
     def observe_locks(execute, sql, params, many, context):
-        if "pg_advisory_xact_lock_shared" in sql:
+        # Only the source gates: the space row lock also takes the private-data fences, another namespace.
+        if "pg_advisory_xact_lock_shared" in sql and params[0] == SOURCE_GATE_LOCK_NAMESPACE:
             gates.append(tuple(params))
         if sql.lstrip().startswith("SELECT") and "FOR UPDATE" in sql:
             # Both real advisory locks must be acquired before the first root lock.

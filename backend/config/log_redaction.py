@@ -13,7 +13,7 @@ FIELDS = frozenset("""
 action adapter alias archive_path area audience audit_action audit_event_uuid bucket by_code callback
 capability cause change channel charge check_key cleanup code command credential_type currency dropped_fields email_fingerprint error error_class
 error_code error_codes error_type evidence_type event event_type exception_class exception_type failed failure_code
-failure_type family fault feature field final_outcome fn hook item job key kind method mode model needed_by notice
+failure_type failure_types family fault feature field final_outcome fn hook item job key kind method mode model needed_by notice
 object_key operation origin outcome owner_kind panel participant_asset pass path phase platform_setting
 previous_status primary_error_code provider reason released_hold receiver report_key request role run_attempt scope secret_field setting source stage
 staging_outcome status status_code status_counts step stream strict subject_type sweep table task_key task_name

@@ -10,7 +10,8 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.accounts.models_hosted_idp import HostedIdpConsumedToken
-from apps.accounts.models_social import SocialIdentity, SocialLoginNonce
+from apps.accounts.models_social import SocialIdentity, SocialLoginNonce, SocialSurface
+from apps.accounts.services_social_identity import SocialResolutionError, resolve_social_identity
 from tests.accounts.hosted_idp_helpers import (
     ORIGIN, firebase_row, firebase_token, install_jwks, nonce, supabase_row, supabase_token,
 )
@@ -77,7 +78,12 @@ def test_the_link_refuses_a_walk_in_record_and_a_generic_oidc_slug_and_writes_no
     supabase_row()
     walk_in = _member("link-walk-in", is_walk_in=True)
     refused = _link(_signed_in(walk_in), "supabase", supabase_token(sub="sb-walk"), "oidc:supabase")
-    assert (refused.status_code, refused.data["code"]) == (403, "walk_in_record")
+    # A record with no credential proves no fresh sign-in, so the route stops it first (aud-security P2-F13).
+    assert (refused.status_code, refused.data["code"]) == (401, "authentication_failed")
+    with pytest.raises(SocialResolutionError) as closed:  # and the service refuses it on its own
+        resolve_social_identity(provider="oidc:supabase", claims={"sub": "sb-walk"}, surface=SocialSurface.MEMBER,
+                                explicit_user=walk_in)
+    assert (closed.value.code, closed.value.status_code) == ("walk_in_record", 403)
     from tests.accounts.oidc_browser_helpers import make_provider
     make_provider(slug="campus")
     generic = _signed_in(_member("link-generic")).post(

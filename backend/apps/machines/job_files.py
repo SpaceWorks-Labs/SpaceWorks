@@ -51,7 +51,8 @@ def stage_job_file(queue, actor, *, filename, content_type, kind, size=None):
     from apps.machines.service_storage import presigned_upload, service_object_key
     kind = ServiceRequestFile.Kind.SCREENSHOT if kind == "screenshot" else ServiceRequestFile.Kind.MODEL
     spec, cap, group = resolve(filename, content_type, groups_for(queue, kind))
-    lock_makerspaces((queue.makerspace_id,), role="write")
+    # The upload reservation changes the space row, so take that strength at once.
+    lock_makerspaces((queue.makerspace_id,), role="write", serialize=True)
     upload = ServiceRequestFile.objects.create(
         makerspace=queue.makerspace, queue=queue, kind=kind,
         object_key=service_object_key(queue.makerspace_id, f"queue-{queue.pk}"),

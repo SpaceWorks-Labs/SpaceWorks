@@ -173,7 +173,7 @@ class ErasureQueueView(APIView):
         return paginated_response(request, self, rows, lambda page: StaffErasureSerializer(
             page, many=True, context={"request": request,
                                   "blockers": membership_erasure.blockers_for(page, space.pk),
-                                  "origins": recorded_origins(page, space.pk)}).data)
+                                  "origins": recorded_origins(page, space.pk, request.user)}).data)
 
 
 class ErasureDecisionView(APIView):

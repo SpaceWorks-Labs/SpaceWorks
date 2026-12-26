@@ -46,6 +46,38 @@ class Colleagues:
         return Q(**{f"{lookup}__in": self._ids}) if self._hidden is None else ~Q(**{f"{lookup}__in": self._hidden})
 
 
+class _Nobody:
+    """What is known without a reader: no name. A serializer that is not told who reads never names staff."""
+    limited = True
+
+    @staticmethod
+    def knows(user_id):
+        return user_id is None
+
+    knows_staff = knows
+
+
+def on_page(context, space_id, actions, *, members_named=False):
+    """The `Colleagues` of one space for the reader of a serialized page, asked once and kept in its context.
+
+    The reader is the context's `actor`, else its `request`'s user.
+    """
+    reader = context.get("actor") or getattr(context.get("request"), "user", None)
+    if reader is None:
+        return _Nobody
+    kept, key = context.setdefault("_colleagues", {}), (space_id, tuple(actions), members_named)
+    if key not in kept:
+        kept[key] = Colleagues(reader, space_id, actions, members_named=members_named)
+    return kept[key]
+
+
+def staff_name(context, space_id, actions, user, name):
+    """`name` of somebody who acted as staff, "A colleague" for a reader who may not know them, "" for nobody."""
+    if user is None:
+        return ""
+    return name if on_page(context, space_id, actions).knows_staff(user.pk) else gettext("A colleague")
+
+
 def knower(actor, space_id, action):
     """A function (user id) -> whether the actor may know that person. The unit question is asked once, here."""
     allowed = visible_user_ids(actor, space_id, action)

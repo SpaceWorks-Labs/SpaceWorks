@@ -27,6 +27,10 @@ REASONS = {
 }
 
 REVIEWED = {
+    "apps/core/lock_order.py::_acquire_rows::execute#1": (
+        "67d0bbdb153e5b0f0caaa8ab441bd9aff76ff3a1c73062838f07ae28847f419a",
+        "orm_compiled",
+    ),
     "apps/makerspaces/migration_support/early_release_schema.py::_handle_schema::execute#1": (
         "dd2a6e92272e6d8e6a34d385ce90bd1dd0f227a3100adb4b59a0f70ef21cd2bc", "model_metadata_quoted"),
     "apps/makerspaces/migration_support/early_release_schema.py::_handle_schema::execute#2": (
@@ -88,9 +92,9 @@ REVIEWED = {
     "apps/backup/space_restore_exact_rows.py::_owner::execute#1": (
         "3713743be508ded52d72bd28689c41cb30078163ce0f3193104589f8973fd140", "model_metadata_quoted"),
     "apps/encryption/rekey_rows.py::reencrypt_rows::execute#1": (
-        "6e5b0be978786ab0899ba17d658ce4b11b588d5a9f6a44928163eab9d3738fe1", "model_metadata_quoted"),
+        "2af22de6390108fc08071da1d67fa24ab0ffce182fd7eede18c972847af225f1", "model_metadata_quoted"),
     "apps/operations/cloud_jobs/admission.py::_query_bytes::execute#1": (
-        "c6858bd4ef36f9c103f61c9c77e8f30546bd1381b3164236da03045d2cca7b8b", "orm_compiled"),
+        "21d3722ab2c0e367b330c9902103202c29921dcbd38abedbb8d7b3702068e8c7", "orm_compiled"),
     "apps/tenant_migration/pk_maps.py::TransactionPkMap.existing_target_count::execute#1": (
         "f2a955924476c2ce382156b0b2b2aa91cb7e2a0766ec7ec0ec0100f48b197625", "model_metadata_quoted"),
     "apps/tenant_migration/tenant_dump_database_cleanup.py::mark_owned_database::execute#1": (

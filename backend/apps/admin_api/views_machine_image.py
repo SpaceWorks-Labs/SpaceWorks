@@ -102,10 +102,6 @@ class MachineImageView(APIView):
             )
         if not public_image_storage.is_safe_object_key(object_key):
             raise ValidationError({"object_key": gettext("Invalid image object key.")})
-        space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
-        machine.refresh_from_db(fields=["is_active", "image_key"])
-        refuse_if_retired(machine)
-        machine.makerspace = space
         if object_key and public_image_storage.public_image_key_in_use(
             machine.makerspace_id,
             object_key,
@@ -133,6 +129,17 @@ class MachineImageView(APIView):
             public_image_storage.delete_object(object_key)
             public_image_storage.delete_object(public_image_storage.staging_key(object_key))
             raise ValidationError({"object_key": gettext("Uploaded file is not a valid image.")})
+        # The space is locked only now: a slow storage must not hold up everybody else in it.
+        space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
+        machine.refresh_from_db(fields=["is_active", "image_key"])
+        refuse_if_retired(machine)
+        machine.makerspace = space
+        if object_key and public_image_storage.public_image_key_in_use(
+            machine.makerspace_id,
+            object_key,
+            machine_id=machine.pk,
+        ):
+            raise ValidationError({"object_key": gettext("This image is already in use.")})
         old_key = machine.image_key
         if object_key != old_key:
             charge_upload(machine.makerspace, result.size, object_key=object_key)

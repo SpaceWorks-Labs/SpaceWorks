@@ -46,12 +46,14 @@ def _assert_active(space):
         )
 
 
-@transaction.atomic
 def cleanup_unattached_space_image(space, *, object_key, storage):
+    """The rows decide under the lock; the files go after it, so a slow storage holds nobody up."""
     from .models_gallery import BookableSpacePhoto
-    _locked_space(space.pk)
-    if not (BookableSpace.objects.filter(image_key=object_key).exists()
-            or BookableSpacePhoto.objects.filter(object_key=object_key).exists()):
+    with transaction.atomic():
+        _locked_space(space.pk)
+        attached = (BookableSpace.objects.filter(image_key=object_key).exists()
+                    or BookableSpacePhoto.objects.filter(object_key=object_key).exists())
+    if not attached:
         storage.delete_object(object_key)
     staging_key = storage.staging_key(object_key)
     if staging_key != object_key:

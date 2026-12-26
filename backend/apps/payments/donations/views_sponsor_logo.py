@@ -71,7 +71,6 @@ class SponsorLogoView(APIView):
     @transaction.atomic
     def put(self, request, makerspace_id, pk):
         sponsor = _row(request, Sponsor, makerspace_id, pk, record=True)
-        require_fundraising_locked(makerspace_id, SPONSORS)
         payload = PublicImageAttachRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         key = payload.validated_data["object_key"]
@@ -90,6 +89,11 @@ class SponsorLogoView(APIView):
                 raise ValidationError({"object_key": gettext("Uploaded file is not a valid image.")})
         except StorageUnavailable:
             return storage_unavailable_response()
+        # The space is locked only now: a slow storage must not hold up everybody else in it.
+        require_fundraising_locked(makerspace_id, SPONSORS)
+        sponsor = _row(request, Sponsor, makerspace_id, pk, record=True)  # it may be gone, or the right to it
+        if Sponsor.objects.filter(logo_key=key).exclude(pk=sponsor.pk).exists():
+            raise ValidationError({"object_key": gettext("This image is already in use.")})
         sponsor = lock_related_makerspaces(
             Sponsor.objects.select_related('makerspace')
             .filter(pk=sponsor.pk, makerspace_id=makerspace_id), role="write", no_key=True,

@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
+import { keyed, sendOnce } from "../eventProgramme/useOperationId";
 import { imageUploadMime } from "../../../components/ui/galleryUpload";
 import { uploadToStorage, type PrintUpload } from "../../printing/publicApi";
 import { invalidateInventoryViews } from "../queryInvalidation";
@@ -73,7 +74,11 @@ export function useIssueStep(id: number, makerspaceId?: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ step, body = {} }: { step: IssueStep; body?: Record<string, unknown> }) =>
-      staffRequest<IssueDetail>(`/admin/issues/${id}/${step}`, { method: "POST", body: JSON.stringify(body) }),
+      step === "parts"
+        // money-once: a used part leaves the stock, a needed one goes on the To-Buy list; a lost answer keeps its key.
+        ? sendOnce(`repair-part:${id}`, body, key => staffRequest<IssueDetail>(`/admin/issues/${id}/parts`, { method: "POST", body: JSON.stringify(body), ...keyed(key) }))
+        : staffRequest<IssueDetail>(`/admin/issues/${id}/${step}`, { method: "POST", body: JSON.stringify(body) }),
+    onError: (_error, { step }) => { if (step === "parts") void client.invalidateQueries({ queryKey: repairKeys.all }); },
     onSuccess: (issue, { step, body }) => {
       client.setQueryData(repairKeys.detail(id), issue);
       void client.invalidateQueries({ queryKey: repairKeys.all });

@@ -4,6 +4,8 @@ Contracts are age.py::validate_dob, AchievementSerializer.validate_achieved_on,
 services_adapter_status._moment, runner._check_deadline and require_openable.
 Decision 575 requires executable regressions after the owning product fixes.
 """
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from datetime import timedelta
 
 from django.test import override_settings
@@ -34,21 +36,16 @@ def dob(case, patch):
 def achievement(case, patch):
     from apps.makerspaces import account_profile_children_views as module
 
-    serializer = module.AchievementSerializer(context={"makerspace": case.space()})
-    start, end = case.bounds
-    for at, day in ((start - EDGE, case.date - timedelta(days=1)), (start, case.date),
-                    (end - EDGE, case.date), (end, case.date + timedelta(days=1))):
-        patch.setattr(module.timezone, "now", lambda: at)
-        yield Probe({"self": serializer, "value": day}, day)
-        yield Probe({"self": serializer, "value": None}, None)
-        yield Probe({"self": serializer, "value": day + timedelta(days=1)},
-                    error=ValidationError, status=400, codes=["invalid"])
+    # b65cff4a5 (decision 2236): the limit is today in UTC+14, so a day is accepted once it has begun anywhere.
     serializer = module.AchievementSerializer(context={})
-    patch.setattr(module.timezone, "now", lambda: case.now)
+    flip = datetime.combine(case.date, datetime.min.time(), tzinfo=dt_timezone.utc) - timedelta(hours=14)
     with override_settings(TIME_ZONE="Pacific/Honolulu"), module.timezone.override("Asia/Tokyo"):
-        yield Probe({"self": serializer, "value": case.date}, case.date)
-        yield Probe({"self": serializer, "value": case.date + timedelta(days=1)},
-                    error=ValidationError, status=400, codes=["invalid"])
+        for at, latest in ((flip - EDGE, case.date - timedelta(days=1)), (flip, case.date), (flip + EDGE, case.date)):
+            patch.setattr(module.timezone, "now", lambda _at=at: _at)
+            yield Probe({"self": serializer, "value": latest}, latest)
+            yield Probe({"self": serializer, "value": None}, None)
+            yield Probe({"self": serializer, "value": latest + timedelta(days=1)},
+                        error=ValidationError, status=400, codes=["invalid"])
 
 
 def device_moment(case, patch):

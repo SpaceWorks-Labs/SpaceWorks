@@ -108,15 +108,19 @@ def detection_window(case, patch):
     start, end = case.bounds
     request = NS(started_at=None, completed_at=None, failed_at=None, cancelled_at=None)
     yield Probe({"request": request}, None)
-    request.started_at = start + EDGE
+    request.started_at = start
     yield Probe({"request": request}, (start, None))
+    # c04766918: only whole seconds inside the run; a shared boundary second belongs to neither run.
+    second = timedelta(seconds=1)
+    request.started_at = start + EDGE
+    yield Probe({"request": request}, (start + second, None))
     for field in ("completed_at", "failed_at", "cancelled_at"):
         setattr(request, field, end + EDGE)
-        yield Probe({"request": request}, (start, end + timedelta(seconds=1)))
+        yield Probe({"request": request}, (start + second, end))
         setattr(request, field, None)
     request.completed_at, request.failed_at, request.cancelled_at = end, end - EDGE, end + EDGE
-    # The earliest terminal timestamp wins, then includes its entire second.
-    yield Probe({"request": request}, (start, end))
+    # The earliest terminal timestamp wins; its own partial second is left out.
+    yield Probe({"request": request}, (start + second, end - second))
 
 
 CASES = {operation: point_adapter(operation, witnesses) for operation, witnesses in (

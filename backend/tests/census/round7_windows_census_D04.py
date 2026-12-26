@@ -148,9 +148,11 @@ def stage_window_status(case, patch):
     start, end = case.bounds
     event = NS(ends_at=end)
     stage_world(patch)
-    row = stage(opens_at=start, deadline=end, grace_minutes=0)
-    for at, value in zip((start - EDGE, start, start + EDGE), ("upcoming", "open", "open")):
-        yield Probe({"stage": row, "event": event, "team_id": None, "now": at}, value)
+    # 28cb7d955: the first stage opens with the event; only a later stage waits for its own opening.
+    for position, early in ((2, "upcoming"), (1, "open")):
+        row = stage(position, opens_at=start, deadline=end, grace_minutes=0)
+        for at, value in zip((start - EDGE, start, start + EDGE), (early, "open", "open")):
+            yield Probe({"stage": row, "event": event, "team_id": None, "now": at}, value)
     for policy, after in (("reject", "closed"), ("accept_flagged", "late")):
         row = stage(deadline=end, late_policy=policy)
         yield from edge_probes(end, (Probe(expected="open"), Probe(expected="open"), Probe(expected=after)),

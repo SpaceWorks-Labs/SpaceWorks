@@ -77,11 +77,10 @@ def history_admission(case, patch):
 
 def late_ack(case, patch):
     end = case.bounds[1]
-    device = NS(key_version=1)
     for at, expired, lapsed in zip(edges(case), ("", "command_expired", "command_expired"),
                                    ("", "lease_lapsed", "lease_lapsed"), strict=True):
-        yield (NS(device_key_version=1, expires_at=end, lease_expires_at=end + DAY), device, at), {}, expired, None
-        yield (NS(device_key_version=1, expires_at=end + DAY, lease_expires_at=end), device, at), {}, lapsed, None
+        yield (NS(expires_at=end, lease_expires_at=end + DAY), at), {}, expired, None
+        yield (NS(expires_at=end + DAY, lease_expires_at=end), at), {}, lapsed, None
 
 
 def telemetry_resolution(case, patch):
@@ -117,7 +116,8 @@ def wallet_platforms(case, patch):
     patch.setattr(guest, "payment_cleared", lambda guest_pass: True)
     end = case.bounds[1]
     live = sorted(guest.GuestPass.LIVE_STATUSES)[0]
-    pass_ = NS(makerspace=object(), status=live, valid_until=end)
+    holder = NS(is_active=True, access_status="active")
+    pass_ = NS(makerspace=object(), status=live, valid_until=end, holder=holder)
     yield from live_at(case, patch, lambda at: (pass_,), (["apple"], [], []), inject="now")
 
 

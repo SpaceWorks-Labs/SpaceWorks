@@ -165,7 +165,7 @@ def ambiguous_deadline(case, patch):
     noon = start + timedelta(hours={"spring": 11, "fall": 13}.get(case.name, 12))
     event = NS(timezone_name="America/New_York")
     minute = timedelta(minutes=1)
-    for instant, warning in ((start, True), (start + EDGE, True), (start - minute, False), (start + minute, False),
+    for instant, warning in ((start, True), (start + EDGE, False), (start - minute, False), (start + minute, False),
                              (noon, True), (noon - minute, False), (noon + minute, False), (end, True)):
         yield Probe({"event": event, "stage": NS(deadline=instant)}, "ambiguous_deadline_time" if warning else None)
     yield Probe({"event": event, "stage": NS(deadline=None)}, None)

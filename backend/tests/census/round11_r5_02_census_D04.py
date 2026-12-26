@@ -53,9 +53,9 @@ def availability_window(case, invoke, patch):
 
 
 def schedule_overdue(case, invoke, patch):
-    """``get_overdue``: a calendar maintenance schedule is overdue only AFTER its ``next_due`` local day (strict)."""
+    """``get_overdue``: a calendar maintenance schedule is overdue from its ``next_due`` local day on (f45b43960: one rule with the lockout)."""
     row = NS(is_active=True, trigger="days", next_due=case.date)
-    for today, overdue in ((case.date - ONE_DAY, False), (case.date, False), (case.date + ONE_DAY, True)):
+    for today, overdue in ((case.date - ONE_DAY, False), (case.date, True), (case.date + ONE_DAY, True)):
         assert invoke(NS(context={"today": today}), row) is overdue, today
     assert invoke(NS(context={"today": case.date + ONE_DAY}), NS(**{**vars(row), "is_active": False})) is False
 

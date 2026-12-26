@@ -7,6 +7,7 @@ An upload may be started or signed only while ``upload_not_after - now`` is at l
 * ``submissions.storage.EventAssetStorage.initialize``  refuses ``uploads_closed`` (409) below one second; single-part POST and multipart descriptors both stamp ``expires_at = now + ttl``
 * ``submissions.storage.EventAssetStorage.sign_parts``   reads the real UTC clock inside the module (``datetime.now(UTC)``, frozen here); same one-second floor and 900 s cap
 """
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace as NS
 
@@ -65,11 +66,15 @@ def stage_initialize(scenario, patch):
     for now, accepted, ttl in rows:
         patch.setattr(storage, "datetime", _clock(now))
         browser = _Browser()
+        admitted = []
+        # fd9ce6d24: upload admission (quota, capability checks) wraps the signing; it must see the same lifetime.
+        patch.setattr(storage, "direct_upload", lambda *a, **kw: admitted.append(kw["ttl"]) or nullcontext())
         request = NS(not_after=deadline, staging=NS(key="stage/k"), mime="image/png", size_bytes=10, generation=3)
         service = storage.StageStorage(_Client(), browser, "bucket")
         if accepted:
             descriptor = service.initialize(request)
-            assert browser.expires == [ttl] and descriptor.expires_at == deadline and descriptor.generation == 3, (scenario.name, now)
+            assert browser.expires == [ttl] and descriptor.expires_at == now + timedelta(seconds=ttl) <= deadline and descriptor.generation == 3, (scenario.name, now)
+            assert admitted == [ttl], (scenario.name, now)
         else:
             with pytest.raises(PrivateTransportError) as caught:
                 service.initialize(request)

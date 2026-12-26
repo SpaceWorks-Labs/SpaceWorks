@@ -146,8 +146,11 @@ def staff_display_range(case, invoke, patch):
     following = local_midnight(case.date + 2 * ONE_DAY)
     assert invoke(space, start + HOUR, end - HOUR) == (start, end)
     assert invoke(space, start, end - EDGE) == (start, end)
-    assert invoke(space, end, end) == (end, following)  # exactly local midnight is the NEXT day
-    assert invoke(space, start - EDGE, start) == (local_midnight(case.date - ONE_DAY), end)
+    # c04766918: the end is exclusive, so ending exactly at local midnight does not touch the next day.
+    assert invoke(space, start, end) == (start, end)
+    assert invoke(space, start, end + EDGE) == (start, following)
+    assert invoke(space, start - EDGE, start) == (local_midnight(case.date - ONE_DAY), start)
+    assert invoke(space, start - EDGE, start + EDGE) == (local_midnight(case.date - ONE_DAY), end)
     assert invoke(space, start, end + HOUR) == (start, following)  # a window ending inside the next day takes that day
 
 

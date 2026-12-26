@@ -33,6 +33,12 @@ def _member(space, username, *, role="member"):
     return user
 
 
+def _check_in_required(space):
+    """Check-in is an opt-in module (e65315af9): the session is asked for only where it is on."""
+    space.enabled_modules = sorted({*space.enabled_modules, "presence"})
+    space.save(update_fields=["enabled_modules"])
+
+
 def _client(user):
     client = APIClient()
     client.force_authenticate(user)
@@ -63,6 +69,7 @@ def _recursive_values(value):
 
 def test_request_submit_is_member_gated_and_snapshots_account_identity():
     space = Makerspace.objects.create(name="M4 request", slug="m4-request")
+    _check_in_required(space)
     product = InventoryProduct.objects.create(
         makerspace=space, name="M4 tool", total_quantity=1, available_quantity=1, is_public=True
     )
@@ -92,6 +99,7 @@ def test_request_submit_is_member_gated_and_snapshots_account_identity():
 
 def test_current_waiver_and_presence_are_required_before_member_request_mutates():
     space = Makerspace.objects.create(name="M4 waiver", slug="m4-waiver")
+    _check_in_required(space)
     product = InventoryProduct.objects.create(
         makerspace=space, name="M4 tool", total_quantity=1, available_quantity=1, is_public=True
     )

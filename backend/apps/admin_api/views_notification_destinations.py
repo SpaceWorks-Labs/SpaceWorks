@@ -109,9 +109,6 @@ class NotificationDestinationListView(APIView):
         payload = NotificationDestinationWriteSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        if outbound_names.destination_carries_names(data["channel"], data.get("payload_version", 1)):
-            outbound_names.require_window(request.user, makerspace.pk)
-
         # A room on a channel whose module is uninstalled would accept the credential and
         # then SKIP every send — the same reason the matrix omits that column entirely.
         from apps.integrations.models import CHANNEL_MODULE_KEYS
@@ -119,6 +116,8 @@ class NotificationDestinationListView(APIView):
         channel_key = CHANNEL_MODULE_KEYS.get(data["channel"])
         if channel_key:
             require_module(makerspace, channel_key)
+        if outbound_names.destination_carries_names(data["channel"], data.get("payload_version", 1)):
+            outbound_names.require_window(request.user, makerspace.pk)
 
         with _destination_write(makerspace, data.get("scope")) as makerspace:
             if channel_key:

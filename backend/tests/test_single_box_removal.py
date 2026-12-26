@@ -67,8 +67,7 @@ print_proxy_nginx_steps
     assert ("server_name files.api.example.org;" in source) == (storage == "1")
     assert ("proxy_pass http://127.0.0.1:9000;" in source) == (storage == "1")
     assert "@DOMAIN@" not in source and "@SERVER_NAMES@" not in source
-    imports = source.split("location = /api/v1/admin/platform/tenant-migrations/imports {", 1)[1].split("}", 1)[0]
-    assert "client_max_body_size 20g;" in imports and "proxy_request_buffering" not in imports  # Gunicorn sync workers time out on slow streams.
+    assert "tenant-migrations/imports" not in source and "client_max_body_size 20g" not in source  # sent in parts
     assert "certbot certonly --nginx --cert-name api.example.org -d api.example.org" in result.stdout
     assert ("-d files.api.example.org" in result.stdout) == (storage == "1")
 
@@ -92,9 +91,9 @@ def test_release_image_verification_pulls_only_backend_and_frontend(host):
 
 
 @pytest.mark.parametrize("relative", ["frontend/nginx.conf", "deploy/nginx.api-only.conf"])
-def test_bundled_edges_allow_bulk_import_and_tenant_archive_bodies(relative):
+def test_bundled_edges_allow_bulk_import_bodies_and_no_huge_ones(relative):
     source = (ROOT / relative).read_text()
-    imports = source.split("location = /api/v1/admin/platform/tenant-migrations/imports {", 1)[1].split("}", 1)[0]
-    assert "client_max_body_size 20g;" in imports and "proxy_request_buffering" not in imports  # Gunicorn sync workers time out on slow streams.
+    assert "tenant-migrations/imports" not in source and "client_max_body_size 20g" not in source  # sent in parts
+    assert "limit_conn spaceworks_bulk 3;" in source
     api = source.split("location /api/ {" if "location /api/ {" in source else "location ~ ^/(api", 1)[1]
     assert "client_max_body_size 10m;" in api.split("}", 1)[0]

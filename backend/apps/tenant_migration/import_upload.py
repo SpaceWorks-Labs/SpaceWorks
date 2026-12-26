@@ -14,6 +14,10 @@ from . import import_staging
 
 logger = logging.getLogger(__name__)
 
+# One request holds one worker until its body has arrived, so only a small archive comes this way. A larger one is
+# sent in parts (services_import_upload), each checked for the right before it is read.
+SINGLE_REQUEST_MAX_BYTES = 10 * 1024 * 1024
+
 
 class PersistedImportUpload(UploadedFile):
     def __init__(self, *, persisted_path, **kwargs):
@@ -30,6 +34,10 @@ class ImportArchiveUploadHandler(FileUploadHandler):
         self.path = None
         self.total = 0
         self.archive_seen = False
+
+    def handle_raw_input(self, input_data, META, content_length, boundary, encoding=None):
+        if content_length and content_length > SINGLE_REQUEST_MAX_BYTES:
+            raise ValidationError({"archive": [gettext("The encrypted migration archive is too large.")]})
 
     def new_file(self, *args, **kwargs):
         try:

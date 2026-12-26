@@ -178,11 +178,12 @@ The generated configuration redirects HTTP to HTTPS and forwards `<domain>` to `
 It keeps `/api/v1/live/` SSE streams unbuffered and keeps calendar subscription `.ics` URLs out of
 access and error logs because those URLs are bearer credentials. With bundled storage only, it also
 forwards `files.<domain>` to `127.0.0.1:9000`, preserving the Host header for presigned uploads.
-Both HTTPS servers allow uploads up to `128m`, except tenant-migration archive imports
-(`/api/v1/admin/platform/tenant-migrations/imports`), which allow `20g` to match the app's
-own archive ceiling. The bundled website and API-only edges apply the same rule internally: `10m` for
-API bodies (bulk inventory import is the largest at 5 MiB) and `20g` for that one import route; every
-other file goes straight to storage through a presigned URL.
+Both HTTPS servers allow uploads up to `128m`. The bundled website and API-only edges allow `10m` for API
+bodies (bulk inventory import is the largest at 5 MiB); card photo batches allow `220m`, a few at a time.
+Other files go straight to storage through a presigned URL. A space move archive is sent from the move screen in
+8 MiB parts into the `tenant-imports` folder of the operations directory (`/var/lib/spaceworks/ops` by default;
+on a managed host, the temporary directory), which needs free space for the whole archive, up to 20 GiB. One
+request to `/api/v1/admin/platform/tenant-migrations/imports` takes at most 10 MiB.
 
 1. Point DNS A/AAAA for `<domain>` at this server, plus `files.<domain>` with bundled storage.
 2. Obtain the certificate (include the second `-d` only with bundled storage):

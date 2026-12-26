@@ -2,6 +2,7 @@
 
 import logging
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
 from apps.integrations.notification_links import local_link
 from apps.integrations import email_templates
 from apps.hardware_requests.notification_projection import addressed_context
@@ -19,6 +20,10 @@ def emit_reminder(row, schedule, account):
     message = email_templates.render(makerspace, "bookings", "requester", "reminder", context_for(row))
     try:
         with transaction.atomic():
+            # The owner's mail leg below serialises on the space, so take that strength first:
+            # ``emit`` alone takes a key share, which cannot be upgraded afterwards.
+            enter_pii_fence((makerspace.pk,))
+            lock_makerspaces((makerspace.pk,), role="write", serialize=True, for_pii=True)
             envelope = emit(makerspace=makerspace, recipient=account, feature="bookings", stream="bookings", event="reminder",
                  audience="requester", dedup_key=f"bookings.reminder:{schedule.pk}:{row.pk}:{row.calendar_sequence}",
                  source_kind=REMINDER_SOURCE, source_id=str(row.pk), revision=str(row.calendar_sequence), subject=row,

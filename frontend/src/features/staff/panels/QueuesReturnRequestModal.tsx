@@ -31,7 +31,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
   const [issueUrl, setIssueUrl] = useState("");
   const [issueError, setIssueError] = useState("");
   const [declaring, setDeclaring] = useState(false);
-  const finalResolutions = buildFinalResolutions();
+  const finalResolutions = buildResolutionLines().filter(hasCounts);
   const kits = useKitChecklist(`/admin/makerspace/${makerspaceId}/kit-checklist-preview`,
     { request_id: row?.id, phase: "return", resolutions: finalResolutions },
     open && Boolean(row?.has_kit_checklist) && finalResolutions.length > 0 && !overReturnError(row, finalResolutions));
@@ -115,24 +115,31 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
     if (evidenceId === null) return setValidationError(t`Upload a return photo before submitting.`);
     if (!remark.trim()) return setValidationError(t`Return remark is required.`);
     if (!kits.ready) return setValidationError(t`Complete the kit checklist before returning.`);
-    const finalResolutions = buildFinalResolutions();
+    // r5 F1 (decision 2326): an emptied count is held as NaN. It is refused on every line BEFORE lines with nothing to
+    // resolve are left out, because NaN > 0 is false and the filter would otherwise drop the line and its other counts.
+    const lines = buildResolutionLines();
+    if (lines.some((resolution) => [resolution.returned, resolution.damaged, resolution.missing].some((count) => !Number.isInteger(count)))) return setValidationError(t`Fill in every count. Use 0 for none.`);
+    const finalResolutions = lines.filter(hasCounts);
     if (finalResolutions.length === 0) return setValidationError(t`Resolve at least one item.`);
-    // r4 F4 (decision 2326): an emptied count is held as NaN and refused here, never sent as 0.
-    if (finalResolutions.some((resolution) => [resolution.returned, resolution.damaged, resolution.missing].some((count) => !Number.isInteger(count)))) return setValidationError(t`Fill in every count. Use 0 for none.`);
     if (finalResolutions.some((resolution) => resolution.returned < 0 || resolution.damaged < 0 || resolution.missing < 0)) return setValidationError(t`Resolution quantities cannot be negative.`);
     const overReturn = overReturnError(row, finalResolutions);
     if (overReturn) return setValidationError(overReturn);
     onSubmit({ evidenceId, captureSource, boxCode: boxCode.trim(), remark: remark.trim(), resolutions: finalResolutions, kitChecklist: kits.counts });
   }
 
-  function buildFinalResolutions(): ReturnRequestValues["resolutions"] {
+  function buildResolutionLines(): ReturnRequestValues["resolutions"] {
     return (row?.items ?? []).map((item) => {
       if (!item.requires_asset_qr) return resolutions.find((entry) => entry.item_id === item.id) ?? { item_id: item.id, returned: 0, damaged: 0, missing: 0 };
       const assets = Object.entries(assetOutcomes[item.id] ?? {}).filter(([, outcome]) => outcome !== "pending").map(([assetId, outcome]) => ({ asset_id: Number(assetId), outcome: outcome as AssetReturnOutcome }));
       const counts = countAssetOutcomes(assets);
       return { item_id: item.id, ...counts, assets };
-    }).filter((resolution) => resolution.returned + resolution.damaged + resolution.missing > 0);
+    });
   }
+}
+
+/** A line with something to resolve; a line holding an emptied (NaN) count is refused before this filter runs. */
+function hasCounts(resolution: ReturnRequestValues["resolutions"][number]) {
+  return resolution.returned + resolution.damaged + resolution.missing > 0;
 }
 
 function ReturnItems({ row, resolutions, assetOutcomes, pending, onQuantityChange, onAssetOutcomeChange }: { row: FormModalProps<ReturnRequestValues>["row"]; resolutions: ReturnRequestValues["resolutions"]; assetOutcomes: AssetOutcomeState; pending: boolean; onQuantityChange: (itemId: number, key: "returned" | "damaged" | "missing", value: string) => void; onAssetOutcomeChange: (itemId: number, assetId: number, outcome: PendingOutcome) => void }) {

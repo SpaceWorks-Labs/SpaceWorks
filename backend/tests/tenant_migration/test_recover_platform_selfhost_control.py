@@ -11,6 +11,7 @@ import pytest
 from django.contrib.messages import get_messages
 from django.urls import reverse
 
+from apps.accounts import pii_access
 from apps.audit.models import AuditLog
 from apps.tenant_migration import selfhost_move as moves
 from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
@@ -62,7 +63,8 @@ def test_the_run_page_export_post_claims_only_an_approved_or_failed_move(status,
                                                                           django_capture_on_commit_callbacks):
     key, dispatched = recipient
     move = _move(status)
-    _root, client = super_client()
+    root, client = super_client()
+    pii_access.open_grant(root, move.makerspace, "The space asked to move")  # decision 2235
     with django_capture_on_commit_callbacks(execute=True):
         response = client.post(_run(move), {"action": "export", "recipient": key})
     assert response.status_code == 302 and response["Location"] == _run(move)

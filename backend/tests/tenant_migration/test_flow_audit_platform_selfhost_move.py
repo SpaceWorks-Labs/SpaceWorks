@@ -9,6 +9,7 @@ import subprocess
 
 import pytest
 
+from apps.accounts import pii_access
 from apps.audit.models import AuditLog
 from apps.tenant_migration import selfhost_move as moves
 from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
@@ -24,6 +25,13 @@ PLATFORM = "/api/v1/admin/platform/selfhost-moves"
 def _move(status, slug=None, **fields):
     lab = space(slug or f"mv-{status}")
     return SelfHostMoveRequest.objects.create(makerspace=lab, status=status, **fields)
+
+
+def _with_window(move):
+    """A superadmin with the personal-data window a move needs (decision 2235)."""
+    root = superadmin()
+    pii_access.open_grant(root, move.makerspace, "The space asked to move to its own server")
+    return root
 
 
 def _audit(move, suffix):
@@ -66,7 +74,7 @@ def test_a_decision_is_taken_once_and_only_from_requested(status, verb):
 def test_the_export_claim_runs_only_from_approved_or_failed(status, recipient):
     key, dispatched = recipient
     move = _move(status, slug=f"mv-export-{status}")
-    response = api(superadmin()).post(f"{PLATFORM}/{move.pk}/export", {"recipient": key}, format="json")
+    response = api(_with_window(move)).post(f"{PLATFORM}/{move.pk}/export", {"recipient": key}, format="json")
     move.refresh_from_db()
     if status in (S.APPROVED, S.FAILED):
         assert response.status_code == 200 and move.status == S.EXPORTING
@@ -81,7 +89,7 @@ def test_the_export_claim_runs_only_from_approved_or_failed(status, recipient):
 def test_an_unusable_recipient_is_refused_before_any_claim(recipient):
     _key, dispatched = recipient
     move = _move(S.APPROVED)
-    response = api(superadmin()).post(f"{PLATFORM}/{move.pk}/export", {"recipient": "not-a-key"}, format="json")
+    response = api(_with_window(move)).post(f"{PLATFORM}/{move.pk}/export", {"recipient": "not-a-key"}, format="json")
     assert response.status_code == 400
     move.refresh_from_db()
     assert move.status == S.APPROVED and not dispatched and _audit(move, "export_started") == 0

@@ -86,15 +86,27 @@ def test_empty_declared_json_defaults_do_not_invent_private_profile_facts(object
     assert error.message == 'Constraint “ha_active_team_name_unique” is violated.'
 
 
+def test_inactive_helper_body_branches_are_not_request_reads():
+    from apps.admin_api.views_machine_jobs import _JobAction
+
+    # No shipped view calls `job()` without a serializer since QueueNowView gained its optional body, so the
+    # dead `if serializer is not None:` branch is shown on a subclass that does.
+    def post(self, request, pk):
+        row, _data = self.job(request, pk)
+        return row
+
+    bodyless = type("BodylessJobView", (_JobAction,), {"post": post})
+    assert consumes_body(bodyless.post, bodyless) is False
+
+
 @pytest.mark.parametrize("transport", ["browser", "native"])
-def test_inactive_helper_body_branches_still_prepare_as_no_input(transport, object_world):
+def test_optional_body_prepares_with_its_fields(transport, object_world):
     from apps.admin_api.views_machine_jobs import QueueNowView
 
     op = next(op for op in operations() if op.cls is QueueNowView and op.method == "POST")
     command = prepare(op, world_for(object_world), transport=transport)
-    assert command.input_kind == "no_input"
-    assert command.body == {}
-    assert command.serializer is None
+    assert command.input_kind == "fields"
+    assert set(command.body) <= {"free_reason"}
 
 
 def test_class_controlled_request_read_is_not_confused_with_a_bodyless_subclass():

@@ -85,7 +85,10 @@ export type Batch = { id: number; kind: BatchKind; event_id: number | null; stat
 const batches = (makerspaceId: number) => `/admin/makerspaces/${makerspaceId}/card-photo-batches`;
 /** Photos per request: keeps each upload small; the server caps a batch at 500. */
 export const UPLOAD_CHUNK = 20;
-export const UPLOAD_CHUNK_BYTES = 24 * 1024 * 1024;
+export const UPLOAD_CHUNK_BYTES = 9 * 1024 * 1024;
+/** One request is at most 10 MiB (decision 2402); this leaves room for the multipart framing. */
+export const ZIP_MAX_BYTES = 10 * 1024 * 1024 - 64 * 1024;
+export const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
 
 export const batchApi = {
   create: (makerspaceId: number, body: { kind: BatchKind; event_id?: number | null; holders_consented: boolean; remove_backgrounds: boolean }) =>

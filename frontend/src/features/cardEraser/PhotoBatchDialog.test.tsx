@@ -45,6 +45,32 @@ describe("PhotoBatchDialog", () => {
     expect(screen.getByRole("button", { name: /Apply/ })).toBeDisabled();
   });
 
+  it("says to unpack a zip that cannot fit one request, and sends nothing", () => {
+    show();
+    fireEvent.click(screen.getByRole("checkbox", { name: /agreed to them being stored privately/ }));
+    const zip = new File(["x"], "photos.zip", { type: "application/zip" });
+    Object.defineProperty(zip, "size", { value: 11 * 1024 * 1024 });
+    fireEvent.change(screen.getByLabelText("Photos or a zip of photos"), { target: { files: [zip] } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Unpack the zip and choose the photos themselves");
+    expect(staffRequest).not.toHaveBeenCalled();
+  });
+
+  it("sends only what is left when trying again", async () => {
+    let posts = 0;
+    vi.mocked(staffRequest).mockImplementation(async (path) => {
+      if (String(path).endsWith("/files") && ++posts === 2) throw new Error("offline");
+      return batch({ file_count: posts ? 20 : 0 });
+    });
+    show();
+    fireEvent.click(screen.getByRole("checkbox", { name: /agreed to them being stored privately/ }));
+    upload(25);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(posts).toBe(3));
+    const sent = vi.mocked(staffRequest).mock.calls.filter(([path]) => String(path).endsWith("/files"))
+      .map(([, init]) => (init?.body as FormData).getAll("files").length);
+    expect(sent).toEqual([20, 5, 5]);
+  });
+
   it("creates the batch with consent, uploads in chunks of 20 and shows the review table", async () => {
     vi.mocked(staffRequest).mockResolvedValueOnce(batch({ items: [], file_count: 0 })).mockResolvedValue(batch());
     show();

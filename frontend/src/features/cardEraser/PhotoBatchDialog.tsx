@@ -6,13 +6,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorBlock, Modal } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
-import { batchApi, UPLOAD_CHUNK, UPLOAD_CHUNK_BYTES, type Batch, type BatchItem, type BatchKind } from "./api";
+import { batchApi, PHOTO_MAX_BYTES, UPLOAD_CHUNK, UPLOAD_CHUNK_BYTES, ZIP_MAX_BYTES, type Batch, type BatchItem, type BatchKind } from "./api";
 import { PhotoBatchReview } from "./PhotoBatchReview";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const POLL_MS = 1500;
+/** What is still to send after a failure; `stored` is the photo count the server last confirmed. */
+type Pending = { id: number; files: File[]; at: number; stored: number };
+const isZip = (file: File) => file.name.toLowerCase().endsWith(".zip");
+// A photo over the size limit goes up empty: the server lists it as unreadable either way, and it fits a request.
+const sendable = (file: File) => !isZip(file) && file.size > PHOTO_MAX_BYTES ? new File([], file.name, { type: file.type }) : file;
+function chunkEnd(files: File[], at: number) {
+  let end = at, bytes = 0;
+  while (end < files.length && end - at < UPLOAD_CHUNK && (end === at || bytes + files[end].size <= UPLOAD_CHUNK_BYTES)) bytes += files[end++].size;
+  return end;
+}
+
 type Props = { open: boolean; makerspaceId: number; kind: BatchKind; eventId?: number | null; onClose: () => void; onDone?: (applied: number) => void };
 
 /** Whole sentences with named counts and a CLDR plural for the photo noun (line-web-02-r2 F7, P1-F12). */
@@ -36,6 +47,8 @@ export function PhotoBatchDialog({ open, makerspaceId, kind, eventId = null, onC
   const client = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const actionInFlight = useRef(false);
+  const pending = useRef<Pending | null>(null);
+  const [zipTooLarge, setZipTooLarge] = useState(false);
   const [consent, setConsent] = useState(false);
   const [batchId, setBatchId] = useState<number | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -46,22 +59,35 @@ export function PhotoBatchDialog({ open, makerspaceId, kind, eventId = null, onC
   const data = batch.data;
   const put = (next: Batch) => client.setQueryData(key, next);
 
-  const upload = useMutation({ mutationFn: async (files: File[]) => {
-    const id = batchId ?? (await batchApi.create(makerspaceId, { kind, event_id: eventId, holders_consented: consent, remove_backgrounds: false })).id;
+  // `null` sends what an earlier attempt left over.
+  const upload = useMutation({ mutationFn: async (files: File[] | null) => {
+    if (files) {
+      const created = batchId ?? (await batchApi.create(makerspaceId, { kind, event_id: eventId, holders_consented: consent, remove_backgrounds: false })).id;
+      pending.current = { id: created, files: files.map(sendable), at: 0, stored: 0 };
+    }
+    const job = pending.current;
+    if (!job) return;
     try {
       let last: Batch | null = null;
-      // Chunks of at most 20 photos and 24 MB (a lone zip is sent by itself).
-      for (let at = 0; at < files.length;) {
-        setProgress({ done: at, total: files.length });
-        let end = at, bytes = 0;
-        while (end < files.length && end - at < UPLOAD_CHUNK && (end === at || bytes + files[end].size <= UPLOAD_CHUNK_BYTES)) bytes += files[end++].size;
-        last = await batchApi.addFiles(makerspaceId, id, files.slice(at, end));
-        at = end;
+      if (!files) {
+        // The answer to the failed request may have been lost: if the server holds more, that request arrived.
+        const now = await batchApi.read(makerspaceId, job.id);
+        if (now.file_count > job.stored) { job.at = chunkEnd(job.files, job.at); job.stored = now.file_count; }
+        last = now;
       }
-      if (last) client.setQueryData(["card-photo-batch", makerspaceId, id], last);
+      // Chunks of at most 20 photos and 9 MiB, one after the other (a lone zip is sent by itself).
+      while (job.at < job.files.length) {
+        setProgress({ done: job.at, total: job.files.length });
+        const end = chunkEnd(job.files, job.at);
+        last = await batchApi.addFiles(makerspaceId, job.id, job.files.slice(job.at, end));
+        job.at = end;
+        job.stored = last.file_count;
+      }
+      if (last) client.setQueryData(["card-photo-batch", makerspaceId, job.id], last);
+      pending.current = null;
     } finally {
       // Poll only after upload has settled. A partial read must not replace the completed upload.
-      setBatchId(id);
+      setBatchId(job.id);
     }
   }, onSettled: () => setProgress(null) });
   const choose = useMutation({ mutationFn: ({ item, body }: { item: BatchItem; body: { holder_id?: number | null; decision?: BatchItem["decision"] } }) =>
@@ -84,7 +110,7 @@ export function PhotoBatchDialog({ open, makerspaceId, kind, eventId = null, onC
   };
   const finishClose = () => {
     actionInFlight.current = false;
-    setBatchId(null); setConsent(false); setErase(false); setProgress(null);
+    setBatchId(null); setConsent(false); setErase(false); setProgress(null); setZipTooLarge(false); pending.current = null;
     upload.reset(); choose.reset(); apply.reset(); cancel.reset();
     onClose();
   };
@@ -122,12 +148,15 @@ export function PhotoBatchDialog({ open, makerspaceId, kind, eventId = null, onC
           className="sr-only" aria-label={t`Photos or a zip of photos`} disabled={!consent || upload.isPending}
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
-            if (consent && !busy && files.length) run((onSettled) => upload.mutate(files, { onSettled }));
+            const oversized = files.some((file) => isZip(file) && file.size > ZIP_MAX_BYTES);
+            setZipTooLarge(oversized);
+            if (!oversized && consent && !busy && files.length) run((onSettled) => upload.mutate(files, { onSettled }));
             event.target.value = "";
           }} />
         <div><button type="button" className="desk-button-primary min-h-11" disabled={!consent || upload.isPending} onClick={() => input.current?.click()}>
           {upload.isPending ? <><BoxArt size={16} mono />{t`Uploading…`}</> : t`Choose photos or a zip`}</button></div>
         <p className="text-xs text-muted">{t`Up to 500 photos, 8 MB each. A zip may not contain another zip.`}</p>
+        {zipTooLarge ? <p role="alert" className="text-sm text-ink">{t`Unpack the zip and choose the photos themselves; they are sent one after the other.`}</p> : null}
       </> : null}
       {progress ? <LiveStatus aria-live="polite" className="text-sm text-muted">{uploadedText(progress)}</LiveStatus> : null}
       {batch.isLoading && !upload.isPending ? <LogoLoader size={48} className="min-h-16 py-3" /> : null}
@@ -145,7 +174,9 @@ export function PhotoBatchDialog({ open, makerspaceId, kind, eventId = null, onC
           onChoose={(item, body) => run((onSettled) => choose.mutate({ item, body }, { onSettled }))} />
       </> : null}
       <ErrorBlock error={error} />
-      {upload.error && data?.state === "draft" ? <p className="text-sm text-ink">{t`Not every photo was uploaded, so nothing can be applied. Cancel, then choose the photos again. No card has changed.`}</p> : null}
+      {upload.error && data?.state === "draft" ? <p className="text-sm text-ink">{t`Not every photo was uploaded, so nothing can be applied yet. Try again to send the rest, or cancel. No card has changed.`}</p> : null}
+      {upload.error && !upload.isPending && data?.state === "draft" ? <div><button type="button" className="desk-button min-h-11" disabled={busy}
+        onClick={() => run((onSettled) => upload.mutate(null, { onSettled }))}>{t`Try again`}</button></div> : null}
     </div>
   </Modal>;
 }

@@ -149,6 +149,8 @@ export async function guardNetwork<T>(request: Promise<T>): Promise<T> {
 
 /** The fallback when an error response carries no readable message. */
 export function requestFailedMessage(status: number): string {
+  // Decision 2402: a proxy refuses a large request with its own page, which carries no message of ours.
+  if (status === 413) return i18n._({ id: "api.error.too_large", message: "That is too large to send. Choose a smaller file, or send fewer files at once." });
   return i18n._({ id: "api.error.request_failed", message: "Request failed ({status})", values: { status } });
 }
 

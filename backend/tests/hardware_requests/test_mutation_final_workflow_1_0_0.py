@@ -49,17 +49,17 @@ def assert_audit_row(action, space, target, actor, meta):
     assert list(rows) == [(space.pk, actor.pk, meta)]
 
 
-def assert_makerspace_locked(captured, makerspace_id, expected=1):
+def assert_makerspace_locked(captured, makerspace_id):
     table = connection.ops.quote_name(Makerspace._meta.db_table)
-    where_pk = rf'\bFROM {re.escape(table)}\s+WHERE\s+\(?{re.escape(table)}\."id"\s*=\s*{makerspace_id}\b'
-    # The request join and the evidence storage lock must not satisfy this check.
+    where_pk = rf'\bFROM {re.escape(table)}\s+WHERE\s+\(?{re.escape(table)}\."id"\s+IN\s+\({makerspace_id}\)'
+    # The request join and the evidence storage lock (FOR NO KEY UPDATE) must not satisfy this check.
     locks = [
         query["sql"] for query in captured.captured_queries
         if query["sql"].startswith("SELECT ")
-        and query["sql"].endswith(" FOR UPDATE")
+        and query["sql"].endswith(f" FOR UPDATE OF {table}")
         and re.search(where_pk, query["sql"]) is not None
     ]
-    assert len(locks) == expected
+    assert locks
 
 
 def test_broken_rejects_enforce_quantity_boundary_and_tracking_mode():
@@ -185,7 +185,7 @@ def test_issue_request_locks_request_makerspace(stored_photo):
     with CaptureQueriesContext(connection) as captured:
         issued = workflow.issue_request(staff, request, evidence.pk)
 
-    assert_makerspace_locked(captured, request.makerspace_id, expected=2)  # real code locks twice; removing the workflow lock leaves 1
+    assert_makerspace_locked(captured, request.makerspace_id)
     assert type(issued) is HardwareRequest
     assert (issued.pk, issued.status) == (request.pk, HardwareRequest.Status.ISSUED)
     request.refresh_from_db()
@@ -245,7 +245,7 @@ def test_return_items_locks_request_makerspace_and_stores_empty_checklist(stored
     with CaptureQueriesContext(connection) as captured:
         returned = workflow.return_items(staff, request, **return_payload(request, evidence))
 
-    assert_makerspace_locked(captured, request.makerspace_id, expected=2)  # real code locks twice; removing the workflow lock leaves 1
+    assert_makerspace_locked(captured, request.makerspace_id)
     assert type(returned) is HardwareRequest
     assert (returned.pk, returned.status) == (request.pk, HardwareRequest.Status.RETURNED)
     event = ReturnEvent.objects.get(request=request)

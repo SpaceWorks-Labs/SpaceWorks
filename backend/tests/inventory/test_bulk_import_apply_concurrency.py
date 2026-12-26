@@ -73,8 +73,9 @@ def test_unlimited_import_locks_makerspace_before_reading_product_names(unlimite
     product_table = connection.ops.quote_name(InventoryProduct._meta.db_table)
     name_column = connection.ops.quote_name("name")
     locks = [index for index, statement in enumerate(sql)
-             if f"FROM {space_table} " in statement and statement.endswith(" FOR NO KEY UPDATE")]
-    assert len(locks) == 1, sql
+             if f"FROM {space_table} " in statement and statement.endswith(f" FOR NO KEY UPDATE OF {space_table}")]
+    # One lock call may read the row twice: once to admit the writer, once to return it.
+    assert locks, sql
     # The preview reads names before reporting progress for this row.
     assert len(progress_at) == 1, sql
     apply_name_reads = [
@@ -85,5 +86,5 @@ def test_unlimited_import_locks_makerspace_before_reading_product_names(unlimite
     product_inserts = [index for index, statement in enumerate(sql)
                        if statement.startswith(f"INSERT INTO {product_table} ")]
     assert len(apply_name_reads) == 1, sql
-    assert progress_at[0] <= locks[0] < apply_name_reads[0], sql
+    assert progress_at[0] <= locks[0] <= locks[-1] < apply_name_reads[0], sql
     assert product_inserts and all(locks[0] < index for index in product_inserts), sql

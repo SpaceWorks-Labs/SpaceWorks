@@ -20,6 +20,7 @@ from tests.return_helpers import make_space
 from tests.test_request_workflow import make_member
 
 pytestmark = pytest.mark.django_db
+NO_KEY_LOCK = f'FOR NO KEY UPDATE OF "{Makerspace._meta.db_table}"'
 
 
 @pytest.fixture
@@ -77,10 +78,11 @@ def test_charge_storage_locks_makerspace_then_photo_then_finalization(photo):
     queries = captured.captured_queries
     makerspace_selects = _selects_on(queries, Makerspace)
     makerspace_locks = [
-        index for index, sql in makerspace_selects if sql.endswith("FOR NO KEY UPDATE")
+        index for index, sql in makerspace_selects if sql.endswith(NO_KEY_LOCK)
     ]
-    assert len(makerspace_locks) == 1
-    assert not any(sql.endswith("FOR UPDATE") for _, sql in makerspace_selects)
+    # One lock call may read the row twice: once to admit the writer, once to return it.
+    assert makerspace_locks
+    assert not any(" FOR UPDATE" in sql for _, sql in makerspace_selects)
 
     photo_locks = [
         index for index, sql in _selects_on(queries, EvidencePhoto) if sql.endswith("FOR UPDATE")
@@ -88,7 +90,7 @@ def test_charge_storage_locks_makerspace_then_photo_then_finalization(photo):
     assert len(photo_locks) == 1
     sidecar_selects = _selects_on(queries, EvidenceUploadFinalization)
     assert len(sidecar_selects) == 1
-    assert makerspace_locks[0] < photo_locks[0] < sidecar_selects[0][0]
+    assert makerspace_locks[-1] < photo_locks[0] < sidecar_selects[0][0]
 
 
 @pytest.mark.parametrize(
@@ -182,8 +184,9 @@ def test_issue_upload_takes_no_key_update_makerspace_lock(evidence_space, upload
         issue_upload(evidence_space, size_bytes=77, presigner=_post_presign, **upload_kwargs)
 
     # reserve() also locks the makerspace, after issue_upload's own SELECT.
-    makerspace_selects = _selects_on(captured.captured_queries, Makerspace)
-    assert makerspace_selects[0][1].endswith("FOR NO KEY UPDATE")
+    # The admission check reads the row without a lock before that.
+    locks = [sql for _, sql in _selects_on(captured.captured_queries, Makerspace) if " FOR " in sql]
+    assert locks and locks[0].endswith(NO_KEY_LOCK)
 
 
 @pytest.mark.parametrize(

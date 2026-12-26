@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# VERIFY_LOCAL_PLATFORM checks an image that was only built (the pull request rehearsal): no registry.
+if [[ -z "${VERIFY_LOCAL_PLATFORM:-}" ]]; then
 docker buildx imagetools inspect "$IMAGE" --raw > image-index.json
 python3 - <<'PY'
 import json
@@ -8,8 +10,9 @@ platforms = {(item['platform']['os'], item['platform']['architecture'])
              for item in index.get('manifests', []) if 'platform' in item}
 assert {('linux', 'amd64'), ('linux', 'arm64')} <= platforms
 PY
-for platform in linux/amd64 linux/arm64; do
-docker pull --platform "$platform" "$IMAGE"
+fi
+for platform in ${VERIFY_LOCAL_PLATFORM:-linux/amd64 linux/arm64}; do
+[[ -n "${VERIFY_LOCAL_PLATFORM:-}" ]] || docker pull --platform "$platform" "$IMAGE"
 docker run --rm --platform "$platform" --entrypoint python "$IMAGE" -c '
 import json, os, shutil
 from pathlib import Path
@@ -24,6 +27,8 @@ for major in (16, 17):
 # Managed full/free run from this same image, so its cloud tooling must be present.
 assert Path("/app/scripts/cloud_setup/secret_files.py").is_file()
 assert Path("/app/scripts/init-cloud-environment.py").is_file()
-assert Path("/app/deploy/cloud").is_dir()
+# Only the provider templates the cloud renderer reads are shipped (backend/Dockerfile, target release).
+for templates in ("cloud-run", "cloud-run/free", "digitalocean", "fly", "koyeb", "railway"):
+    assert any(Path("/app/deploy", templates).iterdir()), templates
 '
 done

@@ -51,6 +51,17 @@ runs:
         username: ${{ github.actor }}
         password: ${{ github.token }}
 
+    # Before anything moves: a release becomes "latest" only when both images can be pulled.
+    # Gated like every other step here: a superseded run must not fail because a
+    # newer run's retention has already aged this version out.
+    - name: Verify immutable release images are pullable
+      if: steps.head.outputs.current == 'true'
+      shell: bash
+      env:
+        GHCR_OWNER: ${{ inputs.registry_owner }}
+        VERSION: ${{ inputs.version }}
+      run: ./scripts/verify-release-images.sh "$VERSION"
+
     - name: Promote images to rolling tags
       if: steps.head.outputs.current == 'true'
       shell: bash
@@ -162,13 +173,3 @@ runs:
             echo "::warning::Could not remove legacy package ${package}: ${output}"
           fi
         done
-
-    # Gated like every other step here: a superseded run must not fail because a
-    # newer run's retention has already aged this version out.
-    - name: Verify immutable release images are pullable
-      if: steps.head.outputs.current == 'true'
-      shell: bash
-      env:
-        GHCR_OWNER: ${{ inputs.registry_owner }}
-        VERSION: ${{ inputs.version }}
-      run: ./scripts/verify-release-images.sh "$VERSION"

@@ -77,7 +77,9 @@ def test_release_workflow_publishes_signed_installer_assets():
     release = workflow["jobs"]["github-release"]
     assert "assets" in release["needs"]
     create = next(step for step in release["steps"] if step.get("name") == "Create GitHub Release")
-    assert create["with"]["files"] == "release-assets/*"
+    assert create["run"] == "bash scripts/ci/publish-release.sh"
+    assert create["env"]["ASSET_DIR"] == "release-assets"
+    assert "cosign verify-blob" in script
     assert workflow["concurrency"] == {"group": "release-publication", "queue": "max"}
     assert "id-token" not in workflow["permissions"]  # only the signing job may mint OIDC tokens
 

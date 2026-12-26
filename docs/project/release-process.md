@@ -73,11 +73,22 @@ attaches installer assets built by `scripts/release-assets.sh`:
 - `SHA256SUMS`, plus `SHA256SUMS.sig` and `SHA256SUMS.pem`, a keyless cosign signature made with the workflow's
   GitHub identity (no stored signing key).
 
-The release is created without the "latest" flag first. Only after the images are verified and promoted does
-the workflow mark it latest, which is what `releases/latest/download/install.sh` serves. If a newer commit
+Each platform is built on a runner of its own kind (arm64 is not emulated) and pushed by digest; the version
+tags are written only once both platforms exist. The release stays a draft until every installer asset is
+attached and the signature has passed the installer's own check, and it is created without the "latest" flag. Only
+after the images are verified and promoted does the workflow mark it latest, which is what `releases/latest/download/install.sh` serves. If a newer commit
 reaches `main` while an older build runs, the older build cannot promote itself or clean up. The installer
 selects the newest release that is neither a draft nor a pre-release. Release notes are generated from the
 merged pull requests. Verification steps are on [Quick install](../hosting/quick-install.md#what-you-download-and-how-to-verify-it).
+
+## Before the merge, and after a failure
+
+A pull request into `main` runs the `Release rehearsal` workflow: the same image builds on the same runners,
+the backend image checks and the installer assets, with no write access and nothing published. Signing, pushing
+and creating the release happen only on `main`.
+
+If a release run fails, use "Re-run failed jobs" or "Re-run all jobs". A half-made release stays a draft that
+installers and updaters do not see, and the next attempt completes it.
 
 ## After a release
 

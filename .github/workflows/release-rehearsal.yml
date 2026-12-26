@@ -1,0 +1,72 @@
+name: Release rehearsal
+
+# Runs the parts of release.yml that need no write access, before a merge can reach main: both images
+# on both platforms (same action, same runners) and the installer assets. Nothing is pushed, tagged,
+# signed or released.
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release-rehearsal-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: release image (${{ matrix.image }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [spaceworks-backend, spaceworks-frontend]
+        arch: [amd64, arm64]
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build as a release would
+        uses: ./.github/actions/build-release-image
+        with:
+          image: ${{ matrix.image }}
+          platform: linux/${{ matrix.arch }}
+          version: rehearsal
+          revision: ${{ github.sha }}
+          outputs: type=docker,name=rehearsal/${{ matrix.image }}
+
+      - name: Verify the built backend image
+        if: matrix.image == 'spaceworks-backend'
+        shell: bash
+        env:
+          IMAGE: rehearsal/spaceworks-backend
+          VERIFY_LOCAL_PLATFORM: linux/${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci/verify-published-backend.sh
+          docker run --rm --user 0:0 --entrypoint python "$IMAGE" /app/scripts/install_producer_capability.py --help
+
+  assets:
+    name: release installer assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build the installer assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)-main.0.${GITHUB_SHA:0:12}"
+          bash scripts/release-assets.sh "$version" "$GITHUB_SHA" release-assets
+          (cd release-assets && sha256sum -c SHA256SUMS)

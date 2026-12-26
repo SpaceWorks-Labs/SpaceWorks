@@ -40,7 +40,9 @@ fi
 # same version via workflow_dispatch is the one deliberate exception).
 if [[ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]]; then
   existing="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v${base}" --jq '.[].ref' 2>/dev/null || true)"
-  if grep -Eq "^refs/tags/v${base//./\.}(-main\..*)?$" <<<"$existing"; then
+  # "Re-run all jobs" of this run finds its own tag; that is not a second release of this VERSION.
+  others="$(grep -Fxv -- "refs/tags/v${version}" <<<"$existing" || true)"
+  if grep -Eq "^refs/tags/v${base//./\.}(-main\..*)?$" <<<"$others"; then
     echo "::error file=VERSION::A release/tag for ${base} already exists. Bump VERSION to a new version - see docs/project/release-process.md."
     exit 1
   fi

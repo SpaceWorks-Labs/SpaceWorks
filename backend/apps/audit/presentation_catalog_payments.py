@@ -61,6 +61,8 @@ ENTRIES = (
     P("payments.connect_onboarding_started", gettext_noop("Payments connect onboarding started")),
     P("payments.connect_previous_authorization_revoked", gettext_noop("Payments connect previous authorization revoked"),
       ),
+    P("payments.connect_previous_revoke_failed", gettext_noop("Payments connect previous account could not be revoked"),
+      ),
     P("payments.connect_status_update_ignored", gettext_noop("Payments connect status update ignored")),
     P("payments.connect_status_updated", gettext_noop("Payments connect status updated")),
     P("payments.settings_updated", gettext_noop("Payments settings updated"), ("provider",)),

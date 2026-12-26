@@ -57,12 +57,17 @@ def _revoke_previous(makerspace, actor, merchant, account_id):
         return
     try:
         deauthorize_account(account_id)
-    except Exception as exc:
+        with transaction.atomic():
+            audit.record(actor, "payments.connect_previous_authorization_revoked", makerspace=makerspace,
+                         target=merchant, meta={"connect_account_id": account_id})
+    except Exception as exc:  # never fails the onboarding that already committed
         log_provider_failure(logger, "stripe_connect_previous_revoke_failed", exc, makerspace_id=makerspace.pk)
-        return
-    with transaction.atomic():
-        audit.record(actor, "payments.connect_previous_authorization_revoked", makerspace=makerspace,
-                     target=merchant, meta={"connect_account_id": account_id})
+        try:  # shown to the operator in the space's audit log
+            with transaction.atomic():
+                audit.record(actor, "payments.connect_previous_revoke_failed", makerspace=makerspace,
+                             target=merchant, meta={"connect_account_id": account_id})
+        except Exception:  # noqa: BLE001
+            logger.exception("stripe_connect_previous_revoke_note_failed")
 
 
 class StripeConnectCallbackView(APIView):
@@ -191,7 +196,6 @@ class StripeConnectCallbackView(APIView):
                     makerspace=makerspace,
                     target=merchant,
                 )
-            _revoke_previous(makerspace, actor, merchant, previous_mapping.get("connect_account_id"))
         except _PostExchangeRejected:
             if revoke_new_grant:
                 rollback_oauth_mapping(
@@ -217,6 +221,8 @@ class StripeConnectCallbackView(APIView):
                     account_id=account_id,
                 )
             return _redirect(makerspace)
+        # Outside the try: nothing about the old grant may restrict the new, healthy account.
+        _revoke_previous(makerspace, actor, merchant, previous_mapping.get("connect_account_id"))
         return _redirect(makerspace, "success")
 
 

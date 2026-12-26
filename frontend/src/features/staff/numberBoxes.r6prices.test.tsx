@@ -65,7 +65,8 @@ describe("prices (r6 F2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "New campaign" }));
     type(screen.getByLabelText("Name"), "Laser");
     const goal = screen.getByLabelText(/Goal \(optional\)/);
-    await waitFor(() => { type(goal, "5"); type(goal, "5.000"); expect(goal).toHaveAccessibleDescription(/thousands separator/); });
+    type(goal, "5.000"); // typed once: typing inside waitFor changes the page and would repeat for ever on a failure
+    await waitFor(() => expect(goal).toHaveAccessibleDescription(/thousands separator/));
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     type(goal, "5000");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

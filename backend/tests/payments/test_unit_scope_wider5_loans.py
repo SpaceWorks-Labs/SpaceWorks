@@ -25,10 +25,10 @@ def test_a_limited_finance_reader_gets_404_for_another_units_loan(monkeypatch):
     # The guard is for a reader with view_finance alone, so that one answer is supplied here.
     real_can = rbac.can
 
-    def can(actor, action, resource=None):
+    def can(actor, action, makerspace_id=None):
         if actor.pk == finance.pk and action == rbac.Action.VIEW_FINANCE:
             return True
-        return real_can(actor, action, resource)
+        return real_can(actor, action, makerspace_id)
 
     monkeypatch.setattr(rbac, "can", can)
     unit = MemberUnit.objects.create(makerspace=space, code="A", name="A", slug="a", path="/A/")

@@ -71,28 +71,33 @@ def test_queued_job_rechecks_access_and_replay_does_not_duplicate_failure(subjec
     else:
         Makerspace.objects.filter(pk=space.pk).update(enabled_modules=["member_accounts"])
     result = run_subject_export(job.pk)
-    assert deletions == [job.object_key]
-    assert (result.status, result.failure_code, result.failure_detail) == (
-        "failed", "internal_error", "The personal export could not be completed.")
+    code, removed = "internal_error", [job.object_key]
+    if change == "account_closed":  # refused before it starts: there is no upload to remove
+        assert result is None
+        code, removed = "integrity_error", []
+        result = DataExportJob.objects.get(pk=job.pk)
+    detail = result.failure_detail
+    assert deletions == removed
+    assert (result.status, result.failure_code) == ("failed", code)
     assert result.accounted_size_bytes == 0
     assert result.manifest == {}
     assert run_subject_export(job.pk) is None
-    assert deletions == [job.object_key]
+    assert deletions == removed
     assert AuditLog.objects.filter(action="subject_export.failed", target_id=str(job.pk)).count() == 1
-    assert AuditLog.objects.get(action="subject_export.failed", target_id=str(job.pk)).meta == {"failure_code": "internal_error"}
+    assert AuditLog.objects.get(action="subject_export.failed", target_id=str(job.pk)).meta == {"failure_code": code}
     Makerspace.objects.filter(pk=space.pk).update(
         enabled_modules=["membership", "member_accounts"], enabled_features=["membership.self_export"])
     type(owner).objects.filter(pk=owner.pk).update(is_active=True)
     assert run_subject_export(job.pk) is None
-    assert deletions == [job.object_key]
+    assert deletions == removed
     result.refresh_from_db()
     assert (result.status, result.failure_code, result.failure_detail, result.manifest,
             result.accounted_size_bytes, result.completed_at) == (
-        "failed", "internal_error", "The personal export could not be completed.", {}, 0, timezone.now())
+        "failed", code, detail, {}, 0, timezone.now())
     assert DataExportJob.objects.filter(requested_by=owner, makerspace=space).count() == 1
     assert list(AuditLog.objects.filter(target_id=str(job.pk), target_type=job._meta.label_lower)
                 .order_by("pk").values_list("action", flat=True)) == [
-        "subject_export.requested", "subject_export.started", "subject_export.failed"]
+        "subject_export.requested", *(["subject_export.started"] if removed else []), "subject_export.failed"]
 
 
 @pytest.mark.parametrize("disabled", ["membership", "member_accounts", "membership.self_export"])

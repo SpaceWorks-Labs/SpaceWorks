@@ -141,7 +141,7 @@ def test_manual_extension_refuses_partner_gate_hidden_by_host_rls(series_without
     series, invite, manager, partner = series_without_projections
     SourceMigrationGate.objects.update_or_create(makerspace=partner, defaults={
         "state": SourceMigrationGate.State.QUIESCED, "owner_id": SourceMigrationGate.new_owner_id(),
-        "lease_expires_at": timezone.now() + timedelta(hours=1),
+        "heartbeat_at": timezone.now(), "lease_expires_at": timezone.now() + timedelta(hours=1),
     })
     occurrence_ids = set(series.occurrences.values_list("pk", flat=True))
     with tenant_context(series.makerspace_id, label="tests.series_host"):

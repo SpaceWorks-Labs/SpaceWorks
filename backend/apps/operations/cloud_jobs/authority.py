@@ -51,5 +51,9 @@ def refuse_export(queryset, job, code, message):
         lock_makerspaces((job.makerspace_id,), role="write")
         if queryset.filter(pk=job.pk, status="pending").update(status="failed", failure_code=code,
                 failure_detail=message, completed_at=timezone.now()):
-            record(job.requested_by, "data_export.failed", makerspace=job.makerspace,
-                   target=job, meta={"failure_code": code})
+            if job.fidelity == "SUBJECT":  # its own action; staff-prepared ones do not name the person
+                from apps.data_export.subject_services import record_failure
+                record_failure(job, code)
+            else:
+                record(job.requested_by, "data_export.failed", makerspace=job.makerspace,
+                       target=job, meta={"failure_code": code})

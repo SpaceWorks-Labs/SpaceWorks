@@ -184,6 +184,8 @@ def test_dues_paid_after_leaving_open_a_refund_case_and_no_membership():
                                              format="json")
     assert said.status_code == 201, said.data
     MakerspaceMembership.objects.filter(pk=membership.pk).update(**REVOKED)
+    # Leaving cancels the term as well; the row update above does not do that by itself.
+    MembershipTerm.objects.filter(membership=membership).update(status=MembershipTerm.Status.CANCELLED)
     # Staff still check it: the person sees that, and is offered no second way to pay.
     row, = authenticated_client(person).get(_payments(space)).data
     assert (row["id"], row["offline_collection"]["claim"]["status"]) == (payment.pk, "submitted")

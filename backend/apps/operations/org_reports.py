@@ -12,6 +12,7 @@ from apps.operations.report_registry import ReportDefinition, ReportResult
 from apps.operations.report_definitions_audit import AUDIT_VIEWER_REPORT_KEYS
 from apps.operations.report_scope import ReportScope, ReportScopeMode
 from apps.operations.report_output import project_report_output
+from apps.operations.reports_j_common import space_window
 from apps.payments.money import money_text
 
 
@@ -51,7 +52,7 @@ def organization_report_data(
         result = definition.builder()(
             makerspace_id,
             limit=None,
-            date_range=date_range,
+            date_range=space_window(date_range, makerspace_id),
             **({"grain": grain} if definition.grains else {}),
             **({"actor": actor} if definition.required_action == Action.MANAGE_MACHINES
                or definition.key == "procurement-performance" else {}),

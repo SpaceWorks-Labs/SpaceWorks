@@ -1,6 +1,7 @@
 from django.db.models import Count, Max, Sum
 
 from apps.admin_api.models import BulkImportJob
+from apps.makerspaces.models import Makerspace
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_common import apply_range, limited, period_expression
 from apps.operations.report_scope import scoped_ids
@@ -15,13 +16,14 @@ FIELDS = (
 
 def build_import_quality(makerspace_id, *, limit=None, date_range=None, grain="day"):
     aggregate = makerspace_id is None
+    space = None if aggregate else Makerspace.objects.only("timezone").filter(pk=makerspace_id).first()
     group = ["period", "mode", "status"]
     if aggregate:
         group.insert(0, "makerspace_id")
     rows = apply_range(BulkImportJob.objects.filter(
         makerspace_id__in=scoped_ids(makerspace_id, "bulk_import")
     ), "created_at", date_range).annotate(
-        period=period_expression("created_at", grain)
+        period=period_expression("created_at", grain, makerspace=space)
     ).values(*group).annotate(
         jobs=Count("id"), total_rows=Sum("total_rows"), processed_rows=Sum("processed_rows"),
         created_rows=Sum("created_count"), updated_rows=Sum("updated_count"),

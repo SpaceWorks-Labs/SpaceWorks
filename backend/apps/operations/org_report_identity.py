@@ -1,10 +1,23 @@
 """Identity-aware organization totals that cannot be derived from public rows."""
 
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.operations.report_scope import ReportScope, scope_queryset
-from apps.operations.reports_common import apply_range
+from apps.operations.reports_j_common import space_window
+
+
+def _in_each_window(queryset, field, scope, date_range):
+    """The same calendar dates, cut at each space's own midnights."""
+    if not date_range:
+        return queryset
+    condition = Q(pk__in=[])
+    for space_id in scope.makerspace_ids:
+        start, end = space_window(date_range, space_id)
+        bounds = {f"{field}__gte": start, f"{field}__lt": end}
+        condition |= Q(makerspace_id=space_id, **{key: at for key, at in bounds.items() if at is not None})
+    return queryset.filter(condition)
 
 
 def distinct_member_activity(scope: ReportScope, *, date_range):
@@ -15,9 +28,9 @@ def distinct_member_activity(scope: ReportScope, *, date_range):
         MembershipRequest.objects.all(), scope, makerspace_field="makerspace_id"
     )
     return [{
-        "new_members": _distinct_users(apply_range(memberships, "activated_at", date_range)),
+        "new_members": _distinct_users(_in_each_window(memberships, "activated_at", scope, date_range)),
         "active_members": _distinct_users(memberships.filter(status="active")),
-        "revoked_members": _distinct_users(apply_range(memberships, "revoked_at", date_range)),
+        "revoked_members": _distinct_users(_in_each_window(memberships, "revoked_at", scope, date_range)),
         "pending_requests": _distinct_people(requests.filter(
             kind=MembershipRequest.Kind.REQUEST,
             state=MembershipRequest.State.REQUESTED,
@@ -26,10 +39,10 @@ def distinct_member_activity(scope: ReportScope, *, date_range):
             kind=MembershipRequest.Kind.INVITE,
             state=MembershipRequest.State.INVITED,
         )),
-        "referred_joins": _distinct_people(apply_range(requests.filter(
+        "referred_joins": _distinct_people(_in_each_window(requests.filter(
             auto_activate_on_claim=True,
             state=MembershipRequest.State.ACTIVE,
-        ), "decided_at", date_range)),
+        ), "decided_at", scope, date_range)),
         "verified_members": _distinct_users(memberships.filter(verified_at__isnull=False)),
     }]
 

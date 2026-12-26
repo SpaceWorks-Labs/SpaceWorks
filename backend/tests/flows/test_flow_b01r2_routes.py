@@ -4,6 +4,7 @@ Each route here had tests for its own behaviour but none for one of these cells.
 """
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.models import User
@@ -55,7 +56,7 @@ def test_event_id_card_reissue_is_refused_to_outsiders():
     from tests.events.test_card_routes_conditions_mod2b import world
 
     w = world("f11-reissue")
-    clients = [_client(w.space, "f11-reissue-member", "member"), _client(w.outsider, "f11-reissue-foreign", "space_manager")]
+    clients = [_client(w.space, "f11-reissue-member", "member"), authenticated_client(w.outsider)]  # another space's manager
     _refused(clients, "post", reverse("admin-event-id-card-reissue", args=[w.card.pk]))
 
 
@@ -114,7 +115,7 @@ def test_staff_card_face_is_refused_to_outsiders_and_for_a_revoked_card():
 def test_platform_writes_are_refused_below_superadmin():
     space = _space("f11-platform")
     root = make_user("f11-platform-root", role=User.Role.SUPERADMIN, access_status="active")
-    row = PlatformAnnouncement.objects.create(title="Notice", body="Body", created_by=root)
+    row = PlatformAnnouncement.objects.create(title="Notice", body="Body", created_by=root, starts_at=timezone.now())
     from apps.hosting_requests.models import HostingRequest
 
     hosting = HostingRequest.objects.create(space_name="F11", applicant_email="f11@example.test")

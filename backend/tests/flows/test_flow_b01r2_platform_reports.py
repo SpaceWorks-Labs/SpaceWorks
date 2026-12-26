@@ -6,6 +6,7 @@ import pytest
 from django.urls import reverse
 
 from apps.accounts.models import User
+from apps.accounts.pii_access import open_grant
 from apps.operations import report_export_jobs, views_report_export_jobs
 from tests.fixed_roles.helpers import staff_account
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
@@ -34,11 +35,15 @@ def test_platform_export_is_queued_ticketed_downloaded_and_refused(files):
     space = live_space("f11-ptr", MODULE_KEYS)
     other = live_space("f11-ptr-away", MODULE_KEYS)
     make_product(space, "Exported row")
-    root = authenticated_client(make_user("f11-ptr-root", role=User.Role.SUPERADMIN, is_staff=True))
+    platform = make_user("f11-ptr-root", role=User.Role.SUPERADMIN, is_staff=True)
+    root = authenticated_client(platform)
     manager = authenticated_client(staff_account(space, "f11-ptr-manager", "space_manager"))
 
     denied = manager.post(f"{_url('job', space.pk)}?format=csv")
     assert denied.status_code in {403, 404}, denied.status_code
+    closed = root.post(f"{_url('job', space.pk)}?format=csv")
+    assert (closed.status_code, closed.data["code"]) == (403, "pii_access_required")
+    open_grant(platform, space, "Checking the export of this space.")
     queued = root.post(f"{_url('job', space.pk)}?format=csv")
     assert (queued.status_code, queued.data["status"]) == (202, "queued"), queued.data
     job_id = queued.data["id"]

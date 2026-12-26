@@ -8,7 +8,9 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from apps.machines.models import MachineServiceRequest, MachineTypeTemplate, SupervisedParticipant, SupervisedSession, SupervisedUse
+from apps.machines.models import (
+    MachineAccessGrant, MachineServiceRequest, MachineTypeTemplate, SupervisedParticipant, SupervisedSession, SupervisedUse,
+)
 from tests.flows.sweep_tenancy_world_gmach import worlds
 from tests.modules.switch_matrix_object_helpers import client_for
 
@@ -18,6 +20,8 @@ def _extend(side, prefix, tokens):
     w.space.enabled_features = sorted(set(w.space.enabled_features) | {"machines.supervised_sessions"})
     w.space.save(update_fields=["enabled_features"])
     owner = MachineServiceRequest.objects.get(pk=side.ids["job"]).member
+    # Only a person with access to the machine may keep supervising on it.
+    MachineAccessGrant.objects.create(makerspace=w.space, member=owner, machine=w.machines[0], granted_by=w.staff)
     instructor = SupervisedSession.objects.create(makerspace=w.space, machine=w.machines[0], instructor=owner,
                                                   opened_at=timezone.now() - timedelta(minutes=10))
     SupervisedParticipant.objects.create(session=instructor, user=owner, added_by=owner, added_at=timezone.now())

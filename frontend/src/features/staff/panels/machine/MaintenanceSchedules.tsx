@@ -1,7 +1,7 @@
-import { formatCalendarDate, localDateIn } from "../../../../lib/format";
+import { formatCalendarDate, knownZone, localDateIn } from "../../../../lib/format";
 import { ph, plural, t } from "@lingui/core/macro";
 import { MaintenanceMeterFields } from "./MaintenanceMeterFields";
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 
 import { placeFieldErrors } from "../../../../lib/api/errors";
 import { wireFieldErrors } from "../../fieldErrorWiring";
@@ -14,14 +14,15 @@ import {
   type MaintenanceSchedule,
   type ScheduleInput,
 } from "./maintenanceApi";
+import { StaffListContext } from "../../StaffListContext";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { NumberInput } from "../../../../components/ui/NumberInput";
 
-const emptySchedule = (): ScheduleInput => ({
+const emptySchedule = (timeZone?: string): ScheduleInput => ({
   description: "",
   interval_days: 30,
   anchor: "completion",
-  next_due: localDateIn(), // today on this device, not UTC
+  next_due: localDateIn(timeZone), // today in the space, the day its reminders count from (space-clock-r6 F2)
 });
 
 export function MaintenanceSchedules({
@@ -35,9 +36,10 @@ export function MaintenanceSchedules({
   retired: boolean;
   onComplete: (schedule: MaintenanceSchedule) => void;
 }) {
-  const [draft, setDraft] = useState<ScheduleInput>(emptySchedule);
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
+  const [draft, setDraft] = useState<ScheduleInput>(() => emptySchedule(spaceZone));
   const [editing, setEditing] = useState<number | null>(null);
-  const [editDraft, setEditDraft] = useState<ScheduleInput>(emptySchedule);
+  const [editDraft, setEditDraft] = useState<ScheduleInput>(() => emptySchedule(spaceZone));
   const [deactivateId, setDeactivateId] = useState<number | null>(null);
   const create = useCreateMaintenanceSchedule(makerspaceId, machineId);
   const update = useUpdateMaintenanceSchedule(makerspaceId, machineId);
@@ -179,7 +181,7 @@ export function MaintenanceSchedules({
           className="grid gap-2 rounded-lg border border-line bg-surface p-3 sm:grid-cols-3"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate(draft, { onSuccess: () => setDraft(emptySchedule()) });
+            create.mutate(draft, { onSuccess: () => setDraft(emptySchedule(spaceZone)) });
           }}
         >
           <h4 className="title-section sm:col-span-3">{t`New schedule`}</h4>

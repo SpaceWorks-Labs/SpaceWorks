@@ -1,13 +1,14 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
 
 import { ErrorBlock, Field, SettingsRow } from "../../components/ui";
 import { downloadStaffFile, staffRequest } from "../../lib/api";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
-import { formatPercent, localDateIn } from "../../lib/format";
+import { formatPercent, knownZone, localDateIn } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
+import { StaffListContext } from "../staff/StaffListContext";
 import { financeError } from "./financeApi";
 import { GstinCheck } from "./GstinCheck";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -60,7 +61,9 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const draft = form && withoutRate(form);
   const rate = form?.rate ?? "";
   const [rateTouched, setRateTouched] = useState(false);
-  const [month, setMonth] = useState(() => localDateIn().slice(0, 7));
+  // The return's month is the space's month (space-clock-r6 F2).
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
+  const [month, setMonth] = useState(() => localDateIn(spaceZone).slice(0, 7));
   const validRate = /^\d{1,3}(?:[.,]\d{1,2})?$/.test(rate.trim()) && Number(rate.trim().replace(",", ".")) <= 100;
   const settings = draft?.mode === "none" ? draft
     : draft && validRate ? { ...draft, rate_bps: Math.round(Number(rate.trim().replace(",", ".")) * 100) } : null;

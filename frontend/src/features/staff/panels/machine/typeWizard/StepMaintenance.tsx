@@ -1,10 +1,12 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { staffRequest } from "../../../../../lib/api";
 import { ErrorText } from "../../../../../components/ui/ErrorText";
+import { knownZone, localDateIn } from "../../../../../lib/format";
+import { StaffListContext } from "../../../StaffListContext";
 import { isRetryable } from "../../../../../lib/api/errors";
 import { getMachines, machineKeys } from "../../../machinesApi";
 import { collectPublicPages } from "../../../../../lib/collectPublicPages";
@@ -17,23 +19,25 @@ import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 const DAY = 86_400_000;
 const intervalText = (item: MaintenanceSpec) => item.trigger === "days" ? t`every ${ph({ interval: item.interval })} days` : item.trigger === "usage_hours" ? t`every ${ph({ interval: item.interval })} machine hours` : t`every ${ph({ interval: item.interval })} jobs`;
 
-/** A template maintenance row as the existing schedule body; hour and job triggers keep a 30-day calendar fallback. */
-export function scheduleBody(item: MaintenanceSpec, now = new Date()): ScheduleInput {
+/** A template maintenance row as the existing schedule body; hour and job triggers keep a 30-day calendar fallback.
+ *  The days are counted from today in the space (space-clock-r6 F2). */
+export function scheduleBody(item: MaintenanceSpec, now = new Date(), timeZone?: string): ScheduleInput {
   const days = item.trigger === "days" ? item.interval : 30;
-  return { description: item.title, interval_days: days, anchor: "completion", next_due: new Date(now.getTime() + days * DAY).toISOString().slice(0, 10),
+  return { description: item.title, interval_days: days, anchor: "completion", next_due: new Date(Date.parse(localDateIn(timeZone, now)) + days * DAY).toISOString().slice(0, 10),
     trigger: item.trigger === "days" ? "days" : "usage", ...(item.trigger === "usage_hours" ? { usage_hours: String(item.interval) } : {}), ...(item.trigger === "job_count" ? { job_count: item.interval } : {}) };
 }
 
 /** Step 9: the template's maintenance checklist; each row is created on every machine of the type through the existing schedule endpoint. */
 export function StepMaintenance({ ctx }: StepProps) {
   const type = ctx.machineType!;
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const client = useQueryClient();
   const machines = useQuery({ queryKey: machineKeys.list(ctx.makerspaceId), queryFn: () => getMachines(ctx.makerspaceId) });
   const mine = (machines.data?.results ?? []).filter(machine => machine.machine_type.id === type.id && machine.is_active);
   const items = ctx.prefill?.maintenance ?? ctx.spec?.maintenance ?? [];
   const [done, setDone] = useState<string[]>([]);
   const create = useMutation({ mutationFn: async (item: MaintenanceSpec) => {
-    const body = scheduleBody(item);
+    const body = scheduleBody(item, new Date(), spaceZone);
     const results = await Promise.allSettled(mine.map(async machine => {
       const path = `/admin/makerspaces/${ctx.makerspaceId}/machines/${machine.id}/maintenance/schedules/`;
       const schedules = await collectPublicPages(page => staffRequest<PaginatedResponse<MaintenanceSchedule>>(

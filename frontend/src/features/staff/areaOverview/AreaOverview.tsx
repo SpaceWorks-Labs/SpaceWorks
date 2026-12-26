@@ -6,6 +6,8 @@ import { Link, useLocation } from "react-router-dom";
 import { Field, SegmentedControl } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
+import { knownZone, localDateIn } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
 import { staffPathState, staffTabPath } from "../staffTabs";
 import { TAB_LABELS } from "../staffTabLabels";
 import { AllowedTabsContext } from "./allowedTabsContext";
@@ -36,8 +38,10 @@ function emptyText(section: AreaSection) {
   }[section];
 }
 
-function isoDay(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+/** The first day of the month eleven months before the month of `day`. */
+function yearBack(day: string) {
+  const [year, month] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 12, 1)).toISOString().slice(0, 10);
 }
 
 /** Links to this area's reports, audit log and inbox: only tabs this person can already open. */
@@ -61,9 +65,10 @@ function RelatedLinks() {
  * groups open and closed, and shows each group's totals.
  */
 export function AreaOverview({ makerspaceId, section }: { makerspaceId: number; section: AreaSection }) {
-  const today = new Date();
-  const [from, setFrom] = useState(isoDay(new Date(today.getFullYear(), today.getMonth() - 11, 1)));
-  const [to, setTo] = useState(isoDay(today));
+  // The period runs to today in the space (space-clock-r6 F2).
+  const today = localDateIn(knownZone(useContext(StaffListContext).makerspace?.timezone));
+  const [from, setFrom] = useState(yearBack(today));
+  const [to, setTo] = useState(today);
   const [area, setArea] = useState("");
   const [showDone, setShowDone] = useState(false);
   const [open, setOpen] = useState<Set<string> | null>(null);

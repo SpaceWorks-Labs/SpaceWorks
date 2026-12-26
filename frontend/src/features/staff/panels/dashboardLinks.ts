@@ -1,4 +1,5 @@
 import { staffTabPath } from "../staffTabs";
+import { knownZone, localDateIn } from "../../../lib/format";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
 const destinations: Record<string, { tab: string; filters: Record<string, string> }> = {
   upcoming_events: { tab: "events", filters: { status: "published" } },
@@ -36,10 +37,11 @@ const destinations: Record<string, { tab: string; filters: Record<string, string
 };
 
 export function dashboardDestination(key: string) { return destinations[key]; }
-export function dashboardHref(key: string, slug: string, single = false, guest = false, today = new Date()) {
+/** `timeZone` is the space's: "within 30 days" counts from its day (space-clock-r6 F2). */
+export function dashboardHref(key: string, slug: string, single = false, guest = false, today = new Date(), timeZone?: string) {
   const destination = destinations[key];
   if (!destination) return "";
   const filters = { ...destination.filters };
-  if (key === "warranty_expiring") { const date = new Date(today); date.setDate(date.getDate() + 30); filters.expires_before = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }
+  if (key === "warranty_expiring") filters.expires_before = new Date(Date.parse(localDateIn(knownZone(timeZone), today)) + 30 * 86_400_000).toISOString().slice(0, 10);
   return consoleSessionHref(`${staffTabPath(destination.tab, guest, slug, single)}?${new URLSearchParams(filters)}`);
 }

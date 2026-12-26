@@ -1,11 +1,12 @@
-import { formatDate, localDateIn } from "../../../lib/format";
+import { formatDate, knownZone, localDateIn } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { fundraisingError, sponsorApi, sponsorKeys, type Perk } from "./staffSponsorsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { StaffListContext } from "../StaffListContext";
 
 const day = (value: string) => formatDate(value.length === 10 ? `${value}T00:00:00` : value);
 
@@ -15,7 +16,9 @@ function PerkRow({ makerspaceId, perk, canRecord }: { makerspaceId: number; perk
     mutationFn: (fulfilled: boolean) => sponsorApi.fulfil(makerspaceId, perk.id, fulfilled),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["staff-sponsor-perks", makerspaceId] }),
   });
-  const overdue = !perk.fulfilled_at && perk.due_on && perk.due_on < localDateIn();
+  // A perk is late on the space's day, as the server's reminder is (space-clock-r6 F2).
+  const today = localDateIn(knownZone(useContext(StaffListContext).makerspace?.timezone));
+  const overdue = !perk.fulfilled_at && perk.due_on && perk.due_on < today;
   return <li className="flex min-h-11 flex-wrap items-center gap-3 border-b border-line py-2 text-sm last:border-0">
     <label className="flex min-h-11 flex-1 items-center gap-2">
       <input type="checkbox" checked={Boolean(perk.fulfilled_at)} disabled={!canRecord || tick.isPending}

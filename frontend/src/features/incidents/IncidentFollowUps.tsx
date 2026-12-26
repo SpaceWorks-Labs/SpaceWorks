@@ -1,11 +1,12 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { EmptyState, Field, StatusPill } from "../../components/ui";
-import { formatCalendarDate, formatDate, localDateIn } from "../../lib/format";
+import { formatCalendarDate, formatDate, knownZone, localDateIn } from "../../lib/format";
 import { incidentErrorMessage, useIncidentAssignees, type IncidentAction, type useIncidentChange } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
 import { useUnsavedWork } from "../../lib/unsavedWork";
+import { StaffListContext } from "../staff/StaffListContext";
 
 type Change = ReturnType<typeof useIncidentChange>;
 
@@ -20,8 +21,8 @@ export function IncidentFollowUps({ incidentId, actions, add, toggle }: {
   const [assignee, setAssignee] = useState(0);
   const people = useIncidentAssignees(incidentId);
   const error = add.error ?? toggle.error;
-  // Overdue is judged against today on this device's clock, not UTC's (late evening west of UTC is still today).
-  const today = localDateIn();
+  // Overdue is judged against the space's day, as the server's reminders are (space-clock-r6 F2).
+  const today = localDateIn(knownZone(useContext(StaffListContext).makerspace?.timezone));
   return <section aria-labelledby="incident-follow-ups-title" className="grid gap-4">
     <h2 id="incident-follow-ups-title" className="title-panel">{t`Follow-up actions`}</h2>
     {actions.length ? <ul className="grid gap-2">

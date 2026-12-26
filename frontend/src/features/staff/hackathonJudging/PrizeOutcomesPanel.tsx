@@ -1,5 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { knownZone } from '../../../lib/format';
+import { StaffListContext } from '../StaffListContext';
 import { ErrorBlock, Field, StatusPill } from '../../../components/ui';
 import type { NamedOutcome } from './people';
 import { today, usePrizeOutcomes, type ResolveInput } from './hackmoneyApi';
@@ -25,9 +27,10 @@ export function PrizeOutcomesPanel({ scope }: { scope: Scope }) {
 }
 
 function OutcomeRow({ row, busy, onResolve }: { row: NamedOutcome; busy: boolean; onResolve: (fields: ResolveInput) => void }) {
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const [outcome, setOutcome] = useState<ResolveInput['outcome']>('repaid');
   const [method, setMethod] = useState('bank_transfer'); const [reference, setReference] = useState('');
-  const [note, setNote] = useState(''); const [on, setOn] = useState(today());
+  const [note, setNote] = useState(''); const [on, setOn] = useState(() => today(spaceZone));
   const open = row.allowed_actions.includes('resolve');
   const ready = on && (outcome === 'repaid' || note.trim());
   return <article className="grid gap-2 rounded-xl border border-line bg-panel p-4">

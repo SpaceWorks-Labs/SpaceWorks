@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
-import { localDateIn } from "../../../lib/format";
+import { knownZone, localDateIn } from "../../../lib/format";
 import { formatMinorMoney, paymentMethodLabel } from "../../../lib/money";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Field } from "../../../components/ui/Field";
 import { Modal } from "../../../components/ui/Modal";
 import type { PoolDetail } from "../../../generated/api";
@@ -11,6 +11,7 @@ import { MinorAmountInput } from "../../forms/MinorAmountInput";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { StaffListContext } from "../StaffListContext";
 
 /** The request queue row as the API sends it (the screening projection). */
 export type ScreeningRow = { id: number; version: number; state: string; currency: string; kind?: string;
@@ -67,7 +68,8 @@ function BookingModal({ scope, row, cancel, onClose }: { scope: EventScope; row:
   const record = usePrivateCommand<BookingCommand>(reimbursementAdminKey(scope), true);
   const undo = usePrivateCommand<CancelCommand>(reimbursementAdminKey(scope), true);
   const [amount, setAmount] = useState<number | null>(null); const [vendor, setVendor] = useState("");
-  const [bookedOn, setBookedOn] = useState(() => localDateIn()); const [method, setMethod] = useState("bank_transfer");
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone); // booked on the space's day (space-clock-r6 F2)
+  const [bookedOn, setBookedOn] = useState(() => localDateIn(spaceZone)); const [method, setMethod] = useState("bank_transfer");
   const [reference, setReference] = useState(""); const [reason, setReason] = useState("");
   useUnsavedWork([vendor, reference, reason].some(Boolean));
   const base = `${reimbursementAdminPath(scope)}requests/${row.id}/direct-booking/`;

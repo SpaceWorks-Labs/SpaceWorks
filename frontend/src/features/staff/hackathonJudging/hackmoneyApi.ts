@@ -106,4 +106,5 @@ export function proposedTds(amount: string, proposal: TaxProposal | undefined, c
   return percentOfMoney(amount, proposal.rate, currency) ?? '';
 }
 
-export const today = () => localDateIn();
+/** Today where the space is: the default "Paid on" (space-clock-r6 F2). */
+export const today = (timeZone?: string) => localDateIn(timeZone);

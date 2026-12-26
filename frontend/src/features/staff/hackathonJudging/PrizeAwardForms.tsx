@@ -1,5 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { knownZone } from '../../../lib/format';
+import { StaffListContext } from '../StaffListContext';
 import { ActionControl, Field } from '../../../components/ui';
 import { personName, type NamedShare, type PayableAward, type TeamPerson } from './people';
 import { proposedTds, today, type FulfilInput, type ShareInput } from './hackmoneyApi';
@@ -16,7 +18,8 @@ export function PayoutForm({ award, recipients, busy, currency, onSubmit }: { aw
   const share = recipients.find(row => row.member_id === chosen) ?? recipients[0];
   const recipient = share?.member_id ?? 0;
   const [amount, setAmount] = useState(''); const [tds, setTds] = useState<string | null>(null);
-  const [method, setMethod] = useState('bank_transfer'); const [reference, setReference] = useState(''); const [paidOn, setPaidOn] = useState(today());
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
+  const [method, setMethod] = useState('bank_transfer'); const [reference, setReference] = useState(''); const [paidOn, setPaidOn] = useState(() => today(spaceZone));
   const gross = amount.trim() || share?.amount || award.amount_per_winner || '';
   const tax = tds ?? proposedTds(gross, award.tax_proposal, currency);
   const money = (value: string) => formatMoney(value, currency);
@@ -44,8 +47,9 @@ export function PayoutForm({ award, recipients, busy, currency, onSubmit }: { aw
 
 /** A non-cash prize handed over or shipped, or a prize the sponsor paid directly. Never a ledger entry. */
 export function FulfilForm({ sponsor, busy, onSubmit }: { sponsor: boolean; busy: boolean; onSubmit: (fields: FulfilInput) => void }) {
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const [method, setMethod] = useState<FulfilInput['method']>(sponsor ? 'sponsor_paid' : 'handed_over');
-  const [reference, setReference] = useState(''); const [note, setNote] = useState(''); const [on, setOn] = useState(today());
+  const [reference, setReference] = useState(''); const [note, setNote] = useState(''); const [on, setOn] = useState(() => today(spaceZone));
   return <fieldset className="grid gap-3 rounded-xl border border-line p-3" disabled={busy}>
     <legend className="px-1 font-semibold">{sponsor ? t`Record that the sponsor paid` : t`Record handed over`}</legend>
     <Field label={t`How`}><select className="desk-input min-h-11" value={method} onChange={e => setMethod(e.target.value as FulfilInput['method'])}>

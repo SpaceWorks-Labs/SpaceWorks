@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
-import { localDateIn } from "../../../lib/format";
-import { useState } from 'react';
+import { knownZone, localDateIn } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
+import { useContext, useState } from 'react';
 import { ErrorBlock, Field } from '../../../components/ui';
 import { proposedTds, usePrizePool } from './hackmoneyApi';
 import { formatMoney, paymentMethodLabel } from '../../../lib/money';
@@ -17,7 +18,8 @@ export function PeoplesChoicePayouts({ scope }: { scope: Scope }) {
   const currency = usePrizePool(scope, true).data?.currency ?? '';
   const [standing, setStanding] = useState(0); const [amount, setAmount] = useState(''); const [method, setMethod] = useState('bank_transfer');
   const [tds, setTds] = useState<string | null>(null);
-  const [reference, setReference] = useState(''); const [paidOn, setPaidOn] = useState(() => localDateIn());
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
+  const [reference, setReference] = useState(''); const [paidOn, setPaidOn] = useState(() => localDateIn(spaceZone));
   const picked = rows.find(row => row.id === standing);
   const proposal = picked?.tax_proposal ?? rows[0]?.tax_proposal;
   const tax = tds ?? proposedTds(amount.trim() || picked?.amount_per_winner || '', proposal, currency);

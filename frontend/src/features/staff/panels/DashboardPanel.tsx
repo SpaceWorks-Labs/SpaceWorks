@@ -63,7 +63,7 @@ export function DashboardPanel({ makerspace, canManageMakerspace, allowedTabs, a
   const priority = (tile: typeof permitted[number]) => tile.actionNeeded && (counter(tile.key)) > 0
     ? tile.tone === "danger" ? 0 : 1 : 2;
   const ranked = [...permitted].sort((a, b) => priority(a) - priority(b));
-  const href = (key: string) => dashboardHref(key, makerspace.slug, singleTenantLocked, guestOnly);
+  const href = (key: string) => dashboardHref(key, makerspace.slug, singleTenantLocked, guestOnly, new Date(), makerspace.timezone);
   const alert = ["overdue_loans", "failed_emails", "open_problem_reports", "maintenance_overdue"]
     .map(key => permitted.find(tile => tile.key === key && (counter(tile.key)) > 0)).find(Boolean);
   const count = alert ? counter(alert.key) : 0;

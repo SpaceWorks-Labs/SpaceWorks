@@ -136,7 +136,8 @@ class DeliveryTestView(APIView):
         destination_id = serializer.validated_data.get("destination_id")
         text = gettext("SpaceWorks notification delivery test. No member data is included.")
         with transaction.atomic():
-            lock_makerspaces((space.pk,), role="write", for_pii=True)  # the message row and its audit row: one gate
+            # The message row and its audit row share one gate, at the strength reserving the email needs.
+            lock_makerspaces((space.pk,), role="write", serialize=True, for_pii=True)
             if destination_id:  # a shared chat reaches the whole space (decision 2297)
                 require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)
                 destination = get_object_or_404(rbac.scope_by_action(

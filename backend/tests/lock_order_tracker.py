@@ -235,6 +235,21 @@ class _Transaction:
                 self.remember(*item)
 
 
+def _applying_migration():
+    """True while Django's migration executor applies or reverses a migration.
+
+    ``migrate`` runs alone while the site is closed, and one transaction takes its tables in the order
+    of its steps (schema changes included), so the order rule for concurrent requests does not apply.
+    """
+    frame = sys._getframe(1)
+    while frame is not None:
+        if (frame.f_code.co_name in ("apply_migration", "unapply_migration")
+                and frame.f_code.co_filename.replace("\\", "/").endswith("django/db/migrations/executor.py")):
+            return True
+        frame = frame.f_back
+    return False
+
+
 def _production_site(*, tests=False):
     """Return the last six project frames without loading source lines.
 
@@ -376,7 +391,8 @@ class LockOrderTracker:
             # Only the outer application savepoint reaches the test's baseline.
             self.transactions.pop(db, None)
         sql_text = wire_sql.as_string(db.connection) if hasattr(wire_sql, "as_string") else wire_sql
-        if not isinstance(sql_text, str) or not INTERESTING.search(sql_text):
+        if (not isinstance(sql_text, str) or not INTERESTING.search(sql_text)
+                or (not self.focused and _applying_migration())):
             return execute(wire_sql, params, many, context)
         cursor = context["cursor"].cursor
         statements = [clean for sql in _statements(sql_text) if (clean := _without_comments(sql))]

@@ -20,7 +20,8 @@ def test_ledger_exports_and_accountability_mask_until_a_window_is_open(settings)
     member.save(update_fields=["access_status", "restriction_reason"])
     request = _issued_request(space, _product(space), member, name="Qzv Holder")
     RequesterAccountability.objects.create(
-        makerspace=space, requester=member, request=request, issue_type="damaged", quantity=1)
+        makerspace=space, requester=member, request=request, issue_type="damaged", quantity=1,
+        created_by=member)
     platform = User.objects.create_superuser("b09-platform", email="platform@example.test")
     client = bearer(platform, origin=PLATFORM_ORIGIN)
     urls = [reverse("ledger", kwargs={"makerspace_id": space.pk}), reverse("ledger-aggregate"),

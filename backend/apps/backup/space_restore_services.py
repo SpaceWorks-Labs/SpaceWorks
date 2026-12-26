@@ -14,6 +14,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.core.lock_order import lock_makerspaces
 from apps.accounts.platform_authority import is_platform_superadmin
 from apps.audit import services as audit
+from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 
 from .models import BackupArchive, MakerspaceRestoreOperation as Op
 from .space_restore_plan import SpaceRestoreError
@@ -31,7 +32,8 @@ def request_restore(actor, makerspace, archive):
     _require_superadmin(actor)
     try:
         require_server_identity()
-        with transaction.atomic():
+        # The request and its receipt are tenant rows: none is written into a space frozen for a move.
+        with http_boundary_tenant_write(makerspace.pk), transaction.atomic():
             lock_makerspaces((makerspace.pk,), role="lock_only")
             archive = BackupArchive.objects.select_for_update().filter(pk=archive.pk).first()
             if archive is None:
@@ -73,7 +75,8 @@ def confirm_restore(actor, op, typed_slug):
     if op.preview.get("blocked"):
         raise ValidationError({"detail": gettext("Rows outside this space would be left pointing at removed rows."),
                                "code": "dangling_references"})
-    with transaction.atomic():  # the stage change and its audit row commit together, or neither does
+    # The stage change and its audit row commit together, or neither does; a space frozen for a move refuses both.
+    with http_boundary_tenant_write(op.makerspace_id), transaction.atomic():
         moved = transition(op.pk, (Op.Stage.PREVIEW_READY,), Op.Stage.APPLYING, confirmed_by=actor,
                            progress={"step": "queued", "percent": 0})
         if moved is None:

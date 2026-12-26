@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
+from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
 from apps.operations.durable_dispatch import resident_delivery
@@ -113,12 +114,13 @@ class RestoreDrillListView(RecentReauthenticationMixin, GenericAPIView):
 
         if not resident_delivery():
             return _worker_unavailable()
-        try:
-            run_restore_drill_now_task.delay(str(archive.pk), request.user.pk)
-        except Exception:
-            logger.warning("backup_drill_dispatch_failed", extra={"archive_id": str(archive.pk)})
-            return _worker_unavailable()
-        audit.record(request.user, "backup.drill_requested", makerspace=space, target=archive)
+        with http_boundary_tenant_write(space.pk):  # refused before anything is queued for a space frozen for a move
+            try:
+                run_restore_drill_now_task.delay(str(archive.pk), request.user.pk)
+            except Exception:
+                logger.warning("backup_drill_dispatch_failed", extra={"archive_id": str(archive.pk)})
+                return _worker_unavailable()
+            audit.record(request.user, "backup.drill_requested", makerspace=space, target=archive)
         return Response({"makerspace_id": space.pk, "archive_id": archive.pk, "status": "queued"},
                         status=status.HTTP_202_ACCEPTED)
 

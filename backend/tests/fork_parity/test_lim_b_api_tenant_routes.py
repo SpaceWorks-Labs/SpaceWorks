@@ -173,6 +173,7 @@ def test_tenant_route_dispatch_uses_early_gate(route, name, method, declaration,
 
     monkeypatch.setattr(middleware, "resolve_tenant_targets", targets)
     monkeypatch.setattr(middleware, "boundary_tenant_write", frozen)
+    monkeypatch.setattr(middleware, "refusal_detail", lambda exc, _view: str(exc))  # decision 2365 reads the imprint
 
     def dispatch(request):
         # The refusal is rendered by the second middleware, after the sign-in IP guard.
@@ -349,6 +350,7 @@ _LEGACY_TARGETS = {
     ("hardware_requests:request-issue", "POST"): ("request", "event_manager"),
     ("hardware_requests:request-return-due", "POST"): ("request", "handover"),
     ("hardware_requests:request-return", "POST"): ("request", "event_manager"),
+    ("hardware_requests:request-declare-lost", "POST"): ("request", "event_manager"),
     ("hardware_requests:guest-admin-request-return", "POST"): ("request", "event_manager"),
     **{(name, "POST"): ("request", role) for name, role in _NESTED_LOAN_ROLES.items()},
 }

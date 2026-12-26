@@ -144,7 +144,7 @@ SITES = (
     ('apps/payments/event_payouts/notices.py::enqueue_locked', ('2e4f73e5665b8310c110906c023ee21f6014cac8ff619b983e59fc07afce7211', ('apps.integrations.notification_outbox.emit',))),
     ('apps/payments/event_payouts/review_notices.py::enqueue_locked', ('f561092a0a7701fc5a0dcaa0788f4093e5939172e89d49e44b88ff4d845dedc2', ('apps.integrations.notification_outbox.emit',))),
     ('apps/payments/notifications_p2.py::notify_document', ('47c7d1002ff2d6a630abf036aba8d15bb97c9eb5a27f7c15faac55625190e94e', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),
-    ('apps/payments/pay_links.py::_send', ('d23ed25d19276c6455f2f2e66d5a9caae9551bf61e253699f445c78e6402ae34', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),
+    ('apps/payments/pay_links.py::_send', ('650e87023f4b59952c233e5fef8058cbb06bdcc0d83f2e440c1a73b95a8c502f', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),
     ('apps/presence/notifications.py::remind', ('6d14ea0acf858d87aa23c50b25a542bd585d8937eb441d973fea37265fac8849', ('apps.integrations.notification_outbox.emit',))),
     ('apps/shop/notices.py::buyer_notice', ('9d1f62675402b82a15b0a063059e8022fec718a609ac2c894bd549bb327656a7', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),
     ('apps/shop/notices.py::staff_notice', ('657178cfe6db4719f27a86a9e1e8f1b67014305fd0fb9fc1cccbd411f3edba57', ('apps.integrations.notification_outbox.emit',))),

@@ -97,7 +97,9 @@ def pay_link_mail(case, patch):
         sent.clear()
         yield Probe({"payment": payment, "token": "tok", "email": "a@example.test",
                      "link": NS(expires_at=expires_at, pk=9)}, None)
-        assert sent and f"This link expires on {day.isoformat()}." in sent[0], (day, sent)
+        there = expires_at.astimezone(ZoneInfo(payment.makerspace.timezone))
+        assert there.date() == day
+        assert sent and f"This link expires on {formats.date_format(there, 'DATETIME_FORMAT')} {there:%Z}." in sent[0], (day, sent)
 
 
 def area_reminder_day(case, patch):

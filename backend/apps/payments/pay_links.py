@@ -1,7 +1,7 @@
 """Secure pay links for account-less charges staff raised (lane L5, X19).
 
-Rules: the charge is pending, belongs to no account, and was raised by a member of staff
-of the space; the link is signed by possession of a 256-bit random token (only its
+Rules: the charge is pending, belongs to no account (no member, or a walk-in, who cannot
+sign in), and was raised by a member of staff of the space; the link is signed by possession of a 256-bit random token (only its
 SHA-256 is stored), expires (14 days by default, 60 at most), names exactly one charge,
 and shows nothing about who owes it. Registration is NOT payable this way: event
 registration still requires an account (Hard Rule), so its charges always have one.
@@ -78,6 +78,28 @@ def walk_in_ids(member_ids):
     return set(User.objects.filter(pk__in=member_ids, is_walk_in=True).values_list("pk", flat=True)) if member_ids else set()
 
 
+def paid_by_link(payment):
+    """The one rule for who may use a pay link, read again at every step: creating, opening, claiming and paying.
+
+    It reads the walk-in marker fresh, so a link ends the moment the walk-in's record becomes an account.
+    """
+    return payer_has_no_account(payment.member_id, walk_in_ids([payment.member_id]))
+
+
+def payer_return_url(payment, member_area_url):
+    """Where a hosted checkout sends the payer back to. ``member_area_url`` answers for a space.
+
+    Return the payer to the space they reached the charge THROUGH, not the one that owns it. For a
+    collaborative-event charge those differ: host A owns the payment, member space B routed it, and B is the only
+    member area the visitor can actually sign into -- `via_makerspace` is exactly that routing record. Sending them
+    to A lands them in a space where they hold no membership. Archived spaces then resolve to the central recovery
+    route instead of a dead tenant domain. A payer with no account has no member area to return to.
+    """
+    if paid_by_link(payment):
+        return completion_url(payment.pk)
+    return member_area_url(payment.via_makerspace or payment.makerspace)
+
+
 def _raised_by_staff(payment):
     """The charge's creator holds staff authority here (any action beyond the Member role)."""
     from apps.makerspaces.roles import MEMBER_ROLE_DEFINITION
@@ -102,7 +124,7 @@ def create_link(*, actor, makerspace_id, payment_id, days=DEFAULT_DAYS, email=""
     _require_record_authority(actor, [payment])
     if payment.status != Payment.Status.PENDING:
         raise PayLinkRefused(gettext("Only a pending charge can be paid by link."), "payment_terminal")
-    if not payer_has_no_account(payment.member_id, walk_in_ids([payment.member_id])):
+    if not paid_by_link(payment):
         raise PayLinkRefused(gettext("This charge belongs to an account; the payer signs in to pay it."), "pay_link_has_account")
     if not _raised_by_staff(payment):
         raise PayLinkRefused(gettext("Pay links are only for charges staff raised."), "pay_link_not_staff_raised")
@@ -120,13 +142,13 @@ def create_link(*, actor, makerspace_id, payment_id, days=DEFAULT_DAYS, email=""
 
 
 def _send(payment, token, email, link):
-    from apps.makerspaces.local_time import to_local
+    from apps.makerspaces.local_time import clock_text
     from apps.operations.notifications_p2 import direct_mail_unless_routed
 
     space = payment.makerspace
     text = (f"{space.name} has asked you to pay {payment.currency.upper()} {payment.amount} "
             f"for {payment.subject_label or payment.get_subject_type_display()}.\n"
-            f"Pay securely here: {link_url(token)}\nThis link expires on {to_local(space, link.expires_at).date().isoformat()}.")
+            f"Pay securely here: {link_url(token)}\nThis link expires on {clock_text(space.timezone, link.expires_at)}.")
     direct_mail_unless_routed(space=space, source_kind="payments.pay_link", row=link, revision=str(link.pk),
                               event="pay_link_sent", owner=None, to_email=email,
                               subject=gettext('Payment request from {name}').format(name=space.name), text=text, stream="payments",
@@ -139,11 +161,11 @@ def resolve(token, *, payment=None):
         return None
     links = PaymentPayLink.objects.select_related("payment__makerspace").filter(
         token_digest=digest(token), revoked_at__isnull=True, expires_at__gt=timezone.now(),
-        payment__member_id__isnull=True,
     )
     if payment is not None:
         links = links.filter(payment=payment, payment__makerspace_id=payment.makerspace_id)
-    return links.first()
+    link = links.first()
+    return link if link is not None and paid_by_link(link.payment) else None
 
 
 def require_live_link(token, *, payment=None):

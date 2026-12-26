@@ -16,6 +16,7 @@ from rest_framework.exceptions import APIException, NotFound
 from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 from apps.payments.models import Payment, PaymentClaim, PaymentPayLink
+from apps.payments.pay_links import paid_by_link
 
 REFERENCE = re.compile(r"^[A-Z0-9][A-Z0-9-]{5,34}$")
 
@@ -41,7 +42,7 @@ def submit_claim(payment, *, claimant, reference, paid_on, method=PaymentClaim.M
         raise NotFound(gettext("Payment not found."))
     lock_makerspaces((payment.makerspace_id,), role="write")
     locked = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment.pk)
-    if pay_link is not None and (locked.member_id is not None or not PaymentPayLink.objects.filter(
+    if pay_link is not None and (not paid_by_link(locked) or not PaymentPayLink.objects.filter(
             pk=pay_link.pk, payment=locked, makerspace_id=locked.makerspace_id,
             revoked_at__isnull=True, expires_at__gt=timezone.now()).exists()):
         raise NotFound({"detail": gettext("This payment link is not valid."), "code": "pay_link_invalid"})

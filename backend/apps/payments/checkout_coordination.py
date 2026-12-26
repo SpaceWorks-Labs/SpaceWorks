@@ -15,7 +15,7 @@ from apps.payments.availability import online_payments_enabled_for
 from apps.payments.checkout_expiry import live_checkout_url
 from apps.payments.checkout_subject import require_payable_subject
 from apps.payments.money import AmountNotCapturable, to_provider_minor_units
-from apps.payments.pay_links import checkout_return_url, completion_url
+from apps.payments.pay_links import checkout_return_url, payer_return_url
 from apps.payments.connect import restrict_account_status
 from apps.payments.models import (
     MakerspacePaymentSettings,
@@ -243,20 +243,7 @@ def _create_checkout_url_atomic(payment_id, *, actor=None, pay_link_token=None):
                 and refreshed.connect_charges_enabled
             ):
                 raise _ConnectAccountCannotCharge(refreshed.pk)
-        # Return the payer to the space they reached the charge THROUGH, not the one that
-        # owns it. For a collaborative-event charge those differ: host A owns the payment,
-        # member space B routed it, and B is the only member area the visitor can actually
-        # sign into -- `via_makerspace` is exactly that routing record. Sending them to A
-        # lands them in a space where they hold no membership. Archived spaces then resolve
-        # to the central recovery route instead of a dead tenant domain. Both the Stripe
-        # branch below and the provider seam read this one value.
-        member_url = compatibility.member_payment_return_url(
-            payment.via_makerspace or payment.makerspace
-        )
-        if payment.member_id is None:
-            # An account-less payer reached this through a pay link (lane L5) and has no
-            # member area to return to.
-            member_url = completion_url(payment.pk)
+        member_url = payer_return_url(payment, compatibility.member_payment_return_url)
         if not member_url:
             logger.warning("payment_checkout_return_url_unavailable", extra={"payment_id": payment_id})
             raise compatibility.stripe_client.PaymentsUnavailable("A payment return URL is not configured.")

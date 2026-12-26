@@ -45,6 +45,7 @@ TIME_DELEGATES = {
     "apps/backup/services_access.py::consume_download_token": "_claim_download",
     "apps/data_export/services.py::consume_download_token": "_claim_download",
     "apps/events/transfers.py::send_offer": "clock_text",
+    "apps/payments/pay_links.py::_send": "clock_text",
     "apps/shop/tasks.py::sweep_shop_task": "sweep_sale_costs",
 }
 TIME_FIELD = re.compile(r"(?:due|expir|deadline|scheduled|starts_at|ends_at|not_after|next_run|\bnow\b|\btoday\b)")

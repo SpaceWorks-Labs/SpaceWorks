@@ -15,7 +15,8 @@ from .models import Event, EventSeries
 from .programme_locks import event_write_scopes, fences, lock_authority
 from .services_series_collaboration import accepted_series_tenant_ids
 from .staff_grant_locks import authority_sources
-from .runtime_admission import boundary_scope, clear_grant, declare_private_scope
+from .notice_admission import end_admission
+from .runtime_admission import boundary_scope, declare_private_scope
 
 _held = ContextVar("event_service_write_boundary", default=None)
 SCOPE_RETRIES = 3
@@ -203,7 +204,7 @@ def write_boundary(target, *, lock_only_tenants, pii_tenants, write_tenants, act
         if prepare_private and publish_keys is not None:
             with tenant_context(pii_tenants or {target.makerspace_id}, label="events.private_keys"):
                 publish_keys()
-        stack.callback(clear_grant)
+        end_admission(stack, events[0] if events else target)
         yield actor
 
 

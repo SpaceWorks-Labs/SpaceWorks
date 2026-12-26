@@ -8,6 +8,7 @@ whose event or module is gone by then is simply not sent.
 """
 import logging
 from contextlib import contextmanager
+from functools import wraps
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
@@ -56,6 +57,45 @@ def run_admitted(event, function):
         logger.info("events_notice_skipped", extra={"event_id": getattr(event, "pk", None),
                                                     "reason": type(exc).__name__})
         return None
+
+
+def end_admission(stack, event):
+    """A write boundary's grant ends before the commit, so every hook the command registers re-admits.
+
+    Call it where the command starts. This covers each ``on_commit`` under the boundary (charges, refund
+    cases, passes, notices, signals in other apps): none of them has to remember to do it.
+    """
+    from apps.encryption.events_admission import clear_grant
+
+    connection = transaction.get_connection()
+    first = len(connection.run_on_commit)
+
+    def readmit_registered():
+        connection.run_on_commit[first:] = [(savepoints, _readmitted(event, hook), robust)
+                                            for savepoints, hook, robust in connection.run_on_commit[first:]]
+
+    stack.callback(readmit_registered)
+    stack.callback(clear_grant)
+
+
+def _readmitted(event, hook):
+    @wraps(hook)
+    def run():
+        from apps.encryption.events_admission import effective_grant, strict_active
+
+        if not strict_active() or effective_grant() is not None:
+            return hook()
+        ran = []
+
+        def admitted():
+            ran.append(True)
+            return hook()
+
+        result = run_admitted(event, admitted)
+        # Refused (the event or the module is gone): the hook still runs and meets its own refusals.
+        return result if ran else hook()
+
+    return run
 
 
 def gate_refusal(exc):

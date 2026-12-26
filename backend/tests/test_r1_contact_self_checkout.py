@@ -233,7 +233,8 @@ def test_account_less_kit_preview_checks_the_code_without_spending_it(mailbox):
 
     assert preview.status_code == 200, preview.data
     assert [row["label"] for row in preview.data["components"]] == ["Driver bits"]
-    assert EmailVerificationChallenge.objects.get().consumed_at is None
+    # The upload above spent its own code; the newest one is the code the preview read.
+    assert EmailVerificationChallenge.objects.order_by("-pk").first().consumed_at is None
     checkout = _post(space, "tools/checkout", {"payload": qr.payload, "evidence_id": evidence_id, "evidence_grant": grant,
                                                "kit_checklist": [{"key": KIT_KEY, "present": 12}],
                                                **_contact(email_code=code)})

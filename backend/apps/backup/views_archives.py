@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.backup import services, storage
 from apps.backup.services_access import open_download
+from apps.operations import download_slots
 from apps.backup.release_match import made_with
 from apps.backup.models import ARCHIVE_PURGE_WARNING, BackupArchive
 from apps.backup.serializers import (
@@ -91,7 +92,7 @@ class BackupArchiveDownloadView(APIView):
     @extend_schema(tags=["Backup"], summary="Consume a one-use backup download", auth=[], responses={(200, "application/octet-stream"): OpenApiResponse(OpenApiTypes.BINARY, description="Age-encrypted archive stream."), 404: OpenApiResponse(description="Download is invalid, expired or unavailable."), 423: OpenApiResponse(description="The source tenant is frozen."), 503: OpenApiResponse(description="The source gate is unavailable.")})
     def get(self, request, archive_id, token):
         try:
-            archive, body = open_download(archive_id, token)
+            archive, body = open_download(archive_id, token, download_slots.admit_for(request))
         except (services.DownloadTokenError, storage.BackupStorageError):
             return Response({"detail": gettext("The backup download is unavailable."), "code": "not_found"}, status=404)
         response = StreamingHttpResponse(body.iter_chunks(), content_type="application/octet-stream")

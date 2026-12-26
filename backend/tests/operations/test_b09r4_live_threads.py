@@ -22,7 +22,7 @@ class LiveThreadTests(SimpleTestCase):
                 self.assertEqual(run_cloud_role.main(["live"]), None)
                 command = execvp.call_args.args[1]
                 self.assertEqual(int(command[command.index("--threads") + 1]), expected)
-                self.assertEqual(live_slots._process_cap(), expected - live_slots.SPARE_THREADS)
+                self.assertEqual(live_slots._process_cap(), expected - live_slots.SPARE_THREADS - live_slots.download_threads())
 
     def test_a_sync_web_server_admits_no_stream(self):
         """backend-B09-r5 F3: web and live share the environment, but web has one sync thread per worker."""

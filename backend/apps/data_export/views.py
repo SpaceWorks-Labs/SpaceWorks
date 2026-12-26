@@ -25,6 +25,7 @@ from apps.data_export.serializers import (
 )
 from apps.data_export.tasks import run_data_export_task
 from apps.data_export.throttles import DataExportCreateThrottle
+from apps.operations import download_slots
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.constants import PRIVATE_NO_STORE
@@ -194,7 +195,7 @@ class DataExportDownloadView(APIView):
     )
     def get(self, request, job_id, token):
         try:
-            job, body = services.open_download(job_id, token)
+            job, body = services.open_download(job_id, token, download_slots.admit_for(request))
         except services.DownloadTokenError as exc:
             raise NotFound(str(exc)) from exc
         except storage.ExportStorageError:

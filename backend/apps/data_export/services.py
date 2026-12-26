@@ -240,17 +240,18 @@ def consume_download_token(job_id, raw_token):
     return _claim_download(job_id, raw_token, None)[0]
 
 
-def open_download(job_id, raw_token):
-    return _claim_download(job_id, raw_token, storage.open_archive)
+def open_download(job_id, raw_token, admit=lambda _person: None):
+    return _claim_download(job_id, raw_token, storage.open_archive, admit)
 
 
-def _claim_download(job_id, raw_token, opener):
+def _claim_download(job_id, raw_token, opener, admit=lambda _person: None):
     query = DataExportJob.objects.select_related("makerspace").filter(pk=job_id)
     digest = _token_digest(raw_token)
     job = query.first()
     _validate_download(job, digest, timezone.now())
     if download_refused(job):
         raise DownloadTokenError("The download link is invalid, expired, or already used.")
+    admit(job.download_issued_to_id)  # may refuse (503) before the link is used up
     frozen = holds_own_freeze(job)  # the move's own archive: the middleware holds the gate lock for it
     with nullcontext() if frozen else http_boundary_tenant_write(job.makerspace_id), transaction.atomic():
         lock_makerspaces((job.makerspace_id,), role="lock_only" if frozen else "write")

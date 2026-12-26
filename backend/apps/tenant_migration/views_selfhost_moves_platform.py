@@ -27,6 +27,7 @@ from rest_framework.views import APIView
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
+from apps.operations import download_slots
 from apps.openapi_errors import errors
 from config.redis_cache import SharedCacheUnavailable, claim_once
 
@@ -164,6 +165,7 @@ class SelfHostMoveDownloadView(APIView):
         if (move is None or actor is None or claims.get("m") != str(pk) or not move.artifact_path
                 or claims.get("d") != move.artifact_sha256 or move.status != SelfHostMoveRequest.Status.EXPORTED):
             return Response({"detail": gettext("The download link is invalid or expired.")}, status=404)
+        download_slots.admit_for(request)(actor.pk)  # before the link is used up (review G3-7)
         try:  # single-use: never claimed in one worker only while Redis is down (decision 339)
             fresh = claim_once(f"{SALT}:{hashlib.sha256(token.encode()).hexdigest()}", LINK_SECONDS)
         except SharedCacheUnavailable:

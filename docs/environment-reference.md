@@ -152,7 +152,7 @@ Any of the three Redis URLs may carry a password (`redis://:PASSWORD@host:6379/0
 | `SPACEWORKS_SCHEDULER_HOST_GATE_COMMAND` | empty (read outside `settings.py`) | `external` scheduler only: host command that fences the external scheduler during restore. |
 | `SPACEWORKS_SCHEDULER_MODE` | empty (read outside `settings.py`) | `image` (the bundled Celery beat) or `external`. The host orchestration bootstrap refuses an empty or unknown value; the production Compose file sets `image`. |
 | `SPACEWORKS_SCHEDULER_SERVICES` | empty (read outside `settings.py`) | `image` mode: comma-separated scheduler services, for example `beat` (set by the production Compose file). Must not be empty in that mode. |
-| `LIVE_THREADS` | `32` | Threads of the separate live-update (SSE) web process; each open stream holds one. |
+| `LIVE_THREADS` | `32` | Threads of the separate live-update (SSE) web process; each open stream holds one. 4 are spare and up to 4 (one eighth, at least 1) are kept for archive downloads; a person runs at most 2 downloads at once. |
 
 ## Observability
 

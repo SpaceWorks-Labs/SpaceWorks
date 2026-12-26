@@ -16,14 +16,28 @@ logger = logging.getLogger(__name__)
 STREAMS_PER_USER = 6
 #: Threads left for health checks and refusals.
 SPARE_THREADS = 4
+#: Most threads kept for archive downloads.
+DOWNLOAD_THREADS = 4
 
 _lock = threading.Lock()
 _open = Counter()
 
 
+def _threads():
+    return int(os.environ.get("LIVE_THREADS") or 32)
+
+
+def download_threads():
+    """Threads kept for archive downloads, which streams never take (``download_slots``).
+
+    A server with no extra threads (0) takes one request at a time anyway, so nothing is refused there.
+    """
+    threads = _threads()
+    return min(DOWNLOAD_THREADS, max(threads // 8, 1)) if threads > 0 else DOWNLOAD_THREADS
+
+
 def _process_cap():
-    threads = int(os.environ.get("LIVE_THREADS") or 32)
-    return getattr(settings, "LIVE_MAX_STREAMS", max(threads - SPARE_THREADS, 0))
+    return getattr(settings, "LIVE_MAX_STREAMS", max(_threads() - SPARE_THREADS - download_threads(), 0))
 
 
 def open_streams():

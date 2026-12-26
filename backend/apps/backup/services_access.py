@@ -56,19 +56,22 @@ def issue_download_token(archive, actor):
     return raw, locked.download_token_expires_at
 
 
-def open_download(archive_id, raw):
-    return _claim_download(archive_id, raw, storage.open_archive)
+def open_download(archive_id, raw, admit=None):
+    """``admit`` may refuse before the link is used up. A backup link records no person, so it counts by archive."""
+    return _claim_download(archive_id, raw, storage.open_archive, admit)
 
 
 def consume_download_token(archive_id, raw):
     return _claim_download(archive_id, raw, None)[0]
 
 
-def _claim_download(archive_id, raw, opener):
+def _claim_download(archive_id, raw, opener, admit=None):
     expected = hashlib.sha256(raw.encode()).hexdigest()
     query = BackupArchive.objects.filter(pk=archive_id)
     archive = query.first()
     _validate_token(archive, expected, timezone.now())
+    if admit:
+        admit(f"backup:{archive.pk}")
     gate = http_boundary_tenant_write(archive.makerspace_id) if archive.makerspace_id else nullcontext()
     # A paused or read-only space is still backed up, so its backup can be fetched; a copy or move still refuses.
     with permitted(BOTH), gate, transaction.atomic():

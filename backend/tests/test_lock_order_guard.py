@@ -488,7 +488,7 @@ LOCK_WRAPPERS = {
     "apps.events.services_feedback._locked_event": 3,
     "apps.events.services_core._locked_event": 3,
     "apps.hardware_requests.workflow_utils.locked_request": 3,
-    "apps.organizations.services_owner.assign_owner_organization": 3,
+    "apps.organizations.services_owner.assign_owner_organization": 2,
     "apps.events.services_staff_grants._locked_target": 2,
     "apps.payments_rail.views_connect_support._lock_callback_authority": 3,
     "apps.events.credentials.boundary.event_command": 3,

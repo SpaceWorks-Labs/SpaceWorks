@@ -137,11 +137,11 @@ def require_active_member_presence(user, makerspace, *, return_only=False):
     changes behaviour instead of only removing a surface, so it is worth being explicit
     about why.
 
-    Member-facing hardware and facility surfaces call this as a bare precondition --
-    self-checkout, staff direct handout, and the two public
-    machine-service surfaces. Public request submission also calls it while the
-    membership module is enabled; with that module off, the staff-reviewed proposal
-    path uses `require_active_account` instead. A deployment that does not ship check-in
+    Member-facing hardware and facility surfaces reach it through
+    `guest_guard.require_member_or_guest`: borrowing, machine use and the public
+    machine-service surfaces. Planning (a public request, a kit) asks for membership but
+    not for this session, and without the membership module a request needs only
+    `require_active_account`. A deployment that does not ship check-in
     has no session for any guarded surface to find, so leaving the requirement hard
     would not make those flows stricter, it would make every one of them refuse forever.
     That is a broken install, which is exactly the outcome `separability.E007` exists to

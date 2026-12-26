@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.makerspaces import setup_area_application as application, setup_areas_web as web, setup_first_time as first
+from apps.makerspaces.capability_validation import prune_features, validate_capabilities
 from apps.makerspaces.setup_areas import modules_for
 from tests.return_helpers import authenticated_client, make_member, make_space
 
@@ -94,7 +95,9 @@ def in_use(name):
 
     row = make_space(name)
     row.enabled_modules = sorted(modules_for({"events"}) | {"sms"})
-    row.enabled_features = sorted(set(row.enabled_features) - {"events.offline_checkin"})
+    # Stored the way the app stores it: only what these modules carry, in the order of the catalogue.
+    kept, _dropped = prune_features(set(row.enabled_features) - {"events.offline_checkin"}, row.enabled_modules)
+    row.enabled_modules, row.enabled_features = validate_capabilities(row.enabled_modules, kept, dormant_defaults=kept)
     row.event_default_registration_audience = "invite"
     row.save(update_fields=["enabled_modules", "enabled_features", "event_default_registration_audience"])
     now = timezone.now()

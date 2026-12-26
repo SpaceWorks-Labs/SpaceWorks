@@ -126,8 +126,9 @@ def test_an_archived_space_refuses_a_lock_put_and_delete_and_keeps_its_lock_stat
     root = api(superadmin("rcp-lock-archived-root"))
     assert root.put(_lock_url(lab), {"floor": False}, format="json").status_code == 200
     Makerspace.objects.filter(pk=lab.pk).update(archived_at=timezone.now())
-    assert root.put(_lock_url(lab), {"floor": False}, format="json").status_code == 403
-    assert root.delete(_lock_url(lab)).status_code == 403
+    # A closed space answers a write like one that is not there.
+    assert root.put(_lock_url(lab), {"floor": False}, format="json").status_code == 404
+    assert root.delete(_lock_url(lab)).status_code == 404
     assert MakerspaceSecurityLock.objects.filter(makerspace=lab).count() == 1
     assert _audited("makerspace.security_setting_unlocked") == 0
 

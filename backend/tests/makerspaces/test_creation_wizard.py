@@ -31,7 +31,7 @@ def test_creation_profile_modules_and_first_staff_are_audited_and_delivery_follo
     with patch("apps.makerspaces.creation_setup.deliver", side_effect=delivered) as deliver:
         response = client(root).post(BASE, payload(creation_setup=setup), format="json")
     assert response.status_code == 201, response.data
-    assert response["Cache-Control"] == "no-store"
+    assert response["Cache-Control"] == "private, no-store"
     row = Makerspace.objects.get(slug="wizard-forge")
     assert row.timezone == "Asia/Kolkata" and row.country == "IN"
     assert "events" in row.enabled_modules and core_module_keys() <= set(row.enabled_modules)

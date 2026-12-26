@@ -16,7 +16,7 @@ def _listed(policy, join_mode):
     makerspace.enabled_modules = sorted({*(makerspace.enabled_modules or []), "membership"})
     makerspace.save(update_fields=["enabled_modules"])
     plan = MembershipPlan.objects.create(makerspace=makerspace, name="Listed", amount=0, currency="usd",
-                                         is_public=True, join_mode=join_mode)
+                                         interval="monthly", is_public=True, join_mode=join_mode)
     return makerspace, plan, user(f"b05-legacy-{policy}-{join_mode or 'none'}")
 
 

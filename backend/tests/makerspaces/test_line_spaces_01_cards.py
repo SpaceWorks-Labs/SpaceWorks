@@ -94,8 +94,9 @@ def test_name_write_rechecks_card_after_tenant_lock(photo_card, monkeypatch):
     real_lock = member_card_views.require_module_locked
 
     def lock_after_revocation(*args):
+        locked = real_lock(*args)  # the card was read before this lock; it is revoked by the time the lock is held
         MemberCard.objects.filter(pk=card.pk).update(revoked_at=timezone.now(), printed_name="")
-        return real_lock(*args)
+        return locked
 
     monkeypatch.setattr(member_card_views, "require_module_locked", lock_after_revocation)
     result = authenticated_client(card.membership.user).patch(

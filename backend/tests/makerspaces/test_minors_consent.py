@@ -132,7 +132,7 @@ def test_record_minor_stores_the_minimum_validates_and_audits_without_pii():
                       guardian_email="Pat@Example.test")
     assert profile.guardian_email == "pat@example.test" and minors.age_of(profile) == 15
     entry = AuditLog.objects.get(makerspace=makerspace, action="membership.minor_recorded")
-    assert entry.meta == {"created": True, "has_guardian_account": True}
+    assert entry.meta == {"created": True, "has_guardian_account": True, "guardian_email_changed": True}
     assert "Pat" not in str(entry.meta) and profile.date_of_birth not in str(entry.meta)
     with pytest.raises(Exception):
         minors.record_minor(staff, makerspace, user("minors-adult"), date_of_birth=_born(30))

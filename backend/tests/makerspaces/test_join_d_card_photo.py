@@ -70,8 +70,8 @@ def copy(holder, card, consent=True):
         reverse("member-card-photo-from-profile", args=[card.makerspace_id]), {"consent": consent}, format="json")
 
 
-def own_upload(holder, card, rows):
-    key = f"member-cards/{card.makerspace_id}/own"
+def own_upload(holder, card, rows, name="own"):
+    key = f"member-cards/{card.makerspace_id}/{name}"
     rows[storage.staging_key(key)] = png((200, 10, 10))
     client = authenticated_client(holder)
     return client.put(reverse("member-card-photo", args=[card.makerspace_id]),
@@ -238,7 +238,7 @@ def test_hub_lists_pending_card_photos_only_when_on_and_only_in_scope(world):
     assert CARD_PHOTO in available_sources(boss, makerspace)
     assert CARD_PHOTO not in available_sources(holder, makerspace)  # a member holds no card action
     # Approval is off for the photo already uploaded before the switch: hand it to review via a fresh upload.
-    own_upload(holder, card, rows)
+    assert own_upload(holder, card, rows, "own-again").status_code == 200  # an attached key is never used twice
     from django.utils import timezone
     queryset = CARD_PHOTO.queryset(boss, makerspace, timezone.now())
     assert [row.pk for row in queryset] == [card.pk]

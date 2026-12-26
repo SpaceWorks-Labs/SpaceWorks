@@ -13,7 +13,7 @@ from apps.events import event_authority, services_staff_grants
 from apps.makerspaces import settings_authority_effective
 from apps.makerspaces.models import GuestPass, Makerspace, MembershipErasureRequest
 from apps.makerspaces.models_settings_authority import ModuleSettingsGrant
-from apps.makerspaces.module_install import install_module
+from apps.makerspaces.module_install import install_module, uninstall_module
 from apps.makerspaces.module_purge import purge_module
 from apps.makerspaces.scheduled_scope import source_configured
 from apps.makerspaces.settings_authority_registry import MODULE_MANAGER_ACTIONS
@@ -39,7 +39,9 @@ def test_stock_transfer_module_purge_keeps_counterpart_owned_transfer_and_line()
         transfer=retained, product=make_product(counterpart), quantity=1,
     )
 
-    purge_module(purged, "stock_transfers", superadmin("transfer-purge-admin"))
+    actor = superadmin("transfer-purge-admin")
+    uninstall_module(purged, "stock_transfers", actor)  # only a switched-off module is purged
+    purge_module(purged, "stock_transfers", actor)
 
     assert not StockTransfer.objects.filter(pk=owned.pk).exists()
     assert StockTransfer.objects.filter(pk=retained.pk, destination_makerspace=purged).exists()

@@ -51,22 +51,23 @@ def test_observe_and_lock_methods_are_tenant_and_parent_scoped(context):
         other_children.append((other_registration, other_booking))
     assert bridge.observe_event(maker.pk, registration.pk) == event.pk
     assert bridge.observe_booking(maker.pk, reserved.pk) == resource.pk
-    with transaction.atomic():
+    with transaction.atomic():  # parents before their children, as the product locks them
         assert bridge.lock_event(maker.pk, event.pk).pk == event.pk
-        assert bridge.lock_registration(event, registration.pk).pk == registration.pk
         assert bridge.lock_space(maker.pk, resource.pk).pk == resource.pk
+        assert bridge.lock_registration(event, registration.pk).pk == registration.pk
         assert bridge.lock_booking(resource, reserved.pk).pk == reserved.pk
-        for other_registration, other_booking in other_children:
-            for action, parent, child in [(bridge.lock_registration, event, other_registration),
-                                           (bridge.lock_booking, resource, other_booking)]:
-                with pytest.raises(Http404) as error:
-                    action(parent, child.pk)
-                assert str(error.value) == ""
-        for action, args in [(bridge.observe_event, (foreign.pk, registration.pk)),
+    # Each refused probe is a request of its own, so each has its own transaction.
+    for other_registration, other_booking in other_children:
+        for action, parent, child in [(bridge.lock_registration, event, other_registration),
+                                       (bridge.lock_booking, resource, other_booking)]:
+            with transaction.atomic(), pytest.raises(Http404) as error:
+                action(parent, child.pk)
+            assert str(error.value) == ""
+    for action, args in [(bridge.observe_event, (foreign.pk, registration.pk)),
             (bridge.observe_booking, (foreign.pk, reserved.pk)), (bridge.lock_event, (foreign.pk, event.pk)),
             (bridge.lock_space, (foreign.pk, resource.pk)), (bridge.lock_registration, (event, 987654321)),
             (bridge.lock_booking, (resource, 987654321))]:
-            with pytest.raises(Http404) as error:
+            with transaction.atomic(), pytest.raises(Http404) as error:
                 action(*args)
             assert str(error.value) == ""
 

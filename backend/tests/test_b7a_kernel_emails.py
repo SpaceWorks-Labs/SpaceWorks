@@ -10,6 +10,7 @@ from django.test import override_settings
 from django.utils import timezone
 from tests.p3_fixbe_helpers import drain_outbox
 
+from apps.core.lock_order import enter_pii_fence
 from apps.integrations.email_templates_registry_defaults import PRINTING_REQUESTER_SUBJECTS
 from apps.integrations.models import (
     EmailLog,
@@ -82,6 +83,7 @@ def test_kernel_printer_lifecycle_uses_printing_templates_and_honours_mutes():
     )
     notify_printer_service_status(request, "accepted", sync=True)
     drain_outbox()
+    enter_pii_fence((makerspace.pk,))  # stands in for the transition's own transaction: fences come first
     request.status = "in_progress"
     request.save(update_fields=["status", "updated_at"])
     notify_printer_service_status(request, "started", sync=True)

@@ -2,8 +2,10 @@ import { t } from "@lingui/core/macro";
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { PublicLayout } from '../../../components/layouts'
+import { ErrorText } from '../../../components/ui'
 import { useTenant, useTenantPath } from '../../../lib/tenant'
 import { tenantPublicRequest, tenantPublicRequestBlobWithHeaders } from '../../../lib/api'
+import { isRetryable } from '../../../lib/api/errors'
 import { useTenantBranding } from '../../../lib/useTenantBranding'
 import { publicPageChrome } from '../../inventory/PublicPageChrome'
 import { formatSlug } from '../../inventory/PublicInventoryParts'
@@ -39,6 +41,7 @@ export function PublicProgrammePage({ results = false }: { results?: boolean }) 
   return <div style={brandStyle}><PublicLayout {...publicPageChrome(makerspaceSlug, name, tenantPath, bootstrap)} state={state}
     breadcrumb={[{ label: t`All events`, href: tenantPath('events') }, { label: eventTitle ?? t`Event`, href: base },
       ...(entryPublicId && !results ? [{ label: here, href: `${base}/gallery` }, { label: t`Project` }] : [{ label: here }])]}>
+    <>{event.error && isRetryable(event.error) ? <ErrorText resource={t`the name of this event`} onRetry={() => void event.refetch()} /> : null}
     {results ? <ResultsPage makerspaceSlug={makerspaceSlug} publicToken={publicToken} eventTitle={eventTitle}
       peoplesChoice={peoplesChoice !== undefined} projectHref={projectHref} /> : <GalleryPage
       peoplesChoice={peoplesChoice !== undefined ? { makerspaceId: peoplesChoice } : undefined}
@@ -50,6 +53,6 @@ export function PublicProgrammePage({ results = false }: { results?: boolean }) 
         // Ignore a cached download_url: the live token/opaque ID route rechecks consent.
         const response = await tenantPublicRequestBlobWithHeaders(makerspaceSlug, `/public/event-programmes/${encodeURIComponent(publicToken)}/gallery/assets/${encodeURIComponent(asset.public_id)}/`)
         saveProjectFile(response, asset.public_id)
-      }} />}
+      }} />}</>
   </PublicLayout></div>
 }

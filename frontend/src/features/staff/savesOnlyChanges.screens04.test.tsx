@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { CommunityPolicySettings } from "../community/settings/CommunityPolicySettings";
 import { GuestWaiverSettings } from "../community/settings/GuestWaiverSettings";
 import { TaxSettings } from "../finance/TaxSettings";
 import { GuestPassPolicySettings } from "../guestPasses/settings/GuestPassPolicySettings";
@@ -17,6 +18,7 @@ import { EventVenueFeeForm } from "./eventTicketing/EventVenueFeeForm";
 import { OrganizationEmailSender } from "./OrganizationEmailSender";
 import { OrganizationHoursBankEditor } from "./OrganizationHoursBankEditor";
 import { EmailTemplateEditor } from "./panels/EmailTemplateEditor";
+import { JobSettingsEditor } from "./panels/machine/JobSettingsEditor";
 import { MachineReminderPolicy } from "./panels/machine/MachineReminderPolicy";
 import { StaffNumbering } from "./panels/staffCards/StaffNumbering";
 import { StocktakeDiscipline } from "./panels/StocktakeDiscipline";
@@ -36,6 +38,7 @@ const guests = { guest_borrowing_mode: "none", guest_machine_mode: "none", spons
   sponsor_must_be_present: false, hard_visit_cap: 5, waiver_required_on_site: false, waiver_gate_without_passes: false };
 const fee = { id: 1, payer: 4, payer_name: "Asha", organization: null, room: null, mode: "custom", basis: "flat", amount: "50.00", status: "configured",
   quote_total: "50.00", currency: "INR", payment_id: null, last_charge_error: "", charge_retry_blocked: false };
+const credit = { volunteer_minutes_per_credit: 600, volunteer_credit_kind: "discount", volunteer_credit_amount: "5.00", volunteer_credit_days: 0 };
 const reader = { login: { role: "reader", exists: false, created_at: null, rotated_at: null }, database: { host: "db", port: 5432, database: "db", schema: "analytics" }, views_version: 1 };
 type Row = [name: string, form: ReactNode, path: RegExp, stored: object, label: string | RegExp, value: string | boolean, save: string | RegExp, sent: object];
 const rows: Row[] = [
@@ -66,6 +69,12 @@ const rows: Row[] = [
   ["guest passes", <GuestPassPolicySettings makerspaceId={7} />, /guest-pass-policy/, guests, "Guest borrowing", "full_with_deposit", /^Save/, { guest_borrowing_mode: "full_with_deposit" }],
   ["visitor waiver", <GuestWaiverSettings makerspaceId={7} passesOn={false} />, /guest-pass-policy/, { ...guests, waiver_required_on_site: true }, "Ask for the waiver while guest passes are off", true, /^Save/,
     { waiver_required_on_site: true, waiver_gate_without_passes: true }],
+  ["volunteer credit", <CommunityPolicySettings makerspaceId={7} flags={{ minors: false, volunteer: true, joinFunnel: true }} />, /community-policy/, { minors_admitted: false, minors_minimum_age: 12,
+    adult_age: 18, guardian_must_be_present: false, minors_may_borrow: false, minors_may_use_machines: false, consent_valid_days: 365, ...credit, join_followup_enabled: false, join_followup_delay_hours: 24, currency: "usd" },
+  "Discount per credit (in the space's currency)", "50", /^Save/, { ...credit, volunteer_credit_amount: "50" }],
+  ["job settings", <JobSettingsEditor makerspaceId={7} machineTypeId={2} />, /job-settings$/, { accepts_job_requests: true, quote_mode: "above", quote_above_amount: "100.00", payment_timing: "completion",
+    member_fault_charge: "none", max_open_jobs: null, max_job_minutes: null, runs_unattended: null, file_groups: [] }, "Quote above this amount", "250", "Save job settings",
+    { quote_mode: "above", quote_above_amount: "250" }],
   ["machine reminders", <MachineReminderPolicy makerspaceId={7} machineTypeId={2} />, /policy$/, { cert_reminder_days: 14, reminder_lead_days: 7, grace_days: 0 },
     "Overdue grace days (default 0)", "3", "Save policy", { grace_days: 3 }],
   ["count policy", <StocktakeDiscipline makerspaceId={7} />, /stocktake-policy/, { blind_default: false, variance_threshold: 2 }, "Variance units allowed without approval", "5", /^Save/, { variance_threshold: 5 }],
@@ -105,6 +114,8 @@ const GROUPS: Record<string, string[][] | string> = {
   "hours bank": [["allowance_minutes", "period"]],
   "guest passes": "Each limit is a rule of its own.",
   "visitor waiver": [["waiver_required_on_site", "waiver_gate_without_passes"]],
+  "volunteer credit": [["volunteer_minutes_per_credit", "volunteer_credit_kind", "volunteer_credit_amount", "volunteer_credit_days"]],
+  "job settings": [["quote_mode", "quote_above_amount"]],
   "machine reminders": "The days before and the days after are two separate reminders.",
   "count policy": "Blind counting and the allowed variance are separate rules.",
   "staff numbering": [["prefix", "pattern"]],
@@ -170,6 +181,8 @@ const clashes: Clash[] = [
   ["billing documents", "UPI payee name", "Lab", { upi_vpa: "new@bank" }, { upi_vpa: "", upi_payee_name: "Lab" }],
   ["hosting billing", /^Make a space read-only/, true, { grace_days: 0 }, { auto_enforce_enabled: true, grace_days: 7 }],
   ["visitor waiver", "Ask for the waiver while guest passes are off", true, { waiver_required_on_site: false }, { waiver_required_on_site: true, waiver_gate_without_passes: true }],
+  ["volunteer credit", "Discount per credit (in the space's currency)", "50", { volunteer_minutes_per_credit: 60 }, { ...credit, volunteer_credit_amount: "50" }],
+  ["job settings", "Quote above this amount", "250", { quote_mode: "always" }, { quote_mode: "above", quote_above_amount: "250" }],
   ["staff numbering", "Prefix", "TEAM", { pattern: "{SEQ:6}" }, { prefix: "TEAM", pattern: "{PREFIX}-{SEQ:4}" }],
 ];
 

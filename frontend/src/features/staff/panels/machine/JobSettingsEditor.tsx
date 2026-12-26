@@ -4,7 +4,8 @@ import { useId } from "react";
 import { fileGroups } from "./jobLabels";
 import { errorCode, useJobSettings, useSaveJobSettings, type JobSettings } from "./machineJobsApi";
 import { UnitLimitNote, useUnitLimited } from "../../units/unitLimit";
-import { changedOnly } from "../../../../lib/keepTyped";
+import { ChangedElsewhereNote } from "../../../../components/ui/ChangedElsewhereNote";
+import { groupedChanges } from "../../../../lib/groupedChanges";
 import { useServerDraft } from "../../../../lib/useServerDraft";
 import { useStaffChargesOn } from "../../useStaffChargesOn";
 import { useReportUnsaved } from "./typeWizard/unsavedStep";
@@ -17,6 +18,8 @@ const READ_ONLY = (): Record<string, string> => ({
   setting_not_delegated: t`Only the Space Manager, or a manager they have handed these settings to, can change them.`,
   setting_locked: t`The Space Manager has locked these settings, so only they can change them.`,
 });
+/** One rule: when a quote is needed (screens-04-r5 F1). */
+const QUOTE = [["quote_mode", "quote_above_amount"]] as const;
 const numberOrNull = (value: string) => value === "" ? null : Number(value);
 
 /** Per-type job settings (#140/#142): intake, quotes, payment timing, failure charging, limits and accepted files. */
@@ -24,7 +27,7 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
   const id = useId();
   const query = useJobSettings(makerspaceId, machineTypeId, visible);
   const save = useSaveJobSettings(makerspaceId, machineTypeId);
-  const { value: draft, set: setDraft, reset, saved } = useServerDraft<JobSettings | undefined>(query.data);
+  const { value: draft, loaded, set: setDraft, reset, saved, changedElsewhere } = useServerDraft<JobSettings | undefined>(query.data, QUOTE);
   const chargesOn = useStaffChargesOn("machines", makerspaceId); // #184: free machine jobs have no money settings
   useReportUnsaved(Boolean(draft && query.data) && JSON.stringify(draft) !== JSON.stringify(query.data));
   const unitLimited = useUnitLimited(makerspaceId, visible);
@@ -42,9 +45,9 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
     {lockCode ? <LiveStatus className="mb-2 rounded-md border border-line bg-surface p-3 text-sm">{READ_ONLY()[lockCode]}</LiveStatus> : null}
     {unitLimited ? <UnitLimitNote /> : null}
     {query.isLoading ? <LogoLoader label={t`Loading job settings…`} size={48} className="min-h-16 py-3" /> : null}
-    {draft ? <form className="grid gap-3" onSubmit={event => { event.preventDefault();
+    {draft ? <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!loaded) return;
       // A refused save shows the stored values read-only, never the edit the server would not take.
-      save.mutate(changedOnly(draft, query.data ?? {} as JobSettings), { onSuccess: answer => saved(draft, answer), onError: error => { if (READ_ONLY()[errorCode(error) ?? ""]) reset(); } }); }}>
+      save.mutate(() => groupedChanges(draft, loaded, QUOTE, async () => (await query.refetch({ throwOnError: true })).data!), { onSuccess: answer => saved(draft, answer), onError: error => { if (READ_ONLY()[errorCode(error) ?? ""]) reset(); } }); }}>
       <fieldset className="grid gap-3 sm:grid-cols-2" disabled={readOnly || save.isPending}>
         <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={draft.accepts_job_requests}
           onChange={event => set({ accepts_job_requests: event.target.checked })} />{t`Members can send job requests for this type`}</label>
@@ -74,6 +77,7 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
               ? [...draft.file_groups, value] : draft.file_groups.filter(group => group !== value) })} />{label}</label>)}</div>
         </fieldset>
       </fieldset>
+      <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
       {!readOnly ? <button className="desk-button-primary w-fit" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save job settings`}</button> : null}
       {save.isSuccess ? <LiveStatus className="text-sm">{t`Job settings saved.`}</LiveStatus> : null}
     </form> : null}

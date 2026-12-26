@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 
 import type { MachineServiceRequest } from "../../../../generated/api";
 import { staffRequest } from "../../../../lib/api";
+import { saveBody, type SaveBody } from "../../../../lib/groupedChanges";
 import { machineKeys } from "../../machinesApi";
 import { poolQueryKey } from "./servicePools";
 
@@ -125,7 +126,7 @@ export function useJobSettings(makerspaceId: number, typeId: number, enabled: bo
 export function useSaveJobSettings(makerspaceId: number, typeId: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<JobSettings>) => staffRequest<JobSettings>(settingsPath(makerspaceId, typeId), { method: "PUT", body: JSON.stringify(body) }),
+    mutationFn: async (body: SaveBody<JobSettings>) => staffRequest<JobSettings>(settingsPath(makerspaceId, typeId), { method: "PUT", body: JSON.stringify(await saveBody(body)) }),
     onSuccess: (data) => client.setQueryData(jobSettingsKey(makerspaceId, typeId), data),
   });
 }

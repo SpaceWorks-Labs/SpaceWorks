@@ -58,6 +58,10 @@ describe("GuestWaiverSettings", () => {
 });
 
 describe("CommunityPolicySettings", () => {
+  const sent = () => vi.mocked(staffRequest).mock.calls.filter(([, options]) => options?.method === "PATCH").map(([, options]) => JSON.parse(options!.body as string));
+  /** One price, always sent whole (screens-04-r5 F1). */
+  const credit = { volunteer_minutes_per_credit: policy.volunteer_minutes_per_credit, volunteer_credit_kind: policy.volunteer_credit_kind,
+    volunteer_credit_amount: policy.volunteer_credit_amount, volunteer_credit_days: policy.volunteer_credit_days };
   beforeEach(() => {
     vi.mocked(staffRequest).mockReset();
     vi.mocked(staffRequest).mockImplementation(async (_path: string, options?: RequestInit) => options?.method === "PATCH" ? { ...policy, ...JSON.parse(options.body as string) } : policy);
@@ -83,8 +87,7 @@ describe("CommunityPolicySettings", () => {
     expect(screen.getByText(/^Enter the amount like 1500\.00, without a thousands separator/)).toBeVisible();
     fireEvent.change(amount, { target: { value: "1,50" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/community-policy",
-      { method: "PATCH", body: JSON.stringify({ volunteer_credit_amount: "1.50" }) }));
+    await waitFor(() => expect(sent()).toEqual([{ ...credit, volunteer_credit_amount: "1.50" }]));
   });
 
   it("states the 0-or-at-least-15 rule for volunteer minutes and sends nothing below it (paged-lists-r1 F4)", async () => {
@@ -97,7 +100,6 @@ describe("CommunityPolicySettings", () => {
     fireEvent.change(minutes, { target: { value: "15" } });
     expect(screen.queryByText("Use 0 to turn conversion off, or at least 15 minutes per credit.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/community-policy",
-      { method: "PATCH", body: JSON.stringify({ volunteer_minutes_per_credit: 15 }) }));
+    await waitFor(() => expect(sent()).toEqual([{ ...credit, volunteer_minutes_per_credit: 15 }]));
   });
 });

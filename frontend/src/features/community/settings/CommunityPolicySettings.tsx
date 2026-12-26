@@ -5,6 +5,9 @@ import { ErrorText, Field, SettingsActions, SettingsRow } from "../../../compone
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityStaffApi, type CommunityPolicy } from "../api";
+import { ChangedElsewhereNote } from "../../../components/ui/ChangedElsewhereNote";
+import { groupedChanges, saveBody, type SaveBody } from "../../../lib/groupedChanges";
+import { changedKeys } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { currencyExponent } from "../../../lib/money";
 import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../../lib/decimalAmount";
@@ -14,6 +17,8 @@ import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 type Flags = { minors: boolean; volunteer: boolean; joinFunnel: boolean };
 /** Mirrors backend `community_policy.MIN_VOLUNTEER_MINUTES_PER_CREDIT`. */
 const MIN_VOLUNTEER_MINUTES = 15;
+/** One price: this many minutes earn this credit (screens-04-r5 F1). */
+const CREDIT = [["volunteer_minutes_per_credit", "volunteer_credit_kind", "volunteer_credit_amount", "volunteer_credit_days"]] as const;
 
 /**
  * Settings › Community (decision 223 k): minors, volunteer credit and the join follow-up. Each
@@ -23,16 +28,15 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
   const client = useQueryClient();
   const key = communityKeys.policy(makerspaceId);
   const policy = useQuery({ queryKey: key, queryFn: () => communityStaffApi.policy(makerspaceId) });
-  const { value: draft, set: setDraft, saved, reset } = useServerDraft<CommunityPolicy | null>(policy.data ?? null);
+  const { value: draft, loaded, set: setDraft, saved, reset, changedElsewhere } = useServerDraft<CommunityPolicy | null>(policy.data ?? null, CREDIT);
   const save = useMutation({
-    mutationFn: (next: Partial<CommunityPolicy>) => communityStaffApi.savePolicy(makerspaceId, next),
+    mutationFn: async (next: SaveBody<CommunityPolicy>) => communityStaffApi.savePolicy(makerspaceId, await saveBody(next)),
     onMutate: () => draft,
     onSuccess: (data, _next, sent) => { client.setQueryData(key, data); saved(sent, data); },
   });
-  const changed = draft && policy.data
-    ? (Object.keys(draft) as (keyof CommunityPolicy)[]).filter((field) => draft[field] !== policy.data[field]) : [];
+  const changed = draft && loaded ? [...changedKeys(draft, loaded)] : [];
   const set = <K extends keyof CommunityPolicy>(field: K, value: CommunityPolicy[K]) => draft && setDraft({ ...draft, [field]: value });
-  const errors = placeFieldErrors(save.error, changed, save.error ? guestErrorText(save.error) : "");
+  const errors = placeFieldErrors(save.error, draft && loaded ? [...changedKeys(draft, loaded, CREDIT)] : [], save.error ? guestErrorText(save.error) : "");
   const amountChanged = changed.includes("volunteer_credit_amount");
   const currency = policy.data?.currency ?? "usd";
   const normalizedAmount = normalizeDecimalAmount(draft?.volunteer_credit_amount ?? "", currencyExponent(currency));
@@ -42,8 +46,9 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
   const minutesError = changed.includes("volunteer_minutes_per_credit") && minutes > 0 && minutes < MIN_VOLUNTEER_MINUTES
     ? t({ id: "community.policy.volunteerMinutesMinimum", message: `Use 0 to turn conversion off, or at least ${MIN_VOLUNTEER_MINUTES} minutes per credit.` }) : undefined;
   const submit = () => {
-    if (!draft || !changed.length || save.isPending || amountError || minutesError) return;
-    save.mutate(Object.fromEntries(changed.map(field => [field, field === "volunteer_credit_amount" ? normalizedAmount : draft[field]])));
+    if (!draft || !loaded || !changed.length || save.isPending || amountError || minutesError) return;
+    const next = { ...draft, volunteer_credit_amount: amountChanged ? normalizedAmount! : draft.volunteer_credit_amount };
+    save.mutate(() => groupedChanges(next, loaded, CREDIT, async () => (await policy.refetch({ throwOnError: true })).data!));
   };
   const check = (field: keyof CommunityPolicy, label: string) => <Field label={label} error={errors.on(field)}>
     <input type="checkbox" role="switch" className="h-5 w-5 accent-accent" checked={Boolean(draft?.[field])} onChange={(event) => set(field, event.target.checked as never)} /></Field>;
@@ -90,6 +95,7 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
           {num("join_followup_delay_hours", t`Hours after the event`, t`hours after the event ends`)}
         </div>
       </SettingsRow> : null}
+      <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
       {errors.general ? <ErrorText message={errors.general}
         onRetry={save.error && isRetryable(save.error) ? submit : undefined} /> : null}
       {changed.length ? <SettingsActions disabled={Boolean(amountError)} pending={save.isPending} onDiscard={() => { save.reset(); reset(); }} /> : null}

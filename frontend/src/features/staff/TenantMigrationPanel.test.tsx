@@ -113,6 +113,7 @@ async function confirmAction(title: string) {
   fireEvent.click(await screen.findByRole("button", { name: title + "…" }));
   const dialog = screen.getByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("Type Forge to confirm"), { target: { value: "Forge" } });
+  for (const box of within(dialog).queryAllByRole("checkbox")) fireEvent.click(box);
   fireEvent.click(within(dialog).getByRole("button", { name: title }));
 }
 
@@ -278,6 +279,25 @@ describe("TenantMigrationPanel cutover", () => {
     expect(staffRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
   });
 
+  it("asks for the old server's copy before the import is stopped for good (backend-B07-r8 F1)", async () => {
+    installApi({ imports: [completed], exports: [exportJob], pairings: [pairing] });
+    renderPanel();
+    await goToStep(5);
+    const title = "Stop the import of Forge for good";
+    const open = async () => { fireEvent.click(await screen.findByRole("button", { name: title + "…" })); return within(screen.getByRole("dialog")); };
+    let dialog = await open();
+    expect(dialog.getByText(/This may be the only copy: first make sure that the old server still has the space/)).toBeVisible();
+    expect(dialog.queryByText(/already archived this space/)).toBeNull();
+    fireEvent.change(dialog.getByLabelText("Type Forge to confirm"), { target: { value: "Forge" } });
+    fireEvent.click(dialog.getByRole("button", { name: title })); // typed, but nobody looked at the old server
+    expect(staffRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    const retired = { ...receipt, payload: { ...receipt.payload, operation: "source_cutover", migration_id: completed.id } };
+    fireEvent.change(screen.getByLabelText("Source switch-over receipt"), { target: { value: JSON.stringify(retired) } });
+    dialog = await open();
+    expect(dialog.getByText(/The old server already archived this space, and may have deleted it since/)).toBeVisible();
+  });
+
   it("shows IMPORTING before cutover and ACTIVE only after activation", async () => {
     const activated = { ...completed };
     installApi({ imports: [activated], pairings: [pairing], post: (path) => {
@@ -333,6 +353,37 @@ describe("TenantMigrationPanel cutover", () => {
     const report = screen.getByRole("region", { name: "Import verification report" });
     expect(report).toHaveTextContent("Staff roles left out");
     expect(report).toHaveTextContent("Person 12, account 88 here: space_manager");
+  });
+
+  it("says how many pictures were left out (backend-B08-r5 F4)", async () => {
+    installApi({ imports: [completed], pairings: [pairing] });
+    const respond = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      const answer = await respond(path, options);
+      return path.endsWith("/verification") ? { ...answer, pictures_left_out: 2 } : answer;
+    });
+    renderPanel();
+    await goToStep(5);
+    await screen.findByText("imported");
+    expect(screen.getByRole("region", { name: "Import verification report" }))
+      .toHaveTextContent("2 profile pictures changed during the move and were left out.");
+  });
+
+  it("names what pointed to an organization on the old server (backend-B08-r4)", async () => {
+    installApi({ imports: [completed], pairings: [pairing] });
+    const respond = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      const answer = await respond(path, options);
+      return path.endsWith("/verification") ? { ...answer, organization_links: {
+        cleared: [{ record: "payments.Sponsor", id: "5", name: "Acme" }],
+        left_out: [{ record: "makerspaces.PublicHandle", count: 1 }] } } : answer;
+    });
+    renderPanel();
+    await goToStep(5);
+    await screen.findByText("imported");
+    const report = screen.getByRole("region", { name: "Import verification report" });
+    expect(report).toHaveTextContent("payments.Sponsor 5 Acme");
+    expect(report).toHaveTextContent("Left out because they belong to an organization: 1 of makerspaces.PublicHandle");
   });
 
   it("shows ABORTED distinctly and exposes the target abort receipt", async () => {

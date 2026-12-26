@@ -2,6 +2,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DangerZone } from "../../components/ui";
 import { useMigrationConfirmation } from "./MigrationConfirmation";
+import { MoveLeftOutNotes } from "./TenantMigrationLeftOut";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -25,10 +26,12 @@ import { ImportUploadResume, useImportArchiveUpload } from "./TenantMigrationUpl
 import { AbortReceiptOutput, ErrorText, parseReceipt, StatusPill } from "./tenantMigrationUi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 export function TenantMigrationImports({ pairings, active = true, phase = "import" }: { pairings: Pairing[]; active?: boolean; phase?: "import" | "verify" | "cutover" }) {
   const [archive, setArchive] = useState<File | null>(null);
   const [digest, setDigest] = useState("");
+  const sent = useUnsavedForm([archive?.name, digest]);
   const imports = useQuery({
     queryKey: tenantMigrationKeys.imports,
     queryFn: listImports,
@@ -46,7 +49,7 @@ export function TenantMigrationImports({ pairings, active = true, phase = "impor
         <label className="text-sm text-ink">{t`Source archive digest`}<input className="desk-input mt-1 w-full code-text" value={digest} onChange={(event) => setDigest(event.target.value)} /></label>
       </div>
       <button className="desk-button-primary mt-3" type="button" disabled={!archive || !digest.trim() || create.isPending} onClick={() => {
-        if (archive) create.mutate({ file: archive, sourceArchiveDigest: digest.trim() });
+        if (archive) create.mutate({ file: archive, sourceArchiveDigest: digest.trim() }, { onSuccess: sent });
       }}>
         {create.isPending ? <><BoxArt size={16} mono />{t`Uploading encrypted archive…`}</> : t`Create target import`}
       </button>
@@ -72,6 +75,8 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
   const [targetSlug, setTargetSlug] = useState("");
   const [reviewedIdentities, setReviewedIdentities] = useState(false);
   const [sourceReceiptText, setSourceReceiptText] = useState("");
+  const namesSent = useUnsavedForm([targetName, targetSlug]);
+  const receiptSent = useUnsavedForm(sourceReceiptText);
   const detail = useQuery({
     queryKey: tenantMigrationKeys.import(listedJob.id),
     queryFn: () => getImport(listedJob.id),
@@ -124,6 +129,8 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
   });
   const abortSigned = Boolean(pairing?.abort_signed) || (phase === "cutover" && Boolean(pairing) && job.target_lifecycle_state === "aborted");
   const storedReceipt = useMutation({ mutationFn: () => getTargetReceipt(job.id, pairing!.id) });
+  // This server learns that the old one retired the space only from the receipt somebody pastes here.
+  const retiredThere = sourceReceipt?.payload.operation === "source_cutover" && sourceReceipt.payload.migration_id === job.id;
   const cutoverPending = activate.isPending || abort.isPending;
   const importFinalizing = job.status === "materializing" || job.status === "finalizing";
   const lifecycle = job.target_lifecycle_state?.toUpperCase()
@@ -163,8 +170,8 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
           <label className="mt-2 block text-sm text-ink">{t`Source switch-over receipt`}<textarea className="desk-input mt-1 min-h-28 w-full code-text text-base md:text-xs" value={sourceReceiptText} onChange={(event) => setSourceReceiptText(event.target.value)} /></label>
           <DangerZone title={t`Activate target ${tenantName}`} consequence={t`Activation consumes the source switch-over receipt and cannot be undone from this screen.`}
             action={{ label: t`Activate target ${tenantName}`, disabled: !sourceReceipt || !verification.data || cutoverPending, disabledReason: t`Add a valid source receipt and wait for verification before activating.`, pending: activate.isPending, pendingLabel: t`Activating target…`,
-              onClick: () => { if (sourceReceipt) confirmCutover({ title: t`Activate target ${tenantName}`, name: tenantName, consequence: t`This target switch-over cannot be undone from this screen.`, onConfirm: () => activate.mutate(sourceReceipt) }); } }} />
-          <StopForGood tenantName={tenantName} disabled={cutoverPending && !abort.isPending} pending={abort.isPending} confirm={confirmCutover} onStop={() => abort.mutate()} />
+              onClick: () => { if (sourceReceipt) confirmCutover({ title: t`Activate target ${tenantName}`, name: tenantName, consequence: t`This target switch-over cannot be undone from this screen.`, onConfirm: () => activate.mutate(sourceReceipt, { onSuccess: receiptSent }) }); } }} />
+          <StopForGood tenantName={tenantName} retired={retiredThere} disabled={cutoverPending && !abort.isPending} pending={abort.isPending} confirm={confirmCutover} onStop={() => abort.mutate()} />
         </div>
       ) : null}
       {pairing && !abortSigned && canStopForGood(job, phase)
@@ -190,7 +197,7 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
         <label className="mt-2 flex min-h-11 items-center gap-2 text-sm text-ink">
           <input className="h-5 w-5 accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" type="checkbox" checked={reviewedIdentities} onChange={(event) => setReviewedIdentities(event.target.checked)} />
           {t`I reviewed every per-person identity decision shown above or in its prior review record.`}</label>
-        <button className="desk-button-primary mt-3" type="button" disabled={!reviewedIdentities || run.isPending} onClick={() => run.mutate()}>{run.isPending ? <><BoxArt size={16} mono />{t`Starting materialization…`}</> : t`Run reviewed import`}</button>
+        <button className="desk-button-primary mt-3" type="button" disabled={!reviewedIdentities || run.isPending} onClick={() => run.mutate(undefined, { onSuccess: namesSent })}>{run.isPending ? <><BoxArt size={16} mono />{t`Starting materialization…`}</> : t`Run reviewed import`}</button>
         <ErrorText error={run.error} field="target_identity" />
       </div>
     ) : null}
@@ -199,11 +206,12 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
 }
 
 /** One action and one name for it, whether or not the import created a space: the old server's screen names it too. */
-function StopForGood({ tenantName, pending, disabled = false, confirm, onStop }: { tenantName: string; pending: boolean; disabled?: boolean; confirm: ReturnType<typeof useMigrationConfirmation>[0]; onStop: () => void }) {
+function StopForGood({ tenantName, retired = false, pending, disabled = false, confirm, onStop }: { tenantName: string; retired?: boolean; pending: boolean; disabled?: boolean; confirm: ReturnType<typeof useMigrationConfirmation>[0]; onStop: () => void }) {
   const title = t`Stop the import of ${tenantName} for good`;
-  return <DangerZone title={title} consequence={t`It can then never be finished here, and this server signs the abort receipt that lets the old server open the space again.`}
+  return <DangerZone title={title} consequence={t`It can then never be finished here, and this server signs an abort receipt. The old server can open the space again with it, if it still has the space.`}
     action={{ label: title, disabled, disabledReason: t`Wait for the current switch-over action.`, pending, pendingLabel: t`Stopping the import…`,
-      onClick: () => confirm({ title, name: tenantName, consequence: t`Anything already copied here is deleted. Take the receipt to the old server.`, onConfirm: onStop }) }} />;
+      onClick: () => confirm({ title, name: tenantName, check: t`The old server still has the space, open or archived, or nobody needs it any more.`,
+        consequence: `${retired ? `${t`The old server already archived this space, and may have deleted it since.`} ` : ""}${t`Anything already copied here is deleted. This may be the only copy: first make sure that the old server still has the space. Then take the receipt there.`}`, onConfirm: onStop }) }} />;
 }
 
 function VerificationReportView({ report, loading, error }: { report?: VerificationReport; loading: boolean; error: unknown }) {
@@ -223,6 +231,7 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
           one: "# reference named a record that was not in the archive, so it leads nowhere here.",
           other: "# references named records that were not in the archive, so they lead nowhere here.",
         })}</p> : null}
+        <MoveLeftOutNotes report={report} />
         <StaffRolesLeftOut report={report} />
       </> : null}
     </section>

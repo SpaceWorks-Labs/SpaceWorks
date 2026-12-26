@@ -58,3 +58,16 @@ describe("purge of an aborted import (decision 2305)", () => {
     expect(screen.queryByText(/settled on the old server/)).not.toBeInTheDocument();
   });
 });
+
+describe("purge of a space that moved away (backend-B07-r8 F1)", () => {
+  it("names the new server and waits until somebody checked that the space runs there", () => {
+    render(<QueryClientProvider client={new QueryClient()}><PurgeDialog onClose={vi.fn()} card={{ ...card,
+      ...{ moved_out: { server: "server-new", fingerprint: "abc123", moved_at: "2026-12-01T10:00:00Z" } } }} /></QueryClientProvider>);
+    expect(screen.getByText(/server-new, fingerprint abc123.*may be the only complete copy/)).toBeVisible();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "north-lab" } });
+    const purge = screen.getByRole("button", { name: "Purge for good" });
+    expect(purge.matches(":disabled, [aria-disabled=true]")).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: /switched on there/ }));
+    expect(purge.matches(":disabled, [aria-disabled=true]")).toBe(false);
+  });
+});

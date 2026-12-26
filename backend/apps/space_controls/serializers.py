@@ -88,6 +88,12 @@ class SpaceImportPurgeSerializer(serializers.Serializer):
     people_recorded = serializers.BooleanField(help_text="False: the import has no record of its people, so they stay.")
 
 
+class SpaceMovedOutSerializer(serializers.Serializer):
+    server = serializers.CharField(help_text="The number of the server the space moved to.")
+    fingerprint = serializers.CharField()
+    moved_at = serializers.DateTimeField()
+
+
 class HealthCardSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
@@ -110,6 +116,8 @@ class HealthCardSerializer(serializers.Serializer):
     managers = SpaceHealthManagerSerializer(many=True)
     import_purge = SpaceImportPurgeSerializer(
         allow_null=True, help_text="Only for an aborted import: what a purge of this copy takes with it.")
+    moved_out = SpaceMovedOutSerializer(
+        allow_null=True, help_text="Set while the space counts as moved to another server. Ask whether it runs there before a purge.")
     hosting_type = serializers.ChoiceField(choices=["own", "hosted"], help_text="Decision 236: the stored type.")
     hosted = serializers.BooleanField(help_text="Limits, plans and hosting billing apply now (hosted and hosting on).")
     plan = SpaceHealthPlanSerializer(

@@ -43,6 +43,7 @@ async function confirmTyped(action: string, name: string) {
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${action}`) }));
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.change(dialog.getByLabelText(`Type ${name} to confirm`), { target: { value: name } });
+  for (const box of dialog.queryAllByRole("checkbox")) fireEvent.click(box);
   fireEvent.click(dialog.getByRole("button", { name: action }));
 }
 
@@ -84,7 +85,8 @@ it("names the risk before it reopens a space whose new server is gone", async ()
 
 const failed = { id: "job-1", status: "failed", source_makerspace_name: "Forge", failure_detail: "The archive could not be read." };
 const pairing = { id: "p7", migration_id: "job-1", source_tenant_id: "7", archive_digest: "a", source_deployment_id: "s", source_fingerprint: "s",
-  target_deployment_id: "t", target_fingerprint: "t", approved_at: "2026-01-01T00:00:00Z" };
+  target_deployment_id: "t", target_fingerprint: "t", approved_at: "2026-01-01T00:00:00Z",
+  target_here: true, activated_here: false, abort_signed: false };
 
 it("a failed import gives the receipt that lets the old server reopen", async () => {
   imports = [failed];

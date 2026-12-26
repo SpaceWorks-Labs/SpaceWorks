@@ -19,8 +19,9 @@ from django.utils.translation import gettext_lazy
 def visible_archive_impacts(makerspaces):
     from apps.makerspaces import lifecycle
     from apps.tenant_migration.aborted_import_purge import notice_lines
+    from apps.tenant_migration.moved_out_notice import moved_out_lines
 
-    return [{"object": space, "import_lines": notice_lines(space), **lifecycle.archive_impact(space)}
+    return [{"object": space, "import_lines": notice_lines(space) + moved_out_lines(space), **lifecycle.archive_impact(space)}
             for space in makerspaces]
 
 

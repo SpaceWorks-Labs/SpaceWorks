@@ -171,13 +171,14 @@ def save_application(*, event, actor, payload, submit=False):
 
 
 def transition_registration_locked(*, application_id, registration_id, transition, locks,
-                                   actor=None, reason_code="admission"):
+                                   actor=None, reason_code="admission", ended_by=None):
+    """`ended_by`: "space" or "event" when a cancellation is not the person's own (refund rule, decision 2396)."""
     assert_locked(locks, locks.event_id)
     app = get_object_or_404(HackathonApplication, pk=application_id, event_id=locks.event_id)
     if registration_id != app.registration_id or not registration_id:
         fail("not_found", gettext("Not found."), status=404)
     return ports().registration.transition_locked(application_id=app.pk, registration_id=registration_id,
-        transition=transition, actor=actor, reason_code=reason_code, locks=locks)
+        transition=transition, actor=actor, reason_code=reason_code, locks=locks, ended_by=ended_by)
 
 
 def require_team_eligible(*, team_id, event_id, at):

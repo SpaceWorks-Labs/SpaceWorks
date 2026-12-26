@@ -2,13 +2,31 @@
 
 A place of a paid order can wait for approval or stand on the waiting list. Rejecting it ends the place,
 so it owes back what a cancellation owes (the event's refund policy); staff decide the case.
+Without a policy the space that took the place away offers the whole rest (decision 2396).
 """
 
 from django.utils.translation import gettext
 
 from apps.payments.models import Payment, RefundCase
 
+from .models import EventRegistration
 from .orders_errors import OrderRefused
+
+
+def who_ended(registration):
+    """"event": the space cancelled the event. "space": staff took this place away. None: the person did,
+    the system did, or the entry is from before this was recorded."""
+    from apps.audit.models import AuditLog
+
+    if registration.status == EventRegistration.Status.REJECTED:
+        return "space"
+    if registration.status != EventRegistration.Status.CANCELLED:
+        return None
+    meta = AuditLog.objects.filter(
+        makerspace_id=registration.event.makerspace_id, action="event.registration_cancelled",
+        target_type="events.eventregistration", target_id=str(registration.pk),
+    ).order_by("-created_at", "-pk").values_list("meta", flat=True).first()
+    return (meta or {}).get("ended_by")
 
 
 def after_rejection(event, registration, actor):

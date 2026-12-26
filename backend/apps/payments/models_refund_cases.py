@@ -10,7 +10,7 @@ balance, are settled by provider webhooks and block account deletion. An entitle
 that nobody has approved must do none of those things.
 
 `RefundPolicy` is one row per (makerspace, area). With no row the computed due is zero
-and staff decide case by case. An event may carry its own override (lane L6, #69/#71), read
+and staff decide case by case; an event place staff took away offers the whole rest (decision 2396). An event may carry its own override (lane L6, #69/#71), read
 through `refund_policy.area_policy`; after its first sale it may only become more generous.
 """
 

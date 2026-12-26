@@ -52,7 +52,7 @@ def _notify(case, event, reason_code=None):
 
 
 @transaction.atomic
-def open_due_case(payment, *, reason_code, actor, cancelled_at=None):
+def open_due_case(payment, *, reason_code, actor, cancelled_at=None, ended_by=None):
     """Record what a cancellation of a SETTLED charge entitles the member to (R5).
 
     Nothing opens when the policy owes nothing. An existing active case -- typically a
@@ -75,7 +75,7 @@ def open_due_case(payment, *, reason_code, actor, cancelled_at=None):
         return None
     if cancellation_assessed(locked):
         return None
-    due, snapshot = assess(locked, reason_code=reason_code, cancelled_at=cancelled_at)
+    due, snapshot = assess(locked, reason_code=reason_code, cancelled_at=cancelled_at, ended_by=ended_by)
     if due <= 0:
         return None
     case = _active(locked)

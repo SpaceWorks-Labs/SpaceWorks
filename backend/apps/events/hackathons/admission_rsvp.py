@@ -17,13 +17,13 @@ def subject_applications_locked(app):
     return None, [app]
 
 
-def end_group_locked(ctx, applications, state, *, reason_code, quiet=False):
+def end_group_locked(ctx, applications, state, *, reason_code, quiet=False, ended_by=None):
     for app in applications:
         if app.state not in ("submitted", "offered", "waitlisted", "confirmed"):
             fail("invalid_transition", gettext("This application can no longer change."))
         transition_registration_locked(application_id=app.pk, registration_id=app.registration_id,
             transition="waitlist" if state == "waitlisted" else "cancel", actor=ctx.actor,
-            reason_code=reason_code, locks=ctx.locks)
+            reason_code=reason_code, locks=ctx.locks, ended_by=ended_by)
         old = app.state
         app.state, app.response_at, app.rsvp_accepted_at = state, timezone.now(), None
         app.version += 1

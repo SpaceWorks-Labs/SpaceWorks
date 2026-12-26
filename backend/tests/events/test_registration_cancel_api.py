@@ -77,7 +77,8 @@ def test_cancel_releases_real_pending_charge_promotes_fifo_and_audits(staff, dja
     assert Payment.objects.get(subject_id=waiting.pk, subject_type="event_registration").status == "pending"
     log = AuditLog.objects.get(action="event.registration_cancelled")
     assert log.actor == actor and log.makerspace == space
-    assert log.meta == {"registration_id": confirmed.pk, "old_status": "registered"}
+    assert log.meta == {"registration_id": confirmed.pk, "old_status": "registered",
+                        **({"ended_by": "space"} if staff else {})}
     assert AuditLog.objects.get(action="payment.canceled").actor == actor
     assert AuditLog.objects.get(action="event.registration_promoted").actor == actor
     assert first.email not in str(log.meta)

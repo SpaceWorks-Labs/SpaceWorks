@@ -18,6 +18,7 @@ from apps.payments.refund_policy import FULL_REASONS, assess, round_down
 
 from .models import EventOrderDue
 from .place_money import place_money
+from .registration_decision_money import who_ended
 
 ZERO = Decimal("0")
 
@@ -133,6 +134,7 @@ def still_owed(registration, *, seat=None, reason_code="registration_cancelled",
 
     charges = place_money(registration, seat=seat) if charges is None else charges
     full = reason_code in FULL_REASONS
+    ended_by = None if full else who_ended(registration)
     if seat is None:
         asked = [_cancelled_before(charge, registration, reason_code) for charge in charges]
         if any(asked) and not full:
@@ -141,17 +143,18 @@ def still_owed(registration, *, seat=None, reason_code="registration_cancelled",
         charges = [charge for charge, before in zip(charges, asked) if not before]
         if _whole_charge(charges):
             due, _facts = assess(charges[0].payment, reason_code=reason_code,
-                                 cancelled_at=None if full else registration.cancelled_at)
+                                 cancelled_at=None if full else registration.cancelled_at, ended_by=ended_by)
             return ([(charges[0], due)] if due > 0 else []), None
     if not charges:
         return [], {}
     cost = sum((charge.cost for charge in charges), ZERO)
-    if full:
-        return cancellation_shares(charges, cost, Decimal(1)), {"rule": FULL_REASONS[reason_code]}
+    if full or ended_by == "event":  # a programme ends each place itself when its event is cancelled
+        rule = FULL_REASONS[reason_code if full else "event_cancelled"]
+        return cancellation_shares(charges, cost, Decimal(1)), {"rule": rule}
     order = seat.order if seat is not None else SimpleNamespace(
         event=registration.event, makerspace=registration.event.makerspace, currency=charges[0].payment.currency)
     due, facts = policy_share(order, cost, cancelled_at=registration.cancelled_at or timezone.now(),
-                              payment=charges[0].payment)
+                              payment=charges[0].payment, ended_by=ended_by)
     fraction = {"full": Decimal(1), "partial": Decimal(facts.get("partial_percent") or 0) / 100}.get(
         facts.get("band"), ZERO)
     return cancellation_shares(charges, due, fraction), facts
@@ -168,7 +171,7 @@ def cancelled_place(registration, *, actor, seat=None, reason_code="registration
     for charge, amount in shares:
         if facts is None:
             case = open_due_case(charge.payment, reason_code=reason_code, actor=actor,
-                                 cancelled_at=registration.cancelled_at)
+                                 cancelled_at=registration.cancelled_at, ended_by=who_ended(registration))
         else:
             case = _open(charge, registration, amount, seat=seat, kind=EventOrderDue.Kind.SEAT_CANCELLED,
                          reason_code=reason_code, actor=actor, facts=facts, take_over=True)

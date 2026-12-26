@@ -39,7 +39,7 @@ class RegistrationBridge(Protocol):
         ...
 
     def transition_locked(self, *, application_id, registration_id, transition,
-                          actor, reason_code, locks):
+                          actor, reason_code, locks, ended_by=None):
         """The canonical services_registration_admission adapter writes status, calendar and ledger effects."""
         ...
 

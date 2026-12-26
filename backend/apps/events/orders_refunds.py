@@ -8,7 +8,8 @@ staff approval turns a case into a refund row on the ledger.
   booking fee included (decision 60). Pending orders are voided and their holds released.
 * One seat is cancelled (by the attendee or staff): that seat's share of the ticket line,
   under the event's refund policy (its own override, else the space's), less the policy
-  fee. The booking fee is not refunded for a single seat. Its place is freed.
+  fee. The booking fee is not refunded for a single seat. Its place is freed. Without a
+  policy a seat staff took away owes its whole share, one the attendee gave up nothing.
 * Series passes keep their own rule (`passes.occurrence_cancelled`); skipping one
   occurrence of a pass owes nothing.
 """
@@ -54,12 +55,14 @@ def seat_share(seat):
     return quantize_money(line.line_total / seats, line.order.currency, ROUND_DOWN)
 
 
-def policy_share(order, share, *, cancelled_at, payment=None):
-    """`share` under the event's refund policy band, less the policy fee."""
-    from apps.payments.refund_policy import area_policy, _space_currency
+def policy_share(order, share, *, cancelled_at, payment=None, ended_by=None):
+    """`share` under the event's refund policy band, less the policy fee. `ended_by`: see `who_ended`."""
+    from apps.payments.refund_policy import SPACE_ENDED, area_policy, _space_currency
     from .orders_settlement import order_payment
     payment = payment or order_payment(order)
     policy = area_policy(payment, "events") if payment is not None else None
+    if policy is None and ended_by:
+        return share, {"rule": SPACE_ENDED, "band": "full", "share": str(share)}
     if policy is None or order.event is None:
         return Decimal("0"), {"rule": "no_policy"}
     minutes = int((order.event.starts_at - cancelled_at).total_seconds() // 60)

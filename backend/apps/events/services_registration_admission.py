@@ -139,7 +139,7 @@ def mirror_answers_locked(*, application_id, registration_id, prepared, locks):
     _audit(row.event, row.member, "event.registration_answers_edited", row)
 
 
-def transition_locked(*, application_id, registration_id, transition, actor, reason_code, locks):
+def transition_locked(*, application_id, registration_id, transition, actor, reason_code, locks, ended_by=None):
     """Admission chooses the transition; this registration service alone writes it."""
     app, row = _application(application_id, registration_id, locks)
     event = row.event
@@ -223,7 +223,7 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
     elif transition == "reject":
         _audit(event, actor, "event.registration_rejected", row, meta)
     else:
-        _audit(event, actor, "event.registration_cancelled", row, meta)
+        _audit(event, actor, "event.registration_cancelled", row, {**meta, **({"ended_by": ended_by} if ended_by else {})})
     return row.pk
 
 

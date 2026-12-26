@@ -83,15 +83,18 @@ def test_a_rejected_place_is_owed_its_money(paid_place):
     assert refused.value.detail["code"] == "place_refunded"
 
 
-def test_without_a_refund_policy_a_rejected_place_ends_and_opens_no_case(paid_place):
+def test_without_a_refund_policy_a_rejected_place_ends_and_opens_one_full_case(paid_place):
     space, _event, staff, order, registration = paid_place
     RefundPolicy.objects.filter(makerspace=space).delete()
     EventRegistration.objects.filter(pk=registration.pk).update(status="pending_approval")
 
     states.reject_registration(registration, actor=staff)
     _sweep(space)
+    _sweep(space)
 
-    assert order.seats.get().status == "void" and not RefundCase.objects.exists()
+    case = RefundCase.objects.get()
+    assert (order.seats.get().status, case.due_amount, case.status) == ("void", Decimal("10"), "open")
+    assert case.policy_snapshot["shares"][0]["rule"] == "space_ended_no_policy"
 
 
 def test_a_rejected_place_whose_step_failed_gets_its_case_from_the_sweep(paid_place, broken_step):

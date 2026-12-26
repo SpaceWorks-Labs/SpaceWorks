@@ -265,6 +265,7 @@ def cancel_registration(registration, *, actor=None, member_cancel=False):
     ):
         raise EventInvalidTransition("This registration cannot be cancelled.")
     old_status = locked.status
+    by_staff = not member_cancel and actor is not None and actor.pk != locked.member_id
     provenance = record_cancellation(locked, now=timezone.now())
     locked.status = EventRegistration.Status.CANCELLED
     locked.version += 1
@@ -275,7 +276,7 @@ def cancel_registration(registration, *, actor=None, member_cancel=False):
         actor,
         "event.registration_cancelled",
         locked,
-        {"registration_id": locked.pk, "old_status": old_status},
+        {"registration_id": locked.pk, "old_status": old_status, **({"ended_by": "space"} if by_staff else {})},
     )
     services.notify_event_lifecycle(event, "registration_cancelled", locked.pk)
     from .credentials.workflow import revoke_locked

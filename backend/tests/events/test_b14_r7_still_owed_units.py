@@ -91,7 +91,8 @@ def recorded(amount, *, paid=0):
 
 
 class World:
-    def __init__(self, monkeypatch, charges, *, percent=100, fee=0, currency="usd", quoted=True):
+    def __init__(self, monkeypatch, charges, *, percent=100, fee=0, currency="usd", quoted=True,
+                 policy=True, ended_by=None):
         self.items, self.item_refunds, self.payments, orders = {}, {}, [], Rows()
         self.space = NS(pk=1)
         event = NS(pk=3, makerspace=self.space, makerspace_id=1, starts_at=START, payment_amount=D(1), timezone_name="UTC")
@@ -115,7 +116,7 @@ class World:
         orders.extend(NS(pk=index, total=D(price), source_registration=self.registration, kind="type_change",
                          status="paid") for index, (price, *_rest) in enumerate(charges[1:], start=1))
         policy = NS(full_before_minutes=0 if percent == 100 else 10**6, partial_before_minutes=0,
-                    partial_percent=percent, cancellation_fee=D(fee))
+                    partial_percent=percent, cancellation_fee=D(fee)) if policy else None
         by_pk = {payment.pk: payment for payment in self.payments if payment}
         patch = monkeypatch.setattr
         patch(transaction.Atomic, "__enter__", lambda _self: None)
@@ -139,6 +140,7 @@ class World:
         patch(open_items, "rows_for_registration", lambda *_: self.items)
         patch(open_items, "for_registration", lambda *_: {
             pk: open_items.totals(rows)[(None, None)] for pk, rows in self.items.items()})
+        patch(orders_give_back, "who_ended", lambda _row: ended_by)
         patch(open_items, "place_refunds", lambda payment, seat=None: self.item_refunds.get(payment.pk, []))
         patch(refund_policy, "area_policy", lambda *_: policy)
         patch(refund_policy, "_space_currency", lambda _space: currency)

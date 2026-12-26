@@ -4,7 +4,8 @@ Computing a figure is all this does: it never opens a case, writes a row or move
 money. The order is fixed so two staff screens can never disagree:
 
 1. the refundable balance (amount minus counted refunds and lost disputes) caps everything;
-2. a space-cancelled event is owed in full (owner decision 60);
+2. a space-cancelled event is owed in full (owner decision 60), and so is an event place staff took
+   away while no policy is set (decision 2396);
 3. otherwise the area's `RefundPolicy` picks a band -- for events and bookings from how
    long before the start the cancellation happened, for a membership term from how far
    into the term it was (`refund_policy_membership`, decision 68) -- then keeps the fee;
@@ -34,6 +35,8 @@ POLICY_AREAS = frozenset(RefundPolicy.Area.values)
 FULL_REASONS = {RefundCase.ReasonCode.EVENT_CANCELLED: "event_cancelled_full",
                 RefundCase.ReasonCode.STAFF_CANCELLED: "staff_cancelled_full",
                 RefundCase.ReasonCode.LOAN_NOT_COLLECTED: "loan_not_collected_full"}
+#: The space took an event place away and has no policy: the whole rest is offered to staff (decision 2396).
+SPACE_ENDED = "space_ended_no_policy"
 
 
 def round_down(amount, currency):
@@ -207,8 +210,11 @@ def _space_currency(makerspace):
     return MakerspacePaymentSettings.for_makerspace(makerspace).default_currency
 
 
-def assess(payment, *, reason_code, cancelled_at=None):
-    """Return `(due, snapshot)` for a cancellation of `payment`'s subject."""
+def assess(payment, *, reason_code, cancelled_at=None, ended_by=None):
+    """Return `(due, snapshot)` for a cancellation of `payment`'s subject.
+
+    `ended_by` (event places only): "event" owes everything; "space" owes everything when there is no
+    policy to ask (decision 2396). None: the person gave the place up, so without a policy nothing."""
     from apps.payments.refund_case_money import price_lowered, waiting_shares
 
     cancelled_at = cancelled_at or timezone.now()
@@ -227,8 +233,9 @@ def assess(payment, *, reason_code, cancelled_at=None):
         snapshot = {**snapshot, "price_lowered": str(lowered), "waiting": str(waiting)}
     if balance <= 0:
         return ZERO, {**snapshot, "rule": "nothing_left"}
-    if reason_code in FULL_REASONS:
-        return round_down(balance, payment.currency), {**snapshot, "rule": FULL_REASONS[reason_code]}
+    if reason_code in FULL_REASONS or ended_by == "event":
+        rule = FULL_REASONS.get(reason_code) or FULL_REASONS["event_cancelled"]
+        return round_down(balance, payment.currency), {**snapshot, "rule": rule}
     area = area_for(payment)
     if area not in POLICY_AREAS:
         return ZERO, {**snapshot, "rule": "no_policy_area"}
@@ -241,6 +248,8 @@ def assess(payment, *, reason_code, cancelled_at=None):
             return ZERO, {**snapshot, "rule": "no_policy"}
     else:
         policy = area_policy(payment, area)
+        if policy is None and ended_by:
+            return round_down(balance, payment.currency), {**snapshot, "rule": SPACE_ENDED, "area": area}
         starts_at = reference_time(payment)
         if policy is None or starts_at is None:
             return ZERO, {**snapshot, "rule": "no_policy" if policy is None else "no_reference_time"}

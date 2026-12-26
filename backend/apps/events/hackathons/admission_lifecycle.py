@@ -46,7 +46,9 @@ def cancel_registration_locked(*, event, registration, actor, member_cancel, loc
         applications = [HackathonApplication.objects.select_for_update().get(pk=app.pk)]
     if EventRegistration.objects.filter(pk__in=[a.registration_id for a in applications], status="attended").exists():
         fail("invalid_transition", gettext("An attended application cannot be cancelled."))
-    end_group_locked(ctx, applications, "withdrawn", reason_code="registration_cancelled")
+    by_staff = not member_cancel and actor is not None and actor.pk not in {a.member_id for a in applications}
+    end_group_locked(ctx, applications, "withdrawn", reason_code="registration_cancelled",
+                     ended_by="space" if by_staff else None)
     if cohort:
         cohort.state, cohort.version = "withdrawn", cohort.version + 1
         cohort.save()
@@ -111,7 +113,7 @@ def cancel_event_locked(*, event_id, actor, locks):
     for app in HackathonApplication.objects.select_for_update().filter(event=event,
             state__in=("submitted", "offered", "waitlisted", "confirmed")).order_by("pk"):
         transition_registration_locked(application_id=app.pk, registration_id=app.registration_id,
-            transition="event_cancel", actor=actor, reason_code="event_cancelled", locks=locks)
+            transition="event_cancel", actor=actor, reason_code="event_cancelled", locks=locks, ended_by="event")
         old = app.state
         app.state, app.response_at, app.version = "withdrawn", timezone.now(), app.version + 1
         app.save()

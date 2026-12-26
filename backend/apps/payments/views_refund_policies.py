@@ -93,7 +93,8 @@ class RefundPolicyListView(APIView):
         description="Requires manage_makerspace, view_finance, manage_events, manage_bookings or manage_members. "
                     "One default row per area (events, bookings, membership), then any per-plan membership rules. "
                     "`configured=false` means no policy: a cancellation owes nothing automatically and staff decide "
-                    "each request. A space-cancelled event is always owed in full. " + RULES,
+                    "each request, except that an event place staff took away opens a case over the full remaining "
+                    "amount. A space-cancelled event is always owed in full. " + RULES,
         request=None, responses={200: RefundPolicySerializer(many=True), **ERRORS},
     )
     def get(self, request, makerspace_id):
@@ -117,7 +118,8 @@ class RefundPolicyDetailView(APIView):
 
     @extend_schema(tags=["Payments"], summary="Remove the default refund policy for one area",
                    description="Requires manage_makerspace. Afterwards a cancellation owes nothing automatically "
-                               "and staff decide each request. Open cases keep their assessed figure. Audited.",
+                               "and staff decide each request; an event place staff took away still opens a case "
+                               "over the full remaining amount. Open cases keep their assessed figure. Audited.",
                    request=None, responses={204: None, **ERRORS})
     @transaction.atomic
     def delete(self, request, makerspace_id, area):

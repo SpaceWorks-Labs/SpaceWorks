@@ -116,6 +116,7 @@ def prepare(log):
         elif log.event == "quota_warning":
             from .operational_notice_settings import render as platform_render
             message = platform_render(receipt, log.event, body=gettext(
+                # A percent sign, not a format code. xgettext:no-python-format
                 "This space has used {threshold}% of {quota_key} for {period}. Sign in to review usage and limits."
             ))
             from .models_email import EmailTemplate

@@ -33,6 +33,7 @@ def template_entries():
             + ([{"name": key, "description": gettext_noop("Quota warning fact.")}
                 for key in ("threshold", "quota_key", "period")] if event == "quota_warning" else []),
         default_subject=LABELS[event], default_text=(gettext_noop(
+            # A percent sign, not a format code. xgettext:no-python-format
             "This space has used {{ threshold }}% of {{ quota_key }} for {{ period }}. Sign in to review usage and limits.")
             if event == "quota_warning" else BODY), default_html="",
         sample_context={"makerspace": bag(name="Demo workshop"), "threshold": 80, "quota_key": "sms", "period": "2026-11"}) for event in EVENTS}

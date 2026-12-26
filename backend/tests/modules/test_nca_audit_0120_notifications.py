@@ -19,7 +19,7 @@ LABEL_FILES = ("notificationEventLabels.ts", "governanceEventLabels.ts")
 @pytest.mark.skipif(not NOTIFICATIONS.is_dir(), reason="frontend tree not mounted")
 def test_every_catalogue_event_has_a_translated_frontend_label():
     # The UI also resolves keys through governanceEventLabel before falling back to the raw code.
-    pattern = re.compile(r'(?:^|[\s{,])"?([a-z0-9_.]+)"?\s*:\s*t`', re.M)
+    pattern = re.compile(r'(?:^|[\s{,])"?([a-z0-9_.]+)"?\s*:\s*t(?:`|\(\{)', re.M)
     labelled = {
         key
         for filename in LABEL_FILES

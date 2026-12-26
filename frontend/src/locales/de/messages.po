@@ -15528,6 +15528,15 @@ msgstr "CNC-Datei"
 msgid "CNC milling"
 msgstr "CNC-Fräsen"
 
+msgid "Co-host invitation accepted"
+msgstr "Einladung zur Mitveranstaltung angenommen"
+
+msgid "Co-host invitation declined"
+msgstr "Einladung zur Mitveranstaltung abgelehnt"
+
+msgid "Co-host left an event"
+msgstr "Mitveranstalter hat eine Veranstaltung verlassen"
+
 msgid "Co-host organisation display name and Reply-To on event email."
 msgstr "Anzeigename der Co-Host-Organisation und Antwortadresse (Reply-To) bei Veranstaltungs-E-Mails."
 
@@ -29609,6 +29618,9 @@ msgstr "Einladung an {email} widerrufen."
 msgid "Invitation to claim a ticket"
 msgstr "Einladung, ein Ticket einzulösen"
 
+msgid "Invitation to co-host received"
+msgstr "Einladung zur Mitveranstaltung erhalten"
+
 msgid "Invitation unavailable"
 msgstr "Einladung nicht verfügbar"
 
@@ -36032,6 +36044,9 @@ msgstr "Mitgliedschaft ausstehend"
 
 msgid "Membership plan"
 msgstr "Mitgliedschaftstarif"
+
+msgid "Membership plan closed"
+msgstr "Mitgliedschaftstarif geschlossen"
 
 msgid "Membership plans"
 msgstr "Mitgliedschaftstarife"
@@ -45063,6 +45078,9 @@ msgstr "Zahlungslinks für Personen ohne Konto"
 msgid "Pay now"
 msgstr "Jetzt bezahlen"
 
+msgid "Pay now to keep your membership plan"
+msgstr "Jetzt zahlen, um deinen Mitgliedschaftstarif zu behalten"
+
 msgid "Pay offline"
 msgstr "Offline bezahlen"
 
@@ -52099,6 +52117,9 @@ msgstr "Entfernen…"
 
 msgid "Removed"
 msgstr "Entfernt"
+
+msgid "Removed as event co-host"
+msgstr "Als Mitveranstalter entfernt"
 
 msgid "Removed by retention"
 msgstr "Durch Aufbewahrungsfrist entfernt"

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { StructuredApiError } from "../../../lib/api";
 import { CoverPhotoEditor } from "./CoverPhotoEditor";
 import { renderCover } from "./coverImage";
@@ -61,6 +61,7 @@ it("a plain wheel scrolls the page, Ctrl and the wheel zoom, and one gesture is 
   stubImage();
   render(<CoverPhotoEditor onSave={vi.fn()} />);
   pick(); const frame = await screen.findByRole("group", { name: /Cover crop/ });
+  await act(async () => undefined); // the frame listens to the wheel one step after it is drawn
   const undo = screen.getByRole("button", { name: "Undo" });
   expect(fireEvent.wheel(frame, { deltaY: -100 })).toBe(true);
   expect(undo).toBeDisabled();

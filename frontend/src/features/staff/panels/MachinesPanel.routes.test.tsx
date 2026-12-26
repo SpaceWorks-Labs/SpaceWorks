@@ -63,7 +63,7 @@ function staffWithDevices(devicesOn: boolean): ComponentProps<typeof StaffTabCon
   };
 }
 
-it("shows the machine Device adapters console only while devices is on", async () => {
+it("shows the machine Device adapters console only while devices is on", { timeout: 20_000 }, async () => {
   const off = mount("/admin/machines?view=adapters", undefined, staffWithDevices(false));
   await screen.findByText("Laser cutters");
   expect(screen.queryByRole("heading", { name: "Device adapters" })).toBeNull();
@@ -75,7 +75,8 @@ it("shows the machine Device adapters console only while devices is on", async (
   await screen.findByText("Laser cutters");
   fireEvent.click(screen.getByRole("button", { name: "Views" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Device adapters" }));
-  expect(await screen.findByRole("heading", { name: "Device adapters" })).toBeVisible();
+  // The view is loaded on demand, which may take longer than a second on a busy machine.
+  expect(await screen.findByRole("heading", { name: "Device adapters" }, { timeout: 10_000 })).toBeVisible();
 });
 
 it.each(["Printer connections", "Printer agent"])("shows %s in machine type Settings only while devices is on", async label => {

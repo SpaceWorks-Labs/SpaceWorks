@@ -9,6 +9,8 @@ import { ProgrammeOptionsPanel } from "./ProgrammeOptionsPanel";
 import { RoundStageField } from "./RoundStageField";
 
 vi.mock("../../../lib/api", async original => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: vi.fn() }));
+const { language } = vi.hoisted(() => ({ language: { value: "en-US" } }));
+vi.mock("../../../lib/format", async original => ({ ...await original<typeof import("../../../lib/format")>(), formatLocale: () => language.value }));
 
 const options = { id: 1, event_id: 42, version: 3, allowed_actions: [], currency: "inr", results_email: false, submission_receipt_email: false,
   finalists_email: false, refund_on_disqualification: false, entry_fee: "200.00", team_fee: null, results_email_sent: false,
@@ -48,6 +50,22 @@ describe("stage controls for staff", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save fees" }));
     await waitFor(() => expect(patches()).toHaveLength(1));
     expect(patches()[0]).toMatchObject({ entry_fee: "12.50" });
+  });
+
+  it("r5 F3: in German a stored 1.255 dinar fee shows as 1,255, with no error, and saves unchanged", async () => {
+    const kwd = { ...options, currency: "kwd", entry_fee: "1.255" };
+    vi.mocked(staffRequest).mockReset().mockImplementation(async path => (String(path).includes("submission-stages") ? plan : kwd) as never);
+    language.value = "de-DE";
+    try {
+      wrap(<ProgrammeOptionsPanel scope={{ eventId: 42, makerspaceId: 1, actorId: 2, context: "person" }} entryFees paidTeams={false} />);
+      const fee = await screen.findByLabelText("Entry fee per project");
+      expect(fee).toHaveValue("1,255");
+      expect(fee).not.toHaveAccessibleDescription(/Enter an amount/);
+      fireEvent.click(screen.getByRole("button", { name: "Save fees" }));
+      await waitFor(() => expect(vi.mocked(staffRequest).mock.calls.some(([, o]) => o?.method === "PATCH")).toBe(true));
+      const patch = JSON.parse(String(vi.mocked(staffRequest).mock.calls.find(([, o]) => o?.method === "PATCH")![1]?.body));
+      expect(patch).toMatchObject({ entry_fee: "1.255" });
+    } finally { language.value = "en-US"; }
   });
 
   it("lets a round pick its stage and freezes the choice once open", async () => {

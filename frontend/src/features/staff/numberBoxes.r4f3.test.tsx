@@ -66,6 +66,34 @@ describe("custom price cap", () => {
   });
 });
 
+describe("custom price in the currency's decimals (line-web-04b r5 F2)", () => {
+  const row = { component: "base", label: "Base", unit: "", mode: "custom", amount: "10.00", cap: null, has_cap: true,
+    effective_amount: "10.00", effective_source: "override" } as unknown as PriceOverrideComponent;
+  it("\"1.000\" is refused in a dollar space, never saved as 1.00", () => {
+    const onSave = vi.fn();
+    render(<PriceOverrideRow row={row} currency="usd" editable pending={false} onSave={onSave} />);
+    const amount = screen.getByLabelText(/Custom amount/);
+    fireEvent.change(amount, { target: { value: "1.000" } });
+    expect(amount).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Save base" })).toBeDisabled();
+  });
+  it("shows a row that sends no amount or cap as an empty box", () => {
+    const { amount: _amount, cap: _cap, ...inherited } = row;
+    render(<PriceOverrideRow row={{ ...inherited, mode: "inherit" } as unknown as PriceOverrideComponent} currency="usd" editable pending={false} onSave={vi.fn()} />);
+    expect(screen.getByText("Base")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save base" })?.hasAttribute("disabled") ?? true).toBe(true);
+  });
+  it("\"1.250\" is one and a quarter dinars in a dinar space", () => {
+    const onSave = vi.fn();
+    render(<PriceOverrideRow row={{ ...row, amount: "2.000" }} currency="kwd" editable pending={false} onSave={onSave} />);
+    const amount = screen.getByLabelText(/Custom amount/);
+    expect(amount).toHaveValue(2);
+    fireEvent.change(amount, { target: { value: "1.250" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save base" }));
+    expect(onSave).toHaveBeenCalledWith({ component: "base", mode: "custom", amount: "1.250", cap: null });
+  });
+});
+
 describe("plan assignment trial", () => {
   it("unreadable trial days are refused, never read as 'use the plan's trial'", async () => {
     staffRequest.mockImplementation(async (path: string) => path === "/admin/platform/hosting-plans" ? [{ id: 9, name: "Standard", is_active: true, trial_days: 14 }] : null);

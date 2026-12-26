@@ -10,7 +10,10 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
-import { AmountListField, amountList, typedAmountOrNull } from "./AmountListField";
+import { AmountListField, amountList, amountListProblem, typedAmountOrNull } from "./AmountListField";
+import { typedAmount } from "../../../lib/decimalAmount";
+import { currencyExponent } from "../../../lib/money";
+import { useSpaceCurrency } from "../../../lib/useSpaceCurrency";
 
 function settingsError(error: unknown) {
   if (error instanceof StructuredApiError && error.status === 403 && error.code === "setting_not_delegated") {
@@ -29,15 +32,20 @@ export function DonationSettingsForm({ makerspaceId, taxOn, canEdit = true }: {
 }) {
   const client = useQueryClient();
   const settings = useQuery({ queryKey: donationStaffKeys.settings(makerspaceId), queryFn: () => donationStaffApi.settings(makerspaceId) });
-  const toForm = (data: DonationSettings) => ({ ...data, tax_exemptions: data.tax_exemptions ?? [] });
+  // r5 F2, F3: amounts are read in the space's currency, and stored ones are shown as this language types them
+  // ("1,000" dinars in German), so a box nobody touched is the stored amount and never an error nobody caused.
+  const { currency } = useSpaceCurrency(makerspaceId, canEdit);
+  const shownAmount = (stored: string) => currency ? typedAmount(stored, currencyExponent(currency)) : stored;
+  const toForm = (data: DonationSettings) => ({ ...data, minimum_amount: shownAmount(data.minimum_amount), tax_exemptions: data.tax_exemptions ?? [] });
   const { value: form, loaded, set: setForm, saved: savedForm, edited: formEdited } = useServerDraft<DonationSettings | null>(settings.data ? toForm(settings.data) : null);
   // One box per amount, so "10,50" is one amount, never 10 and 50; the minimum is read the same way (decision 2326).
-  const { value: amounts, loaded: loadedAmounts, set: setAmounts, saved: savedAmounts, edited: amountsEdited } = useServerDraft<string[]>(settings.data?.suggested_amounts ?? []);
-  const suggested = amountList(amounts);
-  const minimum = form ? typedAmountOrNull(form.minimum_amount) : null;
+  const { value: amounts, set: setAmounts, saved: savedAmounts, edited: amountsEdited } = useServerDraft<string[]>((settings.data?.suggested_amounts ?? []).map(shownAmount));
+  const server = settings.data;
+  const suggested = amountList(amounts, currency, server?.suggested_amounts);
+  const minimum = form ? typedAmountOrNull(form.minimum_amount, currency, server ? [server.minimum_amount] : []) : null;
   const save = useMutation({
     mutationFn: () => donationStaffApi.saveSettings(makerspaceId, changedOnly(
-      { ...form!, minimum_amount: minimum ?? form!.minimum_amount, suggested_amounts: suggested ?? [] }, { ...loaded!, suggested_amounts: loadedAmounts })),
+      { ...form!, minimum_amount: minimum ?? form!.minimum_amount, suggested_amounts: suggested ?? [] }, { ...loaded!, minimum_amount: server!.minimum_amount, suggested_amounts: server!.suggested_amounts })),
     onMutate: () => ({ form, amounts }),
     onSuccess: (data, _sent, sent) => { client.setQueryData(donationStaffKeys.settings(makerspaceId), data); savedForm(sent.form, toForm(data)); savedAmounts(sent.amounts); },
   });
@@ -51,8 +59,9 @@ export function DonationSettingsForm({ makerspaceId, taxOn, canEdit = true }: {
       <Field label={t`Page introduction`}><textarea className="desk-input" rows={3} maxLength={500} value={form.page_intro}
         onChange={event => set({ page_intro: event.target.value })} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <AmountListField label={t`Suggested amounts`} hint={t`Up to 8, one amount in each box.`} boxes={amounts} onChange={setAmounts} />
-        <Field label={t`Smallest gift`} error={form.minimum_amount.trim() && minimum === null ? t`Enter an amount like 12.50.` : undefined}><input className="desk-input tabular-nums" inputMode="decimal" required value={form.minimum_amount}
+        <AmountListField label={t`Suggested amounts`} hint={t`Up to 8, one amount in each box.`} boxes={amounts} currency={currency}
+          stored={server?.suggested_amounts ?? []} onChange={setAmounts} />
+        <Field label={t`Smallest gift`} error={form.minimum_amount.trim() && minimum === null ? amountListProblem(currency) : undefined}><input className="desk-input tabular-nums" inputMode="decimal" required value={form.minimum_amount}
           onChange={event => set({ minimum_amount: event.target.value })} /></Field>
       </div>
       <fieldset className="grid gap-3">

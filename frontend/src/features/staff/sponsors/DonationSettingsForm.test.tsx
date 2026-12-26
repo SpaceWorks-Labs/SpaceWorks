@@ -4,9 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DonationSettingsForm } from "./DonationSettingsForm";
 
-const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
+const { staffRequest, space } = vi.hoisted(() => ({ staffRequest: vi.fn(), space: { currency: "usd", language: "en-US" } }));
 vi.mock("../../../lib/api", async () => ({
   ...await vi.importActual<typeof import("../../../lib/api")>("../../../lib/api"), staffRequest,
+}));
+// line-web-04b r5 F2, F3: amounts are read in the space's currency and the person's language.
+vi.mock("../../../lib/format", async () => ({
+  ...await vi.importActual<typeof import("../../../lib/format")>("../../../lib/format"), formatLocale: () => space.language,
 }));
 
 const stored = { page_intro: "", suggested_amounts: ["500"], minimum_amount: "10.00", tax_exempt_registration_number: "",
@@ -20,10 +24,13 @@ function show(props: { taxOn?: boolean; canEdit?: boolean } = {}) {
     <DonationSettingsForm makerspaceId={2} taxOn={props.taxOn ?? true} canEdit={props.canEdit ?? true} /></QueryClientProvider>);
 }
 
+let served: typeof stored = stored;
 beforeEach(() => {
+  space.currency = "usd"; space.language = "en-US"; served = stored;
   staffRequest.mockReset();
-  staffRequest.mockImplementation((_path: string, init?: RequestInit) =>
-    Promise.resolve(init?.method === "PUT" ? { ...stored, ...JSON.parse(String(init.body)) } : stored));
+  staffRequest.mockImplementation((path: string, init?: RequestInit) =>
+    Promise.resolve(path.endsWith("/profile") ? { default_currency: space.currency }
+      : init?.method === "PUT" ? { ...served, ...JSON.parse(String(init.body)) } : served));
 });
 
 describe("DonationSettingsForm: the non-profit profile (decision 242 m)", () => {
@@ -99,7 +106,8 @@ describe("DonationSettingsForm: suggested amounts (line-web-04b r4 lead)", () =>
     fireEvent.click(await screen.findByRole("button", { name: "Add an amount" }));
     const second = screen.getByRole("textbox", { name: "Suggested amount 2" });
     fireEvent.change(second, { target: { value: "1,500" } });
-    expect(second).toHaveAccessibleDescription("Enter an amount like 12.50.");
+    // r5 F2: the message names the space currency's own form (two decimals for the dollar).
+    expect(second).toHaveAccessibleDescription("Enter the amount like 1500.00, without a thousands separator and with no more decimals than the currency has.");
     expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
     fireEvent.submit(second.closest("form")!);
     expect(puts()).toEqual([]);
@@ -108,5 +116,45 @@ describe("DonationSettingsForm: suggested amounts (line-web-04b r4 lead)", () =>
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() => expect(puts()).toHaveLength(1));
     expect(puts()[0].suggested_amounts).toEqual([]);
+  });
+});
+
+describe("DonationSettingsForm: amounts in the space's currency (line-web-04b r5)", () => {
+  const puts = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init.body)));
+  it("F2: in a dollar space \"1.000\" is refused at its box, never offered as 1.00", async () => {
+    show();
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/2/profile"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add an amount" }));
+    const second = screen.getByRole("textbox", { name: "Suggested amount 2" });
+    fireEvent.change(second, { target: { value: "1.000" } });
+    await waitFor(() => expect(second).toHaveAttribute("aria-invalid", "true"));
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  });
+
+  it("F2: in a dinar space \"1.250\" is one and a quarter dinars", async () => {
+    space.currency = "kwd";
+    show();
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/2/profile"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add an amount" }));
+    const second = screen.getByRole("textbox", { name: "Suggested amount 2" });
+    fireEvent.change(second, { target: { value: "1.250" } });
+    await waitFor(() => expect(second).not.toHaveAttribute("aria-invalid"));
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0].suggested_amounts).toEqual(["500", "1.250"]);
+  });
+
+  it("F3: German, dinars: the stored 1.000 shows as 1,000 with no error, and only the introduction is sent", async () => {
+    space.currency = "kwd"; space.language = "de-DE";
+    served = { ...stored, minimum_amount: "1.000", suggested_amounts: ["1.000", "5.500"] };
+    show();
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Suggested amount 1" })).toHaveValue("1,000"));
+    expect(screen.getByRole("textbox", { name: /Smallest gift/ })).toHaveValue("1,000");
+    expect(screen.getByRole("textbox", { name: "Suggested amount 2" })).not.toHaveAttribute("aria-invalid");
+    fireEvent.change(screen.getByRole("textbox", { name: /Page introduction/ }), { target: { value: "Danke" } });
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]).toEqual({ page_intro: "Danke" });
   });
 });

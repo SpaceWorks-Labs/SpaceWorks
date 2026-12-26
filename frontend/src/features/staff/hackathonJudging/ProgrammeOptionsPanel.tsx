@@ -7,7 +7,8 @@ import { useStagePlan } from '../submissionStages/api';
 import { PrizeAndDepositFields } from './ProgrammeMoneyFields';
 import type { Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
-import { readTypedNumber } from "../../../lib/typedNumber";
+import { readTypedAmount } from "../../../lib/typedNumber";
+import { typedAmount } from "../../../lib/decimalAmount";
 import { currencyExponent } from "../../../lib/money";
 
 const switches = () => [
@@ -62,17 +63,20 @@ export function ProgrammeOptionsPanel({ scope, entryFees, paidTeams, deposits = 
 
 function FeeEditor({ options, entryFees, paidTeams, pending, onSave }: { options: ProgrammeOptions; entryFees: boolean; paidTeams: boolean;
   pending: boolean; onSave: (fields: Record<string, unknown>) => void }) {
-  const [entry, setEntry] = useState(options.entry_fee ?? ''); const [team, setTeam] = useState(options.team_fee ?? '');
+  // r5 F3: a stored fee is shown as this language types it ("1,255" dinars in German), so an untouched box is that fee.
+  const shown = (stored: string | null | undefined) => stored ? typedAmount(stored, currencyExponent(options.currency)) : '';
+  const [entry, setEntry] = useState(shown(options.entry_fee)); const [team, setTeam] = useState(shown(options.team_fee));
   // r4 F4 (decision 2326): an empty box is no fee (said in its hint); "12,50" is 12.50, and unclear text is refused.
-  const read = (text: string) => readTypedNumber(text, currencyExponent(options.currency));
-  const value = (text: string) => { const typed = read(text); return typed.state === "number" ? typed.exact : null; };
-  const problem = (text: string) => read(text).state === "unreadable" || Number(value(text)) < 0 ? t`Enter an amount like 12.50, or leave it empty for no fee.` : undefined;
-  const blocked = Boolean((entryFees && problem(entry)) || (paidTeams && problem(team)));
+  const read = (text: string, stored: string | null | undefined) => readTypedAmount(text, options.currency, stored);
+  const value = (text: string, stored: string | null | undefined) => { const typed = read(text, stored); return typed.state === "number" ? typed.exact : null; };
+  const problem = (text: string, stored: string | null | undefined) => { const typed = read(text, stored);
+    return typed.state === "unreadable" || (typed.state === "number" && typed.value < 0) ? t`Enter an amount like 12.50, or leave it empty for no fee.` : undefined; };
+  const blocked = Boolean((entryFees && problem(entry, options.entry_fee)) || (paidTeams && problem(team, options.team_fee)));
   return <fieldset className="grid gap-3" disabled={pending}><legend className="font-semibold">{t`Fees (${ph({ currency: options.currency.toUpperCase() })})`}</legend>
-    {entryFees ? <Field label={t`Entry fee per project`} hint={t`The project stays a draft until this is paid or waived. Leave empty for no fee.`} error={problem(entry)}><input className="desk-input min-h-11" inputMode="decimal" value={entry} onChange={e => setEntry(e.target.value)} /></Field> : null}
-    {paidTeams ? <Field label={t`Team registration price`} hint={t`One fixed price per team, paid once by the leader after the team is confirmed. Leave empty for no fee.`} error={problem(team)}><input className="desk-input min-h-11" inputMode="decimal" value={team} onChange={e => setTeam(e.target.value)} /></Field> : null}
+    {entryFees ? <Field label={t`Entry fee per project`} hint={t`The project stays a draft until this is paid or waived. Leave empty for no fee.`} error={problem(entry, options.entry_fee)}><input className="desk-input min-h-11" inputMode="decimal" value={entry} onChange={e => setEntry(e.target.value)} /></Field> : null}
+    {paidTeams ? <Field label={t`Team registration price`} hint={t`One fixed price per team, paid once by the leader after the team is confirmed. Leave empty for no fee.`} error={problem(team, options.team_fee)}><input className="desk-input min-h-11" inputMode="decimal" value={team} onChange={e => setTeam(e.target.value)} /></Field> : null}
     <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={blocked}
-      onClick={() => !blocked && onSave({ ...(entryFees ? { entry_fee: value(entry) } : {}), ...(paidTeams ? { team_fee: value(team) } : {}) })}>{t`Save fees`}</button>
+      onClick={() => !blocked && onSave({ ...(entryFees ? { entry_fee: value(entry, options.entry_fee) } : {}), ...(paidTeams ? { team_fee: value(team, options.team_fee) } : {}) })}>{t`Save fees`}</button>
   </fieldset>;
 }
 

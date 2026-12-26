@@ -76,3 +76,7 @@ export const SuperadminPage = lazy(() => import("./features/staff/PlatformApps")
 // The kiosk desk and the handheld scanner are their own routes: no other page pays for them.
 export const ScannerPage = lazy(() => import("./features/kiosk/ScannerPage").then((m) => ({ default: m.ScannerPage })));
 export const PublicDeskKioskPage = lazy(() => import("./features/kiosk/PublicDeskKioskPage").then((m) => ({ default: m.PublicDeskKioskPage })));
+export const PublicBookingResourcePage = lazy(() => import("./features/bookings/PublicBookingResourcePage").then((m) => ({ default: m.PublicBookingResourcePage })));
+export const BookingDiscoverPage = lazy(() => import("./features/bookings/BookingDiscoverPage").then((m) => ({ default: m.BookingDiscoverPage })));
+export const PublicBookingsPage = lazy(() => import("./features/bookings/PublicBookingsPage").then((m) => ({ default: m.PublicBookingsPage })));
+export const MemberBorrowingHistoryPage = lazy(() => import("./features/members/MemberBorrowingHistoryPage").then(m => ({ default: m.MemberBorrowingHistoryPage })));

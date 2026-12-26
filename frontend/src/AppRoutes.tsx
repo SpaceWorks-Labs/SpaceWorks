@@ -24,22 +24,19 @@ import {
   MachineJobPage, UseMachinePage, MySessionsPage, SupervisedSessionsPage, OAuthConsentPage, PersonalApiAccessPage,
   SpeakerClaimPage, EventDiscoverPage, PublicSelfCheckoutPage, ArchivedPayments, MemberAccountPage, OwnDataPage, PreparedCopyPage, PublicPrintRequestPage, PublicMachineServiceStatusPage, JobRequestPage, UnsubscribePage, LegalPage,
   MemberProfilePage, ProfileByAccountPage, StaffApp, SuperadminPage, ScannerPage,
+  PublicBookingResourcePage, BookingDiscoverPage, PublicBookingsPage, MemberBorrowingHistoryPage,
 } from "./AppRoutesLazyPages";
 // Every public surface below is its own chunk. The makerspace overview stays eager
 // because almost every visit lands on it; everything else loads when its
 // route is first visited, so a lending-only install never downloads events, bookings or
 // machines code. StaffApp and SuperadminPage are lazy too (keeps the entry chunk under 500 kB); the staff
 // panels inside are lazy again (StaffTabContent.tsx).
-const MemberBorrowingHistoryPage = lazy(() => import("./features/members/MemberBorrowingHistoryPage").then(m => ({ default: m.MemberBorrowingHistoryPage })));
 const PublicInventoryRoute = lazy(() => import("./features/inventory/PublicInventoryRoute").then(m => ({ default: m.PublicInventoryRoute })));
 const HubLandingPage = lazy(() => import("./features/hub/HubLandingPage").then(m => ({ default: m.HubLandingPage })));
 const FeaturesPage = lazy(() => import("./features/hub/FeaturesPage").then((m) => ({ default: m.FeaturesPage })));
 const FeatureModulePage = lazy(() => import("./features/hub/featuresPage/FeatureModulePage").then((m) => ({ default: m.FeatureModulePage })));
 const SpacesPage = lazy(() => import("./features/discover/spaces/SpacesPage").then((m) => ({ default: m.SpacesPage })));
 const PublicOrganizationDirectory = lazy(() => import("./features/organizations/PublicOrganizationDirectory").then((m) => ({ default: m.PublicOrganizationDirectory })));
-const PublicBookingResourcePage = lazy(() => import("./features/bookings/PublicBookingResourcePage").then((m) => ({ default: m.PublicBookingResourcePage })));
-const BookingDiscoverPage = lazy(() => import("./features/bookings/BookingDiscoverPage").then((m) => ({ default: m.BookingDiscoverPage })));
-const PublicBookingsPage = lazy(() => import("./features/bookings/PublicBookingsPage").then((m) => ({ default: m.PublicBookingsPage })));
 const PublicItemPage = lazy(() => import("./features/inventory/PublicItemPage").then((m) => ({ default: m.PublicItemPage })));
 const PublicEventFeedbackPage = lazy(() => import("./features/inventory/PublicEventFeedbackPage").then((m) => ({ default: m.PublicEventFeedbackPage })));
 const PublicEventDetailPage = lazy(() => import("./features/inventory/PublicEventDetailPage").then((m) => ({ default: m.PublicEventDetailPage })));

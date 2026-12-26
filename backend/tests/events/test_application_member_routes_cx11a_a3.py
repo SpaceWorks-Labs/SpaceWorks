@@ -9,9 +9,11 @@ from django.utils import timezone
 
 from tests.events.route_helpers_cx11a_a3 import (
     admission_switches, audit, command, cycle, member_foreign, member_no_standing,
-    model, personal, prepare_admission, staff_world,
+    model, personal, prepare_admission, send, staff_world,
 )
+from tests.modules.switch_gap_helpers_cx11a import restore
 from tests.modules.switch_matrix_object_helpers import response_pair
+from tests.modules.test_switch_matrix_objects_ev_support import disable
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_events]
 ALTERNATIVES = ("events.hackathons", "events.applications")

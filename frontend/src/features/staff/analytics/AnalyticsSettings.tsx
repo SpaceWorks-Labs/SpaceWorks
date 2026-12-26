@@ -48,7 +48,7 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
   const wire = wireFieldErrors(placed.on, errorIds);
   // A row counts once its number box holds something; `submit` refuses one whose number is missing or unreadable.
   const numberMissing = (row: DashboardDraft) => row.id.trim() ? parseIntegerDraft(row.id, 1).value === null : Boolean(row.title.trim());
-  const rowsOf = (rows: DashboardDraft[]) => rows.filter((row) => row.id.trim()).map((row) => ({ id: parseIntegerDraft(row.id, 1).value, title: row.title.trim() }));
+  const rowsOf = (rows: DashboardDraft[]) => rows.filter((row) => row.id.trim()).map((row) => ({ id: parseIntegerDraft(row.id, 1).value ?? Number.NaN, title: row.title.trim() }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // An empty row is only leftover; a titled row without its number would vanish, so it is asked for instead.

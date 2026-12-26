@@ -25,7 +25,7 @@ export function DrillSettingsForm({ saved }: { saved: DrillSettings }) {
     event.preventDefault();
     if (interval === null || !dirty || save.isPending) return;
     save.mutate(changedOnly({ restore_drill_interval_days: interval, archive_ready_notice_enabled: notice },
-      { restore_drill_interval_days: loadedInterval, archive_ready_notice_enabled: loadedNotice }),
+      { restore_drill_interval_days: loadedInterval ?? Number.NaN, archive_ready_notice_enabled: loadedNotice }),
       { onSuccess: () => { savedDays(days); savedNotice(notice); toast(t`Drill settings saved.`); } });
   };
   return <form className="grid gap-4" aria-label={t`Restore drill settings`} onSubmit={submit} noValidate>

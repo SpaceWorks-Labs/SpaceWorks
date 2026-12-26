@@ -44,7 +44,7 @@ function UnitForm({ makerspaceId, target, detail, units, levels, onClose, onSave
   const position = parseIntegerDraft(order, 0, 999_999).value;
   const save = useMutation({
     mutationFn: () => {
-      const input = { name: name.trim(), sort_order: position, payment_instructions: instructions.trim() };
+      const input = { name: name.trim(), sort_order: position ?? Number.NaN, payment_instructions: instructions.trim() };
       if (detail) return unitsApi.update(makerspaceId, detail.id, { ...input, ...(code !== detail.code ? { code } : {}) });
       return unitsApi.create(makerspaceId, { ...input, parent_id: parent?.id ?? null, ...(code ? { code } : {}) });
     },

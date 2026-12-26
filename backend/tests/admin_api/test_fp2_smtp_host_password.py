@@ -86,10 +86,15 @@ def test_platform_email_reads_work_without_step_up_but_writes_require_it(setting
     assert not AuditLog.objects.filter(action="platform.email_settings_updated").exists()
 
 
-def test_clearing_the_host_keeps_the_saved_password(email_settings):
+def test_clearing_the_host_removes_the_saved_password_only_when_asked(email_settings):
+    """A saved secret belongs to its server (backend-B13-r3 F1): it is neither kept nor cleared unasked."""
     client, url, row, _ = email_settings
     response = client.patch(url, {"smtp_host": ""}, format="json")
-    assert response.status_code == 200
-    assert response.data["smtp_password_set"] is True
+    assert (response.status_code, response.data["code"]) == (400, "smtp_password_required")
     row.refresh_from_db()
-    assert (row.smtp_host, row.get_smtp_password()) == ("", OLD_PASSWORD)
+    assert (row.smtp_host, row.get_smtp_password()) == (OLD_HOST, OLD_PASSWORD)
+    response = client.patch(url, {"smtp_host": "", "smtp_password": ""}, format="json")
+    assert response.status_code == 200
+    assert response.data["smtp_password_set"] is False
+    row.refresh_from_db()
+    assert (row.smtp_host, row.get_smtp_password()) == ("", "")

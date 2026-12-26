@@ -16,7 +16,7 @@ from django.core.exceptions import ValidationError
 from apps.makerspaces.module_install import ModuleInstallError, install_module, uninstall_module
 from apps.makerspaces.module_registry import BY_KEY
 from tests.modules.switch_matrix_helpers import (
-    CORE, DEPLOYMENT_ACK_GATED, MODULE_KEYS, MULTI_GATED, OPTIONAL, closure_on, feasible_pairs, fill, live_space, pairwise_rows, probe, root_client,
+    CORE, DEPLOYMENT_ACK_GATED, MODULE_KEYS, MULTI_GATED, OPTIONAL, closure_on, feasible_pairs, fill, live_space, pairwise_rows, probe, client_for, root_client,
     route_map,
 )
 
@@ -58,7 +58,7 @@ def test_row_enabled_set_works_and_disabled_set_refuses(index):
     for key in OPTIONAL:
         checked |= set(_sample(state["gates"], key, state["base"]))
     for route in sorted(checked):
-        status, code, named = probe(client, route[0], fill(route[1], space))
+        status, code, named = probe(client_for(route), route[0], fill(route[1], space))
         group = state["gates"].get(route, frozenset())
         refused_expected = MULTI_GATED[route] <= off if route in MULTI_GATED else bool(group & off)
         if route in OWNER_FIRST_ROUTES:

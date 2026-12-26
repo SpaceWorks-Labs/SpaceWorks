@@ -132,3 +132,20 @@ def test_through_the_real_sign_in(subject_setup, settings, monkeypatch, account,
     assert DataExportJob.objects.get().requested_by_id == member.pk
     MakerspaceMembership.objects.filter(user=member, makerspace=foreign).delete()
     assert client.get(reverse("member-subject-export-list", args=[foreign.pk])).status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("off", ["membership", "member_accounts", "membership.self_export"])
+def test_a_switched_off_export_is_named_to_its_owner_and_hidden_from_everybody_else(subject_setup, off):  # noqa: F811
+    member, other, local, foreign, _own = subject_setup
+    MakerspaceMembership.objects.filter(user=other, makerspace=foreign).delete()
+    foreign.enabled_modules = [key for key in foreign.enabled_modules if key != off]
+    foreign.enabled_features = [key for key in foreign.enabled_features if key != off]
+    foreign.save(update_fields=["enabled_modules", "enabled_features"])
+    client = APIClient()
+    for person, code in ((member, "feature_disabled" if "." in off else "module_disabled"), (other, "not_found")):
+        client.force_authenticate(person)
+        for name in EXPORTS:
+            args = [foreign.pk] if name.endswith("list") else [foreign.pk, "00000000-0000-4000-8000-000000000001"]
+            answer = (client.post if name.endswith("download") else client.get)(reverse(name, args=args))
+            assert (answer.status_code, answer.data["code"]) == (404, code), (name, person.username)

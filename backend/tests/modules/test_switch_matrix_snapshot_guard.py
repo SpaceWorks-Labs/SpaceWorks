@@ -37,7 +37,8 @@ def test_no_route_answers_5xx_in_any_switch_state(state):
     assert not broken, "\n" + "\n".join(broken)
     for (_m, t), v in route_map()[state].items():
         if t in TYPED_503 and v[0] == 503:
-            assert v[1] in {None, "recovery_unavailable"}, (t, v)
+            assert v[1] in {None, "recovery_unavailable"} or (
+                t == "/api/v1/health/readiness/" and v[1] == "readiness_unavailable"), (t, v)
 
 
 def test_every_route_no_single_module_refuses_is_a_declared_either_or_route():

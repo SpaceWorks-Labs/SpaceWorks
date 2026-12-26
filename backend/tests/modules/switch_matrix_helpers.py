@@ -125,6 +125,17 @@ def root_client(*, verified=False):
     return client
 
 
+# Gated routes that ask for a fresh proof of identity before their view looks at a switch. The unproven matrix client would
+# stop at that step-up (403) and say nothing about the switch, so these are asked with a proven session.
+_ANALYTICS = "/api/v1/admin/makerspaces/<int:makerspace_id>/"
+RECENT_PROOF = frozenset(("POST", _ANALYTICS + path) for path in (
+    "grafana/test", "grafana/token", "metabase/login", "metabase/login/rotate", "report-schedules"))
+
+
+def client_for(route):
+    return root_client(verified=route in RECENT_PROOF)
+
+
 def probe(client, method, url, *, body=None):
     """One rolled-back request: (status, top-level code, switch key), including successful code data."""
     cache.clear()
@@ -172,14 +183,15 @@ def probe(client, method, url, *, body=None):
 
 def crawl(client, space, *, methods=("GET", "POST", "PUT", "PATCH", "DELETE"), only=None):
     """{(method, template): (status, code, key)} over every route (or only the templates in `only`)."""
-    out = {}
+    out, proven = {}, root_client(verified=True)
     for template, route_methods in api_routes():
         if only is not None and template not in only:
             continue
         url = fill(template, space)
         for method in methods:
             if method in route_methods or method in NEGATIVE_ROUTE_METHODS.get(template, ()):
-                out[(method, template)] = probe(client, method, url)
+                asker = proven if (method, template) in RECENT_PROOF else client
+                out[(method, template)] = probe(asker, method, url)
     return out
 
 

@@ -80,6 +80,10 @@ METHOD_ON_GROUPS = {
 _INTEGRATE2 = {
     (404, "not_found", None, "missing_object"): (
         f"DELETE {SPACE}quizzes/<int:pk>/archive",
+        f"DELETE {SPACE}showcase/hides/<int:pk>",
+        f"PUT {ADMIN}machine-types/<int:machine_type_id>/adapter-profile",
+        # The ticket is looked up as the caller's own before the events switch (decision 534).
+        "DELETE /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/transfer/",
         f"DELETE {SPACE}space-notices/<int:pk>/image",
         f"PATCH {SPACE}quizzes/<int:pk>",
         f"PUT /api/v1/member/makerspaces/<int:makerspace_id>/admission/form",

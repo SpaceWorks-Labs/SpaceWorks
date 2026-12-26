@@ -193,12 +193,12 @@ def test_owner_first_registry_is_closed_and_real():
     """Owner decision 677: the owner-first exemption is a fixed, reviewed list of existing gated routes."""
     snapshot = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
     optional = set(MODULE_KEYS) - set(core_module_keys())
-    assert len(OWNER_FIRST) == OWNER_FIRST_COUNT == 19
+    assert len(OWNER_FIRST) == OWNER_FIRST_COUNT == 24
     for route, (module, concealed, decision) in OWNER_FIRST.items():
         assert route in snapshot["base"], route
         assert module in optional and module in snapshot["gates"][route], route
         assert concealed[0] in (403, 404) and concealed[1] not in SWITCH_CODES, route
-        assert decision in (520, 525, 534), route
+        assert decision in (520, 525, 534, 2362), route
 
 
 def test_owner_first_exemption_cannot_cover_an_unlisted_route():

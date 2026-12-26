@@ -9,7 +9,7 @@ switched on again it must answer exactly its all-on baseline status and never `m
 import pytest
 
 from tests.modules.switch_matrix_helpers import (
-    MODULE_KEYS, assert_no_tenant_oracle, case_id, dependents_closure, fill, live_space, module_cases, probe, root_client, route_map,
+    MODULE_KEYS, assert_no_tenant_oracle, case_id, dependents_closure, fill, live_space, module_cases, probe, client_for, route_map,
 )
 
 pytestmark = pytest.mark.django_db
@@ -19,7 +19,7 @@ CASES = module_cases(0, 5)
 @pytest.mark.parametrize("case", CASES, ids=[case_id(c) for c in CASES])
 def test_module_off_refuses_the_route_and_on_restores_it(case):
     key, route = case
-    state, client = route_map(), root_client()
+    state, client = route_map(), client_for(route)
     off_set = {key} | dependents_closure(key)
     space = live_space("sx-case", set(MODULE_KEYS) - off_set)
     url = fill(route[1], space)

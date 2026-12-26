@@ -182,7 +182,6 @@ REVIEWED_ON_GROUPS = {
     ),
     (400, 'invalid', None): (
         'POST /api/v1/admin/makerspaces/<int:makerspace_id>/card-designs',
-        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/member-cards.pdf',
         'POST /api/v1/admin/makerspaces/<int:makerspace_id>/metabase/login',
     ),
     (400, 'missing_fields', None): (
@@ -287,8 +286,6 @@ REVIEWED_ON_GROUPS = {
         'POST /api/v1/public/<slug:makerspace_slug>/membership-requests',
     ),
     (403, 'membership_required', None): (
-        'GET /api/v1/member/makerspaces/<int:makerspace_id>/account/exports',
-        'GET /api/v1/member/makerspaces/<int:makerspace_id>/account/exports/<uuid:job_id>',
         'GET /api/v1/member/makerspaces/<int:makerspace_id>/calendar-feeds/<str:kind>/',
         'GET /api/v1/public/<slug:makerspace_slug>/my-bookings/',
         'GET /api/v1/public/<slug:makerspace_slug>/my-bookings/<uuid:public_token>/calendar.ics',
@@ -296,8 +293,6 @@ REVIEWED_ON_GROUPS = {
         'GET /api/v1/public/<slug:makerspace_slug>/my-bookings/<uuid:public_token>/confirmation/',
         'GET /api/v1/public/<slug:makerspace_slug>/my-bookings/<uuid:public_token>/pass.pdf',
         'GET /api/v1/public/<slug:makerspace_slug>/my-bookings/calendar/',
-        'POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports',
-        'POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports/<uuid:job_id>/download',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/calendar-feeds/<str:kind>/',
         'POST /api/v1/public/<slug:makerspace_slug>/machine-service-requests',
         'POST /api/v1/public/<slug:makerspace_slug>/machine-service/3d-printer/requests',
@@ -440,7 +435,6 @@ REVIEWED_ON_GROUPS = {
         'POST /api/v1/admin/makerspaces/<int:makerspace_id>/volunteer-hours/<int:entry_id>/decide',
         'POST /api/v1/integrations/makerspace/<int:makerspace_id>/slack/install/start',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/cancel',
-        'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/change-type/',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/transfer/',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/event-series/<int:series_id>/passes/',
@@ -620,6 +614,36 @@ _INTEGRATE3_ROUTES = {
     ),
 }
 for _triple, _routes in _INTEGRATE3_ROUTES.items():
+    REVIEWED_ON_GROUPS[_triple] = tuple(REVIEWED_ON_GROUPS.get(_triple, ())) + _routes
+
+# Later routes, each read in its view (superadmin caller, empty body, no such row). The desk PDF asks for an open name window
+# before it prints, a vouch code has eight characters, and the four own-data routes know only the person's own membership.
+_LATER_ROUTES = {
+    (200, None, None): (
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/invitations',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/smart-groups/questions',
+    ),
+    (400, None, None): (
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/direct-loan-due',
+    ),
+    (400, 'invalid', None): (
+        'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch',
+    ),
+    (403, 'pii_access_required', None): (
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/member-cards.pdf',
+    ),
+    (404, 'not_found', None): (
+        'GET /api/v1/member/makerspaces/<int:makerspace_id>/account/exports',
+        'GET /api/v1/member/makerspaces/<int:makerspace_id>/account/exports/<uuid:job_id>',
+        'GET /api/v1/member/makerspaces/<int:makerspace_id>/orders/<int:order_id>/seats/<int:seat_id>/claim/',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/invitations/<int:invitation_id>/withdraw',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/members/<int:user_id>/erasure-request',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/minors/<int:profile_id>/guardian-link',
+        'POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports',
+        'POST /api/v1/member/makerspaces/<int:makerspace_id>/account/exports/<uuid:job_id>/download',
+    ),
+}
+for _triple, _routes in _LATER_ROUTES.items():
     REVIEWED_ON_GROUPS[_triple] = tuple(REVIEWED_ON_GROUPS.get(_triple, ())) + _routes
 REVIEWED_ON = {route: triple for triple, routes in REVIEWED_ON_GROUPS.items() for route in routes}
 MISSING_OBJECT_ON = frozenset(route for route, value in REVIEWED_ON.items() if value[0] == 404)

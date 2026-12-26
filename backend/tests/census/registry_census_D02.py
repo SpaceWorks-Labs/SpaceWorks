@@ -359,6 +359,66 @@ PROOFS = {
     "apps.shop.views_staff_pos.ShopPosSaleView:POST": Proof("test_once_commands_census_D02.py",
         "test_counter_sale_replays_once_and_refuses_another_reference",
         "test_counter_sale_replays_once_and_refuses_another_reference", ("admin-shop-pos-sale",)),
+    "apps.admin_api.views_machine_service_actions.MachineServiceCloseFailedView:POST": Proof(
+        "test_once_floor_census_D02.py", "test_closing_a_failed_job_again_writes_nothing",
+        "", ("admin-machine-service-request-close-failed",)),
+    "apps.admin_api.views_machine_service_printer.MachineServiceTypedManualUsageView:POST": Proof(
+        "test_once_floor_census_D02.py", "test_typed_usage_replays_one_entry_and_refuses_other_minutes",
+        "test_typed_usage_replays_one_entry_and_refuses_other_minutes", ("admin-machine-service-printer-typed-manual-usage",)),
+    "apps.hardware_requests.handover_views.ReturnRequestView:POST": Proof(
+        "test_once_floor_census_D02.py", "test_return_replays_once_on_both_routes_and_refuses_another_count",
+        "test_return_replays_once_on_both_routes_and_refuses_another_count", ("guest-admin-request-return", "request-return")),
+    "apps.hardware_requests.kiosk_views.KioskOnlineCommandView:POST": Proof(
+        "test_once_floor_census_D02.py", "test_kiosk_return_replays_once_and_refuses_another_count",
+        "test_kiosk_return_replays_once_and_refuses_another_count", ("kiosk-station-command-online",)),
+    "apps.maintenance.repairs.views_maintenance.MachineScheduleRunView:POST": Proof(
+        "test_once_floor_census_D02.py", "test_machine_run_replays_one_log_and_refuses_another_summary",
+        "test_machine_run_replays_one_log_and_refuses_another_summary", ("admin-machine-maintenance-run",)),
+    "apps.maintenance.repairs.views_maintenance.SubjectScheduleRunView:POST": Proof(
+        "test_once_floor_census_D02.py", "test_room_run_replays_one_log_and_refuses_another_summary",
+        "test_room_run_replays_one_log_and_refuses_another_summary", ("admin-subject-maintenance-run",)),
+    "apps.maintenance.views_logs.MaintenanceLogListCreateView:POST": Proof(
+        "test_once_floor_census_D02.py", "test_maintenance_log_replays_one_row_and_refuses_another_summary",
+        "test_maintenance_log_replays_one_row_and_refuses_another_summary", ("admin-maintenance-log-list-create",)),
+    "apps.events.views_ticketing_claims.TicketTransferOfferView:POST": Proof(
+        "test_once_gifts_census_D02.py", "test_ticket_offer_replays_one_transfer_and_refuses_another_address",
+        "test_ticket_offer_replays_one_transfer_and_refuses_another_address", ("member-ticket-transfer",)),
+    "apps.payments.donations.views_public.DonationCreateView:POST": Proof(
+        "test_once_gifts_census_D02.py", "test_public_gift_replays_one_donation_and_refuses_another_amount",
+        "test_public_gift_replays_one_donation_and_refuses_another_amount", ("public-donations",)),
+    "apps.payments.donations.views_sponsors.ChargeListView:POST": Proof(
+        "test_once_gifts_census_D02.py", "test_sponsor_charge_replays_one_debt_and_refuses_another_amount",
+        "test_sponsor_charge_replays_one_debt_and_refuses_another_amount", ("admin-sponsor-charges",)),
+    "apps.events.programme.broadcast_views.BroadcastDetailView:PATCH": Proof(
+        "test_once_programme_census_D02.py", "test_draft_save_replays_one_version_and_refuses_another_subject",
+        "test_draft_save_replays_one_version_and_refuses_another_subject", ("events-programme-admin-broadcasts-detail",)),
+    "apps.events.programme.broadcast_views.BroadcastPreviewView:POST": Proof(
+        "test_once_programme_census_D02.py", "test_preview_replays_one_snapshot_and_refuses_another_version",
+        "test_preview_replays_one_snapshot_and_refuses_another_version", ("events-programme-admin-broadcasts-preview",)),
+    "apps.events.programme.broadcast_views.BroadcastScheduleView:POST": Proof(
+        "test_once_programme_census_D02.py", "test_schedule_replays_one_booking_and_refuses_another_time",
+        "test_schedule_replays_one_booking_and_refuses_another_time", ("events-programme-admin-broadcasts-schedule",)),
+    "apps.events.programme.broadcast_views.BroadcastTestView:POST": Proof(
+        "test_once_programme_census_D02.py", "test_self_test_replays_one_mail_and_refuses_another_preview",
+        "test_self_test_replays_one_mail_and_refuses_another_preview", ("events-programme-admin-broadcasts-test",)),
+    "apps.events.programme.broadcast_views_extra.BroadcastSendView:POST": Proof(
+        "test_once_programme_census_D02.py", "test_send_replays_one_dispatch_and_refuses_another_count",
+        "test_send_replays_one_dispatch_and_refuses_another_count", ("events-programme-admin-broadcasts-send",)),
+    "apps.events.programme.views.EventFormView:PUT": Proof(
+        "test_once_programme_census_D02.py", "test_form_save_replays_one_revision_and_refuses_another_schema",
+        "test_form_save_replays_one_revision_and_refuses_another_schema", ("events-programme-admin-form-detail",)),
+    "apps.events.programme.views.PublishingView:PATCH": Proof(
+        "test_once_programme_census_D02.py", "test_publishing_replays_one_change_and_refuses_another_listing",
+        "test_publishing_replays_one_change_and_refuses_another_listing", ("events-programme-admin-programme-publishing",)),
+    "apps.events.views_broadcasts.EventBroadcastActionView:POST": Proof(
+        "test_once_programme_census_D02.py", "test_legacy_queue_and_cancel_take_effect_once",
+        "", ("admin-event-broadcast-cancel", "admin-event-broadcast-queue")),
+    "apps.events.views_broadcasts.EventBroadcastListView:POST": Proof(
+        "test_once_programme_census_D02.py", "test_composer_create_replays_one_draft_and_refuses_another_subject",
+        "test_composer_create_replays_one_draft_and_refuses_another_subject", ("admin-event-broadcasts",)),
+    "apps.events.views_registration_own_answers.MemberEventRegistrationAnswersView:PATCH": Proof(
+        "test_once_programme_census_D02.py", "test_own_answers_sent_twice_stay_the_same_and_send_nothing",
+        "", ("member-event-registration-answers",)),
 }
 
 # Whole-operation exclusions: exact keys only, never app/prefix wildcards.
@@ -372,6 +432,9 @@ EXEMPTIONS = {
 
 # Aspect exclusions retain the operation's replay obligation.
 ASPECT_EXEMPTIONS = {
+    "apps.admin_api.views_machine_service_actions.MachineServiceCloseFailedView:POST#changed_body": "Bodyless state command: the URL-selected failed job is the whole identity and a closed job writes nothing; there is no body or key to change (595.1).",
+    "apps.events.views_broadcasts.EventBroadcastActionView:POST#changed_body": "Legacy queue and cancel take an empty body and are decided by the campaign's state; version 2 cancel replays through the programme command receipt (595.1).",
+    "apps.events.views_registration_own_answers.MemberEventRegistrationAnswersView:PATCH#changed_body": "No operation key: another body is another edit of the caller's own answers; nothing is booked, sent or charged.",
     "apps.events.views_certificate_templates.EventCertificateArtworkFinalizeView:POST#changed_body": "Empty StrictSerializer: the URL-selected artwork is the complete natural identity; there is no mutable input (595.1).",
     "apps.events.submissions.views_fees.EntryFeeView:POST#changed_body": "request=None: the leader's URL-selected project is the complete fee identity; there is no body, amount or operation key (595.1).",
     "apps.events.views_short_links_admin.EventShortLinkView:POST#changed_body": "Bodyless natural-key create-or-get accepts neither an operation key nor a mutable body.",

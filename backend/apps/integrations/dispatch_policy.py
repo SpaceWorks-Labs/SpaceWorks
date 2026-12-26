@@ -33,7 +33,8 @@ def email_module_blocks(makerspace, stream, event):
     """
     if makerspace is None:
         return False
-    if (stream, event) in EMAIL_MODULE_EXEMPT:
+    from apps.integrations.notification_own_data import own_data_mail
+    if (stream, event) in EMAIL_MODULE_EXEMPT or own_data_mail(stream, event):
         return False
     from apps.makerspaces.platform import module_enabled
 

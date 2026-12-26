@@ -65,7 +65,7 @@ def test_a_recorded_request_tells_the_member_once_and_can_be_withdrawn():
     notices = NotificationEnvelope.objects.filter(event="erasure_recorded")
     assert [notice.recipient_id for notice in notices] == [membership.user_id]
     queue = staff.get(reverse("admin-membership-erasure-requests", args=[row.pk])).json()["results"][0]
-    assert queue["recorded_by"] == (manager.display_name or manager.username) and queue["told_at"]
+    assert queue["recorded_by"] == (manager.display_name or manager.username)  # `told_at`: test_own_data_mail_2378
     # Somebody whose membership ended meanwhile can still say no.
     MakerspaceMembership.objects.filter(pk=membership.pk).update(status="revoked")
     withdraw = reverse("member-erasure-request-withdraw", args=[row.pk, queue["id"]])

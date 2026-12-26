@@ -185,6 +185,12 @@ def selected_policy(envelope):
     return ["email", "in_app", *addressed], True
 
 
+def _passes_settings(envelope):
+    """Mail that the space's settings cannot switch off (decision 2378 for a person's own data)."""
+    from .notification_own_data import about_own_data
+    return mandatory_email(envelope.stream, envelope.event) or about_own_data(envelope.source_kind, envelope.event)
+
+
 def target_eligible(envelope, channel, endpoint=None):
     if envelope.source_kind == "operations.attention" and channel != "in_app":
         return False  # independent platform EmailLog owns the other leg
@@ -205,7 +211,7 @@ def target_eligible(envelope, channel, endpoint=None):
     config = policy_rows(ChannelConfiguration, envelope.makerspace).filter(channel=channel).first()
     configured_off = config is not None and not (config.enabled and config.personal_enabled)
     if channel == "email":
-        mandatory = mandatory_email(envelope.stream, envelope.event)
+        mandatory = _passes_settings(envelope)
         if configured_off and not mandatory:
             return False
         receipt = envelope.feature == "payments" and envelope.event == "payment_received" and receipt_email_default(envelope.makerspace)
@@ -268,7 +274,7 @@ def resolve(envelope, *, fallback=False):
                 continue
         if target_eligible(envelope, channel, endpoint):
             targets.append(DeliveryTarget(channel, endpoint))
-    mandatory = mandatory_email(envelope.stream, envelope.event)
+    mandatory = _passes_settings(envelope)
     tenant = policy_rows(ChannelConfiguration, envelope.makerspace).filter(channel="email").first()
     may_fallback = allow_fallback and (tenant is None or tenant.email_fallback)
     from .reminder_routing import choose, is_single_route

@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from apps.integrations.models_contract import NotificationEnvelope
+from apps.integrations.models_contract import NotificationDelivery
 from apps.audit.models import AuditLog
 from apps.makerspaces.erasure_origins import recorded_origins
 from tests.admin_api.test_unit_scope_shared_lists import ACTOR, FAR, HIDDEN, NEAR, A, _user, limits, unit  # noqa: F401
@@ -21,7 +21,7 @@ class Rows(list):
 def recorded(monkeypatch):
     people = {1: _user(ACTOR.pk), 2: _user(NEAR), 3: _user(FAR), 4: None}
     monkeypatch.setattr(AuditLog, "objects", Rows(NS(target_id=str(pk), actor=who) for pk, who in people.items()))
-    monkeypatch.setattr(NotificationEnvelope, "objects", Rows([("3", "yesterday")]))
+    monkeypatch.setattr(NotificationDelivery, "objects", Rows([("3", "yesterday")]))
     return [NS(pk=pk) for pk in people]
 
 

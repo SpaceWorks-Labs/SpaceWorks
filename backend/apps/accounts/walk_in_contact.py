@@ -93,6 +93,8 @@ def _mail(makerspace, user):
 def confirm(token):
     """Record the confirmation once and return the space's name. One answer covers every link that no longer works."""
     from apps.makerspaces.models import Makerspace
+    from apps.makerspaces.servability import is_servable
+    from apps.tenant_migration.gate_runtime import tenant_write
     invalid = serializers.ValidationError({"code": "contact_link_invalid", "detail": gettext(
         "This link has been used or is no longer valid. Ask at the desk if you still want loan reminders.")})
     try:
@@ -100,13 +102,14 @@ def confirm(token):
         user_id, space_id, digest = int(data["u"]), int(data["s"]), str(data["a"])
     except (signing.BadSignature, KeyError, TypeError, ValueError):
         raise invalid from None
-    with transaction.atomic():
+    # The route names no space, so the closed-space rules are asked here: paused, read-only or moving refuses.
+    with tenant_write(space_id):
         try:
             makerspace = lock_makerspace(space_id, role="write", no_key=True)
             user = User.objects.select_for_update().get(pk=user_id)
         except (Makerspace.DoesNotExist, User.DoesNotExist):
             raise invalid from None
-        if (not is_person(user) or not user.is_active or not user.is_walk_in
+        if (not is_servable(makerspace) or not is_person(user) or not user.is_active or not user.is_walk_in
                 or address_digest(user.email) != digest or confirmed(user)):
             raise invalid
         audit.record(None, "member.walk_in_contact_confirmed", makerspace=makerspace, target=user,

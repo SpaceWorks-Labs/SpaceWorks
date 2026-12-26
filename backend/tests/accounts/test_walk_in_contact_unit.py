@@ -31,6 +31,8 @@ def desk(monkeypatch, settings):
     monkeypatch.setattr(contact.audit, "record", lambda actor, action, **kw: entries.append((action, kw["meta"]["address_digest"])))
     monkeypatch.setattr(contact.transaction, "on_commit", lambda call: call())
     monkeypatch.setattr(contact.transaction, "atomic", nullcontext)
+    monkeypatch.setattr("apps.tenant_migration.gate_runtime.tenant_write", lambda _space_id: nullcontext())
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
     monkeypatch.setattr(contact, "lock_makerspace", lambda *_args, **_kwargs: space)
     monkeypatch.setattr(contact.User.objects, "select_for_update", lambda: SimpleNamespace(get=lambda pk: user))
     monkeypatch.setattr(contact, "is_person", lambda _user: True)

@@ -111,7 +111,6 @@ def _provider(key):
     return provider, discover(provider)["authorization_endpoint"], provider.client_id
 
 
-@transaction.atomic
 def start_social(request, *, provider, redirect_uri=""):
     _member(request)
     _trusted_origin(request)
@@ -121,7 +120,7 @@ def start_social(request, *, provider, redirect_uri=""):
     if not native and not _valid_redirect(redirect_uri, request_origin(request)):
         raise PermissionDenied(gettext("Verification must return to this site's origin."))
     try:
-        configuration, endpoint, audience = _provider(provider)
+        configuration, endpoint, audience = _provider(provider)  # may ask the provider: no transaction is open
     except OidcProviderUnavailable as exc:
         raise ProviderUnavailable() from exc
     if native and provider in {"google", "apple"}:
@@ -138,8 +137,9 @@ def start_social(request, *, provider, redirect_uri=""):
         if second_factor(request.user) is None:
             raise PermissionDenied(gettext("No second verification factor is available."))
     nonce, verifier = secrets.token_urlsafe(48), secrets.token_urlsafe(64)
-    state, _ = _new(request, "social_reauth", provider=provider, nonce=nonce,
-                    verifier=verifier, redirect_uri=redirect_uri)
+    with transaction.atomic():
+        state, _ = _new(request, "social_reauth", provider=provider, nonce=nonce,
+                        verifier=verifier, redirect_uri=redirect_uri)
     query = {"client_id": audience, "redirect_uri": redirect_uri, "scope": "openid email",
              "state": state, "nonce": nonce,
              "response_type": "code", "response_mode": "query"}

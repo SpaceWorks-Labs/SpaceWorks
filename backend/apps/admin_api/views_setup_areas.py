@@ -31,6 +31,10 @@ class SetupAreasSerializer(serializers.Serializer):
 class SetupAreasChoiceSerializer(serializers.Serializer):
     areas = serializers.ListField(child=serializers.ChoiceField(choices=list(AREAS)), max_length=len(AREAS),
                                   help_text="Every area the space should run; an area left out is switched off and keeps its data.")
+    shown = serializers.ListField(
+        child=serializers.ChoiceField(choices=list(AREAS)), max_length=len(AREAS), required=False,
+        help_text="The areas that were on in the list you chose from. When the space runs others by now, nothing is saved "
+                  "(409 `stale_version`), so an area somebody just switched on is not switched off by an old list.")
     confirm_staff_limits = confirm_field()
     staff_limits_shown = shown_field()
 
@@ -55,7 +59,7 @@ class MakerspaceSetupAreasView(APIView):
                    description="Switches the modules and features of each area on or off, with the installer's bundles. A new space "
                                "gets what the installer gives; choices made earlier are kept. Data is never deleted.",
                    request=SetupAreasChoiceSerializer, responses={200: SetupAreasSerializer, **errors(
-                       400, 401, 403, 404, 409, e409="Open tag-outs, sessions or pauses, or a staff limit that needs confirmation.")})
+                       400, 401, 403, 404, 409, e409="`stale_version`: the areas changed since `shown`. Open tag-outs, sessions or pauses, or a staff limit that needs confirmation.")})
     def post(self, request, makerspace_id):
         space = self._space(makerspace_id)
         require_switch_authority(request.user, space.pk)
@@ -65,7 +69,7 @@ class MakerspaceSetupAreasView(APIView):
 
         def change(space, areas, actor):
             with staff_limits_confirmed(agreed(values)):
-                return save_areas(actor, space, areas)
+                return save_areas(actor, space, areas, shown=values.get("shown"))
         try:
             space = _apply_module_change(change, space, values["areas"], request.user)
         except ModuleInstallError as exc:

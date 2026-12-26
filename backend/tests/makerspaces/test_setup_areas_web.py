@@ -107,7 +107,7 @@ def test_a_manager_limited_to_one_unit_chooses_no_areas(monkeypatch):
     from apps.makerspaces import member_unit_scope
     monkeypatch.setattr(views, "gate_local_action", lambda *_, **__: SimpleNamespace(pk=1))
     monkeypatch.setattr(member_unit_scope, "_is_narrowed", lambda *_: True)
-    monkeypatch.setattr(views, "save_areas", lambda *_: pytest.fail("the areas were changed"))
+    monkeypatch.setattr(views, "save_areas", lambda *_, **__: pytest.fail("the areas were changed"))
     view = views.MakerspaceSetupAreasView()
     view.request = SimpleNamespace(user="limited", data={"areas": []})
     with pytest.raises(PermissionDenied) as refused:

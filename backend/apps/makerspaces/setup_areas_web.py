@@ -5,7 +5,7 @@ area ticked now switches its modules and features on, and only an area unticked 
 """
 from django.db import transaction
 from django.utils.translation import gettext
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from apps.audit import services as audit
 from apps.core.lock_order import enter_pii_fence, lock_makerspace
@@ -18,6 +18,18 @@ from .setup_areas import ALWAYS_MODULES, AREAS, active_areas, modules_for
 from .setup_first_time import is_new
 
 ACTION = "makerspace.setup_areas_applied"
+
+
+class AreasChanged(APIException):
+    """Somebody switched an area on or off after the sender read the list (persona-fx-setup-r3 F2)."""
+
+    status_code = 409
+    default_code = "stale_version"
+
+    def __init__(self):
+        super().__init__({"code": "stale_version", "detail": gettext(
+            "Someone changed the areas while you were choosing. Check the list as it is now, then save again.")},
+            "stale_version")
 
 
 def _optional(area):
@@ -33,6 +45,7 @@ def _missing(space, area):
 def area_rows(actor, space):
     """Areas this deployment ships, whether each is on, and whether only the platform administrator may add it."""
     active = active_areas(space)
+    # Also what ``save_areas`` compares ``shown`` with: the areas listed as on.
     return [{"key": key, "on": active[key],
              "needs_administrator": not active[key] and any(not may_install(actor, space, module) for module in _missing(space, key))}
             for key in AREAS if any(module_available(module) for module in _optional(key))]
@@ -62,13 +75,16 @@ def web_answers(actor, space, areas, *, new):
     return {"areas": sorted(chosen), "without": sorted(without - keep), "keep": sorted(keep), "configure_areas": added}
 
 
-def save_areas(actor, space, areas):
+def save_areas(actor, space, areas, *, shown=None):
+    """``shown``: the areas that were on in the list this choice was made from; None is not checked."""
     while True:
         try:
             with transaction.atomic():
                 # Locked first: of two first choices at the same moment, the second one finds a space that has chosen.
                 enter_pii_fence((space.pk,))
                 space = lock_makerspace(space.pk, role="write", no_key=True)
+                if shown is not None and set(shown) != {row["key"] for row in area_rows(actor, space) if row["on"]}:
+                    raise AreasChanged()
                 answers = web_answers(actor, space, areas, new=is_new(space))
                 space = apply_areas(actor, space, answers)
                 audit.record(actor, "makerspace.setup_areas_applied", makerspace=space, target=space,

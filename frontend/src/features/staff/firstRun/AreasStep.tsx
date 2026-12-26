@@ -1,9 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ConfirmDialog, ErrorText } from "../../../components/ui";
-import { staffRequest } from "../../../lib/api";
+import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import type { Makerspace } from "../panels/shared";
 import { agreementBody, agreementIn, liftsStaffLimits, type LimitAgreement } from "../units/limitRelease";
@@ -30,10 +30,15 @@ export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspace.id}/setup-areas`;
   const areas = useQuery({ queryKey: ["setup-areas", makerspace.id], queryFn: () => staffRequest<{ areas: Area[] }>(path) });
-  const [chosen, setChosen] = useState<AreaKey[] | null>(null);
-  const picked = chosen ?? (areas.data?.areas ?? []).filter(area => area.on).map(area => area.key);
+  // Only what this person ticked or unticked: a list that is read again brings the others' changes and keeps these.
+  const [changes, setChanges] = useState<Partial<Record<AreaKey, boolean>>>({});
+  const [asking, setAsking] = useState(false);
+  const listed = areas.data?.areas ?? [];
+  const shown = listed.filter(area => area.on).map(area => area.key);
+  const picked = listed.filter(area => changes[area.key] ?? area.on).map(area => area.key);
+  const leaving = shown.filter(key => !picked.includes(key));
   const save = useMutation({
-    mutationFn: (agreed?: LimitAgreement) => staffRequest<{ areas: Area[] }>(path, { method: "POST", body: JSON.stringify({ areas: picked, ...agreementBody(agreed) }) }),
+    mutationFn: (agreed?: LimitAgreement) => staffRequest<{ areas: Area[] }>(path, { method: "POST", body: JSON.stringify({ areas: picked, shown, ...agreementBody(agreed) }) }),
     onSuccess: saved => {
       client.setQueryData(["setup-areas", makerspace.id], saved);
       for (const queryKey of [["setup-state", makerspace.id], ["modules", makerspace.id], ["makerspace-settings", makerspace.id], ["staff", "makerspaces"], ["makerspaces"]]) {
@@ -41,6 +46,8 @@ export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
       }
       onSaved();
     },
+    // Somebody else changed the areas (409): show the list as it is now, so nothing they switched on goes off unseen.
+    onError: error => { if (error instanceof StructuredApiError && error.code === "stale_version") void areas.refetch({ cancelRefetch: false }); },
   });
   const { isPending } = save;
   const blocked = !areas.isSuccess;
@@ -49,7 +56,11 @@ export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
   if (areas.error) return <ErrorText message={t`Couldn't load the areas. Skip this step and choose them later in Settings › Areas & add-ons.`}
     onRetry={isRetryable(areas.error) ? () => void areas.refetch() : undefined} />;
   const lifts = liftsStaffLimits(save.error) ? save.error : null;
-  const submit = () => { if (!isPending) save.mutate(undefined); };
+  const submit = () => {
+    if (isPending) return;
+    if (leaving.length) setAsking(true); else save.mutate(undefined);
+  };
+  const names = leaving.map(key => areaText(key)[0]).join(", ");
   return <form id="first-run-step" className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
     <fieldset disabled={isPending} className="grid min-w-0 gap-2">
       <legend className="sr-only">{t`Areas of your space`}</legend>
@@ -57,7 +68,7 @@ export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
         const [label, line] = areaText(area.key);
         return <label key={area.key} className="flex min-h-11 items-start gap-3 rounded-lg border border-line p-3 text-sm">
           <input type="checkbox" className="mt-1" checked={picked.includes(area.key)} disabled={area.needs_administrator}
-            onChange={event => setChosen(event.target.checked ? [...picked, area.key] : picked.filter(key => key !== area.key))} />
+            onChange={event => { const on = event.target.checked; setChanges(old => ({ ...old, [area.key]: on })); }} />
           <span className="grid gap-1"><span className="font-semibold text-ink">{label}</span><span className="text-muted">{line}</span>
             {area.needs_administrator ? <span className="text-warn-ink">{t`Only the platform administrator can switch this on.`}</span> : null}</span>
         </label>;
@@ -65,6 +76,9 @@ export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
     </fieldset>
     <p className="text-sm text-muted">{t`Fine-tune each area later in Settings › Areas & add-ons.`}</p>
     {save.error && !lifts ? <ErrorText message={save.error.message} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
+    <ConfirmDialog open={asking} title={t`Switch off ${ph({ names })}?`} confirmLabel={t`Switch off and save`}
+      message={t`Its pages disappear from your public site and the staff console, for everybody. The data is kept, and it all comes back when you switch it on again.`}
+      onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); save.mutate(undefined); }} />
     <ConfirmDialog open={Boolean(lifts)} title={t`Let limited staff see every member?`} message={lifts?.message ?? ""} confirmLabel={t`Save areas`}
       onCancel={() => save.reset()} onConfirm={() => { if (lifts) save.mutate(agreementIn(lifts)); }} />
   </form>;

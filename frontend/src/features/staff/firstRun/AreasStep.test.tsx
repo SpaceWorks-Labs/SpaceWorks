@@ -31,7 +31,7 @@ it("saves the ticked areas in one request and moves on", async () => {
   fireEvent.click(await screen.findByRole("checkbox", { name: /^Membership/ }));
   fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
   await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
-  expect(posts()).toEqual([{ areas: ["inventory", "membership"] }]);
+  expect(posts()).toEqual([{ areas: ["inventory", "membership"], shown: ["inventory"] }]);
 });
 
 it("does not offer an area only the platform administrator may add", async () => {
@@ -46,9 +46,47 @@ it("asks before staff limited to part of the members see everyone", async () => 
   request.mockRejectedValueOnce(new StructuredApiError(409, { code: "staff_limits_confirmation_required", detail: "Asha will see every member.", staff_limits: { units: ["Asha"] } }));
   fireEvent.click(box);
   fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Switch off and save" }));
   const dialog = await screen.findByRole("dialog", { name: "Let limited staff see every member?" });
   expect(saved).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole("button", { name: "Save areas" }));
   await waitFor(() => expect(saved).toHaveBeenCalled());
-  expect(posts().at(-1)).toEqual({ areas: [], confirm_staff_limits: true, staff_limits_shown: { units: ["Asha"] } });
+  expect(posts().at(-1)).toEqual({ areas: [], shown: ["membership"], confirm_staff_limits: true, staff_limits_shown: { units: ["Asha"] } });
+});
+
+it("asks, naming the area, before one that is on goes off (persona-fx-setup-r3 F2)", async () => {
+  show(rows(["inventory", "events"]));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /^Events/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+  const dialog = await screen.findByRole("dialog", { name: "Switch off Events?" });
+  expect(posts()).toEqual([]);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(posts()).toEqual([]);
+  expect(screen.getByRole("checkbox", { name: /^Events/ })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Switch off and save" }));
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+  expect(posts()).toEqual([{ areas: ["inventory"], shown: ["inventory", "events"] }]);
+});
+
+it("shows what somebody else switched on, keeps the own tick, and saves both (persona-fx-setup-r3 F2)", async () => {
+  let current = ["inventory"];
+  show();
+  request.mockImplementation(async (_path, options) => {
+    if (options?.method !== "POST") return rows(current) as never;
+    const sent = JSON.parse(String(options.body));
+    if (String(sent.shown) !== String(current)) throw new StructuredApiError(409, { code: "stale_version", detail: "Someone changed the areas." });
+    current = sent.areas;
+    return rows(current) as never;
+  });
+  fireEvent.click(await screen.findByRole("checkbox", { name: /^Reports/ }));
+  current = ["inventory", "events"];
+  fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+  expect(await screen.findByText(/Someone changed this while you were editing.*latest version is loaded now/)).toBeVisible();
+  await waitFor(() => expect(screen.getByRole("checkbox", { name: /^Events/ })).toBeChecked());
+  expect(screen.getByRole("checkbox", { name: /^Reports/ })).toBeChecked();
+  expect(saved).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+  expect(current).toEqual(["inventory", "events", "reports"]);
 });

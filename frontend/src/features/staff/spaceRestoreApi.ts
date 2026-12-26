@@ -36,6 +36,12 @@ export type SpaceRestorePreview = {
   /** Tickets, passes, bookings, memberships and loans ended since; they stay ended although the backup shows them as valid. */
   /** `person` is empty for a guest, whose name is stored sealed. */
   tickets_cancelled: Array<{ pk: number; kind?: string; name: string; person: string }>;
+  /** What people removed, switched off, left or gave up since: counted per type, never by person. */
+  withdrawals_kept: Withdrawn[];
+  /** Nobody could change the settings of the whole space after the restore. */
+  no_manager_left: boolean;
+  /** Payment providers whose account or keys go back to the backup's: stripe, razorpay, connect. */
+  payment_accounts_changed: string[];
   promo_uses_kept: Array<{ pk: number; name: string; backup: number; uses: number; limit: number }>;
   /** Messages that were waiting or being sent at the backup; they come back cancelled. */
   broadcasts_cancelled: Array<{ pk: number; name: string; written_at: string; backup: string; now: string }>;
@@ -46,6 +52,7 @@ export type SpaceRestorePreview = {
   blocking_count: number;
   blocked: boolean;
 };
+export type Withdrawn = { label: string; name?: string; count: number };
 export type SharedDesign = { name: string; organization: string };
 export type SpaceRestore = {
   id: string;
@@ -60,7 +67,7 @@ export type SpaceRestore = {
   preview: Partial<SpaceRestorePreview>;
   progress: { step?: string; percent?: number };
   report: { objects_restored?: number; objects_verified?: number; money_after_restore_point?: FlaggedMoney[];
-    shared_card_designs_kept?: SharedDesign[] };
+    shared_card_designs_kept?: SharedDesign[]; withdrawals_kept?: Withdrawn[]; no_manager_left?: boolean };
   error_code: string;
   error_detail: string;
   blocked: boolean;

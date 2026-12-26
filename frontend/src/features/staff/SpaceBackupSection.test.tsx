@@ -153,6 +153,28 @@ describe("one-space backup and restore", () => {
     expect(screen.getByText(/as they are now: Stage forms\./)).toBeVisible();
   });
 
+  it("counts what people withdrew or gave up, and says when no manager is left", async () => {
+    const kept = [{ label: "makerspaces.MakerspaceMembership", name: "Memberships", count: 2 }, { label: "events.EventRegistration", count: 1 }];
+    flow({ preview: { ...PREVIEW, withdrawals_kept: kept, no_manager_left: true } });
+    expect(await screen.findByText("Memberships: 2")).toBeVisible();
+    expect(screen.getByText("events.EventRegistration: 1")).toBeVisible();
+    expect(screen.getByText(/After this restore nobody can manage the whole space/)).toBeVisible();
+    expect(screen.getByText(/with Transfer ownership/)).toBeVisible();
+    expect(screen.getByText(/nothing shows who changed an answer, so those come back as in the backup/)).toBeVisible();
+  });
+
+  it("names the payment accounts that go back to the backup's", async () => {
+    flow({ preview: { ...PREVIEW, payment_accounts_changed: ["stripe", "connect"] } });
+    expect(await screen.findByText(/changes where online payments go/)).toBeVisible();
+    expect(screen.getByText(/in the backup for: Stripe, Stripe Connect\. The people who manage payments are told/)).toBeVisible();
+  });
+
+  it("repeats both after the restore", async () => {
+    flow({ stage: "completed", report: { withdrawals_kept: [{ label: "x.Y", name: "Memberships", count: 2 }], no_manager_left: true } });
+    expect(await screen.findByText("Memberships: 2")).toBeVisible();
+    expect(screen.getByText(/Nobody can manage the whole space now/)).toBeVisible();
+  });
+
   it("starts a one-space backup now", async () => {
     mount();
     await screen.findByRole("option", { name: "One space: Lab" });

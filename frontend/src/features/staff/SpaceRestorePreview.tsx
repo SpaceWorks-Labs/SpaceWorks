@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { Callout } from "../../components/ui";
 import { formatLocale } from "../../lib/format";
 import { formatMoney } from "../../lib/money";
-import type { RestoreBlock, SharedDesign, SpaceRestore } from "./spaceRestoreApi";
+import type { RestoreBlock, SharedDesign, SpaceRestore, Withdrawn } from "./spaceRestoreApi";
 
 type Named = { label: string; name?: string };
 
@@ -34,6 +34,14 @@ export function SharedDesignsKept({ designs }: { designs?: SharedDesign[] }) {
   })}</p>)}</>;
 }
 
+/** What people withdrew, left or gave up since the backup. A count per type: who it was is nobody's business here. */
+export function WithdrawalsKept({ rows }: { rows?: Withdrawn[] }) {
+  return rows?.length ? <div><p>{t`Removed, switched off or withdrawn by people after the backup. It stays so. Memberships that people left and event places that they gave up by themselves count here too:`}</p>
+    <ul className="grid list-disc gap-1 ps-5">{rows.map(row => <li key={row.label} className="break-words tabular-nums">{typeName(row)}: {row.count}</li>)}</ul></div> : null;
+}
+
+const PAYMENT_ACCOUNTS: Record<string, string> = { stripe: "Stripe", razorpay: "Razorpay", connect: "Stripe Connect" };
+
 /** What a restore would keep, lose, clear or refuse, with the names of what is affected. */
 export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
   const { preview } = op;
@@ -46,6 +54,8 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
     {op.blocked && preview.blocking?.length ? <ul className="grid list-disc gap-1 ps-5">
       {preview.blocking.map(row => <li key={`${row.model}-${row.pk}-${row.field}`} className="break-words">{blockReason(row)}</li>)}
       {hidden > 0 ? <li>{t`More that are not shown: ${ph({ hidden })}`}</li> : null}</ul> : null}
+    {preview.no_manager_left ? <Callout size="inline" tone="warn" lead={t`After this restore nobody can manage the whole space.`} body={t`The managers in the backup have left since, have no working account any more, or are limited to a part of the space. Name a Space Manager right after the restore, with Transfer ownership in the space's platform controls.`} /> : null}
+    {preview.payment_accounts_changed?.length ? <Callout size="inline" tone="warn" lead={t`This restore changes where online payments go.`} body={t`The payment account or keys go back to those in the backup for: ${ph({ providers: preview.payment_accounts_changed.map(key => PAYMENT_ACCOUNTS[key] ?? key).join(", ") })}. The people who manage payments are told.`} /> : null}
     {payments?.count ? <details open><summary className="min-h-11 cursor-pointer py-2">{t`Payments that lose what they were for: ${ph({ paymentCount: payments.count })}`}</summary>
       <p className="text-muted">{t`The money records stay. Check each one after the restore.`}</p>
       <ul className="grid gap-1">{payments.rows.map((row, index) => <li key={index} className="break-words tabular-nums">
@@ -65,6 +75,8 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
       <ul className="grid list-disc gap-1 ps-5">{preview.shop_counts_to_check.map(row => <li key={row.pk} className="break-words">{row.name}: {row.items.join(", ")}</li>)}</ul></div> : null}
     {preview.tickets_cancelled?.length ? <div><p>{t`Ended after the backup with their money given back or a refund waiting. They stay ended, and nobody is told or refunded again:`}</p>
       <ul className="grid list-disc gap-1 ps-5">{preview.tickets_cancelled.map(row => <li key={`${row.kind}-${row.pk}`} className="break-words">{[row.kind, row.name, row.person || `#${row.pk}`].filter(Boolean).join(" · ")}</li>)}</ul></div> : null}
+    <WithdrawalsKept rows={preview.withdrawals_kept} />
+    {preview.withdrawals_kept ? <p>{t`Answers that people changed themselves after the backup stay as they are now. For hackathon projects, event feedback and quizzes nothing shows who changed an answer, so those come back as in the backup.`}</p> : null}
     {preview.promo_uses_kept?.length ? <div><p>{t`Promo codes that keep their present number of uses. Raise the limit if uses by registrations this restore removes should be free again:`}</p>
       <ul className="grid list-disc gap-1 ps-5">{preview.promo_uses_kept.map(row => <li key={row.pk} className="break-words tabular-nums">{t`${ph({ name: row.name })}: ${ph({ uses: row.uses })} of ${ph({ limit: row.limit })} used (${ph({ backup: row.backup })} in the backup)`}</li>)}</ul></div> : null}
     {preview.broadcasts_cancelled?.length ? <div><p>{t`Messages that may already have been sent come back as cancelled. Write a new one if somebody still has to get it:`}</p>

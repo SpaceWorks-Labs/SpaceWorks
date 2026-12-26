@@ -1,5 +1,8 @@
+import { ph, t } from "@lingui/core/macro";
 import { useRef } from "react";
 import { toastSession } from "../../../components/ui/toastStore";
+import { AlreadySavedError, SESSION_UNKNOWN, StructuredApiError } from "../../../lib/api/errors";
+import { formatDateTime } from "../../../lib/format";
 /** Keep identical retries idempotent after an ambiguous network failure. Memory only; no PII storage. */
 export function useOperationId() {
   const attempt = useRef({ fingerprint: "", operation: "" });
@@ -10,33 +13,49 @@ export function useOperationId() {
   };
 }
 
-type Sent = { operation: string; running: boolean };
-const unsettled = new Map<string, Map<string, Sent>>();
+type Sent = { operation: string; lost: boolean; body?: unknown };
+const unsettled = new Map<string, Sent>();
+
+const mayBeSaved = () => t`Your change may already be saved. Look at the numbers before you go on. Pressing again with the same details does not book it twice; with other details it is a new change.`;
 
 /**
  * The same promise for a change that must survive a closed dialog or a left screen (stock-once): the key is kept outside
- * the component, per session and `place` (one stock row). The same input keeps its key until the server clearly accepted
- * a change there; after that the person has seen the new numbers, so the same amount again is a new change. The session
- * number changes when somebody signs out and is never used again.
+ * the component, per session, `place` (one stock row, one ledger) and input, until the server clearly answered that very
+ * change. The session number changes when somebody signs out and is never used again.
+ *
+ * What the person reads (stock-once-r2): after no answer or a 5xx, that the change may be saved. When the server says the
+ * send was a repeat (`repeatIsError`), that nothing was booked now; the key is gone then, so pressing again is a new change.
+ *
+ * `prepare` makes what is sent (an uploaded receipt) once, so a retry carries the very same body. If it fails, nothing was sent.
  */
-export async function sendOnce<T>(place: string, input: unknown, send: (key: string) => Promise<T>): Promise<T> {
-  const home = `${toastSession()}:${place}`;
-  const fingerprint = JSON.stringify(input);
-  const sent = unsettled.get(home) ?? new Map<string, Sent>();
-  unsettled.set(home, sent);
-  const mine = sent.get(fingerprint) ?? { operation: crypto.randomUUID(), running: true };
-  mine.running = true;
-  sent.set(fingerprint, mine);
+export async function sendOnce<T, Body = undefined>(place: string, input: unknown, send: (key: string, body: Body) => Promise<T>,
+  prepare?: () => Promise<Body>): Promise<T> {
+  const home = `${toastSession()}:${place}:${JSON.stringify(input)}`;
+  const mine = unsettled.get(home) ?? { operation: crypto.randomUUID(), lost: false };
+  if (prepare && mine.body === undefined) mine.body = await prepare();
+  unsettled.set(home, mine);
+  const forget = () => { if (unsettled.get(home) === mine) unsettled.delete(home); };
   try {
-    const result = await send(mine.operation);
-    // Drop this change and the lost ones before it. One that is still running, or was sent later, keeps its key.
-    for (const [key, change] of [...sent]) {
-      if (change === mine) { sent.delete(key); break; }
-      if (!change.running) sent.delete(key);
-    }
+    const result = await send(mine.operation, mine.body as Body);
+    forget();
     return result;
   } catch (error) {
-    mine.running = false;
-    throw error;
+    if (error instanceof AlreadySavedError) {
+      forget();
+      throw new Error(t`This change was already saved on ${ph({ time: formatDateTime(error.savedAt) })}. Nothing was booked now. If this is a new change, press again.`);
+    }
+    const answered = error instanceof StructuredApiError;
+    if (answered && (error.status < 500 || error.code === SESSION_UNKNOWN)) {
+      if (!mine.lost) forget();
+      mine.body = undefined;
+      throw error;
+    }
+    mine.lost = true;
+    // Another send of the same change may have been answered meanwhile and dropped the key: this one is open again.
+    if (!unsettled.has(home)) unsettled.set(home, mine);
+    throw new Error(answered ? `${error.message} ${mayBeSaved()}` : mayBeSaved());
   }
 }
+
+/** For the request `sendOnce` makes: the key, and a repeat told apart from a booking. */
+export const keyed = (key: string) => ({ headers: { "Idempotency-Key": key }, repeatIsError: true });

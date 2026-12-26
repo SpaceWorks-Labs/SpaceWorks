@@ -57,7 +57,7 @@ export function ShopStock({ makerspaceId, access }: { makerspaceId: number; acce
             </> : null}
           </span>} />;
       }) }} />
-    {dialog ? <ShopStockDialog target={dialog.target} mode={dialog.mode} pending={move.isPending} error={move.error} onClose={() => setDialog(null)}
+    {dialog ? <ShopStockDialog target={rows.find(row => row.variantId === dialog.target.variantId) ?? dialog.target} mode={dialog.mode} pending={move.isPending} error={move.error} onClose={() => setDialog(null)}
       onSubmit={body => move.mutate({ variantId: dialog.target.variantId, body })} /> : null}
     {history ? <ShopMovements makerspaceId={makerspaceId} variantId={history.variantId} label={history.label} onClose={() => setHistory(null)} /> : null}
   </>;

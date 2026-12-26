@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { StructuredApiError } from "../../../../lib/api/errors";
+import { AlreadySavedError, NetworkError, StructuredApiError } from "../../../../lib/api/errors";
 import { StaffListContext } from "../../StaffListContext";
 import { ConsumablesPanel } from "../ConsumablesPanel";
 import type { Makerspace } from "../shared";
@@ -114,7 +114,7 @@ describe("machine consumables tab", () => {
     const inputs = screen.getAllByLabelText("Use (grams)");
     fireEvent.change(inputs[0], { target: { value: "20" } });
     fireEvent.click(within(inputs[0].closest("form") as HTMLElement).getByRole("button", { name: "Log consumption" }));
-    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/machines/3/consumables/12/log", { method: "POST", body: JSON.stringify({ quantity: "20" }), headers: { "Idempotency-Key": expect.any(String) } }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/machines/3/consumables/12/log", { method: "POST", body: JSON.stringify({ quantity: "20" }), headers: { "Idempotency-Key": expect.any(String) }, repeatIsError: true }));
     // The merged list (another screen's query) now shows the new balance, not the stale 120.50.
     await waitFor(() => expect(request.mock.calls.filter(([path]) => String(path).includes("/makerspace/7/consumables")).length).toBeGreaterThan(1));
     await waitFor(() => expect(screen.queryAllByText(/120\.50/)).toHaveLength(0));
@@ -124,9 +124,9 @@ describe("machine consumables tab", () => {
   it("stock-once L2: a use whose answer was lost keeps its key, and the next use gets a new one", async () => {
     routes();
     const answer = request.getMockImplementation()!;
-    let lost = true;
+    let failure: Error | null = new NetworkError();
     request.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (lost && path.endsWith("/log")) throw new TypeError("Failed to fetch");
+      if (failure && path.endsWith("/log")) throw failure;
       return answer(path, init);
     });
     setup();
@@ -140,14 +140,23 @@ describe("machine consumables tab", () => {
       await waitFor(() => expect(keys()).toHaveLength(count));
     };
     await log(1);
-    await screen.findByRole("alert");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Your change may already be saved/);
     expect(input).toHaveValue(20);
-    lost = false;
+    failure = null;
     await log(2);
     await waitFor(() => expect(input).toHaveValue(null));
     await log(3);
     expect(keys()[1]).toBe(keys()[0]);
     expect(keys()[2]).not.toBe(keys()[0]);
+    // r2 F1: the answer to a repeat books nothing, so the amount stays and the next press is a new use.
+    await waitFor(() => expect(input).toHaveValue(null));
+    failure = new AlreadySavedError("2026-12-21T09:30:00Z");
+    await log(4);
+    expect(await screen.findByText(/already saved on .* Nothing was booked now/)).toBeInTheDocument();
+    expect(input).toHaveValue(20);
+    failure = null;
+    await log(5);
+    expect(keys()[4]).not.toBe(keys()[3]);
   });
 
   it("r4 F4: an empty starting weight is refused, never sent as 0 g; a typed 0 is sent", async () => {

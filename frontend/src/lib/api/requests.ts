@@ -2,7 +2,7 @@ import { freezeBeforeAuthMutation } from "./authFreeze";
 import { ph, t } from "@lingui/core/macro";
 import { currentSessionContext, type SessionContext } from "./sessionContext";
 import { API_URL, API_V1_URL, authHeaders, publicHeaders, staffFetch } from "./client";
-import { apiError, guardNetwork } from "./errors";
+import { AlreadySavedError, apiError, guardNetwork } from "./errors";
 import { withOptionalSession } from "./optionalSession";
 import { readSuccessBody } from "./responseBody";
 import type { StaffAuthUser } from "./types";
@@ -133,9 +133,12 @@ export function setStaffWriteGuard(guard: StaffWriteGuard | null) {
   staffWriteGuard = guard;
 }
 
+/** `repeatIsError`: the answer to a repeated Idempotency-Key is thrown as `AlreadySavedError` instead of passing for a booking. */
+export type StaffRequestInit = RequestInit & { repeatIsError?: boolean };
+
 export async function staffRequest<T>(
   path: string,
-  options: RequestInit = {},
+  { repeatIsError, ...options }: StaffRequestInit = {},
   context: SessionContext = currentSessionContext(),
 ): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
@@ -147,6 +150,8 @@ export async function staffRequest<T>(
   if (!response.ok) {
     throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
+  const savedAt = repeatIsError ? response.headers.get("Idempotency-Replayed") : null;
+  if (savedAt) throw new AlreadySavedError(savedAt);
   return readSuccessBody<T>(response, method);
 }
 

@@ -208,6 +208,11 @@ export const SESSION_UNKNOWN = "session_unknown";
 export const sessionUnknownMessage = () => i18n._({ id: "api.error.session_unknown", message: "We couldn't check your sign-in. You may still be signed in. Try again." });
 export const sessionUnknownError = () => new StructuredApiError(503, { code: SESSION_UNKNOWN, detail: sessionUnknownMessage() });
 
+/** The server's answer to a repeated Idempotency-Key: nothing was booked now, it was booked at `savedAt` (stock-once-r2 F1). */
+export class AlreadySavedError extends Error {
+  constructor(readonly savedAt: string) { super(); this.name = "AlreadySavedError"; }
+}
+
 /** The answer was lost: the server may or may not have recorded what was sent. */
 export const outcomeUnknown = (error: unknown) => error instanceof NetworkError || error instanceof StructuredApiError && error.status >= 500;
 

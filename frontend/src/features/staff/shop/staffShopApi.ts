@@ -4,6 +4,7 @@ import type {
 } from "../../../generated/api";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { currencyExponent } from "../../../lib/money";
+import { keyed } from "../eventProgramme/useOperationId";
 
 /** Release 2 L22: the staff catalogue, stock and shop settings. Orders, desk and cash live in staffShopOrdersApi. */
 export type { ShopMovement, ShopProduct, ShopSettings, ShopStaffVariant };
@@ -64,7 +65,7 @@ export const productImageEndpoint = (id: number) => `/admin/shop/products/${id}/
 
 export type StockMove = { kind: ShopStockMoveKindEnum; quantity?: number; counted?: number; reason: string };
 export const moveStock = (variantId: number, move: StockMove, key: string) =>
-  staffRequest<ShopStaffVariant>(`/admin/shop/variants/${variantId}/stock/`, { ...json("POST", move), headers: { "Idempotency-Key": key } });
+  staffRequest<ShopStaffVariant>(`/admin/shop/variants/${variantId}/stock/`, { ...json("POST", move), ...keyed(key) });
 export function listMovements(ms: number, variantId: number | null) {
   const query = variantId ? `?variant_id=${variantId}` : "";
   return staffRequest<Paged<ShopMovement>>(`${space(ms)}/movements/${query}`);

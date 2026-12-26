@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Badge, CollapsibleSection, ErrorBlock } from "../../../../components/ui";
 import type { PrinterPool } from "../../../../generated/api";
 import { staffRequest } from "../../../../lib/api";
-import { sendOnce } from "../../eventProgramme/useOperationId";
+import { keyed, sendOnce } from "../../eventProgramme/useOperationId";
 import { blankPool, ConsumablePoolCreateForm } from "./ConsumablePoolCreateForm";
 import { poolLabel, poolQueryKey } from "./servicePools";
 import { PriceOverrideCard } from "../../pricing/PriceOverrideCard";
@@ -78,7 +78,7 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, canEdi
     mutationFn: ({ id, quantity_delta }: { id: number; quantity_delta: string }) => sendOnce(`consumable-pool:${id}`, Number(quantity_delta), key => staffRequest(`/admin/machine-service/consumable-pools/${id}/adjustments`, {
       method: "POST",
       body: JSON.stringify({ quantity_delta, reason: MANUAL_CORRECTION_REASON }),
-      headers: { "Idempotency-Key": key }, // stock-once L2: the same correction after a lost answer is booked once
+      ...keyed(key), // stock-once L2: the same correction after a lost answer is booked once
     })),
     onSuccess: () => {
       setAdjustingId(null);

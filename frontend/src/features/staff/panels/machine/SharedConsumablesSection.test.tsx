@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PrinterPool } from "../../../../generated/api";
 import { ConsumablePoolList } from "./SharedConsumablesSection";
+import { AlreadySavedError, NetworkError } from "../../../../lib/api/errors";
 import { activatePseudoLocale } from "../../../../test/pseudoLocale";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -103,7 +104,7 @@ describe("ConsumablePoolList", () => {
 });
 
 it("stock-once L2: a correction whose answer was lost keeps its key when it is entered again", async () => {
-  staffRequest.mockRejectedValue(new TypeError("Failed to fetch"));
+  staffRequest.mockRejectedValue(new NetworkError());
   const enter = async (value: string, count: number) => {
     fireEvent.click(screen.getByRole("button", { name: "Adjust stock" }));
     fireEvent.change(screen.getByLabelText("Adjustment (grams, + or −)"), { target: { value } });
@@ -126,6 +127,15 @@ it("stock-once L2: a correction whose answer was lost keeps its key when it is e
   expect(first).toMatch(/^[0-9a-f-]{36}$/);
   expect([second, third]).toEqual([first, first]);
   expect(fourth).not.toBe(first);
+  // r2 F1: the answer to a repeat keeps the amount and says that nothing was booked; the next press is a new correction.
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Save adjustment" })).toBeNull());
+  staffRequest.mockRejectedValue(new AlreadySavedError("2026-12-21T09:30:00Z"));
+  await enter("-12.5", 5);
+  expect(await screen.findByText(/already saved on .* Nothing was booked now/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Adjustment (grams, + or −)")).toHaveValue(-12.5);
+  fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+  await waitFor(() => expect(posts()).toHaveLength(6));
+  expect(posts()[5]).not.toBe(posts()[4]);
 });
 
 it("r2 F8: the stock correction reason is stored as the fixed English value whatever language staff use", async () => {

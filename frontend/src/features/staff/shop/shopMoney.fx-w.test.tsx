@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { ShopReports } from "./ShopReports";
 import { ShopReturnDialog } from "./ShopReturnDialog";
 import { ShopStockDialog } from "./ShopStockDialog";
+import { sendOnce } from "../eventProgramme/useOperationId";
 import { moveStock } from "./staffShopApi";
 import { returnItems, type ShopCurrencyReport, type ShopStaffOrder } from "./staffShopOrdersApi";
 
@@ -67,8 +68,8 @@ it.each([
   { mode: "adjust", label: "Counted on the shelf", kind: "count", delta: 8, field: "counted" },
 ] as const)("uses one key for repeated $mode submissions", ({ mode, label, kind, delta, field }) => {
   const target = { variantId: 5, label: "Pen", onHand: 5 };
-  render(<ShopStockDialog target={target} mode={mode} pending={false} error={null} onClose={vi.fn()} onSubmit={(move, key) => {
-    void moveStock(target.variantId, move, key);
+  render(<ShopStockDialog target={target} mode={mode} pending={false} error={null} onClose={vi.fn()} onSubmit={move => {
+    void sendOnce("shop-stock:5", move, key => moveStock(target.variantId, move, key));
   }} />);
   fireEvent.change(screen.getByRole("spinbutton", { name: label }), { target: { value: "8" } });
   if (mode === "adjust") fireEvent.change(screen.getByRole("textbox", { name: "Reason" }), { target: { value: "Counted" } });

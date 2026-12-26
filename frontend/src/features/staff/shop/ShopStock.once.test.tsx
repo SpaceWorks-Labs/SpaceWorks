@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { clearToasts } from "../../../components/ui/toastStore";
+import { AlreadySavedError, NetworkError, StructuredApiError } from "../../../lib/api/errors";
 import type { ShopAccess } from "./shopAccess";
 import { ShopStock } from "./ShopStock";
 
@@ -10,13 +11,15 @@ const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest }));
 
 const variant = { id: 5, name: "Default", sku: "PEN", on_hand: 4, held: 0, available: 4, reorder_point: 0, archived_at: null };
-let lose: boolean;
+let failure: Error | null;
+let onHand: number;
 beforeEach(() => {
   clearToasts();
-  lose = true;
+  failure = new NetworkError();
+  onHand = 4;
   staffRequest.mockReset().mockImplementation(async (_path: string, init?: RequestInit) => {
-    if (init?.method !== "POST") return { count: 1, next: null, previous: null, results: [{ id: 2, name: "Pen", variants: [variant] }] };
-    if (lose) throw new TypeError("Failed to fetch");
+    if (init?.method !== "POST") return { count: 1, next: null, previous: null, results: [{ id: 2, name: "Pen", variants: [{ ...variant, on_hand: onHand }] }] };
+    if (failure) throw failure;
     return variant;
   });
 });
@@ -43,7 +46,7 @@ it("sends the same key after the dialog was closed and opened again, and a new o
   show();
   await restock("8");
   await close();
-  lose = false;
+  failure = null;
   await restock("8");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await restock("8");
@@ -62,4 +65,35 @@ it("sends the same key after the screen was left, and loads the stock again afte
   show();
   await restock("8");
   expect(keys()[1]).toBe(keys()[0]);
+});
+
+it("r2 F2: after a lost answer the dialog shows the stock of now and says that it may be saved; a refusal does not", async () => {
+  show();
+  await screen.findByRole("button", { name: "Restock Pen" });
+  onHand = 12;
+  await restock("8");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(await dialog.findByRole("alert")).toHaveTextContent(/^Your change may already be saved/);
+  await waitFor(() => expect(dialog.getByText("On hand now:")).toHaveTextContent("On hand now: 12"));
+  failure = new StructuredApiError(409, { detail: "Out of stock.", code: "other" });
+  fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+  await waitFor(() => expect(dialog.getByRole("alert")).toHaveTextContent(/^Out of stock\.$/));
+});
+
+it("r2 F1: a repeat keeps the amount and says that nothing was booked; the next press sends a new key", async () => {
+  show();
+  await restock("8");
+  const dialog = within(screen.getByRole("dialog"));
+  await dialog.findByRole("alert");
+  failure = new AlreadySavedError("2026-12-21T09:30:00Z");
+  fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+  await waitFor(() => expect(dialog.getByRole("alert")).toHaveTextContent(/already saved on .* Nothing was booked now/));
+  expect(dialog.getByRole("spinbutton", { name: "How many arrived" })).toHaveValue(8);
+  failure = null;
+  fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const [first, second, third] = keys();
+  expect(second).toBe(first);
+  expect(third).not.toBe(first);
+  expect(posts()[0][1].repeatIsError).toBe(true);
 });

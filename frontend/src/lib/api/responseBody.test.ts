@@ -95,3 +95,19 @@ describe.each([
     await expect(call("POST")).rejects.toMatchObject({ status: 502 });
   });
 });
+
+describe("the answer to a repeated Idempotency-Key (stock-once-r2 F1)", () => {
+  beforeEach(() => { clearAccessToken(); setRuntimePublishableKey("pk"); });
+  afterEach(() => { vi.unstubAllGlobals(); clearAccessToken(); setRuntimePublishableKey(""); });
+  const again = { ...OURS, "Idempotency-Replayed": "2026-12-21T09:30:00+00:00" };
+
+  it("is told apart from a booking only for a screen that asks for it", async () => {
+    answer('{"id":7}', 200, again);
+    await expect(staffRequest("/thing/", { method: "POST", repeatIsError: true })).rejects.toMatchObject({
+      name: "AlreadySavedError", savedAt: "2026-12-21T09:30:00+00:00" });
+    answer('{"id":7}', 200, again);
+    await expect(staffRequest("/thing/", { method: "POST" })).resolves.toEqual({ id: 7 });
+    answer('{"id":7}', 200);
+    await expect(staffRequest("/thing/", { method: "POST", repeatIsError: true })).resolves.toEqual({ id: 7 });
+  });
+});

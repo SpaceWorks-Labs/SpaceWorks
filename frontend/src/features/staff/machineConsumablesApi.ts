@@ -1,4 +1,5 @@
 import { staffRequest } from "../../lib/api";
+import { keyed } from "./eventProgramme/useOperationId";
 
 export type ConsumableMeasurement = "count" | "grams";
 
@@ -55,6 +56,6 @@ export function unlinkMachineConsumable(machineId: number, consumableId: number)
 export function logMachineConsumption(machineId: number, consumableId: number, quantity: string, key: string) {
   return staffRequest<MachineConsumable>(
     `/admin/machines/${machineId}/consumables/${consumableId}/log`,
-    { method: "POST", body: JSON.stringify({ quantity }), headers: { "Idempotency-Key": key } },
+    { method: "POST", body: JSON.stringify({ quantity }), ...keyed(key) },
   );
 }

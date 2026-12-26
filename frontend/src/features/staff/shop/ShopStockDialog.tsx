@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Field, Modal, SegmentedControl } from "../../../components/ui";
 import { staffShopError, type StockMove } from "./staffShopApi";
 import { BoxArt } from "../../../components/BoxSpinner";
-import { useOperationId } from "../eventProgramme/useOperationId";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 
@@ -17,13 +16,12 @@ const ADJUST_KINDS = [{ value: "count", label: t`Shelf count` }, { value: "damag
  * difference to the counted number; damage and internal use take items out. Every move is kept in history.
  */
 export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmit }: {
-  target: StockTarget; mode: Mode; pending: boolean; error: unknown; onClose: () => void; onSubmit: (move: StockMove, key: string) => void;
+  target: StockTarget; mode: Mode; pending: boolean; error: unknown; onClose: () => void; onSubmit: (move: StockMove) => void;
 }) {
   const [kind, setKind] = useState<StockMove["kind"]>(mode === "restock" ? "restock" : "count");
   const [value, setValue] = useState("");
   const [reason, setReason] = useState("");
   useUnsavedWork([value, reason].some(Boolean));
-  const operationId = useOperationId();
   const number = Number(value);
   const valid = value.trim() !== "" && Number.isInteger(number) && (kind === "count" ? number >= 0 : number > 0);
   // Damage and internal use are a signed delta. A count sends what was counted: the server takes the
@@ -41,8 +39,7 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
     <form id="shop-stock" className="grid gap-4" onSubmit={event => {
       event.preventDefault();
       if (!canSubmit) return;
-      const move = kind === "count" ? { kind, counted: number, reason: reason.trim() } : { kind, quantity, reason: reason.trim() };
-      onSubmit(move, operationId([target.variantId, move]));
+      onSubmit(kind === "count" ? { kind, counted: number, reason: reason.trim() } : { kind, quantity, reason: reason.trim() });
     }}>
       <p className="text-sm text-muted">{t`On hand now: `}<span className="font-semibold tabular-nums text-ink">{target.onHand}</span></p>
       {mode === "adjust" ? <SegmentedControl label={t`Why the count changes`} value={kind} options={ADJUST_KINDS} onChange={next => setKind(next as StockMove["kind"])} /> : null}

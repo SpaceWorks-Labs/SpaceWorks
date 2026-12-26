@@ -17,11 +17,12 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.accounts.staff_identity import account_q
 from apps.audit import services as audit
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.servability import is_servable
 
 from .errors import SpaceControlConflict
@@ -85,7 +86,8 @@ def transfer_ownership(actor, makerspace_id, *, email, previous_membership_id=No
     email, roles = _clean(email, previous_outcome, previous_roles)
     invitation = None
     with transaction.atomic(), control_context():
-        space = Makerspace.objects.get(pk=makerspace_id)
+        # The strongest strength first: the staff changes below need it after they have locked accounts.
+        space = lock_makerspace(makerspace_id, role="lock_only")  # admission stays with the staff services
         if not is_servable(space):
             raise SpaceControlConflict("space_not_active", gettext("Ownership can be transferred only in an active space."))
         previous = _previous(space, previous_membership_id)

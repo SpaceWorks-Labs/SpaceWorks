@@ -36,11 +36,12 @@ def _world(slug):
     world = World(slug)
     _open_everything(world.space)
     product = _product(world.space)
-    for number, (membership, amount) in enumerate(((world.near, "1111.11"), (world.far, FAR_AMOUNT)), start=1):
+    for membership, amount in ((world.near, "1111.11"), (world.far, FAR_AMOUNT)):
         _issued_request(world.space, product, membership.user)
         Payment.objects.create(
             makerspace=world.space, member=membership.user, subject_type=Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
-            subject_id=number, amount=Decimal(amount), currency="inr", status=Payment.Status.PENDING)
+            subject_id=membership.pk, amount=Decimal(amount), currency="inr", status=Payment.Status.PENDING,
+            created_by=world.boss)
     return world
 
 

@@ -45,8 +45,9 @@ def _world(slug):
 
 def _charge(world, membership, number, amount, status="pending"):
     payment = Payment.objects.create(
-        makerspace=world.space, member=membership.user, subject_type=Payment.SubjectType.MEMBERSHIP,
-        subject_id=number, amount=Decimal(amount), currency="inr", status=Payment.Status.PENDING)
+        makerspace=world.space, member=membership.user, subject_type=Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
+        subject_id=membership.pk, amount=Decimal(amount), currency="inr", status=Payment.Status.PENDING,
+        created_by=world.boss)
     if status != "pending":
         Payment.objects.filter(pk=payment.pk).update(status=status, stripe_payment_intent_id=f"pi_b09r2_{number}")
         payment.refresh_from_db()

@@ -42,7 +42,7 @@ def test_event_and_booking_names_need_event_and_booking_access():
     starts = timezone.now() + timedelta(days=2)
     event = Event.objects.create(makerspace=space, title="Vinyl night", starts_at=starts, ends_at=starts + timedelta(hours=2))
     room = BookableSpace.objects.create(makerspace=space, name="Print room")
-    booking = Booking.objects.create(space=room, starts_at=starts, ends_at=starts + timedelta(hours=1))
+    booking = Booking.objects.create(space=room, name="Asha", email="asha@example.test", starts_at=starts, ends_at=starts + timedelta(hours=1))
     evening, booked, loose = plan(), plan(), plan()
     EventConsumablePlanContext.objects.create(makerspace=space, plan=evening, event=event)
     BookingConsumablePlanContext.objects.create(makerspace=space, plan=booked, booking=booking)

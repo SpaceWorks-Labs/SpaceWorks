@@ -5,7 +5,7 @@ import pytest
 from apps.accounts import rbac
 from apps.machines.models import Machine
 from apps.machines.report_actor_scope import actor_machine_scope
-from apps.operations.report_definitions_existing import EXISTING_REPORT_DEFINITIONS
+from apps.operations.report_registry import REPORT_DEFINITIONS
 from apps.operations.reports_health import build_fablab_health
 from tests.fixed_roles.test_api_area_scoping_0120_fixes import _machines_world
 
@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.mark.parametrize("key", ["machine-usage", "maintenance-activity", "machine-service", "printer-service", "fablab-health"])
 def test_machine_area_reports_are_keyed_to_manage_machines_not_view_audit(key):
-    definition = next(d for d in EXISTING_REPORT_DEFINITIONS if d.key == key)
+    definition = next(d for d in REPORT_DEFINITIONS if d.key == key)
     assert definition.required_action == rbac.Action.MANAGE_MACHINES
     assert rbac.Action.VIEW_AUDIT not in definition.alternate_actions
 

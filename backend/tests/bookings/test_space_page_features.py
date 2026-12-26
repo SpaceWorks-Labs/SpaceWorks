@@ -28,7 +28,7 @@ def list_url(route, tenant):
 
 @pytest.mark.parametrize("route", LIST_ROUTES)
 @pytest.mark.parametrize("page_size", [24, 200])
-def test_resource_page_query_count_does_not_grow_with_resources(route, page_size, django_assert_num_queries):
+def test_resource_page_query_count_does_not_grow_with_resources(route, page_size, django_assert_max_num_queries):
     tenant, manager, _, resource, _, _ = grant_fixture()
     BookableSpace.objects.bulk_create([
         BookableSpace(makerspace=tenant, name=f"Room {index:03}") for index in range(page_size - 1)
@@ -39,7 +39,7 @@ def test_resource_page_query_count_does_not_grow_with_resources(route, page_size
         first = client.get(url, {"page_size": 1})
         assert first.status_code == 200, first.data
         assert len(first.data["results"]) == 1
-    with django_assert_num_queries(len(queries)):
+    with django_assert_max_num_queries(len(queries)):  # the first request may load one-time state
         response = client.get(url, {"page_size": page_size})
         assert response.status_code == 200, response.data
         assert len(response.data["results"]) == page_size

@@ -61,7 +61,7 @@ def test_approval_waits_for_loans_and_money_at_this_space_only():
     row.refresh_from_db()
     assert (membership.status, row.status) == ("active", "requested")
     type(loan).objects.filter(pk=loan.pk).delete()
-    type(charge).objects.filter(pk=charge.pk).delete()
+    type(charge).objects.filter(pk=charge.pk).update(status="paid")  # settled: a charge is never deleted
     done = client.post(approve, {}, format="json")
     assert done.status_code == 200, done.content
     assert done.json()["blockers"] == []

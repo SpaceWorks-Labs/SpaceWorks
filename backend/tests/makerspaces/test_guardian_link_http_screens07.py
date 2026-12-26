@@ -27,8 +27,10 @@ def mails(monkeypatch):
 
 def _account(name, email):
     account = user(name)
-    account.email, account.email_verified_at = email, timezone.now()
-    account.save(update_fields=["email", "email_verified_at"])
+    account.email = email
+    account.save(update_fields=["email"])  # a new address always loses its confirmation
+    account.email_verified_at = timezone.now()
+    account.save(update_fields=["email_verified_at"])
     return account
 
 

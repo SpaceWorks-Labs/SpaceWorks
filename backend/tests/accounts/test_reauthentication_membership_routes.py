@@ -38,7 +38,9 @@ def mutation(operation, space):
     if operation in {"approve", "revoke_request"}:
         row = MembershipRequest.objects.create(
             user=target, makerspace=space, invite_email=target.email, assigned_role=role,
-            kind="invite", state="invited")
+            # Staff approve a request; an invitation waits for the person (2255).
+            **({"kind": "request", "state": "requested"} if operation == "approve"
+               else {"kind": "invite", "state": "invited"}))
     routes = {
         "invite": ("admin-membership-invitations", {"makerspace_id": space.pk},
                    {"invite_email": target.email, "role_id": role.pk}),
@@ -66,6 +68,7 @@ def test_membership_mutations_require_proof_from_this_session(manager, operation
     client.force_authenticate(actor, token=req.auth)
     before_audits = set(AuditLog.objects.values_list("pk", flat=True))
     before_requests = set(MembershipRequest.objects.values_list("pk", flat=True))
+    before_state = row.state if row else None
     response = client.post(url, body, format="json")
     if proof != "recent":
         assert response.status_code == 403
@@ -74,7 +77,7 @@ def test_membership_mutations_require_proof_from_this_session(manager, operation
         assert set(MembershipRequest.objects.values_list("pk", flat=True)) == before_requests
         if row:
             row.refresh_from_db()
-            assert row.state == "invited"
+            assert row.state == before_state
         if membership:
             membership.refresh_from_db()
             assert membership.status == "active" and membership.assigned_role_id == role.pk
@@ -119,8 +122,9 @@ def test_recent_proof_does_not_expand_membership_tenant_scope(manager, operation
     else:
         assert not MakerspaceMembership.objects.filter(user=target, makerspace=foreign).exists()
     if row:
+        before_state = row.state
         row.refresh_from_db()
-        assert row.state == "invited"
+        assert row.state == before_state
     else:
         assert not MembershipRequest.objects.filter(user=target, makerspace=foreign).exists()
 

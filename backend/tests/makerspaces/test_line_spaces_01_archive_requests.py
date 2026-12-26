@@ -17,7 +17,7 @@ def test_archive_request_check_only_queries_existence_of_history(monkeypatch):
     monkeypatch.setattr(archive_requests, "schedule_created", lambda pk: None)
     MakerspaceArchiveRequest.objects.create(
         makerspace=makerspace, requested_by=actor, reason="Old request",
-        status=MakerspaceArchiveRequest.Status.WITHDRAWN,
+        status=MakerspaceArchiveRequest.Status.WITHDRAWN, resolved_at=timezone.now(),
     )
     MakerspaceArchiveRequest.objects.filter(makerspace=makerspace).update(
         requested_at=timezone.now() - timedelta(hours=2),

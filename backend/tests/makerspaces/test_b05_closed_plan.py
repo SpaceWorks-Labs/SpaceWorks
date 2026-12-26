@@ -41,7 +41,8 @@ def test_a_closed_default_plan_refuses_a_member_manager_too(path):
 
 def test_an_application_made_before_the_plan_closed_cannot_be_approved():
     makerspace, manager, applicant, plan, _ = _setup("approval")
-    row = request_membership(applicant, makerspace).request
+    assert request_membership(applicant, makerspace).state == "requested"
+    row = MembershipRequest.objects.get(makerspace=makerspace, user=applicant)
     _close(plan)
     _refused(lambda: approve_request(manager, row, member_role(makerspace)))
     assert not MakerspaceMembership.objects.filter(makerspace=makerspace, user=applicant).exists()

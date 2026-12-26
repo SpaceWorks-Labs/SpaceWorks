@@ -45,13 +45,19 @@ def test_nobody_logs_or_approves_their_own_hours(superadmin):
     makerspace = _ready(f"b06-self-{int(superadmin)}")
     actor = (person("b06-root", superadmin=True) if superadmin
              else staff_account(makerspace, "b06-boss", "space_manager"))
-    _join(makerspace, actor)
+    if not superadmin:  # a platform account never holds a membership, so it is no member to log hours for
+        _join(makerspace, actor)
     client = authenticated_client(actor)
     refused = client.post(_url(makerspace), _log(actor), format="json")
-    assert refused.status_code == 403 and refused.data["code"] == "self_verification_forbidden"
+    assert (refused.status_code, refused.data["code"]) == (
+        (404, "not_found") if superadmin else (403, "self_verification_forbidden"))
     assert not VolunteerHourEntry.objects.exists()
 
-    entry = volunteer_hours.log_hours(actor, makerspace, actor, minutes=60, worked_on=timezone.localdate())
+    if superadmin:  # an entry from before the account became a platform account
+        entry = VolunteerHourEntry.objects.create(makerspace=makerspace, member=actor, submitted_by=actor,
+                                                  minutes=60, worked_on=timezone.localdate())
+    else:
+        entry = volunteer_hours.log_hours(actor, makerspace, actor, minutes=60, worked_on=timezone.localdate())
     decide = _url(makerspace, f"volunteer-hours/{entry.pk}/decide")
     refused = client.post(decide, {"approve": True}, format="json")
     assert refused.status_code == 403 and refused.data["code"] == "self_verification_forbidden"

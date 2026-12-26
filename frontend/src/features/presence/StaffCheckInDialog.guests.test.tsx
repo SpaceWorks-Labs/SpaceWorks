@@ -81,6 +81,6 @@ describe("StaffCheckInDialog with guest passes", () => {
     fireEvent.click(await screen.findByRole("radio", { name: /Ada/ }));
     expect(screen.queryByLabelText("Waiver accepted at the desk")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Check in$/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("hasn't accepted the waiver");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This member hasn't accepted this space's current waiver. Ask them to accept it in their member area, then check them in.");
   });
 });

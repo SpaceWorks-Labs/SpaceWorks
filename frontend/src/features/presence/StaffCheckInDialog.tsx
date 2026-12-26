@@ -86,9 +86,11 @@ export function StaffCheckInDialog({ makerspaceId, presets, onClose, onDone }: {
       <div className="grid gap-2"><span className="text-sm font-semibold text-ink">{t`Duration`}</span>
         <SegmentedControl fullWidth label={t`Duration`} value={String(minutes)} onChange={(value) => setMinutes(Number(value))}
           options={presets.map((value) => ({ value: String(value), label: presetLabel(value) }))} /></div>
-      {checkIn.error ? <p role="alert" className="text-sm text-danger">{waiverRefused
+      {checkIn.error ? <p role="alert" className="text-sm text-danger">{waiverRefused && chosen?.guest
         ? t`This guest hasn't accepted the waiver. Once they have read and accepted it, tick "Waiver accepted at the desk" and try again.`
-        : presenceErrorText(checkIn.error).text}</p> : null}
+        : waiverRefused // decision 2368: a member, a moved one included, accepts the space's current waiver themselves
+          ? t`This member hasn't accepted this space's current waiver. Ask them to accept it in their member area, then check them in.`
+          : presenceErrorText(checkIn.error).text}</p> : null}
     </div>
   </Modal>;
 }

@@ -44,12 +44,12 @@ EXPLICIT_AUTHORITY_FIELDS = {
     ("makerspaces.MakerspaceMembership", "assigned_role"): "Remapped only to the target Member role.",
     ("makerspaces.MakerspaceMembership", "status"): "Preserved only as inert pending-membership evidence until target proof.",
     ("makerspaces.MakerspaceMembership", "accepted_waiver"): (
-        "The member's own acceptance of the tenant's waiver, remapped within the same space; it grants no membership "
-        "or staff authority, applies only after target proof, and is cleared for a walk-in identity."
+        "Cleared on import for every membership, a linked person included (decision 2368); the person accepts "
+        "again here. It grants no membership or staff authority."
     ),
     ("makerspaces.MakerspaceMembership", "witnessed_waiver"): (
-        "A witnessed acceptance of the tenant's waiver, remapped within the same space; it grants no membership "
-        "or staff authority, applies only after target proof, and is cleared for a walk-in identity."
+        "Cleared on import for every membership, a linked person included (decision 2368); the person accepts "
+        "again here. It grants no membership or staff authority."
     ),
     ("makerspaces.MakerspaceRole", "makerspace"): "Target-seeded role ownership boundary.",
     ("makerspaces.MakerspaceRole", "slug"): "Identifies the target-seeded Member role.",

@@ -10,7 +10,6 @@ from .closure_references import (
     MOVABLE_ROW_REFERENCES,
     MissingReferenceDisposition,
 )
-from .identity_resolution import decision_for_source_user
 from .insertion_errors import PrimaryKeyMapUnavailable
 from .target_projection import FK_POLICIES, ReferenceDisposition
 
@@ -78,10 +77,13 @@ def _null_with_provenance(label, field_name, source, references):
 
 
 def _clear_walk_in_waiver_evidence(label, source, row, job):
+    """Decision 2368: no imported membership arrives with a waiver acceptance, a linked one included.
+
+    The person never accepted anything on this server, and the old server's operator could have written the
+    acceptance, so it is cleared and the person accepts once more, like an event host waiver. The name is kept
+    (2157) from when it cleared walk-ins only. A full database dump keeps it: there the accounts move too.
+    """
     if label != "makerspaces.MakerspaceMembership":
-        return
-    decision = decision_for_source_user(job, source["user_id"])
-    if decision.identity_resolution != decision.IdentityResolution.CREATE_WALK_IN:
         return
     for name in (
         "waiver_accepted_at", "waiver_version_accepted", "accepted_waiver",

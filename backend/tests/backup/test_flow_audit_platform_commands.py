@@ -97,7 +97,7 @@ def test_the_portable_import_refuses_a_missing_archive_bad_decisions_and_an_unkn
         with pytest.raises(CommandError, match="decisions_unreadable"):
             call_command("import_portable_tenant_dump", f"--archive={archive}", f"--sha256={digest}",
                          f"--actor-id={root.pk}", f"--decisions={decisions}", stdout=io.StringIO())
-        with pytest.raises(CommandError, match="Import refused"):
+        with pytest.raises(CommandError, match="active platform superadmin"):
             call_command("import_portable_tenant_dump", f"--archive={archive}", f"--sha256={digest}",
                          "--actor-id=999999", stdout=io.StringIO())
     assert not TenantImportJob.objects.exists()

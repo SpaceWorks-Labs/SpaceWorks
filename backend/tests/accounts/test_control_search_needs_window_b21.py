@@ -11,9 +11,10 @@ from apps.accounts.models import User
 from apps.accounts.models_password_reset import PasswordResetEnvelope
 from apps.hardware_requests.return_models import ReturnEvent
 from apps.makerspaces.models import MakerspaceMembership, PendingImportedMembership
+from apps.payments.models_ledger_entries import LedgerEntry
 from config import admin_personal_search
 from config.admin_personal_search import PersonalSearchMixin, _personal_field, is_personal_path
-from tests.accounts.control_page_columns import PERSONAL_WITH_REASON
+from tests.accounts.control_page_columns import PERSONAL_WITH_REASON, TEXT, shown_text
 
 CONTACT = re.compile(r"(^|_)(emails?|phone)(_|$)")
 
@@ -129,6 +130,43 @@ def test_the_page_says_in_one_line_why(ask, monkeypatch, term, said):
 def test_anybody_but_a_platform_administrator_searches_as_before(monkeypatch):
     page = admin.site._registry[MakerspaceMembership]
     assert "user__email" in page.get_search_fields(SimpleNamespace(user=None))
+
+
+#: The sign-in log is read as it is; this column holds only a one-way hash of a session.
+HASHES = {("axes.AccessLog", "session_hash")}
+
+
+def _text_columns(model):
+    return [field for field in model._meta.concrete_fields if isinstance(field, TEXT) and not field.primary_key]
+
+
+def test_a_text_column_a_page_leaves_out_cannot_be_filtered_by_hand(ask, monkeypatch):
+    """r9 F1: every /control/ page, so a new hidden column is covered without a list."""
+    request, open_ways, refused = ask(), [], set()
+    shown = shown_text(monkeypatch)
+    for model, page in admin.site._registry.items():
+        label = model._meta.label
+        offered = {entry[0] if isinstance(entry, (list, tuple)) else entry for entry in page.get_list_filter(request)}
+        offered |= {name.lstrip("^=@") for name in page.get_search_fields(request)}
+        for field in _text_columns(model):
+            allowed = page.lookup_allowed(f"{field.name}__icontains", "a", request)
+            if not allowed:
+                refused.add((label, field.name))
+            # A column with choices holds a code, not words; the page list does not name those.
+            elif field.name not in shown[label] | offered and not field.choices \
+                    and (label, field.name) not in HASHES:
+                open_ways.append((label, field.name))
+    assert not open_ways, "\n".join(map(str, open_ways))
+    assert {("payments.LedgerEntry", "counterparty"), ("payments.RefundCase", "member_reason"),
+            ("shop.ShopOrder", "pickup_code"), ("hardware_requests.PublicProblemReport", "triage_note"),
+            ("hardware_requests.HardwareRequest", "issue_remark"), ("accounts.User", "password"),
+            ("oauth2_provider.Grant", "code")} <= refused
+
+
+def test_a_shown_column_and_an_id_can_still_be_filtered_by_hand(ask):
+    page = admin.site._registry[LedgerEntry]
+    for lookup in ("description__icontains", "kind__exact", "entry_date__year", "makerspace__id__exact", "pk__in"):
+        assert page.lookup_allowed(lookup, "1", ask()), lookup
 
 
 def test_a_page_with_a_search_keeps_one_column_without_a_window(ask):

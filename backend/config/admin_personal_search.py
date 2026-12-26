@@ -2,14 +2,17 @@
 
 A masked column still tells whether a person exists when it can be searched, so without a window the search leaves those
 columns out and says so. With one, they are searched in the rows the window covers. A masked column is never offered for
-filtering or sorting, and a hand-written ``?email__startswith=`` is refused.
+filtering or sorting. A hand-written filter (``?email__startswith=``) works only on what the page itself shows, searches or
+offers as a filter, and on ids: a column that is left out would otherwise still find a person, or a secret letter by letter.
 """
 from django.contrib import admin, messages
+from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import FieldDoesNotExist
 from django.db.models import Q
 from django.utils.translation import gettext
 
 from apps.accounts.platform_authority import is_platform_superadmin
+from config.admin_display import is_secret_name
 
 _ALL_FIELDS = "_search_personal_fields"
 
@@ -82,8 +85,33 @@ class PersonalSearchMixin:
             delattr(request, _ALL_FIELDS)
         return queryset.filter(Q(pk__in=found.order_by().values("pk")) | Q(pk__in=more.order_by().values("pk"))), False
 
+    #: Credentials whose name does not say so; ``is_secret_name`` knows the rest.
+    never_filtered = ()
+
+    def _offered_names(self, request):
+        """(columns whose value the page shows, names it filters or searches by)."""
+        filters = [entry[0] if isinstance(entry, (list, tuple)) else entry for entry in self.get_list_filter(request)]
+        offered = {name if isinstance(name, str) else getattr(name, "parameter_name", None) for name in filters}
+        offered |= {name.lstrip("^=@") for name in self.get_search_fields(request)} | {self.date_hierarchy}
+        shown = set()
+        for name in (*self.get_list_display(request), *flatten_fieldsets(self.get_fieldsets(request))):
+            display = getattr(self, name, None) if isinstance(name, str) else name
+            shown |= {str(name).removeprefix("json__"), getattr(display, "admin_order_field", None)}
+        return shown, offered
+
+    def filters_by(self, lookup, request):
+        """Whether this page may be filtered by one of the model's own columns."""
+        try:
+            field = self.model._meta.get_field(lookup.split("__")[0])
+        except FieldDoesNotExist:  # "pk", or the parameter of a hand-written filter
+            return True
+        if field.is_relation or field.primary_key:  # Django itself refuses to go through a relation the page does not offer
+            return True
+        shown, offered = self._offered_names(request)
+        return field.name in offered or field.name in shown and not (is_secret_name(field.name) or field.name in self.never_filtered)
+
     def lookup_allowed(self, lookup, value, request=None):
-        if is_personal_path(self.model, lookup):
+        if is_personal_path(self.model, lookup) or not self.filters_by(lookup, request):
             return False
         return super().lookup_allowed(lookup, value, request)
 

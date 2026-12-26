@@ -30,7 +30,7 @@ class ViewOnlyRefreshTokenAdmin(_ViewOnly, RefreshTokenAdmin):
 
 
 class ViewOnlyGrantAdmin(_ViewOnly, GrantAdmin):
-    pass
+    never_filtered = ("code",)
 
 
 class ViewOnlyIDTokenAdmin(_ViewOnly, IDTokenAdmin):

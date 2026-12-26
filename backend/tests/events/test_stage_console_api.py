@@ -40,7 +40,7 @@ def test_publish_then_activate_is_offered_and_the_list_drives_an_extension(stage
 
     registration, application = participant(stage_env)
     row.refresh_from_db()
-    with outer(stage_env) as locks:
+    with outer(stage_env) as (_event, locks):
         activate_locked(definition=row, locks=locks, due_at=stage_env.now + timedelta(days=2),
                         subject=Participant(stage_env.event, stage_env.owner.pk, registration, application))
     listed = client.get(reverse("admin-event-stage-assignment-list", args=[stage_env.event.pk])).data["results"][0]

@@ -52,7 +52,9 @@ def assert_success_once(env, row, data):
     response = send(env, row, data)
     assert (response.status_code, response.data.get("code")) == (200, None)
     row.refresh_from_db()
-    assert (row.title, row.version) == ("Updated checklist", data["expected_version"] + 1)
+    # A published form keeps its title until the next Publish; the new one waits as the draft.
+    assert (row.title, row.draft_settings, row.version) == (
+        "checklist", {"title": "Updated checklist"}, data["expected_version"] + 1)
     assert MakerspaceEncryptionKey.objects.filter(makerspace=env.space, status="active").count() == 1
     assert AuditLog.objects.filter(makerspace=env.space, action="encryption.dek_created").count() == 1
     assert AuditLog.objects.filter(makerspace=env.space, action="event.stage_form.configured").count() == 1

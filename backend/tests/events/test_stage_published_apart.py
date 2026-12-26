@@ -56,7 +56,7 @@ def test_activation_uses_the_published_revision_until_republished(stage_env):  #
     registration, application = participant(stage_env)
     row = EventStageForm.objects.get(pk=row.pk)
     assert row.current_revision_id != first.pk
-    with outer(stage_env) as locks:
+    with outer(stage_env) as (_event, locks):
         assignment = activate_locked(definition=row, locks=locks, due_at=stage_env.now + timedelta(days=2),
             subject=Participant(stage_env.event, stage_env.owner.pk, registration, application))
     assert assignment.pinned_form_revision_id == first.pk

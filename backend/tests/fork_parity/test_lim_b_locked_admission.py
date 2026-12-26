@@ -45,6 +45,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def test_qr_creation_preserves_validation_and_conceals_foreign_tenants(route, payload, field, code, state):
     space = world("lim-b-qr-validation", {"qr_management"})
     manager = bearer_client(make_member("lim-b-qr-manager", space))
+    keeper = bearer_client(make_member("lim-b-qr-keeper", space, membership_role="inventory_manager"))
     outsider = bearer_client(make_member("lim-b-qr-outsider", make_space("lim-b-qr-other")))
     url = reverse(route)
     audit_before = AuditLog.objects.filter(makerspace=space).count()
@@ -56,12 +57,14 @@ def test_qr_creation_preserves_validation_and_conceals_foreign_tenants(route, pa
 
     _lock(space, state)
     locked = manager.post(url, {"makerspace_id": space.pk, **payload}, format="json")
+    # Whoever runs the space is told of every lock (423), a pause too, so a wrong body reads as on any other day.
+    assert (locked.status_code, locked.data[field][0].code) == (400, code), locked.content
+    assert locked.content == ordinary.content
     if state == "suspended":
-        assert (locked.status_code, locked.json()["code"]) == (404, "not_found"), locked.content
-        assert locked.content == missing.content
-    else:
-        assert (locked.status_code, locked.data[field][0].code) == (400, code), locked.content
-        assert locked.content == ordinary.content
+        # Staff without the whole space hear nothing of the pause: the answer is the one for a missing space.
+        concealed = keeper.post(url, {"makerspace_id": space.pk, **payload}, format="json")
+        absent = keeper.post(url, {"makerspace_id": MISSING, **payload}, format="json")
+        assert (concealed.status_code, concealed.content) == (absent.status_code, absent.content)
     hidden = outsider.post(url, {"makerspace_id": space.pk, **payload}, format="json")
     assert (hidden.status_code, hidden.json()["code"]) == (404, "not_found"), hidden.content
     assert hidden.content == missing.content

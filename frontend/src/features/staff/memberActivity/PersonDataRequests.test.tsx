@@ -45,3 +45,15 @@ it("opens a walk-in's file to hand it over, and hides erasure where it cannot be
   expect(await screen.findByRole("link", { name: "Download ZIP" })).toHaveAttribute("href", "https://files.example.test/one.zip");
   expect(screen.queryByRole("button", { name: "Record an erasure request" })).toBeNull();
 });
+
+it("gives the operator the link to send the person while the space is paused", async () => {
+  const link = "https://makers.example.test/member/your-data/4/j1";
+  show({ can_download: false, can_record_erasure: false, person_link: link, latest: job });
+  expect(await screen.findByRole("link", { name: link })).toHaveAttribute("href", link);
+  expect(screen.getByText(/Send them this link/)).toBeVisible();
+});
+
+it("shows why the latest export was prepared", async () => {
+  show({ can_download: false, can_record_erasure: false, latest_reason: "Asked by e-mail on 3 March", latest: job });
+  expect(await screen.findByText("Why it was prepared: Asked by e-mail on 3 March")).toBeVisible();
+});

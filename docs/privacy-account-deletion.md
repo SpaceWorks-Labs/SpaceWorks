@@ -29,6 +29,10 @@ open they need the staff, who cannot record anything in either state.
 3. Choose **Suspend** or **Make read-only** again if it is still needed.
 4. Ask the person to press **Refresh deletion check**.
 
+**A person asks for a copy of their data from a paused space.** Open the person under **Members** in the console of the space,
+choose **Prepare this person's data export**, and send them the link that appears there when the file is ready. They sign in and
+download that one file; the space itself stays closed to them, and you cannot open the file.
+
 **The space is "temporarily unavailable" for longer than a day.** A move that was given up left it paused. End the pause:
 **Move a space**, last step, **Reopen**.
 

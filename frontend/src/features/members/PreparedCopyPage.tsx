@@ -3,8 +3,10 @@ import { useMutation } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { CenteredCardLayout } from "../../components/layouts";
 import { ErrorBlock } from "../../components/ui";
+import { StructuredApiError } from "../../lib/api/errors";
 import { formatTime } from "../../lib/format";
 import { sessionUnknownState, useSessionCheck } from "../auth/sessionCheck";
+import { PausedCopyHint } from "../platformNotices/OperatorContact";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 import { exportDownload } from "./memberAccountApi";
 
@@ -26,6 +28,8 @@ export function PreparedCopyPage() {
     content={<div className="grid gap-3">
       <button type="button" className="desk-button-brand" disabled={download.isPending} onClick={() => download.mutate()}>{t`Prepare download link`}</button>
       <ErrorBlock error={download.error} />
+      {/* The space is paused and this file is not one the operator prepared: say who can make one (decision 2365). */}
+      {download.error instanceof StructuredApiError && download.error.code === "space_suspended" ? <PausedCopyHint /> : null}
       {download.data ? <p className="flex flex-wrap items-center gap-3 text-sm text-muted"><a className="desk-button-primary w-full sm:w-auto" href={download.data.url} rel="noreferrer">{t`Download ZIP`}</a>
         <span>{t`This link expires at ${ph({ expiresAt: formatTime(download.data.expires_at) })}.`}</span></p> : null}
     </div>} />;

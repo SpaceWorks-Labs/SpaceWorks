@@ -5,6 +5,7 @@ and record an erasure request into the queue the member's own requests use. A me
 here: it lands in their own Your data. Only a walk-in, who cannot sign in, is handed theirs by staff.
 """
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
@@ -14,12 +15,14 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.admin_api.privacy_export_reason import prepared_reason
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.constants import PRIVATE_NO_STORE
 from apps.data_export import storage
 from apps.data_export.models import DataExportJob
+from apps.data_export.paused_download import person_link
 from apps.data_export.serializers import DataExportDownloadUrlSerializer
 from apps.data_export.subject_services import create_subject_export, signed_download, subject_jobs
 from apps.data_export.subject_views import enqueue
@@ -49,6 +52,9 @@ class StaffDataExportSerializer(serializers.ModelSerializer):
 class StaffDataExportStateSerializer(serializers.Serializer):
     can_download = serializers.BooleanField(help_text="True only for a walk-in, who has no account to open the file in.")
     latest = StaffDataExportSerializer(allow_null=True)
+    latest_reason = serializers.CharField(allow_blank=True, help_text="Why staff prepared the latest export, as typed then.")
+    person_link = serializers.CharField(allow_blank=True, help_text="Set only for a finished file in a paused space: "
+                                        "the page where this person signs in and downloads it. Send it to them.")
     can_record_erasure = serializers.BooleanField(
         help_text="Erasure requests are on here, the person has a membership and no request is waiting.")
 
@@ -71,10 +77,14 @@ def _person(actor, space, user_id):
 
 def _state(actor, space, user):
     memberships = MakerspaceMembership.objects.filter(makerspace=space, user=user)
+    latest = subject_jobs(actor, user, space.pk).filter(prepared_by_staff=True).first()
+    ready = (latest is not None and latest.status == DataExportJob.Status.AVAILABLE and latest.expires_at > timezone.now()
+             and not user.is_walk_in)
     return {"can_record_erasure": feature_enabled(space, "membership.erasure") and memberships.exists()
             and not MembershipErasureRequest.objects.filter(membership__in=memberships, status="requested").exists(),
             "can_download": user.is_walk_in,
-            "latest": subject_jobs(actor, user, space.pk).filter(prepared_by_staff=True).first()}
+            "person_link": person_link(space, latest) if ready else "", "latest": latest,
+            "latest_reason": prepared_reason(space, latest)}
 
 
 class MemberDataExportView(APIView):

@@ -10,14 +10,22 @@ import { formatDateTime, formatTime } from "../../../lib/format";
 import { lifecycleKeys } from "../membershipLifecycleApi";
 
 // Hand-typed from backend/apps/admin_api/views_member_privacy_requests.py until the client is regenerated.
-type Prepared = { id: string; status: "pending" | "running" | "available" | "failed"; created_at: string; expires_at: string };
-type State = { can_download: boolean; can_record_erasure: boolean; latest: Prepared | null };
+type Prepared = { failure_code?: string; id: string; status: "pending" | "running" | "available" | "failed"; created_at: string; expires_at: string };
+type State = { can_download: boolean; can_record_erasure: boolean; person_link?: string; latest_reason?: string; latest: Prepared | null };
 type Ask = "export" | "erasure";
 
 function statusOf(job: Prepared): { label: string; tone: "success" | "danger" | "neutral" | "warn" } {
   if (job.status === "failed") return { label: t`Failed`, tone: "danger" };
   if (job.status !== "available") return { label: t`Preparing`, tone: "warn" };
   return new Date(job.expires_at).getTime() <= Date.now() ? { label: t`Expired`, tone: "neutral" } : { label: t`Ready`, tone: "success" };
+}
+
+/** Why a file was not made, and what to do; staff see it because nobody else is told (persona-fx-setup-r3 F5). */
+function failureText(code: string | undefined) {
+  if (code === "quota_exceeded") return t`This space reached its data export limit, so no file was made.`;
+  if (code === "deadline_exceeded") return t`The export took too long, so no file was made. You can prepare it again.`;
+  if (code === "storage_error") return t`The file could not be stored. You can prepare it again.`;
+  return t`The export failed, so no file was made. You can prepare it again.`;
 }
 
 /**
@@ -45,7 +53,7 @@ export function PersonDataRequests({ makerspaceId, userId }: { makerspaceId: num
   const file = useMutation({ mutationFn: (id: string) =>
     staffRequest<{ url: string; expires_at: string }>(`${base}/data-export/${id}/download`, { method: "POST" }) });
   if (!state.data) return null;
-  const { latest, can_download: walkIn, can_record_erasure: canErase } = state.data;
+  const { latest, can_download: walkIn, can_record_erasure: canErase, person_link: personLink, latest_reason: preparedReason } = state.data;
   const status = latest ? statusOf(latest) : null;
   const open = (kind: Ask) => { setReason(""); send.reset(); setAsking(kind); };
   const exporting = asking === "export";
@@ -58,9 +66,13 @@ export function PersonDataRequests({ makerspaceId, userId }: { makerspaceId: num
     </div>
     {latest && status ? <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
       {t`Data export of ${ph({ preparedAt: formatDateTime(latest.created_at) })}`}<StatusPill tone={status.tone} label={status.label} /></p> : null}
+    {latest && preparedReason ? <p className="break-words text-sm text-muted">{t`Why it was prepared: ${ph({ reason: preparedReason })}`}</p> : null}
+    {latest?.status === "failed" ? <p className="text-sm text-danger">{failureText(latest.failure_code)}</p> : null}
     {latest && status?.tone === "success" ? walkIn
       ? <button type="button" className="desk-button w-fit" disabled={file.isPending} onClick={() => file.mutate(latest.id)}>{t`Prepare download link`}</button>
       : <p className="text-sm text-muted">{t`The file is in this person's own account, under Your data. Staff can't open it.`}</p> : null}
+    {personLink ? <div className="grid gap-1 text-sm text-ink"><p>{t`This space is paused, so the person can't open Your data there. Send them this link. They sign in and download the file.`}</p>
+      <a className="min-h-11 break-all py-2 underline" href={personLink}>{personLink}</a></div> : null}
     {file.data ? <p className="flex flex-wrap items-center gap-3 text-sm text-muted">
       <a className="desk-button-primary" href={file.data.url} rel="noreferrer">{t`Download ZIP`}</a>
       <span>{t`This link expires at ${ph({ expiresAt: formatTime(file.data.expires_at) })}.`}</span></p> : null}
@@ -75,7 +87,8 @@ export function PersonDataRequests({ makerspaceId, userId }: { makerspaceId: num
           {send.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : exporting ? t`Prepare export` : t`Record request`}</button>
       </div>}>
       <div className="grid gap-3">
-        <p className="text-sm text-ink">{!exporting ? t`Nothing is erased yet. The request joins your erasure requests, where you approve or reject it.`
+        <p className="text-sm text-ink">{!exporting ? walkIn ? t`Nothing is erased yet. The request joins your erasure requests, where you approve or reject it.`
+          : t`Nothing is erased yet. This person is told now, so they can withdraw a request they did not make. You approve or reject it in your erasure requests.`
           : walkIn ? t`This person has no sign-in, so you can download the file here and hand it over.`
             : t`This person is told when the file is ready and downloads it from their own account.`}</p>
         <Field label={t`How and when did they ask?`} hint={t`For example: request received by email on 3 March. Kept in the audit log.`}>

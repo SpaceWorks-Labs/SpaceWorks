@@ -23,7 +23,7 @@ from apps.events.contributions import ports as contributor_ports
 from apps.events.contributions.models_roles import EventGrantEntitlement, EventRoleAssignment
 from apps.events.contributions.runtime import ContributorPorts
 from apps.events.models import EventStaffGrant, EventStaffGrantInvite
-from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from tests.events.collab_helpers import client_for, make_staff
 from tests.events.staff_grant_helpers import set_grant_permissions
 from tests.events.ticketing_helpers import account, event_space, open_event
@@ -48,7 +48,10 @@ def person(name):
 def space_member(w, name):
     """Staff may only name an account that already belongs to the space or the event (aud-security F1)."""
     user = person(name)
-    MakerspaceMembership.objects.create(user=user, makerspace=w.space, status="active")
+    MakerspaceMembership.objects.create(
+        user=user, makerspace=w.space, status="active", role=MakerspaceMembership.Role.CUSTOM,
+        assigned_role=MakerspaceRole.objects.get(makerspace=w.space, slug="member"),
+    )
     return user
 
 

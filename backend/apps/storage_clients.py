@@ -8,6 +8,9 @@ from botocore.config import Config
 from django.conf import settings
 
 
+# Every storage call ends: botocore's own defaults (60 s, five attempts) let a dead store hold a request for minutes.
+TRANSPORT = {"connect_timeout": 5, "read_timeout": 20, "retries": {"total_max_attempts": 3}}
+
 _qualifying = ContextVar("storage_qualification", default=False)
 
 
@@ -24,9 +27,10 @@ def s3_client(service, **kwargs):
     if service != "s3":
         raise ValueError("This factory only accepts S3 clients.")
     from apps.storage_capabilities.budget import client_options
+    kwargs["config"] = Config(**TRANSPORT).merge(kwargs.get("config") or Config())
     options = client_options()
     if options:
-        kwargs["config"] = (kwargs.get("config") or Config()).merge(Config(**options))
+        kwargs["config"] = kwargs["config"].merge(Config(**options))
     # Independent audit/offsite credentials must not acquire the private token.
     if kwargs.get("aws_access_key_id") == settings.AWS_ACCESS_KEY_ID:
         token = getattr(settings, "AWS_SESSION_TOKEN", "")

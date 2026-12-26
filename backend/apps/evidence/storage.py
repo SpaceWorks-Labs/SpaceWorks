@@ -11,6 +11,7 @@ from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.db import transaction
 
+from apps.storage_clients import TRANSPORT
 from apps.evidence.image_validation import allowed_mime_for_key, detect_mime_for_key
 from apps.object_storage import delete_all_versions, deletion_contract
 from apps.storage_capabilities import CapabilityError, capabilities_for
@@ -50,7 +51,7 @@ def _s3_client(endpoint_url):
         config=Config(
             signature_version=settings.AWS_S3_SIGNATURE_VERSION,
             s3={"addressing_style": settings.AWS_S3_ADDRESSING_STYLE},
-            **client_options(),
+            **{**TRANSPORT, **client_options()},
         ),
     )
 

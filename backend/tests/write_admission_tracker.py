@@ -383,7 +383,7 @@ MUTATION = re.compile(
     rf"\b(?P<verb>INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:ONLY\s+)?"
     rf"(?P<target>(?:{NAME}\s*\.\s*)?(?P<table>{NAME}))", re.I,
 )
-TOKEN = re.compile(rf"{LEXICAL}|[(),=]|[a-z_]\w*", re.I | re.S)
+TOKEN = re.compile(rf"{LEXICAL}|[(),=\[\]]|[a-z_]\w*", re.I | re.S)
 FIRST_CTE = re.compile(
     rf"WITH\s+{NAME}(?:\s*\(\s*{NAME}(?:\s*,\s*{NAME})*\s*\))?\s+AS\s*(?P<opening>\()\s*", re.I,
 )
@@ -442,11 +442,11 @@ def _top_tokens(sql):
     depth = 0
     for match in TOKEN.finditer(sql):
         value = match[0]
-        if value == ")":
+        if value in (")", "]"):
             depth -= 1
         if not depth:
             yield match
-        if value == "(":
+        if value in ("(", "["):  # ARRAY[...] commas are not value separators
             depth += 1
 
 

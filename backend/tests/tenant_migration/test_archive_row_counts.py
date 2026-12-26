@@ -39,7 +39,8 @@ def test_a_difference_is_refused_and_named(tmp_path, counts, words):
         require_every_counted_row(archive)
 
 
-def test_the_import_checks_the_counts_before_it_writes_anything(tmp_path, monkeypatch):
+def test_the_import_checks_the_counts_before_it_writes_anything(tmp_path, monkeypatch, settings):
+    settings.PII_ENCRYPTION_ENABLED = True
     _archive(tmp_path, {BOXES: 3})
     monkeypatch.setattr(materialization, "prepare_import_objects", lambda *_args: pytest.fail("the import went on"))
     failed = []

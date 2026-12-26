@@ -147,6 +147,7 @@ def real_archive(portable_tree, tmp_path, settings):
     ).stdout.strip()
     settings.TENANT_MIGRATION_AGE_IDENTITY_FILE = str(identity)
     settings.TENANT_MIGRATION_AGE_RECIPIENT = recipient
+    settings.PII_ENCRYPTION_ENABLED = True  # a moved space is only taken by a server that encrypts
     bundle = io.BytesIO()
     with tarfile.open(fileobj=bundle, mode="w") as archive:
         for path in sorted(portable_tree.root.rglob("*")):

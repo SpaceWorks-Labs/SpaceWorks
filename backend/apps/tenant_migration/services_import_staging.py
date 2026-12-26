@@ -24,6 +24,7 @@ from .insertion_errors import TenantInsertionError
 from .models_import_job import TenantImportJob
 from .protocol_errors import ImportStateError, TenantMigrationProtocolError
 from .services_import_job import _require_superadmin
+from .target_encryption import TargetEncryptionOff, require_target_encryption
 
 logger = logging.getLogger(__name__)
 STAGING_LEASE_DURATION = timedelta(hours=6)
@@ -173,7 +174,9 @@ def _publish_staging(job_id, token, output, manifest, source, source_identity, u
 
 def _persist_staging_failure(job_id, token, actor, exc, failure_code):
     if failure_code is None:
-        if isinstance(exc, (
+        if isinstance(exc, TargetEncryptionOff):
+            failure_code = exc.code
+        elif isinstance(exc, (
             ValidationError, DrfValidationError, TenantInsertionError,
             TenantMigrationProtocolError, ValueError,
         )):
@@ -236,6 +239,7 @@ def stage_import_job(job_id, *, actor_id):
         if sha256_file(job.archive_path) != job.source_archive_digest:
             failure_code = "digest_mismatch"
             raise ValidationError({"detail": gettext("The encrypted archive digest does not match.")})
+        require_target_encryption()
         with decrypted_archive(job.archive_path) as (root, _carried):
             portable = PortableArchive(root)
             manifest = portable.json("migration-manifest.json")

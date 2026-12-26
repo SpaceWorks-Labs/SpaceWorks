@@ -38,6 +38,7 @@ from .materialization_rows import (
     _report_for,
 )
 from .target_creation import create_target_makerspace
+from .target_encryption import require_target_encryption
 from .verification import verify_materialization
 
 
@@ -60,6 +61,7 @@ def materialize_tenant(
     if batch_size < 1:
         raise ValueError("batch_size must be positive.")
     try:
+        require_target_encryption()
         require_every_counted_row(archive)
         object_plan = prepare_import_objects(archive, job)
         with transaction.atomic():

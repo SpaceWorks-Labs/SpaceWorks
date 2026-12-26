@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from django.apps import apps
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -36,6 +37,8 @@ class TargetEncryptionReadiness:
 @transaction.atomic
 def create_target_search_generation(makerspace_id, *, actor=None):
     makerspace = _importing_target(makerspace_id)
+    if not settings.PII_ENCRYPTION_ENABLED:
+        _refuse("The dump holds sealed values and encryption is switched off on this target.", "encryption_off")
     tuple(SearchKeyGeneration.objects.select_for_update().all())
     if SearchKeyGeneration.objects.exists() or PiiBlindIndex.objects.exists():
         _refuse(

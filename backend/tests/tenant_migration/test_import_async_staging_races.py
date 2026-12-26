@@ -29,7 +29,8 @@ class WorkerExit(BaseException):
 
 
 @pytest.fixture
-def staging_io(monkeypatch, portable_tree):
+def staging_io(monkeypatch, portable_tree, settings):
+    settings.PII_ENCRYPTION_ENABLED = True  # a moved space is only taken by a server that encrypts
     # Only the expensive crypto boundary is replaced for deterministic races.
     # Manifest/CSV readers, source identity validation, leases, DB writes, and
     # filesystem fencing remain real. The companion module tests real age I/O.

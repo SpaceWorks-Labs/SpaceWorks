@@ -128,8 +128,9 @@ def test_lock_lost_before_claim_does_not_execute_fail_or_cleanup(
 
 
 def test_materialization_refuses_superseded_token_before_creating_target(
-    materializing_job, portable_tree, monkeypatch,
+    materializing_job, portable_tree, monkeypatch, settings,
 ):
+    settings.PII_ENCRYPTION_ENABLED = True
     job = materializing_job
     stale, winning = uuid4(), uuid4()
     TenantImportJob.objects.filter(pk=job.pk).update(run_attempt=winning)

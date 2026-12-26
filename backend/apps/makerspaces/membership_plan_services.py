@@ -158,7 +158,8 @@ def cancel_term(actor, term, *, reason="", hold_charges=True):
 
 
 def cancel_terms_for_membership(actor, membership):
-    """Cancel every ACTIVE term of a membership that has just been revoked, with its renewal.
+    """Cancel every ACTIVE term of a membership that has just been revoked, with its renewal, and
+    the unpaid renewal of an EXPIRED term: nothing will open its next term any more.
 
     Called from `revoke_membership`, which is core RBAC and runs with the module off too,
     so there is no module gate here. Without it a revoked member kept an active term and a
@@ -173,6 +174,11 @@ def cancel_terms_for_membership(actor, membership):
         renewal_covered_at__isnull=False, next_term__isnull=True,
     ).order_by("pk"):
         restore_covered_renewal(term, actor)
+    for term in MembershipTerm.objects.filter(
+        membership=membership, status=MembershipTerm.Status.EXPIRED,
+        renewal_payment__status="pending", next_term__isnull=True,
+    ).order_by("pk"):
+        _cancel_pending_renewal(membership.makerspace, term, actor)
 
 
 def _cancel_pending_renewal(makerspace, term, actor):

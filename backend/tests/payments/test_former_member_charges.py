@@ -1,11 +1,15 @@
 """Decision 2382 (PostgreSQL): a former member, also a removed one, sees and pays their OWN old charges; nothing else opens."""
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.makerspaces.membership_revocation import revoke_membership
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
+from apps.payments.checkout_subject import PaymentSubjectCancelled, require_payable_subject
 from apps.payments.models import Payment, PaymentClaim, RefundCase
-from apps.payments.offline_claims import confirm_claim
+from apps.payments.offline_claims import ClaimConflict, confirm_claim, submit_claim
 from apps.payments.services_webhooks import apply_webhook_event
 from tests.api_r2.test_native_payments_0120 import _intent, _member_client, _payments, _stub_stripe
 from tests.makerspaces.test_b05_r13_leave_then_decide import _member_who_owes
@@ -161,15 +165,69 @@ def test_a_closed_space_lists_the_charges_of_somebody_who_had_left():
 def test_dues_paid_after_leaving_open_a_refund_case_and_no_membership():
     """2376 and 2380: the money of a membership that is over goes before staff; it never brings it back."""
     space, staff, person, membership, payment = _member_who_owes("makerspace_membership")
-    MakerspaceMembership.objects.filter(pk=membership.pk).update(**REVOKED)
-    MembershipTerm.objects.filter(membership=membership).update(status=MembershipTerm.Status.CANCELLED)
     space.enabled_features = sorted({*space.enabled_features, "billing.offline_claims"})
     space.save(update_fields=["enabled_features"])
     said = authenticated_client(person).post(f"{_payments(space)}/{payment.pk}/paid-claim",
                                              {"reference": "UTR-2382-A", "paid_on": timezone.localdate().isoformat()},
                                              format="json")
     assert said.status_code == 201, said.data
+    MakerspaceMembership.objects.filter(pk=membership.pk).update(**REVOKED)
+    # Staff still check it: the person sees that, and is offered no second way to pay.
+    row, = authenticated_client(person).get(_payments(space)).data
+    assert (row["id"], row["offline_collection"]["claim"]["status"]) == (payment.pk, "submitted")
+    assert row["online_payment_available"] is False and row["offline_collection"]["claimable"] is False
     confirm_claim(actor=staff, makerspace_id=space.pk, claim_id=PaymentClaim.objects.get().pk)
     case = RefundCase.objects.get()
     assert (case.payment_id, case.kind, case.status, case.due_amount) == (payment.pk, "due", "open", payment.amount)
     _still_out(person, space)
+
+
+def _expired_with_an_unpaid_renewal():
+    space, staff, person, membership, renewal = _member_who_owes("membership_term")
+    past = timezone.now() - timedelta(days=1)
+    MembershipTerm.objects.filter(membership=membership).update(
+        status="expired", starts_at=past - timedelta(days=30), ends_at=past, renewal_payment=renewal)
+    space.enabled_features = sorted({*space.enabled_features, "billing.offline_claims"})
+    space.save(update_fields=["enabled_features"])
+    return space, staff, person, membership, renewal
+
+
+@pytest.mark.parametrize("real_debt", [False, True], ids=["renewal-only", "with-a-loan-debt"])
+def test_a_renewal_that_can_open_no_term_is_neither_listed_nor_payable(real_debt):
+    space, _staff, person, membership, renewal = _expired_with_an_unpaid_renewal()
+    debt = _loan_deposit(space, person) if real_debt else None
+    # Not through the leaving itself: nothing cancelled this charge, as with Membership switched off.
+    MakerspaceMembership.objects.filter(pk=membership.pk).update(**REVOKED)
+    web, phone = authenticated_client(person), _member_client(person, space)
+    listed = web.get(_payments(space))
+    assert listed.status_code == (200 if real_debt else 403)
+    usage = web.get(f"/api/v1/member/makerspaces/{space.pk}/my-usage")
+    if real_debt:
+        assert [row["id"] for row in listed.data] == [debt.pk]
+        assert usage.data["payments"]["outstanding_by_currency"] == {"usd": "25.00"}
+    else:
+        assert usage.status_code == 403
+    url = f"{_payments(space)}/{renewal.pk}"
+    assert web.post(f"{url}/checkout").status_code in (403, 404)
+    assert phone.post(f"{url}/mobile-intent").status_code in (403, 404)
+    said = web.post(f"{url}/paid-claim", {"reference": "UTR-D1-A", "paid_on": timezone.localdate().isoformat()}, format="json")
+    assert said.status_code == 404 and not PaymentClaim.objects.exists()
+    # The ways that do not go through the list (a pay link, an open screen) give the same answer.
+    with pytest.raises(PaymentSubjectCancelled):
+        require_payable_subject(renewal)
+    with pytest.raises(ClaimConflict) as refused:
+        submit_claim(renewal, claimant=person, reference="UTR-D1-B", paid_on=timezone.localdate())
+    assert refused.value.detail["code"] == "payment_subject_cancelled"
+
+
+def test_leaving_cancels_the_unpaid_renewal_of_an_expired_term():
+    _space, staff, _person, membership, renewal = _expired_with_an_unpaid_renewal()
+    revoke_membership(staff, membership)
+    renewal.refresh_from_db()
+    assert renewal.status == Payment.Status.CANCELED
+
+
+def test_the_renewal_of_an_active_member_stays_payable():
+    space, _staff, person, _membership, renewal = _expired_with_an_unpaid_renewal()
+    require_payable_subject(renewal)
+    assert [row["id"] for row in authenticated_client(person).get(_payments(space)).data] == [renewal.pk]

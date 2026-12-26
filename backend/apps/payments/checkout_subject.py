@@ -33,6 +33,14 @@ class PaymentPlanClosed(PaymentSubjectCancelled):
         })
 
 
+class PaymentMembershipOver(PaymentSubjectCancelled):
+    def __init__(self):
+        APIException.__init__(self, {
+            "detail": gettext("This charge cannot be paid because the membership it was for has ended."),
+            "code": self.default_code,
+        })
+
+
 class PaymentDebitPending(PaymentSubjectCancelled):
     default_code = "membership_bank_payment_pending"
 
@@ -69,9 +77,19 @@ def _cancelled_subjects(makerspace_id, subject_type):
     return None
 
 
+def _for_ended_memberships(payments):
+    """Ids of these charges whose membership or term is over: money for them would only go back."""
+    from apps.makerspaces.membership_charge_holds import MEMBERSHIP_SUBJECTS
+    from apps.makerspaces.membership_left_charges import over
+
+    ids = [payment.pk for payment in payments if payment.subject_type in MEMBERSHIP_SUBJECTS]
+    return set(Payment.objects.filter(over(), pk__in=ids).values_list("pk", flat=True)) if ids else set()
+
+
 def subject_is_cancelled(payment):
     cancelled = _cancelled_subjects(payment.makerspace_id, payment.subject_type)
-    return cancelled is not None and cancelled.filter(pk=payment.subject_id).exists()
+    return bool(cancelled is not None and cancelled.filter(pk=payment.subject_id).exists()
+                or _for_ended_memberships([payment]))
 
 
 def cancelled_pending_payment_ids(payments):
@@ -79,7 +97,7 @@ def cancelled_pending_payment_ids(payments):
     for payment in payments:
         if payment.status == Payment.Status.PENDING:
             groups[(payment.makerspace_id, payment.subject_type)].append(payment)
-    result = set()
+    result = _for_ended_memberships([row for rows in groups.values() for row in rows])
     for (makerspace_id, subject_type), rows in groups.items():
         cancelled = _cancelled_subjects(makerspace_id, subject_type)
         if cancelled is not None:
@@ -111,4 +129,7 @@ def require_payable_subject(payment):
     if subject_is_cancelled(payment):
         if payment.subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST:
             raise PaymentPlanClosed()
+        if payment.subject_type in (Payment.SubjectType.MAKERSPACE_MEMBERSHIP, Payment.SubjectType.MEMBERSHIP_TERM,
+                                    Payment.SubjectType.MEMBERSHIP_TERM_START):
+            raise PaymentMembershipOver()
         raise PaymentSubjectCancelled()

@@ -48,6 +48,10 @@ def submit_claim(payment, *, claimant, reference, paid_on, method=PaymentClaim.M
         raise NotFound({"detail": gettext("This payment link is not valid."), "code": "pay_link_invalid"})
     if locked.status != Payment.Status.PENDING:
         raise ClaimConflict(gettext("This charge is no longer waiting for payment."), "payment_terminal")
+    from apps.makerspaces.membership_left_charges import over
+    if Payment.objects.filter(over(), pk=locked.pk).exists():
+        raise ClaimConflict(gettext("This charge cannot be paid because the membership it was for has ended."),
+                            "payment_subject_cancelled")
     from apps.makerspaces.local_time import local_now
     if paid_on > local_now(locked.makerspace).date():
         raise ClaimConflict(gettext("The payment date cannot be in the future."), "claim_date_invalid")

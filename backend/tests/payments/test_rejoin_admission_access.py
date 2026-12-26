@@ -21,12 +21,12 @@ def rejoining_applicant():
     space = make_space("rejoin-own-charge")
     manager = make_member("rejoin-own-manager", space)
     applicant = make_user("rejoin-own-applicant", role=User.Role.REQUESTER, access_status="active")
-    membership = MakerspaceMembership.objects.create(
+    MakerspaceMembership.objects.create(
         makerspace=space, user=applicant, role=MakerspaceMembership.Role.CUSTOM,
         assigned_role=MakerspaceRole.objects.get(makerspace=space, slug="member"), status="revoked",
     )
     old_charge = Payment.objects.create(
-        makerspace=space, subject_type="makerspace_membership", subject_id=membership.pk,
+        makerspace=space, subject_type="loan_late_fee", subject_id=1,
         member=applicant, amount="9", currency="usd", created_by=manager,
     )
     now = timezone.now()

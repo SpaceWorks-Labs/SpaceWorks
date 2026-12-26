@@ -64,8 +64,8 @@ def member_may_see_own_charges(user, makerspace_id):
     * ownership is read through `member_payment_queryset`, already filtered to
       `member=user`, so it can only ever admit someone to their own money.
 
-    The pending charge of a former member's new application counts only while that
-    application can still be paid (`admission_access`).
+    A former member's pending charge for an application, membership or term counts only
+    while paying it can still buy something (`admission_access`).
     """
     if member_payment_actor(user, makerspace_id) is not None:
         return True

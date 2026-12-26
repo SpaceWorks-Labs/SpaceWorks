@@ -17,9 +17,12 @@ from rest_framework.exceptions import ValidationError
 from apps.audit import services as audit
 from apps.core.ascii_int import ascii_int
 from apps.core.lock_order import lock_makerspace_rows
+from apps.core.makerspace_admission import assert_gates
 from apps.inventory import public_image_storage
 from apps.makerspaces import limits
 from apps.makerspaces.purge_object_receipts import record_released_files, was_released
+from apps.makerspaces.servability import is_servable
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 
 IMAGE_KIND = "member"
 # [auto, 243] A membership-less account has no home space to mint `member/<space_id>/...` in, so its
@@ -72,9 +75,48 @@ def _release(old_key):
         transaction.on_commit(lambda: public_image_storage.delete_object(old_key))
 
 
-def _swap(profile, holder, field, object_key, *, project=None):
+def _role_in(space):
+    """How a person's own picture may change in one of their spaces: admitted for writing where that is possible, else only
+    under the row lock. The answer never refuses, except while the space is being copied."""
+    try:
+        assert_gates([space.pk])
+    except SourceMigrationGateClosed as exc:
+        if exc.source_state in {None, "migrated_out"}:  # None: paused or read-only
+            return "lock_only"
+        raise
+    only_archived = space.archived_at is not None and space.lifecycle_state == space.LifecycleState.ACTIVE
+    return "write" if only_archived or is_servable(space) else "lock_only"
+
+
+def _lock_spaces(key_space, makerspace, *, pictured_user=None):
+    """Lock every space this change writes in, in one go, before the profile row. ``pictured_user``: whose picture changes
+    in the rows of all their spaces.
+
+    The key's space and ``makerspace`` (the change is recorded there) refuse when they are closed. A person's other spaces
+    never do, so a removed picture also goes there. The exception is a space that is being copied right now: the copy would
+    keep a picture the person removed, so the change waits for it.
+    """
+    from apps.makerspaces.models import Makerspace, MemberProfile
+
+    roles, archived = {}, set()
+    if pictured_user is not None:
+        named = MemberProfile.objects.filter(membership__user=pictured_user).values("membership__makerspace_id")
+        for space in Makerspace.objects.filter(pk__in=named).order_by("pk"):
+            roles[space.pk] = _role_in(space)
+            if roles[space.pk] == "write" and space.archived_at is not None:
+                archived.add(space.pk)
+    for space in (key_space, makerspace):
+        if space is not None:
+            roles[space.pk] = "write"
+            archived.discard(space.pk)
+    if roles:
+        list(lock_makerspace_rows(roles, role=roles, no_key=True, archived_cleanup=archived))
+
+
+def _swap(profile, holder, field, object_key, *, project=None, makerspace=None):
     # HEADed before any lock is taken: an S3 round trip under a row lock is lock contention.
     new_size = public_image_storage.object_size(object_key) if object_key else 0
+    _lock_spaces(space_for_key(object_key), makerspace, pictured_user=None if project else profile.user)
     space = space_for_key(object_key, lock=True) if object_key else None
     # One lock on the PROFILE serialises its avatar against its own projects' images, because
     # every member-kind key belongs to exactly one account profile.
@@ -104,7 +146,7 @@ def _swap(profile, holder, field, object_key, *, project=None):
 @transaction.atomic
 def set_avatar(profile, object_key, *, makerspace=None):
     before = type(profile).objects.filter(pk=profile.pk).values_list("avatar_key", flat=True).first()
-    result = _swap(profile, profile, "avatar_key", object_key)
+    result = _swap(profile, profile, "avatar_key", object_key, makerspace=makerspace)
     from .account_profile import mirror_avatar
     from .account_profile_purge import release_unnamed
     # `_swap` has released the account row's own old key; a moved space's rows can name another one.
@@ -115,7 +157,7 @@ def set_avatar(profile, object_key, *, makerspace=None):
 
 @transaction.atomic
 def set_project_image(profile, project, object_key, *, makerspace=None):
-    result = _swap(profile, project, "image_key", object_key, project=project)
+    result = _swap(profile, project, "image_key", object_key, project=project, makerspace=makerspace)
     _audit_image(profile.user, "project", project.pk, object_key, makerspace)
     return result
 

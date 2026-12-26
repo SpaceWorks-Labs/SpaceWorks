@@ -94,11 +94,12 @@ def test_a_released_key_is_never_taken_again(monkeypatch, settings, call):
         exists=lambda: (kw["bucket"], kw["object_key"]) in released)))
     locked = SimpleNamespace(select_for_update=lambda: SimpleNamespace(
         filter=lambda **_kw: SimpleNamespace(first=lambda: None), get=lambda **_kw: holder))
-    holder = type("Holder", (), {"objects": locked, "pk": 3, "avatar_key": ""})()
+    holder = type("Holder", (), {"objects": locked, "pk": 3, "user": None, "avatar_key": ""})()
     monkeypatch.setattr(profile_photo_storage, "AccountProfilePhoto", SimpleNamespace(objects=locked))
     monkeypatch.setattr("apps.accounts.account_obligations.lock_obligation_owner", lambda user: user)
     monkeypatch.setattr(profile_photo_storage.storage, "object_size", lambda _key: pytest.fail("went on"))
     monkeypatch.setattr(profile_images.public_image_storage, "object_size", lambda _key: 5)
+    monkeypatch.setattr(profile_images, "_lock_spaces", lambda *_args, **_kw: None)
     monkeypatch.setattr(profile_images.public_image_storage, "public_image_key_in_use", lambda *_args, **_kw: False)
     with pytest.raises(ValidationError, match="Upload not found"):
         if call == "face":

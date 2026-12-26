@@ -81,6 +81,15 @@ PRODUCTION_ALLOWLIST = {
         "Securing an account ends the invitations it sent under the space row lock, also while the space is stopped.",
     ("accounts/security_not_me_links.py", "_end_invitations", "INSERT", AUDIT_TABLE):
         "Records the invitation that securing an account ended in the same locked transaction.",
+    **{
+        ("accounts/security_not_me_links.py", "_revoke", "UPDATE", table):
+            "Securing an account ends what it left behind; a space that is being moved must not keep the way in open."
+        for table in (
+            "events_membercalendarfeed", "events_personalcalendarfeed", "bookings_bookingcalendarfeed",
+            "maintenance_maintenancecalendarfeed", "notifications_browseralertsubscription",
+            "notifications_browserfirebaseregistration",
+        )
+    },
     ("tenant_migration/views_admission_export.py", "get", "INSERT", AUDIT_TABLE):
         "Source-only disclosure and export reads remain auditable while the export holds the tenant frozen.",
     ("tenant_migration/admission.py", "approve_closure", "INSERT", AUDIT_TABLE):
@@ -191,6 +200,44 @@ PRODUCTION_ALLOWLIST = {
         )
         for function in functions
     },
+    ("makerspaces/lifecycle_archive.py", "_archive_locked", "UPDATE", ROOT_TABLE):
+        "The superadmin's lifecycle operation closes a space under its row lock, also while it is paused.",
+    ("makerspaces/lifecycle_archive.py", "_archive_locked", "INSERT", AUDIT_TABLE):
+        "Records the authorized archive in the same lifecycle transaction.",
+    **{
+        ("makerspaces/archive_requests.py", function, operation, table): reason
+        for function, operation, table, reason in (
+            ("_resolve", "UPDATE", "makerspaces_makerspacearchiverequest",
+             "The superadmin decides the request on the locked space, also while it is paused."),
+            ("approve", "INSERT", AUDIT_TABLE, "Records the approval in the archive's own transaction."),
+            ("direct_archive", "INSERT", AUDIT_TABLE, "Records the approval a direct archive implies, in its transaction."),
+            ("decline", "INSERT", AUDIT_TABLE, "Records the superadmin's refusal under the space row lock."),
+        )
+    },
+    **{
+        (path, function, "UPDATE", table): "Archiving or unarchiving retires unsent messages under the space row lock."
+        for path, function, table in (
+            ("space_controls/held_mail.py", "cancel_held_mail", "integrations_emaillog"),
+            ("space_controls/held_mail.py", "close_unknown_mail", "integrations_emaillog"),
+            ("space_controls/held_notices.py", "_envelopes", "integrations_notificationdelivery"),
+            ("space_controls/held_notices.py", "_envelopes", "integrations_notificationenvelope"),
+            ("space_controls/held_notices.py", "_room_messages", "integrations_notificationdeliverylog"),
+            ("space_controls/held_notices.py", "_browser_wakeups", "notifications_browserfirebaseregistration"),
+        )
+    },
+    **{
+        (path, function, "INSERT", AUDIT_TABLE): "Records the retired messages in the same lifecycle transaction."
+        for path, function in (
+            ("space_controls/held_mail.py", "cancel_held_mail"), ("space_controls/held_mail.py", "close_unknown_mail"),
+            ("space_controls/held_notices.py", "cancel_held_notices"),
+        )
+    },
+    ("makerspaces/subdomain_decisions.py", "_decided", "UPDATE", "makerspaces_subdomainrequest"):
+        "The superadmin can refuse the request of a closed space; an approval is admitted by its caller.",
+    ("makerspaces/subdomain_decisions.py", "reject", "INSERT", AUDIT_TABLE):
+        "Records the superadmin's refusal under the space row lock.",
+    ("accounts/staff_account_lifecycle.py", "record_in_spaces", "INSERT", AUDIT_TABLE):
+        "A platform restriction must be recorded in every space of the person, closed ones included, under their row locks.",
     ("makerspaces/lifecycle_archive.py", "unarchive", "UPDATE", ROOT_TABLE):
         "The superadmin's lifecycle operation brings an archived space back into servability under its row lock.",
     ("makerspaces/lifecycle_archive.py", "unarchive", "INSERT", AUDIT_TABLE):

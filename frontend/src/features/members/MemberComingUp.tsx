@@ -20,14 +20,14 @@ const GOING = new Set(["registered", "waitlisted", "pending_approval"]);
  * them by date from the activity payload Home already loads (no extra request). Each kind appears only
  * when its module is on; the kind filter is kept in the URL (`?coming=`) so a refresh or back keeps it.
  */
-export function MemberComingUp({ activity, modules, features = [], memberBase, now = Date.now(), timeZone }: {
-  activity: MemberActivity; modules: string[]; features?: readonly string[]; memberBase: string; now?: number;
+export function MemberComingUp({ activity, modules, memberBase, now = Date.now(), timeZone }: {
+  activity: MemberActivity; modules: string[]; memberBase: string; now?: number;
   /** The space's zone: due times and bookings read on its clock, named when it is not the reader's (decision 2306).
    *  An event reads on its own clock, always named (screens-01a-r4 F1). */
   timeZone?: string;
 }) {
   const [params, setParams] = useSearchParams();
-  const entries = comingUp(activity, modules, features, now);
+  const entries = comingUp(activity, modules, now);
   const kinds = (["loans", "bookings", "events"] as const).filter(kind => entries.some(entry => entry.kind === kind));
   const requested = params.get("coming");
   const filter = kinds.some(kind => kind === requested) ? requested as Kind : "all";
@@ -55,10 +55,10 @@ export function MemberComingUp({ activity, modules, features = [], memberBase, n
 }
 
 /** Date-ordered, overdue loans first by their (past) due date; ended or cancelled rows are left out. */
-export function comingUp(activity: MemberActivity, modules: string[], features: readonly string[], now: number): Entry[] {
+export function comingUp(activity: MemberActivity, modules: string[], now: number): Entry[] {
   const out: Entry[] = [];
-  const lending = modules.includes("request_workflow") && (!features.length || features.includes("loans.enabled"));
-  if (lending) for (const loan of activity.active_hardware_loans) {
+  // Every loan here is still out, so its due date stays even while lending is switched off (decision 2403).
+  for (const loan of activity.active_hardware_loans) {
     if (!loan.due_at) continue;
     out.push({ kind: "loans", key: `loan:${loan.request_id ?? loan.label}:${loan.checked_out_at}`, title: t`Return ${ph({ loanLabel: loan.label })}`, at: loan.due_at,
       status: loan.overdue ? { label: t`Overdue`, tone: "danger" } : { label: t`Due back`, tone: "info" } });

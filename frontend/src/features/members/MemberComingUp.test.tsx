@@ -24,19 +24,19 @@ const ALL = ["membership", "request_workflow", "bookings", "events"];
 
 describe("DEEP-UX-6: member Coming up", () => {
   it("merges loans due back, bookings and going-to events by date, overdue first, leaving out cancelled and undated rows", () => {
-    const rows = comingUp(activity, ALL, ["loans.enabled"], NOW);
+    const rows = comingUp(activity, ALL, NOW);
     expect(rows.map(row => row.title)).toEqual(["Return Oscilloscope", "Intro to CNC", "Laser room", "Return Drill"]);
     expect(rows[0].status.label).toBe("Overdue");
   });
 
-  it("drops a kind whose module or lending switch is off", () => {
-    expect(comingUp(activity, ["membership", "bookings"], ["loans.enabled"], NOW).map(row => row.kind)).toEqual(["bookings"]);
-    expect(comingUp(activity, ALL, ["membership.broadcasts"], NOW).some(row => row.kind === "loans")).toBe(false);
+  it("drops a kind whose module is off, but keeps what is still out while lending is off (decision 2403)", () => {
+    expect(comingUp(activity, ["membership", "bookings"], NOW).map(row => row.title)).toEqual(["Return Oscilloscope", "Laser room", "Return Drill"]);
+    expect(comingUp({ ...activity, active_hardware_loans: [] }, ["membership", "bookings"], NOW).map(row => row.kind)).toEqual(["bookings"]);
   });
 
   it("links each row to its own tab and keeps the kind filter in the URL", () => {
     render(<MemoryRouter initialEntries={["/m/forge/member?coming=events"]}>
-      <MemberComingUp activity={activity} modules={ALL} features={["loans.enabled"]} memberBase="/m/forge/member" now={NOW} /></MemoryRouter>);
+      <MemberComingUp activity={activity} modules={ALL} memberBase="/m/forge/member" now={NOW} /></MemoryRouter>);
     const list = screen.getByRole("list");
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByRole("link", { name: /Intro to CNC/ })).toHaveAttribute("href", "/m/forge/member/events");

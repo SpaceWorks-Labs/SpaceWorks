@@ -6,7 +6,7 @@ import { t } from "@lingui/core/macro";
 import { MemberUsagePanel } from "./MemberUsagePanel";
 import { MemberIncidentReports } from "../incidents/MemberIncidentReports";
 import { MemberSectionNavigation } from "./MemberSectionNavigation";
-import { MemberPortalTabs, useMemberTab } from "./MemberPortalTabs";
+import { MemberPortalTabs, useHeldWhileLendingOff, useMemberTab } from "./MemberPortalTabs";
 import { SupportContact } from "../../components/SupportContact";
 import { CenteredCardLayout } from "../../components/layouts";
 import { EmptyState, ErrorText, PagePager, StatusPill } from "../../components/ui";
@@ -108,7 +108,8 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   const requestRecord = memberAccess?.requests.find((row) => row.makerspace.slug === resolvedSlug && ["requested", "awaiting_vouches", "awaiting_payment", "changes_requested", "accepted_awaiting_form", "held"].includes(row.state));
   const latestApplication = memberAccess?.requests.filter((row) => row.makerspace.slug === resolvedSlug).sort((left, right) => (right.id ?? 0) - (left.id ?? 0))[0];
   const requested = Boolean(requestRecord);
-  const activeTab = useMemberTab(bootstrap.data?.modules ?? [], bootstrap.data?.features);
+  const holding = useHeldWhileLendingOff(makerspaceId, bootstrap.data?.modules, bootstrap.data?.features, Boolean(memberships.data) && !claimSession);
+  const activeTab = useMemberTab(bootstrap.data?.modules ?? [], bootstrap.data?.features, holding);
   const membershipModuleOn = (bootstrap.data?.modules ?? []).includes("membership");
   const membershipCharges = chargesOn(bootstrap.data, "membership"); // #184: free membership shows no fee
   // The server derives ties from owned loans/bookings/events as well as memberships.
@@ -228,7 +229,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
       {/* The check-in action lives with its status, so it survives on layouts whose header primary is something else. */}
       {presencePanel}
       {/* Notices first: they are the reason to open a dashboard at all. */}
-      {(activeTab === "overview" || activeTab === "inbox" && section === "notices") && memberActivity ? <MemberNotices notices={memberActivity.notices} membershipHref={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account?section=membership`} /> : null}{activeTab === "overview" && memberActivity ? <MemberComingUp timeZone={bootstrap.data?.makerspace.timezone} activity={memberActivity} modules={bootstrap.data?.modules ?? []} features={bootstrap.data?.features ?? []} memberBase={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"} /> : null}
+      {(activeTab === "overview" || activeTab === "inbox" && section === "notices") && memberActivity ? <MemberNotices notices={memberActivity.notices} membershipHref={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account?section=membership`} /> : null}{activeTab === "overview" && memberActivity ? <MemberComingUp timeZone={bootstrap.data?.makerspace.timezone} activity={memberActivity} modules={bootstrap.data?.modules ?? []} memberBase={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"} /> : null}
       {activeTab === "account" && section === "machine-access" && membership?.membership_status === "active" && (bootstrap.data?.modules ?? []).includes("machines") ? <MemberMachineAccess key={makerspaceId} makerspaceId={makerspaceId} timeZone={bootstrap.data?.makerspace.timezone} /> : null}
       {activeTab === "inbox" && membership.membership_status === "active" && bootstrap.data?.modules.includes("notifications") ? <MemberNotifications makerspaceId={makerspaceId} features={bootstrap.data.features ?? []} /> : null}
       {(["overview", "events", "bookings"].includes(activeTab) && section !== "partners" && !ownBookings || activeTab === "loans" && section !== "history") && memberActivity ? <MemberActivityPanel timeZone={bootstrap.data?.makerspace.timezone} modules={bootstrap.data?.modules ?? []} features={bootstrap.data?.features ?? []} section={activeTab === "overview" ? "overview" : activeTab as "loans" | "bookings" | "events"} activity={memberActivity} eventPeriod={section === "past" ? "past" : "going"} makerspaceId={makerspaceId} makerspaceSlug={resolvedSlug} makerspaceName={spaceName} /> : null}
@@ -276,7 +277,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {ownBookings ? <MyBookings slug={resolvedSlug} initialPeriod={search.get("period") === "past" ? "past" : "upcoming"} canReport={(bootstrap.data?.features ?? []).includes("bookings.issue_reporting")} canReportMachines={(bootstrap.data?.features ?? []).includes("machines.issue_reporting")} /> : null}
     {activeTab === "payments" && !unauthenticated && memberships.isSuccess && bootstrap.data?.modules.includes("shop") ? <MemberShopOrdersLink slug={slug} /> : null}
     {!unauthenticated && memberships.isSuccess && bootstrap.data && !claimSession && activeTab === "overview" && membership?.membership_status === "active" ? <MemberProfileLinks slug={slug} modules={bootstrap.data.modules} features={bootstrap.data.features} /> : null}
-    {!unauthenticated && memberships.isSuccess && bootstrap.data && !claimSession && activeTab === "overview" ? <MemberHistoryLinks slug={slug} modules={bootstrap.data.modules} features={bootstrap.data.features} eventRoles={memberActivity?.event_roles} /> : null}
+    {!unauthenticated && memberships.isSuccess && bootstrap.data && !claimSession && activeTab === "overview" ? <MemberHistoryLinks slug={slug} modules={bootstrap.data.modules} features={bootstrap.data.features} eventRoles={memberActivity?.event_roles} holding={holding} /> : null}
     {!unauthenticated && memberships.isSuccess && bootstrap.data?.modules.includes("events") && (activeTab === "events" || activeTab === "overview" && membership?.membership_status !== "active") ? <MemberEventHistoryLink slug={slug} /> : null}
     {unauthenticated ? <button type="button" className="desk-button-brand" onClick={() => setShowSignIn(true)}>{t`Sign in to your account`}</button> : null}
     {["loans", "events", "inbox"].includes(activeTab) && !memberships.isLoading && membership?.membership_status !== "active" ? <p className="text-sm text-muted">{t`An active membership is required to view your activity.`}</p> : null}

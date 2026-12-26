@@ -46,10 +46,16 @@ it("keeps the full activity view when no section is selected", () => {
 
 it("hides stale domain data and actions when modules are disabled", () => {
   show(undefined, ["membership"]);
-  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["My activity"]);
+  // Decision 2403: an item still out stays in sight; nothing else does, and it cannot be renewed.
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["My activity", "Active loans"]);
   expect(screen.queryByRole("button", { name: "Renew loan" })).toBeNull();
   expect(screen.queryByText("Calendar controls")).toBeNull();
   expect(screen.queryByRole("button", { name: "Show check-in QR" })).toBeNull();
+});
+
+it("shows no loan section while lending is off and nothing is out", () => {
+  show(undefined, ["membership"], { ...activity, active_hardware_loans: [] });
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["My activity"]);
 });
 
 it("honours the server's cancellation refusal while retaining QR, feedback and calendar controls", () => {

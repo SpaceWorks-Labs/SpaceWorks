@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Home, Package, CalendarClock, Calendar, Wallet, Inbox, User } from "lucide-react";
 import { AppShell, type ShellUser, type ShellWorkspace } from "../../components/shell";
 import { useLocation } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import type { OwnBorrowingPage } from "./borrowingHistoryApi";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { ErrorText } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
@@ -18,14 +20,27 @@ import { useProjectNoticeCount } from "../showcase/noticesApi";
 export const MEMBER_TABS = ["overview", "loans", "bookings", "payments", "events", "inbox", "account"] as const;
 export type MemberTab = typeof MEMBER_TABS[number];
 
-/** `features` (the bootstrap capability list) is optional: callers without it keep the module-only rule. */
-export function memberTabs(modules: string[], features?: readonly string[]) {
+export function lendingOn(modules: readonly string[], features?: readonly string[]) {
+  return modules.includes("request_workflow") && (!features || features.includes("loans.enabled"));
+}
+
+/** Decision 2403: with lending switched off, does this account still hold something here? Asked only then. */
+export function useHeldWhileLendingOff(makerspaceId: number | undefined, modules: readonly string[] | undefined, features: readonly string[] | undefined, signedIn: boolean) {
+  const off = Boolean(signedIn && modules && makerspaceId && makerspaceId > 0 && !lendingOn(modules, features));
+  const held = useQuery({ queryKey: ["member", "borrowing-history", makerspaceId, "held"], enabled: off, retry: false,
+    queryFn: () => memberRequest<OwnBorrowingPage>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=current&page=1`) });
+  return off && Boolean(held.data?.results?.length);
+}
+
+/** `features` (the bootstrap capability list) is optional: callers without it keep the module-only rule.
+ * `holding`: something is still out, so the way to it stays while lending is off (decision 2403). */
+export function memberTabs(modules: string[], features?: readonly string[], holding = false) {
   return MEMBER_TABS.filter((tab) => {
     if (["overview", "payments", "account"].includes(tab)) return true;
     if (tab === "bookings") return modules.includes("bookings");
     if (!modules.includes("membership")) return false;
     // Lending switched off (`loans.enabled`) removes the tab, as it removes the staff loan tabs (#218).
-    if (tab === "loans") return modules.includes("request_workflow") && (!features || features.includes("loans.enabled"));
+    if (tab === "loans") return holding || lendingOn(modules, features);
     if (tab === "events") return modules.includes(tab);
     // The member inbox is the notifications module's surface: no tab while it is off (#183B).
     if (tab === "inbox") return modules.includes("notifications");
@@ -39,11 +54,11 @@ export function memberTabLabel(tab: MemberTab): string {
     inbox: t`Inbox`, account: t`Account` }[tab];
 }
 
-export function useMemberTab(modules: string[], features?: readonly string[]) {
+export function useMemberTab(modules: string[], features?: readonly string[], holding = false) {
   const location = useLocation();
   const segment = location.pathname.match(/^((?:\/m\/[^/]+)?\/member)(?:\/([^/]+))?\/?$/)?.[2];
   const requested = segment === "account-portal" ? "account" : segment;
-  const tabs = memberTabs(modules, features);
+  const tabs = memberTabs(modules, features, holding);
   return tabs.find((tab) => tab === requested) ?? "overview";
 }
 
@@ -54,6 +69,7 @@ export function MemberPortalTabs({ modules, features, active, children, workspac
   space?: { id?: number; slug?: string };
 }) {
   const location = useLocation();
+  const holding = useHeldWhileLendingOff(space?.id, modules, features, Boolean(user.onSignOut) && !hasClaimSession());
   // Signed-in only: an anonymous visitor has no notices, and a paused space 404s its bootstrap instead.
   const notices = usePlatformNotices(Boolean(user.onSignOut), "person");
   const paused = space ? spaceNotice(notices.data, space) : undefined;
@@ -68,7 +84,7 @@ export function MemberPortalTabs({ modules, features, active, children, workspac
   const icons = { overview: Home, loans: Package, bookings: CalendarClock, events: Calendar, payments: Wallet, inbox: Inbox, account: User };
   // A signed-out visitor gets Home (sign in, join) only: every other tab is their own
   // account's data, which the server answers with 401.
-  const items = (user.onSignOut ? memberTabs(modules, features) : (["overview"] as const)).map(tab => ({ key: tab, label: memberTabLabel(tab),
+  const items = (user.onSignOut ? memberTabs(modules, features, holding) : (["overview"] as const)).map(tab => ({ key: tab, label: memberTabLabel(tab),
     href: `${base}/${tab === "account" ? "account-portal" : tab}`, icon: icons[tab],
     ...(tab === "account" && projectNotices.data ? { badge: projectNotices.data, badgeLabel: t`new project notices` } : {}) }));
   if (paused?.state === "suspended") {

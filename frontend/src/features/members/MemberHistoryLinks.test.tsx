@@ -38,6 +38,11 @@ describe("own history navigation", () => {
     expect(screen.queryByRole("link", { name: "Shop orders" })).toBeNull();
   });
 
+  it("keeps borrowing history while something is still out and lending is off (decision 2403)", () => {
+    render(<MemberHistoryLinks slug="lab" modules={[]} features={[]} holding />);
+    expect(screen.getByRole("link", { name: "Borrowing history" })).toHaveAttribute("href", "/m/lab/member/loans/history");
+  });
+
   it("shows application reviews and speaker slots only when the member has such rows", () => {
     const { rerender } = render(<MemberHistoryLinks slug="lab" modules={["events"]} features={[]} />);
     expect(screen.queryByRole("link", { name: "Application reviews" })).toBeNull();

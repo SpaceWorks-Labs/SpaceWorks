@@ -24,7 +24,7 @@ const activity = {
 } as unknown as MemberActivity;
 
 it("lists Coming up on the space's clock, across the April clock change", () => {
-  render(<MemoryRouter><MemberComingUp activity={activity} modules={["membership", "request_workflow", "bookings"]} features={["loans.enabled"]}
+  render(<MemoryRouter><MemberComingUp activity={activity} modules={["membership", "request_workflow", "bookings"]}
     memberBase="/m/lab/member" now={Date.parse("2026-12-01T00:00:00Z")} timeZone={zone} /></MemoryRouter>);
   expect(screen.getByText(/Bookings · Dec 20, 2026,? 2:15\sAM GMT\+13:45/)).toBeVisible();
   expect(screen.getByText(/Loans · Apr 5, 2027,? 9:00\sAM GMT\+12:45/)).toBeVisible();

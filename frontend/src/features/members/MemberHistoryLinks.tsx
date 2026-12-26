@@ -1,14 +1,17 @@
 import { t } from "@lingui/core/macro";
 import { RouteLink } from "../../components/ui/RouteLink";
+import { lendingOn } from "./MemberPortalTabs";
 
 /** Owner history destinations; the core money ledger never depends on membership or the rail. */
 /** `eventRoles` comes from the member activity payload: the review / speaker links show only when the member has such rows here. */
-export function MemberHistoryLinks({ slug, modules = [], features = [], eventRoles }: {
+export function MemberHistoryLinks({ slug, modules = [], features = [], eventRoles, holding = false }: {
+  /** Something is still out: the way to it stays while lending is off (decision 2403). */
+  holding?: boolean;
   slug: string; modules?: string[]; features?: string[]; eventRoles?: { application_review_stages: number; speaker_slots: number };
 }) {
   const base = `${slug ? `/m/${slug}` : ""}/member`;
   const links = [
-    ...(modules.includes("request_workflow") && features.includes("loans.enabled") ? [{ label: t`Borrowing history`, href: `${base}/loans/history` }] : []),
+    ...(holding || lendingOn(modules, features) ? [{ label: t`Borrowing history`, href: `${base}/loans/history` }] : []),
     ...(modules.includes("events") ? [{ label: t`Event history`, href: `${base}/events/history` }] : []),
     ...(modules.includes("events") && features.includes("events.orders") ? [{ label: t`Ticket orders`, href: `${base}/orders` }] : []),
     ...(modules.includes("bookings") ? [{ label: t`Booking history`, href: `${base}/bookings?period=past` }] : []),

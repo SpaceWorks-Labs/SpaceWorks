@@ -9,7 +9,6 @@ PREFIX = 'tests/census/test_connections_census_D13_r20_shadow.py::'
 SHADOW = PREFIX + 'test_shadowed_switch_line_is_read_on_and_refused_by_its_guard_off'
 
 PAIRS = (
-    ('r16_borrowing_history', 'feature:loans.enabled'),
     ('r16_loan_member_space', 'feature:loans.enabled'),
     ('r17_booking_picker', 'feature:loans.enabled'),
     ('r17_public_catalogue', 'feature:loans.enabled'),
@@ -50,5 +49,12 @@ def shadow_cases():
     return {pair: cases[pair[0]] for pair in all_pairs()}
 
 
+# Read in both states and refused by another switch's guard while off: proved by a test of its own.
+BORROWING = ('apps/hardware_requests/member_history_views.py', 'MemberBorrowingHistoryView.get_queryset',
+             'feature:loans.enabled')
+BORROWING_PROOF = ('tests/census/test_connections_census_D13_borrowing_history.py::'
+                   'test_history_keeps_an_item_still_held_while_lending_is_off')
+
+
 def shadow_proofs():
-    return {(*case.reader, key): SHADOW for (_, key), case in shadow_cases().items()}
+    return {**{(*case.reader, key): SHADOW for (_, key), case in shadow_cases().items()}, BORROWING: BORROWING_PROOF}

@@ -8,8 +8,6 @@ DEFERRED = {
         'run 3: the on phase answered the switch-off value; the stand-in subject does not reach the gated branch',
     ('planned_shortages', 'staff_admin'):
         'run 3: red on first run (E               AssertionError); needs a case rework',
-    ('r16_borrowing_history', 'feature:loans.enabled'):
-        'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
     ('r16_derived_payload', 'events'):
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
     ('r16_loan_member_space', 'feature:loans.enabled'):

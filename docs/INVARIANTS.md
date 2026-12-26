@@ -2319,6 +2319,12 @@ domain row -> Payment -> RefundCase -> Refund (the same Payment-first order as `
   back-fills nothing; no record means the sweep does nothing (decision 72); terms are timed by their
   `membership.term_cancelled` audit entry; the events half is skipped when `events` is tombstoned). Bookings open their case
   in the cancellation transaction and roll back with it.
+- **A decision that is taken back takes back only its own share (decision 2380).** When a project is promoted or
+  reinstated, or a person readmitted, `services_refund_cases.void_reversed_due_case` takes what that decision added off the
+  OPEN case (`refund_case_reversal.take_off`). Other money in the case, such as a price drop, stays owed. When nothing is
+  left the case is void, also when it began as the member's own request; the member can ask again. A case staff already
+  approved is not changed. `programme_charges.close_charge` adds nothing while a standing case already owes the charge back,
+  and a cancellation that was taken back decides nothing about a deposit (`judging/deposits._decisions`).
 - Open, approved and approval-failed cases join `money_fingerprint`; purges delete cases before refunds
   (both PROTECT); an undecided case is the `refund_under_review` deletion blocker.
 - Stripe Connect refunds send `refund_application_fee` when the charge carried a platform fee and never

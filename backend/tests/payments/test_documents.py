@@ -257,7 +257,11 @@ def test_revoked_payer_and_removed_finance_action_cannot_use_existing_grant():
     grant = client.get(reverse("member-payment-document-url", args=[space.pk, doc.pk])).data["url"]
     member.status = "revoked"
     member.save(update_fields=["status"])
-    assert client.get(grant).status_code == 403
+    # Decision 2382: a former member still reads their own old receipt, nobody else does, and a dead account does not.
+    assert client.get(grant).status_code == 200
+    assert authenticated_client(make_member("revoked-document-other", space)).get(grant).status_code == 403
+    type(payment.member).objects.filter(pk=payment.member.pk).update(is_active=False)
+    assert client.get(grant).status_code in (401, 403)
     staff = custom_actor(space, ["view_finance"])
     staff_client = authenticated_client(staff)
     staff_grant = staff_client.get(reverse("staff-payment-document-url", args=[space.pk, doc.pk])).data["url"]

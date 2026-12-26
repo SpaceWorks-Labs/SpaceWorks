@@ -167,6 +167,8 @@ def _live_session(case, started_minutes_ago):
 
 def _ready(slug, minutes):
     case = adapter_case(slug, caps=CAPS)
+    case["space"].enabled_features = sorted({*case["space"].enabled_features, "machines.sessions"})
+    case["space"].save(update_fields=["enabled_features"])
     case["client"].put(reverse("devices:admin-adapter-binding-config", args=[case["binding_id"]]),
                        {"max_session_minutes": minutes}, format="json")
     case["sim"].post("status", {"items": [{"binding_id": case["binding_id"], "observed_at": int(time.time()),

@@ -92,7 +92,7 @@ def test_label_print_rides_the_existing_label_path_for_an_adapter():
 
 def test_needs_attention_and_runout_events_notify_staff_and_a_repeat_is_a_duplicate(monkeypatch):
     sent = []
-    monkeypatch.setattr("apps.devices.adapter_notifications.notify_event", lambda row: sent.append(row.event_type))
+    monkeypatch.setattr("apps.devices.adapter_notifications.notify_event", lambda row, owner=None: sent.append(row.event_type))
     case = adapter_case("notify-events", caps=("status", "events", "job.dispatch", "consumables"))
     event = {"operation_id": str(uuid.uuid4()), "binding_id": case["binding_id"], "type": "consumable.runout",
              "observed_at": int(time.time()), "data": {"slot": "A"}}

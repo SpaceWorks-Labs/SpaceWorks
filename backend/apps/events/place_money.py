@@ -93,18 +93,9 @@ def _lowering(shares, registration):
 def _lowered(payment, registration):
     """Price drops and cheaper tickets that went back or wait, on a charge that is this place's alone.
     What staff declined or cut lowered nothing, and neither did a void case."""
-    from apps.payments.models import RefundCase
+    from apps.payments.refund_case_money import lowered
 
-    total = ZERO
-    for case in payment.refund_cases.all():
-        standing = (*RefundCase.ACTIVE_STATUSES, RefundCase.Status.APPROVED)
-        if case.status not in standing or getattr(case, "separate_capture", False):
-            continue
-        offered = _lowering((case.policy_snapshot or {}).get("shares", []), registration)
-        if case.status == RefundCase.Status.APPROVED and case.approved_amount is not None:
-            offered -= min(max(case.due_amount - case.approved_amount, ZERO), offered)
-        total += offered
-    return total
+    return lowered(payment, lambda shares: _lowering(shares, registration))
 
 
 def _declined(payment, registration, seat, approved=None):

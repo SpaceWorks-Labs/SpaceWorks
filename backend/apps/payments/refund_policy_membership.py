@@ -61,19 +61,21 @@ def membership_policy(payment, term):
     return rows.filter(plan__isnull=True).first()
 
 
-def membership_band(payment, policy, cancelled_at):
-    """`(band, gross, snapshot)` for a membership term charge; None when no term applies."""
+def membership_band(payment, policy, cancelled_at, cost=None):
+    """`(band, gross, snapshot)` for a membership term charge; None when no term applies. `cost`: what the
+    term cost after price drops, by default the whole charge."""
+    cost = payment.amount if cost is None else cost
     if payment.subject_type not in (Payment.SubjectType.MEMBERSHIP_TERM, Payment.SubjectType.MEMBERSHIP_TERM_START):
         return None
     term = term_for_payment(payment)
     if term is None:
-        return "never_started", payment.amount, {"term": None}
+        return "never_started", cost, {"term": None}
     starts, ends = term.starts_at, term.ends_at
     facts = {"term": term.pk, "plan": term.plan_id, "term_starts_at": starts.isoformat(),
              "term_ends_at": ends.isoformat(), "full_within_days": policy.full_within_days,
              "partial_mode": policy.partial_mode, "partial_percent": policy.partial_percent}
     if cancelled_at < starts or (cancelled_at - starts).total_seconds() <= policy.full_within_days * 86400:
-        return "full", payment.amount, facts
+        return "full", cost, facts
     if term.is_lifetime:
         return "none", ZERO, {**facts, "lifetime": True}
     if cancelled_at >= ends:
@@ -83,6 +85,6 @@ def membership_band(payment, policy, cancelled_at):
         unused = Decimal(int((ends - cancelled_at).total_seconds()))
         share = unused / total if total > 0 else Decimal(0)
         # Multiply before dividing so an exact share (20 of 30 days) yields an exact amount.
-        gross = payment.amount * unused / total if total > 0 else ZERO
+        gross = cost * unused / total if total > 0 else ZERO
         return "pro_rata", gross, {**facts, "unused_share": str(share.quantize(Decimal("0.0001")))}
-    return "partial", payment.amount * Decimal(policy.partial_percent) / Decimal(100), facts
+    return "partial", cost * Decimal(policy.partial_percent) / Decimal(100), facts

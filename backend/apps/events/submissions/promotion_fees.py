@@ -26,6 +26,7 @@ def reopen_entry_fees(*, event, projects, actor):
         elif payment.status in PAID_PAYMENT_STATUSES:
             void_reversed_due_case(payment, reason_code="not_shortlisted", actor=actor, reason="project_promoted")
             if unrefunded_balance(payment) < payment.amount or RefundCase.objects.filter(
-                    payment=payment, status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED)).exists():
+                    payment=payment, separate_capture=False,
+                    status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED)).exists():
                 refunded.append(project.pk)
     return refunded

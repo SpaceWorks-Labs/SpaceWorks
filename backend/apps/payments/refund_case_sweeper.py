@@ -16,6 +16,7 @@ from apps.makerspaces.models import Makerspace
 from apps.payments.checkout_subject import cancelled_bookings, cancelled_registrations
 from apps.payments.models import Payment, RefundCase
 from apps.payments.reconciliation import cancel_pending
+from apps.payments.refund_case_money import cancellation_assessed
 from apps.payments.refund_policy import assess, refundable_balance, round_down
 from apps.payments.refund_cancellation import record_pending_release_failure
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
@@ -92,7 +93,7 @@ def _rebuild_registration_cases(space, *, since, limit, counts):
 
 def missed_membership_cases(space, *, since):
     """Paid term charges of recently cancelled terms -- the term's own renewal and the one
-    that bought it -- that have no due case yet."""
+    that bought it -- whose cancellation was never put before staff."""
     from apps.audit.models import AuditLog
     from apps.makerspaces.models import MembershipTerm
 
@@ -114,8 +115,10 @@ def missed_membership_cases(space, *, since):
         Q(subject_type=Payment.SubjectType.MEMBERSHIP_TERM, subject_id__in=list(subjects))
         | Q(subject_type=Payment.SubjectType.MEMBERSHIP_TERM_START, subject_id__in=started),
         makerspace=space, status__in=PAID_PAYMENT_STATUSES,
-    ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk"))
-    return [(payment, RefundCase.ReasonCode.MEMBERSHIP_CANCELLED, subjects[payment.subject_id]) for payment in payments]
+    ).prefetch_related("refund_cases").order_by("pk"))
+    # A price drop on the charge must not hide a missed cancellation.
+    return [(payment, RefundCase.ReasonCode.MEMBERSHIP_CANCELLED, subjects[payment.subject_id])
+            for payment in payments if not cancellation_assessed(payment)]
 
 
 def missed_admission_cases(space, *, since, limit):

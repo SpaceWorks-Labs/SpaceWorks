@@ -13,12 +13,19 @@ function refundedPart(value: Record<string, string | number | undefined>): strin
   }
 }
 
+const LOWERS_PRICE = new Set(["price_drop", "quote_difference"]);
+
 /** Plain sentences explaining how the due figure was reached. */
 export function policySentence(snapshot: unknown): string | null {
   if (!snapshot || typeof snapshot !== "object") return null;
   const shares = (snapshot as { shares?: unknown }).shares;
   if (Array.isArray(shares) && shares.some(share => (share as { payment_time_unknown?: boolean })?.payment_time_unknown)) {
     return t`We do not know when this was paid. It may have been before the deadline. Check before you refund.`;
+  }
+  const rest = Array.isArray(shares) ? shares.filter(share => !LOWERS_PRICE.has((share as { source?: string })?.source ?? "")) : [];
+  if (Array.isArray(shares) && rest.length > 0 && rest.length < shares.length) {
+    const cancelled = policySentence({ ...snapshot, shares: rest });
+    return [t`Part of the amount is a price that was lowered after this was paid.`, cancelled].filter(Boolean).join(" ");
   }
   const difference = differenceSentence(snapshot as { shares?: unknown });
   if (difference) return difference;

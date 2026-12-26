@@ -8,7 +8,8 @@ money. The order is fixed so two staff screens can never disagree:
 3. otherwise the area's `RefundPolicy` picks a band -- for events and bookings from how
    long before the start the cancellation happened, for a membership term from how far
    into the term it was (`refund_policy_membership`, decision 68) -- then keeps the fee;
-4. money already refunded outside a case is subtracted (R7);
+4. money already refunded outside a case is subtracted (R7); a price drop instead lowers the cost the
+   policy is applied to and is not taken off again (decision 2377);
 5. the result is floored at zero and rounded DOWN to the stored precision, so a policy
    can never owe a fraction of a minor unit more than the space agreed to.
 
@@ -208,14 +209,22 @@ def _space_currency(makerspace):
 
 def assess(payment, *, reason_code, cancelled_at=None):
     """Return `(due, snapshot)` for a cancellation of `payment`'s subject."""
+    from apps.payments.refund_case_money import price_lowered, waiting_shares
+
     cancelled_at = cancelled_at or timezone.now()
-    balance = refundable_balance(payment)
+    # What waits in a case is owed already and is not offered twice.
+    waiting = waiting_shares(payment)
+    balance = max(refundable_balance(payment) - waiting, ZERO)
     # Money given back out of the charge itself: an over-capture's excess is not part of it,
     # and an under-capture's shortfall was never refunded.
     charged = min(refund_principal(payment) or payment.amount, payment.amount)
     refunded = max(charged - balance, ZERO)
+    lowered = min(price_lowered(payment), refunded)
+    cost = payment.amount - lowered
     snapshot = {"assessed_at": cancelled_at.isoformat(), "currency": payment.currency,
                 "paid": str(payment.amount), "already_refunded": str(refunded), "balance": str(balance)}
+    if lowered or waiting:
+        snapshot = {**snapshot, "price_lowered": str(lowered), "waiting": str(waiting)}
     if balance <= 0:
         return ZERO, {**snapshot, "rule": "nothing_left"}
     if reason_code in FULL_REASONS:
@@ -224,7 +233,7 @@ def assess(payment, *, reason_code, cancelled_at=None):
     if area not in POLICY_AREAS:
         return ZERO, {**snapshot, "rule": "no_policy_area"}
     if area == RefundPolicy.Area.MEMBERSHIP:
-        found = _membership(payment, cancelled_at)
+        found = _membership(payment, cancelled_at, cost)
         if found is None:
             return ZERO, {**snapshot, "rule": "no_reference_time"}
         policy, band, gross, facts = found
@@ -235,12 +244,12 @@ def assess(payment, *, reason_code, cancelled_at=None):
         starts_at = reference_time(payment)
         if policy is None or starts_at is None:
             return ZERO, {**snapshot, "rule": "no_policy" if policy is None else "no_reference_time"}
-        band, gross, facts = _timed_band(payment, policy, starts_at, cancelled_at)
+        band, gross, facts = _timed_band(payment, policy, starts_at, cancelled_at, cost)
     fee_currency = _space_currency(payment.makerspace)
     # The fee is written in the space's currency; a charge in another one keeps no fee
     # rather than subtracting a figure in the wrong unit.
     fee = policy.cancellation_fee if fee_currency == payment.currency else ZERO
-    due = max(gross - fee - refunded, ZERO)
+    due = max(gross - fee - (refunded - lowered), ZERO)
     due = round_down(min(due, balance), payment.currency)
     return due, {
         **snapshot, **facts, "rule": "policy", "area": area, "band": band,
@@ -249,13 +258,14 @@ def assess(payment, *, reason_code, cancelled_at=None):
     }
 
 
-def _timed_band(payment, policy, starts_at, cancelled_at):
+def _timed_band(payment, policy, starts_at, cancelled_at, cost=None):
     """Events and bookings: how long before the start the cancellation happened."""
+    cost = payment.amount if cost is None else cost
     minutes = int((starts_at - cancelled_at).total_seconds() // 60)
     if minutes >= policy.full_before_minutes:
-        band, gross = "full", payment.amount
+        band, gross = "full", cost
     elif minutes >= policy.partial_before_minutes:
-        band, gross = "partial", payment.amount * Decimal(policy.partial_percent) / Decimal(100)
+        band, gross = "partial", cost * Decimal(policy.partial_percent) / Decimal(100)
     else:
         band, gross = "none", ZERO
     return band, gross, {"minutes_before_start": minutes, "starts_at": starts_at.isoformat(),
@@ -264,7 +274,7 @@ def _timed_band(payment, policy, starts_at, cancelled_at):
                          "partial_percent": policy.partial_percent}
 
 
-def _membership(payment, cancelled_at):
+def _membership(payment, cancelled_at, cost):
     """`(policy, band, gross, facts)` for a term charge; None for dues/admission (request-only)."""
     from apps.payments.refund_policy_membership import membership_band, membership_policy, term_for_payment
     if payment.subject_type not in (Payment.SubjectType.MEMBERSHIP_TERM, Payment.SubjectType.MEMBERSHIP_TERM_START):
@@ -272,5 +282,5 @@ def _membership(payment, cancelled_at):
     policy = membership_policy(payment, term_for_payment(payment))
     if policy is None:
         return None, None, None, None
-    band, gross, facts = membership_band(payment, policy, cancelled_at)
+    band, gross, facts = membership_band(payment, policy, cancelled_at, cost)
     return policy, band, gross, facts

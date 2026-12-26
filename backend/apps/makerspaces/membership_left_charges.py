@@ -9,6 +9,7 @@ from django.db.models import Exists, F, OuterRef, Q
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest, MembershipTerm
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 from apps.payments.models import Payment, RefundCase
+from apps.payments.refund_case_money import has_due_case
 
 Subject = Payment.SubjectType
 CANCELLED = MembershipTerm.Status.CANCELLED
@@ -93,7 +94,8 @@ def open_case_for_late_money(payment_id):
         if payment.status not in PAID_PAYMENT_STATUSES or not Payment.objects.filter(over(), pk=payment.pk).exists():
             return None
         cases = payment.refund_cases
-        if cases.filter(Q(kind=RefundCase.Kind.DUE) | Q(policy_snapshot__shares__contains=[{"late_money": True}])).exists():
+        if cases.filter(Q(kind=RefundCase.Kind.DUE, separate_capture=False)
+                        | Q(policy_snapshot__shares__contains=[{"late_money": True}])).exists():
             return None
         end = late_end(payment)
         if end is None:
@@ -111,4 +113,4 @@ def late_money(space, *, since):
     so a claim confirmed long after the leaving is found too."""
     return Payment.objects.filter(
         over(), makerspace=space, status__in=PAID_PAYMENT_STATUSES, updated_at__gte=since,
-    ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk")
+    ).exclude(has_due_case()).order_by("pk")

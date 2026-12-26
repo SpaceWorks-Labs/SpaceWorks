@@ -93,9 +93,17 @@ def _came(event, require_submission):
     return {pk for pk, member_id in attended.items() if member_id in submitted}
 
 
+def _decisions():
+    """The cases that say what happens to a deposit. A member's own request that was withdrawn or declined
+    decided nothing, and a case for a duplicate payment is about other money."""
+    from apps.payments.models import RefundCase
+    return RefundCase.objects.filter(separate_capture=False).exclude(
+        kind=RefundCase.Kind.REQUEST, status__in=(RefundCase.Status.WITHDRAWN, RefundCase.Status.DECLINED))
+
+
 def plan(event):
     """What the batch would do, one row per deposit: return | void | keep | none (already decided)."""
-    from apps.payments.models import Payment, RefundCase
+    from apps.payments.models import Payment
     from django.db.models import OuterRef, Subquery
     from .options import option
     came = _came(event, bool(option(event, "deposit_requires_submission")))
@@ -105,7 +113,7 @@ def plan(event):
     payments = Payment.objects.filter(makerspace=event.makerspace, subject_type=SUBJECT, subject_id__in=members)
     current = payments.filter(subject_id=OuterRef("subject_id")).order_by("-programme_generation", "-pk")
     for payment in payments.filter(pk=Subquery(current.values("pk")[:1])).order_by("pk"):
-        if payment.status not in ("pending", *PAID_PAYMENT_STATUSES) or RefundCase.objects.filter(payment=payment).exists():
+        if payment.status not in ("pending", *PAID_PAYMENT_STATUSES) or _decisions().filter(payment=payment).exists():
             outcome = "none"
         elif payment.subject_id in came:
             outcome = "return" if payment.status in PAID_PAYMENT_STATUSES else "void"
@@ -142,7 +150,6 @@ def summary(event, *, actor):
 
 def _retry_charges(event, rows):
     from apps.audit.models import AuditLog
-    from apps.payments.models import RefundCase
 
     audits = AuditLog.objects.filter(makerspace=event.makerspace, target_type="events.event",
                                      target_id=str(event.pk))
@@ -152,7 +159,7 @@ def _retry_charges(event, rows):
         # Existing batches recorded forfeitures individually.
         forfeited = set(audits.filter(action="event.deposit.forfeited").values_list("meta__payment_id", flat=True))
         approved = {item["payment_id"] for item in rows if item["outcome"] in ("return", "void")} - forfeited
-    decided = set(RefundCase.objects.filter(payment_id__in=approved).values_list("payment_id", flat=True))
+    decided = set(_decisions().filter(payment_id__in=approved).values_list("payment_id", flat=True))
     return [(item["payment_id"], item["registration_id"]) for item in rows if item["payment_id"] in approved
             and item["payment_id"] not in decided and item["payment_status"] in ("pending", *PAID_PAYMENT_STATUSES)]
 

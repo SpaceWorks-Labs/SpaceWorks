@@ -129,7 +129,7 @@ def _reinstated_fee(*, event, project, actor):
         return False
     locked = _lock_payment(payment.pk)
     if unrefunded_balance(locked) < locked.amount or RefundCase.objects.filter(
-            payment=locked, status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED)).exists():
+            payment=locked, separate_capture=False, status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED)).exists():
         raise SubmissionError("fee_refunded", 409)
     return void_reversed_due_case(locked, reason_code="submission_disqualified", actor=actor,
                                   reason="project_reinstated") is not None

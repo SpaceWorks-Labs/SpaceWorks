@@ -125,7 +125,8 @@ class MemberRefundCaseSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_withdrawable(self, case) -> bool:
-        return case.kind == RefundCase.Kind.REQUEST and case.status == RefundCase.Status.OPEN
+        from apps.payments.services_refund_cases import withdrawable
+        return withdrawable(case)
 
 
 class MemberRefundRequestSerializer(serializers.Serializer):

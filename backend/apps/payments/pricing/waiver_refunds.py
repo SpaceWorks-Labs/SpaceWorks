@@ -22,7 +22,7 @@ def open_waiver_case(payment, waiver, actor):
     snapshot = {"rule": "fee_waived", "waiver_id": waiver.pk, "balance": str(balance),
                 "currency": locked.currency, "paid": str(locked.amount)}
     case = _active(locked)
-    has_due = RefundCase.objects.filter(payment=locked, kind=RefundCase.Kind.DUE).exists()
+    has_due = RefundCase.objects.filter(payment=locked, kind=RefundCase.Kind.DUE, separate_capture=False).exists()
     if case is not None:
         if not has_due and case.kind == RefundCase.Kind.REQUEST:
             case.kind, case.reason_code, case.due_amount, case.policy_snapshot = (

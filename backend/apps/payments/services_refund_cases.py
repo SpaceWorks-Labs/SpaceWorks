@@ -19,6 +19,7 @@ from apps.audit.models import AuditLog
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, RefundCase
 from apps.payments.refund_case_dues import case_dues
+from apps.payments.refund_case_money import cancellation_assessed, shares_of
 from apps.payments.refund_policy import area_for, assess, refundable_balance, round_down
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
@@ -56,7 +57,7 @@ def open_due_case(payment, *, reason_code, actor, cancelled_at=None):
 
     Nothing opens when the policy owes nothing. An existing active case -- typically a
     member's own request -- is upgraded in place instead of a second one opening (R1).
-    A payment is assessed under policy at most once: a due case is never repeated.
+    A cancellation is assessed at most once per payment; a price drop is no assessment.
     """
     lock_makerspaces((payment.makerspace_id,), role="write", serialize=True)
     locked = _lock_payment(payment.pk, makerspace_id=payment.makerspace_id)
@@ -72,12 +73,17 @@ def open_due_case(payment, *, reason_code, actor, cancelled_at=None):
             return None
     elif locked.subject_type == Payment.SubjectType.LOAN_DEPOSIT:
         return None
-    if RefundCase.objects.filter(payment=locked, kind=RefundCase.Kind.DUE, separate_capture=False).exists():
+    if cancellation_assessed(locked):
         return None
     due, snapshot = assess(locked, reason_code=reason_code, cancelled_at=cancelled_at)
     if due <= 0:
         return None
     case = _active(locked)
+    if (case is not None and shares_of(case)) or RefundCase.objects.filter(
+            payment=locked, kind=RefundCase.Kind.DUE, separate_capture=False).exists():
+        # A price drop came first: its money stays owed and the cancellation joins it.
+        from apps.payments.services_refund_partial import add_due_share
+        return add_due_share(locked, amount=due, reason_code=reason_code, actor=actor, snapshot=snapshot, take_over=True)
     if case is not None:
         case.kind, case.reason_code, case.due_amount, case.policy_snapshot = (
             RefundCase.Kind.DUE, reason_code, due, snapshot)
@@ -128,16 +134,21 @@ def request_refund(payment, *, member, reason):
     return case
 
 
+def withdrawable(case):
+    """Only a plain request. Shares are money the space owes, such as a price drop that joined it."""
+    return case.kind == RefundCase.Kind.REQUEST and case.status == RefundCase.Status.OPEN and not shares_of(case)
+
+
 @transaction.atomic
 def withdraw_request(case, *, member):
-    """The member takes back their own request. A policy assessment is not theirs (R1)."""
+    """The member takes back their own request. What the space owes is not theirs (R1)."""
     lock_makerspaces((case.payment.makerspace_id,), role="write")
     payment = _lock_payment(case.payment_id, makerspace_id=case.payment.makerspace_id)
     locked = RefundCase.objects.select_for_update(of=("self",)).get(pk=case.pk, payment=payment)
     locked.payment = payment
     if locked.requested_by_id != member.pk:
         raise RefundCaseConflict(gettext("Only the member who asked can withdraw."), "refund_case_not_withdrawable")
-    if locked.kind != RefundCase.Kind.REQUEST or locked.status != RefundCase.Status.OPEN:
+    if not withdrawable(locked):
         raise RefundCaseConflict(gettext("This refund can no longer be withdrawn."), "refund_case_not_withdrawable")
     locked.status, locked.decided_at = RefundCase.Status.WITHDRAWN, timezone.now()
     locked.save(update_fields=["status", "decided_at", "updated_at"])

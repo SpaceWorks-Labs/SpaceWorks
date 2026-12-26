@@ -106,7 +106,8 @@ def _requires_new_charge(payment, actor):
     if refund_principal(payment) == 0 or succeeded_total(payment) >= payment.amount:
         return True
     if (unrefunded_balance(payment) < payment.amount or RefundCase.objects.filter(
-        payment=payment, status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED),
+        payment=payment, separate_capture=False,
+        status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED),
     ).exists()):
         raise OrderRefused("programme_refund_in_progress", gettext("Resolve the previous refund before readmitting."))
     team_charge = payment.subject_type == Payment.SubjectType.TEAM_REGISTRATION
@@ -125,7 +126,7 @@ def settled_or_free(event, subject_type, subject_id):
 
 def _has_due_case(payment):
     from apps.payments.models import RefundCase
-    return RefundCase.objects.filter(payment=payment, kind=RefundCase.Kind.DUE).exclude(
+    return RefundCase.objects.filter(payment=payment, kind=RefundCase.Kind.DUE, separate_capture=False).exclude(
         status=RefundCase.Status.VOID,
     ).exists()
 

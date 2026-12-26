@@ -108,7 +108,7 @@ def charges_to_close(event):
         if payment.status == Payment.Status.PENDING or (
             payment.status in PAID_PAYMENT_STATUSES
             and refundable_balance(payment) > 0 and not RefundCase.objects.filter(
-                payment=payment, kind=RefundCase.Kind.DUE,
+                payment=payment, kind=RefundCase.Kind.DUE, separate_capture=False,
             ).exclude(status=RefundCase.Status.VOID).exists()
         ):
             yield team, payment

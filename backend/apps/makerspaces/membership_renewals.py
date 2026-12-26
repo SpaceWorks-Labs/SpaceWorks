@@ -17,8 +17,18 @@ from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.membership_renewal_charges import raise_renewal, attempt_checkout
 from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
+from apps.payments.models import RefundCase
+from apps.payments.refund_case_money import about
 
 logger = logging.getLogger(__name__)
+
+
+def owed_back():
+    """Money recorded after the member left is owed back (B05-r13): it opens no term if they return. A
+    price drop on a renewal paid early gives only the difference back, so its term still opens."""
+    return Q(status="expired") & Exists(RefundCase.objects.filter(
+        about(RefundCase.ReasonCode.MEMBERSHIP_CANCELLED), payment=OuterRef("renewal_payment"),
+        status__in=("open", "approval_failed", "approved", "void")))
 
 
 def renewal_terms(makerspace_id=None):
@@ -244,11 +254,7 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
         created_at__gt=timezone.now() - timedelta(hours=6),
     )
     rows = rows.filter(membership__makerspace_id__in=live_space_ids("membership")).exclude(Exists(backoff))
-    # Money recorded after the member left is owed back (B05-r13): it opens no term if they return.
-    owed_back = MembershipTerm.objects.filter(
-        status="expired", renewal_payment__refund_cases__kind="due",
-        renewal_payment__refund_cases__status__in=("open", "approval_failed", "approved", "void"))
-    rows = rows.exclude(pk__in=owed_back.values("pk"))
+    rows = rows.exclude(owed_back())
     wait_for_retry = Q(status="active", ends_at__gt=now, renewal_payment__isnull=True) & (
         Q(renewal_retry_at__gt=now) | Q(renewal_attempts__gt=F("plan__renewal_retries"))
     )

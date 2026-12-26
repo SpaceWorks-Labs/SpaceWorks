@@ -5,6 +5,8 @@ decision 68) with the membership-cancelled reason: it opens no case and moves no
 Shown to the member before they ask and to staff deciding the case; staff still choose
 the amount on approval.
 """
+from decimal import Decimal
+
 from django.utils import timezone
 
 from apps.payments.models import Payment, RefundCase
@@ -25,5 +27,6 @@ def suggestion(payment, *, now=None):
     due, snapshot = assess(payment, reason_code=RefundCase.ReasonCode.MEMBERSHIP_CANCELLED,
                            cancelled_at=now or timezone.now())
     policy = snapshot.get("rule") == "policy"
+    due += Decimal(snapshot.get("waiting", 0))  # a price drop that waits in the same case is paid as well
     return {"applies": policy, "suggested_amount": due if policy else None, "currency": payment.currency,
             "band": snapshot.get("band", ""), "rule": snapshot.get("rule", "")}

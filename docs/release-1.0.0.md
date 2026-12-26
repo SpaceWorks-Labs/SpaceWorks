@@ -33,7 +33,7 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Card Studio.** One designer and one print engine for member cards, staff ID cards, event badges, tickets and event certificates. Quick mode for a fast start, Advanced for the full canvas: rich text, colour, gradient or uploaded picture backgrounds, canvas placement with guides and snapping, a layers panel, and sample people to check long names. Built-in looks come in light and dark, and a space can save, rename, duplicate, export and import its own templates (limit `card_templates`, none by default). See [Design cards and certificates](how-to/design-cards-and-certificates.md).
 - **More designer tools.** Millimetre rulers with guide lines, side-by-side **compare** of two saved versions (front and back, with the list of changed layers), a **print-ready PDF** with bleed and crop marks (and a 300 dpi PNG with bleed), and barcodes in Code 128, Code 39, EAN-13, UPC-A, PDF417, Data Matrix and Aztec, drawn identically in the browser and on the server. A CSV merge previews the published design, the same as the PDF.
 - **Staff cards** are designed and printed like member cards.
-- **Bulk photo upload.** Choose photos or a zip and they are matched to cards by file name (card number, then the part of the email before the `@`, then the full name), reviewed in a table and applied. See [Remove card photo backgrounds](how-to/background-eraser.md).
+- **Bulk photo upload.** Choose photos or a zip and they are matched to cards by file name (card number, then the part of the email before the `@`, then the full name), reviewed in a table and applied. A zip can be at most 10 MiB; for a larger one, unpack it and choose the photos themselves. See [Remove card photo backgrounds](how-to/background-eraser.md).
 - **Background eraser.** An optional cut-out of the holder's photo, done by a service the space runs itself: any HTTPS service that implements the signed [Image Adapter API](image-adapters/README.md) (`POST /v1/remove-background`). SpaceWorks bundles no eraser and sends nothing to a third party. The switch `cards.photo_cutout` is off by default. Where it is on, members see a notice that card photos may be sent to the space's removal service and can opt out; their original photo is then used, and staff and bulk runs skip them. Member-card photos are limited to 8 MB, and an uploaded photo is re-encoded with its location data removed.
 - **Certificates on the same engine.** Event certificates can use the signature, signature row, seal, number and verification QR layers and three built-in looks. `CERTIFICATE_SHARED_RENDERER` is off by default and is pinned per certificate, so issued certificates never change. Designs that saved before still print as before.
 - **Card Studio, canvas tools.** Smart guides with distance labels while you move or resize, millimetre rulers and guides you drag out (and delete by dropping them off the card), flip left-right and top-bottom, a format painter that copies a layer's style onto others, exact position and size fields, zoom toward the pointer with pan (Space-drag or the hand tool), and turning a card between landscape and portrait with the layout re-flowed rather than stretched.
@@ -189,6 +189,8 @@ A separate Inventory page and makerspace overview, light mode by default, delega
   addresses and phone numbers and says so, and notes about one person are hidden. The help article "Work inside a space" shows how.
 - **An update that was interrupted** asks before it keeps settings or server files that somebody changed in between. If nobody
   can answer, it stops and names the changes. See [update and recovery](update-recovery.md#an-update-that-was-interrupted).
+- **Your own reverse proxy.** No request to the app is larger than 10 MiB. Let your proxy pass that much; larger exceptions
+  for the app can go. See [run behind a reverse proxy](how-to/reverse-proxy-and-control-plane.md).
 
 ### How it works now
 
@@ -217,6 +219,8 @@ A separate Inventory page and makerspace overview, light mode by default, delega
   the membership back. For a refund they ask your staff; they cannot request one online.
 - **A new waiver counts at the handover.** A member who asked for an item before you published a new waiver accepts it, in
   the app or on paper at the desk, before staff can issue the item.
+- **Issuing checks what a direct handout checks.** An accepted request is not issued while the borrower or an item would be
+  refused at a direct handout, such as a paused membership or an archived item. Staff are told what is missing.
 - **Reminders after a pause or an update.** A loan, a charge, a membership that ends or a finished machine job gets one
   reminder, the latest that is due, not every one that was missed. Overdue loans and unpaid charges are still reminded.
 - **A machine that could not be switched off.** When an automatic power off fails or gets no answer, staff get one notice

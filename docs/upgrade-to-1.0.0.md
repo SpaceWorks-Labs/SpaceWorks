@@ -340,7 +340,7 @@ it, check waiting registrations that have a price before you approve them.
 - **Control-plane web access.** Rerun the installer and choose option 6, or run `bash scripts/control-plane-settings.sh`, to turn the opt-in `/control/` route and SSH-tunnel listener on or off; a failed change restores `.env`.
 - **Native apps** are distributed through GitHub Releases only.
 - **Front page.** `HUB_LANDING_ENABLED` defaults to on. A space that wants its own home at `/` sets it to `False` (`bash scripts/apply-settings.sh --landing off`).
-- **Device adapters, the background eraser and bulk photo upload** are off until their switches are on. If you put your own reverse proxy in front, allow 25 MB (or 220 MB for a zip) on the bulk photo route; see [Remove card photo backgrounds](how-to/background-eraser.md).
+- **Device adapters, the background eraser and bulk photo upload** are off until their switches are on. No request to the app is larger than 10 MiB, so a reverse proxy of your own needs no special rule for this route; see [Remove card photo backgrounds](how-to/background-eraser.md).
 - No new operator setting is required. Optional device-adapter settings are in the [environment reference](environment-reference-delivery.md#device-adapters).
 
 ## New migrations
@@ -435,7 +435,7 @@ Operators coming from 0.9.2 or 0.9.3 also have every variable added for the 0.11
 1. Back up the database and object storage and record the installed tag (see above).
 2. Run the one-line installer and choose **1) Update to this release**. It stops services, starts the pinned Redis with its new empty volume, migrates and starts the application.
 3. The updater runs `recompute_storage` and `claim_default_handles` once each (marker files in the install directory), and `erase_purged_card_details` on every update. On cloud, Helm and managed deployments run all three once after the migrate step.
-4. If you run your own reverse proxy, allow 25 MB (220 MB for a zip) on the bulk card photo route, set `TRUSTED_PROXY_COUNT` to the number of proxies, and check the new rate limits against your integrations.
+4. If you run your own reverse proxy, let it pass request bodies of up to 10 MiB to the app (the app refuses larger ones, so larger exceptions can go; the `files.<domain>` storage host keeps its own), set `TRUSTED_PROXY_COUNT` to the number of proxies, and check the new rate limits against your integrations.
 5. Review machine types, Anthias players and published printer queues as described above, then work through the checks below.
 
 **If you created your own reporting objects in the analytics schemas.** The 1.0.0 money migrations change the type of money columns, which rewrites those tables. Before the first change they lock every view and materialized view that depends on an affected column, and refuse by name to continue if any of your materialized views holds data. Drop or empty those first (`REFRESH MATERIALIZED VIEW ... WITH NO DATA`), and recreate or refresh them after the update. Do not run `REFRESH MATERIALIZED VIEW` on your own views while the update is migrating: a refresh that waited behind the rewrite can see the rewritten table as empty, and store an empty result. SpaceWorks itself never refreshes materialized views.

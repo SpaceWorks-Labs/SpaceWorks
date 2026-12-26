@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from rest_framework.exceptions import NotFound
 
 from apps.evidence import receipt_recovery
 from apps.integrations import operation_failure_hooks, operation_failure_policy
@@ -88,3 +89,28 @@ def test_a_fenced_storage_attempt_still_ends_the_run(monkeypatch):
     with pytest.raises(CapabilityError):
         receipt_recovery.recover_interrupted_expiries(now=None)
     assert seen == [1]
+
+
+@pytest.mark.parametrize("archived_at,sent", [(None, [7]), ("2026-12-01", [])])
+def test_opening_an_alert_survives_an_archived_space_with_staff(monkeypatch, archived_at, sent):
+    """The in-space notice takes the ordinary space lock, whose refusal would undo the opened alert."""
+    from apps.integrations import notification_outbox, operation_failure_notifications, platform_mail_intents
+    space, emitted, written = Makerspace(pk=7, archived_at=archived_at), [], []
+
+    def emit(*, makerspace, **_):
+        if makerspace.archived_at:
+            raise NotFound()
+        emitted.append(makerspace.pk)
+
+    def record(actor, action, *, makerspace, meta):
+        written.append(action)
+        return SimpleNamespace(pk=len(written), makerspace=makerspace, makerspace_id=7, meta=meta, event_uuid="u")
+
+    monkeypatch.setattr(notification_outbox, "emit", emit)
+    monkeypatch.setattr(platform_mail_intents, "queue", lambda *_, **__: None)
+    monkeypatch.setattr(operation_failure_notifications, "_recipients", lambda receipt: [SimpleNamespace(pk=5)])
+    monkeypatch.setattr(operation_failure_notifications.rbac, "can", lambda *_: True)
+    monkeypatch.setattr(operation_failure_policy.audit, "record", record)
+    incident = SimpleNamespace(pk=1, makerspace=space, meta={"event": "evidence_cleanup_failed"})
+    operation_failure_policy._queue(incident)
+    assert (written, emitted) == (["operations.failure_alerted"], sent)

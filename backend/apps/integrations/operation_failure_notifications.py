@@ -47,13 +47,16 @@ def _event(receipt):
 def queue(receipt):
     from .platform_mail_intents import queue as queue_mail
     from .notification_outbox import emit
+    from apps.makerspaces.servability import is_servable
     event = _event(receipt)
+    # A closed space takes no new notice (none would be sent), and its refusal must not undo the alert itself.
+    in_space = bool(receipt.makerspace_id) and not _platform(receipt) and is_servable(receipt.makerspace)
     for user in _recipients(receipt):
         # The independent platform sender neither spends this tenant's exhausted
         # quota nor calls the failing integration. Its failures never recurse.
         if _platform(receipt) or rbac.can(user, rbac.Action.MANAGE_MAKERSPACE, receipt.makerspace_id):
             queue_mail(receipt, user, source_kind=SOURCE, stream="operations", event=event)
-        if receipt.makerspace_id and not _platform(receipt) and event != "quota_warning":
+        if in_space and event != "quota_warning":
             emit(makerspace=receipt.makerspace, recipient=user, feature="api_access", stream="accounts",
                 event=event, audience="member", source_kind=SOURCE, source_id=str(receipt.pk),
                 revision=str(receipt.event_uuid), subject=receipt,

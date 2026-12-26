@@ -11,7 +11,7 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useBorrower } from "./handover/LoanPickers";
 import { ListLayout } from "../../components/layouts";
 import { useSearchParams } from "react-router-dom";
-import type { DirectLoan } from "../../generated/api";
+import type { DirectLoan as IssuedLoan } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { parseIntegerDraft } from "../../lib/integerDraft";
 import { usePaginatedQuery } from "../../lib/usePaginatedQuery";
@@ -121,7 +121,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
   const handoutKey = useHandoutKey();
   const issue = useMutation({
     mutationFn: () =>
-      staffRequest<DirectLoan>(`/admin/makerspace/${makerspace.id}/direct-loans`, {
+      staffRequest<IssuedLoan>(`/admin/makerspace/${makerspace.id}/direct-loans`, {
         method: "POST",
         headers: keyHeader(handoutKey.current()),
         body: JSON.stringify({

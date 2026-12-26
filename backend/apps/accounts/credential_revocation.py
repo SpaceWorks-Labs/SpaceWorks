@@ -9,6 +9,7 @@ from apps.accounts.credential_revocation_helpers import (
     revoke_authentication, revoke_pending_proofs, revoke_reset_envelopes,
 )
 from apps.audit import services as audit
+from apps.core.lock_order import enter_pii_fence
 
 
 @transaction.atomic
@@ -35,7 +36,9 @@ def revoke_all_credentials(user, *, reason, actor=None):
     All credential writers share Tenant -> Invitations -> User -> Envelopes order.
     Call this before taking an account row lock in an outer lifecycle transaction.
     """
-    return _revoke(user, reason=reason, actor=actor, all_credentials=True)
+    with transaction.atomic():
+        enter_pii_fence(())  # An undo may save another account and write mail rows afterwards.
+        return _revoke(user, reason=reason, actor=actor, all_credentials=True)
 
 
 def revoke_sessions_only(user, *, reason, actor=None):

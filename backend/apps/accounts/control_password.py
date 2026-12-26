@@ -15,6 +15,7 @@ from unfold.forms import AdminOwnPasswordChangeForm
 from apps.accounts import device_memory, secret_guess, security_alerts
 from apps.accounts.credential_revocation import revoke_sessions_only
 from apps.audit import services as audit
+from apps.core.lock_order import enter_pii_fence
 
 
 class ControlPasswordChangeView(PasswordChangeView):
@@ -34,6 +35,7 @@ class ControlPasswordChangeView(PasswordChangeView):
         user = self.request.user
         device = device_memory.lookup(self.request, user)
         with transaction.atomic():
+            enter_pii_fence(())  # The full save below asks for it, and it comes before the account lock.
             revoke_sessions_only(user, reason="account.password_changed", actor=user)
             response = super().form_valid(form)  # saves the password and keeps this Django session signed in
             audit.record(user, "user.password_changed", target=user, meta={"via": "control"})

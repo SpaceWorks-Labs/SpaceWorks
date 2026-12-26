@@ -22,6 +22,7 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 
 from apps.accounts import audit_events, device_memory, email_change_mail, email_change_undo, security_alerts
 from apps.accounts.credential_revocation import revoke_sessions_only
+from apps.core.lock_order import enter_pii_fence
 from apps.accounts.models import User
 from apps.accounts.password_reset_crypto import credential_fingerprint
 from apps.accounts.principal_guards import is_anonymous_requester
@@ -164,6 +165,8 @@ def confirm(user, token, request):
     device = device_memory.lookup(request, user)
     now = timezone.now()
     with transaction.atomic():
+        # An abandoned sign-up that held the address is saved below; the privacy fence comes first.
+        enter_pii_fence(())
         # Shared credential lock order: revoke before taking the account row.
         revoke_sessions_only(user, reason="account.email_changed", actor=user)
         locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)  # the lock the revocation took

@@ -27,7 +27,6 @@ def test_duplicate_tasks_preserve_exhausted_failure_and_manual_retry(
     send = smtp(monkeypatch)
     exhaust(log, send)
     enqueue = Mock()
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.tasks.record_worker_heartbeat", lambda: None)
     if renewed:

@@ -55,7 +55,6 @@ def test_exhausted_campaign_manual_retry_restores_state_and_sends(
         assert delivery.status == "pending"
         _deliver(EmailLog.objects.get(pk=pk))
 
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     with django_capture_on_commit_callbacks(execute=True):
         retry(actor, log)
@@ -92,7 +91,6 @@ def test_manual_retry_keeps_live_authority_eligibility_and_cancellation_checks(
         else:
             space.enabled_modules.remove("events"); space.save(update_fields=["enabled_modules"])
     enqueue = lambda pk: _deliver(EmailLog.objects.get(pk=pk))
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     if invalidate == "cancel":
         with pytest.raises((ValidationError, EmailRetryError)), django_capture_on_commit_callbacks(execute=True):
@@ -153,7 +151,6 @@ def test_manual_retry_transient_failure_survives_real_celery_retry(
         # joined, regardless of Celery's process-wide join guard from other tests.
         result.get(propagate=True, disable_sync_subtasks=False)
 
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     with join_guard(), django_capture_on_commit_callbacks(execute=True):
         retry(actor, log)
@@ -177,7 +174,6 @@ def test_renewed_budget_recovery_exhaustion_and_another_manual_retry(
     for _ in range(initial_attempts):
         _deliver(log)
     enqueue = Mock()
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     with django_capture_on_commit_callbacks(execute=True):
         retry(actor, log)

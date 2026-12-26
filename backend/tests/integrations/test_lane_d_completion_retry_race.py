@@ -30,7 +30,6 @@ def test_stale_failure_callback_observes_current_retry(
     exhaust(log, send)
     stale = EmailLog.objects.get(pk=log.pk)
     enqueue = Mock()
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     with django_capture_on_commit_callbacks(execute=True):
         retry(actor, log)
@@ -106,7 +105,6 @@ def test_recovery_snapshot_fetched_before_manual_retry_cannot_fail_campaign(
     assert log.status == "failed" and log.attempts == 4
     recover = broadcasts_worker.recover_for_tenant
     manual_enqueue, recovered_enqueue = Mock(), Mock()
-    monkeypatch.setattr("apps.integrations.services._enqueue", manual_enqueue)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", manual_enqueue)
     monkeypatch.setattr("apps.integrations.dispatch_outbox._enqueue", recovered_enqueue)
     fetched = []

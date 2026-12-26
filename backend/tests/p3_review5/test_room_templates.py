@@ -77,7 +77,7 @@ def test_producer_passes_staff_context_to_shared_room_renderer(world, room_sink,
     invoke()
     assert len(room_sink.intents) == 1
     assert room_sink.intents[0]["staff_context"]
-    assert {call["channel"] for call in room_sink.dispatched} == set(rooms.ROOM_CHANNELS)
+    assert {call["channel"] for call in room_sink.dispatched} == set(rooms.STAFF_ROOM_FANOUT_CHANNELS)
     assert all(call["text_body"] == expected for call in room_sink.dispatched)
     # Template bags can contain staff fields, but only source IDs/gates persist
     # into the JSON metadata inspected again before send/retry/release.
@@ -95,7 +95,7 @@ def test_room_renderer_preserves_fallback_for_unusable_overrides(world, room_sin
         source=world.booking.pk, version="1", subject=world.booking, scope=NotificationScope(),
         context={"schedule": False}, body="Staff fallback", key="fallback-test",
         staff_context={"machine": Bag(name="Laser")})
-    assert len(room_sink.dispatched) == len(rooms.ROOM_CHANNELS)
+    assert len(room_sink.dispatched) == len(rooms.STAFF_ROOM_FANOUT_CHANNELS)
     assert all(call["text_body"] == "Staff fallback" for call in room_sink.dispatched)
 
 

@@ -68,6 +68,8 @@ class ClosureIdentitySerializer(serializers.Serializer):
 class PendingClosureSerializer(serializers.Serializer):
     digest = serializers.CharField(max_length=64)
     identities = ClosureIdentitySerializer(many=True)
+    organization_linked_records = serializers.IntegerField(
+        required=False, min_value=0, help_text="Records that point to an organization; a move cannot take that link.")
 
 
 class IdentityDisclosureDecisionSerializer(serializers.Serializer):

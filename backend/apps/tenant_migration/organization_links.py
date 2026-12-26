@@ -67,11 +67,16 @@ def report(archive, gone):
             "left_out": [{"record": label, "count": len(ids)} for label, ids in sorted(gone.items())]}
 
 
-def export_notice(makerspace_id):
-    """One line for the operator of the old server, or nothing when no row of the space has such a link."""
-    total = sum(apps.get_model(label)._base_manager.filter(
+def linked_count(makerspace_id):
+    """How many rows of the space hold a link to an organization; a move cannot take that link."""
+    return sum(apps.get_model(label)._base_manager.filter(
         makerspace_id=makerspace_id, organization__isnull=False).count()
         for label in (*CLEARED, *LEFT_OUT) if apps.is_installed(f"apps.{label.split('.')[0]}"))
+
+
+def export_notice(makerspace_id):
+    """One line for the operator of the old server, or nothing when no row of the space has such a link."""
+    total = linked_count(makerspace_id)
     if not total:
         return ""
     return (f"{total} record{'s' if total > 1 else ''} of this space point{'' if total > 1 else 's'} to an "

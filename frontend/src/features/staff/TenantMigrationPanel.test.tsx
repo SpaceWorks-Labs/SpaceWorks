@@ -386,6 +386,18 @@ describe("TenantMigrationPanel cutover", () => {
     expect(report).toHaveTextContent("Left out because they belong to an organization: 1 of makerspaces.PublicHandle");
   });
 
+  it("warns before the move about records that point to an organization (backend-B08-r4)", async () => {
+    installApi({ pairings: [pairing] });
+    const respond = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      const answer = await respond(path, options);
+      return path.endsWith("/disclosure-closure") ? { ...answer, organization_linked_records: 3 } : answer;
+    });
+    renderPanel();
+    await goToStep(0);
+    expect(await screen.findByText(/^3 records of this space point to an organization\./)).toBeVisible();
+  });
+
   it("shows ABORTED distinctly and exposes the target abort receipt", async () => {
     const aborted = { ...completed };
     installApi({ imports: [aborted], pairings: [pairing], post: (path) => {

@@ -7,6 +7,7 @@ from apps.tenant_migration import organization_links
 from apps.tenant_migration.import_report_lines import report_lines
 from apps.tenant_migration.missing_pictures import MEMBER, left_out_count
 from apps.tenant_migration.row_dispositions import row_disposition
+from apps.tenant_migration.serializers import PendingClosureSerializer
 
 
 class Archive:
@@ -59,3 +60,8 @@ def test_the_report_tells_how_many_pictures_were_left_out(tmp_path):
     assert left_out_count(tmp_path) == 2
     assert list(report_lines({"pictures_left_out": 2})) == [
         "2 profile pictures changed during the move and were left out."]
+
+
+def test_the_export_screen_is_told_how_many_records_point_to_an_organization():
+    closure = {"digest": "a" * 64, "identities": [], "organization_linked_records": 3}
+    assert PendingClosureSerializer(closure).data["organization_linked_records"] == 3

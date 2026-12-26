@@ -18,6 +18,7 @@ from apps.makerspaces.models import Makerspace
 
 from . import admission
 from .models_protocol import DisclosureClosureApproval
+from .organization_links import linked_count
 from .serializers import (
     ClosureApprovalCreateSerializer,
     ClosureApprovalSerializer,
@@ -86,6 +87,7 @@ class DisclosureClosureView(MigrationAPIView):
                 "identity_count": len(closure["identities"]), "format_version": 1,
             },
         )
+        closure = {**closure, "organization_linked_records": linked_count(space.pk)}
         return Response(PendingClosureSerializer(
             closure, context={"request": request, "makerspace_id": space.pk}
         ).data)

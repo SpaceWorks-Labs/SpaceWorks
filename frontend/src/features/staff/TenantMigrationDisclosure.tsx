@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -51,6 +51,9 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
   const decisions = reviewMatches ? review.decisions : {};
   const acknowledged = reviewMatches && review.acknowledged;
 
+  // backend-B08 r4 (2374): said before the move, as the export command does. Read before api.ts has the field.
+  const linked = Number(Reflect.get(closure.data ?? {}, "organization_linked_records") ?? 0);
+
   if (!active) return null;
   return (
     <section aria-labelledby="migration-disclosure-title" className="min-w-0">
@@ -64,6 +67,10 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
       <p className="mt-2 text-sm text-ink">
         {t`The selected people’s email, name, and phone will be disclosed to the target deployment. Review every identity and decide whether it may travel in this exact export closure.`}</p>
 
+      {linked ? <p className="mt-2 rounded-md border border-warn bg-warn-soft p-2 text-sm text-warn-ink">{plural(ph({ linked }), {
+        one: "# record of this space points to an organization. Organizations do not move with a space: it arrives without the link, or is left out, and the import report names it.",
+        other: "# records of this space point to an organization. Organizations do not move with a space: they arrive without the link, or are left out, and the import report names them.",
+      })}</p> : null}
       {closure.isLoading || approvals.isLoading ? <p className="mt-3 text-sm text-muted">{t`Computing the exact identity closure…`}</p> : null}
       <ErrorText error={closure.error ?? approvals.error} />
       {voidApprovals.map((approval) => (

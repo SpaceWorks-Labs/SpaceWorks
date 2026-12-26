@@ -110,7 +110,7 @@ def test_read_only_station_leases_expire_without_blocking_another_space(settings
     home = kiosk_space("kiosk-read-only")
     other = kiosk_space("kiosk-second-tenant")
     now = timezone.now()
-    SpaceControlState.objects.update_or_create(makerspace=home, defaults={"read_only_at": now})
+    SpaceControlState.objects.update_or_create(makerspace=home, defaults={"read_only_at": now, "read_only_source": "manual"})
     leases = []
     for space, count in ((home, 5), (other, 1)):
         station = Station.objects.create(makerspace=space, kind="handover", name="Front")

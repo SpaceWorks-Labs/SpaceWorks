@@ -17,7 +17,8 @@ def close(space, state):
     if state == "suspended":
         Makerspace.objects.filter(pk=space.pk).update(lifecycle_state="suspended")
     else:
-        SpaceControlState.objects.update_or_create(makerspace=space, defaults={"read_only_at": timezone.now()})
+        SpaceControlState.objects.update_or_create(makerspace=space, defaults={
+            "read_only_at": timezone.now(), "read_only_source": SpaceControlState.ReadOnlySource.MANUAL})
 
 
 @pytest.mark.parametrize("state", ["suspended", "read_only"])

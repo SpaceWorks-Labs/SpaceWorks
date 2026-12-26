@@ -93,7 +93,8 @@ def test_dashboard_keeps_other_panels_when_one_query_fails(monkeypatch, panel):
         monkeypatch.setattr("config.control_dashboard.scope_account_rows", unavailable)
         message = b"Space and account totals could not be read just now."
         other_panel = "control_attention"
-        SpaceControlState.objects.create(makerspace=make_space("paused-dashboard"), suspended_at=timezone.now())
+        SpaceControlState.objects.create(makerspace=make_space("paused-dashboard"), suspended_at=timezone.now(),
+                                         suspension_reason="Unpaid")
 
     response = control().get(reverse("admin:index"))
     assert response.status_code == 200

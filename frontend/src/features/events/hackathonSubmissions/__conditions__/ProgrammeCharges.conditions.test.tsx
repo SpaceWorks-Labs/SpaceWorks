@@ -7,13 +7,14 @@ import { StructuredApiError } from "../../../../lib/api/errors";
 import { ProgrammeCharges } from "../ProgrammeCharges";
 
 // UIEB-EP: the project's entry fee and the team charge (leader pays; others read). Mocked at `memberRequest`.
-const mocks = vi.hoisted(() => ({ member: vi.fn(), charges: vi.fn(), online: true }));
+const mocks = vi.hoisted(() => ({ member: vi.fn(), charges: vi.fn(), online: true, down: false, refetch: vi.fn() }));
 vi.mock("../../../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../../../lib/api")>("../../../../lib/api"), memberRequest: mocks.member }));
 vi.mock("../../../../lib/tenant", () => ({ useTenant: () => ({ mode: "central", slug: "lab" }),
   useTenantPath: (slug: string) => (part: string) => `/m/${slug}/${part}` }));
 vi.mock("../../../../lib/charges", () => ({ useChargesOn: () => mocks.charges() }));
 vi.mock("../../../inventory/usePublicInventory", () => ({
-  useTenantBootstrap: () => ({ data: { modules: mocks.online ? ["payments"] : [] } }),
+  useTenantBootstrap: () => mocks.down ? { data: undefined, error: new Error("offline"), refetch: mocks.refetch }
+    : { data: { modules: mocks.online ? ["payments"] : [] } },
 }));
 
 const scope = { makerspaceId: 7, eventId: 5, teamId: 9, accountId: 3 };
@@ -27,7 +28,7 @@ function show(data: object, isLeader = true) {
   render(<QueryClientProvider client={client}><MemoryRouter><ProgrammeCharges scope={scope} isLeader={isLeader} /></MemoryRouter></QueryClientProvider>);
   return invalidate;
 }
-beforeEach(() => { mocks.member.mockReset(); mocks.charges.mockReset(); mocks.charges.mockReturnValue(true); mocks.online = true; });
+beforeEach(() => { mocks.member.mockReset(); mocks.charges.mockReset(); mocks.charges.mockReturnValue(true); mocks.online = true; mocks.down = false; });
 
 describe("programme fees by charge state and role", () => {
   it("not raised: the leader can request the entry fee", async () => {
@@ -100,4 +101,13 @@ describe("raising the entry fee", () => {
     expect(await screen.findByText("The entry fee is closed for this stage.")).toBeVisible();
     expect(screen.getByText("Not charged yet.")).toBeVisible();
   });
+});
+
+it("does not send people to the desk while nobody knows how this space takes payments", async () => {
+  mocks.down = true;
+  show({ entry_fee: fee({ status: "pending", payment_id: 11 }), team_charge: off });
+  expect(await screen.findByText(/Couldn't load the ways to pay/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Payments" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(mocks.refetch).toHaveBeenCalledOnce();
 });

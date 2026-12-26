@@ -6,7 +6,8 @@ import { memberRequest, StructuredApiError } from '../../../lib/api';
 import { useChargesOn } from '../../../lib/charges';
 import { formatPrice } from '../../../lib/money';
 import { useTenant, useTenantPath } from '../../../lib/tenant';
-import { ErrorBlock } from '../../../components/ui';
+import { ErrorBlock, ErrorText } from '../../../components/ui';
+import { isRetryable } from '../../../lib/api/errors';
 import type { ProgrammeChargeRead, ProgrammeChargesRead } from '../../../generated/api';
 import { submissionKey, teamBase } from './api';
 import type { SubmissionScope } from './types';
@@ -24,6 +25,8 @@ export function ProgrammeCharges({ scope, isLeader }: { scope: SubmissionScope; 
   const path = useTenantPath(slug);
   const bootstrap = useTenantBootstrap(slug, tenant.mode === 'central' && Boolean(slug));
   const online = (tenant.mode === 'single' ? tenant.bootstrap : bootstrap.data)?.modules?.includes('payments');
+  // Unknown is not "desk only": without the space's modules nobody can say how to pay.
+  const waysUnknown = !bootstrap.data && bootstrap.error && isRetryable(bootstrap.error);
   const [offline, setOffline] = useState<number[]>([]);
   const query = useQuery({ queryKey: key, retry: false, gcTime: 0, queryFn: () => memberRequest<ProgrammeChargesRead>(`${teamBase(scope)}charges/`) });
   const raise = useMutation({ onSuccess: () => client.invalidateQueries({ queryKey: key }),
@@ -51,7 +54,7 @@ export function ProgrammeCharges({ scope, isLeader }: { scope: SubmissionScope; 
   const payAction = (id: number, label: string) => online && !offline.includes(id)
     ? <button type="button" className="desk-button min-h-11 justify-self-start" disabled={pay.isPending}
         onClick={() => pay.mutate(id)}>{label}</button>
-    : <PayNextStep paymentsHref={path('member/payments')} deskOnly />;
+    : waysUnknown ? null : <PayNextStep paymentsHref={path('member/payments')} deskOnly />;
   return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={t`Fees for this project`}>
     <h3 className="font-semibold">{t`Fees`}</h3>
     <p className="text-sm text-muted">{t`Your project stays a draft until these are paid or waived. You can also pay at the desk.`}</p>
@@ -64,6 +67,7 @@ export function ProgrammeCharges({ scope, isLeader }: { scope: SubmissionScope; 
         ? payAction(data.team_charge.payment_id, t`Pay team registration online`)
         : <span className="text-sm">{t`The team is charged once it is confirmed.`}</span>)}
     </ul>
+    {waysUnknown ? <ErrorText resource={t`the ways to pay`} onRetry={() => void bootstrap.refetch()} /> : null}
     <ErrorBlock error={query.error || raise.error || pay.error} />
   </section>;
 }

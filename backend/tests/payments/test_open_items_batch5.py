@@ -141,9 +141,21 @@ def test_every_claim_conflict_message_is_translatable():
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
              and getattr(node.func, "id", "") == "ClaimConflict"]
     assert calls
+
+    def translated(node):
+        return isinstance(node, ast.Call) and getattr(node.func, "id", "") == "gettext"
+
+    subjects = {item.name: item for item in ast.parse((PAYMENTS / "checkout_subject.py").read_text(encoding="utf8")).body
+                if isinstance(item, ast.FunctionDef)}
+    texts = {node.func.id for node in ast.walk(subjects["unplaced_reasons"]) if isinstance(node, ast.Call)
+             and getattr(node.func, "id", "").endswith("_text")}
+    assert texts and all(translated(node.value) for name in texts for node in ast.walk(subjects[name])
+                         if isinstance(node, ast.Return))
     for node in calls:
         first = node.args[0]
-        assert isinstance(first, ast.Call) and first.func.id == "gettext", ast.unparse(node)
+        # `reason` is one of the texts of `unplaced_reasons`, checked above.
+        from_subject = isinstance(first, ast.Name) and first.id == "reason"
+        assert translated(first) or from_subject, ast.unparse(node)
 
 
 def test_a_failed_venue_fee_is_charged_again_by_the_retry_pass():

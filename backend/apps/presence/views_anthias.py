@@ -197,7 +197,9 @@ class AnthiasPlayerTestView(StaffPresenceView):
         if not ok:
             logger.info("anthias_test_failed", extra={"player_id": player.pk, "reason": reason})
         reason = coarse_reason(reason)
-        audit.record(request.user, "presence.anthias_tested", makerspace=space, target=player, meta={"ok": ok, "error": reason})
+        with tenant_write(space.pk):
+            lock_makerspaces((space.pk,), role="write")
+            audit.record(request.user, "presence.anthias_tested", makerspace=space, target=player, meta={"ok": ok, "error": reason})
         return Response({"ok": ok, "reason": reason, "api_version": api, "anthias_version": version})
 
 

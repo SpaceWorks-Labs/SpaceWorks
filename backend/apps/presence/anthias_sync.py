@@ -14,6 +14,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.secrets import decrypt_value
 from apps.makerspaces.platform import feature_enabled
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -98,6 +99,7 @@ def _push_screen(client, player, row, order, now):
     else:
         link = AnthiasAssetLink(player=player, display=row, asset_id=client.create(payload))
     link.synced_hash, link.uri_hash = digest, uri_hash
+    lock_makerspaces((player.makerspace_id,), role="write")  # with the first write, not across every remote call
     link.save()
     return True
 
@@ -108,6 +110,7 @@ def _finish(player, actor, *, error="", skipped=()):
     player.skipped_display_ids = list(skipped)
     if not error:
         player.last_synced_at = timezone.now()
+    lock_makerspaces((player.makerspace_id,), role="write")
     player.save(update_fields=["status", "last_error", "last_synced_at", "api_version", "anthias_version"])
     audit.record(actor, "presence.anthias_synced", makerspace=player.makerspace, target=player,
                  meta={"ok": not error, "error": error, "skipped_display_ids": list(skipped)})
@@ -139,6 +142,7 @@ def sync_player(player, actor=None):
                     skipped.append(row.pk)
             for link in list(player.links.exclude(display_id__in=keep)):
                 client.delete(link.asset_id)
+                lock_makerspaces((space.pk,), role="write")
                 link.delete()
         except AnthiasError as exc:
             _finish(player, actor, error=exc.reason, skipped=skipped)
@@ -154,7 +158,9 @@ def test_player(player):
     except AnthiasError as exc:
         return False, exc.reason, "", ""
     player.api_version, player.anthias_version = api, version
-    player.save(update_fields=["api_version", "anthias_version"])
+    with tenant_write(player.makerspace_id):  # after the remote call
+        lock_makerspaces((player.makerspace_id,), role="write")
+        player.save(update_fields=["api_version", "anthias_version"])
     return True, "", api, version
 
 

@@ -26,7 +26,9 @@ def sync_anthias_player_task(self, player_id):
 
 
 def _mark_timed_out(player):
+    from apps.core.lock_order import lock_makerspaces
     from apps.tenant_migration.gate_runtime import tenant_write
     with tenant_write(player.makerspace_id):
+        lock_makerspaces((player.makerspace_id,), role="write")
         AnthiasPlayer.objects.filter(pk=player.pk).update(status=AnthiasPlayer.Status.ERROR, last_error="timeout")
     player.status, player.last_error = AnthiasPlayer.Status.ERROR, "timeout"

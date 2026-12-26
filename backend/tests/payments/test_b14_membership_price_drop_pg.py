@@ -20,7 +20,7 @@ def test_resending_the_same_price_does_not_run_the_price_drop_finder(monkeypatch
     calls = []
     monkeypatch.setattr(triggers, "after_plan_price", lambda actor, row: calls.append(row.pk))
     client = authenticated_client(staff)
-    url = f"/api/admin/membership-plans/{plan.pk}"
+    url = f"/api/v1/admin/membership-plans/{plan.pk}"
 
     assert client.patch(url, {"name": "Annual", "amount": "1000.00"}, format="json").status_code == 200
     assert calls == []

@@ -5,7 +5,7 @@ from apps.accounts.models import User
 from apps.integrations.notification_catalog import FEATURE_EVENTS, F
 from apps.makerspaces.membership_admission_payments import close_admission
 from apps.payments.models import RefundCase
-from apps.payments.services_refund_partial import add_due_share
+from apps.payments.refund_policy import area_for
 from apps.makerspaces.membership_admission import approve_request, request_membership
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipRequest
 from apps.makerspaces.serializers_admission import AdmissionRequestSerializer
@@ -50,10 +50,13 @@ def test_a_late_capture_on_a_cancelled_charge_still_names_who_refunds():
     makerspace, applicant, row = _charged_then_closed()
     close_admission(None, row)
     payment = Payment.objects.get(pk=row.admission_payment_id)
-    open_case = add_due_share(payment, amount=payment.amount, reason_code=RefundCase.ReasonCode.MEMBERSHIP_CANCELLED,
-                              actor=None, snapshot={"unfulfilled_admission": True})
-    row.refresh_from_db()
-    assert open_case is not None
+    assert payment.status == Payment.Status.CANCELED
+    assert AdmissionRequestSerializer(row).data["refund_from"] is None
+    # The case a late capture opens (`capture_flags._case_for_cancelled_capture`): the charge stays cancelled.
+    RefundCase.objects.create(payment=payment, area=area_for(payment), due_amount=payment.amount,
+                              separate_capture=True, kind=RefundCase.Kind.DUE,
+                              reason_code=RefundCase.ReasonCode.CAPTURE_FLAGGED, policy_snapshot={})
+    row = MembershipRequest.objects.get(pk=row.pk)
     assert AdmissionRequestSerializer(row).data["refund_from"] == makerspace.name
 
 

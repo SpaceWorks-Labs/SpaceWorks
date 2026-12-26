@@ -179,7 +179,7 @@ def test_xlsx_checks_normalized_archive_parts_and_expansion(tmp_path, monkeypatc
 def test_private_download_uses_safe_attachment_name_after_normalization(filename, monkeypatch):
     row = SimpleNamespace(pk=1, object_key="final/doc", final_version_id=None, expires_at=None,
                           actual_bytes=3, canonical_mime="application/pdf", original_filename=filename,
-                          makerspace=None, purpose="reimbursement_receipt", generation=1)
+                          makerspace=None, makerspace_id=2, purpose="reimbursement_receipt", generation=1)
     request = SimpleNamespace(method="HEAD", headers={}, user=None)
     storage = SimpleNamespace(bucket="private", read_range=Mock(), reader=Mock())
     monkeypatch.setattr("apps.events.staged_forms.storage.storage", lambda: storage)
@@ -193,6 +193,8 @@ def test_private_download_uses_safe_attachment_name_after_normalization(filename
     monkeypatch.setattr(finance_downloads, "asset_bucket", lambda _: "private")
     monkeypatch.setattr(finance_downloads, "boundary_tenant_write", lambda _: nullcontext())
     monkeypatch.setattr(finance_downloads, "record", Mock())
+    monkeypatch.setattr(finance_downloads, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(finance_downloads, "lock_makerspaces", Mock())
     response = finance_downloads.response(request=request, makerspace_id=2, asset_id=1, storage=storage)
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"

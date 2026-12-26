@@ -78,7 +78,7 @@ DIRECT_ACK_PENDING = "devices.printer_result_ack_pending"
 INTEGRATION_ACK_PENDING = "devices.integration_result_ack_pending"
 ACK_FIELDS = ("state", "telemetry_state",
               "progress_percent", "telemetry_at", "terminal_operation_id", "outcome", "actual_minutes",
-              "percent_complete", "actual_grams", "actual_quantity", "reported_at", "applied_at", "created_at")
+              "percent_complete", "actual_grams", "actual_quantity", "reported_at", "applied_at", "created_at", "review_reason")
 
 
 @contextmanager
@@ -246,7 +246,7 @@ def integration_ack_fields(job, event, *, state=None, recorded_at=None):
     if reconstruct_start:
         # Recover the start fields even if a terminal claim has since landed.
         data.update(state="awaiting", terminal_operation_id=None, outcome="", actual_minutes=None, percent_complete=None,
-                    actual_grams=None, actual_quantity=None, reported_at=None)
+                    actual_grams=None, actual_quantity=None, reported_at=None, review_reason="")
     elif state is not None:
         data["state"] = state
     if ((recorded_at is None and reconstruct_start)
@@ -254,12 +254,16 @@ def integration_ack_fields(job, event, *, state=None, recorded_at=None):
         data.update(telemetry_state="", progress_percent=None, telemetry_at=None)
     if data["state"] != "applied":
         data["applied_at"] = None
+    if data["state"] != "needs_review":
+        data["review_reason"] = ""
     return data
 
 
 def report_acknowledgement(job, event):
     # JSONB may reorder acknowledgement fields. Restore the original response order.
-    data = {name: job.integration_acknowledgement[name] for name in ACK_FIELDS}
+    # Acknowledgements stored before review_reason existed do not hold it.
+    data = {"review_reason": "", **job.integration_acknowledgement}
+    data = {name: data[name] for name in ACK_FIELDS}
     data.update(_job_fields(job, ("id", "command", "makerspace", "device", "machine", "service_request",
                                   "machine_name", "service_request_name", "external_job_id")))
     data["processed_by"] = job.processed_by_id if data["state"] == "applied" else None

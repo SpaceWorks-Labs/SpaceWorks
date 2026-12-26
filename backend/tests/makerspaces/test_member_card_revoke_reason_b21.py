@@ -308,6 +308,13 @@ def test_deleting_the_account_also_empties_a_kept_typed_reason(monkeypatch, reas
     assert (card.revoked_reason, card.revoked_note) == (after, "") and {"revoked_reason", "revoked_note"} <= set(saved)
 
 
+def test_a_card_that_is_already_blank_is_not_written_again(monkeypatch):
+    """The kept record of a departed member stays as it was: same reason, same time of the last change."""
+    from apps.card_designs.holders_member import redact
+    monkeypatch.setattr(MemberCard, "save", lambda *args, **kwargs: pytest.fail("a blank card was written"))
+    redact(MemberCard(pk=1, makerspace_id=9, card_number=4, revoked_reason="membership_revoked"))
+
+
 def test_the_command_finds_nothing_to_do_the_second_time(upgrade, monkeypatch):
     from apps.encryption import services
     works = services.configured_broker

@@ -58,7 +58,7 @@ def test_every_disclosed_retained_record_survives_purge_byte_for_byte():
         subject="Member activity", text_body="Private historical staff notification")
     member = make_membership(user, tenant, status="revoked")
     card = MemberCard.objects.create(membership=member, makerspace=tenant, card_number=1,
-        printed_name="", revoked_at=timezone.now(), revoked_reason="account_deletion")
+        printed_name="", revoked_at=timezone.now(), revoked_reason="membership_revoked")
     provenance = {"actor_username": user.username, "actor_display": "Private Person",
                   "source_user_id": str(user.pk), "recorded_at": timezone.now().isoformat()}
     other_membership = make_membership(account(), tenant,

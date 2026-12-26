@@ -187,24 +187,24 @@ def reissue_locked(actor, card, *, reason):
     return card
 
 
+# A revoked card is never reprinted: the review/reprint columns go too (no flag, no stale note).
+_REDACTED = {
+    "printed_name": "", "photo_object_key": "", "photo_content_type": "", "photo_size_bytes": None,
+    "photo_consent_at": None, "photo_consent_version": "", "photo_consent_locale": "",
+    "photo_review_state": "none", "photo_review_note": "", "photo_reviewed_at": None,
+    "photo_reprint_needed": False, "photo_reprint_marked_at": None,
+}
+
+
 def redact(card):
-    """Delete the face photo and blank the name. Idempotent; used on revoke and purge."""
+    """Delete the face photo and blank the name; used on revoke and purge. An already blank card is not written again."""
+    stale = any(getattr(card, name) != blank for name, blank in _REDACTED.items())
     if card.photo_object_key:
         member_card_storage.delete_photo(card)
-    card.printed_name = ""
-    card.photo_object_key = ""
-    card.photo_content_type = card.photo_consent_version = card.photo_consent_locale = ""
-    card.photo_size_bytes = card.photo_consent_at = None
-    # A revoked card is never reprinted: clear the review/reprint columns outright (no flag, no stale note).
-    card.photo_review_state, card.photo_review_note, card.photo_reviewed_at = "none", "", None
-    card.photo_reprint_needed, card.photo_reprint_marked_at = False, None
-    card.save(
-        update_fields=[
-            "printed_name", "photo_object_key", "photo_content_type", "photo_size_bytes",
-            "photo_consent_at", "photo_consent_version", "photo_consent_locale",
-            *member_card_storage.photo_review.REVIEW_FIELDS, "updated_at",
-        ]
-    )
+    if stale:
+        for name, blank in _REDACTED.items():
+            setattr(card, name, blank)
+        card.save(update_fields=[*_REDACTED, "updated_at"])
 
 
 @transaction.atomic

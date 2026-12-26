@@ -61,6 +61,6 @@ def archive_card(event):
     from apps.makerspaces.public_page_markdown import excerpt
     from apps.makerspaces.public_page_access import canonical_url
     return {"kind": "archive", "title": event.title, "description": excerpt(event.description),
-            "starts_at": event.starts_at, "ends_at": event.ends_at, "timezone": event.makerspace.timezone,
+            "starts_at": event.starts_at, "ends_at": event.ends_at, "timezone": event.timezone_name,
             "event_url": None, "host": {"name": event.makerspace.name,
                 "canonical_url": canonical_url("makerspace", event.makerspace)}}

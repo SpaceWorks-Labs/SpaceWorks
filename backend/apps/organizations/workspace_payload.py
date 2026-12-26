@@ -31,7 +31,7 @@ def _events(space, organization):
     rows = sorted(own + others, key=lambda event: (event.starts_at, event.pk))
     return [{
         "title": event.title, "starts_at": event.starts_at, "ends_at": event.ends_at,
-        "timezone": space.timezone, "location": event.location,
+        "timezone": event.timezone_name, "location": event.location,
         "public_token": str(event.public_token), "organized": event.pk in shown_above,
     } for event in rows]
 

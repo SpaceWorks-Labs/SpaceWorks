@@ -31,7 +31,8 @@ class Events(list):
 
 def _event(pk):
     start = START + timedelta(days=pk)
-    return SimpleNamespace(pk=pk, title=f"Event {pk}", starts_at=start, ends_at=start, location="", public_token=pk)
+    return SimpleNamespace(pk=pk, title=f"Event {pk}", starts_at=start, ends_at=start, location="", public_token=pk,
+                           timezone_name="Europe/Berlin" if pk == 2 else "Asia/Kolkata")
 
 
 @pytest.fixture
@@ -50,6 +51,12 @@ def shown(monkeypatch):
     return rows
 
 
+def test_an_event_shows_in_its_own_zone_not_the_spaces(shown):
+    shown([1, 2], [])
+    zones = [row["timezone"] for row in payload._events(SPACE, object())]
+    assert zones == ["Asia/Kolkata", "Europe/Berlin"]  # decision 2236
+
+
 def test_only_events_of_the_organizations_own_list_are_marked(shown):
     assert shown([1, 2], [2, 9]) == [("Event 1", False), ("Event 2", True)]
     assert shown([1, 2], []) == [("Event 1", False), ("Event 2", False)]  # an organization without a public list
@@ -57,3 +64,11 @@ def test_only_events_of_the_organizations_own_list_are_marked(shown):
 
 def test_a_full_own_list_never_hides_the_other_events(shown):
     assert shown([1, 2, 3, 4], [1, 2, 3]) == [("Event 1", True), ("Event 2", True), ("Event 4", False)]
+
+
+def test_a_past_event_of_the_organization_shows_in_its_own_zone_too(monkeypatch):
+    from apps.makerspaces import public_page_access
+    monkeypatch.setattr(public_page_access, "canonical_url", lambda *_args: "https://lab.example.test")
+    event = _event(2)
+    event.description, event.makerspace = "Past", SimpleNamespace(name="Lab", timezone="Asia/Kolkata")
+    assert public_catalog.archive_card(event)["timezone"] == "Europe/Berlin"

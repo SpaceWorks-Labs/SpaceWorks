@@ -247,8 +247,9 @@ def test_openapi_has_exact_public_contracts_and_documented_errors():
     assert all(
         field['writeOnly'] for field in input_schema['properties'].values()
     )
-    # `save_intent` is the member's own saved-details intent, present only for v2 forms.
-    assert set(response_schema['properties']) == {'status', 'save_intent', 'registration_id'}
+    # `save_intent` is the member's own saved-details intent, present only for v2 forms; `already_registered`
+    # tells the caller that their own first answers were kept.
+    assert set(response_schema['properties']) == {'status', 'save_intent', 'registration_id', 'already_registered'}
     status_property = response_schema['properties']['status']
     status_ref = status_property.get('$ref') or status_property['allOf'][0]['$ref']
     assert 'pending_approval' in components[status_ref.rsplit('/', 1)[-1]]['enum']

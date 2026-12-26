@@ -93,8 +93,9 @@ def test_queued_self_consent_after_cutoff_preserves_state_then_allows_admission(
     response = client_for(user).post(path, consent(waiver), format="json") if path else signup(event, user, **consent(waiver))
     assert response.status_code == 201, response.data
     row.refresh_from_db()
-    # Consent repair keeps the status response, plus the caller's own registration_id (serializers_public.py).
-    assert response.data == {"status": row.status, "registration_id": row.pk}
+    # Consent repair keeps the status response, plus the caller's own registration_id (serializers_public.py),
+    # and says that the place and its first answers were already there.
+    assert response.data == {"status": row.status, "registration_id": row.pk, "already_registered": True}
     assert unchanged_fields(row) == before
     assert row.host_waiver_id == waiver.pk and row.host_waiver_version_accepted == "v2"
     assert row.host_waiver_accepted_at is not None

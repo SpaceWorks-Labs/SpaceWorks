@@ -1,6 +1,7 @@
 """persona-fx-machines F7: failed jobs that need a staff decision stay on the Queue board."""
 
 import pytest
+from django.db.models import QuerySet
 from django.urls import reverse
 from django.utils import timezone
 
@@ -14,8 +15,9 @@ Status = MachineServiceRequest.Status
 
 def failed(w, title, outcome):
     row = approved(w, 30, created=-60, title=title)
-    MachineServiceRequest.objects.filter(pk=row.pk).update(status=Status.FAILED, failure_outcome=outcome,
-                                                           failed_at=timezone.now())
+    # The manager refuses a bulk status change; a test that needs the state sets it below the manager.
+    QuerySet.update(MachineServiceRequest.objects.filter(pk=row.pk), status=Status.FAILED, failure_outcome=outcome,
+                    failed_at=timezone.now())
     return row
 
 

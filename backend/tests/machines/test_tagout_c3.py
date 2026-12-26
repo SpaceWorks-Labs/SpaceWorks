@@ -111,8 +111,8 @@ def test_member_list_flags_a_tagged_out_machine_and_a_tagged_machine_takes_no_bo
     from apps.bookings.admission import _refuse_machine_tagged_out
     from types import SimpleNamespace
     with pytest.raises(MachineTaggedOut):
-        _refuse_machine_tagged_out(SimpleNamespace(machine_id=machine.pk))
-    _refuse_machine_tagged_out(SimpleNamespace(machine_id=w.machines[1].pk))
+        _refuse_machine_tagged_out(SimpleNamespace(machine_id=machine.pk, makerspace_id=w.space.pk))
+    _refuse_machine_tagged_out(SimpleNamespace(machine_id=w.machines[1].pk, makerspace_id=w.space.pk))
 
 
 def test_queue_eta_treats_an_open_tagout_like_a_lockout():

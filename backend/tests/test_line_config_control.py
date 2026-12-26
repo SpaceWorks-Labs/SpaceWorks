@@ -13,6 +13,7 @@ from apps.hosting_requests.models import HostingRequest
 from apps.integrations.models_contract import NotificationEnvelope
 from apps.space_controls.models import SpaceControlState
 from config.control_attention import attention_items
+from tests.accounts.ua1_helpers import merged_shell
 from tests.control_restructure_local.test_control_catalog import control
 from tests.return_helpers import make_product, make_space, make_user
 from tests.tenant_migration.source_gate_helpers import close_gate, make_actor
@@ -104,7 +105,7 @@ def test_dashboard_keeps_other_panels_when_one_query_fails(monkeypatch, panel):
 
 def test_accounts_tile_matches_account_changelist_with_retired_shell():
     shell = make_user("retired-shell")
-    User.objects.filter(pk=shell.pk).update(account_kind="staff", is_active=False, retired_at=timezone.now())
+    merged_shell(shell, make_user("retired-shell-survivor"))  # a shell only comes from an account merge
     client = control()
     response = client.get(reverse("admin:index"))
     accounts = client.get(reverse("admin:accounts_user_changelist"))

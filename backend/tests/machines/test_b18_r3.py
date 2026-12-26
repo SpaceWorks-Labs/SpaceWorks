@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 import pytest
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -109,7 +110,7 @@ def _held_head(slug):
     """A refunded accepted job anchored first, and the next member's accepted job behind it."""
     w, first, _ = build(slug, "refunded", "accepted")
     second = job(w, member=owner(f"{slug}-next"))
-    MachineServiceRequest.objects.filter(pk=second.pk).update(status=S.ACCEPTED, urgent=False)
+    QuerySet.update(MachineServiceRequest.objects.filter(pk=second.pk), status=S.ACCEPTED, urgent=False)
     MachineServiceRequest.objects.filter(pk=first.pk).update(urgent=True)  # first in line if not held
     first.refresh_from_db()
     second.refresh_from_db()

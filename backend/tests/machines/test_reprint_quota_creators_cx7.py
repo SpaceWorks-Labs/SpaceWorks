@@ -39,15 +39,15 @@ def snapshot():
 @pytest.mark.parametrize("key", KEYS)
 def test_reprint_http_max_then_max_plus_one_has_exact_error_and_no_child(key, surface, settings, monkeypatch):
     settings.MANAGED_PLANS_ENABLED = False
-    w, rows = setup(key)
+    w, rows = setup(key, originals=2)  # one job is reprinted once, so the second try is on the other job
     caller = callers(w.space, surface, settings, monkeypatch)[0]
-    url = reverse("admin-machine-service-request-reprint", kwargs={"pk": rows[0].pk})
-    maximum = caller.post(url, {}, format="json")
+    urls = [reverse("admin-machine-service-request-reprint", kwargs={"pk": row.pk}) for row in rows]
+    maximum = caller.post(urls[0], {}, format="json")
     assert maximum.status_code == 200
-    assert used(w.space, key) == (1 if key == "machine_service_open" else 2)
+    assert used(w.space, key) == (1 if key == "machine_service_open" else 3)
     assert MachineServiceRequest.objects.filter(reprint_of=rows[0]).count() == 1
     before = snapshot()
-    refused = caller.post(url, {}, format="json")
+    refused = caller.post(urls[1], {}, format="json")
     expected = (409, "machine_jobs_monthly_quota_reached") if key == "machine_jobs_monthly" else (400, "limit_reached")
     assert (refused.status_code, refused.json()["code"]) == expected
     assert snapshot() == before

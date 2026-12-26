@@ -132,3 +132,55 @@ it("the description of an event image counts before the image is sent", async ()
   fireEvent.change(field, { target: { value: "The hall" } });
   expect(hasUnsavedWork()).toBe(true);
 });
+
+// A-F2: PostgreSQL returns the keys of the settings by length, and the server trims the name.
+const stored = { metering_unit: "count", accepted_colours: ["Clear", "Red"], requires_booking: false };
+const colours = { ...machineType, capability_config: { metering_unit: "count", requires_booking: false, accepted_colours: ["Clear"] } };
+function typeServer(answer: Promise<unknown>) {
+  let row: object = colours;
+  const others = request.getMockImplementation()!;
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") { await answer; return (row = { ...colours, name: "Laser 2", capability_config: stored }); }
+    return path.endsWith("machine-types") ? [row] : others(path, init);
+  });
+}
+
+it("a saved machine type is no unsaved work, although the server trims and reorders it", async () => {
+  typeServer(Promise.resolve());
+  show(<MachineTypesPanel makerspaceId={7} canConfigureMachineTypes />);
+  fireEvent.change(await screen.findByDisplayValue("Laser"), { target: { value: "Laser 2 " } });
+  expect(hasUnsavedWork()).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Save type" }));
+  await waitFor(() => expect(hasUnsavedWork()).toBe(false));
+  expect(screen.getByDisplayValue("Laser 2")).toHaveValue("Laser 2");
+});
+
+it("a name typed while the machine type is being saved stays, and counts until it is put back", async () => {
+  let release!: (value?: unknown) => void;
+  typeServer(new Promise(done => { release = done; }));
+  show(<MachineTypesPanel makerspaceId={7} canConfigureMachineTypes />);
+  const name = await screen.findByDisplayValue("Laser");
+  fireEvent.change(name, { target: { value: "Laser 2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save type" }));
+  await screen.findByRole("button", { name: "Saving..." });
+  fireEvent.change(name, { target: { value: "Laser 3" } });
+  release();
+  await screen.findByRole("button", { name: "Save type" });
+  await settle();
+  expect(name).toHaveValue("Laser 3");
+  expect(hasUnsavedWork()).toBe(true);
+});
+
+it("a session corrected by a colleague opens with its present minutes and is no unsaved work", async () => {
+  const client = new QueryClient();
+  const card = (minutes: number) => <QueryClientProvider client={client}><StaffSessionCard session={{ ...session, minutes } as never} makerspaceId={2} /></QueryClientProvider>;
+  const { rerender } = render(card(40));
+  rerender(card(30));
+  fireEvent.click(screen.getByRole("button", { name: "Correct time" }));
+  expect(screen.getByLabelText("Minutes")).toHaveDisplayValue("30");
+  expect(hasUnsavedWork()).toBe(false);
+  rerender(card(20)); // corrected again while the box is open: still nothing typed here
+  expect(hasUnsavedWork()).toBe(false);
+  fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "25" } });
+  expect(hasUnsavedWork()).toBe(true);
+});

@@ -28,10 +28,13 @@ function statusPill(session: StaffSession) {
 export function StaffSessionCard({ session, makerspaceId }: { session: StaffSession; makerspaceId: number }) {
   const client = useQueryClient();
   const [mode, setMode] = useState<Mode>("idle");
-  const [minutes, setMinutes] = useState(String(session.minutes));
+  // Filled when "Correct time" is pressed: a colleague may have corrected the session since this card appeared.
+  const [filled, setFilled] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const correct = () => { setFilled(String(session.minutes)); setMinutes(String(session.minutes)); setMode("correct"); };
   const corrected = parseIntegerDraft(minutes, 0, 1440);
   const [reason, setReason] = useState("");
-  useUnsavedWork(mode !== "idle" && reason !== "" || mode === "correct" && minutes !== String(session.minutes));
+  useUnsavedWork(mode !== "idle" && reason !== "" || mode === "correct" && minutes !== filled);
   const [member, setMember] = useState("");
   // UX-B: stopping someone's live, billed session is confirmed; the machine's own status refreshes with it.
   const [confirmStop, setConfirmStop] = useState(false);
@@ -83,7 +86,7 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
       {session.needs_review && mode === "idle" ? <>
         {session.member_id ? <button type="button" className="desk-button-primary" disabled={busy}
           onClick={() => action.mutate({ name: "confirm" })}>{busy ? <><BoxArt size={16} mono />{t`Confirming…`}</> : t`Confirm`}</button> : null}
-        <button type="button" className="desk-button" onClick={() => setMode("correct")}>{t`Correct time`}</button>
+        <button type="button" className="desk-button" onClick={correct}>{t`Correct time`}</button>
         {!session.member_id ? <button type="button" className="desk-button" onClick={() => setMode("assign")}>{t`Assign member`}</button> : null}
       </> : null}
       {mode !== "idle" ? <button type="button" className="desk-button" onClick={() => setMode("idle")}>{t`Cancel`}</button> : null}

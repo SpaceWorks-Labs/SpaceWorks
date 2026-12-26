@@ -78,6 +78,8 @@ function CapabilityPresetEditors({ config, disabled = false, onChange }: {
 /** `null`: not touched, so the stored rate shows. An emptied field stays empty (screens-02a F22). */
 type PricingDraft = { rate: string | null; flatFee: string | null; paymentEnabled: boolean | null };
 type TypeDraft = { name: string; icon: string; config: MachineTypeCapabilityConfig };
+/** A draft as text to compare: the database gives the keys of the settings back in its own order. */
+const draftText = ({ name, icon, config }: TypeDraft) => JSON.stringify([name, icon, Object.entries(config).sort(([a], [b]) => a < b ? -1 : 1)]);
 const blankPricing = (): PricingDraft => ({ rate: null, flatFee: null, paymentEnabled: null });
 
 function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draft, onDraftChange }: {
@@ -132,8 +134,8 @@ function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draf
   </div></WholeSpaceFieldset>;
 }
 
-function CustomTypeRow({ makerspaceId, machineType, canConfigure, canEdit, currency, draft, onDraftChange, pricingDraft, onPricingChange }: {
-  makerspaceId: number; machineType: MachineType; canConfigure: boolean; canEdit: boolean; currency: string; draft: TypeDraft; onDraftChange: (value: TypeDraft) => void; pricingDraft: PricingDraft; onPricingChange: (value: PricingDraft) => void;
+function CustomTypeRow({ makerspaceId, machineType, canConfigure, canEdit, currency, draft, onDraftChange, onSaved, pricingDraft, onPricingChange }: {
+  makerspaceId: number; machineType: MachineType; canConfigure: boolean; canEdit: boolean; currency: string; draft: TypeDraft; onDraftChange: (value: TypeDraft) => void; onSaved: (sent: TypeDraft) => void; pricingDraft: PricingDraft; onPricingChange: (value: PricingDraft) => void;
 }) {
   const queryClient = useQueryClient();
   const { name, icon, config } = draft;
@@ -141,11 +143,16 @@ function CustomTypeRow({ makerspaceId, machineType, canConfigure, canEdit, curre
   const setIcon = (icon: string) => onDraftChange({ ...draft, icon });
   const setConfig = (config: MachineTypeCapabilityConfig) => onDraftChange({ ...draft, config });
   const rename = useMutation({
-    mutationFn: () => updateMachineType(makerspaceId, machineType.id, { name: name.trim(), icon: icon.trim(), capability_config: config }),
-    onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: machineKeys.types(makerspaceId) }), queryClient.invalidateQueries({ queryKey: machineKeys.list(makerspaceId) })]); },
+    mutationFn: (sent: TypeDraft) => updateMachineType(makerspaceId, machineType.id, { name: sent.name.trim(), icon: sent.icon.trim(), capability_config: sent.config }),
+    // The reloaded row takes over as the server stored it (trimmed, in its own order); text typed during the save stays.
+    onSuccess: async (_saved, sent) => {
+      const key = machineKeys.types(makerspaceId);
+      await Promise.all([queryClient.invalidateQueries({ queryKey: key }), queryClient.invalidateQueries({ queryKey: machineKeys.list(makerspaceId) })]);
+      if (queryClient.getQueryState(key)?.status !== "error") onSaved(sent); // without the new row the old name would come back
+    },
   });
   return <div className="border-t border-line p-3 first:border-t-0">
-    <form className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end" onSubmit={(event) => { event.preventDefault(); rename.mutate(); }}>
+    <form className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end" onSubmit={(event) => { event.preventDefault(); rename.mutate(draft); }}>
       <label className="eyebrow grid gap-1">{t`Name`}<input className="desk-input" value={name} disabled={!canEdit} onChange={(event) => setName(event.target.value)} required /></label>
       <label className="eyebrow grid gap-1">{t`Icon`}<input className="desk-input" value={icon} disabled={!canEdit} onChange={(event) => setIcon(event.target.value)} placeholder={t`Optional icon`} /></label>
       <label className="eyebrow grid gap-1">{t`Metering unit`}<select className="desk-input" value={config.metering_unit} disabled={!canEdit} onChange={(event) => setConfig({ ...config, metering_unit: event.target.value as MeteringUnit })}>{meteringUnits().map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
@@ -165,6 +172,7 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
   const [priceDrafts, setPriceDrafts] = useState<Record<number, PricingDraft>>({});
   const priceFor = (id: number) => priceDrafts[id] ?? blankPricing();
   const changePrice = (id: number, value: PricingDraft) => setPriceDrafts(current => ({ ...current, [id]: value }));
+  const dropDraft = (id: number, sent: TypeDraft) => setTypeDrafts(({ [id]: draft, ...rest }) => !draft || draft === sent ? rest : { ...rest, [id]: draft });
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("");
@@ -179,7 +187,7 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
   const storedType = (type: MachineType): TypeDraft => ({ name: type.name, icon: type.icon, config: configFor(type) });
   // The rows below the new type hold typed text too: a type's name, icon and lists, and its prices.
   useUnsavedWork([slug, name, icon].some(Boolean) || types.some(type => [priceDrafts[type.id]?.rate, priceDrafts[type.id]?.flatFee].some(text => text != null)
-    || type.id in typeDrafts && JSON.stringify(typeDrafts[type.id]) !== JSON.stringify(storedType(type))));
+    || type.id in typeDrafts && draftText(typeDrafts[type.id]) !== draftText(storedType(type))));
   const currency = pricing.data?.currency ?? t`Currency`;
   const chargesOn = useStaffChargesOn("machines", makerspaceId);
   // UX-B: a create 400 sits on the field it names; anything else (the capability config, a refusal) stays in the alert.
@@ -207,7 +215,7 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
       </form> : <p className="text-sm text-muted">{t`You have read-only access to machine types and pricing.`}</p>}
       {machineTypes.isLoading ? <LogoLoader size={48} className="min-h-20 py-3" /> : null}
       {machineTypes.error instanceof Error ? <p className="text-sm text-danger">{machineTypes.error.message}</p> : null}
-      {types.length ? <div className="overflow-hidden rounded-xl border border-line">{types.map((machineType) => machineType.is_builtin || machineType.makerspace === null ? <div key={machineType.id} className="grid gap-2 border-t border-line p-3 first:border-t-0"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong className="block text-sm text-ink">{machineType.name}</strong><span className="text-xs text-muted">{machineType.icon || t`No icon`} · {machineType.slug} · {configFor(machineType).metering_unit} · {configFor(machineType).requires_booking ? t`requires booking` : t`no booking needed`}</span></span><Badge tone="neutral">{t`Built-in · structural config read-only`}</Badge></div><PricingEditor makerspaceId={makerspaceId} machineType={machineType} currency={currency} canConfigure={canConfigureMachineTypes} draft={priceFor(machineType.id)} onDraftChange={value => changePrice(machineType.id, value)} /></div> : <CustomTypeRow key={machineType.id} makerspaceId={makerspaceId} machineType={machineType} canConfigure={canConfigureMachineTypes} canEdit={canConfigureMachineTypes && !limited} currency={currency} draft={typeDrafts[machineType.id] ?? storedType(machineType)} onDraftChange={value => setTypeDrafts(current => ({ ...current, [machineType.id]: value }))} pricingDraft={priceFor(machineType.id)} onPricingChange={value => changePrice(machineType.id, value)} />)}</div> : null}
+      {types.length ? <div className="overflow-hidden rounded-xl border border-line">{types.map((machineType) => machineType.is_builtin || machineType.makerspace === null ? <div key={machineType.id} className="grid gap-2 border-t border-line p-3 first:border-t-0"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong className="block text-sm text-ink">{machineType.name}</strong><span className="text-xs text-muted">{machineType.icon || t`No icon`} · {machineType.slug} · {configFor(machineType).metering_unit} · {configFor(machineType).requires_booking ? t`requires booking` : t`no booking needed`}</span></span><Badge tone="neutral">{t`Built-in · structural config read-only`}</Badge></div><PricingEditor makerspaceId={makerspaceId} machineType={machineType} currency={currency} canConfigure={canConfigureMachineTypes} draft={priceFor(machineType.id)} onDraftChange={value => changePrice(machineType.id, value)} /></div> : <CustomTypeRow key={machineType.id} makerspaceId={makerspaceId} machineType={machineType} canConfigure={canConfigureMachineTypes} canEdit={canConfigureMachineTypes && !limited} currency={currency} draft={typeDrafts[machineType.id] ?? storedType(machineType)} onDraftChange={value => setTypeDrafts(current => ({ ...current, [machineType.id]: value }))} onSaved={sent => dropDraft(machineType.id, sent)} pricingDraft={priceFor(machineType.id)} onPricingChange={value => changePrice(machineType.id, value)} />)}</div> : null}
     </div>
   </details>;
 }

@@ -61,8 +61,11 @@ export function StaffGroupingScopeField({ makerspaceId, membershipId, name }: { 
             style={{ paddingInlineStart: `${(item.path.split("/").length - 3) * 1.25}rem` }}>
             <input type="checkbox" className="h-5 w-5 accent-accent" checked={value.includes(item.id)} disabled={save.isPending}
               onChange={event => toggle(item.id, event.target.checked)} />{item.name}</label>)}
-      </fieldset>) : <p className="text-sm text-muted">{t`Add grouping values first to limit staff by them.`}</p>}
-      <LiveStatus className="text-sm text-ink">{scopeSummary(scopeGroups(dimensions.data?.dimensions ?? [], value), name)}</LiveStatus>
+      </fieldset>) : dimensions.isError ? <ErrorText message={groupingErrorText(dimensions.error)} resource={isRetryable(dimensions.error) ? t`the grouping values` : undefined}
+        onRetry={isRetryable(dimensions.error) ? () => void dimensions.refetch() : undefined} />
+        : dimensions.isSuccess ? <p className="text-sm text-muted">{t`Add grouping values first to limit staff by them.`}</p> : null}
+      {/* Without the values the summary would claim that no limit applies. */}
+      {dimensions.data ? <LiveStatus className="text-sm text-ink">{scopeSummary(scopeGroups(dimensions.data.dimensions, value), name)}</LiveStatus> : null}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="desk-button min-h-11" disabled={save.isPending || !dirty} onClick={() => save.mutate(value)}>
           {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save grouping limit`}</button>

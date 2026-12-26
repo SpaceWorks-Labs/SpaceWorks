@@ -91,3 +91,15 @@ describe("MyGroupings (member, read-only)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+it("does not say that no limit applies when the grouping values could not be loaded", async () => {
+  staffRequest.mockImplementation((path: string) => path.endsWith("/grouping-scope")
+    ? Promise.resolve({ membership_id: 11, value_ids: [10] }) : Promise.reject(new StructuredApiError(503, { detail: "Service unavailable" })));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["modules", 4], { limited_staff: { units: [], groupings: [] } });
+  render(<QueryClientProvider client={client}><StaffGroupingScopeField makerspaceId={4} membershipId={11} name="Asha" /></QueryClientProvider>);
+  expect(await screen.findByText(/Couldn't load the grouping values/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+  expect(screen.queryByText(/Add grouping values first/)).toBeNull();
+  expect(screen.queryByText(/every member/)).toBeNull();
+});

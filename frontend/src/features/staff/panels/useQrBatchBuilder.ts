@@ -24,7 +24,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const batchId = params.get("batch") ?? "";
   const setBatchId = (id: string, replace = false) => setParams(current => { if (id) current.set("batch", id); else current.delete("batch"); return current; }, { replace });
   const batchPage = Math.max(1, Number(params.get("page")) || 1);
-  const setBatchPage = (page: number) => setParams(current => { if (page > 1) current.set("page", String(page)); else current.delete("page"); return current; });
+  const setBatchPage = (page: number, replace = false) => setParams(current => { if (page > 1) current.set("page", String(page)); else current.delete("page"); return current; }, { replace });
   const [requestedLabelMode, setLabelMode] = useState("item");
   const assetUnitsEnabled = makerspace.enabled_modules?.includes("asset_units") ?? true;
   const containersEnabled = makerspace.enabled_modules?.includes("containers") ?? false;

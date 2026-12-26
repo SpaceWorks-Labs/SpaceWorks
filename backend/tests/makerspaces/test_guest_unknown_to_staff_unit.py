@@ -12,6 +12,7 @@ from apps.makerspaces.models import GuestPass, GuestPassInvite, Makerspace
 APPS = Path(__file__).resolve().parents[2] / "apps"
 #: Files that read passes without showing staff anything about an invited guest.
 NOT_SHOWN = {
+    "accounts/guest_rows.py": "asks whether a space still holds a live pass before a record goes; no row is shown",
     "admin_api/views_member_privacy_requests.py": "walk-ins this space recorded itself",
     "card_designs/wallet/guest.py": "the holder's own pass, or the code the guest shows",
     "card_designs/wallet/views_guest.py": "the holder's own pass",

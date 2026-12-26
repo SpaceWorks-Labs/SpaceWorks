@@ -79,6 +79,14 @@ def enter_quarantine(restore, reason):
     state.acknowledgement = ""
     state.save()
 
+    from apps.makerspaces.models import Makerspace, generate_publishable_key
+
+    # Space rows before account rows, the order every writer of both follows.
+    for makerspace in Makerspace.objects.only("pk").order_by("pk"):
+        Makerspace.objects.filter(pk=makerspace.pk).update(
+            public_api_key=generate_publishable_key()
+        )
+
     User = get_user_model()
     User.objects.all().update(password=make_password(None))
     Session.objects.all().delete()
@@ -96,7 +104,6 @@ def enter_quarantine(restore, reason):
     from apps.accounts.models_password_reset import PasswordResetEnvelope, PasswordResetEnvelopeStatus
     from apps.accounts.models_social import SocialLoginNonce
     from apps.apiclients.models import ApiClient
-    from apps.makerspaces.models import Makerspace, generate_publishable_key
     from apps.makerspaces.models_station_leases import StationOperatorLease
 
     ApiClient.objects.filter(is_active=True).update(is_active=False)
@@ -113,10 +120,6 @@ def enter_quarantine(restore, reason):
         SocialLoginNonce,
     ):
         challenge.objects.filter(consumed_at__isnull=True).update(consumed_at=now)
-    for makerspace in Makerspace.objects.only("pk"):
-        Makerspace.objects.filter(pk=makerspace.pk).update(
-            public_api_key=generate_publishable_key()
-        )
     _reset_device_authority(now)
     from .station_revocation import revoke_station_credentials
     revoke_station_credentials(actor=restore.requested_by, now=now)
@@ -175,7 +178,9 @@ def _invalidate_tokens(now):
 @transaction.atomic
 def set_recovery_principal(user, raw_password):
     User = get_user_model()
-    locked = User.objects.select_for_update().get(pk=user.pk)
+    from apps.accounts.authority_notice_signals import lock_access_user
+    # The full save below takes the privacy fence, so it is taken before the account row.
+    locked = lock_access_user(user.pk, no_key=False)
     from apps.accounts.staff_identity import is_platform
 
     if not is_platform(locked) or not (locked.is_superuser and locked.role == User.Role.SUPERADMIN):

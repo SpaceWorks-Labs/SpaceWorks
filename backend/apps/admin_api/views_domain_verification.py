@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
+from apps.core.closing_receipt import closing_receipt
 from apps.makerspaces.domain_verification import expected_record, verify_domain
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.member_unit_scope import require_space_wide
@@ -56,13 +57,14 @@ class MakerspaceVerifyDomainView(APIView):
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id)
         require_space_wide(request.user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         status, verified_at, detail = verify_domain(makerspace, actor=request.user)
-        audit.record(
-            request.user,
-            "makerspace.domain_verify_attempt",
-            makerspace=makerspace,
-            target=makerspace,
-            meta={"domain": makerspace.frontend_domain, "status": status},
-        )
+        with closing_receipt(makerspace.pk) as receipt:  # the DNS check has run
+            audit.record(
+                request.user,
+                "makerspace.domain_verify_attempt",
+                makerspace=receipt.space,
+                target=makerspace,
+                meta={"domain": makerspace.frontend_domain, "status": status},
+            )
         return Response(
             DomainVerificationResponseSerializer(
                 {

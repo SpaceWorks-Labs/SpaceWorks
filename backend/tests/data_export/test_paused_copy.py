@@ -156,7 +156,7 @@ def test_the_whole_way_in_a_paused_space(subject_setup, monkeypatch):  # noqa: F
     SpaceControlState.objects.update_or_create(makerspace=space, defaults={
         "suspended_at": timezone.now(), "suspension_reason": "Unpaid"})
     root = client_for(User.objects.create_user(username="paused-root", password="pw", role="superadmin",
-                                               is_superuser=True, is_staff=True))
+                                               account_kind="platform", is_superuser=True, is_staff=True))
     page = reverse("admin-member-data-export", args=[space.pk, member.pk])
     assert root.post(page, {"reason": "By e-mail"}, format="json").status_code == 202
     job = DataExportJob.objects.latest("created_at")

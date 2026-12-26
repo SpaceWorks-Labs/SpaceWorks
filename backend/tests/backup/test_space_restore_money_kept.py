@@ -38,7 +38,8 @@ def test_ledger_claims_and_cash_recorded_later_stay_and_are_listed(tmp_path):
                                      starts_at=timezone.now() + timedelta(days=2),
                                      ends_at=timezone.now() + timedelta(days=2, hours=1))
         entry = LedgerEntry.objects.create(
-            makerspace=space, kind="expense", category="other", amount=Decimal("40.00"), currency="usd",
+            makerspace=space, kind="expense", domain="general", category="other_expense", method="cash",
+            account="cash", description="Hall rent", amount=Decimal("40.00"), currency="usd",
             entry_date=date.today(), event=newer, created_by=member)
         claim = PaymentClaim.objects.create(
             makerspace=space, payment=payment, reference="B16-1", method="bank_transfer", amount=payment.amount,
@@ -68,7 +69,7 @@ def test_a_record_type_missing_from_the_backup_keeps_its_live_rows(tmp_path):
         live = set(QrCode.objects.filter(makerspace=space).values_list("pk", flat=True))
         assert live
         preview = compute_preview(space, archive)
-        assert {"label": "boxes.QrCode", "live": len(live)} in preview["not_in_backup"]
+        assert {"label": "boxes.QrCode", "name": "Qr codes", "live": len(live)} in preview["not_in_backup"]
         assert "boxes.QrCode" not in {row["label"] for row in preview["models"]}
         _apply(space, archive)
         assert set(QrCode.objects.filter(makerspace=space).values_list("pk", flat=True)) == live

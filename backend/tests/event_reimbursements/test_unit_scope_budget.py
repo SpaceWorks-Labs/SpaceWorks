@@ -77,6 +77,9 @@ def test_routes_write_nothing_for_a_limited_lead_and_work_for_the_whole_space(ma
     create = S.wire(S.fresh({"currency": "INR", "initial_total_minor": 100, "initial_settings": {}}, 0))
     assert all("available_minor" in item["budget"] for item in client.get(requests).data["results"])
     inside, _outside = units(space)
+    # Units belong to the membership module; with it off no unit limit applies.
+    space.enabled_modules = sorted({*space.enabled_modules, "membership"})
+    space.save(update_fields=["enabled_modules"])
     limit = confine(space, w.manager, inside)
     member_of(space, "budget-near", inside)
     answer = client.get(programme)

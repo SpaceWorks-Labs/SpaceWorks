@@ -2,7 +2,7 @@
 import pytest
 from django.urls import reverse
 
-from tests.admin_api.test_member_scope_b15 import World, features_on
+from tests.admin_api.test_member_scope_b15 import World
 from tests.return_helpers import authenticated_client
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -12,7 +12,10 @@ def test_whole_space_settings_and_shared_chat_tests_are_refused():
     world = World("w5-f3")
     world.space.enabled_modules = sorted({*world.space.enabled_modules, "stocktake"})
     world.space.save(update_fields=["enabled_modules"])
-    features_on(world.space, "stocktake.discipline")
+    # Not `features_on`: that helper only names membership features, and a switched-off one answers 404 first.
+    world.space.refresh_from_db()
+    world.space.enabled_features = sorted({*world.space.enabled_features, "stocktake.discipline"})
+    world.space.save(update_fields=["enabled_features"])
     space = {"makerspace_id": world.space.pk}
     calls = (
         ("patch", reverse("admin-event-money-settings", kwargs=space), {"expected_version": 0}),

@@ -78,7 +78,8 @@ def test_mfa_reset_by_staff_row_state_role_families_and_tenancy(roles_space):
     assert reset(foreign, row_of(live, space), other).status_code == 404
     api = reauth_client_for(manager)
     assert reset(api, row_of(live, space)).status_code == 200  # active: allowed
-    assert reset(api, row_of(gone, space)).status_code == 200  # revoked: nothing left to protect, factors still clear
+    refused = reset(api, row_of(gone, space))  # revoked: no longer staff here, so this space has no say over the account
+    assert (refused.status_code, refused.data["code"]) == (403, "mfa_reset_not_allowed")
 
 
 def test_org_derived_authority_is_gained_and_lost_at_once_and_never_native():

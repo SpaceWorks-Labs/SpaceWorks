@@ -16,6 +16,12 @@ from apps.devices.serializers_shelf import (
 from apps.devices.openapi_adapter_staff import page
 from apps.devices.views_adapter_admin import ERRORS, TAG
 from apps.devices.views_adapter_admin_more import _valid
+from apps.makerspaces.colleague_names import Colleagues
+
+
+def _names(request, makerspace_id):
+    """Who made a shelf check, for the staff whose role opened it; the unit question is asked once (decision 2375)."""
+    return {"knows": Colleagues(request.user, makerspace_id, shelf.SHOW_ACTIONS).knows_staff}
 
 
 class ShelfCoverageView(APIView):
@@ -70,7 +76,8 @@ class ShelfCheckListView(APIView):
     def get(self, request, makerspace_id):
         paginator = StaffListPagination()
         page = paginator.paginate_queryset(checks.history(request.user, makerspace_id), request)
-        return paginator.get_paginated_response(ShelfCheckSerializer(page, many=True).data)
+        return paginator.get_paginated_response(
+            ShelfCheckSerializer(page, many=True, context=_names(request, makerspace_id)).data)
 
     @extend_schema(tags=[TAG], summary="Save a shelf check (each location OK or needs attention, with a note)",
                    request=ShelfCheckWriteSerializer, parameters=[IDEMPOTENCY_HEADER], responses={201: ShelfCheckDetailSerializer, **ERRORS})
@@ -88,4 +95,5 @@ class ShelfCheckDetailView(APIView):
     @extend_schema(tags=[TAG], summary="One shelf check with every location's finding",
                    responses={200: ShelfCheckDetailSerializer, **ERRORS})
     def get(self, request, pk):
-        return Response(ShelfCheckDetailSerializer(checks.detail(request.user, pk)).data)
+        row = checks.detail(request.user, pk)
+        return Response(ShelfCheckDetailSerializer(row, context=_names(request, row.makerspace_id)).data)

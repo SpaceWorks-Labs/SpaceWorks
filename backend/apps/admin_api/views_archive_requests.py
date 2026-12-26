@@ -8,12 +8,15 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_space
 from apps.makerspaces import archive_requests
+from apps.makerspaces.colleague_names import knower
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import MakerspaceArchiveRequest
 from apps.makerspaces.servability import servable_queryset
 
 
 class MakerspaceArchiveRequestSerializer(serializers.ModelSerializer):
+    requested_by = serializers.PrimaryKeyRelatedField(
+        read_only=True, allow_null=True, help_text="Null when the reader, limited to one unit, does not know this person.")
     requested_by_username = serializers.CharField(
         source="requested_by.username",
         read_only=True,
@@ -59,6 +62,19 @@ class MakerspaceArchiveRequestSerializer(serializers.ModelSerializer):
                 "help_text": "Do not include personal data. Maximum 2,000 characters."
             }
         }
+
+    def to_representation(self, row):
+        """Staff limited to one unit are told of no person they do not know, by name or id (decision 2375)."""
+        data = super().to_representation(row)
+        actor = self.context["request"].user
+        cache = self.context.setdefault("known_people", {})  # asked once per page
+        knows = cache.get(row.makerspace_id)
+        if knows is None:
+            knows = cache[row.makerspace_id] = knower(actor, row.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
+        for person in ("requested_by", "resolved_by"):
+            if not knows(getattr(row, f"{person}_id")):
+                data.update({person: None, f"{person}_username": gettext("A colleague")})
+        return data
 
     def validate_reason(self, value):
         value = value.strip()
@@ -176,4 +192,4 @@ class MakerspaceArchiveRequestWithdrawView(APIView):
             makerspace=makerspace,
         )
         withdrawn = archive_requests.withdraw(archive_request, request.user)
-        return Response(MakerspaceArchiveRequestSerializer(withdrawn).data)
+        return Response(MakerspaceArchiveRequestSerializer(withdrawn, context={"request": request}).data)

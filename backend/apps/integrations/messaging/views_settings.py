@@ -8,7 +8,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.integrations import outbound_names
-from apps.makerspaces.member_unit_scope import require_space_wide
+from apps.makerspaces.member_unit_scope import is_narrowed, require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
 from apps.openapi_errors import errors
@@ -42,7 +42,10 @@ class MessagingSettingsView(APIView):
     @extend_schema(tags=["Messaging"], summary="Read messaging settings", responses={200: MessagingSettingsSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         space = settings_space(request.user, makerspace_id)
-        return Response(MessagingSettingsSerializer(settings_payload(space)).data)
+        data = settings_payload(space)
+        if is_narrowed(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE):
+            data["whatsapp_webhook_verify_token"] = ""  # staff limited to one unit read settings without secrets (2252)
+        return Response(MessagingSettingsSerializer(data).data)
 
     @extend_schema(tags=["Messaging"], summary="Update messaging settings", request=MessagingSettingsSerializer,
                    responses={200: MessagingSettingsSerializer, **errors(400, 401, 403, 404, 409, 410, 423, 503)})

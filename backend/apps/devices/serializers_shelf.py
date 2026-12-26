@@ -1,4 +1,5 @@
 """Shelf-pointer staff serializers (decision 331): coverage, show/clear and shelf checks. None of them carries a pose."""
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.devices.models import ShelfCheck
@@ -67,7 +68,9 @@ class ShelfCheckSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_checked_by_name(self, obj) -> str:
-        user = obj.checked_by
+        user, knows = obj.checked_by, self.context.get("knows")
+        if user and knows and not knows(user.pk):  # staff limited to one unit (decision 2375)
+            return gettext("A colleague")
         return (user.get_full_name() or user.get_username()) if user else ""
 
 

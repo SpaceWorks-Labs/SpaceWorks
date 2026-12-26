@@ -42,6 +42,9 @@ class OrganizationHoursLedgerRowSerializer(serializers.ModelSerializer):
         actor = row.actor
         if actor is None or not self.context.get("staff"):
             return ""
+        knows = self.context.get("knows")
+        if knows and not knows(actor.pk):  # staff limited to one unit (decision 2375)
+            return gettext("A colleague")
         return actor.display_name or actor.get_full_name() or actor.username
 
     def to_representation(self, row):

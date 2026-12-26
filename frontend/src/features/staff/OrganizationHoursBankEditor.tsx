@@ -15,6 +15,7 @@ import {
   useOrganizationHoursBank, useOrganizationHoursLedger, useOrganizationHoursWrites, type HoursPeriod,
 } from "./organizationHoursApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { WholeSpaceFieldset } from "./units/unitLimit";
 import { organizationHoursRefusalText } from "./organizationHoursRefusals";
 
 /** One rule: so many hours in each period (screens-04-r4 F1). */
@@ -71,6 +72,8 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
         {data.period_ends_at ? <span className="text-muted">{t` · resets ${ph({ periodEndsAt: formatDate(data.period_ends_at) })}`}</span> : null}</>
         : t`No allowance set yet, so bookings for this organization use no included hours.`}
     </p>
+    {/* These hours count in every room, so staff limited to one unit only read them. */}
+    <WholeSpaceFieldset makerspaceId={makerspaceId}><div className="grid gap-3">
     <form className="grid gap-3 sm:grid-cols-3" data-unwatched="" onSubmit={saveSubmit}>
       <Field label={t`Allowance (hours per period)`}>
         <input className="desk-input" type="number" inputMode="decimal" min={0} max={MAX_HOURS} step="any" value={hours}
@@ -98,6 +101,7 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
           {adjust.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Add to ledger`}</button></div>
       {adjust.error ? <p role="alert" className="text-sm text-danger sm:col-span-3">{organizationHoursRefusalText(adjust.error)}</p> : null}
     </form> : null}
+    </div></WholeSpaceFieldset>
     <h5 className="text-sm font-semibold">{t`Ledger`}</h5>
     {ledger.isLoading ? <LogoLoader label={t`Loading the hours ledger…`} size={48} className="min-h-16 py-3" /> : null}
     {ledger.isError ? <ErrorBlock error={ledger.error} resource={t`the hours ledger`} onRetry={() => { void ledger.refetch(); }} /> : null}

@@ -50,6 +50,19 @@ it("needs a reason before a grant and sends a positive adjustment as a grant", a
     method: "POST", body: JSON.stringify({ entry: "grant", minutes: 60, reason: "Sponsorship" }) }));
 });
 
+it("shows the hours to staff limited to one unit and lets them change nothing", async () => {
+  const answer = mock.request.getMockImplementation()!;
+  mock.request.mockImplementation(async (path: string, init?: { method?: string }) =>
+    path.includes("/member-units") ? { units: [], scoped: true } : answer(path, init));
+  wrap(<OrganizationHoursBankEditor makerspaceId={2} organizationId={5} />);
+  expect(await screen.findByText("Your role is limited to one unit, so you can't change this.")).toBeVisible();
+  expect(screen.getByText(/8 h left of 10 h/)).toBeVisible();
+  expect(await screen.findByText(/booking 9/)).toBeVisible();
+  for (const field of ["Allowance (hours per period)", "Resets", "Grant or adjust (hours, negative to remove)", "Reason"])
+    expect(screen.getByLabelText(field)).toBeDisabled();
+  for (const name of ["Save allowance", "Add to ledger"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+});
+
 it("tells staff when no allowance exists and hides the adjust form", async () => {
   mock.request.mockImplementation(async (path: string) => path.includes("/ledger/") ? { ...page, results: [] }
     : { ...bank, configured: false, allowance_minutes: 0, pool_minutes: 0, remaining_minutes: 0, period: "none", period_ends_at: null });

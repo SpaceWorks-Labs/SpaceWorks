@@ -10,5 +10,6 @@ ROWS = {
     "devices.views_adapter_media_staff.ArtifactUrlView.get": "file | unit",
     "devices.views_adapter_media_staff.BindingArtifactListView.get": "person,file | unit",
     "devices.views_adapter_media_staff.BindingDetectionListView.get": "person,file | permission",
-    "devices.views_shelf.ShelfCheckListView.get": "person | permission",
+    "devices.views_shelf.ShelfCheckListView.get": ("person | unit",
+        'Shelves belong to the whole space (963). Who checked reads "A colleague" when the reader does not know them.'),
 }

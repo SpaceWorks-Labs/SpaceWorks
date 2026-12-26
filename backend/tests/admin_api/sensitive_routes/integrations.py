@@ -5,7 +5,8 @@ ROWS = {
     "integrations.delivery_views.DeliveryLogRetryView.post": "person | unit",
     "integrations.delivery_views.DeliveryTestView.post": (
         "person | unit,window", "asks for the personal-data window: tests a room that receives names"),
-    "integrations.messaging.views_settings.MessagingSettingsView.get": "person | permission",
+    "integrations.messaging.views_settings.MessagingSettingsView.get": ("person | unit",
+        "Reading stays open, without secrets: staff limited to one unit get an empty webhook verify token."),
     "integrations.messaging.views_settings.MessagingSettingsView.patch": (
         "person | unit,window", "asks for the personal-data window: the sender account sees messages"),
     "integrations.messaging.views_test.MessagingTestView.post": (

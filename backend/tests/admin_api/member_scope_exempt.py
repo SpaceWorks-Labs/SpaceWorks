@@ -18,9 +18,7 @@ bookings.views_loan_context.BookingLoanContextView.delete
 bookings.views_loan_context.BookingLoanContextView.get
 bookings.views_loan_context.BookingLoanContextView.put
 bookings.views_organization_hours.OrganizationHoursBankView.get
-bookings.views_organization_hours.OrganizationHoursBankView.patch
 bookings.views_organization_hours.OrganizationHoursLedgerView.get
-bookings.views_organization_hours.OrganizationHoursLedgerView.post
 bookings.views_queue.BookingIssueListView.get
 bookings.views_queue.BookingIssueResolveView.post
 bookings.views_queue.BookingQueueView.get
@@ -239,8 +237,6 @@ devices.views_integrations.TypeIntegrationListView.get
 devices.views_integrations.TypeIntegrationStatusView.get
 devices.views_labels.LabelCommandListView.get
 devices.views_labels.LabelCommandListView.post
-devices.views_shelf.ShelfCheckDetailView.get
-devices.views_shelf.ShelfCheckListView.get
 devices.views_shelf.ShelfCheckListView.post
 devices.views_shelf.ShelfClearView.post
 devices.views_shelf.ShelfCoverageView.post
@@ -614,7 +610,6 @@ operations.views_schedule.ScheduleView.get
 WIDER_5_NO_PERSON = """
 analytics.grafana_api.GrafanaConnectionView.get
 analytics.telemetry_api.TelemetryView.get
-integrations.messaging.views_settings.MessagingSettingsView.get
 integrations.messaging.views_templates.WhatsAppTemplateCatalogView.get
 integrations.messaging.views_templates.WhatsAppTemplateListView.get
 integrations.messaging.views_test.MessagingTestView.post

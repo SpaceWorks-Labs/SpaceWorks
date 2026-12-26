@@ -19,7 +19,9 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff
+from apps.makerspaces.colleague_names import Colleagues
 from apps.makerspaces.guards import feature_off, require_module
+from apps.makerspaces.member_unit_scope import require_space_wide_any
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.organizations.models import Organization
@@ -39,7 +41,10 @@ CONTRACT = ("An unservable space or a caller without staff standing there receiv
             "with standing, the bookings module and bookings.organization_bookings feature are checked first. "
             "An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization "
             "returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. "
-            "Staff with neither action receive 403 permission_denied.")
+            "Staff with neither action receive 403 permission_denied. These hours count in every room, so staff "
+            "limited to one unit read them and receive 403 unit_scope_forbids for a change.")
+#: Either one opens these hours.
+ACTIONS = (rbac.Action.MANAGE_BOOKINGS, rbac.Action.MANAGE_MEMBERS)
 
 
 def linked_target(makerspace_id, organization_id):
@@ -59,18 +64,24 @@ def staff_target(request, makerspace_id, organization_id):
     if not has_staff_standing(request.user, makerspace_id):
         raise NotFound()
     target = linked_target(makerspace_id, organization_id)
-    allowed = rbac.makerspaces_for_actions(request.user, rbac.Action.MANAGE_BOOKINGS, rbac.Action.MANAGE_MEMBERS)
+    allowed = rbac.makerspaces_for_actions(request.user, *ACTIONS)
     if allowed is not rbac.ALL and makerspace_id not in allowed:
         raise PermissionDenied()
     return target
 
 
-def ledger_page(request, rows, *, staff):
+def change_target(request, makerspace_id, organization_id):
+    space, organization = staff_target(request, makerspace_id, organization_id)
+    require_space_wide_any(request.user, space.pk, ACTIONS)  # an organization belongs to no unit (decision 2252)
+    return space, organization
+
+
+def ledger_page(request, rows, *, staff, knows=None):
     paginator = PageNumberPagination()
     paginator.page_size = 24
     page = paginator.paginate_queryset(rows, request)
     response = paginator.get_paginated_response(
-        OrganizationHoursLedgerRowSerializer(page, many=True, context={"staff": staff}).data)
+        OrganizationHoursLedgerRowSerializer(page, many=True, context={"staff": staff, "knows": knows}).data)
     response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
@@ -89,7 +100,7 @@ class OrganizationHoursBankView(APIView):
                    request=OrganizationHoursBankWriteSerializer,
                    responses={200: OrganizationHoursBankSerializer, **ERRORS})
     def patch(self, request, makerspace_id, organization_id):
-        space, organization = staff_target(request, makerspace_id, organization_id)
+        space, organization = change_target(request, makerspace_id, organization_id)
         body = OrganizationHoursBankWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         service.update_allowance(space, organization, request.user, **body.validated_data)
@@ -103,14 +114,15 @@ class OrganizationHoursLedgerView(APIView):
                    parameters=PAGE_PARAMETERS, responses={200: OrganizationHoursLedgerPageSerializer, **ERRORS})
     def get(self, request, makerspace_id, organization_id):
         space, organization = staff_target(request, makerspace_id, organization_id)
-        return ledger_page(request, service.ledger_rows(space, organization), staff=True)
+        return ledger_page(request, service.ledger_rows(space, organization), staff=True,
+                           knows=Colleagues(request.user, space.pk, ACTIONS).knows_staff)
 
     @extend_schema(tags=[TAG], summary="Grant or adjust an organization's hours",
                    description=CONTRACT + " A reason is required; the balance may not go below zero.",
                    request=OrganizationHoursAdjustSerializer,
                    responses={201: OrganizationHoursLedgerRowSerializer, **ERRORS})
     def post(self, request, makerspace_id, organization_id):
-        space, organization = staff_target(request, makerspace_id, organization_id)
+        space, organization = change_target(request, makerspace_id, organization_id)
         body = OrganizationHoursAdjustSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         row = service.adjust(space, organization, request.user, **body.validated_data)

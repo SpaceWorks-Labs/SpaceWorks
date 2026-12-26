@@ -137,6 +137,12 @@ FIXED = (
     "makerspaces.station_views_admin.KioskStationDetailView.delete",
     "makerspaces.station_views_admin.KioskStationRevealView.post",
     "makerspaces.station_views_admin.KioskStationRotateView.post",
+    # sensitive routes (decision 2375): shared hours of an organization, names in lists, and a setting that is a secret.
+    "bookings.views_organization_hours.OrganizationHoursBankView.patch",
+    "bookings.views_organization_hours.OrganizationHoursLedgerView.post",
+    "devices.views_shelf.ShelfCheckDetailView.get",
+    "devices.views_shelf.ShelfCheckListView.get",
+    "integrations.messaging.views_settings.MessagingSettingsView.get",
 )
 
 

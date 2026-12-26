@@ -28,6 +28,7 @@ pytest.register_assert_rewrite("tests.census.adapters", "tests.census.assertions
 
 from apps.makerspaces.role_catalog import ROLE_CATALOG
 from tests.census.adapters import d07_round10_controls as round10
+from tests.census.adapters import d07_space_payload as space_payload
 from tests.census.adapters import d07_sweep_batch02_rows as batch02
 from tests.census.adapters import d07_sweep_batch03_rows as batch03  # 1290 sweep: register booking and admin witnesses; backend/apps/bookings/services_arrival.py:46-62 and backend/apps/admin_api/api_client_views.py:85-95
 from tests.census.adapters import d07_sweep_batch04_bookings as batch04_bookings  # 1290 sweep: register reservation and website fixture builders; backend/apps/bookings/views_arrival.py:40-73 and views_website_admin.py:65-109
@@ -500,6 +501,10 @@ def matrix_policy(op, default):
         return frozenset({("identity", frozenset()), ("any", frozenset({"manage_donations", "view_finance"}))})
     if op.bare_name in {"ledger", "ledger-export"}:
         return frozenset({("any_except", frozenset({"view_inventory", "refuse_handout_only"}))})
+    if op.bare_name in {"admin-audit-verifications", "admin-audit-verification-detail"}:
+        # A run counts every row of the space, so it also needs a reader of every audit area: audit/areas.py keeps the
+        # platform area for manage_makerspace, and the Inventory Manager reads only part of the log (219(e)).
+        return default | {("all", frozenset({"manage_makerspace"}))}
     if case == ROLE_DETAIL:
         # The organizer answer projection also requires VIEW_AUDIT, even with no answers.
         return default | {("all", frozenset({"view_audit"}))}
@@ -542,6 +547,14 @@ def assert_matrix_witness(op, prepared, response, witness):
         assert (response.data["id"], response.data["status"]) == (witness.pk, expected)
     else:
         batch03.assert_control(op, prepared, response, witness)
+
+
+# Routes whose control needs a state (a failed job, an ended shift), not only a row.
+STATE_SEEDED = frozenset({
+    "admin-card-design-restore", "admin-machine-service-request-close-failed", "admin-membership-erasure-approve",
+    "admin-shop-order-receipt", "events-programme-admin-shift-signup-no-show", "admin-room-outages",
+    "admin-volunteer-hours-decide",
+})
 
 
 def seed_existing_sweep_control(op, local, transport, *, fixture_storage=None):
@@ -601,6 +614,13 @@ def seed_existing_sweep_control(op, local, transport, *, fixture_storage=None):
                                  quantity=1, created_by=local.actor)
         prepared = prepare(op, local, transport=transport)
         return replace(prepared, query={**(prepared.query or {}), "q": TO_BUY_MARKER}), None
+    if name in STATE_SEEDED:
+        from tests.census.adapters import d07_generated_state
+        state = d07_generated_state.seed(op, local)
+        prepared = prepare(op, local, transport=transport, bindings=state.bindings or None, values=state.values or None)
+        if state.finish:
+            state.finish(prepared)
+        return prepared, None
     return prepare(op, local, transport=transport), None
 
 
@@ -1214,7 +1234,7 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
         # 1290 sweep: fixture station PINs and eraser credentials use their real encrypted fields; backend/apps/makerspaces/station_security.py:31-43 and backend/apps/card_designs/image_adapter/provider.py:96-108
         if not settings.API_CLIENT_ENC_KEY and (op.bare_name == batch05_events.STATION
                                                 or (op.bare_name, op.method) in batch05_cards.CUTOUT
-                                                or (op.bare_name, op.method) in batch12.people.CUTOUTS | batch12.people.INVITATIONS  # 1290 sweep: encrypt the real invitation address and photo eraser secret; backend/apps/accounts/services_staff_invitations.py:81-87 and backend/apps/card_designs/image_adapter/provider.py:96-108
+                                                or (op.bare_name, op.method) in batch12.people.CUTOUTS | batch12.people.INVITATIONS | {batch12.people.RESET}  # 1290 sweep: encrypt the real invitation address and photo eraser secret; backend/apps/accounts/services_staff_invitations.py:81-87 and backend/apps/card_designs/image_adapter/provider.py:96-108
                                                 or (op.bare_name, op.method) in {
                                                     batch07.cards.HEALTH, (batch07.community.STATIONS, "GET"),
                                                     (batch07.community.REVEAL, "POST")}):  # 1290 sweep: encrypt fixture PINs and the health provider secret; backend/apps/makerspaces/station_security.py:31-43 and backend/apps/card_designs/image_adapter/provider.py:96-108
@@ -1456,7 +1476,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
         if uncovered_technician:
             assert_uncovered_schedule(prepared, response, clients[role.slug], world, transport)
         if decided == ADMITTED:
-            require_success(op, response, contract)
+            require_success(op, response, space_payload.contract_for(op, contract, held(role.slug)))
+            space_payload.assert_projection(op, response, held(role.slug))
             if case in round10.CASES:
                 round10.assert_control(op, role_prepared, response, role_witness)
             if (op.bare_name in JUDGE_WITHDRAWALS | MACHINE_PAYMENT_ROUTES

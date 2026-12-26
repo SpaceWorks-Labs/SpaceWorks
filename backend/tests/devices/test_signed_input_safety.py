@@ -389,8 +389,9 @@ _ADAPTER_BODY_FIRST = {
     "adapter-events", "adapter-job-ack", "adapter-job-report", "adapter-kiosk-evidence",
     "adapter-kiosk-issue", "adapter-kiosk-return", "adapter-kiosk-scan", "adapter-kiosk-start",
     "adapter-media-recording", "adapter-media-signal", "adapter-media-snapshot", "adapter-offline-decisions",
-    "adapter-session-start", "adapter-session-stop", "adapter-usage", "adapter-hello", "adapter-job-progress",
+    "adapter-session-start", "adapter-usage", "adapter-hello",
 }
+# A session stop and a job progress report need no field, so an empty body is valid and the missing target answers.
 _DRF_BODY_FIRST = {
     "command-ack", "printer-job-telemetry", "printer-job-result", "label-command-result", "integration-job-report",
 }

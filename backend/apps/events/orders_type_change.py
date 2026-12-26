@@ -18,8 +18,10 @@ from django.utils.translation import gettext
 from apps.audit.services import record
 
 from .capacity import ticket_spots_left
-from .models import EventCommandReceipt, EventOrder, EventOrderDue, EventOrderLine, EventRegistration
+from .models import EventCommandReceipt, EventOrder, EventOrderLine, EventRegistration
 from .orders_errors import OrderRefused
+from .orders_give_back import cheaper_ticket
+from .place_money import place_money
 from .programme.commands import fingerprint
 from .services_write_boundary import event_write
 
@@ -129,11 +131,12 @@ def change_type(registration, *, actor, ticket_type_id, digest=None, operation_i
         payment = _payment(order, actor)
         _schedule_checkout(payment)
         return result(order, payment)
-    refund_due = difference < 0 and payment is not None
+    # A free or waived first ticket still owes back what a paid change took (B14-r6 F1).
+    refund_due = difference < 0 and bool(place_money(row))
     switch(row, ticket, actor=actor, amount=difference if refund_due else quote.total,
-           difference=difference, currency=payment.currency if refund_due else quote.currency)
+           difference=difference, currency=quote.currency)
     if refund_due:
-        refund_difference(row, payment, -difference, actor=actor)
+        cheaper_ticket(row, -difference, actor=actor)
     return result()
 
 
@@ -147,17 +150,6 @@ def switch(row, ticket, *, actor, amount, difference, currency, order=None):
            meta={"registration_id": row.pk, "from_ticket_type_id": old, "ticket_type_id": ticket.pk,
                  "order_id": getattr(order, "pk", None), "before": old, "after": ticket.pk,
                  "amount": str(amount), "difference": str(difference), "currency": currency, "proposed": False})
-
-
-def refund_difference(row, payment, amount, *, actor):
-    from apps.payments.services_refund_partial import add_due_share
-    from .orders_refunds import open_order_due
-    seat = getattr(row, "order_seat", None)
-    if seat is not None and payment.subject_type == "event_order":
-        return open_order_due(seat.order, amount=amount, kind=EventOrderDue.Kind.TYPE_CHANGE, actor=actor,
-                              reason_code="ticket_type_changed", seat=seat)
-    return add_due_share(payment, amount=amount, reason_code="ticket_type_changed", actor=actor,
-                         snapshot={"registration_id": row.pk})
 
 
 def settle_type_change(order, *, actor):

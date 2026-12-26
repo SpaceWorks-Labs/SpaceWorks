@@ -29,4 +29,13 @@ If someone paid more to change their ticket, each payment gets back the part it 
 
 Nothing is paid back until approved. A difference refund never ends a membership, and a declined difference isn't offered again.
 
+## Money a refund case can't carry
+
+When a payment has too little left for a case, the difference stays under **Still owed after a price drop** in **Refunds**.
+
+1. Pay the person back.
+2. Press **Mark settled**. If the amount changed meanwhile, read the new one and press it again.
+
+If a line says the payment already gave money back, check whether that covered this person before you pay more. Only the Space Manager or a finance administrator can settle a line.
+
 > **Who can do this:** whoever edits the price opens the cases; the Space Manager or a finance administrator approves them.

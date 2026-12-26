@@ -170,7 +170,10 @@ def _void_duplicate_seat(seat, *, actor, payment, amount=None, given_back=False)
     from .models import EventOrderDue
     from .orders_refunds import open_order_due
 
-    order, amount = seat.order, place_share(seat, payment) if amount is None else amount
+    from .place_money import place_charged
+
+    # With the tax on top: the whole of what the place was charged goes back (B25-r9 F1).
+    order, amount = seat.order, place_charged(seat, payment)[1] if amount is None else amount
     seat.status, seat.voided_at = EventOrderSeat.Status.VOID, timezone.now()
     seat.seating_problem = ""
     seat.save(update_fields=["status", "voided_at", "seating_problem"])

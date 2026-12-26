@@ -23,6 +23,7 @@ from apps.audit.services import record
 from apps.payments.money import quantize_money
 
 from .models import EventOrder, EventOrderDue, EventOrderSeat
+from .place_money import as_charged, place_money
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
@@ -53,11 +54,11 @@ def seat_share(seat):
     return quantize_money(line.line_total / seats, line.order.currency, ROUND_DOWN)
 
 
-def policy_share(order, share, *, cancelled_at):
+def policy_share(order, share, *, cancelled_at, payment=None):
     """`share` under the event's refund policy band, less the policy fee."""
     from apps.payments.refund_policy import area_policy, _space_currency
     from .orders_settlement import order_payment
-    payment = order_payment(order)
+    payment = payment or order_payment(order)
     policy = area_policy(payment, "events") if payment is not None else None
     if policy is None or order.event is None:
         return Decimal("0"), {"rule": "no_policy"}
@@ -90,9 +91,9 @@ def seat_cancelled(registration, *, actor):
            meta={"order_id": order.pk, "seat_id": seat.pk, "registration_id": registration.pk})
     if order.status != EventOrder.Status.PAID or seat.line.kind != "ticket":
         return None
-    due, facts = policy_share(order, seat_share(seat), cancelled_at=registration.cancelled_at or timezone.now())
-    return open_order_due(order, amount=due, kind=EventOrderDue.Kind.SEAT_CANCELLED, actor=actor,
-                          reason_code="registration_cancelled", seat=seat, snapshot=facts)
+    from .orders_give_back import cancelled_place
+    opened = cancelled_place(registration, actor=actor, seat=seat)
+    return opened[0] if opened else None
 
 
 def event_cancelled(event, *, actor):
@@ -121,6 +122,17 @@ def event_cancelled(event, *, actor):
     pass_occurrence_cancelled(event, actor=actor)
 
 
+def _occurrence_owed(seat, amount):
+    """The pass type's amount with its tax, less what already went back for this date (B25-r9 F2)."""
+    from .orders_settlement import order_payment
+
+    payment = order_payment(seat.order)
+    if payment is None or payment.status not in PAID_PAYMENT_STATUSES or amount <= 0:
+        return Decimal("0")
+    back = sum((charge.returned + charge.open for charge in place_money(seat=seat)), Decimal("0"))
+    return max(as_charged(payment, amount) - back, Decimal("0"))
+
+
 def pass_occurrence_cancelled(event, *, actor):
     """Each pass holder of a cancelled occurrence is owed the pass type's partial amount."""
     from .notices_r2_l6 import order_notice
@@ -130,7 +142,7 @@ def pass_occurrence_cancelled(event, *, actor):
     for seat in seats:
         seat.status, seat.voided_at = EventOrderSeat.Status.VOID, timezone.now()
         seat.save(update_fields=["status", "voided_at"])
-        amount = Decimal(seat.line.pass_type.occurrence_refund_amount or 0)
+        amount = _occurrence_owed(seat, Decimal(seat.line.pass_type.occurrence_refund_amount or 0))
         due = open_order_due(seat.order, amount=amount, kind=EventOrderDue.Kind.OCCURRENCE_CANCELLED, actor=actor,
                              reason_code="pass_occurrence_cancelled", seat=seat, event=event) if amount > 0 else None
         record(actor, "event.pass_occurrence_cancelled", makerspace=seat.makerspace, target=seat.order,

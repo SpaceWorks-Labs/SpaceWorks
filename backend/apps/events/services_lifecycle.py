@@ -210,6 +210,12 @@ def _cancel_open_charges_after_commit(event, actor, *, registration_ids=None):
         ).values_list("subject_id", flat=True)
     )
 
+    if single:  # a free first ticket with a paid change still has money to give back
+        from .models import EventOrder
+        paid |= set(EventOrder.objects.filter(
+            source_registration_id__in=registration_ids, kind=EventOrder.Kind.TYPE_CHANGE,
+            status=EventOrder.Status.PAID).values_list("source_registration_id", flat=True))
+
     def cancel_all():
         for registration in EventRegistration.objects.filter(pk__in=pending | paid).select_related(
             "event__makerspace"

@@ -145,6 +145,12 @@ def cancel_for_registration(registration, actor, reason_code="registration_cance
     and the registration change survives; the refund sweep rebuilds a missed case.
     """
     try:
+        from .orders_give_back import cancelled_place, has_type_change
+        if (reason_code != "event_cancelled" and getattr(registration, "order_seat", None) is None
+                and has_type_change(registration)):
+            # The money sits on several charges; a cancelled event takes every order instead.
+            cancelled_place(registration, actor=actor, reason_code=reason_code)
+            return None
         return cancel_or_hold(
             makerspace=registration.event.makerspace,
             subject_type=Payment.SubjectType.EVENT_REGISTRATION,

@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 from django.utils import timezone
 
-from apps.events import quote_currency
+from apps.events import place_money, quote_currency
 from apps.events.models import EventRegistration
-from apps.payments.price_drop import find_tickets, open_items, seat_charges, shares
+from apps.payments.price_drop import find_tickets, seat_charges, shares
 
 FIRST, HELD = 1, 2
 
@@ -47,10 +47,13 @@ def drop(monkeypatch, *, listed, paid, now, held=HELD, charged="", refundable=""
     offered = sum(Decimal(row["share"]) for row in earlier)
     more = paid_amount + offered - listed_amount
     changes = [(charge(5, more), more, True)] if more > 0 else []
-    monkeypatch.setattr(seat_charges, "sources", lambda row: (
-        (payment, listed_amount, not seat), changes, max(-more, Decimal(0))))
-    monkeypatch.setattr(open_items, "rows_for_registration", lambda *a: {})
-    monkeypatch.setattr(open_items, "place_refunds", lambda *a: [])
+    def money(charged_on, part, case=Decimal(0)):
+        return place_money.ChargeMoney(payment=charged_on, payer_id=1, paid=part, price=part, case=case)
+
+    charges = [money(payment, listed_amount, max(-more, Decimal(0)) + offered),
+               *(money(row, part) for row, part, _own in changes)]
+    monkeypatch.setattr(place_money, "place_money", lambda *a, **k: charges)
+    monkeypatch.setattr(seat_charges, "type_change_paid", lambda row: bool(changes))
     monkeypatch.setattr(EventRegistration, "objects", Rows([registration]))
     monkeypatch.setattr(quote_currency, "space_currency", lambda makerspace: "usd")
     monkeypatch.setattr(shares, "refundable_balance", lambda row: Decimal(refundable) if refundable and row.pk == 4 else row.amount)

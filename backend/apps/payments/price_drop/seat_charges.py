@@ -1,17 +1,15 @@
-"""Which charges took the money for one seat, and what each still holds of it (decision 2338).
+"""What each charge of one seat can still be offered when its price drops (decision 2338).
 
-The first charge holds the seat's own part; every paid ticket-type change holds its
-difference, on the charge of the person who paid it. From each part come off what was
-already offered back for this seat, what staff refunded by hand, and what is recorded as an
-open item. Newest changes are listed first: they are offered first.
+The count itself is `events.place_money`: for each charge that took money for the seat, what
+it took and what went back, was declined or is still open. Newest changes are listed first:
+they are offered first.
 """
 
 from dataclasses import dataclass
 from decimal import Decimal
 
-from apps.payments.constants import PAID_PAYMENT_STATUSES
 from apps.payments.models import RefundCase
-from apps.payments.price_drop import SOURCES, open_items
+from apps.payments.price_drop import SOURCES
 
 ZERO = Decimal("0")
 
@@ -19,10 +17,13 @@ ZERO = Decimal("0")
 @dataclass
 class SeatCharge:
     payment: object
-    #: Still to give back at most, from this charge, for this seat.
+    #: What this charge took for the seat, and the same before tax added on top.
+    paid: Decimal
+    price: Decimal
+    #: Already returned, declined or recorded as an open item.
+    back: Decimal
+    #: Still to offer at most, from this charge, for this seat.
     left: Decimal
-    #: Refunded by hand for this seat on this charge (already out of `left`).
-    hand: Decimal = ZERO
 
 
 def offered(payment, item):
@@ -38,60 +39,27 @@ def offered(payment, item):
     return total
 
 
-def sources(registration):
-    """`(first, changes, downgraded)`: `(payment, part, own)` of the first charge and of every
-    paid type change (newest first), and what a cheaper ticket already gave back. `own`: the
-    charge is this seat's alone, so a refund made by hand on it is about this seat."""
-    from apps.events.models import EventOrder, EventOrderDue
-    from apps.events.orders_pricing import _refunded_type_changes, _registration_payment
-    from apps.events.orders_refunds import seat_share
-    from apps.events.orders_settlement import order_payment
-    from apps.events.service_payments import registration_amount
+def type_change_paid(registration):
+    from apps.events.models import EventOrder
 
-    seat = getattr(registration, "order_seat", None)
-    if seat is not None:
-        first = (order_payment(seat.order), seat_share(seat), seat.order.seats.count() == 1)
-        downgraded = sum((due.amount for due in EventOrderDue.objects.filter(
-            seat=seat, kind=EventOrderDue.Kind.TYPE_CHANGE)), ZERO)
-    else:
-        payment = _registration_payment(registration)
-        first = (payment, Decimal(registration_amount(registration) or 0), True)
-        downgraded = _refunded_type_changes(payment, registration) if payment is not None else ZERO
-    changes = [(order_payment(order), order.total, True) for order in EventOrder.objects.filter(
-        source_registration=registration, kind=EventOrder.Kind.TYPE_CHANGE, status=EventOrder.Status.PAID,
-    ).order_by("-paid_at", "-pk")]
-    return first, changes, downgraded
+    return EventOrder.objects.filter(source_registration=registration, kind=EventOrder.Kind.TYPE_CHANGE,
+                                     status=EventOrder.Status.PAID).exists()
 
 
 def seat_charges(registration):
-    """`(charges, changed)`. `changed`: the seat ever moved to another ticket type."""
-    first, changes, downgraded = sources(registration)
-    changed = bool(changes) or downgraded > ZERO
-    item = f"registration:{registration.pk}"
-    recorded = open_items.rows_for_registration(registration.event.makerspace_id, registration.pk)
-    rows = [first, *changes]
-    charges = {}
-    # A cheaper ticket was paid back from the first charge, and beyond that from the changes.
-    for index, (payment, part, own) in enumerate(rows):
-        if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
-            continue
-        taken = min(downgraded, part)
-        downgraded -= taken
-        left = max(part - taken - offered(payment, item), ZERO)
-        # A refund on a group order's one charge cannot be told apart from another seat's.
-        kept = recorded.get(payment.pk, [])
-        refunds = open_items.place_refunds(payment) if own else []
-        hand = min(sum((amount for _when, amount in refunds), ZERO), left)
-        left -= hand
-        if own:  # an open item a hand refund already paid is not taken off twice
-            standing = open_items.replay(kept, refunds)
-            left -= standing.open + standing.settled
-        else:
-            left -= sum((Decimal(row.meta.get("amount") or 0) for row in kept
-                         if row.action == open_items.RECORDED), ZERO)
-        charges[index] = SeatCharge(payment, max(left, ZERO), hand)
-    ordered = [charges[index] for index in [*range(1, len(rows)), 0] if index in charges]
-    return ordered, changed
+    """`(charges, changed)`. `changed`: a paid ticket-type change holds part of the money."""
+    from apps.events.place_money import place_money
+    from apps.payments.refund_policy import refundable_balance
+
+    charges = []
+    for money in reversed(place_money(registration)):
+        left = max(money.offerable - money.open, ZERO)
+        # Returned in full with nobody named: there is nothing to check and nothing to offer.
+        if money.unknown and refundable_balance(money.payment) <= 0:
+            left = ZERO
+        charges.append(SeatCharge(money.payment, paid=money.paid, price=money.price,
+                                  back=money.returned + money.declined + money.open, left=left))
+    return charges, type_change_paid(registration)
 
 
 def available(payment):

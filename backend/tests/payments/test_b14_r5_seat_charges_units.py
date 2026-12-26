@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from django.utils import timezone
 
-from apps.events import quote_currency
+from apps.events import place_money, quote_currency
 from apps.events.models import EventRegistration
 from apps.payments.models import Payment
 from apps.payments.price_drop import find_tickets, hook, open_items, preview, seat_charges, shares
@@ -39,12 +39,19 @@ def drop(monkeypatch, *, first, changes=(), downgraded=0, now, hand=None, kept=N
                                    event=SimpleNamespace(makerspace_id=1))
     monkeypatch.setattr(EventRegistration, "objects", Rows([registration]))
     monkeypatch.setattr(quote_currency, "space_currency", lambda makerspace: "USD")
-    monkeypatch.setattr(seat_charges, "sources", lambda row: (first, list(changes), Decimal(downgraded)))
-    monkeypatch.setattr(open_items, "rows_for_registration", lambda *a: {
-        pk: [SimpleNamespace(action=open_items.RECORDED, created_at=item["since"],
-                             meta={"amount": str(item["recorded"])})] for pk, item in (kept or {}).items()})
-    monkeypatch.setattr(open_items, "place_refunds", lambda payment, seat=None: [
-        (timezone.now() - timedelta(days=1), Decimal(hand[payment.pk]))] if payment.pk in hand else [])
+    charges, back = [], Decimal(downgraded)
+    for payment, part, _own in [first, *reversed(changes)]:
+        if payment is None or payment.status not in ("paid_online", "paid_offline"):
+            continue
+        offered = sum((Decimal(share["share"]) for case in payment.refund_cases.all()
+                       for share in case.policy_snapshot["shares"]), Decimal(0))
+        cheaper, back = min(back, part), back - min(back, part)
+        charges.append(place_money.ChargeMoney(
+            payment=payment, payer_id=1, paid=part, price=part, case=cheaper + offered,
+            hand=Decimal(hand.get(payment.pk, 0)),
+            open=Decimal((kept or {}).get(payment.pk, {}).get("recorded", 0))))
+    monkeypatch.setattr(place_money, "place_money", lambda *a, **k: charges)
+    monkeypatch.setattr(seat_charges, "type_change_paid", lambda row: bool(changes))
     monkeypatch.setattr(shares, "refundable_balance",
                         lambda payment: Decimal(balance.get(payment.pk, payment.amount)))
     return find_tickets.find_tickets(SimpleNamespace(

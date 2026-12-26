@@ -76,15 +76,19 @@ def _seat(event, registration, *, after, currency, used):
     if not charges:
         return []
     first = charges[-1].payment
-    paid = sum(charge.left for charge in charges)
+    paid = sum(charge.paid for charge in charges)
+    back = sum(charge.back for charge in charges)
     if changed or type_changed(registration, first):
-        baseline, owed = paid, paid - after
+        # `after` is a list price; a charge with tax on top holds that much more for it.
+        price = sum(charge.price for charge in charges)
+        held = paid - back
+        baseline, owed = held, held - (after * paid / price if price > 0 else after)
     else:
         before = list_price(registration, first)
         if before is None:
             return []
         result = by_unit(first, f"registration:{registration.pk}", before=before, after=after, paid=paid,
-                         hand=sum(charge.hand for charge in charges))
+                         back=back)
         if result is None:
             return []
         baseline, owed = result

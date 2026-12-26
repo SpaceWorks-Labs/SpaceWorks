@@ -10,6 +10,7 @@ import { formatMoney } from "../paymentsApi";
 
 export type PriceDropOpenItem = {
   registration_id: number; payment_id: number; label: string; amount: string; currency: string; since: string;
+  given_back: string | null; charged: string;
 };
 
 const path = (makerspaceId: number) => `/admin/makerspace/${makerspaceId}/price-drop-open-items`;
@@ -26,9 +27,10 @@ export function PriceDropOpenItems({ makerspaceId, canSettle }: { makerspaceId: 
   const items = useQuery({ queryKey, queryFn: () => staffRequest<PriceDropOpenItem[]>(path(makerspaceId)), retry: false });
   const settle = useMutation({
     mutationFn: (item: PriceDropOpenItem) => staffRequest<void>(`${path(makerspaceId)}/settle`, {
-      method: "POST", body: JSON.stringify({ registration_id: item.registration_id, payment_id: item.payment_id }) }),
-    onSuccess: () => client.invalidateQueries({ queryKey }),
-    onSettled: () => setAsked(null),
+      method: "POST", body: JSON.stringify({ registration_id: item.registration_id, payment_id: item.payment_id,
+        amount: item.amount }) }),
+    // Also after a refusal: a changed amount must be read again before settling.
+    onSettled: () => { setAsked(null); void client.invalidateQueries({ queryKey }); },
   });
   const rows = Array.isArray(items.data) ? items.data : [];
   if (!rows.length) return null;
@@ -43,7 +45,9 @@ export function PriceDropOpenItems({ makerspaceId, canSettle }: { makerspaceId: 
       return <li key={`${item.registration_id}-${item.payment_id}`}
         className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
         <span className="min-w-0 break-words text-ink">{t({ id: "finance.priceDrop.openItem",
-          message: `Registration #${ph({ registration: item.registration_id })} · ${ph({ label: item.label })} · since ${since}` })}</span>
+          message: `Registration #${ph({ registration: item.registration_id })} · ${ph({ label: item.label })} · since ${since}` })}
+          {item.given_back ? <span className="block font-semibold">{t({ id: "finance.priceDrop.givenBack",
+            message: `This payment already gave back ${ph({ givenBack: formatMoney(item.given_back, item.currency) })} of ${ph({ charged: formatMoney(item.charged, item.currency) })}. Check whether that covered this person before paying more.` })}</span> : null}</span>
         <span className="flex items-center gap-3"><span className="font-semibold tabular-nums text-ink">{amount}</span>
           {canSettle ? <button type="button" className="desk-button min-h-11" disabled={settle.isPending}
             onClick={() => setAsked(item)}>

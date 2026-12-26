@@ -100,17 +100,20 @@ def by_total(payment, item, *, before, after, charged_for=None):
     return (baseline, owed) if owed > 0 else None
 
 
-def by_unit(payment, item, *, before, after, paid, hand=ZERO):
-    """One seat (tickets): `(baseline, owed)` or None.
+def by_unit(payment, item, *, before, after, paid, back=ZERO):
+    """One seat (tickets): `(price shown as before, owed)` or None.
 
-    `paid` is what the seat still holds after its discounts and earlier offers; the drop is
-    taken in proportion, so a seat bought with a promo gets the promo's share of the drop.
-    `hand` was refunded by hand: it counts in full against what is owed. Not capped at a
+    `before` is the list price at sale, `paid` all the seat cost after its discounts, and `back`
+    everything already returned, offered, declined or recorded for it. One formula with no
+    baseline: the drop's share of what was paid, less `back`. So a seat bought with a promo gets
+    the promo's share, a rise owes nothing, and a second drop only the rest. Not capped at a
     balance: the caller spreads the sum over the charges that took the money.
     """
-    baseline, _ = standing(before, prior_shares(payment, item))
-    after, paid, hand = Decimal(after), Decimal(paid), Decimal(hand)
-    if after >= baseline or baseline <= 0 or paid + hand <= 0:
+    before, after, paid = Decimal(before), Decimal(after), Decimal(paid)
+    if after >= before or before <= 0 or paid <= 0:
         return None
-    owed = round_down((paid + hand) * (baseline - after) / baseline - hand, payment.currency)
-    return (baseline, owed) if owed > 0 else None
+    owed = round_down(paid * (before - after) / before - Decimal(back), payment.currency)
+    if owed <= 0:
+        return None
+    baseline, _ = standing(before, prior_shares(payment, item))
+    return (baseline if baseline > after else before), owed

@@ -13,7 +13,7 @@ import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { EventHistoryLists } from "./EventHistoryLists";
 import { useMemberEventHistoryPage, type HistoryCursor } from "./eventHistoryApi";
 import { JoinButton } from "../community/member/JoinButton";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
 import { MyCertificates } from "../members/certificates/MyCertificates";
 
 /**
@@ -50,7 +50,8 @@ export function MemberEventHistoryPage() {
     content={<div className="grid gap-4">
       {/* 403: no registration or talk here yet, or this account can't see history in this space. */}
       {status === 403 ? <EmptyState message={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
-      {error && status !== 403 ? <ErrorText message={isRetryable(error) ? t`Couldn't load your event history. Try again.` : refusalText(error)} onRetry={[identity.error, history.error].filter(Boolean).some(isRetryable) ? () => { void (identity.error ? identity.refetch() : history.refetch()); } : undefined} /> : null}
+      {error && status !== 403 ? <ErrorText message={isRetryable(error) ? t`Couldn't load your event history. Try again.`
+        : isSurfaceOff(error) ? t`Events aren't turned on at this makerspace.` : refusalText(error)} onRetry={[identity.error, history.error].filter(Boolean).some(isRetryable) ? () => { void (identity.error ? identity.refetch() : history.refetch()); } : undefined} /> : null}
       {bootstrap.error ? <ErrorText message={isRetryable(bootstrap.error) ? (t`Unable to load this makerspace.`) : refusalText(bootstrap.error)} onRetry={isRetryable(bootstrap.error) ? () => { void bootstrap.refetch(); } : undefined} /> : null}
       {/* Decision 223 join funnel: an attendee who is not a member is offered a pre-filled membership request. */}
       {makerspaceId && attended && space?.features?.includes("membership.join_funnel") ? <section className="desk-panel grid gap-2 p-5" aria-label={t`Become a member`}>

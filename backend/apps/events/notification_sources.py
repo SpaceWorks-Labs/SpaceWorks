@@ -36,16 +36,33 @@ def deliver_addressed(envelope, send):
         return mark_processed(envelope)
     tenant_ids = {event.makerspace_id, envelope.makerspace_id}
 
+    admitted = []
+
     def deliver():
+        admitted.append(True)
         if not source_eligible(envelope):
-            return mark_processed(envelope)
+            return _drop(envelope)
         grant = current_grant()
         declare_private_scope(grant.events, grant.tenants | tenant_ids, grant.accounts)
         return send()
 
     with (tenant_context(tenant_ids, label="events.addressed_notice"),
           strict_scope(fresh=True), fresh_preparation()):
-        return run_admitted(event, deliver)
+        run_admitted(event, deliver)
+        if not admitted:  # the event, its space or the module is gone: nothing may be sent
+            _drop(envelope)
+
+
+def _drop(envelope):
+    """A notice that may no longer be sent ends its waiting legs too, not only itself."""
+    from django.db.models import Q
+    from apps.integrations.notification_delivery_claim import finish_skipped
+    from apps.integrations.notification_outbox import mark_processed
+
+    waiting = envelope.deliveries.filter(Q(state="retrying") | Q(state="failed", retryable=True), claim_until=None)
+    for pk in list(waiting.values_list("pk", flat=True)):
+        finish_skipped(pk, "live_eligibility_changed", keep_held=True)
+    mark_processed(envelope)
 
 
 def _current_lifecycle(envelope, event):

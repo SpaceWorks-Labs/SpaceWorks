@@ -1,4 +1,4 @@
-"""Apple pass web service: device register / unregister go through an audited wallet service (Codex arch-1).
+"""Apple pass web service: device register / unregister go through an audited wallet service.
 
 Registering, refreshing the push token and unregistering each leave one audit entry naming the pass and the
 platform only (never the device identifier or the push token). A wrong token changes nothing and audits nothing.

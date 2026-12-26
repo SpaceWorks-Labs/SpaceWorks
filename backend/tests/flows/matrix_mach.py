@@ -1,7 +1,7 @@
 """FLOW-MACH (decisions 1123/1124/1131/1136): the machine, booking-space, work-order and warranty routes this lane proved.
 
 States come from ``states.py`` (Machine, BookableSpace, Warranty hand-listed; WorkOrder derived). The proofs drive the
-service the route calls (see handover/reports/FLOW-AUDIT-1.0.0-MACH.md). Role and tenancy nodes cite existing suites.
+service the route calls. Role and tenancy nodes cite existing suites.
 """
 from __future__ import annotations
 

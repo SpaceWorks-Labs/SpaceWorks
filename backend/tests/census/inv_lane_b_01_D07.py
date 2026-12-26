@@ -209,10 +209,10 @@ def __getattr__(name):
     raise AttributeError(name)
 
 
-# FIX-EVENTS-3 fixed the former strict-xfail defects (certificate owner routes now conceal an archived space like a missing one; the personal calendar feed POST now requires the personal surface; the own-certificate download admits its private read), so these stay empty and every case runs as a plain test (evidence: handover/testlogs/lanes/fev3-15.log).
+# FIX-EVENTS-3 fixed the former strict-xfail defects (certificate owner routes now conceal an archived space like a missing one; the personal calendar feed POST now requires the personal surface; the own-certificate download admits its private read), so these stay empty and every case runs as a plain test.
 HIDDEN_SPACE_DEFECTS = {}
 # FIX-W6-A (decisions 733, 1169): the crew link now answers a missing event and a foreign one with the same typed 404, so the three
-# crew strict xfails are gone and every case runs as a plain test (evidence: handover/testlogs/lanes/fw6a-*.log).
+# crew strict xfails are gone and every case runs as a plain test.
 OTHER_DEFECTS = {}
 # Decisions 1188(b) and 1157(2): the crew routes address an event by id alone. Native sessions receive the same
 # refusal for local, foreign and missing ids, preserving the concealment required by decision 1112.

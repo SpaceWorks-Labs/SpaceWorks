@@ -1,4 +1,4 @@
-"""Read-only: write the EXACT runtime list of open D04 rows to handover/reports/codex/D04-OPEN.txt (no pytest truncation).
+"""Read-only: write the EXACT runtime list of open D04 rows to D04_OPEN_OUT (no pytest truncation).
 
 An open row is exactly what ``test_time_census_D04.gap_parameters`` yields: an inventoried operation that is neither a
 registered CASE (static shard or derived family) nor a re-derived BEHAVIOR_EXEMPTION - i.e. every id the boundary-proof
@@ -6,11 +6,12 @@ test would fail on. It uses the census's own collection code (``registry_census_
 cannot drift from what the real run does. Writes nothing else, needs no database.
 
 Run through the isolated runner (explicit path, the file is not named test_*):
-  TESTLOCK_SLOTLIST="2 4" TESTLOCK_EXTRA_SLOTS="2 4" bash <testlock.sh> <log> tests/census/list_d04_open.py -q
-The file lands in the slot container's tree, so the test also prints the whole list to stdout (-s) and the wrapper copies
-nothing: read the list from the testlock log between the OPEN-BEGIN / OPEN-END markers, or set D04_OPEN_OUT.
+  ./scripts/dev.sh test tests/census/list_d04_open.py -q -s
+The file lands in the container's temporary folder, so the test also prints the whole list to stdout (-s): read it from
+the output between the OPEN-BEGIN / OPEN-END markers, or set D04_OPEN_OUT.
 """
 import os
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from tests.areas import owners_for_app
 from tests.census.inventory_census_D04 import census
 from tests.census.registry_census_D04 import BEHAVIOR_EXEMPTIONS, CASES
 
-DEFAULT_OUT = Path(__file__).resolve().parents[3] / "handover" / "reports" / "codex" / "D04-OPEN.txt"
+DEFAULT_OUT = Path(tempfile.gettempdir()) / "D04-OPEN.txt"
 
 
 def open_rows():

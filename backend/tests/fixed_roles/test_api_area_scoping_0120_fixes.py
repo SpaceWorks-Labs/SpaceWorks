@@ -1,6 +1,6 @@
 """Leaks closed by the 0.12.0 API role-scoping audit, one regression each.
 
-See handover/reports/API-ROLE-SCOPING-AUDIT-0.12.0.md for the route matrix. Each test names
+Each test names
 the role that used to read or reach something outside its area.
 """
 from datetime import timedelta

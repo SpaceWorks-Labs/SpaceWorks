@@ -1,5 +1,5 @@
-"""Independent security review of Supabase/Firebase sign-in (decision 949). See
-handover/reports/codex/SECURITY-REVIEW-HOSTED-IDP.md. All four findings are fixed; the former xfail markers are gone.
+"""Independent security review of Supabase/Firebase sign-in (decision 949).
+All four findings are fixed; the former xfail markers are gone.
 """
 
 import time

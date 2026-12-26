@@ -1,7 +1,7 @@
 """An event's loans and guest passes never show contact details, and mask holders for a windowless superadmin.
 
 The Event Manager reading `events/<pk>/loans/` holds no loan or member-contact authority, so the borrower
-label must never fall back to an email or phone number (Codex arch-1 #2). A platform superadmin without an
+label must never fall back to an email or phone number. A platform superadmin without an
 open PII window sees the holder masked, like every peer staff endpoint (#111 Q12).
 """
 from datetime import timedelta

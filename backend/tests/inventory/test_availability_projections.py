@@ -1,7 +1,7 @@
 """Inventory Availability owns all quantity math, including the read-only projections Events uses.
 
 `inventory.availability.outstanding_units` / `stock_warnings` replace the copies the events equipment desk
-used to compute itself (Codex arch-1 #6). The desk behaviour is pinned over HTTP by
+used to compute itself. The desk behaviour is pinned over HTTP by
 `tests/events/test_event_conflicts_machines_equipment.py`; these pin the projections and the ownership.
 """
 import ast

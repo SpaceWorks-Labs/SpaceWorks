@@ -1,7 +1,7 @@
 """Machines audit 0.12.0: per machine TYPE and per MACHINE, across the machine surfaces.
 
-Owner question: "per machine and per type machine all good?" Report:
-handover/reports/MACHINES-AUDIT-0.12.0.md (surface x role matrix).
+Owner question: "per machine and per type machine all good?"
+The answer is a surface x role matrix.
 
 Part A (per type) is one parametrized matrix over six personas in one space that runs a
 laser type (Laser A) and a CNC type (CNC A):

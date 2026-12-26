@@ -1,6 +1,6 @@
 """The staff routes the web SPA calls, read from the repo (frontend sources + the OpenAPI snapshot).
 
-Same scan as `handover/reports/mobile-parity/spa_inventory.py` (git-ignored, so the test carries its own copy),
+The scan behind the parity tables in `docs/mobile/MOBILE-API-0.12.0.md`,
 reduced to what the native-header guard needs: URL name -> the schema paths the SPA references.
 """
 import glob

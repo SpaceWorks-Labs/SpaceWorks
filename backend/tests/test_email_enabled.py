@@ -26,7 +26,7 @@ def test_email_enabled_true_when_platform_configured_and_smtp_backend(monkeypatc
 
 
 def test_email_enabled_false_when_platform_configured_but_console_backend(monkeypatch, settings):
-    # Codex Stage-4 P2 regression: a platform SMTP host saved while EMAIL_BACKEND stays the
+    # Regression: a platform SMTP host saved while EMAIL_BACKEND stays the
     # default console backend would only LOG mail — the gate must report disabled so the UI
     # never advertises a Forgot-Password path that silently never sends.
     settings.DEBUG = False

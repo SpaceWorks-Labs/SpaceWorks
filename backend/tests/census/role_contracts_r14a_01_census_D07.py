@@ -1,8 +1,8 @@
 """R14 lane A shard 01 (D07 area lane A): payments, shop, procurement, warranty (decision 1066).
 
 Every row is read from the handler's real authority code and written to the decision-593 expectation (standing without the action
-is exactly 403, a stranger is 404). Where the code answers 404 for local staff the row stays red and the product defect is
-listed in `handover/reports/codex/D07-R14A.md` (never classified as more open than the code enforces).
+is exactly 403, a stranger is 404). Where the code answers 404 for local staff the row stays red as a product defect
+(never classified as more open than the code enforces).
 
 `("any_except", (<actions>))` with no exclusion is the "holds ANY listed action" clause whose proof may be a recorded `can()` OR an
 action-scope lookup (`scope_by_action`), which the plain `any` kind does not accept; the payment services decide through scopes.

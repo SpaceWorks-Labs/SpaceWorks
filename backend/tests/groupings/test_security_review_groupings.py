@@ -1,7 +1,7 @@
 """Independent security review of decision 960 (grouping-scoped staff).
 
-Each test asserts the CORRECT behaviour. A test that fails today is a confirmed finding (see
-handover/reports/codex/SECURITY-REVIEW-GROUPINGS.md); the test stays as the regression test for the fix.
+Each test asserts the CORRECT behaviour. A test that fails today is a confirmed
+finding; the test stays as the regression test for the fix.
 """
 import pytest
 from django.urls import reverse

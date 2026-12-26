@@ -2,7 +2,7 @@
 
 * Decision 335(b): a cache or database failure during a lookup never turns a configured default into
   "unlimited"; the last map read successfully applies.
-* Codex arch-1 #10: single-space, bulk and platform-default writes share `managed_hosting.limit_services`.
+* Single-space, bulk and platform-default writes share `managed_hosting.limit_services`.
 * SECURITY-REVIEW L-M6: a default larger than the bigint column is a 400, not a 500; messages are translated.
 """
 import pytest

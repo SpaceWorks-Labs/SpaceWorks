@@ -1,6 +1,6 @@
 {
 "_1290_sweep": "# 1290 sweep: close the card job finish pin with the registered D04 lease compare-and-set case; backend/apps/card_designs/job_runner.py:51",
-"_comment": "D10 census is UNFINISHED (reports/codex/CENSUS-D10.md). These are the exact keys the four universal guards still list as missing a case or a written reason, as printed by their own failure output (completion_census_D10.assert_complete). A key appearing in the guard output that is not here fails (new unclassified field/writer/route); a key here that is now classified or gone fails (shrink the pin). Re-pin by running the four guards and copying the D10_OPEN_GAPS_JSON lines.",
+"_comment": "D10 census is UNFINISHED. These are the exact keys the four universal guards still list as missing a case or a written reason, as printed by their own failure output (completion_census_D10.assert_complete). A key appearing in the guard output that is not here fails (new unclassified field/writer/route); a key here that is now classified or gone fails (shrink the pin). Re-pin by running the four guards and copying the D10_OPEN_GAPS_JSON lines.",
 "state_fields": [
 "apps.accounts.models_account_merge.AccountMergeIntent.state",
 "apps.accounts.models_account_merge.AccountMergeRecord.state",

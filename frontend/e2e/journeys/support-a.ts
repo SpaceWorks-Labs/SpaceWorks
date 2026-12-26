@@ -6,7 +6,7 @@ import { API_URL, EVIDENCE_FIXTURE, SEED } from "../helpers";
 import { MEMBER, StaffApi, blockThirdParty, memberApi, rowsOf, unique, type Account } from "../r2";
 import { ensureRecentAuthentication, hasPlatformCredentials, platformCredentials } from "../ui-overlap/seedResources";
 
-// Shared plumbing for journeys J01 to J18 (handover/queue/findings/user-journeys.md). A journey does its steps in the
+// Shared plumbing for journeys J01 to J18. A journey does its steps in the
 // browser; the API is used here only to prepare data and to read back what really happened. A missing seed or setting
 // FAILS with the command that fixes it: none of these journeys skips.
 

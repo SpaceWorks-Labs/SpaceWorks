@@ -3,11 +3,12 @@ import ast
 from collections import Counter
 from pathlib import Path
 import re
+import tempfile
 
 from outbound_inventory_census_D06 import BACKEND, scan_source
 
 HERE = Path(__file__).resolve().parent
-REPORTS = Path(r"C:\Users\shaan\Music\SpaceWorks\SpaceWorks\handover\reports\codex")
+REPORTS = Path(tempfile.gettempdir())
 
 
 def literal(filename, name):
@@ -202,7 +203,7 @@ def main():
     }
     out.extend(["", "## Files in this D06 handoff", "", "| File | Change / responsibility |", "| --- | --- |"])
     out.extend(f"| backend/tests/census/{name} | {description} |" for name, description in descriptions.items())
-    out.append("| handover/reports/codex/CENSUS-D06.md | Counts, proofs, exact exemptions, predicted defects, every observed site, all CX9 areas, and remaining gaps. |")
+    out.append("| CENSUS-D06.md (temporary folder) | Counts, proofs, exact exemptions, predicted defects, every observed site, all CX9 areas, and remaining gaps. |")
     out.extend(["", "## Handoff", "",
         "Run only through orchestration. Expect two ordinary coverage guards to remain red: "
         "`test_every_outbound_call_has_an_exercised_failure_adapter` lists every unbound site, and "

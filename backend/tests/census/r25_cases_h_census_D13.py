@@ -1,4 +1,4 @@
-"""Round 27, lane 5 (`r25h`): the four refusal-order readers Codex added behind `before=` hooks (decision 593).
+"""Round 27, lane 5 (`r25h`): the four refusal-order readers added behind `before=` hooks (decision 593).
 
 A local staff member who holds standing in the space but not the action is refused 403 AFTER the surface's switch has
 had its say: `gate_local_action(..., before=hook)` / `deny_local(..., before=hook)` run the hook (a module or capability

@@ -1,7 +1,7 @@
 """Role-screen audit 0.12.0 (owner, 2026-11-10: "make sure each role sees only what they manage").
 
-Pins the server-side scoping the console relies on, and the two BACKEND leaks the audit found
-(handover/reports/ROLE-SCREEN-AUDIT-0.12.0.md "Backend scoping leaks"). The leak tests are
+Pins the server-side scoping the console relies on, and the two BACKEND leaks the audit found.
+The leak tests are
 written ahead of the fix and are expected to FAIL until the backend lane lands it:
 
 * B1 -- reports that leave `required_action` at the `VIEW_AUDIT` default are admitted to the

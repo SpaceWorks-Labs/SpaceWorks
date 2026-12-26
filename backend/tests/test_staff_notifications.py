@@ -421,7 +421,7 @@ def test_notify_return_due_returns_original_boolean_and_emails_staff():
 
 @pytest.mark.django_db(transaction=True)
 def test_notify_return_due_true_when_only_staff_reminded_no_borrower_email():
-    # Regression (Codex Stage-4 P2): when staff notifications are on but the borrower has
+    # Regression: when staff notifications are on but the borrower has
     # no reachable email, the staff reminder is sent — and notify_return_due must report
     # True so the cron marks return_reminder_sent_at and does NOT re-send the staff reminder
     # every run.

@@ -2,7 +2,7 @@
 
 Every state-changing route of these modules is registered here, with the object state it must be tested in, the
 role-family and foreign-id proofs, or a reviewed N/A reason. A cell that has no honest proof yet is left UNCOVERED so
-the guard's gap report is the work list (see handover/reports/FLOW-AUDIT-1.0.0-LEND.md for the open cells).
+the guard's gap report is the work list.
 """
 from __future__ import annotations
 

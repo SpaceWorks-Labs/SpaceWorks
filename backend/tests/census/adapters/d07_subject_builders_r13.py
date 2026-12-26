@@ -18,7 +18,7 @@ expectation:
 A SUBJECT the census cannot set (a relation other than `staff`) stays a named gap by design (`kinds_r7.SUBJECT`): do not
 bind the Space Manager's own row to another actor to make a verdict green.
 
-Families still open (each needs a builder here; the gates are summarised in `handover/reports/codex/D07-HARNESS.md`):
+Families still open (each needs a builder here):
 Ledger/Receipt, Payment mark-offline/waive/refund/settlement/deposit-release/bulk, AreaClaim*/AreaPayLink/AreaReminder,
 RefundCase*, Pricing*/PriceOverride, procurement ToBuy*, warranty documents, SavedView*, SavedReportView*, ReportSchedule*,
 Issue/SubjectSchedule/WorkOrder POST/PATCH, card design badge/holder/jobs/photo-batch.

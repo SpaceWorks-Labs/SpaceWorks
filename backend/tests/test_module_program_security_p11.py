@@ -334,7 +334,7 @@ def test_uninstalling_membership_closes_the_profile_surfaces_but_keeps_the_data(
     assert AccountProfile.objects.get(user=membership.user).bio == "Kept"
 
 
-# --- fixes from the Codex Stage-4 review -------------------------------------------
+# --- fixes from the review -------------------------------------------
 
 
 def disable_passwords():
@@ -491,7 +491,7 @@ def test_the_github_task_is_inert_without_a_token(settings, monkeypatch):
     assert refresh_github_contributions_task() == {"configured": False}
 
 
-# --- fixes from the SECOND Codex Stage-4 pass --------------------------------------
+# --- fixes from the SECOND review pass --------------------------------------
 #
 # Round 1 came back clean on everything below. A review pass that finds nothing is not
 # evidence there is nothing; it is one sample. Each of these is a defect the second
@@ -909,7 +909,7 @@ def test_social_sign_in_cannot_claim_a_walk_in_record():
     assert membership.user.has_usable_password() is False
 
 
-# --- fixes from the THIRD Codex Stage-4 pass ---------------------------------------
+# --- fixes from the THIRD review pass ---------------------------------------
 #
 # Round 2's fixes were themselves incomplete. Three more, two of them P1, and one of
 # them showing a round-1 fix had never worked at all.
@@ -996,7 +996,7 @@ def test_the_walk_in_backfill_revokes_a_password_acquired_through_the_hole():
     )
 
 
-# --- fixes from the FOURTH Codex Stage-4 pass --------------------------------------
+# --- fixes from the FOURTH review pass --------------------------------------
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1063,7 +1063,7 @@ def test_the_backfill_revokes_durable_identities_not_just_the_password():
     assert grant.revoked_at is not None
 
 
-# --- fixes from the FIFTH Codex Stage-4 pass ---------------------------------------
+# --- fixes from the FIFTH review pass ---------------------------------------
 
 
 def test_a_walk_in_cannot_link_a_provider_with_a_live_access_token():
@@ -1117,7 +1117,7 @@ def test_an_ordinary_member_can_still_link_a_provider():
     ).exists()
 
 
-# --- fixes from the SIXTH Codex Stage-4 pass ---------------------------------------
+# --- fixes from the SIXTH review pass ---------------------------------------
 
 
 def test_a_walk_in_cannot_link_a_verified_phone(settings, monkeypatch):
@@ -1148,7 +1148,7 @@ def test_a_walk_in_cannot_link_a_verified_phone(settings, monkeypatch):
     assert membership.user.phone_verified_at is None
 
 
-# --- fixes from the SEVENTH Codex pass, and the enumeration guards -----------------
+# --- fixes from the SEVENTH review pass, and the enumeration guards -----------------
 
 
 def test_a_walk_in_is_not_enrollable_by_a_stranger_who_knows_the_email():

@@ -9,6 +9,8 @@ from rest_framework.exceptions import ValidationError
 
 FIELDLESS = {
     ("apps.events.serializers_admin_responses", "EmptyActionSerializer"): True,
+    ("apps.maintenance.serializers", "EmptyActionSerializer"): True,
+    ("apps.devices.serializers_printers", "StrictSerializer"): True,
     ("apps.admin_api.serializers_member_memberships", "WitnessWaiverRequestSerializer"): True,
     ("apps.event_reimbursements.serializers_finance", "ClaimReviewCommand"): False,  # dispatcher: {} has no mode
 }

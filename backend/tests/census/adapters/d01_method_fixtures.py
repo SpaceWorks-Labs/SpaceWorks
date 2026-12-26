@@ -93,10 +93,11 @@ def method_fixture(field):
         return None
     from tests.census.adapters.d01_method_fixtures_r8 import R8_METHODS
     from tests.census.adapters.d01_method_fixtures_r10 import R10_METHODS
+    from tests.census.adapters.d01_method_fixtures_r12 import R12_METHODS
     entry = None
     for owner in type(parent).__mro__:  # a subclass inherits its base serializer's validate_<name> rule
         key = (owner.__module__, owner.__qualname__, name)
-        entry = METHODS.get(key) or R8_METHODS.get(key) or R10_METHODS.get(key)
+        entry = METHODS.get(key) or R8_METHODS.get(key) or R10_METHODS.get(key) or R12_METHODS.get(key)
         if entry is not None:
             break
     if entry is not None:

@@ -291,6 +291,8 @@ def domain_for(field):
         _REGISTRY.update(round2_registry())  # wave 696 round 2: the remaining custom field types
         from tests.census.adapters.d01_round3_fields import round3_registry
         _REGISTRY.update(round3_registry())  # round 3: currency, links, module keys, bounded JSON subclasses
+        from tests.census.adapters.d01_round4_fields import round4_registry
+        _REGISTRY.update(round4_registry())
     found = _REGISTRY.get(type(field))
     if found is None and type(field) is s.CharField and sum(
             hasattr(item, "regex") and type(item) is not URLValidator for item in field.validators) == 1:

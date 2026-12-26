@@ -199,7 +199,12 @@ def prepare(operation, world, *, transport="browser", bindings=None, values=None
     instance = None
     cls = schema if isinstance(schema, type) else type(schema)
     model = getattr(getattr(cls, "Meta", None), "model", None)
-    if model is not None and operation.method in {"PATCH", "PUT"}:
+    if cls.__name__ == "TypedNameSerializer":
+        context.setdefault("makerspace", world.space)  # the view hands over the space whose name is typed
+    if cls.__name__ == "CommunityPolicySerializer":
+        from apps.makerspaces.community_policy import policy_for
+        instance = policy_for(world.space)  # one row per space, addressed by the space and not by its own key
+    elif model is not None and operation.method in {"PATCH", "PUT"}:
         lookup = getattr(view, "lookup_url_kwarg", None) or getattr(view, "lookup_field", "pk")
         pk = match.kwargs.get(lookup)
         candidates = [row for row in world.objects.values()

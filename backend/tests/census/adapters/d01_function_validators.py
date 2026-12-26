@@ -113,7 +113,16 @@ def _google_cases(field):
             _boundary("gmaps:userinfo", "https://u:p@www.google.com/maps", "invalid"))
 
 
+def _reserved_cases(field):
+    from apps.encryption.crypto import ENVELOPE_PREFIX
+    return (_boundary("name:plain", "Asha K"), _boundary("name:looks_encrypted", ENVELOPE_PREFIX + "x", "reserved_text"),
+            _boundary("name:spaced", "  " + ENVELOPE_PREFIX + "x", "reserved_text"))
+
+
 FIXTURES = {
+    "refuse_reserved_text": FunctionFixture(
+        "apps.accounts.account_names:refuse_reserved_text", "7eaf010a440d10df",
+        seed=lambda field: "x", sized=lambda field, size: "x" * size, cases=_reserved_cases),
     "validate_public_fields": FunctionFixture(
         "apps.machines.public_detail_validation:validate_public_fields", "29ac335bb1fb436f",
         seed=lambda field: ["training"], sized=_public_fields_sized, cases=_public_fields_cases,

@@ -5,6 +5,7 @@ class and field name, inherited through the class MRO). Every entry lists values
 independently written canonical form, values it must REFUSE, and (for a length-bounded field) the over-length
 refusal, which DRF reports as ``max_length`` before the peer rule runs.
 """
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -46,7 +47,7 @@ def _generation_cases(field):
 
 
 def _grouping_values_cases(field):
-    return (
+    return tuple(replace(case, whole=True) for case in (
         _boundary("grouping:empty", {}, expected={}),
         _boundary("grouping:assign_and_clear", {"01": 2, "3": None}, expected={1: 2, 3: None}),
         _boundary("grouping:max_dimensions", {str(i): 1 for i in range(1, 13)},
@@ -56,7 +57,7 @@ def _grouping_values_cases(field):
         _boundary("grouping:zero", {"0": 1}, "invalid_dimension_id"),
         _boundary("grouping:non_ascii", {"١": 1}, "invalid_dimension_id"),
         _boundary("grouping:bigint_overflow", {str(2**63): 1}, "invalid_dimension_id"),
-    )
+    ))
 
 
 def _presence_cases(field):

@@ -48,7 +48,7 @@ RAW_INPUTS = {
         markers=("verify_meta(raw, secret, signature)",)),
     ("TwilioMessagingWebhookView", "POST"): raw(
         {"data"}, SIGNED + ": the X-Twilio-Signature form callback, read through twilio_payload.",
-        markers=("twilio_payload(request.data, kind)",)),
+        markers=("credential, data = None, readable_data(request)", "twilio_payload(data, kind)")),
     ("ChatInboundView", "POST"): raw(
         {"body", "data"}, "Acknowledge-only chat callback: Slack HMAC, Mattermost token or Discord Ed25519 "
         "authenticates it before the payload is parsed, and the body is capped at 1 MiB.",
@@ -61,8 +61,13 @@ RAW_INPUTS = {
         {"data"}, "Apple PassKit registration: the ApplePass authorization header is checked first. "
         "A JSON object must supply a nonblank string token of at most PUSH_TOKEN_MAX characters.",
         markers=('request.data.get("pushToken") if isinstance(request.data, dict) else None',
-                 'if not isinstance(push, str) or not push.strip() or len(push) > PUSH_TOKEN_MAX:',
+                 'if not isinstance(push, str) or len(push) > PUSH_TOKEN_MAX or not PUSH_TOKEN_SHAPE.fullmatch(push):',
                  'raise ValidationError({"detail": gettext("Send a valid push token.")})')),
+    **{(view, "POST"): raw(
+        {"data"}, "Signed device call without input: the device signature covers the raw body, which may be empty or an "
+        "object; its text must be storable and its keys are not read (test_http_signed_census_D01 runs it).",
+        anonymous=False, markers=("check_optional_body(request)",))
+       for view in ("AdapterCommandLeaseView", "AdapterJobLeaseView", "AdapterArtifactCompleteView")},
     ("OneClickUnsubscribeView", "POST"): raw(
         {"data"}, "RFC 8058 one-click unsubscribe: the signed path token is the authority and the only body key is "
         "the literal List-Unsubscribe=One-Click, compared by hand (anything else is a 400).",

@@ -36,6 +36,8 @@ class Boundary:
     # ``validate_<name>`` peer hooks: used for the generic JSON/Dict size bound, whose generic sample
     # is not a domain-valid document. The peer rules are the service-level suites' obligations.
     field_only: bool = False
+    # A JSON/Dict case that is about the serializer's own ``validate_<name>`` rule keeps the whole decode.
+    whole: bool = False
 
 
 # Inherent finite domains, tested at both representation endpoints below.
@@ -297,7 +299,7 @@ def boundaries(field, *, world=None):
                       Boundary("time:above", "24:00:00", "invalid")])
     result = (*cases, *extra)
     if isinstance(field, (s.JSONField, s.DictField)):
-        result = tuple(replace(case, field_only=True) for case in result)
+        result = tuple(replace(case, field_only=not case.whole) for case in result)
     return result
 
 

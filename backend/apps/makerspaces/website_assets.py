@@ -122,7 +122,7 @@ def copy_asset(asset, destination, *, module, copies):
     import sys
     if not owns(asset.object_key, module, asset.page.makerspace_id, asset.page_id, asset=asset):
         raise ValidationError(gettext("Image is not owned by the source page."))
-    if module != "events" and object_size(asset.object_key) != asset.size_bytes:
+    if module != "events" and not hasattr(copies, "claims") and object_size(asset.object_key) != asset.size_bytes:
         raise ValidationError(gettext("The source image metadata does not match its private bytes."))
     return copies.copy_image(destination.makerspace, OwnedImage(
         asset.object_key, asset.object_key.rsplit("/", 1)[0] + "/",

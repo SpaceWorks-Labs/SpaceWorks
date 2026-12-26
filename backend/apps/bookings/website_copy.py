@@ -10,7 +10,7 @@ def copy_page(source, target, copies):
     original = BookingResourcePage.objects.select_for_update().filter(space=source).first()
     if original is None:
         return
-    page = BookingResourcePage.objects.create(space=target)
+    page = BookingResourcePage.objects.create(space=target, pk=getattr(copies, "page_id", None))
     assets = {}
     for row in bounded_children(original.assets.select_related("page__space__makerspace")):
         key = website_assets.copy_asset(row, page, module="bookings", copies=copies)

@@ -70,7 +70,7 @@ closed_and_names_the_command() {  # label log: after a migration the old release
   check "$1: the old release is not started" eval "! curl -fsS -o /dev/null http://127.0.0.1/api/v1/health/"
 }
 
-continue_command() { sed -n 's/^  \(bash .*update\.sh --version .*\)$/\1/p' "$LOGS/$1.log" | tail -n 1; }
+printed_command() { sed -n 's/^  \(curl .*sh -s -- --non-interactive\)$/\1/p' "$LOGS/$1.log" | tail -n 1; }
 
 old_release_failures() {  # dir: 0.9.3 -> this release
   local dir="$1" before next
@@ -90,7 +90,7 @@ old_release_failures() {  # dir: 0.9.3 -> this release
     pipe_install fail-migration "$dir" --non-interactive
   check '0.9.3 migration: the cause is in the log' grep -q 'division by zero' "$LOGS/fail-migration.log"
   closed_and_names_the_command '0.9.3 migration' fail-migration
-  next="$(continue_command fail-migration)"
+  next="$(printed_command fail-migration)"
 
   publish_backend "$NEW_VERSION" health
   check '0.9.3 health: fails and names the command' failed_with fail-health 'continue the update with this one command' \

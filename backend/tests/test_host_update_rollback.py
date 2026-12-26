@@ -24,7 +24,7 @@ rollback_state_run() { printf '%s\r\n' "$AFTER"; }
 write_update_journal() { printf 'journal %s\n' "$1" >> "$LOG"; }
 restore_previous_host_files() { printf 'old-files %s\n' "$1" >> "$LOG"; [[ "$PROOF" == 1 ]] || exit 1; }
 start_update_runtime() { printf 'start %s\n' "$MAKERSPACE_IMAGE_TAG" >> "$LOG"; }
-SPACEWORKS_PRIVILEGED_TARGET_NAME=db SPACEWORKS_PRIVILEGED_TARGET_OID=1 SPACEWORKS_PRIVILEGED_TARGET_UUID=u
+SPACEWORKS_REPOSITORY=Owner/Repo SPACEWORKS_PRIVILEGED_TARGET_NAME=db SPACEWORKS_PRIVILEGED_TARGET_OID=1 SPACEWORKS_PRIVILEGED_TARGET_UUID=u
 version=0.9.3-main.2.bbbbbbbbbbbb
 printf '100|100\n' > "$ROOT/.spaceworks-update-migrations"
 refresh_update_proxy_edges() { printf 'edges\n' >> "$LOG"; }
@@ -62,7 +62,9 @@ def test_a_changed_or_unreadable_database_never_gets_the_old_release(tmp_path, a
     assert result.returncode == 1
     assert log == "stop backend worker beat live migrate\n"
     assert "The site stays closed" in result.stdout
-    assert "--version 0.9.3-main.2.bbbbbbbbbbbb --no-module-changes" in result.stdout
+    command = result.stdout.splitlines()[-1].strip()
+    assert command.startswith("curl -fsSL https://github.com/Owner/Repo/releases/latest/download/install.sh | ")
+    assert "SPACEWORKS_VERSION=0.9.3-main.2.bbbbbbbbbbbb SPACEWORKS_DIR=" in command and "update.sh" not in command
     assert not (tmp_path / ".spaceworks-version").exists()
 
 
@@ -78,6 +80,7 @@ def test_old_files_that_cannot_come_back_keep_the_site_closed(tmp_path):
 def test_failed_readiness_never_records_successful_rollback_version(tmp_path):
     result, log = rollback(tmp_path, readiness=False)
     assert "could not be started again" in result.stdout
+    assert "install.sh | SPACEWORKS_VERSION=" in result.stdout and "update.sh --version" not in result.stdout
     assert not (tmp_path / ".spaceworks-version").exists()
     assert "cleanup" not in log
 

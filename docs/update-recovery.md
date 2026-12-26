@@ -25,14 +25,18 @@ Operators must also fence external clients, schedulers and other writers; the up
 processes outside its Compose installation. Explicit rollback requires a verified migration
 checkpoint. Use the supervised recovery procedure below if the updater stopped before it could record one.
 
+Before it stops anything, the updater asks the new release whether a migration would refuse data that is already there
+(`manage.py preflight_upgrade`, which only reads). If so it names the entries and what to change, and the old release
+keeps running.
+
 A failed update never starts the old release on a changed database:
 
 - **The new release could not be downloaded.** Nothing was changed and the old release keeps running.
 - **It failed before any migration ran.** The updater puts the old server files back and starts the old release
   by itself. Your settings stay as they are.
-- **It failed after a migration ran.** The site stays closed and the updater prints one command,
-  `bash <install folder>/scripts/update.sh --version <release> --no-module-changes`. Correct the cause shown
-  above it and run that command. To go back instead, [restore the dump](#restore-a-pre-update-sql-dump) first.
+- **It failed after a migration ran.** The site stays closed and the updater prints one command: the one-line
+  installer with the release and the install folder filled in. It runs the new updater; do not run the
+  `scripts/update.sh` of a 0.9.x folder. Correct the cause shown above it and copy that command. To go back instead, [restore the dump](#restore-a-pre-update-sql-dump) first.
 
 When updating an earlier 1.0 source build, forward `migrate` checks the known pre-1.0 profile and
 machine-access differences and repairs them in place. `update.sh` prints the `SpaceWorks pre-1.0 repair:`
@@ -70,6 +74,9 @@ after the migrations began, `--rollback` is not offered later, because the backu
 An update that **failed** and went back to the old release by itself needs nothing special: correct the cause and run the
 same command. One that **failed** and left the site closed is finished by the command it printed, or by the same installer
 command.
+
+With HTTPS by Caddy, a server that restarts while the update changes files can leave Caddy stopped, because the
+new Caddy settings are already there. Run the installer again; it finishes the update and Caddy starts.
 
 ## Verify a hosted frontend
 
@@ -173,7 +180,8 @@ missing, out-of-scope or incompatible grants by ID. The fixed-role preview remai
    | --- | --- |
    | `Could not validate an eligible published main release. Start the app, then retry.` | The app is not running yet. Do step 5, wait a minute, and run the installer again. |
    | `Update failed; rolling application containers back to 0.9.` and then `Rollback complete` | The old release runs again: no migration had run. Correct the cause and run the installer again. |
-   | `The site stays closed.` | A migration had already run, so the old release is not started. Correct the cause and run the command printed below that line. If the text above it lists notification rules (someone added one after your preview), restore your copies from step 1 with [Restore a pre-update SQL dump](#restore-a-pre-update-sql-dump), then go back to step 4. For anything else see [Inspect a failed deployment](#inspect-a-failed-deployment). |
+   | `The check of the existing data did not pass` | The old release keeps running and nothing was migrated. The lines above it name each notification rule, or each person with two places at one event, and say what to change. Change them in the app and run the installer again. |
+   | `The site stays closed.` | A migration had already run, so the old release is not started. Correct the cause and run the command printed below that line. For anything else see [Inspect a failed deployment](#inspect-a-failed-deployment). |
 
 7. Check the roles, the notifications and each person's machine types under **Staff & roles**. Then tell people that the site is
    open, and turn scheduled jobs of your own and automatic deploys on again.

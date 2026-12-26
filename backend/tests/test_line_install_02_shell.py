@@ -704,7 +704,9 @@ class InstallerShellTests(unittest.TestCase):
             """)
         self.stub("scripts/update-lock.sh", "acquire_update_lock() { :; }; release_update_lock() { :; }")
         self.stub("scripts/update-rollback.sh", 'rollback_application_images() { echo rollback >> "$ROOT/actions"; }\n'
-                  'record_applied_migrations() { :; }')
+                  'record_applied_migrations() { :; }\n'
+                  'check_data_before_update() { :; }\n'
+                  'start_installed_release() { :; }\nexpire_unused_backup() { :; }\ncontinue_command() { echo installer-command; }')
         self.stub("scripts/update-release-bundle.sh", """
             refuse_release_downgrade() { :; }
             handoff_release_bundle() { :; }
@@ -785,7 +787,7 @@ class InstallerShellTests(unittest.TestCase):
                 result = self.bash("scripts/update.sh")
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn(f"Release {new} is healthy.", result.stderr)
-                self.assertRegex(result.stderr, rf"bash /\S+/scripts/update\.sh --version {new} --no-module-changes")
+                self.assertIn("Retry with: installer-command", result.stderr)
                 self.assertEqual(marker.read_text(encoding="utf-8").strip(), new, result.stderr)
                 self.assertEqual((self.root / "restore-key-calls").read_text(encoding="utf-8").splitlines()[-1],
                                  "restore-key no-refresh")

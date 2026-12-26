@@ -7,7 +7,7 @@ handoff_release_bundle() {
   BUNDLE_STAGE="$(mktemp -d "$ROOT/.spaceworks-update.XXXXXX")"
   python3 -I "$UPDATE_SCRIPT_DIR/installer/release-fetch.py" --repository "$SPACEWORKS_REPOSITORY" \
     --version "$version" --destination "$BUNDLE_STAGE" >/dev/null \
-    || die 'Could not verify the complete selected release bundle.'
+    || die 'Could not verify the complete selected release bundle. Nothing was changed; check the internet connection and run the same command again.'
   local stage="$BUNDLE_STAGE/runtime" status
   # Validate the complete runtime manifest before executing any downloaded code.
   validate_host_bundle "$stage"

@@ -20,10 +20,10 @@ def server(host):  # noqa: F811
     return Server(host)
 
 
-def kill(server, where):
+def kill(server, where, old=OLD):
     result = server.update(TEST_STOP=where)
     assert result.returncode == 137, result.stdout + result.stderr
-    assert server.version() == OLD
+    assert server.version() == old
     (server.root / ".spaceworks-update.lock/owner").write_text("999999 0\n")  # that process is gone
 
 
@@ -130,12 +130,21 @@ def test_a_failure_after_a_migration_keeps_the_site_closed_and_names_the_one_com
     failed = server.update(TEST_STOP="fail-record_update_checkpoint", TEST_MIGRATES="1")
     assert failed.returncode != 0 and "Rollback complete" not in failed.stdout, failed.stdout + failed.stderr
     assert "The site stays closed" in failed.stdout
-    command, = [line.strip() for line in failed.stdout.splitlines() if line.strip().startswith("bash ")]
-    assert command.endswith("--version 0.6.0-main.2.bbbbbbbbbbbb --no-module-changes"), command
+    command, = [line.strip() for line in failed.stdout.splitlines() if line.strip().startswith("curl ")]
+    assert command.startswith("curl -fsSL ") and "SPACEWORKS_VERSION=0.6.0-main.2.bbbbbbbbbbbb " in command, command
     assert server.version() == OLD and (server.root / JOURNAL).read_text(encoding="utf-8").split()[1].startswith("migrating-")
     ups = [line for line in server.compose_log().splitlines() if " up -d --no-deps " in f" {line} "]
     assert not ups, ups  # nothing was started on the changed database
     finished(server, server.update())
+
+
+def test_data_that_a_migration_would_refuse_stops_before_the_app_is_closed(server):
+    failed = server.update(TEST_PREFLIGHT_FAILS="1")
+    assert failed.returncode != 0 and "nothing was migrated" in failed.stderr, failed.stdout + failed.stderr
+    log = server.compose_log()
+    assert "bundled stop " not in log and "up -d orchestration-ready" not in log, log
+    assert server.version() == OLD and not (server.root / JOURNAL).exists()
+    assert (server.root / "VERSION").read_text(encoding="utf-8").strip() == "0.5.0"
 
 
 def test_a_failed_download_says_that_nothing_changed(server):

@@ -128,7 +128,10 @@ WRITERS = r'''
 state="$TEST_RECOVERY_DIR/writers-stopped"
 case "$*" in
   "bundled stop "*) : > "$state" ;;
-  "bundled up -d --no-deps "*) rm -f -- "$state" ;;
+  "bundled up -d --no-deps "*)
+    [[ "${TEST_OLD_START_FAILS:-0}" != 1 || "${MAKERSPACE_IMAGE_TAG:-}" == "$TEST_RELEASE" ]] || exit 1
+    rm -f -- "$state" ;;
+  "bundled up -d") rm -f -- "$state" ;;
   "bundled ps -q --status running "*) [[ -e "$state" ]] || echo service-container; exit 0 ;;
   # As with the real program: a stopped app cannot run a command and is not in the list of running containers.
   "bundled exec -T backend "*) [[ ! -e "$state" ]] || exit 1 ;;

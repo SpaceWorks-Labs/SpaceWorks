@@ -1,0 +1,25 @@
+"""Run by update.sh with the new release against the old database, before the app is stopped."""
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, transaction
+
+from apps.makerspaces.migration_support.upgrade_preflight import upgrade_problems
+
+
+class Command(BaseCommand):
+    help = "Name the old data that the update's migrations would refuse (no writes)."
+    # The database is older than the code: no check may look at tables that do not exist yet.
+    requires_system_checks = []
+    requires_migrations_checks = False
+
+    def handle(self, *args, **options):
+        with transaction.atomic():
+            if connection.vendor == "postgresql":
+                with connection.cursor() as cursor:
+                    cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            lines = upgrade_problems(connection)
+        if not lines:
+            self.stdout.write("The existing data can be updated.")
+            return
+        self.stdout.write("\n".join(lines))
+        raise CommandError("The update cannot take over this data yet.")

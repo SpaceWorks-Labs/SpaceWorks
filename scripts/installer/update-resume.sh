@@ -204,14 +204,19 @@ restore_previous_host_files() {
   fi
   say "The last update to $version did not finish. Putting back the server files from before it; the settings stay as they are."
   source "$UPDATE_SCRIPT_DIR/installer/bundle-transaction.sh"
+  # Read before the restore: run from the install folder, it removes files that the old release did not have.
+  source "$UPDATE_SCRIPT_DIR/installer/retention.sh"
   HOST_CONFIG_SNAPSHOT_READY=1
   rollback_host_configuration keep-settings && record_previous_release \
     || die 'The previous server files could not be put back. Run the same command again; the database was not changed.'
-  source "$UPDATE_SCRIPT_DIR/installer/retention.sh"
   seal_recovery_batch "$UPDATE_SCRIPT_DIR" "$ROOT" rolled_back "${sealed[@]}" \
     || warn 'The copies of the interrupted update are kept and do not expire by themselves.'
   clear_update_journal
-  [[ "${1:-}" != stay && "$UPDATE_SCRIPT_DIR" == "$ROOT/scripts" ]] || return 0
+  [[ "${1:-}" != stay && "$UPDATE_SCRIPT_DIR" -ef "$ROOT/scripts" ]] || return 0
+  if [[ "$previous_version" == 0.9.* ]]; then  # the 0.9.x updater would update with its own old files
+    say_how_to_continue
+    die 'The server files from before the update are back. Do not use the updater among them.'
+  fi
   # This program was one of those files: start the one that is there now.
   release_update_lock
   { exec 8>&-; } 2>/dev/null || true

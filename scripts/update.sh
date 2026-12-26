@@ -47,7 +47,7 @@ say() { printf '[Space Works updater] %s\n' "$*"; }
 warn() { printf '[Space Works updater] WARNING: %s\n' "$*" >&2; }
 die() { printf '[Space Works updater] ERROR: %s\n' "$*" >&2; exit 1; }
 retry_after_health_check() {
-  die "Release $version is healthy. $1 Retry with: bash $(printf %q "$ROOT/scripts/update.sh") --version $version --no-module-changes"
+  die "Release $version is healthy. $1 Retry with: $(continue_command)"
 }
 write_installed_version() {
   local temporary
@@ -114,6 +114,7 @@ cleanup() {
       warn 'Host rollback needs recovery from the private host-config snapshot; keep writers stopped.'
     fi
   fi
+  [[ "$exit_code" == 0 || "$host_configuration_started" == 1 ]] || expire_unused_backup
   release_update_lock
   if [[ "$exit_code" != 0 && "${ROLLBACK_IN_PROGRESS:-0}" == 1 ]]; then
     printf 'Resume with: SPACEWORKS_UPDATE_INSTALL_DIR=%q SPACEWORKS_OPS_HOST_DIR=%q SPACEWORKS_HOST_STATE_DIR=%q bash %q --rollback\n' \
@@ -152,6 +153,7 @@ if [[ "$MODULE_ONLY" == 1 ]]; then
   exit 0
 fi
 if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
+  start_installed_release
   # A pinned deployment checks its exact tag, including releases beyond the list's first page.
   if [[ -n "$REQUESTED_VERSION" ]]; then
     RELEASE_API="https://api.github.com/repos/$SPACEWORKS_REPOSITORY/releases/tags/v$REQUESTED_VERSION"
@@ -159,7 +161,8 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   release_json="$(curl --fail --silent --show-error --location \
     --connect-timeout 10 --max-time 30 --retry 2 --retry-delay 5 \
     --header 'Accept: application/vnd.github+json' \
-    --header 'User-Agent: spaceworks-self-host-updater' "$RELEASE_API")"
+    --header 'User-Agent: spaceworks-self-host-updater' "$RELEASE_API")" \
+    || die 'Could not read the release from GitHub. Nothing was changed; check the internet connection and run the same command again.'
   version="$(printf '%s' "$release_json" | "${COMPOSE[@]}" exec -T "$APP_SERVICE" \
     python -c "$(cat "$UPDATE_SCRIPT_DIR/select-main-release.py")" "$REQUESTED_VERSION" "$SPACEWORKS_REPOSITORY")" \
     || die "Could not validate an eligible published main release. Start the app, then retry."
@@ -188,7 +191,6 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   admit_privileged_target "$UPDATE_SCRIPT_DIR" || die 'Cannot prove the privileged migration target; no host configuration was changed.'
   create_update_backup
   export MAKERSPACE_IMAGE_TAG="$version"
-  # Check the new backend image exists before replacing any committed host configuration.
   docker pull "$MAKERSPACE_BACKEND_IMAGE:$version" \
     || die "Could not download release $version. Nothing was changed: $current still runs. Check the internet connection and free disk space, then run the same command again."
   provision_update_recovery "$(cd "$UPDATE_SCRIPT_DIR/../.." && pwd -P)" \
@@ -209,8 +211,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
     env_file_update "$ROOT/.env" "SPACEWORKS_REPOSITORY=$SPACEWORKS_REPOSITORY"
     chmod 600 "$ROOT/.env"
   fi
-  # Persist resolved host selectors before sealing the new configuration; ambient
-  # values can never redirect a deployment after this repair.
+  # Persist resolved host selectors before sealing; ambient values can never redirect a later run.
   source "$UPDATE_SCRIPT_DIR/setup-write-environment.sh"
   source "$UPDATE_SCRIPT_DIR/installer/environment-continuity.sh"
   forward_installer_environment || die 'Could not preserve explicit deployment settings.'
@@ -239,6 +240,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$version"
   source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
   install_producer_capability
+  check_data_before_update
   keep_applied_settings
   record_applied_migrations || die 'Could not read the applied database migrations. The app was not stopped.'
   save_release_rollback "$previous_version" \

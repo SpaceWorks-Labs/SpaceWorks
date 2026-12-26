@@ -1,0 +1,61 @@
+"""The data that a migration would refuse is named before the site is closed."""
+import sqlite3
+from pathlib import Path
+
+from apps.makerspaces.migration_support.upgrade_preflight import duplicate_place_problems, role_rule_problems
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def places(rows):
+    database = sqlite3.connect(":memory:")
+    database.executescript(
+        "CREATE TABLE events_event (id integer, title text);"
+        "CREATE TABLE accounts_user (id integer, username text);"
+        "CREATE TABLE events_eventregistration (id integer, event_id integer, member_id integer, status text);"
+        "INSERT INTO events_event VALUES (5, 'Soldering night');"
+        "INSERT INTO accounts_user VALUES (1, 'asha'), (2, 'ben');")
+    database.executemany("INSERT INTO events_eventregistration VALUES (?, ?, ?, ?)", rows)
+    return duplicate_place_problems(database.cursor())
+
+
+def test_an_attended_place_beside_a_live_one_is_named_with_the_remedy():
+    lines = places([(9, 5, 1, "attended"), (12, 5, 1, "registered"), (13, 5, 2, "registered")])
+    assert "cancel the extra place" in lines[0]
+    assert lines[1:] == ["  event 5 (Soldering night): asha, registration 9 (attended)",
+                         "  event 5 (Soldering night): asha, registration 12 (registered)"]
+
+
+def test_cancelled_places_and_places_without_an_account_are_fine():
+    assert places([(9, 5, 1, "cancelled"), (12, 5, 1, "registered"),
+                   (13, 5, None, "registered"), (14, 5, None, "registered")]) == []
+
+
+def snapshot(kind):
+    role = {"id": 7, "makerspace_id": 1, "name": "Laser helpers", "slug": "laser-helpers", "legacy_role": "",
+            "granted_actions": [], "is_default": False, "is_protected": False}
+    rows = {label: [] for label in (
+        "makerspaces.MembershipRequest", "makerspaces.MakerspaceMembership", "makerspaces.MembershipAdditionalRole",
+        "operations.ReportSchedule", "accounts.StaffInvitation", "machines.MembershipMachineTypeScope",
+        "machines.MachineType", "machines.Machine")}
+    rows["makerspaces.Makerspace"] = [{"id": 1, "name": "North Lab", "slug": "north"}]
+    rows["makerspaces.MakerspaceRole"] = [role]
+    rows["integrations.NotificationRecipient"] = [
+        {"id": 3, "makerspace_id": 1, "feature": "hardware", "event": "requested", "kind": kind, "role_id": 7}]
+    return rows
+
+
+def test_a_rule_for_a_custom_role_is_named_with_the_remedy():
+    from apps.makerspaces.migration_support.fixed_roles_snapshot import PRE_SCHEMA_FIELDS
+
+    data = {**{label: [] for label in PRE_SCHEMA_FIELDS}, "role_type_links": [], "role_machine_links": [], **snapshot("role")}
+    lines = role_rule_problems(data)
+    assert "named people" in lines[0]
+    assert lines[1:] == ["  rule 3, space North Lab: hardware / requested to the role Laser helpers"]
+
+
+def test_the_updater_asks_before_it_stops_the_app():
+    update = (ROOT / "scripts/update.sh").read_text(encoding="utf-8")
+    assert update.index("check_data_before_update") < update.index('stop "$APP_SERVICE"')
+    asked = (ROOT / "scripts/update-rollback.sh").read_text(encoding="utf-8")
+    assert "run --rm --no-deps -T migrate --role migrate python manage.py preflight_upgrade" in asked

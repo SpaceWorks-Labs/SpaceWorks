@@ -46,6 +46,8 @@ def resume_space_restores_task(self):
     reopen_abandoned_when_idle()
     from .services_archive_failures import sweep_dead_builds_when_idle
     sweep_dead_builds_when_idle()  # a backup whose worker died shows as failed, not as running for ever
+    from .services_pending import sweep_waiting_archives
+    sweep_waiting_archives()  # and one refused the backup lock is started again, or ends as failed
     for op in Op.objects.filter(stage=Op.Stage.STAGING, updated_at__lt=now - STALE_PREVIEW)[:10]:
         fail(op.pk, (Op.Stage.STAGING,), SpaceRestoreError("preview_interrupted", "The preview was interrupted."))
     for op in Op.objects.filter(stage=Op.Stage.APPLYING, applied_at__lt=now - STALE_APPLY)[:10]:

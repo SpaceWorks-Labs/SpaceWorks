@@ -20,7 +20,9 @@ MEMBERSHIP, REGISTRATION, REQUEST = (
     "makerspaces.MakerspaceMembership", "events.EventRegistration", "makerspaces.MembershipRequest")
 APPLICATION, COHORT = "events.HackathonApplication", "events.HackathonApplicationCohort"
 TEAM, TEAM_MEMBER = "events.HackathonTeam", "events.HackathonTeamMember"
+CREW, CREW_ACTIVE = "events.EventCrewMember", ("applied", "approved")
 CARD, QR, PASS = "makerspaces.MemberCard", "boxes.QrCode", "makerspaces.GuestPass"
+PLACE_WENT = ("released", "due_case")
 PLACE = ("pending_approval", "registered", "waitlisted", "attended")
 OVER = ("rejected", "declined", "expired", "withdrawn")
 SUBJECTS = {MEMBERSHIP: ("makerspace_membership",), REGISTRATION: ("event_registration", "event_deposit"),
@@ -42,7 +44,8 @@ ENDED_WITH = {
         With("presence.PresenceSession", "membership", "ended_at", ("ended_by", "end_reason"))),
     REGISTRATION: (
         With("events.EventIdCard", "registration", "revoked_at", ("status", "revoked_by", "revoked_reason")),
-        With("events.EventTicketTransfer", "registration", "decided_at", ("status", "accepted_by"))),
+        With("events.EventTicketTransfer", "registration", "decided_at", ("status", "accepted_by")),
+        With("events.EventAttendanceReply", "registration", "replied_at", ("answer", "note", "effect"))),
 }
 
 
@@ -50,7 +53,8 @@ def keep_departures(makerspace, archive, found):
     left = _left(makerspace, archive)
     _end(archive, found, MEMBERSHIP, left, makerspace)
     _end(archive, found, REQUEST, _their_applications(makerspace, archive, left), makerspace)
-    _end(archive, found, REGISTRATION, _given_up(makerspace, archive), makerspace)
+    crew = _left_the_crew(makerspace, archive, found)
+    _end(archive, found, REGISTRATION, _given_up(makerspace, archive, crew), makerspace)
     for label, rows in ENDED_WITH.items():
         over = _ended(found, label)
         for row in rows if over else ():
@@ -94,12 +98,41 @@ def _their_applications(makerspace, archive, left):
             if record["fields"]["user"] in people} if people else {}
 
 
-def _given_up(makerspace, archive):
-    """Places the holder cancelled, and those of the team application that ended with it."""
+def _left_the_crew(makerspace, archive, found):
+    """{place: when} its holder left the crew by themselves. Their crew entry stays ended, unless they joined again."""
+    acts = {int(act["target_id"]): act for act in log.acts(makerspace.pk, CREW, ("event.crew.withdrawn",))
+            if act["target_id"].isdigit()}
+    live = stored.stored_rows(CREW, makerspace.pk, Q(pk__in=list(acts), state="withdrawn")) if acts else {}
+    own = {pk: row["fields"] for pk, row in live.items()
+           if log.same_person(acts[pk]["actor_id"], row["fields"]["member"])}
+    before = stored._written(archive, CREW) if own and archive.carries(CREW) else {}
+    active = [pk for pk in own if pk in before and before[pk]["state"] in CREW_ACTIVE]
+    back = {(row["fields"]["event"], row["fields"]["member"]) for row in stored.stored_rows(CREW, makerspace.pk, Q(
+        member_id__in=[own[pk]["member"] for pk in active], state__in=CREW_ACTIVE)).values()} if active else set()
+    for pk in active:
+        if (own[pk]["event"], own[pk]["member"]) not in back:
+            stored._keep(found, CREW, pk, {name: own[pk][name] for name in ("state", "version")})
+    return {row["registration"]: acts[pk]["created_at"] for pk, row in own.items() if row["registration"]}
+
+
+def _said_no(makerspace, over):
+    """{place: when} the holder answered that they do not come, and the place went with that answer."""
+    replies = _latest(makerspace, REGISTRATION, "event.attendance.replied", over)
+    return {pk: act["created_at"] for pk, act in replies.items() if act["meta"].get("effect") in PLACE_WENT
+            and log.same_person(act["actor_id"], over[pk]["fields"]["member"])}
+
+
+def _given_up(makerspace, archive, crew):
+    """Places the holder cancelled, and those of the team application that ended with it.
+
+    An answer or leaving the crew frees the place in the name of the system, so their own entry is the proof.
+    """
     over = _over_now(makerspace, archive, REGISTRATION, ("cancelled",))
     acts = {pk: act for pk, act in _latest(makerspace, REGISTRATION, "event.registration_cancelled", over).items()
             if not _older(act["created_at"], over[pk]["fields"]["cancelled_at"])}
     own = {pk for pk, act in acts.items() if log.same_person(act["actor_id"], over[pk]["fields"]["member"])}
+    own |= {pk for entries in (crew, _said_no(makerspace, over)) for pk, moment in entries.items()
+            if pk in over and not _older(moment, over[pk]["fields"]["cancelled_at"])}
     own |= _same_team_application(makerspace, acts, own)
     people = {over[pk]["fields"]["member"] for pk in own} - {None}
     # Somebody who came back has another place in the event. It is newer than the backup, so the old one returns.
@@ -119,7 +152,7 @@ def _same_team_application(makerspace, acts, own):
         return set()
     rows = stored.stored_rows(APPLICATION, makerspace.pk, Q(registration_id__in=list(acts))).values()
     cohorts = {row["fields"]["registration"]: row["fields"]["cohort"] for row in rows}
-    ended = {(cohorts[pk], acts[pk]["actor_id"]) for pk in own if cohorts.get(pk)}
+    ended = {(cohorts[pk], acts[pk]["actor_id"]) for pk in own if pk in acts and cohorts.get(pk)}
     return {pk for pk, cohort in cohorts.items() if (cohort, acts[pk]["actor_id"]) in ended}
 
 

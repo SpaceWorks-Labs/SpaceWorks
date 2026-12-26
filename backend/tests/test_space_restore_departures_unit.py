@@ -34,7 +34,7 @@ def _row(label, **values):
 
 @pytest.fixture
 def restore(tmp_path, monkeypatch):
-    """``run(backup, live, audit)``: what comes back, the counts, and ``found``; audit = [(label, pk, action, actor, when)]."""
+    """``run(backup, live, audit)``: what comes back, the counts, and ``found``; audit = [(label, pk, action, actor, when[, meta])]."""
     def run(backup, live, audit=(), charges=()):
         (tmp_path / "tenant").mkdir(exist_ok=True)
         (tmp_path / "manifest.json").write_text(json.dumps({"scope": "makerspace", "makerspace_id": 1}))
@@ -53,8 +53,8 @@ def restore(tmp_path, monkeypatch):
         monkeypatch.setattr(withdrawals, "stored_rows", lambda label, _space, only: {
             pk: {"pk": pk, "fields": fields} for pk, fields in live.get(label, {}).items() if matches(pk, fields, only)})
         monkeypatch.setattr(acts, "acts", lambda _space, label, actions, since=None: [
-            {"target_id": str(pk), "action": action, "actor_id": actor, "created_at": when, "meta": {}}
-            for of, pk, action, actor, when in audit if of == label and action in actions])
+            {"target_id": str(pk), "action": action, "actor_id": actor, "created_at": when, "meta": dict(*meta)}
+            for of, pk, action, actor, when, *meta in audit if of == label and action in actions])
         monkeypatch.setattr(acts, "same_person", lambda actor, user: actor is not None and actor == user)
         monkeypatch.setattr(departures, "_payments", lambda _space, kinds, pks: {
             number for number, kind, subject in charges if kind in kinds and subject in pks})
@@ -124,6 +124,42 @@ def test_a_place_somebody_gave_up_stays_given_up(restore):
     assert (back[PLACE][1]["cancelled_at"], back[PLACE][1]["status_before_cancel"], back[PLACE][1]["version"]) == (
         NOW, "registered", 5)
     assert counts == {PLACE: 1} and found.explained == {80, 81}
+
+
+def test_a_place_given_up_by_answering_no_stays_given_up(restore):
+    replied, reply = "event.attendance.replied", "events.EventAttendanceReply"
+    old = {pk: _row(PLACE, event=3, member=pk, status="registered") for pk in range(1, 7)}
+    asked = _row(reply, registration=1)
+    answers = [(1, 1, AFTER, "released"), (2, 2, AFTER, "due_case"), (3, STAFF, AFTER, "released"),
+               (4, 4, THEN, "released"), (5, 5, AFTER, "left_to_staff")]  # 4: staff cancelled later; 5: staff decided
+    back, counts, _found = restore(
+        {PLACE: old, reply: {1: asked}},
+        {PLACE: {pk: _cancelled(row) for pk, row in old.items()},
+         reply: {1: {**asked, "answer": "no", "effect": "released", "replied_at": NOW}}},
+        [(PLACE, pk, CANCEL, None, AFTER) for pk in old]
+        + [(PLACE, pk, replied, actor, when, {"effect": effect}) for pk, actor, when, effect in answers])
+    assert {pk for pk, row in back[PLACE].items() if row["status"] == "cancelled"} == {1, 2}
+    assert (back[reply][1]["answer"], back[reply][1]["effect"]) == ("no", "released")
+    assert counts == {PLACE: 2}
+
+
+def test_who_left_the_crew_by_themselves_stays_out_of_it(restore):
+    crew, withdrawn, removed = departures.CREW, "event.crew.withdrawn", "event.crew.removed"
+    places = {pk: _row(PLACE, event=3, member=pk, status="registered", is_crew=True) for pk in (1, 2, 5)}
+    rows = {pk: _row(crew, event=3, member=pk, state="approved", registration=pk if pk in places else None)
+            for pk in (1, 2, 4, 5)}
+    rows[3] = _row(crew, event=3, member=3, state="applied")
+    live = {pk: {**row, "state": "withdrawn", "version": 2} for pk, row in rows.items()}
+    live[2]["state"] = "removed"
+    live[40] = _row(crew, event=3, member=4, state="applied")  # 4 left and signed up again
+    back, counts, _found = restore({PLACE: places, crew: rows}, {PLACE: {pk: _cancelled(row) for pk, row in places.items()}, crew: live}, [
+        *((PLACE, pk, CANCEL, None, AFTER) for pk in places),
+        (crew, 1, withdrawn, 1, AFTER), (crew, 2, removed, STAFF, AFTER), (crew, 3, withdrawn, 3, AFTER),
+        (crew, 4, withdrawn, 4, AFTER), (crew, 5, withdrawn, 5, THEN)])  # 5: staff ended a later place of theirs
+    assert {pk: row["state"] for pk, row in back[crew].items()} == {
+        1: "withdrawn", 2: "approved", 3: "withdrawn", 4: "approved", 5: "withdrawn"}
+    assert {pk: row["status"] for pk, row in back[PLACE].items()} == {1: "cancelled", 2: "registered", 5: "registered"}
+    assert counts == {PLACE: 1, crew: 3}
 
 
 def test_the_last_cancellation_counts(restore):

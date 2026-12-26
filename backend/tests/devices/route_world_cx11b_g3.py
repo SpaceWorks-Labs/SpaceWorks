@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from django.utils import timezone
 
+from apps.audit import services as audit
 from apps.devices.models import (
     AdapterAccessLog, AdapterArtifact, AdapterBinding, AdapterCommand, AdapterConfigVersion,
     AdapterCredential, AdapterEvent, AdapterPose, AdapterTelemetryPoint, AdapterTypeProfile,
@@ -57,9 +58,13 @@ def command(w, capability="control", name="pause", params=None):
 
 
 def watch(w, *, owner=False):
-    return AdapterWatch.objects.create(makerspace=w.space, binding=w.binding, viewer=w.member if owner else w.actor,
+    row = AdapterWatch.objects.create(makerspace=w.space, binding=w.binding, viewer=w.member if owner else w.actor,
         expires_at=w.now + timedelta(minutes=5), audio=not owner, talk=not owner, audio_notice_ack=not owner,
         signals=[{"n": 1, "from": "adapter", "kind": "answer", "sdp": "v=0 retained", "candidate": ""}])
+    if owner:  # an owner watch is tied to its job by this record; without it the viewer must be staff
+        audit.record(w.member, "devices.adapter_watch_viewed", makerspace=w.space, target=w.device,
+                     meta={"watch_id": str(row.pk), "service_request_id": w.job.pk})
+    return row
 
 
 def artifact(w, kind="thumbnail"):

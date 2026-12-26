@@ -13,6 +13,9 @@ pytestmark = pytest.mark.django_db
 
 def _lab(**config):
     w = world(False)
+    # A session can only be open while sessions are switched on; ending one needs the switch.
+    w.space.enabled_features = sorted({*w.space.enabled_features, "machines.sessions"})
+    w.space.save(update_fields=["enabled_features"])
     w.binding.config = config
     w.binding.save(update_fields=["config"])
     AdapterStatus.objects.create(binding=w.binding, makerspace=w.space, state="idle", received_at=w.now, observed_at=w.now,

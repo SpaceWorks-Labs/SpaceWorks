@@ -248,8 +248,10 @@ with the provider. It cannot be marked as settled by hand.
 
 **Without a refund policy, a paid event place that staff reject or cancel now opens a refund case** for the full remaining
 amount, and staff approve or decline it. This holds for decisions made with 1.0.0 or later. Places rejected or cancelled
-before stay as they are; refund such a payment by hand where money is still owed. A person who cancels their own place
-still opens no case without a policy.
+before stay as they are and get no case. Where money is still owed, open **Payments**, find the paid charge, open the menu at
+the end of its row and press **Refund**. A charge paid online is refunded through the payment provider. For a charge paid
+offline, give the money back first; the same **Refund** button then records how and when it was returned. A person who
+cancels their own place still opens no case without a policy.
 
 **A charge kept for a rejected or waiting-listed registration cannot be paid** until the person has a place again.
 

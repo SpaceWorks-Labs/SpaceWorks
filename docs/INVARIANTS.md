@@ -541,6 +541,11 @@ only platform operators and never promote an existing person.
   takes the space first: `lock_audited_rows` does both in the right order. `tests/test_lock_order_guard.py` reads every
   function for this without a database. A finding that cannot deadlock goes into `tests/lock_order_register.py` with the
   reason, and holds only while the function stays exactly as it was reviewed.
+- The table names behind each level are `ROW_LOCK_LEVELS`; put a new table that writers lock into its level. The purge of a
+  space takes the acting superadmin's row at the User level, after the domain parents, and asks for the authority again there.
+- The closing audit entry of work that already happened (a finished bulk run, a test mail that left) goes through
+  `core/closing_receipt.py`. A paused, read-only or archived space still gets it. While a copy or move needs the space's rows
+  to stay still, or when the space is gone, the platform's log keeps it. It is a receipt only: never write a setting there.
 
 **Tenant roles and write admission (rounds 44–66, decision 1959, `core/makerspace_admission.py`).**
 
@@ -1882,8 +1887,9 @@ allow_restricted=True)` is used by the payments surfaces only). **A former membe
 their OWN old charges and nothing else (decisions 2382, 2384):** the list, the payment totals, web checkout, the native
 payment sheet, "I've paid" and their own receipts. The rows always come from `member_payment_queryset`. Every member page
 still asks for an active membership itself. A former member cannot ask for a refund here (`former_member`), only take back
-an earlier request, and paying never brings the membership back. The unpaid charge of a new application is listed only while
-that application is approved and open (`admission_access.without_closed_applications`). **The session boundary admits a restricted or suspended account only there (decision
+an earlier request, and paying never brings the membership back. An unpaid charge that can buy nothing any more (its
+membership or term is over, or its application is not approved and open) is neither listed nor payable
+(`admission_access.without_closed_charges`, 409 `payment_subject_cancelled`). While staff check an "I've paid" it stays listed. **The session boundary admits a restricted or suspended account only there (decision
 358 C, `accounts/restricted_admission.py`).** `surface_policy._active`, `validated_device_grant` and the
 native heartbeat refuse every non-active account with the typed 401 `account_restricted` /
 `account_suspended`, EXCEPT a restricted/suspended person's browser session or native MEMBER grant on:

@@ -64,3 +64,23 @@ def test_a_receipt_that_the_database_refuses_does_not_stop_the_ones_after_it(mon
         row.refresh_from_db()
     assert [row.next_reconcile_at for row in rows] == [
         now + timedelta(hours=1), purge_object_receipts.DONE, now + timedelta(hours=6)]
+
+
+def test_a_person_does_not_wait_behind_a_large_purge(monkeypatch, settings):
+    settings.AWS_STORAGE_BUCKET_NAME = "files"
+    now, deleted = timezone.now(), []
+
+    def receipt(key, space, minutes, checked=None):
+        return TenantPurgeObjectReceipt(
+            source_makerspace_id_snapshot=space, storage_endpoint=settings.AWS_S3_ENDPOINT_URL or "", bucket="files",
+            object_key=key, next_reconcile_at=now - timedelta(minutes=minutes), last_reconciled_at=checked)
+
+    TenantPurgeObjectReceipt.objects.bulk_create([
+        *(receipt(f"old/{number}", 987654, 60, now - timedelta(hours=7)) for number in range(120)),
+        *(receipt(f"new/{number}", 987655, 30) for number in range(120)), receipt("face", 0, 1)])
+    stored = {("files", f"old/{number}") for number in range(120)}
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: StoreClient(stored))
+    monkeypatch.setattr(purge_object_receipts, "delete_all_versions", lambda _client, *, bucket, key: (
+        deleted.append(key), SimpleNamespace(absence_confirmed=True))[1])
+    assert purge_object_receipts.reconcile_purge_objects(now=now) == 241
+    assert deleted[0] == "face" and {key[:3] for key in deleted[1:121]} == {"new"} and len(deleted) == 241

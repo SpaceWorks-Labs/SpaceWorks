@@ -110,13 +110,14 @@ def receipts(monkeypatch, buckets):
     row = TenantPurgeObjectReceipt(pk=1, storage_endpoint="http://store", bucket="pictures", object_key=KEY,
                                    next_reconcile_at=timezone.now())
     seen = SimpleNamespace(row=row, rows=[row], written=[], deleted=[], stored=set(), old_versions=set())
-    due = SimpleNamespace(order_by=lambda *_a: SimpleNamespace(values_list=lambda *_a: [
-        (row.pk, row.bucket, row.object_key) for row in seen.rows]))
+    monkeypatch.setattr(purge_object_receipts, "_most_urgent", lambda _due, *, skip, size: [
+        (row.pk, row.bucket, row.object_key) for row in seen.rows
+        if row.pk not in skip and row.next_reconcile_at <= timezone.now()][:size])
     locked = SimpleNamespace(filter=lambda **kw: SimpleNamespace(
         first=lambda: next(row for row in seen.rows if row.pk == kw["pk"])))
     monkeypatch.setattr(TenantPurgeObjectReceipt, "save", lambda self, **_kw: None)
     monkeypatch.setattr(TenantPurgeObjectReceipt, "objects", SimpleNamespace(
-        bulk_create=seen.written.extend, filter=lambda **_kw: due, select_for_update=lambda **_kw: locked))
+        bulk_create=seen.written.extend, filter=lambda **_kw: None, select_for_update=lambda **_kw: locked))
     monkeypatch.setattr(purge_object_receipts, "_reconcile_one", purge_object_receipts._reconcile_one.__wrapped__)
     monkeypatch.setattr(purge_object_receipts, "StorageQuotaReservation", SimpleNamespace(
         objects=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(iterator=lambda: ()))))
@@ -214,9 +215,7 @@ def test_one_bad_receipt_never_stops_the_rest(monkeypatch, receipts, later_fails
     monkeypatch.setattr(purge_object_receipts, "_reconcile_one", lambda pk, *args, **kw: (
         refused() if pk == 2 else real(pk, *args, **kw)))
     monkeypatch.setattr(purge_object_receipts, "transaction", SimpleNamespace(atomic=nullcontext))
-    due = TenantPurgeObjectReceipt.objects.filter()
-    monkeypatch.setattr(TenantPurgeObjectReceipt.objects, "filter", lambda **kw: (
-        SimpleNamespace(update=update) if kw == {"pk": 2} else due))
+    monkeypatch.setattr(TenantPurgeObjectReceipt.objects, "filter", lambda **_kw: SimpleNamespace(update=update))
     assert purge_object_receipts.reconcile_purge_objects(now=now) == 2
     assert receipts.deleted == [("pictures", "1.png"), ("pictures", "3.png")]
     update.assert_called_once_with(next_reconcile_at=now + timedelta(hours=1))

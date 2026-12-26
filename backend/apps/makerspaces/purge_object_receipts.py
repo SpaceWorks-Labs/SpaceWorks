@@ -2,16 +2,19 @@
 
 from datetime import datetime, timedelta, timezone as datetime_timezone
 import logging
+import time
 
 from botocore.exceptions import ClientError
 from django.conf import settings
 from django.db import DatabaseError, connection, transaction
+from django.db.models import Case, Value, When
 from django.utils import timezone
 
 from apps.backup.models import DeploymentRecoveryState
 from apps.evidence import storage
 from apps.inventory.public_image_promotion import is_missing_object
 from apps.object_storage import delete_all_versions, deletion_contract
+from apps.operations.cloud_jobs import bounded
 from apps.storage_capabilities.budget import raise_if_fenced
 from apps.storage_capabilities.deletion import exact_versions, version_pages
 from .models_purge_receipts import TenantPurgeObjectReceipt
@@ -23,6 +26,9 @@ logger = logging.getLogger(__name__)
 NO_SPACE = 0
 # When a done receipt is due again: never. A trigger (migration 0167) refuses every DELETE and lets only the two times change.
 DONE = datetime(9999, 1, 1, tzinfo=datetime_timezone.utc)
+BATCH = 100
+# How long the hourly run may go on. With 100 receipts an hour, a deleted picture waited for days after a large purge.
+RUN_SECONDS = 300
 
 
 def _one_purge_at_a_time():
@@ -83,32 +89,57 @@ def was_released(object_key, *, public=False):
     return TenantPurgeObjectReceipt.objects.filter(bucket=bucket, object_key=object_key).exists()
 
 
-def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
+def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=None):
+    """The hourly run goes on in batches until nothing is due or RUN_SECONDS are over. A call for one space (in the request
+    that purged it), with a `limit`, or in a chunk of the free profile (which has its own few seconds) does one batch."""
     now = now or timezone.now()
-    if not DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL).exists():
-        return 0
     due = TenantPurgeObjectReceipt.objects.filter(next_reconcile_at__lte=now)
     if makerspace_id is not None:
         due = due.filter(source_makerspace_id_snapshot=makerspace_id)
-    batch = list(due.order_by("next_reconcile_at", "pk").values_list("pk", "bucket", "object_key")[:limit])
+    one_batch = makerspace_id is not None or limit is not None or bounded.active()
+    ends, size = time.monotonic() + RUN_SECONDS, limit or BATCH
+    count, skip, more = 0, set(), True
+    # Asked for every batch: a restore of the server can start during the run.
+    while more and DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL).exists():
+        batch = _most_urgent(due, skip=skip, size=size)
+        done, more = _reconcile_batch(batch, now, ends=None if one_batch else ends)
+        count += len(done)
+        skip |= {pk for pk, _bucket, _key in batch} - done  # some of them stay due, and must not come again in this run
+        more = more and not one_batch and len(batch) == size
+    return count
+
+
+def _most_urgent(due, *, skip, size):
+    """First the files of people, then the files of purged spaces that were never deleted, then rechecks."""
+    urgency = Case(When(source_makerspace_id_snapshot=NO_SPACE, then=Value(0)),
+                   When(last_reconciled_at__isnull=True, then=Value(1)), default=Value(2))
+    rows = due.exclude(pk__in=skip).order_by(urgency, "next_reconcile_at", "pk")
+    return list(rows.values_list("pk", "bucket", "object_key")[:size])
+
+
+def _reconcile_batch(batch, now, *, ends):
+    """The receipts whose file is gone, and whether the run may go on."""
+    done = set()
     try:
         # One question for the whole batch: it reads up to 30 tables, some without an index, and receipts never end.
         held = held_objects({(bucket, key) for _pk, bucket, key in batch})
     except ObjectUseUnknown:
         logger.exception("tenant_purge_object_use_unknown")  # The receipts stay due, so the next run asks again.
-        return 0
-    done = 0
+        return done, False
     for pk, bucket, key in batch:
+        if ends is not None and time.monotonic() >= ends:
+            return done, False
         try:
-            done += _reconcile_one(pk, now, held=(bucket, key) in held)
+            if _reconcile_one(pk, now, held=(bucket, key) in held):
+                done.add(pk)
         except ObjectUseUnknown:
             logger.exception("tenant_purge_object_use_unknown")
-            break
+            return done, False
         except Exception as exc:  # noqa: BLE001 -- the oldest receipt comes first in every run, so it must not stop the rest
             raise_if_fenced(exc)
             logger.exception("tenant_purge_object_receipt_failed", extra={"receipt_id": pk})
             _try_later(pk, now)
-    return done
+    return done, True
 
 
 def _try_later(pk, now):

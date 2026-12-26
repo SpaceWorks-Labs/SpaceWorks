@@ -7,6 +7,7 @@ import logging
 import os
 import secrets
 import uuid
+from contextlib import nullcontext
 from datetime import timedelta
 
 from django.conf import settings
@@ -24,6 +25,7 @@ from apps.data_export.runner import ExportDeadlineExceeded, ExportIntegrityError
 from apps.data_export.types import Fidelity
 from apps.makerspaces import limits
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
+from apps.tenant_migration.move_download import holds_own_freeze
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +216,7 @@ def issue_download_token(job, actor):
         raise ValidationError({"detail": gettext("Personal exports require the owner download endpoint.")})
     raw = secrets.token_urlsafe(32)
     with transaction.atomic():
-        lock_makerspaces((job.makerspace_id,), role="write")
+        lock_makerspaces((job.makerspace_id,), role="lock_only" if holds_own_freeze(job) else "write")
         locked = DataExportJob.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=job.pk)
         now = timezone.now()
         if locked.status != DataExportJob.Status.AVAILABLE or locked.expires_at <= now:
@@ -225,10 +227,8 @@ def issue_download_token(job, actor):
         )
         locked.download_token_consumed_at = None
         locked.download_issued_to = actor
-        locked.save(update_fields=(
-            "download_token_digest", "download_token_expires_at",
-            "download_token_consumed_at", "download_issued_to", "updated_at",
-        ))
+        locked.save(update_fields=("download_token_digest", "download_token_expires_at",
+                                   "download_token_consumed_at", "download_issued_to", "updated_at"))
         audit.record(
             actor, "data_export.download_url_issued", makerspace=locked.makerspace,
             target=locked, meta=_row_count_meta(locked),
@@ -251,8 +251,9 @@ def _claim_download(job_id, raw_token, opener):
     _validate_download(job, digest, timezone.now())
     if download_refused(job):
         raise DownloadTokenError("The download link is invalid, expired, or already used.")
-    with http_boundary_tenant_write(job.makerspace_id), transaction.atomic():
-        lock_makerspaces((job.makerspace_id,), role="write")
+    frozen = holds_own_freeze(job)  # the move's own archive: the middleware holds the gate lock for it
+    with nullcontext() if frozen else http_boundary_tenant_write(job.makerspace_id), transaction.atomic():
+        lock_makerspaces((job.makerspace_id,), role="lock_only" if frozen else "write")
         job = query.filter(makerspace_id=job.makerspace_id).select_for_update(of=("self",)).first()
         now = timezone.now()
         _validate_download(job, digest, now)

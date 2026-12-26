@@ -21,6 +21,7 @@ from apps.tenant_migration.http_tenant_registry import (
     MUTATING_READS, SAFE_METHODS, api_route, conceals_suspended_read, is_tenant_write,
 )
 from apps.tenant_migration.http_tenant_resolution import declaration_for, resolve_tenant_targets
+from apps.tenant_migration.move_download import download_permit, move_download
 from apps.space_controls.superadmin_bypass import mark_dispatched
 
 
@@ -105,12 +106,12 @@ class SourceMigrationGateMiddleware:
 
     def _dispatch(self, request, match, makerspace_ids):
         try:
-            refusal_exempt = match.view_name in HTTP_EXEMPTIONS and match.view_name not in MUTATING_READS
+            refusal_exempt = move_download(match) or (match.view_name in HTTP_EXEMPTIONS and match.view_name not in MUTATING_READS)
             if match.view_name in SELF_LOCKING_HTTP_ROUTES:
                 # The view takes the exclusive gate lock itself; a request-scoped shared hold would self-deadlock it.
                 mark_dispatched()
                 return self.get_response(request)
-            with ExitStack() as locks:
+            with download_permit(match), ExitStack() as locks:
                 if makerspace_ids:
                     lock = shared_boundary if refusal_exempt else boundary_tenant_write
                     for makerspace_id in makerspace_ids:

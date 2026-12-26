@@ -138,6 +138,9 @@ PRODUCTION_ALLOWLIST = {
     },
     ("tenant_migration/views_selfhost_moves_platform.py", "get", "INSERT", AUDIT_TABLE):
         "The signed archive download appends a source-only receipt while the source is quiesced.",
+    **{("data_export/services.py", step, verb, table): "The move's finished archive is handed out under its own freeze."
+       for step in ("issue_download_token", "_claim_download")
+       for verb, table in (("UPDATE", "data_export_dataexportjob"), ("INSERT", AUDIT_TABLE))},
     ("tenant_migration/selfhost_move_notifications.py", "notify_status", "INSERT", "notifications_notification"):
         "The space is told how its move export ended while it is still frozen for the move.",
     ("tenant_migration/selfhost_move.py", "decide", "UPDATE", "tenant_migration_selfhostmoverequest"):

@@ -115,13 +115,21 @@ def test_archive_download_token_is_bound_short_lived_and_single_use(monkeypatch)
     assert APIClient().get(path).status_code == 404
 
 
-def test_a_paused_space_backup_can_still_be_downloaded():
-    """Review G2-3: a paused space is backed up, so the file must be reachable."""
+def test_a_paused_space_backup_can_still_be_downloaded(monkeypatch):
+    """Reviews G2-3 and G2-12: a paused space is backed up, so its file must be reachable over HTTP."""
     import hashlib
+    import io
 
-    from apps.backup.services_access import consume_download_token
+    from django.urls import reverse
+
+    from apps.backup import services_access
     from apps.makerspaces.models import Makerspace
 
+    class Body(io.BytesIO):
+        def iter_chunks(self):
+            yield self.getvalue()
+
+    monkeypatch.setattr(services_access.storage, "open_archive", lambda _key: Body(b"sealed"))
     admin = User.objects.create_superuser(username="paused-download", password="secret")
     space = Makerspace.objects.create(name="Paused backup", slug="paused-backup")
     archive = BackupArchive.objects.create(
@@ -132,4 +140,6 @@ def test_a_paused_space_backup_can_still_be_downloaded():
         download_token_expires_at=timezone.now() + timedelta(minutes=5),
     )
     Makerspace.objects.filter(pk=space.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
-    assert consume_download_token(archive.pk, "raw-token").download_token_consumed_at is not None
+    response = APIClient().get(reverse("backup-archive-download", args=(archive.pk, "raw-token")))
+    assert response.status_code == 200
+    assert b"".join(response.streaming_content) == b"sealed"

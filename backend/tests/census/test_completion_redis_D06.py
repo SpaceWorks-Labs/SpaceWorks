@@ -33,6 +33,7 @@ def test_live_redis_failure_preserves_committed_category_and_audit(
     before_count = Category.objects.filter(makerspace=world.space).count()
     # Seeding the staff actor already publishes its own hints (auth.staff_mfa_grace_started); only the request is under test.
     sdk.publish.reset_mock()
+    monkeypatch.setattr(live, "_publish_retry", ("", 0))  # and so has not spent the request's first attempt
     caplog.clear()
     with django_capture_on_commit_callbacks(execute=True):
         response = request.send()
@@ -43,10 +44,9 @@ def test_live_redis_failure_preserves_committed_category_and_audit(
     assert list(AuditLog.objects.exclude(pk__in=before_ids).values("action", "makerspace_id", "actor_id")) == [{
         "action": "category.created", "makerspace_id": world.space.pk, "actor_id": world.actor.pk}]
     sent = [(call.args[0], json.loads(call.args[1])["kind"]) for call in sdk.publish.call_args_list]
-    # The audit row publishes one hint to the space and one to its actor; nothing else is published by the request.
-    assert sorted(sent) == sorted([
-        (live.makerspace_channel(world.space.pk), "category.created"),
-        (live.user_channel(world.actor.pk), "category.created")])
+    # The audit row has a hint for the space and one for its actor. The space one fails; for the next
+    # PUBLISH_COOLDOWN_SECONDS no request waits on the dead server again, so the second is dropped (c04766918).
+    assert sent == [(live.makerspace_channel(world.space.pk), "category.created")]
     assert [(r.getMessage(), r.__dict__.get("channel")) for r in caplog.records if r.name == live.__name__] == [
         ("live_publish_failed", channel) for channel, _kind in sent]
     assert_sanitized(caplog.records)

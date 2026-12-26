@@ -7,7 +7,7 @@ it inside the window; a live one counts up to now. Corrections staff made are ap
 """
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import timedelta, timezone as datetime_timezone
 from decimal import Decimal
 
 from django.db.models import Max, Q
@@ -34,7 +34,9 @@ def window(date_range, now=None):
     now = now or timezone.now()
     start, end = date_range or (None, None)
     end = min(end, now) if end else now
-    return start or end - timedelta(days=30), end
+    # In UTC: adding and subtracting local times is an hour off across a summer-time change.
+    end = end.astimezone(datetime_timezone.utc)
+    return start.astimezone(datetime_timezone.utc) if start else end - timedelta(days=30), end
 
 
 def _in_window(space, scope, start, end):

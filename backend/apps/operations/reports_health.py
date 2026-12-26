@@ -8,6 +8,7 @@ from django.db.models.functions import Coalesce, Greatest, Least
 from django.utils import timezone
 
 from apps.makerspaces.models import Makerspace
+from apps.operations.report_date_ranges import elapsed
 from apps.operations.report_registry import ReportResult
 from apps.operations.report_scope import eligible_makerspaces
 from apps.separability.registry import runtime_active
@@ -159,7 +160,7 @@ def _booking_rows(ids, date_range, now):
         upcoming=Count(path, filter=overlap & Q(**{f"{path}__status": Booking.Status.CONFIRMED, f"{path}__starts_at__gte": now})),
         no_shows=Count(path, filter=overlap & Q(**{f"{path}__status": Booking.Status.NO_SHOW})),
     ))
-    window = _hours(end - start) if start and end else None
+    window = _hours(elapsed(start, end)) if start and end else None
     result = []
     for row in rows:
         reserved = _hours(row["reserved"] or timedelta())

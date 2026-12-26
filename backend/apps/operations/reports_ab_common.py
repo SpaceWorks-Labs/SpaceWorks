@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
+from apps.operations.report_date_ranges import elapsed
 from apps.operations.report_types import ReportNotFound, ReportResult
 from apps.operations.reports_common import apply_range, limited, period_expression, report_spaces
 from apps.operations.reports_j_common import calendar_range
@@ -56,7 +57,7 @@ def percent(numerator, denominator):
 
 
 def hours(start, end):
-    return max(0, (end - start).total_seconds() / 3600)
+    return max(0, elapsed(start, end).total_seconds() / 3600)
 
 
 def window(date_range):

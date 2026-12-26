@@ -4,7 +4,7 @@ A calendar range remembers the dates it was built from (`labels`), because readi
 bounds gives the UTC day of a tenant's local midnight -- the wrong date for any zone ahead of UTC.
 Every reader that needs the covered calendar days goes through `range_days`.
 """
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 
 class CalendarDateRange(tuple):
@@ -14,6 +14,12 @@ class CalendarDateRange(tuple):
         self = super().__new__(cls, bounds)
         self.labels = None if labels is None else tuple(labels)
         return self
+
+
+def elapsed(start, end):
+    """The real time between two instants. Python subtracts two datetimes of one zone by their wall clocks,
+    which is an hour off across a summer-time change; UTC is not."""
+    return end.astimezone(timezone.utc) - start.astimezone(timezone.utc)
 
 
 def range_days(date_range):

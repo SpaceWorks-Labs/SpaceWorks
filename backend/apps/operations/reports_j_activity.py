@@ -135,7 +135,7 @@ def _hours(makerspace_id, *, presence, limit, date_range, viewer=None, actor=Non
                     qs = qs.filter(expires_at__gt=start)
                 if end:
                     qs = qs.filter(started_at__lt=end)
-            from datetime import timedelta
+            from datetime import timedelta, timezone as datetime_timezone
             for row in qs.values("started_at", "ended_at", "expires_at").iterator():
                 cursor = row["started_at"]
                 end_at = min(row["ended_at"] or row["expires_at"], row["expires_at"], now)
@@ -145,6 +145,7 @@ def _hours(makerspace_id, *, presence, limit, date_range, viewer=None, actor=Non
                     if date_range[1]:
                         end_at = min(end_at, date_range[1])
                 while cursor < end_at:
+                    cursor = cursor.astimezone(datetime_timezone.utc)  # local hours are not added across a clock change
                     local = cursor.astimezone(zone)
                     boundary = min(end_at, cursor + timedelta(seconds=3600 - local.minute * 60 - local.second - local.microsecond / 1e6))
                     state = groups[(local.weekday(), local.hour)]

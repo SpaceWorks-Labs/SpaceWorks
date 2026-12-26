@@ -7,6 +7,7 @@ from django.db.models.functions import Greatest, Least
 from django.utils import timezone
 
 from apps.bookings.models import BookableSpace, Booking
+from apps.operations.report_date_ranges import elapsed
 from apps.operations.report_types import ReportResult
 from apps.operations.report_scope import scoped_ids
 
@@ -60,7 +61,7 @@ def build_booking_utilization(makerspace_id, *, limit=None, date_range=None, sub
         completed_duration=Sum(duration, filter=overlap & Q(bookings__status=Booking.Status.COMPLETED)),
     )
     rows = list(qs)
-    window_hours = _hours(end - start) if start and end else None
+    window_hours = _hours(elapsed(start, end)) if start and end else None
     records = []
     for row in rows:
         reserved = _hours(row["reserved_duration"] or timedelta())

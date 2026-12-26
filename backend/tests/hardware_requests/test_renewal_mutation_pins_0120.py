@@ -133,7 +133,8 @@ def test_a_waitlisted_borrower_also_blocks_a_renewal():
     space, member, _m, product, loan, policy, _c = setup_loan("rnp-waitlist")
     with patch("apps.hardware_requests.waitlist.someone_waiting", return_value=True) as waiting:
         assert refusal(loan, policy, manager(space))[0] == "request_waiting"
-    assert sorted(waiting.call_args.args[0]) == [product.pk]
+    asked_space, product_ids = waiting.call_args.args
+    assert asked_space == space and sorted(product_ids) == [product.pk]
 
 
 def test_renewing_extends_from_the_old_due_and_audits_every_field():

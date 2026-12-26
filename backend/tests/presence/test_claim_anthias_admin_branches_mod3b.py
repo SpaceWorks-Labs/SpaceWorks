@@ -91,7 +91,8 @@ def test_claim_with_inconsistent_provenance_is_refused_without_ending_anything(f
     space, user, membership, session = _member_with_session("m3b-inconsistent")
     claim = _claim(membership)
     tied = _tied_session(space, user, membership, claim)
-    stale = SimpleNamespace(pk=claim.pk, session_id=claim.session_id, membership_id=claim.membership_id)
+    stale = SimpleNamespace(pk=claim.pk, session_id=claim.session_id, membership_id=claim.membership_id,
+                            membership=claim.membership)
     setattr(stale, field, uuid.uuid4() if field == "session_id" else -1)
     with pytest.raises(RuntimeError, match="provenance is inconsistent"):
         services_claim.end_sessions_for_claim(stale, ended_at=timezone.now(), actor=None)

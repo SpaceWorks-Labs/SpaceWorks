@@ -27,7 +27,7 @@ NATIVE = pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
 
 
 def _consumers_and_callers():
-    _, calls = scan()
+    _, calls, _ = scan()
     found = {}
     for module, qual in calls[("apps.evidence.consumption", "mark_consumed")]:
         callers = set(calls.get((module, qual), ()))

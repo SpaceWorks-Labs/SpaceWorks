@@ -76,6 +76,20 @@ describe("RefundPolicyPanel", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
+  it("says what happens without a policy for events: staff decide what the space took away (2396)", async () => {
+    staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("membership-plans") ? plans
+      : [{ ...policies[0], configured: false }, ...policies.slice(1)]));
+    renderPanel(false);
+    expect(await screen.findByText(/If staff take a paid place away .* you approve or decline the full remaining amount/)).toBeInTheDocument();
+    expect(screen.getByText(/When a paid booking is cancelled, nothing is owed/)).toBeInTheDocument();
+  });
+
+  it("warns before removing the events policy that staff decide on places they take away (2396)", async () => {
+    renderPanel(true);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Remove" }))[0]);
+    expect(screen.getByText(/If staff take a paid place away, you decide on the full remaining amount/)).toBeInTheDocument();
+  });
+
   it("saves hours as minutes and refuses a partial window wider than the full one", async () => {
     renderPanel(true);
     fireEvent.click(await screen.findByRole("button", { name: "Set a policy" }));

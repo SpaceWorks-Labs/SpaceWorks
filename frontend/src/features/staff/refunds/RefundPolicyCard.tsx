@@ -104,7 +104,9 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
         <button className="desk-button" type="button" onClick={edit}>{policy.configured ? t`Edit policy` : t`Set a policy`}</button>
         {policy.configured && onRemove ? <button className="desk-button" type="button" disabled={removing} onClick={() => { onStart?.(); setProblem(null); setConfirmRemove(true); }}>{t`Remove`}</button> : null}
         <ConfirmDialog open={confirmRemove} tone="danger" pending={removing} title={t`Remove this refund policy?`} confirmLabel={t`Remove policy`}
-          message={t`Cancellations will owe nothing automatically; staff decide each refund instead. Refunds already decided are not changed.`}
+          message={policy.area === "events"
+            ? t`If someone cancels their own place, nothing is owed unless you approve a request. If staff take a paid place away, you decide on the full remaining amount. Refunds already decided are not changed.`
+            : t`Cancellations will owe nothing automatically; staff decide each refund instead. Refunds already decided are not changed.`}
           onCancel={() => setConfirmRemove(false)} onConfirm={() => { setConfirmRemove(false); onRemove?.(); }} />
       </div> : null}
     </div>
@@ -113,7 +115,7 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
 
 function PolicySummary({ policy }: { policy: RefundPolicy }) {
   if (!policy.configured) return <p className="text-sm text-muted">{{
-    events: t`No automatic refund. When a paid registration is cancelled, nothing is owed unless you approve a member's request.`,
+    events: t`No automatic refund. If staff take a paid place away or the event is cancelled, you approve or decline the full remaining amount. If a person cancels their own place, nothing is owed unless you approve their request.`,
     bookings: t`No automatic refund. When a paid booking is cancelled, nothing is owed unless you approve a member's request.`,
     membership: t`No automatic refund. When a paid membership term is cancelled, nothing is owed unless you approve a member's request.`,
   }[policy.area]}</p>;

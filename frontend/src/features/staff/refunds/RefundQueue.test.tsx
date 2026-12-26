@@ -131,6 +131,9 @@ describe("RefundQueue", () => {
       fee_applied: "2.00" })).toBe("Cancelled 25 hours before the start. The policy refunds 50% of the amount. A cancellation fee of 2.00 is taken off.");
     expect(policySentence({ rule: "policy", area: "membership", band: "pro_rata", fee_applied: "0.00" }))
       .toBe("Membership term cancelled. The policy refunds the unused part of the term.");
+    const taken = "Staff took this place away and no refund policy is set, so the full remaining amount is offered. You decide.";
+    expect(policySentence({ rule: "space_ended_no_policy" })).toBe(taken);
+    expect(policySentence({ shares: [{ rule: "space_ended_no_policy", band: "full" }] })).toBe(taken);
     expect(policySentence({ rule: "staff_cancelled_full" })).toMatch(/Staff cancelled this booking/);
     expect(formatWindow(2880)).toBe("2 days before");
     expect(formatWindow(0)).toBe("until the start");

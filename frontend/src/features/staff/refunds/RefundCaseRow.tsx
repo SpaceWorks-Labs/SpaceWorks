@@ -34,6 +34,7 @@ export function policySentence(snapshot: unknown): string | null {
     case "event_cancelled_full": return t`The space cancelled the event, so the full amount is owed.`;
     case "staff_cancelled_full": return t`Staff cancelled this booking, so the full amount is owed.`;
     case "loan_not_collected_full": return t`The loan closed before pickup. Return the remaining deposit.`;
+    case "space_ended_no_policy": return t`Staff took this place away and no refund policy is set, so the full remaining amount is offered. You decide.`;
     case "no_policy": return t`No refund policy is set for this area. Decide the amount yourself.`;
     case "no_policy_area": return t`Refunds here have no automatic policy. Decide the amount yourself.`;
     case "nothing_left": return t`Nothing is left to refund on this charge.`;

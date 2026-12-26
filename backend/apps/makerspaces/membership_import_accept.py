@@ -74,14 +74,19 @@ def import_term(plan, space, starts_on, ends_on, now):
 def _open_term(actor, membership, imported, space):
     from apps.makerspaces.membership_plan_services import create_term
     plan, now = imported.plan, timezone.now()
-    if plan is None or not plan.is_active or plan.archived_at is not None:
+    if plan is None:
         return None
     starts_at, ends_at = import_term(plan, space, imported.starts_on, imported.ends_on, now)
+    ended = ends_at is not None and ends_at <= now
+    if not ended and (not plan.is_active or plan.archived_at is not None):
+        return None  # a term already over is history, whatever became of its plan
     term = create_term(actor, membership, plan, starts_at=starts_at, ends_at=ends_at,
                        kind=MembershipTerm.Kind.NEW)
     # What the member paid before the import was never stored here (X6: price unknown).
-    MembershipTerm.objects.filter(pk=term.pk).update(price=None)
-    if ends_at is not None and ends_at <= now:
+    # No grace either (decision 2376): it was over before it came here, so it lapsed on its own end.
+    term.grace_until = ends_at if ended else None
+    MembershipTerm.objects.filter(pk=term.pk).update(price=None, grace_until=term.grace_until)
+    if ended:
         # Without a term the card would say valid; an active one would be renewed and charged.
         from apps.makerspaces.membership_renewals import _expire
         _expire(term)

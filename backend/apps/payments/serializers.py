@@ -232,6 +232,7 @@ class StaffPaymentSerializer(MemberPaymentSerializer):
     refund_requestable = None
     offline_collection = None
     continue_in_app = None
+    not_payable_reason = None
     # Machine-queue summaries do not render aging. Keep local-day lookups on the
     # ledger/history surfaces whose queries fetch the owning makerspace in bulk.
     due_state = None
@@ -244,5 +245,6 @@ class StaffPaymentSerializer(MemberPaymentSerializer):
         fields = tuple(
             name for name in MemberPaymentSerializer.Meta.fields
             if name not in {"refunded_amount", "refunds", "refund_case", "refund_requestable",
-                            "due_at", "due_date", "due_state", "offline_collection", "method_label", "continue_in_app"}
+                            "due_at", "due_date", "due_state", "offline_collection", "method_label", "continue_in_app",
+                            "not_payable_reason"}
         )

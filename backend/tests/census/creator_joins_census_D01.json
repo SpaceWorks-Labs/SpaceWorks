@@ -461,6 +461,7 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.consumable_usage::record_actuals\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.induction::grant_from_induction\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.induction::revoke_guest_grant\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.job_refund_sweep::job_steps\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.job_sweeps::_remind_quote\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.notifications_p2_certifications::notify\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.notifications_p2_maintenance::notify\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -752,8 +753,8 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.access_grants_services::bulk_grant\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.induction::_grant_one\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.induction::revoke_guest_grant\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.job_refunds::on_cancel_before_start\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.job_refunds::owe_whole_charge\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.job_refunds::refund_stopped_job\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.job_sweeps::_remind_quote\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.job_sweeps::run_job_flow_sweep\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.notifications_p2_certifications::notify\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -862,6 +863,7 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.donations.views_staff::DonationActionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.donations.views_staff_area::ReceiptReissueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.gateway_poll::_poll_attempt\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.gateway_poll::_poll_refund\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.maker_checker::confirm\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.maker_checker::reject\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.notifications_l5::remind_claim\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -5438,6 +5440,15 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.job_refund_sweep::job_steps\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "machines.job_refund_sweep::job_steps",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"machines.job_sweeps::_remind_quote\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -8057,21 +8068,21 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.job_refunds::on_cancel_before_start\",\"internal\"]": {
-   "admitted": [],
-   "key": "native_push",
-   "last_slot": [],
-   "refused": [],
-   "root": "machines.job_refunds::on_cancel_before_start",
-   "site": "integrations/push.py::_reserve_staff_attempt",
-   "transport": "internal"
-  },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.job_refunds::owe_whole_charge\",\"internal\"]": {
    "admitted": [],
    "key": "native_push",
    "last_slot": [],
    "refused": [],
    "root": "machines.job_refunds::owe_whole_charge",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.job_refunds::refund_stopped_job\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "machines.job_refunds::refund_stopped_job",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
@@ -9044,6 +9055,15 @@
    "last_slot": [],
    "refused": [],
    "root": "payments.gateway_poll::_poll_attempt",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.gateway_poll::_poll_refund\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "payments.gateway_poll::_poll_refund",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
@@ -14002,6 +14022,7 @@
     "machines.consumable_usage::record_actuals",
     "machines.induction::grant_from_induction",
     "machines.induction::revoke_guest_grant",
+    "machines.job_refund_sweep::job_steps",
     "machines.job_sweeps::_remind_quote",
     "machines.notifications_p2_certifications::notify",
     "machines.notifications_p2_maintenance::notify",
@@ -14335,8 +14356,8 @@
     "machines.access_grants_services::bulk_grant",
     "machines.induction::_grant_one",
     "machines.induction::revoke_guest_grant",
-    "machines.job_refunds::on_cancel_before_start",
     "machines.job_refunds::owe_whole_charge",
+    "machines.job_refunds::refund_stopped_job",
     "machines.job_sweeps::_remind_quote",
     "machines.job_sweeps::run_job_flow_sweep",
     "machines.notifications_p2_certifications::notify",
@@ -14445,6 +14466,7 @@
     "payments.donations.views_staff::DonationActionView.post",
     "payments.donations.views_staff_area::ReceiptReissueView.post",
     "payments.gateway_poll::_poll_attempt",
+    "payments.gateway_poll::_poll_refund",
     "payments.maker_checker::confirm",
     "payments.maker_checker::reject",
     "payments.notifications_l5::remind_claim",

@@ -88,7 +88,8 @@ def test_registration_replay_conceals_a_transferred_registration_for_either_inte
     monkeypatch.setattr(transfers, "send_offer", lambda transfer, token: tokens.append(token))
     offered = transfers.offer_transfer(registration, actor=replay_world.actor, to_email=recipient.email)
     assert offered.status == "pending" and len(tokens) == 1
-    accepted = transfers.accept(tokens[0], user=recipient)
+    # 60a282af4: nothing personal travels with a ticket, so the new holder answers the required question herself.
+    accepted = transfers.accept(tokens[0], user=recipient, values={"custom_answers": {"answer": "Recipient answer"}})
     assert (accepted.pk, accepted.member_id) == (registration.pk, recipient.pk)
     before = command.effects()
     same = command.send()

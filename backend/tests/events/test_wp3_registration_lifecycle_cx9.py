@@ -40,7 +40,8 @@ def test_c1_c4_capacity_maximum_admits_exactly_n_and_plus_one_waitlists_without_
     # Replay by the waitlisted person reports the existing state and creates nothing.
     rows = EventRegistration.objects.filter(event=event).count()
     again = _post(members[2][1], space, event)
-    assert (again.status_code, again.data) == (201, {"status": EventRegistration.Status.WAITLISTED, "registration_id": own[2]})
+    assert (again.status_code, again.data) == (201, {
+        "status": EventRegistration.Status.WAITLISTED, "registration_id": own[2], "already_registered": True})
     assert EventRegistration.objects.filter(event=event).count() == rows == 3
 
 

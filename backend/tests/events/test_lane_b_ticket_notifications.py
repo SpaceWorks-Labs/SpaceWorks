@@ -91,7 +91,8 @@ def test_owned_ticket_details_have_only_authorized_event_fields_and_no_credentia
     # mode (legacy/v2/inert, never the credential itself) and the event id.
     assert set(response.data) == {"registration_id", "status", "event", "ticket_png_available",
                                   "attended_at", "credential_mode", "delivery_mode", "map_url", "join_url",
-                                  "pay_by", "ticket_type_id"}  # Parity E-B5: the end of an open pay window
+                                  "pay_by", "ticket_type_id", "can_cancel", "cancellation_cutoff_at", "transfer",
+                                  "transfer_offer"}  # Parity E-B5: the end of an open pay window
     assert response.data["ticket_type_id"] is None  # DEFECTS-UXA B3: an untyped registration holds no type
     assert set(response.data["event"]) == {"id", "status", "title", "description", "starts_at", "ends_at", "location", "public_token", "timezone_name"}
     assert response.data["event"]["status"] == "published"

@@ -14,6 +14,8 @@ from tests.modules.test_switch_matrix_objects_ev_support import disable
 from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot, world
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("events_rail")]
+# The offer is recorded with its replay marks; these requests send no key.
+NO_KEY = {"idempotency_key_fingerprint": None, "idempotency_payload_fingerprint": None}
 
 
 @pytest.mark.parametrize("native", [False, True])
@@ -52,7 +54,7 @@ def test_ticket_transfer_switch_off_refuses_before_dml_and_restores_same_ticket(
         transfer.accepted_by_id, transfer.decided_at) == (
         registration.pk, registration.member_id, body["email"], "pending", None, None)
     assert list(logs.values_list("action", "meta")) == [("event.ticket_transfer_offered",
-        {"registration_id": registration.pk, "transfer_id": transfer.pk})]
+        {**NO_KEY, "registration_id": registration.pk, "transfer_id": transfer.pk})]
     kept = domain_snapshot()
     retained = transfer_model.objects.filter(pk=transfer.pk).values().get()
     field, original = disable(space, key)
@@ -72,7 +74,7 @@ def test_ticket_transfer_switch_off_refuses_before_dml_and_restores_same_ticket(
         (transfer.pk, registration.member_id, body["email"], "cancelled"),
         (restored.data["id"], registration.member_id, "second@example.test", "pending")]
     assert list(logs.order_by("pk").values_list("meta", flat=True)) == [
-        {"registration_id": registration.pk, "transfer_id": pk} for pk in (transfer.pk, restored.data["id"])]
+        {**NO_KEY, "registration_id": registration.pk, "transfer_id": pk} for pk in (transfer.pk, restored.data["id"])]
     registration.refresh_from_db()
     assert (registration.member_id, registration.status) == (transfer.from_member_id, "registered")
 

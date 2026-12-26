@@ -365,7 +365,9 @@ def test_cancelled_email_reregisters_and_active_duplicate_matches_generic_respon
     ).values_list('meta', flat=True)
     assert duplicate.status_code == fresh.status_code == 201
     assert duplicate.data['status'] == fresh.data['status'] == EventRegistration.Status.REGISTERED
-    assert set(duplicate.data) == set(fresh.data) == {'status', 'registration_id'}
+    assert set(fresh.data) == {'status', 'registration_id'}
+    # Only the member who already holds the place is told so.
+    assert set(duplicate.data) == {'status', 'registration_id', 'already_registered'}
     assert duplicate.data['registration_id'] == cancelled.pk
     assert 'guest@example.com' not in str(duplicate.data).lower()
 
@@ -395,7 +397,8 @@ def test_duplicate_on_full_event_reports_the_existing_confirmed_status():
     assert duplicate.status_code == fresh.status_code == 201
     assert fresh.data['status'] == EventRegistration.Status.WAITLISTED
     assert duplicate.data['status'] == EventRegistration.Status.REGISTERED
-    assert set(duplicate.data) == {'status', 'registration_id'}
+    assert 'already_registered' not in fresh.data
+    assert set(duplicate.data) == {'status', 'registration_id', 'already_registered'}
     assert 'guest@example.com' not in str(duplicate.data).lower()
 
 

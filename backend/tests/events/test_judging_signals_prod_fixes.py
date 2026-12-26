@@ -46,7 +46,8 @@ def test_private_signals_count_repeat_nominations_without_practice_or_score_writ
     with no_domain_writes():
         response = send(client, "admin-judging-signals", {"pk": event.pk}, method="get")
     assert response_pair(response) == (200, None)
-    assert response.data == {"count": 1, "next": None, "previous": None, "results": [expected]}
+    assert response.data == {"count": 1, "next": None, "previous": None,
+                             "results": [{**expected, "team_name": team.name}]}
     assert domain_snapshot() == before
 
 

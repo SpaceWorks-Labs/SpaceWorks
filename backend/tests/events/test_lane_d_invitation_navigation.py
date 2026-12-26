@@ -84,6 +84,6 @@ def test_public_invitation_mail_links_to_accessible_detail(monkeypatch, settings
     _deliver(log)
 
     assert log.status == "sent" and send.call_count == 1
-    link = f"{settings.PUBLIC_APP_BASE_URL.rstrip('/')}/m/{event.makerspace.slug}/events/{event.public_token}"
+    link = f"{settings.PUBLIC_APP_BASE_URL.rstrip('/')}/e/{event.public_token}"
     assert link in message.call_args.kwargs["body"]
     assert client_for(user).get(public_url(event, "public-event-detail")).status_code == 200

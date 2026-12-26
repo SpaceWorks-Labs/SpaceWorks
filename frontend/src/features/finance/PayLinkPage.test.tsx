@@ -25,6 +25,11 @@ function mount(path: string) {
 beforeEach(() => { vi.resetAllMocks(); window.sessionStorage.clear(); });
 
 describe("PayLinkPage", () => {
+  it("tells somebody who has an account by now to sign in, with the same words for every ended link", async () => {
+    finance.payLinkRequest.mockRejectedValue(new StructuredApiError(404, { code: "pay_link_invalid" }));
+    mount("/pay/tok");
+    expect(await screen.findByText("If you have an account, sign in to see and pay your charges. Otherwise ask the space for a new link.")).toBeVisible();
+  });
   it("does not thank a payer whose checkout was cancelled", () => {
     mount("/pay/complete?checkout=cancelled");
     expect(screen.getByText("Payment cancelled")).toBeVisible();

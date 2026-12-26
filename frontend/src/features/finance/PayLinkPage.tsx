@@ -59,7 +59,7 @@ export function PayLinkPage() {
   const gone = link.error instanceof StructuredApiError && link.error.status === 404;
   if (gone) {
     return <CenteredCardLayout media={{ icon: "CircleAlert", tone: "warn" }} title={t`This payment link has expired`}
-      body={t`Ask the space for a new link.`} primary={{ label: t`Go home`, href: "/" }} state={{ status: "ready" }} />;
+      body={t`If you have an account, sign in to see and pay your charges. Otherwise ask the space for a new link.`} primary={{ label: t`Go home`, href: "/" }} state={{ status: "ready" }} />;
   }
   const data = link.data;
   const paid = data && data.status !== "pending";

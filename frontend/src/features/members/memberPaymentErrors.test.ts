@@ -15,7 +15,7 @@ describe("memberPaymentErrorText", () => {
     [409, "claim_exists", /already told the space/],
     [409, "claim_reference_invalid", /6-35 character/],
     [404, "feature_disabled", /Pay at the space or contact them/],
-    [404, "pay_link_invalid", /Ask the space for a new link/],
+    [404, "pay_link_invalid", /If you have an account, sign in to see and pay your charges\. Otherwise ask the space for a new link/],
   ])("turns a %i %s refusal into the payer's next step", (status, code, copy) => {
     expect(memberPaymentErrorText(refusal(status, code))).toMatch(copy);
   });

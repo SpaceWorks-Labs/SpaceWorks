@@ -29,7 +29,7 @@ export function memberPaymentErrorText(error: unknown): string {
     case "feature_disabled":
       return t`The space no longer takes "I've paid" notes here. Pay at the space or contact them.`;
     case "pay_link_invalid":
-      return t`This payment link has expired. Ask the space for a new link.`;
+      return t`This payment link has expired. If you have an account, sign in to see and pay your charges. Otherwise ask the space for a new link.`;
     default:
       break;
   }

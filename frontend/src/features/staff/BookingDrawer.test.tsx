@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -31,9 +32,9 @@ describe("booking agenda navigation", () => {
       data: { count: 30, next: null, previous: "page1", results: [{ id: 9, name: "Ada",
         starts_at: "2026-11-01T10:00:00Z", ends_at: "2026-11-01T11:00:00Z", status: "confirmed",
         email: "ada@example.test", phone: "123", custom_answers: null, payment: null }] } });
-    render(<MemoryRouter initialEntries={["/admin/bookings?space=4&booking-4.page=2&bookingTab=calendar&q=laser"]}>
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/admin/bookings?space=4&booking-4.page=2&bookingTab=calendar&q=laser"]}>
       <BookingDrawer makerspaceId={7} spaceId={4} onClose={vi.fn()} /><Location />
-    </MemoryRouter>);
+    </MemoryRouter></QueryClientProvider>);
     expect(listCall()?.[2]).toBe(2);
     fireEvent.click(screen.getByRole("button", { name: "Open booking" }));
     await waitFor(() => expect(listCall()?.[2]).toBe(1));

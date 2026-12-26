@@ -154,7 +154,7 @@ describe("MachineReminderPolicy states", () => {
     fireEvent.change(screen.getByLabelText(/Overdue grace days/), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
     await waitFor(() => expect(sent("PUT", "/admin/makerspace/1/machine-types/3/policy")).toHaveLength(1));
-    expect(JSON.parse(sent("PUT", "/admin/makerspace/1/machine-types/3/policy")[0][1].body)).toEqual({ cert_reminder_days: null, reminder_lead_days: null, grace_days: 0 });
+    expect(JSON.parse(sent("PUT", "/admin/makerspace/1/machine-types/3/policy")[0][1].body)).toEqual({ reminder_lead_days: null, grace_days: 0 });
     expect(await screen.findByText("Policy saved.")).toBeVisible();
   });
 

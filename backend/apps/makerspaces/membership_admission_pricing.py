@@ -6,6 +6,7 @@ from django.utils.translation import gettext
 from apps.makerspaces.membership_admission_settings import AdmissionError, settings_for
 from apps.makerspaces.membership_plan_payment_mode import is_free
 from apps.makerspaces.membership_plan_policy import ZERO, joining_fee_for
+from apps.payments.availability import charge_tracking_enabled
 
 
 def new_joiner_fee(policy, plan):
@@ -38,3 +39,12 @@ def new_joiner_quote(makerspace, plan=None):
     if plan is None and not base.configured:
         return None
     return admission_quote(makerspace, plan, *new_joiner_fee(base, plan))
+
+
+def owes_nothing(row, policy):
+    """True when joining costs this applicant nothing (free plan, charges untracked, or a zero price)."""
+    plan = row.selected_plan
+    if is_free(plan) or not charge_tracking_enabled(row.makerspace, "membership"):
+        return True
+    fee, _currency = joining_fee_for(row.makerspace, policy, plan, row.user, rejoining=row.rejoining)
+    return (plan.amount if plan else 0) + fee <= 0

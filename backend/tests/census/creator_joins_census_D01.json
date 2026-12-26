@@ -792,7 +792,7 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_admission_bulk::bulk_decide\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_admission_payments::_complete_paid_admission\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_admission_payments::activate_admission\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_admission_payments::open_admission_refund\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_admission_closing::open_admission_refund\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_admission_payments::sweep_admissions\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_erasure::approve\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_erasure::reject\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -8353,12 +8353,12 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_admission_payments::open_admission_refund\",\"internal\"]": {
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_admission_closing::open_admission_refund\",\"internal\"]": {
    "admitted": [],
    "key": "native_push",
    "last_slot": [],
    "refused": [],
-   "root": "makerspaces.membership_admission_payments::open_admission_refund",
+   "root": "makerspaces.membership_admission_closing::open_admission_refund",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
@@ -14086,7 +14086,7 @@
     "makerspaces.membership_admission_bulk::bulk_decide",
     "makerspaces.membership_admission_payments::_complete_paid_admission",
     "makerspaces.membership_admission_payments::activate_admission",
-    "makerspaces.membership_admission_payments::open_admission_refund",
+    "makerspaces.membership_admission_closing::open_admission_refund",
     "makerspaces.membership_admission_payments::sweep_admissions",
     "makerspaces.membership_erasure::approve",
     "makerspaces.membership_erasure::reject",

@@ -770,7 +770,8 @@ Membership admission is described in [membership-admission.md](membership-admiss
 `membership_helpers.py`, `membership_legacy.py` and `membership_admission.py`.
 Admission settings/forms/vouches/charges live in `membership_admission_settings.py`,
 `membership_admission_forms.py`, `membership_vouching.py` and
-`membership_admission_payments.py`; all grants use `membership_activation.py`.
+`membership_admission_payments.py` (its refunds and waiting rules in
+`membership_admission_closing.py`); all grants use `membership_activation.py`.
 `membership_admission_direct.py` applies gates to walk-in and core creation paths.
 `views_admission.py` serves the public policy and owned applicant/voucher routes;
 `admin_api/views_membership_admission.py` serves manager settings. Existing staff

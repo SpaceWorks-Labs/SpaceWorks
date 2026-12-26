@@ -31,7 +31,7 @@ PROOFS = {
     "makerspaces/volunteer_credit.py:reduce_charge": "test_domain_math_census_D05.py::test_volunteer_credit_rounds_days_and_never_applies_foreign_money",
     "operations/reports_bookkeeping_fy.py:_split_by_fy": "test_projections_census_D05.py::test_financial_year_split_preserves_each_currency_total",
     "operations/report_money.py:quantize_report_money": H,
-    "makerspaces/membership_admission_payments.py:owes_nothing": "test_membership_census_D05.py::test_owes_nothing_sums_plan_and_joining_fee_exactly",
+    "makerspaces/membership_admission_pricing.py:owes_nothing": "test_membership_census_D05.py::test_owes_nothing_sums_plan_and_joining_fee_exactly",
     "payments/capture_flags.py:captured_amount": "test_arithmetic_census_D05.py::test_capture_amount_never_uses_a_different_currency",
     "payments/capture_flags.py:differs": "test_arithmetic_census_D05.py::test_capture_amount_never_uses_a_different_currency",
     "payments/checkout_coordination.py:_stripe_minor": A,

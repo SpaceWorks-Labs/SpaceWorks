@@ -75,6 +75,8 @@ def test_archived_label_ack_and_content_match_unknown_commands(printed):
         ("devices:device-command-ack", "POST", label.command_id, {"lease_token": "a" * 40}),
         (CONTENT, "GET", label.pk, None),
     ):
+        if name == CONTENT and not printed:
+            continue
         before = effects(signed=True)
         archived = signed_call(case, name, method=verb, pk=pk, body=body)
         assert (archived.status_code, archived.data.get("code")) == (404, "not_found")
@@ -83,6 +85,11 @@ def test_archived_label_ack_and_content_match_unknown_commands(printed):
         unknown = signed_call(case, name, method=verb, pk=uuid4(), body=body)
         assert (unknown.status_code, unknown.data.get("code"), unknown.content) == (404, "not_found", archived.content)
         unchanged(before, signed=True)
+    if not printed:
+        # Released label printers read 410 and stop: the open command is cancelled.
+        gone = signed_call(case, CONTENT, method="GET", pk=label.pk)
+        assert (gone.status_code, gone.data.get("code")) == (410, "label_gone")
+        assert DeviceCommand.objects.get(pk=label.command_id).status == DeviceCommand.Status.CANCELLED
 
 
 def test_success_replay_is_identical_and_conflicting_operation_cannot_finish_twice():

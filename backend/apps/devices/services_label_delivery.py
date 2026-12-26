@@ -59,7 +59,7 @@ def command_content(principal, label_id, *, conceal_previous_key=False):
         if device.kind == Device.Kind.ADAPTER:
             require_label_binding(device, label)
         batch = locked_batch(label, device, check_contents=False)
-        if batch is None and (label.batch_id is not None or label.result != LabelPrintCommand.Result.PENDING):
+        if batch is None and label.result != LabelPrintCommand.Result.PENDING:
             raise NotFound()
         if command.status != DeviceCommand.Status.ACKNOWLEDGED:
             raise LabelConflict(gettext("Command must be acknowledged and not cancelled."))

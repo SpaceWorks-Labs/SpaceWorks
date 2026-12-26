@@ -31,8 +31,8 @@ def report_payload(principal, label_id, data, *, now=None, conceal_previous_key=
         if device.kind == Device.Kind.ADAPTER:
             require_label_binding(device, label)
         batch = locked_batch(label, device, check_contents=False)
-        if batch is None and (label.batch_id is not None
-                              or command.status != DeviceCommand.Status.ACKNOWLEDGED
+        # An archived or removed batch is gone only for a fresh result of an open command (410, released label printers).
+        if batch is None and (command.status != DeviceCommand.Status.ACKNOWLEDGED
                               or label.result != LabelPrintCommand.Result.PENDING):
             raise NotFound()
         operation_id = None
@@ -62,6 +62,8 @@ def report_payload(principal, label_id, data, *, now=None, conceal_previous_key=
             else:
                 require_valid()
                 payload = validator.validated_data
+            if batch is None and label.batch_id is not None and receipts.exists():
+                raise NotFound()  # an archived batch says nothing about a key another label used
             if device.kind == Device.Kind.LABEL_PRINTER and receipts.filter(
                 label_command__device=device, label_command__command__device_key_version=device.key_version,
                 label_command__batch__status="printed",

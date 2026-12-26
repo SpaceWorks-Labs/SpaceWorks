@@ -1108,12 +1108,6 @@ def test_fresh_label_result_validates_before_cancelling_an_archived_batch():
     assert (label.command.status, label.result) == ("acknowledged", "pending")
 
     body = {"operation_id": str(uuid4()), "outcome": "succeeded", "result_code": "ok"}
-    before = effects(signed=True)
-    concealed = signed_call(case, route, body=body)  # an archived batch reads as missing and cancels nothing
-    assert (concealed.status_code, concealed.data.get("code")) == (404, "not_found")
-    unchanged(before, signed=True)
-
-    case["batch"].delete()  # only a removed batch is reported gone
     refused = signed_call(case, route, body=body)
     assert (refused.status_code, refused.data.get("code")) == (410, "label_gone")
     label.refresh_from_db()

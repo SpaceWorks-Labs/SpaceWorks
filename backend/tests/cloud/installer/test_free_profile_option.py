@@ -236,6 +236,8 @@ def test_a_supplied_hash_key_is_escaped_once_and_round_trips(tmp_path, function)
     assert "MESSAGING_RECIPIENT_HASH_KEY contains a backslash" in refused.stderr
     assert "MESSAGING_RECIPIENT_HASH_KEY=" not in (root / ".env").read_text()
     # A restore refuses a backslash in any of these keys, so setup never accepts one.
+    # The backfill adds only absent keys, and the refused run above already added the push key.
+    (root / ".env").write_text("SECRET_KEY='kept'\n")
     refused = continuity(root, function, {"PUSH_TOKEN_HMAC_KEY": "recovered\\key"})
     assert refused.returncode != 0 and "PUSH_TOKEN_HMAC_KEY contains a backslash" in refused.stderr
     (root / ".env").write_text("SECRET_KEY='kept'\n")

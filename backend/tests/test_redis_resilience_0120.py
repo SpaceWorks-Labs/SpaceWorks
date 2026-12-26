@@ -25,7 +25,9 @@ DEAD_CACHE = {"default": {"BACKEND": "config.redis_cache.ResilientRedisCache", "
 
 
 def dead_cache():
-    return ResilientRedisCache(DEAD_URL, {"OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1}})
+    cache = ResilientRedisCache(DEAD_URL, {"OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1}})
+    cache._down_until = 0.0  # one server shares one outage state in a process: each test starts its own episode
+    return cache
 
 
 def test_an_unreachable_redis_answers_from_the_process_fallback_instead_of_raising():

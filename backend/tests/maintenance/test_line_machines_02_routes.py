@@ -196,7 +196,8 @@ def test_outage_preview_uses_the_same_expected_back_validation_as_write():
         reverse("admin-room-outage-impact", args=[w.space.pk]),
         {"room_id": w.room.pk, "expected_back_at": (timezone.now() - timedelta(days=1)).isoformat()},
     )
-    refused(response, 400, "expected_back_not_future")
+    # The same body as the write's refusal (tests/machines/test_fp_e_expected_back.py).
+    assert response.status_code == 400 and response.data["code"] == ["expected_back_not_future"], response.data
 
 
 def test_outage_impact_count_includes_bookings_beyond_preview_cap(monkeypatch):

@@ -14,20 +14,24 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.mark.parametrize("failed", [False, True])
-def test_undelivered_zero_step_keeps_legacy_marker_empty_and_claim_permanent(failed, monkeypatch):
+def test_undelivered_zero_step_keeps_legacy_marker_empty_and_stays_one_step(failed, monkeypatch):
     due = timezone.now()
     space, _, _, _, loan, policy, _ = setup_loan(f"unsent-zero-{failed}", due_at=due)
+    policy.loan_reminder_offsets_hours = [0]  # only the step at the due moment
+    policy.save(update_fields=["loan_reminder_offsets_hours"])
     monkeypatch.setattr(
         "apps.hardware_requests.loan_reminder_notifications.deliver_loan_reminder",
         lambda *args: NotificationResult(False, {}, {"email": 1} if failed else {}),
     )
     result = run_reminder_sweep(now=due)
     assert result["failed"] == int(failed)
-    assert result["dispatched"] == int(not failed)
+    assert result["dispatched"] == 0  # nothing was sent, so nothing is counted as sent
     loan.refresh_from_db()
     assert loan.return_reminder_sent_at is None
     row = ReminderSchedule.objects.get(makerspace=space, source="loans.return")
-    assert row.state == ("failed" if failed else "completed")
+    # Decision 2398: a refused send stays due and is retried later; a sender with nobody to tell is done.
+    assert row.state == ("pending" if failed else "completed")
+    assert (row.remind_at > due) is failed
     assert run_reminder_sweep(now=due)["dispatched"] == 0
     assert ReminderSchedule.objects.filter(makerspace=space).count() == 1
     # Removing the policy must not turn an unsent ladder attempt into proof of

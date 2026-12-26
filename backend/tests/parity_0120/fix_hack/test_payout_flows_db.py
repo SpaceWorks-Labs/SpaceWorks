@@ -100,6 +100,8 @@ def test_a_correction_says_which_winner_can_no_longer_win(paid):
     from apps.events.submissions.models_stages import SubmissionStageEntry
     world, award, members, row = paid
     submission = award.submission_snapshot.submission
+    # Only the project's current snapshot can still win; the shared fixture leaves it unset.
+    type(submission).objects.filter(pk=submission.pk).update(current_snapshot=award.submission_snapshot)
 
     def eligible():
         return next(item for item in result_awards(award.result) if item["prize_id"] == award.prize_id)["eligible"]
@@ -227,7 +229,10 @@ def with_stage(world, award):
     """The winning project with a stage entry, so staff can disqualify and reinstate it with the real actions."""
     from datetime import timedelta
     from django.utils import timezone
+    from apps.events.hackathons.admission_models import HackathonConfig
     from apps.events.submissions.models_stages import SnapshotStage, SubmissionStage, SubmissionStageEntry
+    # Staff moderation is a programme action: it needs the event's programme to be open.
+    HackathonConfig.objects.get_or_create(event=world.event, defaults={"enabled": True})
     snapshot = award.submission_snapshot
     project = snapshot.submission
     stage = SubmissionStage.objects.create(event=world.event, position=1, name="Final build",

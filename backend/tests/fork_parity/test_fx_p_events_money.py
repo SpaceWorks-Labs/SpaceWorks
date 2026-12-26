@@ -225,6 +225,7 @@ def test_team_readmission_replaces_cancelled_charge_or_voids_the_open_refund(wor
 
 def test_undo_team_delete_creates_a_new_charge(world, django_capture_on_commit_callbacks):
     from apps.events.hackathons import team_moderation, team_payments
+    from apps.events.hackathons.admission_models import HackathonConfig
     from apps.events.programme_charges import find_charge
     from tests.events.programme.mentoring.helpers import led_team
     from tests.hackmoney_local.helpers import enable
@@ -232,6 +233,7 @@ def test_undo_team_delete_creates_a_new_charge(world, django_capture_on_commit_c
 
     fees_on(world)
     enable(world, "events.team_moderation")
+    HackathonConfig.objects.create(event=world.event, enabled=True)
     team = led_team(world.event, verified("fx-p-restore-leader"), "Restored team")
     original = team_payments.raise_team_charge(team, world.manager)
     with django_capture_on_commit_callbacks(execute=True):

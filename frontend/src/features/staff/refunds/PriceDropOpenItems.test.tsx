@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 
 import { staffRequest } from "../../../lib/api";
+import { StructuredApiError } from "../../../lib/api/errors";
 import { PriceDropOpenItems } from "./PriceDropOpenItems";
 
 vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn() }));
@@ -27,4 +28,18 @@ it("says what the payment already gave back when nobody tied it to a place", asy
   vi.mocked(staffRequest).mockResolvedValue([{ ...item, given_back: "120.00" }] as never);
   render(<QueryClientProvider client={new QueryClient()}><PriceDropOpenItems makerspaceId={7} canSettle={false} /></QueryClientProvider>);
   expect(await screen.findByText(/already gave back .*120.* of .*300.*Check whether that covered this person/)).toBeTruthy();
+});
+
+it("says that the owed money could not be loaded and loads it again, but stays silent for a refused role", async () => {
+  const mount = () => render(<QueryClientProvider client={new QueryClient()}><PriceDropOpenItems makerspaceId={7} canSettle /></QueryClientProvider>);
+  vi.mocked(staffRequest).mockRejectedValueOnce(new StructuredApiError(503, { detail: "Down" })).mockResolvedValue([item] as never);
+  const page = mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  expect(await screen.findByText(/Registration #9 · Soldering class/)).toBeTruthy();
+  page.unmount();
+  vi.mocked(staffRequest).mockReset().mockRejectedValue(new StructuredApiError(403, { detail: "No" }));
+  const { container } = mount();
+  await waitFor(() => expect(staffRequest).toHaveBeenCalled());
+  await new Promise(done => setTimeout(done));
+  expect(container.textContent).toBe("");
 });

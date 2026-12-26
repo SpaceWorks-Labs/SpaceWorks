@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useState } from "react";
 
-import { ConfirmDialog } from "../../../components/ui";
+import { ConfirmDialog, ErrorText } from "../../../components/ui";
 import type { OpenItem } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
+import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { formatMoney } from "../paymentsApi";
 
@@ -29,6 +30,9 @@ export function PriceDropOpenItems({ makerspaceId, canSettle }: { makerspaceId: 
     onSettled: () => { setAsked(null); void client.invalidateQueries({ queryKey }); },
   });
   const rows = Array.isArray(items.data) ? items.data : [];
+  // Owed money must not disappear because one read failed.
+  if (!items.data && items.error && isRetryable(items.error))
+    return <ErrorText resource={t`the money still owed after price drops`} onRetry={() => void items.refetch()} />;
   if (!rows.length) return null;
   const heading = t({ id: "finance.priceDrop.openItems", message: "Still owed after a price drop" });
   return <section aria-label={heading} className="mb-4 grid gap-2 text-sm">

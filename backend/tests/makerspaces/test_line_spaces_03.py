@@ -43,7 +43,7 @@ def test_expired_unreleased_upload_precedes_reconciliation_receipts(monkeypatch,
     abandoned = receipt("abandoned", now - timedelta(hours=1), released=False)
     processed = []
 
-    def cleanup(pk):
+    def cleanup(pk, *, held=None):
         processed.append(pk)
         return True
 
@@ -64,7 +64,7 @@ def test_outdated_storage_identity_does_not_block_healthy_reservations(monkeypat
             expires_at=now - timedelta(hours=5 - n), storage_endpoint=endpoint)
     processed = []
 
-    def cleanup(pk):
+    def cleanup(pk, *, held=None):
         processed.append(pk)
         return True
 

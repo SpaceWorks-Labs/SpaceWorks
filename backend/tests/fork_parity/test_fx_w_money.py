@@ -36,7 +36,7 @@ def placed(space, variant, *, quantity=1):
 
 @pytest.mark.parametrize("close", ["settle", "cancel", "lapse"])
 def test_paid_shop_order_shortage_releases_hold_and_opens_one_case(close, monkeypatch):
-    from apps.inventory.availability import adjust_quantities
+    from apps.inventory.models import InventoryProduct
     from apps.shop.orders_core import order_payment
     from apps.shop.services_orders import cancel_unpaid, lapse
     from apps.shop.settlement import settle_paid_order
@@ -47,7 +47,9 @@ def test_paid_shop_order_shortage_releases_hold_and_opens_one_case(close, monkey
     item, variant = _linked(space, seller, stock=2)
     order = placed(space, variant, quantity=2)
     stale = payment_for(order)
-    adjust_quantities(item, delta_available=-1, delta_damaged=0, delta_lost=0, reason="Workshop use", actor=seller)
+    # A shortage the shop could not prevent: an adjustment may no longer take held units (see
+    # tests/shop/test_leads_01_stock_holds.py), so the count is changed underneath the hold.
+    InventoryProduct.objects.filter(pk=item.pk).update(available_quantity=1)
     Payment.objects.filter(pk=stale.pk).update(status=Payment.Status.PAID_ONLINE)
     if close != "settle":
         monkeypatch.setattr("apps.shop.services_orders.order_payment", lambda row: stale, raising=False)

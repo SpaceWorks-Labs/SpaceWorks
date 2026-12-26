@@ -13,17 +13,21 @@ from tests.return_helpers import authenticated_client
 pytestmark = pytest.mark.django_db
 
 
-def test_owned_charges_remain_visible_module_off_but_revocation_refuses_the_same_debt():
+def test_owned_charges_remain_visible_module_off_and_after_revocation_only_to_their_owner():
     makerspace = space("money-membership-independent")
     person = user("money-membership-independent-owner")
     payment = _loan_deposit(makerspace, person)
+    _loan_deposit(makerspace, user("money-membership-independent-other"))
     disable_module(makerspace, "membership")
     client = authenticated_client(person)
     url = f"/api/v1/member/makerspaces/{makerspace.pk}/payments"
     response = client.get(url)
     assert response.status_code == 200 and [row["id"] for row in response.data] == [payment.pk]
     membership = MakerspaceMembership.objects.create(makerspace=makerspace, user=person, assigned_role=member_role(makerspace), role="custom", status="revoked")
-    assert client.get(url).status_code == 403
+    # Decision 2382: a former member still reads their OWN old charges, and nothing else opens.
+    after = client.get(url)
+    assert after.status_code == 200 and [row["id"] for row in after.data] == [payment.pk]
+    assert client.get(reverse("member-activity", args=[makerspace.pk])).status_code in (403, 404)
     assert membership.status == "revoked" and payment.member_id == person.pk
 
 

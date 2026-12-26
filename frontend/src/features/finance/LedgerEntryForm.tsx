@@ -10,6 +10,7 @@ import {
   uploadReceipt, words, type FinanceAccess,
 } from "./financeApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { sendOnce } from "../staff/eventProgramme/useOperationId";
 import { FinanceEventPicker } from "./FinanceEventPicker";
 
 /** Record an expense or another receipt in an area the caller may record in. Append-only. */
@@ -31,11 +32,14 @@ export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone, forEv
   const exponent = currencyExponent(form.currency);
   const amountPattern = exponent ? `[0-9]+(\\.[0-9]{1,${exponent}})?` : "[0-9]+";
   const save = useMutation({
-    mutationFn: async () => {
-      const receipt_id = file ? await uploadReceipt(makerspaceId, file) : undefined;
-      const event_id = form.domain === "events" && eventId ? Number(eventId) : undefined;
-      return financeApi.createEntry(makerspaceId, { ...form, kind, receipt_id, event_id });
+    // money-once: the same entry after a lost answer keeps its key and its uploaded receipt, so it is booked once.
+    mutationFn: () => {
+      const entry = { ...form, kind, event_id: form.domain === "events" && eventId ? Number(eventId) : undefined };
+      return sendOnce(`ledger:${makerspaceId}`, [entry, file && [file.name, file.size, file.lastModified]],
+        (key, receipt) => financeApi.createEntry(makerspaceId, { ...entry, ...receipt }, key),
+        async () => ({ receipt_id: file ? await uploadReceipt(makerspaceId, file) : undefined }));
     },
+    onError: () => invalidateFinance(client, makerspaceId), // a lost answer may have been saved, so the list is loaded again
     onSuccess: () => { invalidateFinance(client, makerspaceId); onClose(); },
   });
   const set = (name: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [name]: event.target.value });

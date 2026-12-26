@@ -6,6 +6,7 @@ import { readSuccessBody } from "../../lib/api/responseBody";
 import { paymentMethodLabel } from "../../lib/money";
 import { uploadToStorage } from "../../lib/storageUpload";
 import type { Paginated } from "../../lib/usePaginatedQuery";
+import { keyed } from "../staff/eventProgramme/useOperationId";
 
 /** Shapes of the lane L5 finance routes (kept local until the generated client catches up). */
 export type FinanceAccess = {
@@ -99,7 +100,8 @@ export const financeApi = {
     staffRequest<{ start: string; end: string; rows: SummaryRow[] }>(
       `${space(id)}/finance/summary?${new URLSearchParams({ from, to })}`),
   entries: (id: number, params: string) => staffRequest<Page<LedgerEntry>>(`${space(id)}/finance/entries?${params}`),
-  createEntry: (id: number, body: Record<string, unknown>) => staffRequest<LedgerEntry>(`${space(id)}/finance/entries`, post(body)),
+  createEntry: (id: number, body: Record<string, unknown>, key: string) =>
+    staffRequest<LedgerEntry>(`${space(id)}/finance/entries`, { ...post(body), ...keyed(key) }),
   voidEntry: (id: number, entry: number, reason: string) =>
     staffRequest<LedgerEntry>(`${space(id)}/finance/entries/${entry}/void`, post({ reason })),
   receiptUrl: (id: number, entry: number) => staffRequest<{ url: string }>(`${space(id)}/finance/entries/${entry}/receipt-url`),

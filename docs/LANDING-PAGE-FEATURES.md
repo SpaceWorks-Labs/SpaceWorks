@@ -377,8 +377,7 @@ band, and has light/dark content regression tests in `FeatureCoverage.test.tsx`.
 
 [Limits](LIMITS.md) lists all registered quotas and the discovered input/upload bounds. [Features](FEATURES.md)
 and [Free and paid](../README.md#free-and-paid) carry the same seven charge switches. Source inventory
-is not a claim that every surface or condition has passed execution; test execution belongs to the
-orchestrator for this run.
+is not a claim that every surface or condition has been tested.
 
 ## Modules and positioning
 

@@ -61,6 +61,7 @@ def billing_command(case, world):
         platform = PlatformHostingBillingSettings.load()
         platform.provider = "stripe"
         platform.set_secret("stripe_secret_key", STRIPE_KEY)
+        platform.set_secret("stripe_webhook_secret", "whsec_d07_hosting")  # no page opens without it (decision 2274)
         platform.save()
         return {"invoice_id": invoice.pk}, None, invoice
     body = {"invoice_id": invoice.pk, "billing_contact_ids": [world.actor.pk]} if case[1] == "PATCH" else None
@@ -116,7 +117,7 @@ def assert_control(case, prepared, response, witness):
     elif case == CHECKOUT:
         assert prepared.bindings["invoice_id"] == witness.pk and data == {"url": CHECKOUT_URL}
     elif case == (INVOICES, "GET"):
-        assert (witness.pk, witness.number) in {(row["id"], row["number"]) for row in data}
+        assert (witness.pk, witness.number) in {(row["id"], row["number"]) for row in data["results"]}
     elif case == (INVOICES, "PATCH"):
         assert (data["id"], data["billing_contact_ids"]) == (witness.pk, prepared.body["billing_contact_ids"])
     elif case == (INVITATIONS, "POST"):

@@ -162,7 +162,7 @@ def assert_control(op, response, witness):
         payment_id, status = witness
         assert data == {"payment_id": payment_id, "payment_status": status, "checkout_url": ""}
     elif name.endswith("pay-link"):
-        assert data == {"pay_link": witness, "sent": False}
+        assert data == {"pay_link": witness, "sent": False, "reason": ""}  # nothing was asked to be sent, so no reason
     elif name == "admin-event-money-settings":
         assert (data["version"], data["prize_tds_enabled"]) == (witness.version + 1, not witness.prize_tds_enabled)
     elif name == "admin-event-publish":

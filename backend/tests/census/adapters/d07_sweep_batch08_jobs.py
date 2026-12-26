@@ -160,7 +160,7 @@ def assert_control(op, prepared, response, witness):
             assert [(row["key"], row["phase"], Decimal(row["quantity"])) for row in data["estimates"]] == [
                 (witness.key, "estimate", Decimal("2.000"))]
     elif case == (LIST, "GET"):
-        assert (witness.pk, "completed") in {(row["id"], row["status"]) for row in data}
+        assert (witness.pk, "completed") in {(row["id"], row["status"]) for row in data["results"]}
     elif case == (LIST, "POST"):
         assert (data["requester"]["id"], data["assigned_machine"]["id"], data["status"], data["title"]) == (
             witness.pk, body["machine_id"], "pending", body["title"])

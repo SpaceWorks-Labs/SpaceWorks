@@ -58,25 +58,22 @@ def test_offline_sync_repeats_lease_and_current_source_at_receipt_admission(
             role(world, "inventory_manager")
         else:
             StationCredential.objects.filter(pk=credential_row.pk).update(is_enabled=False)
-        # The callback runs under dispatch RLS. Take both digests with the
-        # same visibility so the complete payments and ledger comparison holds.
-        from apps.tenant_rls.context import bind
-        with bind(None):
-            before = frozen(world)
         with monkeypatch.context() as blocked:
             calls = block_all_preparation(blocked)
-            seen.append((before, calls))
+            seen.append(calls)
             with no_writes(http=True):
                 return original(target, command, **kwargs)
     def send():
         cache.clear()
         return client.post(url, data, format="json", **headers)
     with recipients(world, registration, cold):
+        start = frozen(world)
         with monkeypatch.context() as timing:
             timing.setattr(services_capabilities, "admit_capabilities", changed)
             denied = send()
         assert response_pair(denied) == ((403, "permission_denied") if loss == "source" else (404, "feature_disabled")), denied.data
-        assert len(seen) == 1 and seen[0][1] == [] and frozen(world) == seen[0][0]
+        # The refused request rolls back whole, the change made inside it included.
+        assert len(seen) == 1 and seen[0] == [] and frozen(world) == start
         assert EventBadgePrint.objects.filter(event=event).count() == 0
         if loss != "source":
             restore(space, *switches[0])

@@ -57,8 +57,10 @@ def test_offline_checkin_and_events_purge_lock_makerspace_before_event(offline_b
     from apps.makerspaces.module_purge import purge_module
 
     event, _, (registration, _, _), operation, sync = offline_batch
-    with CaptureQueriesContext(connection) as sync_queries:
+    with CaptureQueriesContext(connection) as captured:
         response = sync([operation(registration, uuid4())])
+    # Read now: a later request empties the connection's query log.
+    sync_queries = list(captured)
     assert (response.status_code, response.json().get("code")) == (200, None)
     assert response.json()["results"][0]["outcome"] == "applied"
 
@@ -66,8 +68,9 @@ def test_offline_checkin_and_events_purge_lock_makerspace_before_event(offline_b
     space = event.makerspace
     uninstall_module(space, "event_reimbursements")
     uninstall_module(space, "events")
-    with CaptureQueriesContext(connection) as purge_queries:
+    with CaptureQueriesContext(connection) as captured:
         result = purge_module(space, "events", actor)
+    purge_queries = list(captured)
     assert result["events"] == 1
     assert not EventRegistration.objects.filter(pk=registration.pk).exists()
     response = sync([operation(registration, uuid4())])

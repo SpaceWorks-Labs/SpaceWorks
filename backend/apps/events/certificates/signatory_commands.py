@@ -3,13 +3,13 @@ from django.utils.translation import gettext
 import logging
 
 from django.db import transaction
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.events import unit_scope
 from apps.audit.services import record
 from apps.events.credentials.errors import ProgrammeConflict
 
-from apps.makerspaces.member_unit_scope import require_space_wide
+from apps.makerspaces.member_unit_scope import is_narrowed, require_space_wide, user_in_scope
 from .signatories import approval_required, current_designs, design_status, printed_slots
 
 logger = logging.getLogger(__name__)
@@ -36,6 +36,24 @@ def _member(event, member_id, actor):
     return user
 
 
+def may_change_slot(actor, makerspace_id, holder_id):
+    """Staff limited to a unit change only their own unit's slots; a holder without a unit is nobody's (2388)."""
+    if not is_narrowed(actor, makerspace_id, unit_scope.ACTION):
+        return True
+    from apps.makerspaces.models import MakerspaceMembership
+    return (holder_id is not None and user_in_scope(actor, makerspace_id, holder_id, unit_scope.ACTION)
+            and MakerspaceMembership.objects.filter(
+                user_id=holder_id, makerspace_id=makerspace_id, status="active").exists())
+
+
+def _require_slot(actor, event, holder_id):
+    if may_change_slot(actor, event.makerspace_id, holder_id):
+        return
+    error = PermissionDenied(gettext("Your role is limited to one unit, so you can only manage signatories from your unit."))
+    error.detail = {"code": "unit_scope_forbids", "detail": str(error.detail)}
+    raise error
+
+
 def _signature(event, artwork_id):
     if artwork_id is None:
         return None
@@ -56,6 +74,9 @@ def save_signatory(event, *, actor, slot, name, title="", member_id=None, signat
               "signature_id": signature.pk if signature else None}
     if not values["name"]:
         raise ValidationError({"name": gettext("Enter the signatory's name.")})
+    if row is not None:
+        _require_slot(actor, event, row.member_id)
+    _require_slot(actor, event, values["member_id"])
     if approval_required(event) and member is None:
         raise ValidationError({"member_id": gettext("Signatories must approve designs here, so choose their account.")})
     if row is None:
@@ -82,6 +103,7 @@ def remove_signatory(event, *, actor, slot):
     row = EventCertificateSignatory.objects.select_for_update().filter(event=event, slot=slot).first()
     if row is None:
         raise NotFound()
+    _require_slot(actor, event, row.member_id)
     if any(slot in printed_slots(design.parameters) for design in current_designs(event)):
         raise ProgrammeConflict(gettext("A current certificate design prints this signature. Remove the layer first."),
                                 code="signatory_in_use")

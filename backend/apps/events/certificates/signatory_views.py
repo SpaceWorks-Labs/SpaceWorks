@@ -39,7 +39,8 @@ def state(event, actor):
     designs = [design for design in current_designs(event) if design_status(event, design)]
     signatories = [{
         "id": row.pk, "slot": row.slot, "name": row.name, "title": row.title, "member_id": row.member_id,
-        "signature_artwork_id": row.signature_id, "version": row.version} for row in rows]
+        "signature_artwork_id": row.signature_id, "version": row.version,
+        "can_change": commands.may_change_slot(actor, event.makerspace_id, row.member_id)} for row in rows]
     with_people(signatories, actor=actor, event=event, fields={"member_id": "member_name"})  # blank outside the unit
     for value in signatories:
         value["member_name"] = value["member_name"] if value["member_id"] else None

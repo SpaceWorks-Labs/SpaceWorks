@@ -94,7 +94,7 @@ WRITERS = (
     ('apps/events/certificates/seed_installation.py::install_to_event', 'a4a8875f6132101dd4b215e97c96fd6e03de4f6c37c1c83ac79fc6f6937c38fc'),
     ('apps/events/certificates/seed_views.py::SeedPreviewView.post', '489e779af028a8118f5f8068fe22048692a570967e236e5603df024db2efe984'),
     ('apps/events/certificates/signatory_commands.py::approve', '330b0fd704a2a6991a088e8cc3d84aa7c639c5f0cc9538cbe7ccaa20ec86ad05'),
-    ('apps/events/certificates/signatory_commands.py::remove_signatory', '7ae95ed64abb6c253150003c851421068b0120a04239625f0087b9ec0b891843'),
+    ('apps/events/certificates/signatory_commands.py::remove_signatory', '1cfe0a00053f851bf025fbf33edc3060054592a918a06847dc52c63ce1c58a80'),
     ('apps/events/certificates/signatory_commands.py::save_signatory', 'b6a48beb1f952a2a216d1748e615603ac3569fb4478620bc92cdbbc46e965070'),
     ('apps/events/certificates/signatory_commands.py::set_approval_required', '5041f4a58a4370cf53c28cd26053b180e65c33969fef5541264853c5450304ee'),
     ('apps/events/checkin_lists.py::create', '1386a6a110c68fb8395a26e3afdef9726828f197732cef484dd3f9a8c256506d'),

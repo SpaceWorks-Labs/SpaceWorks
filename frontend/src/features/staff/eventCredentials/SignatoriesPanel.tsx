@@ -9,8 +9,8 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
 import { UnitLimitNote, useUnitLimited } from "../units/unitLimit";
 
-function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove, busy }: { eventId: number; slot: number;
-  row?: Signatory; approvalRequired: boolean; onSave: (input: SignatoryInput) => void; onRemove: () => void; busy: boolean }) {
+function SignatoryForm({ eventId, slot, row, approvalRequired, unitLimited, onSave, onRemove, busy }: { eventId: number; slot: number;
+  row?: Signatory; approvalRequired: boolean; unitLimited: boolean; onSave: (input: SignatoryInput) => void; onRemove: () => void; busy: boolean }) {
   const [draft, setDraft] = useState<SignatoryInput>({ slot, name: "", title: "", member_id: null, signature_artwork_id: null });
   const [account, setAccount] = useState<string | null>(null);
   const [term, setTerm] = useState("");
@@ -21,8 +21,12 @@ function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove,
     setAccount(row?.member_name ?? null);
   }, [row, slot]);
   const id = `signatory-${slot}`;
-  return <fieldset className="grid gap-3 rounded-control border border-line p-3" aria-labelledby={`${id}-legend`}>
+  const locked = row?.can_change === false;
+  const needsAccount = unitLimited && !locked && !draft.member_id;
+  return <fieldset disabled={locked} className="grid gap-3 rounded-control border border-line p-3" aria-labelledby={`${id}-legend`}>
     <legend id={`${id}-legend`} className="px-1 font-semibold text-ink">{t`Signatory ${slot}`}</legend>
+    {locked ? <p role="note" className="text-sm text-muted">{t`This signatory is outside your unit. Only staff who manage the whole space can change or remove them.`}</p> : null}
+    {needsAccount ? <p className="text-sm text-muted">{t`Choose an account from your unit to save this signatory.`}</p> : null}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{t`Printed name`}<input className="desk-input" maxLength={120} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
       <label className="grid gap-1 text-sm">{t`Title`}<input className="desk-input" maxLength={120} value={draft.title} placeholder={t`Director`} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
@@ -44,8 +48,8 @@ function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove,
     {draft.signature_artwork_id ? <p className="text-sm text-success-ink">{t`Signature image ready`}{row?.signature_artwork_id === draft.signature_artwork_id ? "" : t` (save to use it)`}.</p> : <p className="text-sm text-muted">{t`No signature image: the name and title print above a signing line.`}</p>}
     {upload.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(upload.error)}</p> : null}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="desk-button-primary" disabled={busy || !draft.name.trim() || upload.isPending} onClick={() => onSave(draft)}>{t`Save signatory ${slot}`}</button>
-      {row ? <ActionControl action={{ label: t`Remove`, tone: "danger", disabled: busy, onClick: onRemove,
+      <button type="button" className="desk-button-primary" disabled={busy || locked || needsAccount || !draft.name.trim() || upload.isPending} onClick={() => onSave(draft)}>{t`Save signatory ${slot}`}</button>
+      {row ? <ActionControl action={{ label: t`Remove`, tone: "danger", disabled: busy || locked, onClick: onRemove,
         confirm: { title: t`Remove this signatory?`, confirmLabel: t`Remove signatory`,
           message: t`${ph({ name: row.name })} no longer signs new certificates, and their approvals of the designs are lost. Certificates already issued keep the signature.` } }} /> : null}
     </div>
@@ -70,7 +74,7 @@ export function SignatoriesPanel({ makerspaceId, eventId }: { makerspaceId: numb
       {state && unitLimited ? <UnitLimitNote /> : null}
       {!state ? query.error ? <ErrorBlock error={query.error} onRetry={() => void query.refetch()} /> : <LogoLoader label={t`Loading signatories…`} size={48} className="min-h-24 py-3" />
         : [1, 2, 3].map((slot) => <SignatoryForm key={slot} eventId={eventId} slot={slot} row={state.signatories.find((row) => row.slot === slot)}
-        approvalRequired={state.approval_required} busy={busy} onSave={(input) => save.mutate(input)} onRemove={() => remove.mutate(slot)} />)}
+        approvalRequired={state.approval_required} unitLimited={unitLimited} busy={busy} onSave={(input) => save.mutate(input)} onRemove={() => remove.mutate(slot)} />)}
       {state?.approval_required && state.designs.length ? <section aria-label={t`Design approvals`} className="grid gap-2">
         <h4 className="font-semibold text-ink">{t`Approvals`}</h4>
         <ul className="grid gap-2">{state.designs.map((design) => <li key={design.template_revision_id} className="rounded-control border border-line p-3 text-sm">

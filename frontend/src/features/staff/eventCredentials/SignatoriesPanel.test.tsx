@@ -12,7 +12,7 @@ vi.mock('../../../lib/api', async original => ({ ...await original<typeof import
 
 const state = (over: Partial<SignatoryState> = {}): SignatoryState => ({
   approval_required: false,
-  signatories: [{ id: 1, slot: 1, name: 'Dr Rao', title: 'Director', member_id: 5, member_name: 'Rao Account', signature_artwork_id: null, version: 1 }],
+  signatories: [{ id: 1, slot: 1, name: 'Dr Rao', title: 'Director', member_id: 5, member_name: 'Rao Account', signature_artwork_id: null, version: 1, can_change: true }],
   designs: [], ...over });
 
 function mount(initial: SignatoryState | Error) {
@@ -101,5 +101,18 @@ describe('SignatoriesPanel for staff limited to one unit (decision 2237)', () =>
     const box = await screen.findByRole('checkbox', { name: /Signatories must approve/ });
     expect(box).toBeDisabled();
     expect(screen.getByRole('note').textContent).toContain('limited to one unit');
+  });
+
+  it("offers nothing on another unit's slot, and needs an account on an empty one (decision 2388)", async () => {
+    vi.mocked(useUnitLimited).mockReturnValue(true);
+    mount(state({ signatories: [{ ...state().signatories[0], can_change: false }] }));
+    open();
+    expect(await screen.findByRole('button', { name: 'Save signatory 1' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Change account' })).toBeDisabled();
+    expect(screen.getByText(/outside your unit/)).toBeTruthy();
+    const empty = screen.getByRole('button', { name: 'Save signatory 2' });
+    fireEvent.change(empty.closest('fieldset')!.querySelector('input.desk-input[maxlength]')!, { target: { value: 'Ms Iyer' } });
+    expect(empty).toBeDisabled();
   });
 });

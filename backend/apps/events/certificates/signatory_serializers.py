@@ -50,6 +50,7 @@ class CertificateSignatorySerializer(_Masked):
     member_name = serializers.CharField(allow_null=True)
     signature_artwork_id = serializers.IntegerField(allow_null=True)
     version = serializers.IntegerField()
+    can_change = serializers.BooleanField(help_text="False when this viewer may not change or remove the slot.")
 
 
 class CertificateSignatoryStateSerializer(serializers.Serializer):

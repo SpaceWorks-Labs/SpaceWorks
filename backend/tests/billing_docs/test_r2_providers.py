@@ -220,8 +220,8 @@ def test_meta_outside_window_without_document_template_preserves_transient_failu
     monkeypatch.setattr(provider, "_live_target", lambda endpoint: True)
     monkeypatch.setattr("apps.integrations.notification_wa_documents.in_session_window", lambda endpoint: False)
     monkeypatch.setattr("apps.integrations.notification_wa_meta_templates.refresh_templates_for_send",
-                        lambda config, **kwargs: approval)
-    monkeypatch.setattr("apps.integrations.notification_wa_meta_templates.bound_template", lambda *args, **kwargs: None)
+                        lambda configuration, *, cutoff=None, force=False: approval)
+    monkeypatch.setattr("apps.integrations.notification_wa_meta_templates.bound_template", lambda configuration, event, audience, locale="en", *, feature=None: None)
     result = provider.send_document(delivery, **ARGS)
     assert result.error_code == ("unsupported" if approval.accepted else "timeout")
     assert result.retryable == (not approval.accepted)
@@ -248,9 +248,9 @@ def test_meta_outside_window_uses_approved_document_header(monkeypatch):
     monkeypatch.setattr(provider, "_live_target", lambda endpoint: True)
     monkeypatch.setattr("apps.integrations.notification_wa_documents.in_session_window", lambda endpoint: False)
     monkeypatch.setattr("apps.integrations.notification_wa_meta_templates.refresh_templates_for_send",
-                        lambda config, **kwargs: ProviderResult(True))
+                        lambda configuration, *, cutoff=None, force=False: ProviderResult(True))
     binding = NS(approved=True, needs_review=False, feature="payments", event="document_issued.document", audience="member", validation_schema={}, template_name="bill_document", locale="en", variables=["__document_header__", "document_number"])
-    monkeypatch.setattr("apps.integrations.notification_wa_meta_templates.bound_template", lambda *args, **kwargs: binding)
+    monkeypatch.setattr("apps.integrations.notification_wa_meta_templates.bound_template", lambda configuration, event, audience, locale="en", *, feature=None: binding)
     monkeypatch.setattr("apps.integrations.notification_wa_meta_http.credentials", lambda config: {"phone_number_id": "300"})
     monkeypatch.setattr("apps.integrations.notification_wa_meta_http.graph", Mock(return_value=(ProviderResult(True), {"id": "700"})))
     monkeypatch.setattr("apps.integrations.notification_wa_meta_reference.client_reference", lambda *args: "attempt-ref")

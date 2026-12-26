@@ -38,6 +38,10 @@ def payout_recorded_notice(payout):
     transaction.on_commit(lambda: run_admitted(event, send))
 
 
+# No job transaction: the send runs at once inside the job, so a failure there retries the job (dedup keys).
+payout_recorded_notice.__wrapped__.fanout_autonomous = True
+
+
 def _paid_text(payout):
     """What reached the winner (net of any tax deducted), always with its currency: "INR 4500.00"."""
     from apps.payments.money import money_text

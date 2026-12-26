@@ -59,6 +59,10 @@ def send_survey_open(event, survey_id, stamp):
     transaction.on_commit(lambda: run_admitted(event, send))
 
 
+# No job transaction: the send runs at once inside the job, so a failure there retries the job (dedup keys).
+send_survey_open.__wrapped__.fanout_autonomous = True
+
+
 def survey_open_notice(event, survey):
     """Plain function so the call site passes ids; the fan-out job carries only ids and the opening stamp."""
     send_survey_open(event, survey.pk, _stamp(survey))

@@ -63,6 +63,10 @@ def send_prize_step(event, recipient_id, kind, ref_id):
     transaction.on_commit(lambda: run_admitted(event, send))
 
 
+# No job transaction: the send runs at once inside the job, so a failure there retries the job (dedup keys).
+send_prize_step.__wrapped__.fanout_autonomous = True
+
+
 def prize_step_notice(event, recipient_id, kind, ref_id):
     """Plain function so the call sites pass ids; the fan-out job carries only ids."""
     if kind not in KINDS:

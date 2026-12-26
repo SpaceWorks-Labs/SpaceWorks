@@ -14,6 +14,8 @@ from apps.accounts.mfa_crypto import recovery_codes
 
 
 class Row(SimpleNamespace):
+    failed_attempts, held_until = 0, None  # the count of wrong codes (``mfa_hold``)
+
     def save(self, update_fields=None):
         self.saved = update_fields
 

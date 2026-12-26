@@ -40,6 +40,8 @@ def test_phone_factor_still_takes_six_digits_only():
 
 
 class Row(SimpleNamespace):
+    failed_attempts, held_until = 0, None  # the count of wrong codes (``mfa_hold``)
+
     def save(self, update_fields=None):
         self.saved = update_fields
 
@@ -59,6 +61,7 @@ def test_step_up_spends_a_recovery_code_once_and_audits_it(audits):
     assert row.recovery_digests == [] and row.saved == ["recovery_digests"]
     assert audits == ["auth.mfa_recovery_used"]
     assert not mfa_challenge_factors.step_up(row, BACKUP)
+    assert row.failed_attempts == 1  # the spent code counts as a wrong one
 
 
 def test_step_up_never_hashes_a_code_outside_the_recovery_format(audits, monkeypatch):

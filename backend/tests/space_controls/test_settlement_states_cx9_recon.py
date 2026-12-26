@@ -154,14 +154,13 @@ def _creator(domain, slug):
     return space, call
 
 
-class UnguardedCharge(AssertionError):
-    """A real creator persisted a new pending debt in a closed space."""
+# Raised after the work itself is saved, so their failure never undoes it: the refusal is logged, not passed on.
+# A finished job leaves one audit row, or nobody would know that its charge is missing.
+SWALLOWED = {"loans": [], "machines": ["machine_service_request.charge_failed"]}
 
 
 @pytest.mark.parametrize("state", sorted(STATES))
-@pytest.mark.parametrize("domain", [pytest.param(domain, marks=pytest.mark.xfail(strict=True,
-    raises=UnguardedCharge, reason="CENSUS-FIX-A-2: six real charge seams reach unguarded create_payment in a closed space"))
-    if domain != "donations" else domain for domain in CHARGE_DOMAINS])
+@pytest.mark.parametrize("domain", CHARGE_DOMAINS)
 def test_a_new_charge_in_every_domain_is_refused_with_the_typed_code_and_no_row(domain, state):
     from django.db import transaction
     error_type, code = STATES[state]
@@ -175,25 +174,19 @@ def test_a_new_charge_in_every_domain_is_refused_with_the_typed_code_and_no_row(
         transaction.set_rollback(True)
     _apply(space, state)
     before = effects()
-    prior_payments = Payment.objects.count()
+    prior_payments, prior_audits = Payment.objects.count(), set(AuditLog.objects.values_list("pk", flat=True))
     with enforcing_read_only():
-        try:
-            result = create()
-        except error_type as refused:
-            assert (type(refused), refused.code) == (error_type, code)
+        if domain in SWALLOWED:
+            assert create() is None
         else:
-            assert isinstance(result, Payment), (domain, state, "unexpected creator outcome", result)
-            assert Payment.objects.count() == prior_payments + 1
-            assert (result.status, result.provider, result.amount) == ("pending", "unclaimed", Decimal("3"))
-            assert SUBJECT_DOMAINS[result.subject_type] == domain
-            # Pin only the source-confirmed successful-write failure. Bad fixtures,
-            # wrong amounts and unrelated exceptions remain ordinary failures.
-            try:
-                unchanged(before)
-            except AssertionError as failure:
-                raise UnguardedCharge((domain, state, "expected refusal", code)) from failure
-            pytest.fail("A successful debt insertion was absent from the effect fingerprint")
-    unchanged(before)
+            with pytest.raises(error_type) as refused:
+                create()
+            assert (type(refused.value), refused.value.code) == (error_type, code)
+    assert Payment.objects.count() == prior_payments
+    traces = AuditLog.objects.exclude(pk__in=prior_audits)
+    assert list(traces.values_list("action", flat=True)) == SWALLOWED.get(domain, [])
+    if not traces:
+        unchanged(before)
 
 
 @pytest.mark.parametrize("state", sorted(STATES))

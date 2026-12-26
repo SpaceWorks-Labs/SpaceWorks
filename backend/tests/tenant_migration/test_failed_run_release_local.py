@@ -121,7 +121,7 @@ def test_a_failed_export_records_the_failure_and_reopens_the_space(export, step)
     else:
         getattr(export, step).side_effect = RuntimeError("no bucket")
     services_export_job.run_migration_export_job(OWNER)
-    assert _names(export) == ["lock", "fail", "release"]
+    assert _names(export) == ["lock", "release", "fail"]  # a frozen space refuses the failure write
     assert export.release.call_args.args == (_lease(),)
 
 
@@ -212,6 +212,15 @@ def owner_run(monkeypatch):
     return own
 
 
+def _ended(gate, now):
+    """Whether the sweep would release this freeze; a run found dead is then recorded as failed."""
+    record = source_gate_sweep._record_of_ended_run(gate, now)
+    if record is None:
+        return False
+    record()
+    return True
+
+
 @pytest.mark.parametrize("status,late,over,fails", [
     ("RUNNING", True, True, True), ("RUNNING", False, False, False),
     ("FAILED", False, True, False), ("AVAILABLE", True, False, False),
@@ -221,7 +230,7 @@ def test_the_sweep_fails_a_dead_export_and_keeps_a_finished_one(owner_run, statu
     job = SimpleNamespace(status=getattr(DataExportJob.Status, status),
                           deadline_at=now + timedelta(minutes=-1 if late else 1))
     fail_job, _ = owner_run(job=job)
-    assert source_gate_sweep._run_is_over(_gate(), now) is over
+    assert _ended(_gate(), now) is over
     assert fail_job.called is fails
 
 
@@ -234,14 +243,14 @@ def test_the_sweep_fails_a_dead_capture_only_after_its_lease(owner_run, status, 
     capture = SimpleNamespace(pk=OWNER, status=getattr(TenantDumpCapture.Status, status))
     _, fail_capture = owner_run(capture=capture)
     gate = _gate(lease_expires_at=now + timedelta(minutes=-1 if expired else 1))
-    assert source_gate_sweep._run_is_over(gate, now) is over
+    assert _ended(gate, now) is over
     assert fail_capture.called is fails
 
 
 @pytest.mark.parametrize("failed_move", [True, False])
 def test_the_sweep_leaves_a_freeze_no_known_run_made(owner_run, failed_move):
     owner_run(failed_move=failed_move)
-    assert source_gate_sweep._run_is_over(_gate(), timezone.now()) is failed_move
+    assert _ended(_gate(), timezone.now()) is failed_move
 
 
 def test_one_space_that_cannot_be_released_does_not_keep_the_others_frozen(monkeypatch):
@@ -252,7 +261,7 @@ def test_one_space_that_cannot_be_released_does_not_keep_the_others_frozen(monke
     monkeypatch.setattr(SourceMigrationGate, "objects", Mock(filter=lambda **_k: closed))
     monkeypatch.setattr(source_gate_sweep.transaction, "atomic", lambda: nullcontext())
     monkeypatch.setattr(source_gate_sweep, "try_acquire_exclusive", lambda _pk: True)
-    monkeypatch.setattr(source_gate_sweep, "_run_is_over", lambda _gate, _now: True)
+    monkeypatch.setattr(source_gate_sweep, "_record_of_ended_run", lambda _gate, _now: lambda: None)
     monkeypatch.setattr(source_gate_sweep, "_lease", lambda gate: gate.pk)
 
     def release(pk):

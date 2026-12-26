@@ -40,8 +40,10 @@ def release_interrupted_freezes(*, now=None):
                 if not try_acquire_exclusive(space_id):
                     continue
                 gate = closed.filter(pk=space_id).first()
-                if gate is not None and _run_is_over(gate, now):
-                    released += release_failed_run(_lease(gate))
+                record = None if gate is None else _record_of_ended_run(gate, now)
+                if record is not None and release_failed_run(_lease(gate)):
+                    record()  # after the release: a frozen space refuses the write
+                    released += 1
         except Exception:  # one space must not keep every later one frozen; the next sweep tries it again
             logger.exception("tenant_migration.freeze_release_failed", extra={"makerspace_id": space_id})
     return released
@@ -59,24 +61,29 @@ def release_run_of(makerspace_id, owner_id):
     return gate is not None and owner_id is not None and release_failed_run(_lease(gate))
 
 
-def _run_is_over(gate, now):
-    """Whether the owning run can never finish. A run found dead is failed here, in the same step."""
+def _record_of_ended_run(gate, now):
+    """``None`` while the owning run can still finish, else what records a run found dead here."""
     job = DataExportJob.objects.select_related("makerspace", "requested_by").filter(
         pk=gate.owner_id, makerspace_id=gate.pk).first()
     if job is not None:
         if job.status == DataExportJob.Status.RUNNING and storage.job_deadline(job) <= now:
-            return export_services._fail_job(
+            return lambda: export_services._fail_job(
                 job, DataExportJob.FailureCode.DEADLINE_EXCEEDED,
                 gettext("The export worker did not finish before its deadline."), delete_on_commit=True)
-        return job.status == DataExportJob.Status.FAILED
+        return _nothing if job.status == DataExportJob.Status.FAILED else None
     capture = TenantDumpCapture.objects.filter(pk=gate.owner_id, makerspace_id=gate.pk).first()
     if capture is not None:
-        if gate.lease_expires_at > now:
-            return capture.status == TenantDumpCapture.Status.FAILED  # else its worker may still release it
+        if gate.lease_expires_at > now:  # its worker may still release it
+            return _nothing if capture.status == TenantDumpCapture.Status.FAILED else None
         if capture.status == TenantDumpCapture.Status.CAPTURING:
             from .tenant_dump_capture import _fail_capture
-            _fail_capture(capture.pk, RuntimeError(gettext("The capture worker stopped before it finished.")))
-        return True
-    return SelfHostMoveRequest.objects.filter(
-        makerspace_id=gate.pk, export_attempt=gate.owner_id, status=SelfHostMoveRequest.Status.FAILED,
-    ).exists()
+            return lambda: _fail_capture(
+                capture.pk, RuntimeError(gettext("The capture worker stopped before it finished.")))
+        return _nothing
+    failed_move = SelfHostMoveRequest.objects.filter(
+        makerspace_id=gate.pk, export_attempt=gate.owner_id, status=SelfHostMoveRequest.Status.FAILED)
+    return _nothing if failed_move.exists() else None
+
+
+def _nothing():
+    """The run already recorded its own end."""

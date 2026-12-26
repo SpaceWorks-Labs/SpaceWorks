@@ -135,12 +135,13 @@ def _fail_and_reopen(job, code, detail, claimed):
     with transaction.atomic():
         if claimed:
             acquire_exclusive(job.makerspace_id)
-        export_services._fail_job(job, code, detail, delete_on_commit=True)
-        # An export that did complete keeps its freeze: cutover needs it.
-        if claimed and not DataExportJob.objects.filter(
-            pk=job.pk, status=DataExportJob.Status.AVAILABLE,
-        ).exists():
+        if claimed:
+            # An export that did complete keeps its freeze: cutover needs it.
+            if DataExportJob.objects.filter(pk=job.pk, status=DataExportJob.Status.AVAILABLE).exists():
+                return
+            # First: a frozen space refuses the write that records the failure.
             release_failed_run(claimed[0], actor=job.requested_by)
+        export_services._fail_job(job, code, detail, delete_on_commit=True)
 
 
 def claim_completed_export(*, migration_export, actor):

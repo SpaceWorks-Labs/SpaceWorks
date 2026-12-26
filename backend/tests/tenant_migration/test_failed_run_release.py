@@ -105,7 +105,8 @@ def test_the_sweep_fails_a_killed_capture_and_keeps_a_finished_export_frozen():
     captured, exported = make_space("killed-capture"), make_space("finished-export")
     capture = TenantDumpCapture.objects.create(
         makerspace=captured, requested_by=actor, source_deployment_identity={}, source_makerspace_id=captured.pk,
-        source_makerspace_slug=captured.slug, tenant_recipients=[], status=TenantDumpCapture.Status.CAPTURING)
+        source_makerspace_slug=captured.slug, tenant_recipients=[], source_encryption_mode=False,
+        status=TenantDumpCapture.Status.CAPTURING)
     source_gate.claim(captured, actor, owner_id=capture.pk, purpose=SourceMigrationGate.Purpose.COPY_CAPTURE)
     SourceMigrationGate.objects.filter(pk=captured.pk).update(lease_expires_at=timezone.now() - timedelta(minutes=1))
     job = _export(exported, actor, status=DataExportJob.Status.AVAILABLE)

@@ -21,7 +21,7 @@ def install(monkeypatch, *, state, paid=False):
     monkeypatch.setattr(unpublish_module, "mutation", mutation)
     monkeypatch.setattr(unpublish_module, "command", lambda *a, run, **k: run())
     monkeypatch.setattr(unpublish_module, "ResultPublicationState", states)
-    for name in ("HackathonPrizePayout", "HackathonPrizeShare"):
+    for name in ("HackathonPrizePayout", "HackathonPrizeShare", "HackathonPrizeOutcome"):
         model = Mock()
         model.objects.filter.return_value.exists.return_value = paid
         monkeypatch.setattr(unpublish_module, name, model)

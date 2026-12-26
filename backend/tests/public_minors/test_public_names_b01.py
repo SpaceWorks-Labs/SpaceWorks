@@ -38,6 +38,12 @@ class Gifts(list):
     def filter(self, **kw):
         return self
 
+    def exclude(self, **kw):
+        return self
+
+    def values_list(self, *fields):
+        return []
+
     def values(self, *fields):
         return self
 
@@ -62,4 +68,5 @@ def test_campaign_supporters(monkeypatch):
     monkeypatch.setattr(donation_models.Donation, "objects", gifts)
     monkeypatch.setattr(wall, "public_display_name_for_snapshot", lambda name, user: name)
     monkeypatch.setattr(wall, "minors_without_consent", lambda ids: {9})
-    assert wall.supporters(object())["supporters"] == ["Asha"]
+    monkeypatch.setattr(wall, "returned_amounts", lambda space, gifts: {})  # nothing was sent back
+    assert wall.supporters(fake(makerspace_id=1))["supporters"] == ["Asha"]

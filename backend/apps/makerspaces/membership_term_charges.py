@@ -38,10 +38,10 @@ def raise_term_start(actor, term):
             if Payment.objects.filter(**lookup).exists():
                 raise IntegrityError("term charge already recorded")
             # Decision 223 (k): approved volunteer hours reduce this charge as a recorded, audited credit.
+            from apps.makerspaces.membership_plan_types import term_days
             from apps.makerspaces.volunteer_credit import reduce_charge, stamp_applied
             currency = term.currency or term.plan.currency
-            days = (term.ends_at - term.starts_at).days if term.ends_at else 365
-            amount, used = reduce_charge(space, membership.user, term.price, currency, term_days=days or 1)
+            amount, used = reduce_charge(space, membership.user, term.price, currency, term_days=term_days(space, term))
             if amount <= 0:
                 stamp_applied(actor, space, used, None)
                 # Same record as a covered renewal: which term the consumed credits paid for.

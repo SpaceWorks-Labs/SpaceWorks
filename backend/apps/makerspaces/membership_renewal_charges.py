@@ -56,10 +56,10 @@ def raise_renewal(term):
                     if Payment.objects.filter(**lookup).exists():
                         raise IntegrityError("renewal charge already recorded")
                     # Decision 223 (k): approved volunteer hours reduce the renewal as a recorded credit.
+                    from apps.makerspaces.membership_plan_types import term_days
                     from apps.makerspaces.volunteer_credit import reduce_charge, stamp_applied
-                    days = (locked.ends_at - locked.starts_at).days if locked.ends_at else 365
                     amount, used = reduce_charge(space, membership.user, plan.renewal_price, plan.currency,
-                                                 term_days=days or 1)
+                                                 term_days=term_days(space, locked))
                     if amount <= 0:
                         # Volunteer credit covered the whole renewal: no debt, so no Payment (the ledger is
                         # append-only and payments are positive). A covered marker on the term tells the

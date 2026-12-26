@@ -40,6 +40,16 @@ def term_end(plan, starts_at):
     return interval_end(plan, starts_at)
 
 
+def term_days(makerspace, term):
+    """Whole days of a term on the space's own clock, at least 1; 365 without an end. Terms run by the calendar,
+    so a term over the spring clock change is an hour short in real time but not a day shorter."""
+    if not term.ends_at:
+        return 365
+    from apps.makerspaces.local_time import to_local
+    starts, ends = (to_local(makerspace, at).replace(tzinfo=None) for at in (term.starts_at, term.ends_at))
+    return max((ends - starts).days, 1)
+
+
 def require_openable(plan, starts_at):
     """Refuse a term that would end before it starts (a fixed date already passed)."""
     if term_end(plan, starts_at) <= starts_at:

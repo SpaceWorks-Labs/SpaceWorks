@@ -145,16 +145,19 @@ def test_default_bucket_is_idempotent_and_rejects_ineligible_machines():
 
     machine.status = Machine.Status.RUNNING
     machine.save(update_fields=["status"])
-    with pytest.raises(Exception, match="active idle"):
+    assert get_or_create_default_bucket(machine).pk == first.pk  # requests may queue while the machine runs
+    machine.status = Machine.Status.MAINTENANCE
+    machine.save(update_fields=["status"])
+    with pytest.raises(Exception, match="active machine in service"):
         get_or_create_default_bucket(machine)
     machine.status, machine.is_active = Machine.Status.IDLE, False
     machine.save(update_fields=["status", "is_active"])
-    with pytest.raises(Exception, match="active idle"):
+    with pytest.raises(Exception, match="active machine in service"):
         get_or_create_default_bucket(machine)
     other = make_space("service-default-bucket-other")
     machine.is_active = True
     machine.save(update_fields=["is_active"])
-    with pytest.raises(Exception, match="active idle"):
+    with pytest.raises(Exception, match="active machine in service"):
         get_or_create_default_bucket(machine, makerspace=other)
 
 

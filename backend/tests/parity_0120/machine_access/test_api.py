@@ -31,7 +31,9 @@ def test_space_manager_grants_lists_and_revokes_over_http():
     listed = api.get(url).json()
     assert listed["count"] == 1 and listed["results"][0]["status"] == "live"
     pk = listed["results"][0]["id"]
-    assert api.post(reverse("admin-machine-access-revoke", args=[pk])).status_code == 200
+    revoke = reverse("admin-machine-access-revoke", args=[pk])
+    assert api.post(revoke, {}, format="json").status_code == 400  # decision 2137: a revocation says why
+    assert api.post(revoke, {"reason": "Left the course"}, format="json").status_code == 200
     assert api.get(url).json()["count"] == 0
     assert api.get(url, {"status": "revoked"}).json()["count"] == 1
     assert AuditLog.objects.filter(action__startswith="machine_access.").count() == 2

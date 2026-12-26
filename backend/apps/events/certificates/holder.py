@@ -2,8 +2,9 @@
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 
-from apps.core.lock_order import lock_makerspaces
 from apps.audit.services import record
+from apps.core.closing_receipt import closing_receipt
+from apps.core.lock_order import lock_makerspaces
 from apps.events.models_certificates import EventAttendanceCertificate
 from .merge import frozen_merge, kind_title
 from .rendering import verification_url
@@ -68,15 +69,15 @@ def set_holder_name(row, *, actor, show):
     return locked
 
 
-@transaction.atomic
+# A download changes nothing in the space, so both work while it is being backed up or moved; the platform's log
+# keeps the row then.
 def record_png(row, *, actor):
-    lock_makerspaces((row.event.makerspace_id,), role="write")
-    record(actor, "event.certificate_png_downloaded", makerspace=row.event.makerspace, target=row,
-           meta={"revision": row.revision})
+    with closing_receipt(row.event.makerspace_id) as receipt:
+        record(actor, "event.certificate_png_downloaded", makerspace=receipt.space, target=row,
+               meta={"revision": row.revision})
 
 
-@transaction.atomic
 def record_share_image(row, *, actor):
-    lock_makerspaces((row.event.makerspace_id,), role="write")
-    record(actor, "event.certificate_share_image_downloaded", makerspace=row.event.makerspace, target=row,
-           meta={"revision": row.revision})
+    with closing_receipt(row.event.makerspace_id) as receipt:
+        record(actor, "event.certificate_share_image_downloaded", makerspace=receipt.space, target=row,
+               meta={"revision": row.revision})

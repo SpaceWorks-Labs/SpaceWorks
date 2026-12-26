@@ -1,10 +1,14 @@
-"""A read that leaves an audit row holds the space first, and a closed space writes none. No database."""
+"""A read that leaves an audit row holds the space first, and a closed space writes none. No database.
+
+A certificate download still works while the space is copied: the platform's log keeps its row.
+"""
 from contextlib import nullcontext
 from types import SimpleNamespace as NS
 
 import pytest
 from rest_framework.exceptions import NotFound
 
+from apps.core import closing_receipt
 from apps.events import approval_digest, tasks_assets, views_staff_lists
 from apps.events.certificates import holder
 from apps.events.judging import views_e_b4
@@ -18,7 +22,7 @@ EVENT = NS(pk=3, makerspace_id=7, makerspace=SPACE)
 
 @pytest.fixture
 def steps(monkeypatch):
-    state = NS(refusal=None, taken=[])
+    state = NS(refusal=None, taken=[], spaces=[])
 
     def lock(ids, *, role, **_):
         assert role == "write" and ids in ((7,), 7)
@@ -28,12 +32,15 @@ def steps(monkeypatch):
         return SPACE
 
     monkeypatch.setattr(gate_runtime, "tenant_write", lambda pk: nullcontext())
-    monkeypatch.setattr(holder.transaction, "atomic", nullcontext)
-    for module in (holder, views_staff_lists, views_e_b4):
+    monkeypatch.setattr(closing_receipt.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(closing_receipt, "lock_makerspace_rows",
+                        lambda ids, *, role, no_key: NS(get=lambda: lock(ids, role=role)))
+    monkeypatch.setattr(holder, "record", lambda *args, makerspace, **kwargs: (
+        state.taken.append("audit"), state.spaces.append(makerspace)))
+    for module in (views_staff_lists, views_e_b4):
         monkeypatch.setattr(module, "lock_makerspaces", lock)
     monkeypatch.setattr(approval_digest, "lock_makerspace", lock)
-    for module, name in ((holder, "record"), (views_staff_lists, "record"), (approval_digest, "record"),
-                         (views_e_b4, "audit")):
+    for module, name in ((views_staff_lists, "record"), (approval_digest, "record"), (views_e_b4, "audit")):
         monkeypatch.setattr(module, name, lambda *args, **kwargs: state.taken.append("audit"))
     return state
 
@@ -72,7 +79,15 @@ def test_a_download_is_recorded_while_the_space_is_held(steps, monkeypatch, down
     assert steps.taken == ["lock", "audit"]
 
 
-@pytest.mark.parametrize("download", [certificate, share_image, staff_list, scores])
+@pytest.mark.parametrize("download", [certificate, share_image])
+@pytest.mark.parametrize("refusal,kept_by", [(None, SPACE), (SourceMigrationGateClosed("copying"), None)])
+def test_a_certificate_download_works_while_the_space_is_copied(steps, monkeypatch, download, refusal, kept_by):
+    steps.refusal = refusal
+    download(monkeypatch)
+    assert steps.spaces == [kept_by]
+
+
+@pytest.mark.parametrize("download", [staff_list, scores])
 def test_a_space_that_takes_no_rows_gets_none(steps, monkeypatch, download):
     steps.refusal = SourceMigrationGateClosed("copying")
     with pytest.raises(SourceMigrationGateClosed):

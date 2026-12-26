@@ -87,8 +87,10 @@ def tenant_import(job):
 
 
 def evidence(state, space, *, recovered=False):
+    from apps.makerspaces.servability import is_servable
+    # An archived space finishes a started expiry, so its alert opens and closes too.
     safely(space=space, integration="evidence_storage", kind="cleanup", event="evidence_cleanup_failed",
-        source=state, recovered=recovered)
+        source=state, recovered=recovered, archived_cleanup=not is_servable(space))
 
 
 def evidence_receipt(receipt, *, recovered=False):

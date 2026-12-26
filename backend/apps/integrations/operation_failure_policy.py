@@ -10,7 +10,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
-from apps.core.lock_order import enter_pii_fence, lock_makerspaces
+from apps.core.lock_order import enter_pii_fence, lock_makerspace_rows, lock_makerspaces
 
 logger = logging.getLogger(__name__)
 COOLDOWN = timedelta(hours=6)
@@ -18,11 +18,14 @@ ESCALATE = timedelta(hours=24)
 SOURCE = "operations.attention"
 
 
-def _lock(space, key):
+def _lock(space, key, *, archived_cleanup=False):
     # The audit FK needs level 2 before the per-incident serialization.
     tenant_ids = (space.pk,) if space is not None else ()
     enter_pii_fence(tenant_ids)
-    lock_makerspaces(tenant_ids, role="write", for_pii=True)
+    if archived_cleanup:
+        list(lock_makerspace_rows(tenant_ids, role="write", no_key=True, archived_cleanup=tenant_ids))
+    else:
+        lock_makerspaces(tenant_ids, role="write", for_pii=True)
     digest = sha256(f"attention:{space.pk if space else 'platform'}:{key}".encode()).digest()
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [int.from_bytes(digest[:8], "big", signed=True)])
@@ -46,16 +49,17 @@ def _queue(incident, *, escalation=False, cause=""):
 
 @transaction.atomic
 def observe(*, space=None, integration, kind, event="delivery_attention_required", source=None, recovered=False,
-            about_space=None, cause=""):
+            about_space=None, cause="", archived_cleanup=False):
     """``about_space`` names the space a platform alert is about; the space itself is not told.
 
     ``cause`` is a key of ``operational_notice_settings.CAUSES``: why it happened, when no failed row says so.
+    ``archived_cleanup`` is for work an archived space still has to finish; the caller holds that space already.
     """
     from .notification_catalog_operations import EVENTS, PLATFORM_EVENTS
     if event not in EVENTS + PLATFORM_EVENTS or event == "quota_warning":
         raise ValueError("Unknown operational failure event")
     key = sha256(f"{integration}:{kind}".encode()).hexdigest()
-    _lock(space, key)
+    _lock(space, key, archived_cleanup=archived_cleanup)
     rows = _rows(space, key)
     latest = rows.filter(action__in=["operations.failure_opened", "operations.failure_recovered"]).order_by("-pk").first()
     opened = latest if latest and latest.action == "operations.failure_opened" else None

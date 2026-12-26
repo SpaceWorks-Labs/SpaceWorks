@@ -68,11 +68,17 @@ def recover_interrupted_expiries(*, now):
         makerspace = spaces.get(pk)
         if makerspace is None:
             continue
-        with fanout_tenant_write(makerspace.pk, operation="evidence_object_expiry", counts={}) as admitted:
-            if not admitted:
-                continue
-            tried, done = _settle_space(makerspace, now=now, run_id=run_id,
-                                        limit=max(1, left // (len(turn) - index)))
+        try:
+            with fanout_tenant_write(makerspace.pk, operation="evidence_object_expiry", counts={}) as admitted:
+                if not admitted:
+                    continue
+                tried, done = _settle_space(makerspace, now=now, run_id=run_id,
+                                            limit=max(1, left // (len(turn) - index)))
+        except Exception as exc:  # one failing space never stops the others, nor the expiry after this
+            raise_if_fenced(exc)
+            logger.warning("evidence_recovery_space_failed", exc_info=log_traceback(),
+                           extra={"makerspace_id": makerspace.pk, "error_type": type(exc).__name__})
+            continue
         left, settled = left - tried, settled + done
     return settled
 

@@ -22,7 +22,7 @@ def test_every_finance_area_keeps_all_currency_totals_separate(monkeypatch, area
             for currency, value in [("usd", 1), ("kwd", 2), ("jpy", 3)] for column in COLUMNS]
     # Replace source rows only: all product grouping and addition code executes.
     monkeypatch.setattr(finance, "_spaces", lambda makerspace_id: [space])
-    monkeypatch.setattr(finance, "money_rows", lambda space, date_range: iter(rows))
+    monkeypatch.setattr(finance, "money_rows", lambda space, date_range, payer_ids: iter(rows))
     monkeypatch.setattr(finance, "_type_names", lambda ids: {})
     if area:
         builder = getattr(finance, "build_" + area.replace("-", "_"))
@@ -98,7 +98,7 @@ def test_event_finance_keeps_each_currency_on_a_separate_row(money_world, monkey
     rows = [MoneyRow(at=at, column="income", domain="events", currency=currency,
                     amount=Decimal(value), event_id=event.pk)
             for currency, value in [("usd", 1), ("kwd", 2), ("jpy", 300)]]
-    monkeypatch.setattr(finance, "money_rows", lambda space, date_range: iter(rows))
+    monkeypatch.setattr(finance, "money_rows", lambda space, date_range, payer_ids: iter(rows))
     result = finance.event_finance(w.space, event_id=event.pk)
     assert [(row["event_id"], row["currency"], row["income"], row["net"]) for row in result] == [
         (event.pk, "jpy", Decimal(300), Decimal(300)), (event.pk, "kwd", Decimal(2), Decimal(2)),

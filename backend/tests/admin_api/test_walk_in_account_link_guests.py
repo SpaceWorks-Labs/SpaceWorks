@@ -57,6 +57,14 @@ def test_password_sign_in_off_sends_nothing_and_an_older_link_changes_nothing(gu
     assert person.is_walk_in
 
 
+def test_a_switched_off_record_gets_no_mail(guest, mails):  # noqa: F811
+    world, person = guest
+    type(person).objects.filter(pk=person.pk).update(is_active=False)
+    refused = _send(world.boss, world.space, person)
+    assert (refused.status_code, refused.data["code"]) == (409, "account_link_not_possible")
+    assert mails == []
+
+
 @pytest.mark.parametrize("change", [{"email": "corrected@example.test"}, {"is_active": False}])
 def test_a_change_before_the_lock_undoes_the_whole_step(guest, mails, monkeypatch, change):  # noqa: F811
     world, person = guest

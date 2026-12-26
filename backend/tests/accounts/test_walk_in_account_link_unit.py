@@ -1,5 +1,6 @@
 """persona-fx-borrowers F7 without a database: the real token, link and redeem checks with stubbed rows."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -70,6 +71,18 @@ def test_password_sign_in_off_stops_the_sending_and_an_older_link(person, monkey
         link.send(None, SimpleNamespace(pk=3), 7, "manage_members")
     assert caught.value.status_code == 409 and caught.value.detail["code"] == "account_link_password_off"
     assert _refused(token) == "account_link_password_off"
+
+
+def test_a_switched_off_record_is_refused_before_a_mail(person, monkeypatch):
+    monkeypatch.setattr(link.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(link, "lock_makerspace", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(link, "_walk_in_of", lambda *_args: 7)
+    monkeypatch.setattr(link.User.objects, "select_for_update", lambda: link.User.objects)
+    monkeypatch.setattr(link, "_mail", lambda *_args: pytest.fail("a link that can never work"))
+    person.is_active = False
+    with pytest.raises(link.AccountLinkError) as caught:
+        link.send(None, SimpleNamespace(pk=3), 7, "manage_members")
+    assert caught.value.status_code == 409 and caught.value.detail["code"] == "account_link_not_possible"
 
 
 def test_a_switched_off_record_gets_no_account(person):

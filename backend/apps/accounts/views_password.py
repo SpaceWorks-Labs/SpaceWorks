@@ -201,7 +201,9 @@ class ResetPasswordConfirmView(APIView):
         tags=["Auth"],
         summary="Confirm a context-bound OTP (legacy UID/token links are member-only)",
         description="`account_link` + `new_password`: a walk-in's link from the desk (decision 2136) sets the first "
-                    "password and makes the person record an account; 400 `account_link_invalid` when used, replaced or expired.",
+                    "password and makes the person record an account; 400 `account_link_invalid` when used, replaced or expired, "
+                    "`account_link_address_taken` when the address has an account by now, `account_link_password_off` "
+                    "while password sign-in is off.",
         auth=[],
         request=CONFIRM_REQUEST_SCHEMA,
         responses={

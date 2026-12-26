@@ -98,10 +98,10 @@ def send(actor, makerspace, user_id, action):
         # The space before the person: the audit entry below refers to it, and membership writers lock it first.
         lock_makerspace(makerspace.pk, role="write", no_key=True)
         user = User.objects.select_for_update().get(pk=_walk_in_of(makerspace, user_id, actor, action))
-        if not user.is_walk_in or not (user.email or "").strip():
+        if not user.is_active or not user.is_walk_in or not (user.email or "").strip():
             raise AccountLinkError("account_link_not_possible", gettext(
-                "An account link goes only to a walk-in with an e-mail address. "
-                "The platform administrator can add or correct the address."), 409)
+                "An account link goes only to a walk-in whose record is active and has an e-mail address. "
+                "The platform administrator can change both."), 409)
         recent = AuditLog.objects.filter(action=SENT, target_id=str(user.pk),
                                          created_at__gt=timezone.now() - timedelta(days=1)).count()
         if recent >= SENDS_PER_DAY:

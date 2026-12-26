@@ -40,7 +40,7 @@ class WalkInAccountLinkView(APIView):
 
     @extend_schema(
         tags=["Admin memberships"], summary="Send a walk-in the link to make their own account", request=None,
-        description="For a walk-in of this space, a member or a guest-pass holder, with an e-mail address (409 "
+        description="For a walk-in of this space, a member or a guest-pass holder, with an active record and an e-mail address (409 "
                     "`account_link_not_possible` otherwise; 409 `account_link_password_off` while password sign-in is off). "
                     "Mails a single-use link for 72 hours; choosing the password there makes the same person record an "
                     "account. Every earlier link ends. At most five a day per person (429 `account_link_limit`). The "

@@ -1,13 +1,19 @@
 """The data that a migration would refuse is named before the site is closed."""
+import re
 import sqlite3
+from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
 from apps.makerspaces.migration_support.upgrade_preflight import (
     NEWLY_RESERVED, held_address_warnings, role_rule_problems,
 )
-from apps.makerspaces.migration_support.duplicate_places import cancel_extra_places, duplicate_place_notice
+from apps.makerspaces.migration_support.duplicate_places import (
+    cancel_extra_places, duplicate_place_notice, open_refund_cases,
+)
 from apps.makerspaces.migration_support.upgrade_preflight_records import duplicate_app_problems, old_archive_notice
 from apps.makerspaces.public_profile_reserved import RESERVED_SEGMENTS
 
@@ -61,7 +67,7 @@ def test_the_attended_place_is_kept_and_the_operator_is_told():
     assert lines[1:] == ["  event 5 (Soldering night): asha, keeps registration 12 (attended)",
                          "  event 5 (Soldering night): asha, cancels registration 9 (registered); "
                          "its unpaid charge is cancelled"]
-    assert cancel_extra_places(_Cursor(database), True) == 1
+    assert len(cancel_extra_places(_Cursor(database), True)) == 1
     assert statuses(database) == {9: "cancelled", 12: "attended", 13: "registered"}
 
 
@@ -81,7 +87,7 @@ def test_cancelled_places_and_places_without_an_account_are_left_alone():
     database = places([(9, 5, 1, "cancelled"), (12, 5, 1, "registered"),
                        (13, 5, None, "registered"), (14, 5, None, "registered")])
     assert duplicate_place_notice(database.cursor(), False) == []
-    assert cancel_extra_places(_Cursor(database), False) == 0
+    assert cancel_extra_places(_Cursor(database), False) == []
 
 
 @pytest.mark.parametrize("status", ["attended", "registered"])
@@ -92,30 +98,40 @@ def test_a_paid_place_never_loses_to_an_unpaid_one(status):
     assert charge_statuses(database) == {1: "canceled", 2: "paid_offline"}
 
 
-def test_a_second_paid_place_stays_paid_and_is_marked_cancelled_for_the_refund_sweep(caplog):
+def test_a_second_paid_place_stays_paid_and_is_marked_cancelled():
     database = places([(1, 5, 1, "attended"), (2, 5, 1, "registered")], paid=[1, 2])
-    assert "a refund is offered for staff to decide" in duplicate_place_notice(database.cursor(), True)[2]
-    cancel_extra_places(_Cursor(database), True)
+    assert "a refund case is opened for staff to decide" in duplicate_place_notice(database.cursor(), True)[2]
+    lines = cancel_extra_places(_Cursor(database), True)
     assert charge_statuses(database) == {1: "paid_offline", 2: "paid_offline"}
     stamps = dict(database.execute("SELECT id, cancelled_at FROM events_eventregistration"))
     assert stamps[1] is None and stamps[2]
-    assert "registration 2; charges: 102 (paid_offline)" in caplog.text and "asha" not in caplog.text
+    assert lines == ["SpaceWorks pre-1.0 repair: cancelled extra event registration 2; charges: 102 (paid_offline)"]
 
 
-def test_each_cancelled_charge_is_logged_with_its_registration(caplog):
+def test_the_updater_shows_each_cancelled_registration_with_its_charge():
+    """The migrate container is removed; the updater keeps only what its filter lets through."""
     database = places([(1, 5, 1, "attended"), (2, 5, 1, "registered")], charged=[2])
+    lines = cancel_extra_places(_Cursor(database), True)
+    cleanup = (ROOT / "scripts/cleanup-run-once.sh").read_text(encoding="utf-8")
+    shown = re.search(r"awk '/\^([^']*)/'", cleanup)[1].replace("\\.", ".")
+    assert lines and all(line.startswith(shown) for line in lines)
+    assert lines[0].endswith("registration 2; charges: 102 (was pending, now canceled)") and "asha" not in lines[0]
+
+
+def test_each_paid_place_that_was_cancelled_gets_one_full_refund_case():
+    database = places([(1, 5, 1, "attended"), (2, 5, 1, "registered"), (3, 5, 2, "cancelled")], paid=[1, 2, 3])
+    database.execute("CREATE TABLE payments_refundcase (payment_id integer)")
     cancel_extra_places(_Cursor(database), True)
-    assert "registration 2; charges: 102 (was pending, now canceled)" in caplog.text
-
-
-def test_refund_cases_exist_before_the_places_are_cancelled():
-    """The sweep ignores cancellations older than the refund cases (their migration's apply time)."""
-    from django.db.migrations.loader import MigrationLoader
-
-    graph = MigrationLoader(None).graph
-    graph.ensure_not_cyclic()
-    plan = graph.forwards_plan(("events", "0043_events_programme_backfills"))
-    assert ("payments", "0023_refund_cases") in plan
+    database.execute("UPDATE events_eventregistration SET cancelled_at = 'earlier' WHERE id = 3")  # no second place
+    models = {name: MagicMock() for name in ("Payment", "Refund", "RefundCase")}
+    models["Payment"].objects.get.return_value = SimpleNamespace(amount=Decimal("20"), currency="usd")
+    models["Refund"].objects.filter.return_value.values_list.return_value = [Decimal("5")]
+    models["RefundCase"].objects.create.return_value = SimpleNamespace(pk=7)
+    lines = open_refund_cases(SimpleNamespace(get_model=lambda _app, name: models[name]), database.cursor())
+    made = models["RefundCase"].objects.create.call_args.kwargs
+    assert (made["payment_id"], made["kind"], made["reason_code"], made["due_amount"]) == (
+        102, "due", "staff_cancelled", Decimal("15"))
+    assert models["RefundCase"].objects.create.call_count == 1 and "refund case 7" in lines[0]
 
 
 def records(rows_sql, table, columns):
@@ -164,6 +180,15 @@ def test_a_rule_for_a_custom_role_is_named_with_the_remedy():
     lines = role_rule_problems(data)
     assert "named people" in lines[0]
     assert lines[1:] == ["  rule 3, space North Lab: hardware / requested to the role Laser helpers"]
+
+
+def test_the_refund_cases_are_opened_after_the_places_are_cancelled():
+    from django.db.migrations.loader import MigrationLoader
+
+    graph = MigrationLoader(None).graph
+    graph.ensure_not_cyclic()
+    plan = graph.forwards_plan(("payments", "0067_duplicate_place_refund_cases"))
+    assert ("events", "0043_events_programme_backfills") in plan
 
 
 def test_the_updater_asks_before_it_stops_the_app():

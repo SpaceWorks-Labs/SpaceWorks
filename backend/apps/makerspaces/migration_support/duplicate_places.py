@@ -5,13 +5,11 @@ a paid charge, then attended, then a certificate, then an open charge, then regi
 waiting for approval, then the oldest. A paid place therefore never loses to an unpaid one.
 
 The cancelled place gets ``cancelled_at``, and its unpaid charge is cancelled. A second paid place stays
-paid; the refund sweep offers it back in full (``events.refund_sweep.cancel_reason``). Certificates and
-check-in times stay as they are.
+paid, and ``payments.0067`` opens a full refund case for it, which staff approve or decline. Certificates and
+check-in times stay as they are. The updater shows the lines that start with ``REPORT_PREFIX``.
 """
 
-import logging
-
-logger = logging.getLogger(__name__)
+from apps.makerspaces.migration_support.early_release import REPORT_PREFIX
 
 # The statuses of which the new rule allows one for each person and event.
 LIVE = "('pending_approval', 'registered', 'waitlisted', 'attended')"
@@ -42,9 +40,10 @@ def ranked_places(money):
 
 
 def cancel_extra_places(cursor, money):
-    """Cancel every extra place and its unpaid charge; one log line each. Returns how many places."""
+    """Cancel every extra place and its unpaid charge. Returns one report line for each place: ids only."""
     cursor.execute(f"SELECT ranked.id FROM ({ranked_places(money)}) ranked WHERE ranked.place > 1 ORDER BY ranked.id")
     losers = [row[0] for row in cursor.fetchall()]
+    lines = []
     for pk in losers:
         cursor.execute("UPDATE events_eventregistration SET status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP"
                        " WHERE id = %s", [pk])
@@ -55,10 +54,46 @@ def cancel_extra_places(cursor, money):
             charges = cursor.fetchall()
             cursor.execute("UPDATE payments_payment SET status = 'canceled', updated_at = CURRENT_TIMESTAMP"
                            " WHERE subject_type = 'event_registration' AND subject_id = %s AND status = 'pending'", [pk])
-        logger.warning("Cancelled extra event registration %s; charges: %s", pk, ", ".join(
-            f"{charge} ({'was pending, now canceled' if status == 'pending' else status})"
-            for charge, status in charges) or "none")
-    return len(losers)
+        named = ", ".join(f"{charge} ({'was pending, now canceled' if status == 'pending' else status})"
+                          for charge, status in charges) or "none"
+        lines.append(f"{REPORT_PREFIX}cancelled extra event registration {pk}; charges: {named}")
+    return lines
+
+
+def open_refund_cases(apps, cursor):
+    """A full refund case, the one a staff cancellation gets, for each paid place the update cancelled.
+
+    Only the update itself has set ``cancelled_at`` on a 0.9.x server. Nothing is paid back here.
+    """
+    cursor.execute(f"""
+        SELECT r.id, own.id FROM events_eventregistration r
+        JOIN payments_payment own ON own.subject_type = 'event_registration' AND own.subject_id = r.id
+        WHERE r.status = 'cancelled' AND r.cancelled_at IS NOT NULL AND r.member_id IS NOT NULL
+          AND own.status IN ('paid_online', 'paid_offline')
+          AND NOT EXISTS (SELECT 1 FROM payments_refundcase c WHERE c.payment_id = own.id)
+          AND EXISTS (SELECT 1 FROM events_eventregistration kept
+                      JOIN payments_payment p ON p.subject_type = 'event_registration' AND p.subject_id = kept.id
+                      WHERE kept.event_id = r.event_id AND kept.member_id = r.member_id AND kept.status IN {LIVE}
+                        AND p.status IN ('paid_online', 'paid_offline'))
+        ORDER BY r.id, own.id
+    """)
+    found = cursor.fetchall()
+    lines = []
+    for registration, pk in found:
+        Payment, Refund, Case = (apps.get_model("payments", name) for name in ("Payment", "Refund", "RefundCase"))
+        payment = Payment.objects.get(pk=pk)
+        returned = sum(Refund.objects.filter(payment_id=pk, status__in=("pending", "succeeded"))
+                       .values_list("amount", flat=True))
+        balance = payment.amount - returned
+        if balance <= 0:
+            continue
+        case = Case.objects.create(
+            payment_id=pk, kind="due", area="events", reason_code="staff_cancelled", due_amount=balance,
+            policy_snapshot={"rule": "staff_cancelled_full", "currency": payment.currency,
+                             "paid": str(payment.amount), "already_refunded": str(returned), "balance": str(balance)})
+        lines.append(f"{REPORT_PREFIX}refund case {case.pk} opened for cancelled event registration {registration} "
+                     f"(charge {pk}); staff approve or decline it")
+    return lines
 
 
 def duplicate_place_notice(cursor, money):
@@ -79,7 +114,7 @@ def duplicate_place_notice(cursor, money):
         verb = "keeps" if place == 1 else "cancels"
         follow = ""
         if place > 1 and paid:
-            follow = "; it was paid too, so a refund is offered for staff to decide"
+            follow = "; it was paid too, so a refund case is opened for staff to decide"
         elif place > 1 and unpaid:
             follow = "; its unpaid charge is cancelled"
         lines.append(f"  event {event} ({title}): {username}, {verb} registration {pk} ({status}){follow}")

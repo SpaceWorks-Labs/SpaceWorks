@@ -44,6 +44,9 @@ SAFE = {
         makerspaces.0125_shop_manager_role_schema makerspaces.0141_fundraising_role_schema
         presence.0009_rollback_defaults
     """,
+    "only adds rows, after events.0043 has settled the places; it refuses nothing": """
+        payments.0067_duplicate_place_refund_cases
+    """,
     "widens money columns, which every old value fits": """
         bookings.0030_money_three_decimals events.0092_money_three_decimals inventory.0022_money_three_decimals
         machines.0037_money_three_decimals maintenance.0012_money_three_decimals

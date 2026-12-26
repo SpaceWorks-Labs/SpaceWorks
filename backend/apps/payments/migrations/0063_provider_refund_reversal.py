@@ -19,13 +19,15 @@ LATE_FAILURE = """IF NEW.amends_id IS NOT NULL THEN
       END IF;
     END IF;"""
 assert MANUAL_ONLY in PREVIOUS
+# The reverse puts back the direct predecessor, 0053. The forward text stays as servers applied it.
+BEFORE = import_module("apps.payments.migrations.0053_capture_refund_balances").GUARD
 
 
 class Migration(migrations.Migration):
     dependencies = [("payments", "0062_submission_fee_generation")]
 
     operations = [
-        migrations.RunSQL(PREVIOUS.replace(MANUAL_ONLY, LATE_FAILURE), PREVIOUS),
+        migrations.RunSQL(PREVIOUS.replace(MANUAL_ONLY, LATE_FAILURE), BEFORE),
         migrations.AlterField(
             model_name="refundcase",
             name="reason_code",

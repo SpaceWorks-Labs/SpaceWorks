@@ -119,8 +119,8 @@ def migration_bodies():
              ("0053_capture_refund_balances", "GUARD"),
              ("0055_event_money_snapshots", "IMMUTABLE"),
              ("0057_programme_charge_generation", "GUARD"),
-             # 0066 leaves returned second captures out of the counted sum; every RAISE rule is the same.
-             ("0066_manual_refund_guard_captures", "GUARD_SQL"))
+             # The current refund guard: 0066 to 0069 changed conditions; the refusal messages are listed here.
+             ("0069_refund_guard_capture_key_frozen", "GUARD_SQL"))
     texts = []
     for module, attr in specs:
         sql = getattr(import_module(prefix + module), attr)

@@ -3,9 +3,10 @@
 Money that arrived a second time (`capture_payment_key`) is returned on its own balance. `Refund.counted_total` already
 leaves it out; the guard counted it, so the desk's cash refund after such a return was refused by the database.
 """
+from importlib import import_module
+
 from django.db import migrations
 
-SEPARATE_CAPTURE = "      AND r.capture_payment_key = ''\n"
 GUARD_SQL = """
 CREATE OR REPLACE FUNCTION payments_manual_refund_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE charge payments_payment%ROWTYPE; previous payments_refund%ROWTYPE; counted numeric;
@@ -51,6 +52,11 @@ END; $$;
 """
 
 
+# The reverse puts back the direct predecessor, 0063.
+_late = import_module("apps.payments.migrations.0063_provider_refund_reversal")
+BEFORE = _late.PREVIOUS.replace(_late.MANUAL_ONLY, _late.LATE_FAILURE)
+
+
 class Migration(migrations.Migration):
     dependencies = [("payments", "0065_rollback_defaults")]
-    operations = [migrations.RunSQL(GUARD_SQL, GUARD_SQL.replace(SEPARATE_CAPTURE, ""))]
+    operations = [migrations.RunSQL(GUARD_SQL, BEFORE)]

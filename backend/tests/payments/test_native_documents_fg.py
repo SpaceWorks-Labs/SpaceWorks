@@ -37,4 +37,7 @@ def test_native_payer_download_rechecks_signature_owner_and_current_access(setti
     member = make_membership(owner, space)
     member.status = "revoked"
     member.save(update_fields=["status"])
-    assert client.get(grant).status_code == 403
+    # Decision 2382: a former member still reads their own old receipt; current access is the live account.
+    assert client.get(grant).status_code == 200
+    type(owner).objects.filter(pk=owner.pk).update(is_active=False)
+    assert client.get(grant).status_code in (401, 403)

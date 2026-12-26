@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,4 +44,13 @@ describe("StaffIncludedHours (C26)", () => {
     await vi.waitFor(() => expect(api.staffRequest).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
+});
+
+it("says that the hours could not be loaded, and never shows a zero balance", async () => {
+  api.staffRequest.mockReset().mockRejectedValueOnce(new StructuredApiError(503, { detail: "Service unavailable" }))
+    .mockResolvedValue({ member_id: 21, enabled: true, pools: [pool] });
+  wrap(<StaffIncludedHours makerspaceId={4} userId={21} />);
+  expect(await screen.findByText(/Couldn't load the included hours/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("7.5 of 10 h left this term")).toBeVisible();
 });

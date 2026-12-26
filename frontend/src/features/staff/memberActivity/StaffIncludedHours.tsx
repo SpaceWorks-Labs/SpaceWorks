@@ -2,7 +2,9 @@ import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
 
+import { ErrorText } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { hoursText } from "../../payments/IncludedHoursLine";
 
@@ -30,11 +32,13 @@ const poolLabel = (kind: IncludedHoursPool["kind"]) => (kind === "machine" ? t`M
  * C26: the member's included plan hours this term, from the same ledger the booking quote reads, so
  * the line can never disagree with a price. It disappears entirely when nothing applies: bookings or
  * membership off (`enabled: false`), no hours on the plan, or a viewer the server refuses (403/404),
- * and a failed read is never shown as "0 h left".
+ * and a failed read is never shown as "0 h left": it says so and offers another try.
  */
 export function StaffIncludedHours({ makerspaceId, userId, className = "" }: { makerspaceId: number; userId: number; className?: string }) {
   const balance = useMemberIncludedHours(makerspaceId, userId);
   const pools = (balance.data?.enabled ? balance.data.pools : []).filter(pool => pool.allowance_minutes > 0);
+  if (!balance.data && balance.error && isRetryable(balance.error))
+    return <ErrorText resource={t`the included hours`} onRetry={() => void balance.refetch()} />;
   if (!pools.length) return null;
   return <section className={`grid min-w-0 gap-1 ${className}`} aria-label={t`Included hours`}>
     <h3 className="title-section">{t`Included hours`}</h3>

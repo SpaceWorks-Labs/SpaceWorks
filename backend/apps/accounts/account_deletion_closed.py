@@ -56,6 +56,7 @@ def name_the_operator(rows):
     result = []
     for row in rows:
         why = closed.get(row["makerspace_id"])
+        row = {**row, "makerspace_paused": why == PAUSED}
         if why is None or (why in (PAUSED, READ_ONLY)
                            and row["code"] in ("makerspace_gated", "refund_in_progress")):  # these end by themselves
             result.append(row)

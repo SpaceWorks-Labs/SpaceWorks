@@ -24,8 +24,8 @@ export function AccountDeletionBlockers({ blockers, slug }: { blockers: Deletion
     const href = row.organization_id ? row.organization_url || "/admin/organizations"
       : row.code === "last_manager" ? base.replace(/\/member\/?$/, "/admin/members")
       : `${base}/${screen}`;
-    // A closed space has no pages of its own; only its charges can still be read and paid.
-    const link = row.makerspace_closed
+    // A paused space shows nothing at all. A closed one has no pages of its own; only its charges can still be read and paid.
+    const link = row.makerspace_paused ? null : row.makerspace_closed
       ? stillPayable.has(row.code) ? { href: "/member/archived", label } : null
       // Made without signing in, so the person's own loans page does not list it.
       : row.code === "active_loans_without_account"

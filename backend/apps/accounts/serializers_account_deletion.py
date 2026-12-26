@@ -15,6 +15,8 @@ class AccountDeletionBlockerSerializer(serializers.Serializer):
     detail = serializers.CharField()
     makerspace_closed = serializers.BooleanField(
         help_text="The space is archived, moved away or never opened: only the platform operator can end this.")
+    makerspace_paused = serializers.BooleanField(
+        help_text="The operator paused the space: it shows its members nothing, so link nowhere, not even for charges.")
 
 
 class AccountDeletionReauthSerializer(serializers.Serializer):

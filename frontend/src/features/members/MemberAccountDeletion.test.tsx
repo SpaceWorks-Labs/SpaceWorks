@@ -124,6 +124,14 @@ describe("account deletion", () => {
     expect(screen.getByRole("link", { name: "View charges" })).toHaveAttribute("href", "/member/archived");
   });
 
+  it("offers no way into a paused space, not even to charges and refunds", async () => {
+    for (const code of ["unpaid_charges", "refund_in_progress", "makerspace_gated"]) {
+      await blocked({ code, makerspace_paused: true });
+      expect(screen.getByText("What to do.").closest("li")!.querySelector("a")).toBeNull();
+      cleanup();
+    }
+  });
+
   it("handles a server-side race by showing refreshed blockers", async () => {
     const onDeleted = vi.fn();
     const original = mocks.request.getMockImplementation()!;

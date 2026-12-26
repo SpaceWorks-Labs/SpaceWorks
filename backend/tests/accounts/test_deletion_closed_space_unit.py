@@ -97,6 +97,15 @@ def test_a_paused_or_read_only_space_blocks_only_with_something_open_and_names_t
     assert "operator" not in rows["refund_in_progress", 7]["detail"]  # it settles by itself
 
 
+@pytest.mark.parametrize("why", ["paused", "read_only", "archived", "moved"])
+def test_every_row_of_a_paused_space_says_so_and_no_other_does(collect, why):
+    """A paused space shows its members nothing, so no screen links there, not even for charges (r7 F1)."""
+    rows = collect(account=[("active_loans", 7), ("unpaid_charges", 7), ("refund_in_progress", 7), ("active_loans", 8)],
+                   gated=[7], state={7: why})
+    assert {row["makerspace_paused"] for (_code, space), row in rows.items() if space == 7} == {why == "paused"}
+    assert rows["active_loans", 8]["makerspace_paused"] is False
+
+
 def test_no_space_loses_its_last_blocker(collect):
     assert set(collect(account=[("active_loans", 7)], state={7: "moved"})) == {("active_loans", 7)}
 

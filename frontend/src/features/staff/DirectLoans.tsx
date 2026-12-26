@@ -12,6 +12,7 @@ import { useBorrower } from "./handover/LoanPickers";
 import { ListLayout } from "../../components/layouts";
 import { useSearchParams } from "react-router-dom";
 import { staffRequest } from "../../lib/api";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 import { usePaginatedQuery } from "../../lib/usePaginatedQuery";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { DirectLoanList, type DirectLoan } from "./DirectLoanList";
@@ -104,13 +105,16 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
     enabled: tab !== "claim-codes",
   });
   const pastedQrPayloads = qrPayloads.split("\n").map((value) => value.trim()).filter(Boolean);
-  const validManualLines = lineRows.filter((line) => {
+  // A picked item whose quantity is emptied, 0 or unreadable stops the handout; it is never left out of it (line-web-04b r6).
+  const manualLines = lineRows.flatMap((line) => {
     const product = productById.get(Number(line.productId));
-    return Boolean(product) && product?.tracking_mode !== "individual" && Number(line.quantity) > 0;
+    return product && product.tracking_mode !== "individual" ? [{ product_id: product.id, quantity: parseIntegerDraft(line.quantity, 1).value }] : [];
   });
+  const validManualLines = manualLines.flatMap(({ product_id, quantity }) => quantity === null ? [] : [{ product_id, quantity }]);
+  const quantitiesValid = validManualLines.length === manualLines.length;
   const kits = useKitChecklist(`/admin/makerspace/${makerspace.id}/kit-checklist-preview`,
     { phase: "issue", qr_payloads: Array.from(new Set([...scanned.map((item) => item.payload), ...pastedQrPayloads])),
-      items: validManualLines.map((line) => ({ product_id: Number(line.productId), quantity: Number(line.quantity) })),
+      items: validManualLines,
       container_id: container.containerId ? Number(container.containerId) : null },
     featureEnabled(makerspace.enabled_features ?? [], "loans.kit_checklist") && Boolean(container.containerId || scanned.length || pastedQrPayloads.length || validManualLines.length));
   const handoutKey = useHandoutKey();
@@ -130,8 +134,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
             ...scanned.map((item) => item.payload),
             ...pastedQrPayloads,
           ])),
-          items: validManualLines
-            .map((line) => ({ product_id: Number(line.productId), quantity: Number(line.quantity) })),
+          items: validManualLines,
         }),
       }),
     onError: (error) => {
@@ -157,7 +160,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
   const closeHandout = () => { handoutKey.settle(); issue.reset(); clearHandout(); setGuided(false); };
   const canIssue =
     canStart && Boolean(borrowerId) &&
-    hasIssueContent &&
+    hasIssueContent && quantitiesValid &&
     issueEvidenceId !== null &&
     !issue.isPending && kits.ready;
   const addLine = () => {
@@ -215,7 +218,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
     qr={{ scanned, qrPayloads, onOpenScanner: () => { setScanError(""); setRepeated(false); setShowScanner(true); }, onRemoveScanned: removeScanned, onQrPayloadsChange: setQrPayloads }}
     evidence={{ uploadKey: issueUploadKey, makerspaceId: makerspace.id, disabled: issue.isPending, onUploaded: uploadedFor(attempt.current), remark: issueRemark, onRemarkChange: setIssueRemark }}>
         <KitChecklistCapture checklist={kits} />
-        <HandoutDueField makerspace={makerspace} value={due} onChange={setDue} query={{ borrowerId, productIds: validManualLines.map((line) => Number(line.productId)), targets: scanned.flatMap((item) => item.target ?? []), containerId: container.containerId }} />
+        <HandoutDueField makerspace={makerspace} value={due} onChange={setDue} query={{ borrowerId, productIds: validManualLines.map((line) => line.product_id), targets: scanned.flatMap((item) => item.target ?? []), containerId: container.containerId }} />
         {issueEvidenceId === null ? <p className="mt-3 text-sm text-muted">{t`Upload an issue photo before issuing.`}</p> : null}
         {!hasIssueContent ? <p className="mt-3 text-sm text-muted">{t`Add at least one item, QR payload, or container before issuing.`}</p> : null}
         {issue.error && !lost ? <p role="alert" className="mt-3 text-sm text-danger">{handoutRefusalText(issue.error)}</p> : null}

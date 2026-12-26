@@ -90,7 +90,10 @@ it("rejects a foreign tool and an unavailable tool and refuses quantities above 
   await addTool("Drill");
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "5" } });
   blocked("Next");
-  fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "" } });
+  // An emptied count stops the handout; only 0 leaves the tool out (line-web-04b r6).
+  fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "" } }); blocked("Next");
+  expect(screen.getByLabelText("Drill")).toHaveAccessibleDescription("Enter a number.");
+  fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "0" } });
   fireEvent.change(screen.getByLabelText("Type the tool code instead"), { target: { value: "TOOL" } });
   request.mockResolvedValue({ qr: { makerspace: 2 }, target: { type: "product", id: 2 }, allowed_actions: ["direct_handout"] });
   fireEvent.click(screen.getByText("Check tool QR")); await screen.findByText("Scan a tool from this makerspace.");

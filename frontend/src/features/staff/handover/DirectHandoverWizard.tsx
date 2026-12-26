@@ -1,6 +1,6 @@
 import { formatZonedDateTime, typedInstant } from "../../../lib/format";
 import { ph, plural, t } from "@lingui/core/macro";
-import { useContext, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FlowLayout } from "../../../components/layouts";
 import { Callout, type Action } from "../../../components/ui";
@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import QrScanner from "../../../components/ui/QrScanner";
 import { staffRequest } from "../../../lib/api";
 import { featureEnabled } from "../../../lib/features";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { handoutRefusalText } from "../lendingRefusals";
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
 import { StaffListContext } from "../StaffListContext";
@@ -56,8 +57,12 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   // Tools are found by a server search (UX-PRO R1); the ones picked here carry their quantity steppers.
   const [productRows, setProductRows] = useState<ProductOption[]>([]);
   const chosen = useBorrower(makerspace.id, borrower);
-  const items = Object.entries(selected).filter(([, count]) => count !== "" && Number(count) > 0).map(([id, count]) => ({ product_id: Number(id), quantity: Number(count) }));
-  const quantitiesValid = Object.entries(selected).every(([id, count]) => count === "" || (Number.isInteger(Number(count)) && Number(count) >= 0 && Number(count) <= (productRows.find(row => row.id === Number(id))?.available_quantity ?? 0)));
+  // Every picked tool keeps its own count: 0 leaves it out, an emptied or unreadable count stops the handout (line-web-04b r6).
+  const counts = productRows.map(row => ({ product_id: row.id, ...parseIntegerDraft(selected[row.id] ?? "", 0, row.available_quantity) }));
+  const items = counts.flatMap(({ product_id, value }) => value ? [{ product_id, quantity: value }] : []);
+  const quantitiesValid = counts.every(({ error }) => error === null);
+  const countId = useId();
+  const countProblem = (id: number) => counts.find(row => row.product_id === id)?.error;
   const card = useResolveCard(makerspace.id);
   const container = useDirectLoanContainer(makerspace.id);
   const containerId = container.containerId ? Number(container.containerId) : null;
@@ -133,8 +138,11 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
         <ProductSearchPicker makerspaceId={makerspace.id} label={t`Add a tool by name`} value={null}
           eligible={row => row.tracking_mode !== "individual" && row.available_quantity > 0 && !productRows.some(picked => picked.id === row.id)}
           onChange={row => { if (row) { setProductRows([...productRows, row]); setSelected({ ...selected, [row.id]: "1" }); } }} />
-        {productRows.map(row => <div key={row.id} className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 break-words">{row.name}<QuantityStepper label={row.name} max={row.available_quantity} value={selected[row.id] ?? ""} onValueChange={value => setSelected({ ...selected, [row.id]: value })} /></label>
-          <button type="button" className="desk-button-ghost" onClick={() => { setProductRows(productRows.filter(item => item.id !== row.id)); setSelected(Object.fromEntries(Object.entries(selected).filter(([id]) => Number(id) !== row.id))); }}>{t`Remove ${ph({ name: row.name })}`}</button></div>)}
+        {productRows.map(row => <div key={row.id} className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 break-words">{row.name}<QuantityStepper label={row.name} max={row.available_quantity} value={selected[row.id] ?? ""} aria-invalid={countProblem(row.id) ? true : undefined}
+          aria-describedby={countProblem(row.id) ? `${countId}-${row.id}` : undefined}
+          onValueChange={value => setSelected({ ...selected, [row.id]: value })} /></label>
+          <button type="button" className="desk-button-ghost" onClick={() => { setProductRows(productRows.filter(item => item.id !== row.id)); setSelected(Object.fromEntries(Object.entries(selected).filter(([id]) => Number(id) !== row.id))); }}>{t`Remove ${ph({ name: row.name })}`}</button>
+          {countProblem(row.id) ? <p id={`${countId}-${row.id}`} className="basis-full text-xs text-danger">{countProblem(row.id)}</p> : null}</div>)}
       </> : null}
       {step === 2 ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType="issue" onUploaded={setEvidence} />{evidence ? <p>{t`Photo uploaded.`}</p> : null}<label className="grid gap-1">{t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} />
         <HandoutDueField makerspace={makerspace} value={due} onChange={setDue} query={{ borrowerId: borrower, productIds: items.map(item => item.product_id), targets: payloads.flatMap(value => targets[value] ?? []), containerId: container.containerId }} /></> : null}

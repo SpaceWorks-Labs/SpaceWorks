@@ -1,9 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useContext } from "react";
+import { useContext, useId } from "react";
 
 import { ActionControl, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 import { passLastDay } from "../guestPasses/labels";
 import { StaffListContext } from "./StaffListContext";
 import { EvidenceUpload } from "./panels/EvidenceUpload";
@@ -120,6 +121,7 @@ export function DirectLoanItemLines({
   onPick: (key: number, product: ProductOption | null) => void;
   onRemove: (key: number) => void;
 }) {
+  const ids = useId();
   return (
     <div className="@container mt-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
@@ -130,13 +132,15 @@ export function DirectLoanItemLines({
         {lineRows.map((line, index) => {
           const selectedLineProduct = productById.get(Number(line.productId));
           const selectedIndividual = selectedLineProduct?.tracking_mode === "individual";
+          const problem = selectedLineProduct && !selectedIndividual ? parseIntegerDraft(line.quantity, 1).error : null;
           return (
             <div key={line.key} className="grid gap-2 @xl:grid-cols-[minmax(0,1fr)_auto_auto] @xl:items-center">
               <ProductSearchPicker makerspaceId={makerspaceId} label={lineRows.length > 1 ? t`Product ${ph({ number: index + 1 })}` : t`Product`} value={selectedLineProduct ?? null}
                 onChange={(product) => onPick(line.key, product)} />
-              <QuantityStepper aria-label={t`Quantity`} label={t`quantity`} min={1} value={line.quantity} disabled={selectedIndividual} onValueChange={(value) => onUpdate(line.key, { quantity: value })} />
+              <QuantityStepper aria-label={t`Quantity`} aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${ids}-${line.key}` : undefined} label={t`quantity`} min={1} value={line.quantity} disabled={selectedIndividual} onValueChange={(value) => onUpdate(line.key, { quantity: value })} />
               <button className="desk-button" type="button" aria-label={t`Remove ${ph({ item: selectedLineProduct?.name ?? t`item ${ph({ number: index + 1 })}` })}`} onClick={() => onRemove(line.key)}>{t`Remove`}</button>
               {selectedLineProduct ? <p className="text-xs text-muted @xl:col-span-3">{selectedIndividual ? t`Individual | scan unit QR` : t`Count`}</p> : null}
+              {problem ? <p id={`${ids}-${line.key}`} className="text-xs text-danger @xl:col-span-3">{problem}</p> : null}
             </div>
           );
         })}

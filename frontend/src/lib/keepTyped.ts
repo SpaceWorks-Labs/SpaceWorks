@@ -1,4 +1,10 @@
-const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
+/**
+ * A value as text to compare drafts by. NaN is what an emptied or unreadable number box holds (decision 2326), and plain
+ * JSON writes it as null: a box made unreadable over a stored "no limit" then looked untouched, followed the server and
+ * lost the mark that stops the save (line-web-04b r5). Here NaN is its own value.
+ */
+export const draftText = (value: unknown) => JSON.stringify(value, (_key, item: unknown) => typeof item === "number" && Number.isNaN(item) ? "\u0000NaN" : item);
+const same = (left: unknown, right: unknown) => draftText(left) === draftText(right);
 
 /**
  * The form values to show after a save, when someone kept typing while it ran (screens-04 L3).

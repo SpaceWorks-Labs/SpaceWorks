@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changedOnly, draftAfterSave, keepTyped } from "./keepTyped";
+import { changedKeys, changedOnly, draftAfterSave, draftText, keepTyped } from "./keepTyped";
 
 it("takes the server's answer for sent fields and keeps the ones typed after the save started", () => {
   const sent = { name: " Lab ", note: "a", version: 1 };
@@ -22,4 +22,10 @@ it("sends a changed field with the rest of its group, and leaves the others out 
   const loaded = { amount: "200", basis: "flat", room: 1 };
   expect(changedOnly({ ...loaded, amount: "250" }, loaded, [["amount", "basis"]])).toEqual({ amount: "250", basis: "flat" });
   expect(changedOnly({ ...loaded, room: 2 }, loaded, [["amount", "basis"]])).toEqual({ room: 2 });
+});
+
+it("tells an unreadable number box (NaN) apart from a stored blank (null), so it stays typed (line-web-04b r5)", () => {
+  expect(draftText({ max_attempts: Number.NaN })).not.toBe(draftText({ max_attempts: null }));
+  expect(draftText({ quiz: { max_attempts: Number.NaN } })).toBe(draftText({ quiz: { max_attempts: Number.NaN } }));
+  expect([...changedKeys({ schema: { max_attempts: Number.NaN } }, { schema: { max_attempts: null } })]).toEqual(["schema"]);
 });

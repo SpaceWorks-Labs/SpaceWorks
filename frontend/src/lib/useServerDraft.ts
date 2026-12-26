@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-import { changedKeys, draftAfterSave, isRecord, type Groups } from "./keepTyped";
+import { changedKeys, draftAfterSave, draftText, isRecord, type Groups } from "./keepTyped";
 import { useUnsavedWork } from "./unsavedWork";
 
 /**
@@ -11,7 +11,7 @@ type Typed<T> = { value: T; base: T; seen: T };
 /** A finished save, shown until the server's data (`over`, as it was then) changes. `answered`: the server's own answer. */
 type Settled<T> = { value: T; over: string; answered: boolean };
 
-const json = (value: unknown) => JSON.stringify(value);
+const json = draftText;
 const differ = (left: unknown, right: unknown) => json(left) !== json(right);
 type Fields = Record<string, unknown>;
 type FieldGroups = Groups<Fields>;

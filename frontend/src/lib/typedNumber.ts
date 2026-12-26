@@ -1,5 +1,6 @@
-import { normalizeDecimalAmount } from "./decimalAmount";
+import { enteredAmount, normalizeDecimalAmount } from "./decimalAmount";
 import { formatLocale } from "./format";
+import { currencyExponent } from "./money";
 
 /**
  * What a number box holds (decision 2326): nothing, text that is not one clear number, or a number. Empty and
@@ -16,11 +17,33 @@ export type TypedNumber = { state: "empty" } | { state: "unreadable" } | { state
 export function readTypedNumber(raw: string, decimals = 0, locale = formatLocale()): TypedNumber {
   const text = raw.trim();
   if (!text) return { state: "empty" };
-  const [, sign, digits] = /^(-?)(.*)$/s.exec(text)!;
+  const [, sign, typed] = /^(-?)(.*)$/s.exec(text)!;
+  const digits = leadingZero(typed);
   const exact = decimals === 0 ? (/^[0-9]+$/.test(digits) ? digits : null) : normalizeDecimalAmount(digits, decimals, locale);
+  return numberOf(sign, exact);
+}
+
+/** ".5" or ",5" has one meaning only, 0.5 (line-web-04b r5 F5): a leading decimal sign is read as "0" before it. */
+const leadingZero = (digits: string) => /^[.,][0-9]+$/.test(digits) ? "0" + digits : digits;
+
+function numberOf(sign: string, exact: string | null): TypedNumber {
   if (exact === null) return { state: "unreadable" };
   const value = Number(sign + exact);
   return Number.isFinite(value) ? { state: "number", value: value === 0 ? 0 : value, exact: (value < 0 ? "-" : "") + exact } : { state: "unreadable" };
+}
+
+/**
+ * The one reader for a typed amount of money (line-web-04b r5 F2-F4). It allows as many decimals as `currency` has
+ * and refuses more, never rounding them away: "1.000" is a thousand-or-one in a dollar space and is refused, while in a
+ * dinar space it is one dinar. Text left as `typedAmount` showed the `stored` amount is that stored amount, always, so
+ * a box the person did not touch never shows an error they did not cause ("1,000" dinars in German). Pass `stored`
+ * only while the currency is the one it was stored in, and a blank currency is the space's own.
+ */
+export function readTypedAmount(raw: string, currency: string, stored?: string | null, locale = formatLocale()): TypedNumber {
+  const text = raw.trim();
+  if (!text) return { state: "empty" };
+  const [, sign, typed] = /^(-?)(.*)$/s.exec(text)!;
+  return numberOf(sign, enteredAmount(leadingZero(typed), sign ? null : stored, currencyExponent(currency), locale));
 }
 
 /** A number box's own text, or nothing when the browser holds text it could not read ("1e", "-", "1,5" in some). */

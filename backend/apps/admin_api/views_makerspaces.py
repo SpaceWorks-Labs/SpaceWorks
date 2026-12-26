@@ -1,6 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.db import transaction
-from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema, extend_schema_view
 from rest_framework import generics
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -47,7 +47,10 @@ _NOT_FOUND = OpenApiResponse(
         tags=["Admin makerspaces"],
         summary="List makerspaces the actor has a staff surface in",
         responses={
-            200: MakerspaceSerializer(many=True),
+            # A space where the actor may not view inventory is listed as the slim switcher row.
+            200: PolymorphicProxySerializer(
+                component_name="MakerspaceListRow", resource_type_field_name=None, many=True,
+                serializers=[MakerspaceSerializer, MakerspaceSwitcherSerializer]),
             403: OpenApiResponse(description="Not an active account, or outside this origin's scope."),
         },
     ),

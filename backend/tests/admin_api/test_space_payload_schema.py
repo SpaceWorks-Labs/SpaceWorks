@@ -21,3 +21,12 @@ def test_only_a_manager_receives_them():
 
     assert space_payload(Row(), False) == {"id": 1}
     assert space_payload(Row(), True) == Row().data
+
+
+def test_the_list_declares_the_slim_rows_it_sends():
+    document = SchemaGenerator().get_schema(request=None, public=True)
+    body = document["paths"]["/api/v1/admin/makerspaces"]["get"]["responses"]["200"]["content"]["application/json"]
+    row = document["components"]["schemas"]["MakerspaceListRow"]
+    assert body["schema"]["type"] == "array"
+    assert body["schema"]["items"]["$ref"].endswith("/MakerspaceListRow")
+    assert [ref["$ref"].rsplit("/", 1)[1] for ref in row["oneOf"]] == ["Makerspace", "MakerspaceSwitcher"]

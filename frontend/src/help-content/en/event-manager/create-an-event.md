@@ -22,7 +22,7 @@ Later, use **Complete event** after it's over, or **Cancel event**: cancelling t
 
 Open **Registrations** to see who's going. Counts on **Overview** show going, waitlist, awaiting approval and checked in. Row actions: **Approve**, **Reject**, **Promote** from the waitlist, **Mark attended**, **Correct attendance**, **Cancel registration**. **Add registration** registers someone yourself.
 
-Contact details and answers are for staff only.
+Contact details and answers are for staff only. An answer to a question marked **Sensitive answer** is read only by the person who gave it and by finance staff: the roster, the exports and the door team only see that there is one. If the door team must know something, for example an allergy or an access need, ask it in a question that is not sensitive.
 
 ## A series
 

@@ -22,7 +22,7 @@ Später nutze **Veranstaltung abschließen**, wenn sie vorbei ist, oder **Verans
 
 Öffne **Anmeldungen**, um zu sehen, wer kommt. Die Zahlen unter **Übersicht** zeigen angemeldet, Warteliste, wartet auf Genehmigung und eingecheckt. Zeilenaktionen: **Genehmigen**, **Ablehnen**, **Hervorheben** von der Warteliste, **Als anwesend markieren**, **Anwesenheit korrigieren**, **Anmeldung stornieren**. Mit **Anmeldung hinzufügen** meldest du selbst jemanden an.
 
-Kontaktdaten und Antworten sind nur für das Team sichtbar.
+Kontaktdaten und Antworten sind nur für das Team sichtbar. Eine Antwort auf eine Frage mit **Sensible Antwort** lesen nur die Person, die sie gegeben hat, und die Finanzabteilung: Teilnehmerliste, Exporte und das Team am Eingang sehen nur, dass es eine gibt. Muss das Team am Eingang etwas wissen, zum Beispiel eine Allergie oder einen Bedarf an Barrierefreiheit, stelle dafür eine Frage, die nicht sensibel ist.
 
 ## Eine Reihe
 

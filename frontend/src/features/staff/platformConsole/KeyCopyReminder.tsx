@@ -2,7 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { ErrorText } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
+import { isRetryable } from "../../../lib/api/errors";
 import { confirmKeyCopy, getBackupSettings } from "../backupApi";
 import { actionErrorText } from "../platformSpaces/ActionDialog";
 
@@ -22,6 +24,9 @@ export function KeyCopyReminder() {
     client.setQueryData(["backup-settings"], data);
     toast(t`Thank you. The copy is recorded in the audit log.`);
   } });
+  // Without this answer nobody would know that a key file still has no copy.
+  if (!settings.data && settings.error && isRetryable(settings.error))
+    return <div className="mb-6"><ErrorText resource={t`the key file reminder`} onRetry={() => void settings.refetch()} /></div>;
   if (!settings.data?.key_copy_due) return null;
   const files = settings.data.key_copies ?? [];
   return <section aria-labelledby="key-copy-title" className="mb-6 grid gap-4 rounded-xl border-2 border-warn bg-panel p-5">

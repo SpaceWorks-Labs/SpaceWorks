@@ -29,6 +29,7 @@ SOURCE_LOCAL_AUDIT_EDGES = frozenset(
         ("payment.paid_online", "event_id"),
         ("payments.connect_authorization_revoked", "connect_account_id"),
         ("payments.connect_previous_authorization_revoked", "connect_account_id"),
+        ("payments.connect_previous_revoke_failed", "connect_account_id"),
         ("procurement.moved_to_printing", "result_id"),
         ("qr.rebound", "new_target_id"),
         # Managed staging origin of a dump request: deployment-local custody identifiers.

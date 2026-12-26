@@ -39,7 +39,7 @@ def _world(slug):
     for number, (membership, amount) in enumerate(((world.near, "1111.11"), (world.far, FAR_AMOUNT)), start=1):
         _issued_request(world.space, product, membership.user)
         Payment.objects.create(
-            makerspace=world.space, member=membership.user, subject_type=Payment.SubjectType.MEMBERSHIP,
+            makerspace=world.space, member=membership.user, subject_type=Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
             subject_id=number, amount=Decimal(amount), currency="inr", status=Payment.Status.PENDING)
     return world
 

@@ -110,6 +110,7 @@ def test_unavailable_report_gate_fails_closed_without_audit(monkeypatch, case):
     assert not AuditLog.objects.filter(makerspace=space, action=case[3]).exists()
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself closes the space gate while the report is built.")
 def test_download_rechecks_gate_after_building_rows(monkeypatch):
     from apps.operations import reports
 

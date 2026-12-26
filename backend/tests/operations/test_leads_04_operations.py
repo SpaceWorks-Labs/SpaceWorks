@@ -7,7 +7,7 @@ from apps.accounts import rbac
 from apps.card_designs.models import CardDesign, CardDesignApproval
 from apps.event_reimbursements.models import GrantRequest, ReimbursementProgramme
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
-from apps.machines.models import MachineServiceRequest
+from apps.machines.models import MachineServiceRequest, MachineType, ServiceQueue
 from apps.makerspaces import member_card_templates
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_member_units import MemberUnit, MembershipUnit, StaffUnitScope
@@ -58,8 +58,11 @@ def test_job_filters_follow_the_displayed_requester(source, status):
     manager = make_member("lead04-machine-manager", space)
     filer = make_user("lead04-machine-filer", display_name="Workshop Filer")
     member = make_user("lead04-machine-member")
-    legacy = MachineServiceRequest.objects.create(makerspace=space, requester=filer, title="Job A", status=status)
-    MachineServiceRequest.objects.create(makerspace=space, requester=filer, member=member, title="Job B", status=status)
+    kind = MachineType.objects.create(makerspace=space, slug="lead04-laser", name="Laser cutter")
+    queue = ServiceQueue.objects.create(makerspace=space, machine_type=kind, name="Laser queue")
+    legacy = MachineServiceRequest.objects.create(makerspace=space, queue=queue, requester=filer, title="Job A", status=status)
+    MachineServiceRequest.objects.create(makerspace=space, queue=queue, requester=filer, member=member, title="Job B",
+                                         status=status)
 
     for filters in ({"requester": str(filer.pk)}, {"q": "Workshop Filer"}):
         result = build_hub(manager, space, [source], filters)

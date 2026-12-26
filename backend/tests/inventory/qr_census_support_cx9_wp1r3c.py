@@ -46,7 +46,7 @@ QR_CASES = {
 }
 BATCH_CASES = {
     ("qr-print-batches", "GET"), ("qr-print-batches", "POST"),
-    ("qr-print-batch-detail", "GET"), ("qr-print-batch-items", "POST"),
+    ("qr-print-batch-detail", "GET"), ("qr-print-batch-items", "POST"), ("qr-print-batch-items-bulk", "POST"),
     ("qr-print-batch-download", "GET"), ("asset-generate", "POST"), ("asset-qr", "POST"),
 }
 PUBLIC_CASES = {

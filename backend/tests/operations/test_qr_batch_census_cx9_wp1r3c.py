@@ -13,6 +13,7 @@ from tests.inventory.qr_census_support_cx9_wp1r3c import (
 )
 from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.operations.route_support_cx11b_g4 import send
+from tests.return_helpers import make_product
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_qr_print_batches]
 OPS = operations("batch")
@@ -32,6 +33,8 @@ def setup(native, operation):
         kwargs, body = {"makerspace_id": space.pk}, {"title": "New Ω"}
     elif name == "qr-print-batch-items":
         body = {"qr_code_id": qr.pk, "label_text": "Changed Ω"}
+    elif name == "qr-print-batch-items-bulk":
+        body = {"product_ids": [make_product(space, name="Bulk item").pk]}
     elif name == "asset-generate":
         kwargs, body = {"pk": target.pk}, {"count": 1, "print_batch_id": batch.pk}
     elif name == "asset-qr":
@@ -53,7 +56,7 @@ def test_all_batch_consumers_have_exact_effects_in_every_saved_state(native, ope
     name = operation[0]
     before, cursor = rows(), audit_cursor()
     response = send(client, method, url, body)
-    frozen_writer = name in {"qr-print-batch-items", "asset-generate"} and state != "draft"
+    frozen_writer = name in {"qr-print-batch-items", "qr-print-batch-items-bulk", "asset-generate"} and state != "draft"
     if frozen_writer:
         # Wave D, CENSUS-D10-4 applies to every batch consumer.
         assert response_pair(response) == (409, "invalid_transition")
@@ -63,7 +66,8 @@ def test_all_batch_consumers_have_exact_effects_in_every_saved_state(native, ope
     status = 201 if method == "POST" else 200
     assert response_pair(response) == (status, None)
     expected_audit = {"asset-generate": ["asset_units.generated"], "asset-qr": ["qr.asset_created"],
-        "qr-print-batch-items": ["qr_print_batch.item_saved"]}
+        "qr-print-batch-items": ["qr_print_batch.item_saved"],
+        "qr-print-batch-items-bulk": ["qr.tool_created", "qr_print_batch.item_saved"]}
     assert actions(cursor) == (expected_audit.get(name, ["qr_print_batch.created"] if method == "POST" else []))
     if name == "qr-print-batch-download":
         assert response["Content-Type"] == "application/zip"
@@ -83,6 +87,9 @@ def test_all_batch_consumers_have_exact_effects_in_every_saved_state(native, ope
         assert response.data == {"id": item.pk}
         item.refresh_from_db()
         assert item.label_text == "Changed Ω"
+    elif name == "qr-print-batch-items-bulk":
+        assert response.data == {"added": 1, "skipped": []}
+        assert batch.items.count() == 2
     elif name == "asset-generate":
         assert ([row["id"] for row in response.data["assets"]], response.data["print_batch_id"]) == ([asset.pk], batch.pk)
         assert batch.items.count() == 2
@@ -108,7 +115,7 @@ def test_all_batch_operations_reject_unadvertised_methods_without_effects(native
 
 @pytest.mark.parametrize("native", [False, True])
 @pytest.mark.parametrize("status", ["active", "revoked"])
-def test_batch_rendering_preserves_the_historical_qr_identity_even_after_revocation(native, status):
+def test_batch_rendering_repeats_a_live_label_and_leaves_a_revoked_one_out(native, status):
     space, client, batch, item, qr, asset, _, url, body = setup(native, ("qr-print-batch-download", "GET"))
     qr.status = status
     qr.save(update_fields=["status"])
@@ -118,8 +125,9 @@ def test_batch_rendering_preserves_the_historical_qr_identity_even_after_revocat
         response = send(client, "GET", url)
         assert response_pair(response) == (200, None)
         with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
-            downloads.append(archive.read(archive.namelist()[0]))
+            downloads.append({entry: archive.read(entry) for entry in archive.namelist()})
     assert downloads[0] == downloads[1]
+    assert len(downloads[0]) == (1 if status == "active" else 0)  # a revoked label is never printed again
     assert rows() == before
 
 

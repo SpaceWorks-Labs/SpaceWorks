@@ -13,7 +13,7 @@ from django.contrib.messages import get_messages
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
-from apps.boxes.models import QrCode
+from apps.boxes.models import Box, QrCode
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.operations.models import StockTransfer, StocktakeLedgerEntry, StocktakeLine, StocktakeSession
 from tests.modules.switch_matrix_object_helpers import object_world
@@ -73,10 +73,12 @@ def test_the_control_transfer_page_cannot_move_an_individually_tracked_unit_in_a
     product = make_product(space, name="Serial router", tracking_mode="individual", total_quantity=1, available_quantity=1)
     asset = InventoryAsset.objects.create(makerspace=space, product=product, asset_tag="Unit-1")
     InventoryAsset.objects.filter(pk=asset.pk).update(status=status)
+    shelf = Box.objects.create(makerspace=space, label="Other shelf")
     client = admin_client(operator)
     before = snapshot()
     response = client.post(reverse("admin:operations_stocktransfer_add"), {
-        "source_makerspace": space.pk, "product": product.pk, "quantity": "1", "reason": "Move the unit"})
+        "source_makerspace": space.pk, "destination_container": shelf.pk, "product": product.pk, "quantity": "1",
+        "reason": "Move the unit"})
     assert response.status_code == 200
     assert "Individual-tracked products must be moved by asset." in response.content.decode()
     assert not StockTransfer.objects.exists()

@@ -70,6 +70,9 @@ if [[ "$1" == run && "$*" == *"-I - install-mounted "* ]]; then
   while [[ "$1" != install-mounted ]]; do shift; done
   shift; exec recovery-install "$@"
 fi
+if [[ "$1" == run && "$*" == *":/ops "*" -s" ]]; then  # the update adds the server's restore key; the image answers its public half
+  cat > /dev/null; printf 'age1%058d\\n' 0; exit 0
+fi
 [[ "$*" != *record-config* || "${TEST_FAILURE:-}" != config ]] || exit 1
 if [[ "$1" == inspect && "$*" == *"{{.Image}}"* ]]; then printf "sha256:%064d\\n" 0; exit 0; fi
 if [[ "$1" == inspect && "$*" == *Health* ]]; then echo "running|healthy"; exit 0; fi

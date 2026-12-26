@@ -2,7 +2,8 @@
 
 ROWS = {
     "events.certificates.issue_views.IssueSampleView.post": "file | unit",
-    "events.certificates.issue_views.IssuedCertificatePngView.get": "person,file | unit",
+    "events.certificates.issue_views.IssuedCertificatePngView.get": ("money,person,file | unit",
+        'One certificate image, no money (the walk reads "receipt" of the audit row). The recipient must be in the unit.'),
     "events.certificates.library_artwork_views.LibraryArtworkReserveView.post": "file | permission",
     "events.certificates.library_views.LibraryCaptureView.post": "money,file | permission",
     "events.certificates.library_views.LibraryCopyView.post": "money,file | permission",

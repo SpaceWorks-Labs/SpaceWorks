@@ -200,6 +200,10 @@ def test_legacy_cutover_is_explicit_and_new_entries_default_to_excluded():
         ('notifications:browser-firebase-global-may-resume', ('POST',)), ('notifications:browser-firebase-may-resume', ('POST',)),
         ('public-day-passes', ('GET','HEAD')), ('public-machines-now', ('GET','HEAD')), ('public-member-units', ('GET','HEAD')),
         ('public-organization-directory', ('GET','HEAD')), ('public-presence-here-now', ('GET','HEAD')), ('public-presence-now-config', ('GET','HEAD')),
+        # Run 51977965409: asking for the confirmation mail again, and the watch on a sold-out item (a signed-in
+        # member). Both are newer than legacy:v1, so a client holding that scope gets neither.
+        ('public-hosting-request-resend-confirmation', ('POST',)),
+        ('public-inventory-watch', ('GET','HEAD')), ('v1:public-inventory-watch', ('GET','HEAD')),
         # Events programme: only its public routes sit behind the protected prefix.
         *((name, methods) for name, methods, _target in PROGRAMME_ROUTES
           if name.startswith("events-programme-public-")),

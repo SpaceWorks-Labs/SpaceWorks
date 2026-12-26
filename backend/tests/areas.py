@@ -68,6 +68,8 @@ AREAS = {
                       "tests/r4_local/test_check_deploy.py", "tests/r4_local/test_edge_headers.py",
                       "tests/l1_local/test_migration_diff.py", "tests/test_object_storage.py",
                       "tests/test_org_rename_migration.py", "tests/test_fp_ab2_cors_headers.py",
+                      "tests/test_archive_download_route.py",
+                      "tests/test_rehearsal_rollback_backup.py", "tests/test_sweeps_delete_without_locks.py",
                       "tests/census/test_calendar_derivation_census_D04.py",
                       "tests/census/test_credit_guard_census_D04.py",
                       "tests/census/test_inert_derivation_census_D04.py"),

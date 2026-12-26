@@ -38,6 +38,8 @@ ROWS = {
     "admin_api.views_community_volunteer.VolunteerHoursListView.post": "person | unit",
     "admin_api.views_domain_settings.MakerspaceDomainSettingsView.get": "person | unit",
     "admin_api.views_domain_settings.MakerspaceDomainSettingsView.patch": "money,person | unit",
+    "admin_api.views_domain_verification.MakerspaceVerifyDomainView.post": ("money | unit",
+        'Returns the DNS record and its status, no money (the walk reads "receipt" of the audit row). Unit-limited staff are refused.'),
     "admin_api.views_email_logs.EmailLogListView.get": "person | unit",
     "admin_api.views_email_logs.EmailLogRetryView.post": "person | unit",
     "admin_api.views_email_templates_space.EmailTemplateDetailView.get": "person | permission",

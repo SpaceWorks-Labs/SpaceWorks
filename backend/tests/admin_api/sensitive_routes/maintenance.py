@@ -34,7 +34,8 @@ ROWS = {
         "Repairs follow the area role. Staff of other units read as 'A colleague', the reporter's address is blank for staff limited to one unit, and personal details need the window."),
     "maintenance.repairs.views_staff.ServiceStateView.post": "person | permission",
     "maintenance.views_documents.MaintenanceLogDocumentDetailView.delete": "file | permission",
-    "maintenance.views_documents.MaintenanceLogDocumentFinalizeView.post": "money,file | permission",
+    "maintenance.views_documents.MaintenanceLogDocumentFinalizeView.post": ("file | permission",
+        'Attaches a file to a log the role may manage; answers with the file record and uploader id, no money or name.'),
     "maintenance.views_documents.MaintenanceLogDocumentPresignView.post": "money,file | permission",
     "maintenance.views_documents.MaintenanceLogDocumentUrlView.get": "file | permission",
 }

@@ -41,6 +41,7 @@ const CONSUMERS: Record<string, string[]> = {
   "features/inventory/PublicEventsPage.tsx": ["events"],
   "features/inventory/PublicRequestPanel.tsx": ["loans"],
   "features/machine-jobs/JobRequestPage.tsx": ["machines"],
+  "features/members/AdmissionJoinWithPlans.tsx": ["membership"],
   "features/members/MemberArea.tsx": ["membership"],
   "features/printing/PublicPrintRequestPage.tsx": ["machines"],
   "features/public/FeaturedActivities.tsx": ["events"],

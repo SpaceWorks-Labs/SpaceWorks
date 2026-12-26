@@ -17,7 +17,7 @@ def test_one_guest_and_one_crew_are_one_registration():
     registration(row, account("cu-guest"))
     crew = registration(row, account("cu-crew"))
     EventRegistration.objects.filter(pk=crew.pk).update(is_crew=True)
-    root = account("cu-root", is_superuser=True, role="superadmin")
+    root = account("cu-root", account_kind="platform", is_superuser=True, role="superadmin")
 
     context = _platform_context_for_view(SimpleNamespace(user=root))
 

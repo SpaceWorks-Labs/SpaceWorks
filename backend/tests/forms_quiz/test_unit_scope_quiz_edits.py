@@ -34,7 +34,7 @@ def test_a_limited_lead_reads_tests_and_changes_none(world):  # noqa: F811
     counts = lambda: (Quiz.objects.count(), FormVersion.objects.count(),
                       AuditLog.objects.filter(action__startswith="quiz.").count())
     before = counts()
-    detail, archive = url("admin-quiz-detail", space, quiz["id"]), url("admin-quiz-archive", space, quiz["id"])
+    detail, archive = url("admin-quiz", space, quiz["id"]), url("admin-quiz-archive", space, quiz["id"])
     assert refused_response(lead.post(url("admin-quizzes", space), {"title": "New", "schema": schema()}, format="json"))
     assert refused_response(lead.patch(detail, {"title": "Renamed"}, format="json"))
     assert refused_response(lead.post(archive, {}, format="json"))

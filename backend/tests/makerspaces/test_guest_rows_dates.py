@@ -44,3 +44,11 @@ def test_no_deadline_or_expiry_is_read_as_the_start_of_a_row():
 def test_a_guardian_consent_counts_from_its_signature(path):
     query = guest_rows._since(apps.get_model("makerspaces.GuardianConsent"), path, NOW)
     assert {name for name in _columns(query) if name.endswith("__gt")} == {"signed_at__gt"}
+
+
+def test_a_row_whose_times_are_all_still_empty_counts():
+    query = guest_rows._since(apps.get_model("events.EventRoleAssignment"), "member", NOW)
+    assert query.connector == "OR"
+    empty = [child for child in query.children if hasattr(child, "children")]
+    assert [(child.connector, _columns(child)) for child in empty] == [
+        ("AND", {"submitted_at__isnull", "approved_at__isnull"})]

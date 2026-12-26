@@ -2,7 +2,7 @@
 
 The erasure blanks rows and leaves them, because loans, payments and passes stay as history. Told by when a row was made and
 never by empty text: a guest who gave no name is still known. A row that carries no time of its own is judged by the row
-that names the person; when neither has one, the space knows the person. A deadline or an expiry says nothing about when a
+that names the person; when neither has one, or it is still empty, the space knows the person. A deadline or an expiry says nothing about when a
 row was made, so a model without a creation time is named in ``MADE`` (test_guest_rows_dates checks that none is missing).
 """
 
@@ -48,10 +48,11 @@ def _since(model, path, when):
     prefix, steps = "", path.split("__")
     for step in steps:
         if names := _made(model):
-            result = Q()
+            newer, empty = Q(), Q()
             for name in names:
-                result |= Q(**{f"{prefix}{name}__gt": when})
-            return result
+                newer |= Q(**{f"{prefix}{name}__gt": when})
+                empty &= Q(**{f"{prefix}{name}__isnull": True})
+            return newer | empty
         model, prefix = model._meta.get_field(step).related_model, f"{prefix}{step}__"
         if step == steps[-1]:
             return None

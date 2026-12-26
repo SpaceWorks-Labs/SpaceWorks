@@ -148,7 +148,7 @@ def test_the_last_other_space_that_lets_go_ends_the_record(rows):
 ])
 def test_a_row_is_dated_by_itself_or_by_the_row_that_names_the_person(label, path, expected):
     found = guest_rows._since(apps.get_model(label), path, NOW)
-    assert {name for name, _value in found.children} == expected
+    assert {name for name, _value in found.children if name.endswith("__gt")} == expected
 
 
 def test_a_row_without_any_time_counts_as_knowing_the_person(monkeypatch):

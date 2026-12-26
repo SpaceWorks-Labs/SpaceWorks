@@ -1,7 +1,6 @@
 """AST drift guard for id-bearing ``audit.record(..., meta=...)`` paths."""
 
 import ast
-import hashlib
 import json
 from collections import Counter
 from dataclasses import dataclass
@@ -11,6 +10,7 @@ import apps
 from apps.audit import constants as audit_constants
 from apps.data_export.models import EXPORTED_MODELS
 
+from .audit_fingerprint import code_fingerprint
 from .audit_reference_values import NOT_ROW_IDS, looks_like_audit_id, queried_id_columns
 from .audit_reference_wrappers import wrapper_calls
 from .audit_references import AUDIT_META_REFERENCES, AuditReferenceDisposition
@@ -271,5 +271,4 @@ def _unresolved(path, node, reason):
         relative = path.relative_to(APPS_DIR).as_posix()
     except ValueError:
         relative = str(path)
-    fingerprint = hashlib.sha256(ast.dump(node).encode()).hexdigest()
-    return UnresolvableAuditCall(relative, node.lineno, reason, fingerprint)
+    return UnresolvableAuditCall(relative, node.lineno, reason, code_fingerprint(node))

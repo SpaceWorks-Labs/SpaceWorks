@@ -8,16 +8,23 @@ from apps.encryption.blind_index import (
     event_email_hash,
 )
 from apps.encryption.look_alikes import open_value
-from apps.encryption.models import PiiBlindIndex
+from apps.encryption.models import PiiBlindIndex, SearchKeyGeneration
 from apps.encryption.registry import all_fields
 from apps.encryption.search_keys import write_key
 from django.apps import apps
+from django.conf import settings
 
 from .insertion_errors import ImportVerificationError
 from apps.backup.capture_managers import every_row
 
 
 def rebuild_blind_indexes(target, *, batch_size=500):
+    # A deployment that never enabled field encryption has no search key and keeps no index, so
+    # there is nothing to rebuild. Asking for the generation would fail the whole restore.
+    if not settings.PII_ENCRYPTION_ENABLED and not SearchKeyGeneration.objects.filter(
+        status=SearchKeyGeneration.Status.ACTIVE
+    ).exists():
+        return 0
     generation = active_generation()
     key_version, key = write_key(target.pk)
     pending = []

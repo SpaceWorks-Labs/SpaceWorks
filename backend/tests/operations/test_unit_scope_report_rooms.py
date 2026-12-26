@@ -2,15 +2,19 @@
 
 The case marked `django_db` needs PostgreSQL; the others do not.
 """
+import threading
+from contextlib import nullcontext
 from types import SimpleNamespace as NS
 
 import pytest
+from django.db import connections, transaction
 
 from apps.integrations import dispatch_channels
 from apps.operations import views_report_schedules as views
 from apps.operations.models_report_schedules import ReportSchedule
 from apps.operations.report_registry import REPORT_REGISTRY
 from apps.operations.serializers_report_schedules import ReportScheduleSerializer
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from tests.admin_api.unit_scope_3_support import (  # noqa: F401
     A, ACTOR, SPACE, forbids, limits, refused, three,
 )
@@ -76,6 +80,93 @@ def test_a_schedule_with_a_room_is_changed_for_the_whole_space(changes, passes, 
         views._require_room_change(ACTOR, with_room, changes)
     else:
         assert refused(views._require_room_change, ACTOR, with_room, changes)
+
+
+@pytest.mark.parametrize("narrow, status", [(True, 403), (False, 200)])
+def test_an_old_room_id_is_judged_against_the_locked_row(narrow, status, limits, monkeypatch):  # noqa: F811
+    """The schedule was read with its room; a full manager took the room out before this change got the lock."""
+    monkeypatch.setattr(dispatch_channels, "channel_module_blocks", lambda space, channel: False)
+    read, now = (NS(pk=5, makerspace_id=SPACE.pk, makerspace=SPACE, report_key=KEY, destination_id=room)
+                 for room in (ROOM.pk, None))
+    locks, saved = [], []
+
+    class Serializer:
+        """The real rule for a room, without the fields that ask the database."""
+        def __init__(self, instance, data=None, partial=False, context=None):
+            self.instance, self.sent, self.context, self.data = instance, data, context, {}
+
+        def is_valid(self, raise_exception):
+            rule = ReportScheduleSerializer()
+            rule.instance, rule._context = self.instance, self.context
+            self.validated_data = {"destination": rule.validate_destination(self.sent["destination"])}
+
+        def save(self):
+            saved.append(self.instance)
+            return self.instance
+
+    class Rows:
+        def select_for_update(self):
+            locks.append("row")
+            return self
+
+        def get(self, **lookup):
+            return now
+
+    monkeypatch.setattr(views, "transaction", NS(atomic=nullcontext))
+    monkeypatch.setattr(views, "lock_makerspaces", lambda ids, role: locks.append(role))
+    monkeypatch.setattr(views, "ReportSchedule", NS(objects=Rows()))
+    monkeypatch.setattr(views, "get_object_or_404", lambda rows, **lookup: rows.get(**lookup))
+    monkeypatch.setattr(views, "_scoped_schedule", lambda user, pk: now if locks else read)
+    monkeypatch.setattr(views, "ReportScheduleSerializer", Serializer)
+    monkeypatch.setattr(views.holders, "require_holder", lambda *a: None)
+    monkeypatch.setattr(views.audit, "record", lambda *a, **k: None)
+    limits.narrow = {A.MANAGE_MAKERSPACE} if narrow else set()
+    call, request = views.ReportScheduleDetailView().patch, NS(user=ACTOR, data={"destination": ROOM})
+    if status == 403:
+        assert refused(call, request, 5)
+        assert saved == []
+    else:
+        assert call(request, 5).status_code == status
+        assert saved == [now]
+    assert locks == ["write", "row"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_room_removed_during_the_request_is_not_put_back():
+    """Race: the limited manager's request waits for the row while a full manager's change takes the room out."""
+    from apps.core.lock_order import lock_makerspaces
+    from apps.integrations.models_destinations import NotificationDestination
+    world, lead, boss, unlimit = three("report-room-race", modules=("reports", "slack"))
+    room = NotificationDestination.objects.create(makerspace=world.space, channel="slack", label="Room")
+    made = lead.post(f"/api/v1/admin/makerspaces/{world.space.pk}/report-schedules",
+                     {"report_key": KEY, "cadence": "daily", "recipient_emails": ["a@example.org"]}, format="json")
+    assert made.status_code == 201, made.json()
+    row = ReportSchedule.objects.filter(pk=made.json()["id"])
+    row.update(destination=room)
+    waiting = threading.Event()
+    scoped = views._scoped_schedule
+
+    def read_then_wait(user, pk):
+        found = scoped(user, pk)
+        waiting.set()  # the first read is done; the lock comes next
+        return found
+
+    def put_back():
+        try:
+            return lead.patch(f"/api/v1/admin/report-schedules/{made.json()['id']}", {"destination": room.pk}, format="json")
+        finally:
+            connections.close_all()
+
+    with pytest.MonkeyPatch.context() as patch, ThreadPoolExecutor(max_workers=1) as pool:
+        patch.setattr(views, "_scoped_schedule", read_then_wait)
+        with transaction.atomic():
+            lock_makerspaces((world.space.pk,), role="write")
+            ReportSchedule.objects.select_for_update().get(pk=made.json()["id"])
+            answer = pool.submit(put_back)
+            assert waiting.wait(10)
+            row.update(destination=None)
+        assert forbids(answer.result(timeout=20))
+    assert row.get().destination_id is None
 
 
 @pytest.mark.django_db(transaction=True)

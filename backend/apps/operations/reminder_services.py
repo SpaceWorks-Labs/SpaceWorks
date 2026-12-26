@@ -89,9 +89,10 @@ def schedule_reminders(*, makerspace, source, subject, kind, due_at, offsets=(0,
                 makerspace=makerspace, source=source, subject=subject, kind=kind,
                 offset_seconds=offset, defaults={"due_at": due_at, "remind_at": remind_at},
             )
+            # Only a moved due time re-times a step: a retry or a wait keeps its own moment.
             _reminders(makerspace).filter(
                 pk=row.pk, makerspace=makerspace, state=ReminderSchedule.State.PENDING,
-            ).update(due_at=due_at, remind_at=remind_at)
+            ).exclude(due_at=due_at).update(due_at=due_at, remind_at=remind_at, attempts=0)
             row = _reminders(makerspace).get(pk=row.pk)
             rows.append(row)
         return tuple(rows)

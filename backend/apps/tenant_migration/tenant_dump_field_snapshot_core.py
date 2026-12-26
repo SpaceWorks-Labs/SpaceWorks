@@ -51,7 +51,7 @@ FIRST_PARTY_FIELD_NAMES = {
     'notifications.NotificationInboxRow': frozenset('id makerspace user feature event event_key title summary link read_at created_at'.split()),
     'notifications.MemberNotificationPreference': frozenset('id makerspace user feature channel enabled updated_at'.split()),
     'integrations.EmailSuppression': frozenset('id makerspace address_hash reason created_by created_at'.split()),
-    'operations.ReminderSchedule': frozenset('id makerspace source subject kind offset_seconds due_at remind_at state claim_token claimed_at completed_at created_at'.split()),
+    'operations.ReminderSchedule': frozenset('id makerspace source subject kind offset_seconds due_at remind_at state attempts claim_token claimed_at completed_at created_at'.split()),
     "accounts.UserMFA": frozenset("id user secret enabled_at last_step recovery_digests version failed_attempts held_until setup_reminder".split()),
     "accounts.MFAChallenge": frozenset("id user token_digest credential_fingerprint auth_generation mfa_version context pending_secret expires_at consumed_at attempts created_at".split()),
     "accounts.StaffInvitation": frozenset("id makerspace email_ciphertext role granted_actions token_digest expires_at accepted_at revoked_at created_by accepted_by created_at failed_attempts account role_snapshot machine_scope_snapshot machine_ids_snapshot credential_generation".split()),

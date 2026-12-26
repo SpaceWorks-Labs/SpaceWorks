@@ -10,6 +10,7 @@ from .claim_models import ReimbursementClaim
 from .notices import enqueue_locked
 from .decision_summary import utc
 from apps.integrations.notification_money_timing import offsets as reminder_offsets
+from apps.operations.reminder_types import superseded
 
 
 def undiscovered(rows, *, space, award, offsets, due_field, activation_field):
@@ -88,6 +89,8 @@ def resolve(space, schedule, now, *, award):
         offsets = reminder_offsets(space, "reimbursement.claim_reminder")
         activation = row.current_decision.decided_at if row.state == "returned_for_info" else row.created_at
     if event.status == "cancelled" or due != schedule.due_at or now >= due or schedule.offset_seconds not in offsets:
+        return None
+    if superseded(schedule.offset_seconds, offsets, due, now):
         return None
     if due + timedelta(seconds=schedule.offset_seconds) <= activation:
         return None

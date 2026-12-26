@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, tzinfo
+from datetime import datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING, Callable, Iterable
 
 if TYPE_CHECKING:
@@ -20,6 +20,11 @@ class ReminderSubject:
     due_at: datetime
     # Signed integral seconds; callers translate their policy's hours/days once.
     offsets: tuple[int, ...] = (0,)
+
+
+def superseded(offset, offsets, due_at, now):
+    """A later step of the same item is already due: only that one is sent (decision 2398)."""
+    return any(other > offset and due_at + timedelta(seconds=other) <= now for other in offsets)
 
 
 @dataclass(frozen=True)

@@ -20,6 +20,7 @@ class ReminderSchedule(models.Model):
     due_at = models.DateTimeField()
     remind_at = models.DateTimeField()
     state = models.CharField(max_length=16, choices=State.choices, default=State.PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0, db_default=0)  # failed handovers of this step
     claim_token = models.UUIDField(null=True, blank=True)
     claimed_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)

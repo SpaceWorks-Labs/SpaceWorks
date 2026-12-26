@@ -62,8 +62,8 @@ def _grace_key(space, term):
 
 def _outranked(space, source, pk, now):
     """The renewal mail wins over the grace nudge, a due-payment mail over the pending one (one per item and pass)."""
-    from apps.operations.reminder_handover import handed_today
-    return handed_today(space, source, pk, now)
+    from apps.operations.reminder_handover import handed_lately
+    return handed_lately(space, source, pk, now)
 
 
 def _grace_term(space, subject):
@@ -151,8 +151,8 @@ def discover_payments(space, now, limit, local_tz):
         return
     after = timedelta(hours=hours)
     rows = _payments(space).filter(created_at__lte=now - after, created_at__gte=now - LOOKBACK)
-    from apps.operations.reminder_handover import without_handed_today
-    rows = without_handed_today(rows, space, "payments.due", now)  # before the limit: they never fill a batch
+    from apps.operations.reminder_handover import without_handed_lately
+    rows = without_handed_lately(rows, space, "payments.due", now)  # before the limit: they never fill a batch
     for payment in _unscheduled(rows, space, "membership.payment_pending", "payment_pending").order_by(
             "created_at", "pk")[:limit]:
         yield ReminderSubject(str(payment.pk), "payment_pending", payment.created_at + after)
@@ -294,7 +294,7 @@ def reminder_sources():
         ReminderSource(key="membership.grace_ending", discover=discover_grace, build=build_grace,
                        dispatch=dispatch_grace, waits_for_quiet_hours=True, **gate),
         ReminderSource(key="membership.payment_pending", discover=discover_payments, build=build_payment,
-                       dispatch=dispatch_payment, **gate),
+                       dispatch=dispatch_payment, waits_for_quiet_hours=True, **gate),
         ReminderSource(key="membership.application_waiting", discover=discover_applications,
                        build=build_application, dispatch=dispatch_application, **gate),
     )

@@ -7,6 +7,7 @@ import pytest
 from django.db import connection
 from django.utils import timezone
 
+from apps.audit.models import AuditLog
 from apps.integrations.reminder_nudges import discover_payments
 from apps.notifications.models import Notification
 from apps.operations import reminder_handover, reminder_registry, reminder_services, reminder_sweeper
@@ -73,9 +74,12 @@ def test_a_failed_handover_is_sent_on_the_retry(monkeypatch):
     monkeypatch.setattr(reminder_handover, "emit_notification", fail)
     assert reminder_sweeper.run_reminder_sweep(now=now)["failed"] == 1
     monkeypatch.setattr(reminder_handover, "emit_notification", send)
-    assert reminder_sweeper.run_reminder_sweep(now=now + reminder_handover.RETRY)["dispatched"] == 1
+    # The space was paused for a week before the retry: the step is still due and goes out once.
+    assert reminder_sweeper.run_reminder_sweep(now=now + timedelta(days=7))["dispatched"] == 1
+    assert reminder_sweeper.run_reminder_sweep(now=now + timedelta(days=8))["dispatched"] == 0
     row.refresh_from_db()
     assert (row.state, _notices(space)) == ("completed", 1)
+    assert AuditLog.objects.get(makerspace=space, action="operations.failure_recovered").meta["closed_reason"] == "sent"
 
 
 def test_two_workers_hand_one_step_over_once(monkeypatch):

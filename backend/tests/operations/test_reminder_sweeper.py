@@ -200,13 +200,16 @@ def test_a_failed_handover_stays_due_and_gives_up_visibly(monkeypatch):
     assert reminder_sweeper.run_reminder_sweep(now=now)["failed"] == 1
     assert reminder_sweeper.run_reminder_sweep(now=now)["failed"] == 0  # not before the retry time
     row = ReminderSchedule.objects.get(makerspace=space)
-    assert (row.state, row.claim_token, row.remind_at) == ("pending", None, now + reminder_handover.RETRY)
+    assert (row.state, row.attempts, row.remind_at) == ("pending", 1, now + reminder_handover.RETRY)
     assert AuditLog.objects.filter(makerspace=space, action="operations.failure_opened").count() == 1
-    later = now + reminder_handover.GIVE_UP
-    assert reminder_sweeper.run_reminder_sweep(now=later)["failed"] == 1
-    assert reminder_sweeper.run_reminder_sweep(now=later + timedelta(days=1))["failed"] == 0
-    assert calls == [True, True]
-    assert ReminderSchedule.objects.get(makerspace=space).state == ReminderSchedule.State.FAILED
+    for _ in range(reminder_handover.MAX_ATTEMPTS - 1):
+        row.refresh_from_db()
+        assert reminder_sweeper.run_reminder_sweep(now=row.remind_at)["failed"] == 1
+    row.refresh_from_db()
+    assert (row.state, len(calls)) == (ReminderSchedule.State.FAILED, reminder_handover.MAX_ATTEMPTS)
+    closed = AuditLog.objects.get(makerspace=space, action="operations.failure_recovered")
+    assert closed.meta["closed_reason"] == "gave_up"
+    assert reminder_sweeper.run_reminder_sweep(now=row.remind_at)["failed"] == 0
 
 
 def test_default_and_optional_timezone_resolvers_keep_utc_instants(monkeypatch, settings):

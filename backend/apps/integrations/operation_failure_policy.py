@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.core.lock_order import enter_pii_fence, lock_makerspace_rows, lock_makerspaces
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 COOLDOWN = timedelta(hours=6)
@@ -49,7 +50,7 @@ def _queue(incident, *, escalation=False, cause=""):
 
 @transaction.atomic
 def observe(*, space=None, integration, kind, event="delivery_attention_required", source=None, recovered=False,
-            about_space=None, cause="", archived_cleanup=False):
+            about_space=None, cause="", archived_cleanup=False, closed_reason=""):
     """``about_space`` names the space a platform alert is about; the space itself is not told.
 
     ``cause`` is a key of ``operational_notice_settings.CAUSES``: why it happened, when no failed row says so.
@@ -66,7 +67,8 @@ def observe(*, space=None, integration, kind, event="delivery_attention_required
     if recovered:
         if opened:
             return audit.record(None, "operations.failure_recovered", makerspace=space,
-                meta={"incident_key": key, "incident_id": opened.pk})
+                meta={"incident_key": key, "incident_id": opened.pk,
+                      **({"closed_reason": closed_reason} if closed_reason else {})})
         return None
     identity = (f"{source._meta.label_lower}:{source.pk}:" + str(getattr(source, "attempt_count",
         getattr(source, "attempts", getattr(source, "run_attempt", ""))))) if source is not None else ""
@@ -135,6 +137,7 @@ def sweep(limit=100):
                     continue
                 _escalate(incident)
         except Exception as exc:
+            note_failure("integrations.sweep", exc)
             logger.warning("operation_escalation_unavailable", extra={"failure_type": type(exc).__name__})
     return counts
 

@@ -155,6 +155,7 @@ def _run_source(makerspace, source, now, local_tz, limit, counts):
             makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
             now=now, failed=outcome == "failed",
         )
+        handover.settle(makerspace, source, row, outcome)
 
 
 def _one_step(makerspace, source, row_id, now, local_tz, counts):

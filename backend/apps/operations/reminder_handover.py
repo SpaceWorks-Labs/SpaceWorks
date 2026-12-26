@@ -1,8 +1,8 @@
 """The claim and the handover are one transaction (decision 2398).
 
 The step row and the durable outbox row are written together: a crash leaves both or neither, and what happens to
-the mail afterwards is the outbox's retry. A failure before the handover keeps the step due, for a limited time,
-and raises an operations incident for staff. A source that keeps its own outbox and cannot run inside the claim
+the mail afterwards is the outbox's retry. A failure before the handover keeps the step due and is retried at a
+growing distance, a limited number of times, under an operations incident that closes with the reason. A source that keeps its own outbox and cannot run inside the claim
 (``hands_over_in_claim=False``) claims first; its claim is a lease that a later pass takes over, and the outbox's
 own key keeps a second handover from mailing again.
 """
@@ -14,13 +14,12 @@ from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 
 from apps.core.lock_order import lock_makerspaces
-from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.notifications.emit import emit_notification
 from apps.operations.models_reminders import ReminderSchedule
 from apps.operations.reminder_services import _reminder_write, _reminders, complete_reminder
 
-RETRY = timedelta(minutes=15)
-GIVE_UP = timedelta(days=3)
+RETRY = timedelta(minutes=15)  # doubled after each failure
+MAX_ATTEMPTS = 9  # the last one about three days after the first; time a space spends paused does not count
 LEASE = timedelta(hours=1)
 
 
@@ -48,13 +47,20 @@ def _claim(row, now):
     row.save(update_fields=["state", "claim_token", "claimed_at"])
 
 
-def _planned(row):
-    return row.due_at + timedelta(seconds=row.offset_seconds)
-
-
-def _incident(makerspace, source, row, *, recovered=False):
+def _incident(makerspace, source, row, *, closed=""):
+    """Report a failure, or close the source's incident once none of its steps is still being retried."""
     from apps.integrations.operation_failure_policy import safely
-    safely(space=makerspace, integration=f"reminder:{source.key}", kind="delivery", source=row, recovered=recovered)
+    if closed and _reminders(makerspace).filter(
+            source=source.key, state=ReminderSchedule.State.PENDING, attempts__gt=0).exclude(pk=row.pk).exists():
+        return
+    safely(space=makerspace, integration=f"reminder:{source.key}", kind="delivery", source=row,
+           recovered=bool(closed), closed_reason=closed)
+
+
+def settle(makerspace, source, row, outcome):
+    """A step that had failed before is over now."""
+    if row.attempts and outcome != "failed":
+        _incident(makerspace, source, row, closed="sent" if outcome == "dispatched" else "no_longer_due")
 
 
 def deliver(makerspace, source, row, now, local_tz, *, current, enabled):
@@ -85,18 +91,16 @@ def hand_over(makerspace, source, row_id, now, local_tz, *, current, enabled):
             row = _locked(makerspace, source.normalize_claim(makerspace, row).pk, now)
         if row is None:
             return None
-        retried = row.remind_at > _planned(row)
         _claim(row, now)
         outcome = deliver(makerspace, source, row, now, local_tz, current=current, enabled=enabled)
         complete_reminder(makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
                           now=now, failed=outcome == "failed")
-        if retried and outcome == "dispatched":
-            _incident(makerspace, source, row, recovered=True)
+        settle(makerspace, source, row, outcome)
         return outcome
 
 
 def keep_due(makerspace, source, row_id, now, *, claim_token=None):
-    """After a failure: try again later, give up after GIVE_UP, and tell staff either way."""
+    """After a failure: try again after a growing delay, give up after MAX_ATTEMPTS, and tell staff either way."""
     with _reminder_write(makerspace.pk):
         lock_makerspaces((makerspace.pk,), role="write", for_pii=True)
         if claim_token is not None:  # a committed claim of a source with its own outbox
@@ -107,14 +111,15 @@ def keep_due(makerspace, source, row_id, now, *, claim_token=None):
             pk=row_id, state=ReminderSchedule.State.PENDING).first()
         if row is None:
             return
-        if now - max(_planned(row), row.created_at) >= GIVE_UP:
+        row.attempts += 1
+        row.remind_at = now + RETRY * 2 ** (row.attempts - 1)
+        row.save(update_fields=["attempts", "remind_at"])
+        _incident(makerspace, source, row)
+        if row.attempts >= MAX_ATTEMPTS:
             _claim(row, now)
             complete_reminder(makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
                               now=now, failed=True)
-        else:
-            row.remind_at = now + RETRY
-            row.save(update_fields=["remind_at"])
-        _incident(makerspace, source, row)
+            _incident(makerspace, source, row, closed="gave_up")
 
 
 def take_over(makerspace, source, now):
@@ -125,19 +130,19 @@ def take_over(makerspace, source, now):
         ).update(state=ReminderSchedule.State.PENDING, claim_token=None, claimed_at=None)
 
 
-def _completed_today(makerspace, source_key, now):
-    start = local_day_bounds(makerspace, to_local(makerspace, now).date())[0]
+def _completed_lately(makerspace, source_key, now):
+    # A rolling day, not the calendar day: a mail held over the quiet hours arrives after midnight.
     return _reminders(makerspace).filter(
-        source=source_key, state=ReminderSchedule.State.COMPLETED, completed_at__gte=start)
+        source=source_key, state=ReminderSchedule.State.COMPLETED, completed_at__gt=now - timedelta(hours=24))
 
 
-def handed_today(makerspace, source_key, item_pk, now):
-    """Whether the preferred source already handed over a step for this item today (one mail per item and pass)."""
-    return _completed_today(makerspace, source_key, now).filter(
+def handed_lately(makerspace, source_key, item_pk, now):
+    """Whether the preferred source handed over a step for this item in the last day (one mail per item)."""
+    return _completed_lately(makerspace, source_key, now).filter(
         Q(subject=str(item_pk)) | Q(subject__startswith=f"{item_pk}:")).exists()
 
 
-def without_handed_today(queryset, makerspace, source_key, now):
+def without_handed_lately(queryset, makerspace, source_key, now):
     """The same rule inside a discovery query, for a source whose subject is the row's key."""
-    done = _completed_today(makerspace, source_key, now).filter(subject=Cast(OuterRef("pk"), CharField()))
+    done = _completed_lately(makerspace, source_key, now).filter(subject=Cast(OuterRef("pk"), CharField()))
     return queryset.filter(~Exists(done))

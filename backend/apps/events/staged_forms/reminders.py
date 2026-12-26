@@ -10,6 +10,7 @@ from django.db.models import F
 from django.db.models.fields.json import KeyTransform
 from django.db.models.functions import Coalesce
 from .trigger_service import participation_live
+from apps.operations.reminder_types import superseded
 
 
 def identity(row):
@@ -43,7 +44,8 @@ def resolve(space, schedule, now):
     if row is None or identity(row) != schedule.subject or row.effective_due_at != schedule.due_at or now >= row.effective_due_at:
         return None
     if (row.event.status not in ("published", "completed") or not participation_live(row)
-            or row.opens_at > now or schedule.offset_seconds not in _offsets(row)):
+            or row.opens_at > now or schedule.offset_seconds not in _offsets(row)
+            or superseded(schedule.offset_seconds, _offsets(row), row.effective_due_at, now)):
         return None
     return row
 

@@ -12,6 +12,7 @@ from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from apps.operations.models_reminders import ReminderSchedule
 from apps.operations.reminder_types import ReminderMessage, ReminderSource, ReminderSubject
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.operations.reminder_types import superseded
 
 
 def _rows(model, makerspace):
@@ -90,8 +91,7 @@ def _current(makerspace, reminder, now=None):
     if reminder.kind == "borrower" and reminder.offset_seconds == 0 and loan.return_reminder_sent_at:
         return None
     # After a pause several steps are due together: only the latest one is sent (decision 2398).
-    if now is not None and any(offset > reminder.offset_seconds and loan.return_due_at + timedelta(seconds=offset) <= now
-                               for offset in _offsets(policy, reminder.kind)):
+    if now is not None and superseded(reminder.offset_seconds, _offsets(policy, reminder.kind), loan.return_due_at, now):
         return None
     return loan
 

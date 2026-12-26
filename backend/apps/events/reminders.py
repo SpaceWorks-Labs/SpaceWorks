@@ -17,6 +17,7 @@ from apps.integrations.notification_outbox import emit
 from apps.hardware_requests.notification_projection import addressed_context
 from apps.operations.reminder_members import occurrence_subject, unfinished_subjects
 from apps.operations.reminder_types import ReminderMessage, ReminderSource, ReminderSubject
+from apps.operations.reminder_types import superseded
 
 SOURCE_KEY = "events.registration"
 # A day-ahead (or longer) reminder skips sign-ups made in the 12 hours before it would go
@@ -70,6 +71,7 @@ def _eligible(makerspace, schedule, now):
     row = _registrations(makerspace).filter(pk=int(subject_id)).first()
     if (row is None or row.event.starts_at != schedule.due_at or row.event.starts_at <= now
             or fresh_signup(row, schedule.offset_seconds, now)
+            or superseded(schedule.offset_seconds, reminder_offsets(makerspace, "event"), row.event.starts_at, now)
             or not module_enabled(row.event.makerspace, "events")
             or _recipient(makerspace, row.member_id) is None):
         return None

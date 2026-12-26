@@ -17,6 +17,7 @@ from .communication_recipients import notification_account
 from .models import Booking
 from .notifications import _effective_toggle
 from .reminder_delivery import SOURCE_KEY, identity
+from apps.operations.reminder_types import superseded
 
 
 def _bookings(makerspace):
@@ -92,6 +93,8 @@ def _eligible(makerspace, schedule, now):
     if (row is None or identity(row) != schedule.subject or row.starts_at != schedule.due_at
             or row.starts_at <= now or not _effective_toggle(row)
             or notification_account(row.space.makerspace, row.member_id, "reminder") is None):
+        return None
+    if superseded(schedule.offset_seconds, reminder_offsets(makerspace, "booking"), row.starts_at, now):
         return None
     # Discovery seeds all offsets. A later step must not redispatch an earlier
     # legacy step whose completed/uncertain claim uses the pre-upgrade subject.

@@ -9,6 +9,7 @@ from apps.operations.models_reminders import ReminderSchedule
 from apps.operations.reminder_types import ReminderSource, ReminderSubject, ReminderMessage
 from .obligation_models import EventPayoutObligation
 from .notices import enqueue_locked
+from apps.operations.reminder_types import superseded
 
 SOURCE_KEY = "finance.event_payout_details"
 OFFSETS = (86400, 7 * 86400)
@@ -60,7 +61,7 @@ def discover(space, now, limit, local_tz):
                 yield ReminderSubject(identity(row), f"details:{offset}", row.created_at, (offset,))
 
 
-def resolve(space, schedule):
+def resolve(space, schedule, now):
     parts = schedule.subject.split(":")
     if len(parts) != 4 or parts[0] != "obligation" or parts[2] != "version":
         return None
@@ -72,17 +73,20 @@ def resolve(space, schedule):
     if row is None or identity(row) != schedule.subject or row.created_at != schedule.due_at:
         return None
     from apps.integrations.notification_money_timing import offsets
-    return row if (schedule.offset_seconds in offsets(space, "event_payout.details_reminder") and schedule.kind == f"details:{schedule.offset_seconds}"
+    steps = offsets(space, "event_payout.details_reminder")  # seconds after the obligation was raised
+    if superseded(schedule.offset_seconds, steps, row.created_at, now):
+        return None
+    return row if (schedule.offset_seconds in steps and schedule.kind == f"details:{schedule.offset_seconds}"
                    and needs_details(row)) else None
 
 
 def build(space, schedule, now, local_tz):
-    return ReminderMessage("Reimbursement details needed", "event_payout.details_reminder") if resolve(space, schedule) else None
+    return ReminderMessage("Reimbursement details needed", "event_payout.details_reminder") if resolve(space, schedule, now) else None
 
 
 def dispatch(space, schedule, message, now, local_tz):
     from .worker_boundary import locked_obligation
-    row = resolve(space, schedule)
+    row = resolve(space, schedule, now)
     if row is None:
         return NotificationResult(False)
     with locked_obligation(row.pk) as row:

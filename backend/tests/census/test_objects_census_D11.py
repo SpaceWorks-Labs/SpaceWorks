@@ -35,7 +35,7 @@ EXPECTED = {
     ("admin-bookable-space-booking-rules", "PATCH"): ["booking.space_rules_updated"],
     ("admin-booking-website", "PUT"): ["booking.website_saved"],
     ("admin-booking-website-release", "POST"): ["booking.website_released"],
-    ("container-detail", "PATCH"): ["container.moved"],
+    ("container-detail", "PATCH"): ["container.updated"],
     ("admin-machine-detail", "PATCH"): ["machine.updated"],
     ("admin-machine-tagout", "POST"): ["machine_downtime.started"],
     ("admin-shop-product", "PATCH"): ["shop.product_updated"],

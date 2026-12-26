@@ -42,7 +42,7 @@ CONTRACTS = (
     item("containers", "operations.views_containers", "ContainerListCreateView", "POST", 201,
          "container.created", "box", "label"),
     item("containers", "operations.views_containers", "ContainerMoveView", "POST", 200,
-         "container.moved", "box", "label"),
+         "container.updated", "box", "label"),
     item("qr_batches", "operations.views_qr_batches", "QrPrintBatchListCreateView", "POST", 201,
          "qr_print_batch.created", "batch", "title"),
     item("qr_batches", "operations.views_qr_batches", "QrPrintBatchItemView", "POST", 201,

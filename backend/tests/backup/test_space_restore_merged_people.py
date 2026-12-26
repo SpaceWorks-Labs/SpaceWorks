@@ -142,6 +142,9 @@ def test_a_merged_account_passes_the_member_check_only_for_the_space_being_resto
 
 @pytest.mark.django_db(transaction=True)
 def test_two_certified_registrations_of_one_person_come_back_after_a_merge(tmp_path):
+    from django.conf import settings
+
+    from apps.backup import storage
     from apps.encryption.preparation import prepare_tenants
     from apps.events.models import Event, EventAttendanceCertificate, EventRegistration
     from tests.backup.space_restore_helpers import build_space_archive, make_user, seed_space
@@ -161,6 +164,9 @@ def test_two_certified_registrations_of_one_person_come_back_after_a_merge(tmp_p
                 registration=registration, event=event, recipient_member=registration.member, revision=1,
                 recipient_name="Person", event_title=event.title, event_starts_at=event.starts_at,
                 event_ends_at=event.ends_at, issuer_name=space.name, object_key=f"events/{registration.pk}.pdf")
+            # The archive captures each certificate file, so both exist in the private bucket.
+            storage.client().put_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME,
+                                        Key=f"events/{registration.pk}.pdf", Body=b"%PDF-1.4 certificate")
         archive = build_space_archive(space, tmp_path / "archive")
         _merge(shell, survivor)
         _restore(space, archive)

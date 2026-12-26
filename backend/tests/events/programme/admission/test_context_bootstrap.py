@@ -19,6 +19,11 @@ class Query:
         return self.value
 
 
+class NoRows:
+    def exists(self):
+        return False
+
+
 def setup(monkeypatch):
     fixture = json.loads((FIXTURES / "public-url-bootstrap-v4.json").read_text())
     current = fixture["context"]
@@ -70,7 +75,10 @@ def test_ineligible_account_gets_requirements_but_no_admission_or_prefill_routes
     from rest_framework.exceptions import PermissionDenied
     fixture, event, config, actor = setup(monkeypatch)
     monkeypatch.setattr(api_context, "require_registration_access", lambda *args: (_ for _ in ()).throw(PermissionDenied()))
+    asked = []
+    monkeypatch.setattr(api_context.HackathonApplication.objects, "filter", lambda **kwargs: asked.append(kwargs) or NoRows())
     result = api_context.context_for_token(public_token=event.public_token, actor=actor)
+    assert asked == [{"event": event, "member": actor}]  # decision 2315: only the own entry opens a way back
     assert result["eligibility"]["eligible"] is False
     assert all(value is None for key, value in result["routes"].items() if key not in ("context", "member_base"))
 

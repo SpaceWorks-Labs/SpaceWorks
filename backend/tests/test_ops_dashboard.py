@@ -8,6 +8,7 @@ from apps.bookings.models import BookableSpace, Booking
 from apps.events.models import Event, EventRegistration
 from apps.hardware_requests.models import HardwareRequest, PublicProblemReport, PublicToolLoan
 from apps.integrations.models import EmailLog
+from apps.makerspaces.local_time import to_local
 from apps.makerspaces.models import MakerspaceMembership
 from apps.machines.models import Machine, MachineServiceRequest, MachineType, ServiceQueue
 from apps.maintenance.models import MaintenanceSchedule
@@ -281,7 +282,7 @@ def test_build_dashboard_is_fail_safe(monkeypatch):
 def test_dashboard_counts_only_tenant_active_strictly_overdue_maintenance():
     makerspace = make_space("ops-dashboard-maintenance")
     other = make_space("ops-dashboard-maintenance-other")
-    today = timezone.localdate()
+    today = to_local(makerspace, timezone.now()).date()  # the space's own calendar day (decision 220(d))
     machine_type = MachineType.objects.create(
         makerspace=makerspace, slug="dashboard-maintenance", name="Maintenance",
     )
@@ -308,7 +309,8 @@ def test_dashboard_counts_only_tenant_active_strictly_overdue_maintenance():
         machine=other_machine, description="Foreign", interval_days=1,
         next_due=today - timedelta(days=1),
     )
-    assert views_dashboard.build_dashboard(makerspace)["maintenance_overdue"] == 1
+    # Yesterday's and today's: the due day itself counts (decision 2166). Tomorrow, inactive and foreign do not.
+    assert views_dashboard.build_dashboard(makerspace)["maintenance_overdue"] == 2
 
 
 def test_disabled_maintenance_dashboard_does_not_query(monkeypatch):

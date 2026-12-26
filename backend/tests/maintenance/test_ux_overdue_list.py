@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.machines.models_membership_scope import MembershipMachineTypeScope
 from tests.fixed_roles.helpers import assign_builtin_roles
+from apps.makerspaces.local_time import to_local
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from apps.maintenance.models import MaintenanceSchedule
 from tests.maintenance.helpers import make_machine_setup
@@ -26,13 +27,15 @@ def test_overdue_drilldown_filters_active_and_strict_past_due_with_pagination():
     other, _, other_machine, _ = make_machine_setup("ux-overdue-other")
     first = schedule(machine)
     schedule(machine, is_active=False)
-    schedule(machine, next_due=timezone.localdate())
+    today = to_local(space, timezone.now()).date()
+    due_today = schedule(machine, next_due=today)  # the due day itself counts (decision 2166)
+    schedule(machine, next_due=today + timedelta(days=1))
     schedule(other_machine)
     client = authenticated_client(manager)
     response = client.get(reverse("admin-maintenance-overdue", args=[space.pk]))
     assert response.status_code == 200
-    assert response.data["count"] == 1
-    assert response.data["results"][0]["id"] == first.pk
+    assert response.data["count"] == 2
+    assert [row["id"] for row in response.data["results"]] == [first.pk, due_today.pk]
     assert response.data["results"][0]["machine_id"] == machine.pk
     assert client.get(reverse("admin-maintenance-overdue", args=[other.pk])).status_code == 404
 

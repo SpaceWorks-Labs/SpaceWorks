@@ -1,23 +1,34 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Card, Field, FormErrorSummary } from "../../components/ui";
-import { staffRequest, StructuredApiError } from "../../lib/api";
-import { fieldErrors } from "../../lib/api/errors";
+import { staffRequest } from "../../lib/api";
+import { fieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { admissionStateLabel } from "../members/membershipLabels";
 import { ApplicationFormFields } from "../members/ApplicationFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import type { AdmissionRequest, PublicAdmission } from "../members/membershipAdmissionApi";
+import { StaffListContext } from "./StaffListContext";
 import { useStaffChargesOn } from "./useStaffChargesOn";
+import { useTenantPath } from "../../lib/tenant";
 import { formatMoney, formatPrice } from "../../lib/money";
 import { WalkInGuestPassResult, type WalkInGuestPass } from "../guestPasses/staff/WalkInGuestPassResult";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { filledOnly, useUnsavedForm } from "../../lib/unsavedWork";
 
 type WalkInMember = { user_id: number; display_name: string; username: string; admission_request?: AdmissionRequest }
   | WalkInGuestPass;
+
+type Candidate = { user_id: number; display_name: string };
+
+/** The walk-ins the server says already have this phone number, or [] for any other answer (decision 2135). */
+function knownPeople(error: unknown): Candidate[] {
+  if (!(error instanceof StructuredApiError) || error.code !== "possible_duplicate" || !Array.isArray(error.body.candidates)) return [];
+  return error.body.candidates as Candidate[];
+}
 
 /**
  * Name the person at the counter so a handout can be recorded against them.
@@ -36,11 +47,14 @@ export function WalkInMemberForm({
   onCreated: (userId: number) => void;
 }) {
   const queryClient = useQueryClient();
+  const slug = useContext(StaffListContext).makerspace?.slug ?? "";
+  const privacyPath = useTenantPath(slug, "central")("privacy");
   const [open, setOpen] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [answers, setAnswers] = useState<CustomAnswers>({});
+  useUnsavedForm([displayName, email, phone, filledOnly(answers)]);
   const [answerErrors, setAnswerErrors] = useState<Record<string, string>>({});
   const [application, setApplication] = useState<AdmissionRequest | null>(null);
   const [guestPass, setGuestPass] = useState<WalkInGuestPass | null>(null);
@@ -49,7 +63,7 @@ export function WalkInMemberForm({
   const planClosed = admission.data?.default_plan?.join_mode === "closed";
 
   const create = useMutation({
-    mutationFn: () =>
+    mutationFn: (answer: { existing_user_id?: number; another_person?: boolean }) =>
       staffRequest<WalkInMember>(`/admin/makerspaces/${makerspaceId}/walk-in-members`, {
         method: "POST",
         body: JSON.stringify({
@@ -57,6 +71,7 @@ export function WalkInMemberForm({
           email: email.trim(),
           phone: phone.trim(),
           application_answers: answers,
+          ...answer,
         }),
       }),
     onSuccess: (member) => {
@@ -82,7 +97,9 @@ export function WalkInMemberForm({
   });
 
   // UX-PRO S1: a refused submit shows each message under its own field, with a focused summary.
-  const errors = fieldErrors(create.error);
+  const known = knownPeople(create.error);
+  const refusal = known.length ? null : create.error;
+  const errors = fieldErrors(refusal);
   if (!open) {
     return (
       <>
@@ -110,6 +127,8 @@ export function WalkInMemberForm({
       <h3 className="title-section">{t`Add a walk-in`}</h3>
       <p className="mt-1 text-xs text-muted">
         {t`Creates a person record for the handover trail. It is not an account and cannot sign in.`}</p>
+      <p className="mt-2 text-sm text-ink">{t`Tell the person: we store their name and contact to track this loan; they can ask for deletion at the desk.`}
+        {slug ? <> <a className="underline" href={privacyPath} target="_blank" rel="noreferrer">{t`Privacy policy`}</a></> : null}</p>
       {admission.isPending ? <LogoLoader label={t`Loading admission conditions…`} size={48} className="min-h-16 py-3" /> : null}
       {admission.error ? <p className="mt-2 text-sm text-danger" role="alert">{admission.error.message}</p> : null}
       {admission.data?.join_mode === "closed" ? <p className="mt-2 text-sm text-muted">{t`Membership applications are closed.`}</p> : planClosed ? <p className="mt-2 text-sm text-muted">{t`The default plan is closed to new members. Someone who manages this makerspace's settings can open it.`}</p> : null}
@@ -117,26 +136,33 @@ export function WalkInMemberForm({
       {admission.data?.default_plan ? <p className="mt-2 text-sm text-ink">{t`Default plan: ${ph({ defaultPlanName: admission.data.default_plan.name })}${ph({ chargesOn: chargesOn ? ` · ${formatPrice(admission.data.default_plan.amount, admission.data.default_plan.currency)}` : "" })}`}</p> : null}
       {chargesOn && admission.data && Number(admission.data.joining_fee) > 0 ? <p className="mt-2 text-sm text-ink">{t`Joining fee: ${ph({ joiningFee: formatMoney(admission.data.joining_fee, admission.data.joining_fee_currency ?? "") })}`}</p> : null}
       {chargesOn && admission.data?.payment_timing === "before_activation" ? <p className="mt-2 text-sm text-muted">{t`Any admission charge must be settled before membership activates.`}</p> : null}
-      <div className="mt-3"><FormErrorSummary error={create.error} fields={{ display_name: { id: "walk-in-name", label: t`Name` },
+      <div className="mt-3"><FormErrorSummary error={refusal} fields={{ display_name: { id: "walk-in-name", label: t`Name` },
         email: { id: "walk-in-email", label: t`Email` }, phone: { id: "walk-in-phone", label: t`Phone` } }} /></div>
       <Field className="mt-3" label={t`Name`} error={errors.display_name}>
         <input id="walk-in-name" className="desk-input w-full" autoComplete="off" value={displayName}
           onChange={(event) => setDisplayName(event.target.value)} />
       </Field>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
-        <Field label={t`Email`} optional error={errors.email} hint={t({ id: "walkIn.email.unconfirmedHint", message: "Kept as an unconfirmed contact; nobody signs in with it. To add someone who has an account, invite them instead." })}>
+        <Field label={t`Email`} optional error={errors.email} hint={t({ id: "walkIn.email.reminderHint", message: "We e-mail them a link to switch on loan reminders. Nobody signs in with this address. To add someone who has an account, invite them instead." })}>
           <input id="walk-in-email" className="desk-input w-full" type="email" autoComplete="off" value={email}
             onChange={(event) => setEmail(event.target.value)} />
         </Field>
         <Field label={t`Phone`} optional error={errors.phone}>
           <input id="walk-in-phone" className="desk-input w-full" type="tel" inputMode="tel" autoComplete="off" value={phone}
-            onChange={(event) => setPhone(event.target.value)} />
+            onChange={(event) => { setPhone(event.target.value); if (known.length) create.reset(); }} />
         </Field>
       </div>
       <div className="mt-3"><ApplicationFormFields makerspaceId={makerspaceId} mode="desk" scope={{ planId: admission.data?.default_plan?.id }} schema={admission.data?.application_schema ?? null} answers={answers} onChange={setAnswers} errors={{ ...answerErrors, ...customAnswerErrors(create.error instanceof StructuredApiError ? create.error.body.application_answers : null) }} disabled={create.isPending} /></div>
-      {create.error && !Object.keys(errors).length ? (
+      {known.length ? <div className="mt-3 grid gap-2 rounded border border-line bg-surface p-3" role="alert">
+        <p className="text-sm font-semibold text-ink">{t`Someone with this phone number is already recorded here. Is it one of these people?`}</p>
+        {known.map(person => <button key={person.user_id} type="button" className="desk-button justify-self-start" disabled={create.isPending}
+          onClick={() => create.mutate({ existing_user_id: person.user_id })}>{t`Use ${ph({ name: person.display_name })}`}</button>)}
+        <button type="button" className="desk-button-ghost justify-self-start" disabled={create.isPending}
+          onClick={() => create.mutate({ another_person: true })}>{t`No, add a new person`}</button>
+      </div> : null}
+      {refusal && !Object.keys(errors).length ? (
         <p className="mt-2 text-sm text-danger" role="alert">
-          {create.error instanceof Error ? create.error.message : t`Unable to add the walk-in.`}
+          {refusal instanceof Error ? refusal.message : t`Unable to add the walk-in.`}
         </p>
       ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -147,7 +173,7 @@ export function WalkInMemberForm({
           onClick={() => {
             const errors = validateCustomAnswers(admission.data?.application_schema ?? null, answers);
             setAnswerErrors(errors);
-            if (!Object.keys(errors).length) create.mutate();
+            if (!Object.keys(errors).length) create.mutate({});
           }}
         >
           {create.isPending ? <><BoxArt size={16} mono />{t`Adding…`}</> : t`Add walk-in`}

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
+import { StaffListContext } from "./StaffListContext";
 import { WalkInMemberForm } from "./WalkInMemberForm";
 import type { PublicAdmission } from "../members/membershipAdmissionApi";
 import { expectNoA11yViolations } from "../../test/axe";
@@ -41,6 +42,42 @@ describe("walk-in admission gates", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Add walk-in" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Add walk-in" }));
     await waitFor(() => expect(created).toHaveBeenCalledWith(8));
+  });
+  // persona-fx-borrowers F5 (decision 2135): a returning walk-in is offered, not recorded a second time.
+  it("offers the walk-in who has this phone number, or a new record for someone else", async () => {
+    vi.mocked(staffRequest).mockImplementation((_path, options) => {
+      if (options?.method !== "POST") return Promise.resolve(settings) as ReturnType<typeof staffRequest>;
+      const body = JSON.parse(String(options.body));
+      return (body.existing_user_id || body.another_person ? Promise.resolve({ user_id: body.existing_user_id ?? 9, display_name: "Ada", username: "walkin_ada" })
+        : Promise.reject(new StructuredApiError(409, { code: "possible_duplicate", detail: "Known.", candidates: [{ user_id: 5, display_name: "Ada" }] }))) as ReturnType<typeof staffRequest>;
+    });
+    const add = async () => {
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada L" } });
+      fireEvent.change(screen.getByLabelText(/^Phone/), { target: { value: "0151 234567" } });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Add walk-in" })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: "Add walk-in" }));
+    };
+    const { created, container } = show();
+    await add();
+    const pick = await screen.findByRole("button", { name: "Use Ada" });
+    expect(screen.queryByText("Known.")).toBeNull();
+    await expectNoA11yViolations(container);
+    fireEvent.click(pick);
+    await waitFor(() => expect(created).toHaveBeenCalledWith(5));
+    fireEvent.click(await screen.findByRole("button", { name: "Not a member yet? Add a walk-in" }));
+    await add();
+    fireEvent.click(await screen.findByRole("button", { name: "No, add a new person" }));
+    await waitFor(() => expect(created).toHaveBeenCalledWith(9));
+  });
+  // persona-fx-borrowers F8 and F1.
+  it("tells the desk what to say about privacy and links the space's notice", () => {
+    vi.mocked(staffRequest).mockResolvedValue(settings as never);
+    render(<QueryClientProvider client={new QueryClient()}><StaffListContext.Provider value={{ ownerName: "desk", canShare: false, makerspace: { id: 7, slug: "lab" } }}>
+      <WalkInMemberForm makerspaceId={7} onCreated={vi.fn()} /></StaffListContext.Provider></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Not a member yet? Add a walk-in" }));
+    expect(screen.getByText(/they can ask for deletion at the desk/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/m/lab/privacy");
+    expect(screen.getByText(/link to switch on loan reminders/)).toBeVisible();
   });
   it("keeps an awaiting-payment applicant out of the handout selection", async () => {
     vi.mocked(staffRequest).mockImplementation((_path, options) => Promise.resolve(options?.method === "POST" ? { user_id: 8, display_name: "Jo", username: "walkin_jo", admission_request: { id: 21, state: "awaiting_payment", admission_payment: { id: 9, amount: "25.00", currency: "usd", status: "pending" } } } : { ...settings, payment_timing: "before_activation" }) as ReturnType<typeof staffRequest>);

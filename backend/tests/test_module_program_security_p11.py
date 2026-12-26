@@ -873,15 +873,11 @@ def test_one_members_uploads_do_not_spend_anothers_budget(monkeypatch):
 def test_social_sign_in_cannot_claim_a_walk_in_record():
     """The adjacent path to the forgot-password hole: another way to attach a login.
 
-    Auto-link is already refused because a walk-in has no verified address, but that is
-    an accident of walk-ins having no way to verify one rather than a rule about them.
-    Asserted here so the boundary is the property, not the coincidence.
+    Staff typed that address, so a provider vouching for it proves nothing about the
+    record. The caller gets an account of their own and the record stays as it was.
     """
     from apps.accounts.models_social import SocialSurface
-    from apps.accounts.services_social_identity import (
-        SocialResolutionError,
-        resolve_social_identity,
-    )
+    from apps.accounts.services_social_identity import resolve_social_identity
 
     space = make_space("walkin-social")
     front_desk = staffer(space)
@@ -893,20 +889,22 @@ def test_social_sign_in_cannot_claim_a_walk_in_record():
         email_verified_at=timezone.now()
     )
 
-    with pytest.raises(SocialResolutionError) as raised:
-        resolve_social_identity(
-            provider="google",
-            claims={
-                "sub": "google-subject-1",
-                "email": "social@example.test",
-                "email_verified": True,
-            },
-            surface=SocialSurface.MEMBER,
-            allow_auto_link=True,
-        )
-    assert raised.value.code == "account_link_required"
+    user, outcome = resolve_social_identity(
+        provider="google",
+        claims={
+            "sub": "google-subject-1",
+            "email": "social@example.test",
+            "email_verified": True,
+        },
+        surface=SocialSurface.MEMBER,
+        allow_auto_link=True,
+    )
+    assert outcome == "created" and user.pk != membership.user_id
+    assert not user.makerspace_memberships.exists()
     membership.user.refresh_from_db()
+    assert membership.user.is_walk_in
     assert membership.user.has_usable_password() is False
+    assert not membership.user.social_identities.exists()
 
 
 # --- fixes from the THIRD review pass ---------------------------------------
@@ -1152,13 +1150,10 @@ def test_a_walk_in_cannot_link_a_verified_phone(settings, monkeypatch):
 
 
 def test_a_walk_in_is_not_enrollable_by_a_stranger_who_knows_the_email():
-    """Sign-up reuses an existing row by email. A walk-in must not be enrollable.
+    """A walk-in must not be enrollable: its address is a contact staff typed, not an identity.
 
-    It never wrote a password onto an existing row, so this was never a login -- but it
-    let an unauthenticated stranger trigger a verification mail to the mailbox staff
-    typed at the counter and stamp `email_verified_at` on a record they do not own.
-    Silence, not an error: the endpoint's contract is that it never discloses whether an
-    account exists.
+    Sign-up therefore gives the caller an account of their own and never touches the
+    record: no password, no confirmed address and no challenge on a row they do not own.
     """
     from apps.accounts.models import EmailVerificationChallenge
     from apps.accounts.services_registration import register_member
@@ -1169,10 +1164,12 @@ def test_a_walk_in_is_not_enrollable_by_a_stranger_who_knows_the_email():
         front_desk, space, display_name="Walk In", email="enroll@example.test"
     )
 
-    assert register_member(
+    account = register_member(
         display_name="Impostor", email="enroll@example.test",
         phone="+15550100123", password="A perfectly fine password 9!",
-    ) is None
+    )
+    assert account.pk != membership.user_id and account.email_verified_at is None
+    assert not account.makerspace_memberships.exists()
 
     membership.user.refresh_from_db()
     assert membership.user.email_verified_at is None

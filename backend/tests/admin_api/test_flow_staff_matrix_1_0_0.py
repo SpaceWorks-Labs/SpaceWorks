@@ -243,6 +243,11 @@ def test_reset_password_by_account_state_and_tenancy(space, monkeypatch):
     assert (sent.status_code, sent.data["outcome"]) == (200, "email_sent"), sent.data
     person.access_status = User.AccessStatus.RESTRICTED
     person.save(update_fields=["access_status"])
+    # Decision 361: a restricted person signs in to pay, so the reset mail still works for them.
+    sent = api.post(rev("admin-user-reset-password", args=[person.pk]), {}, format="json")
+    assert (sent.status_code, sent.data["outcome"]) == (200, "email_sent"), sent.data
+    person.is_active = False
+    person.save(update_fields=["is_active"])
     refused = api.post(rev("admin-user-reset-password", args=[person.pk]), {}, format="json")
     assert (refused.status_code, refused.data["code"]) == (409, "password_reset_unavailable")
     assert api.post(rev("admin-user-reset-password", args=[foreign_person.pk]), {}, format="json").status_code == 404

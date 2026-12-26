@@ -234,6 +234,10 @@ EXEMPTIONS = {
     # Expired rollback copies are deleted in archived spaces too. The archive state only picks the authority:
     # the bound `archived_cleanup` for an archived space, ordinary admission for an open one.
     ("backup/object_restore_cleanup.py", "_clean_row"),
+    # A person's own picture stands in the rows of all their spaces, so a removed one must also go in a closed space;
+    # `servable_q` would leave it there. `_role_in` asks `is_servable` for each space first. This read only picks the
+    # authority, as above, and never for the space the change is recorded in or the picture's file belongs to.
+    ("makerspaces/profile_images.py", "_lock_spaces"),
     # The write admission itself. `require_servable` decides just above; this read only names the admission
     # for the test observer.
     ("core/lock_order.py", "lock_makerspace_rows"),

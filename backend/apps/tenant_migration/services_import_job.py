@@ -41,8 +41,12 @@ def submit_identity_decisions(*, actor, job, decisions):
 
         validate_membership_dispositions(portable, decisions)
         from .decisions_check import address_differences, address_refusals, signs_in_ids
-        from .protocol_errors import AddressDiffers, AddressHeldHere
+        from .link_targets import link_refusals
+        from .protocol_errors import AccountUnlinkable, AddressDiffers, AddressHeldHere
 
+        unlinkable = link_refusals(decisions)
+        if unlinkable:
+            raise AccountUnlinkable(unlinkable)
         refused = address_refusals(decisions, source_rows, signs_in_ids(portable))
         if refused:
             raise AddressHeldHere(refused)

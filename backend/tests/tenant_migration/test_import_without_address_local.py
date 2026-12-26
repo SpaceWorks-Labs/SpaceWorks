@@ -83,6 +83,8 @@ def test_a_link_to_another_address_stops_the_submit_too(monkeypatch, tmp_path):
     monkeypatch.setattr(identity_decision_validation, "validate_membership_dispositions", lambda archive, decisions: None)
     monkeypatch.setattr(User._base_manager, "filter", lambda pk__in: SimpleNamespace(
         values_list=lambda *_names: [(7, "another@example.test")]))
+    # Account 7 is a live person here, so the closed-account check (backend-B07-r8 F2) lets the link through.
+    monkeypatch.setattr("apps.tenant_migration.link_targets.linkable_accounts", lambda ids: {7: False})
     with pytest.raises(AddressDiffers) as refused:
         services_import_job.submit_identity_decisions(
             actor=object(), job=SimpleNamespace(archive_path=""), decisions=[_decision(13, "link_existing")])

@@ -89,3 +89,14 @@ class AddressDiffers(ValueError):
         super().__init__(gettext(
             "The account chosen for %(count)s person(s) below has another address, or one of the two has none. Check each "
             "one, and confirm it if it is really the same person.") % {"count": len(self.numbers)})
+
+
+class AccountUnlinkable(ValueError):
+    """Linked people whose account here is closed, erased or a walk-in given staff roles (backend-B07-r8 F2)."""
+    code = "account_unlinkable"
+
+    def __init__(self, numbers):
+        self.numbers = list(numbers)
+        super().__init__(gettext(
+            "The account chosen for %(count)s person(s) below is closed, erased or cannot hold their staff roles. "
+            "Choose another account, or add them as a walk-in.") % {"count": len(self.numbers)})

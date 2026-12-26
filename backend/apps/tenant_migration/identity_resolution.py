@@ -8,6 +8,7 @@ from apps.accounts.models import User
 from .portable_people import _create_walk_in, audit_staff_grant, create_person  # noqa: F401 -- re-exported
 from .portable_people import merge_person_standing
 from .insertion_errors import IdentityResolutionError, PrimaryKeyMapUnavailable
+from .link_targets import refuse_unlinkable
 from .models_import_job import ImportIdentityDecision
 from .transaction_state import require_import_transaction
 
@@ -152,6 +153,7 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
                 )
             if not staff_identity.is_person(decision.target_user):
                 raise IdentityResolutionError("Member identities may link only to live member (person) accounts.")
+            refuse_unlinkable(decision.target_user, decision)  # backend-B07-r8 F2
             if source.get("deletion_requested_at") or source.get("account_purged_at"):
                 raise IdentityResolutionError("A deleted source identity must be imported as a separate inactive identity.")
         elif decision.identity_resolution == decision.IdentityResolution.CREATE_WALK_IN:
@@ -183,6 +185,7 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
             target = User._base_manager.select_for_update().filter(pk=decision.target_user_id).first()
             if target is None or not staff_identity.is_person(target):
                 raise IdentityResolutionError("Member identities may link only to live member accounts.")
+            refuse_unlinkable(target, decision)  # asked again under the row lock: it may have closed since
             merge_person_standing(source, target, job.actor)
             pk_map.add_many(user_model, [(source_id, target.pk)])
             required.mark_resolved(source_id, target.pk)

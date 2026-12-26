@@ -132,6 +132,8 @@ function refusedIds(error: unknown, code: string, key: string): string[] {
 export const addressHeldIds = (error: unknown) => refusedIds(error, "address_held_here", "address_held");
 /** Linked people whose account here has another address, or none, until confirmed (400 `address_differs`, backend-B07 r6). */
 export const addressDiffersIds = (error: unknown) => refusedIds(error, "address_differs", "address_differs");
+/** Linked people whose account here is closed, erased, or a walk-in given staff roles (400 `account_unlinkable`, backend-B07 r8). */
+export const accountUnlinkableIds = (error: unknown) => refusedIds(error, "account_unlinkable", "account_unlinkable");
 export const submitIdentityDecisions = (jobId: string, payload: Omit<ImportDecisionList, "decisions"> & { decisions: IdentityDecisionInput[] }) =>
   staffRequest<ImportJob>(`${platformBase}/imports/${jobId}/identity-decisions`, {
     method: "POST", body: JSON.stringify(payload),

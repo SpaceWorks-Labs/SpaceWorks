@@ -123,3 +123,24 @@ it("clears the confirmation when another account is chosen", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Link to ada.here (account 42)" }));
   expect(screen.getByRole("checkbox", { name: "Account 42 is Ada" })).not.toBeChecked();
 });
+
+// backend-B07-r8 F2: a closed or erased account is named in plain words, at that person, until another is chosen.
+it("says in plain words that the chosen account is closed, and drops it once another account is chosen", async () => {
+  staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.includes("/platform/accounts?")) return [{ id: 42, username: "ada.here", account_kind: "human", is_active: true, access_status: "active", mfa_enabled: true, staff_role_count: 0 }];
+    if (init?.method !== "POST") return [person(12, "Ada"), person(13, "Bo")];
+    throw new StructuredApiError(400, { detail: "The account chosen for 1 person(s) below is closed, erased or cannot hold their staff roles.", code: "account_unlinkable", account_unlinkable: ["12"] });
+  });
+  mount();
+  fireEvent.change(await screen.findByLabelText("Identity resolution for Ada"), { target: { value: "link_existing" } });
+  fireEvent.change(screen.getByLabelText("User name of the account here for Ada"), { target: { value: "ada.here" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Link to ada.here (account 42)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit all identity decisions" }));
+  const note = "Account 42 here is closed, erased or cannot hold this person's staff roles, so they cannot be linked to it. Choose another account, or create a walk-in.";
+  expect(await screen.findByText(note)).toBeVisible();
+  expect(within(screen.getByText("Ada").closest("article")!).getByText(note)).toBeVisible();
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  fireEvent.change(screen.getByLabelText("User name of the account here for Ada"), { target: { value: "someone.else" } });
+  expect(screen.queryByText(note)).toBeNull();
+});

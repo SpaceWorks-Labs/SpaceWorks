@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  accountUnlinkableIds,
   addressDiffersIds,
   addressHeldIds,
   listImportIdentities,
@@ -31,6 +32,8 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
   const [heldIds, setHeldIds] = useState<string[]>([]);
   // backend-B07-r7 F2: linked people whose account here has another address; each is confirmed on its own.
   const [differIds, setDifferIds] = useState<string[]>([]);
+  // backend-B07-r8 F2: the account each refused person was linked to; the note goes once another account is chosen.
+  const [unlinkable, setUnlinkable] = useState<Record<string, number | null | undefined>>({});
   const identities = useQuery({
     queryKey: tenantMigrationKeys.identities(job.id),
     queryFn: () => listImportIdentities(job.id),
@@ -48,6 +51,8 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
       if (ids.length) setHeldIds(ids);
       const differing = addressDiffersIds(error);
       if (differing.length) setDifferIds(differing);
+      const closed = accountUnlinkableIds(error);
+      if (closed.length) setUnlinkable(Object.fromEntries(closed.map((id) => [id, (drafts[id] ?? defaultDecision).target_user_id])));
     },
     onSuccess: (next) => {
       client.setQueryData(tenantMigrationKeys.import(job.id), next);
@@ -111,6 +116,11 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
               {choicesAvailable && heldIds.includes(String(identity.id)) ? (
                 <AddressHeldChoice id={`${job.id}-${identity.id}`} decision={decision}
                   onChange={(withoutAddress) => update(identity.id, { without_address: withoutAddress })} />
+              ) : null}
+              {choicesAvailable && decision.target_user_id && unlinkable[String(identity.id)] === decision.target_user_id ? (
+                <p className="mt-3 rounded-md border border-danger-line bg-surface p-3 text-sm text-danger">
+                  {t`Account ${ph({ accountId: decision.target_user_id })} here is closed, erased or cannot hold this person's staff roles, so they cannot be linked to it. Choose another account, or create a walk-in.`}
+                </p>
               ) : null}
               {choicesAvailable && differIds.includes(String(identity.id)) && decision.identity_resolution === "link_existing" && decision.target_user_id ? (
                 <OtherAddressChoice id={`${job.id}-${identity.id}`} personName={identity.display_name || identity.username} decision={decision}

@@ -184,11 +184,10 @@ def address_refusals(decisions, people, signs_in):
 
 
 def usable_accounts(ids):
-    from apps.accounts.models import User
-    from apps.accounts.staff_identity import person_q
+    """Live person accounts here; a closed, erased or stub account is left out (backend-B07-r8 F2)."""
+    from .link_targets import linkable_accounts
 
-    return set(User._base_manager.filter(
-        person_q(), pk__in=list(ids), retired_at__isnull=True, merged_into__isnull=True).values_list("pk", flat=True))
+    return set(linkable_accounts(ids))
 
 
 def address_holders(rows):

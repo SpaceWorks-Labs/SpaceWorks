@@ -1,10 +1,11 @@
 """Received printers consume machine capacity through the real procurement workflow."""
 import pytest
-from django.db import connection
+from django.db import connection, transaction
 from rest_framework.exceptions import APIException
 
 from apps.audit.models import AuditLog
 from apps.machines.models import Machine
+from apps.machines.procurement import move_received_printing
 from apps.procurement.models import ToBuyItem
 from apps.procurement.services import move_to_printing
 from tests.inventory.test_creator_limit_concurrency_cx7 import callers
@@ -65,7 +66,13 @@ def test_received_printer_requires_machines_and_restores_without_losing_source(s
     before = snapshot()
     with pytest.raises(APIException) as failure:
         move_to_printing(actor, items[0], target="printer", data={"name": "Printer", "model": "MK4"})
-    assert (failure.value.status_code, str(failure.value.detail["code"])) == (404, "module_disabled")
+    # The row's `machines.tobuy` switch is off with its parent module, so the two-level switch answers first.
+    assert (failure.value.status_code, str(failure.value.detail["code"])) == (404, "capability_disabled")
+    assert snapshot() == before
+    # The machine creator keeps its own module gate behind that one.
+    with pytest.raises(APIException) as kernel, transaction.atomic():
+        move_received_printing(space, actor, target="printer", data={"name": "Printer", "model": "MK4"})
+    assert (kernel.value.status_code, str(kernel.value.detail["code"])) == (404, "module_disabled")
     assert snapshot() == before
     space.enabled_modules.append("machines")
     space.save(update_fields=["enabled_modules"])

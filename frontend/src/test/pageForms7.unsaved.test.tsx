@@ -73,7 +73,7 @@ const cases: UnsavedCase[] = [
   ["event staff", <EventStaffAccess makerspaceId={7} target={{ kind: "event", id: 9 }} />, "Invite email", { typed: "a@example.test" }],
   ["an edited ticket", <EventTicketRow row={ticket as never} eventId={9} disabled={false} />, "Ticket name", { open: ["Edit Standard"] }],
   ["a new ticket", <EventTicketsPanel eventId={9} />, "Ticket name"],
-  ["crew", <CrewPanel eventId={9} />, "Role (optional)"],
+  ["crew", <CrewPanel eventId={9} signupUrl="/crew" />, "Role (optional)"],
   ["an edited crew role", <CrewRowCard row={crew} kinds pending={false} onDecide={none} onRemove={none} onSave={none} />, "Role", { open: ["Edit"] }],
   ["an event sponsor", <EventSponsorsPanel scope={{ accountId: 1, makerspaceId: 7, eventId: 9 }} programme={false} />, "Sponsor name", { open: [/^Add/] }],
   ["an add-on", <EventAddonsEditor eventId={9} />, "Name"],

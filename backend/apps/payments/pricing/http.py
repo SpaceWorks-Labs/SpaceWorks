@@ -28,7 +28,7 @@ def space_for(actor, makerspace_id, *actions, lock=False, before=None):
     scope = rbac.makerspaces_for_actions(actor, *actions)
     spaces = servable_queryset()
     allowed = spaces if scope is rbac.ALL else spaces.filter(pk__in=scope)
-    if lock:
+    if lock and allowed.filter(pk=makerspace_id).exists():  # otherwise the refusal below: 403 or 404, as for a read
         allowed = lock_makerspace_rows((makerspace_id,), role="write", rows=allowed)
     space = allowed.filter(pk=makerspace_id).first()
     if space is None:

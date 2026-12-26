@@ -24,7 +24,9 @@ def _pending_order():
 def _cancel(event, actor):
     Event.objects.filter(pk=event.pk).update(status=Event.Status.CANCELLED)
     event.refresh_from_db()
-    orders_refunds.event_cancelled(event, actor=actor)
+    for order_id in EventOrder.objects.filter(event=event).values_list("pk", flat=True):
+        orders_refunds.refund_step(event, actor, order_id=order_id)
+    orders_refunds.refund_step(event, actor)
 
 
 def test_paid_but_unseated_then_cancelled_is_due_once():

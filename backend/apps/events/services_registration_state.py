@@ -158,17 +158,10 @@ def reject_registration(registration, *, actor):
     locked.version += 1
     locked.save(update_fields=["status", "version"])
     calendar_registration_changed(locked)
-    services._audit(
-        event,
-        actor,
-        "event.registration_rejected",
-        locked,
-        {
-            "registration_id": locked.pk,
-            "old_status": old_status,
-            "new_status": EventRegistration.Status.REJECTED,
-        },
-    )
+    services._audit(event, actor, "event.registration_rejected", locked, {
+        "registration_id": locked.pk, "old_status": old_status, "new_status": EventRegistration.Status.REJECTED})
+    from .registration_decision_money import after_rejection
+    after_rejection(event, locked, actor)
     services.notify_event_lifecycle(event, "registration_rejected", locked.pk)
     return services._refresh(locked)
 
@@ -215,7 +208,8 @@ def reaccept_registration(registration, *, actor):
         raise EventInvalidTransition("Only a declined registration for an open event can be re-accepted.")
     from .organization_audience import require_queued_admission
     require_queued_admission(event, locked)
-    require_place_money(locked)
+    from .registration_decision_money import before_reacceptance
+    before_reacceptance(locked, actor)
     available = registration_spots_left(event, locked.ticket_type)
     if available is not None and available <= 0:
         locked.status = EventRegistration.Status.WAITLISTED

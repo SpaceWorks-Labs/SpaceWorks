@@ -89,7 +89,8 @@ FEATURE_EVENTS = {
                  "refund_due_opened", "refund_request_received", "refund_request_approved",
                  "refund_request_declined", "refund_approval_failed", "paid_claim_received", "paid_claim_confirmed",
                  "paid_claim_rejected", "settlement_awaiting_confirmation", "capture_flagged",
-                 "dispute_opened", "manual_reminder", "refund_case_opened_member", "checkout_unverifiable"),
+                 "dispute_opened", "manual_reminder", "refund_case_opened_member", "checkout_unverifiable",
+                 "refund_needs_check"),
     F.STOCK: ("low_stock", "procurement_received", "scheduled", "completed", "to_buy_created"),
     F.CERTIFICATIONS: ("granted", "revoked", "expiring", "expired"),
 }

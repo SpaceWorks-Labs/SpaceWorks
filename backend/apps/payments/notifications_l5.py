@@ -3,7 +3,7 @@ the claim decision. Rendered through the generic `payments` templates, so no amo
 reference or note reaches a staff chat room -- staff read those in the console.
 """
 
-from django.utils.translation import ngettext
+from django.utils.translation import gettext, ngettext
 
 from apps.integrations.email_templates_registry_helpers import bag
 from apps.integrations.notification_links import payment_link
@@ -12,7 +12,7 @@ from apps.operations.notifications_p2 import fanout, revision, safe_notification
 
 SOURCE = "payments.l5"
 STAFF_EVENTS = frozenset({"paid_claim_received", "settlement_awaiting_confirmation", "capture_flagged",
-                          "dispute_opened", "checkout_unverifiable"})
+                          "dispute_opened", "checkout_unverifiable", "refund_needs_check"})
 MEMBER_EVENTS = frozenset({"paid_claim_confirmed", "paid_claim_rejected"})
 
 
@@ -27,6 +27,8 @@ def _rendered(payment, event, audience):
     subject = {"id": payment.pk, "status": str(payment.status)[:160]}
     if event == "checkout_unverifiable":
         subject["status"] = _unverifiable_count(space)
+    if event == "refund_needs_check":
+        subject["status"] = gettext("something was cancelled, but no refund was offered")
     if audience != "staff":
         subject.update(amount=str(payment.amount)[:32], currency=str(payment.currency)[:8], due_date="")
     return template(space, "payments", audience, event,
@@ -112,6 +114,11 @@ def notify_dispute(dispute, *, reopened_at=None):
 @safe_notification
 def notify_checkout_unverifiable(payment, report_id):
     return _notify(payment, payment, "checkout_unverifiable", report_id)
+
+
+@safe_notification
+def notify_refund_needs_check(payment, report_id):
+    return _notify(payment, payment, "refund_needs_check", report_id)
 
 
 def register():

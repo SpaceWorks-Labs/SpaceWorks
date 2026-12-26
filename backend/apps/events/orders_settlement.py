@@ -186,6 +186,9 @@ def _void_duplicate_seat(seat, *, actor, payment, amount=None, given_back=False)
     seat.save(update_fields=["status", "voided_at", "seating_problem"])
     open_order_due(order, amount=amount, kind=EventOrderDue.Kind.UNFULFILLED, actor=actor,
                    reason_code="order_unfulfilled", seat=seat, event=seat.event, snapshot=facts)
+    if amount <= 0 and facts and not given_back:  # nobody looked at it, so staff hear why nothing is offered
+        from apps.payments.refund_step_notice import not_offered
+        not_offered(payment, actor=actor)
     if given_back:
         record(actor, "event.order_seat_given_back", makerspace=order.makerspace, target=order,
                meta={"order_id": order.pk, "seat_id": seat.pk, "reason": "given_back", "amount": str(amount)})

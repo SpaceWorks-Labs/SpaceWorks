@@ -129,7 +129,7 @@ ROWS = (
     *group("payments", "payments.ledger", "charge_raised payment_due_soon payment_due_today payment_overdue payment_received refund_issued payment_failed manual_reminder"),
     *group("payments", "payments.document", "document_issued", ("requester",)),
     *group("payments", "payments.refund_case", "refund_due_opened refund_request_received refund_request_approved refund_request_declined refund_approval_failed refund_case_opened_member"),
-    *group("payments", "payments.l5", "paid_claim_received paid_claim_confirmed paid_claim_rejected settlement_awaiting_confirmation capture_flagged dispute_opened checkout_unverifiable"),
+    *group("payments", "payments.l5", "paid_claim_received paid_claim_confirmed paid_claim_rejected settlement_awaiting_confirmation capture_flagged dispute_opened checkout_unverifiable refund_needs_check"),
     *group("payments", "payments.donations", "donation_received pledge_due", ("requester",)),
     *group("payments", "payments.donations", "perk_due", ("staff",), rooms=True),
     *group("payments", "shop.order", "shop_order_placed shop_order_paid shop_order_ready shop_order_lapsed shop_order_pickup_moved_to_space "

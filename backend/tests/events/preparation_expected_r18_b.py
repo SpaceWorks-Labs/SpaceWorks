@@ -133,7 +133,7 @@ EXPECTED = {
     'orders_claims.claim': ('orders_claims._claim', 'transfer_recipient.prepared_answers'),
     'orders_claims.claim_own_seat': ('orders_claims._claim', 'transfer_recipient.prepared_answers'),
     'orders_claims.fill_seat': ('services_registration.register',),
-    'orders_refunds.after_event_charges.run': ('services_write_boundary.event_write',),
+    'orders_refunds.refund_step.run': ('services_write_boundary.event_write',),
     'orders_settlement._settle_event': ('orders_settlement.settle_locked', 'services_write_boundary.event_write'),
     'orders_settlement.seat_people': ('orders_claims.fill_seat',),
     'orders_settlement.settle_locked': ('orders_settlement.seat_people',),

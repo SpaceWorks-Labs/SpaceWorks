@@ -455,6 +455,7 @@ under several families is a separate preference cell in each.
 | `dispute_opened` | `billing.disputes` |
 | `manual_reminder` | - |
 | `refund_case_opened_member` | - |
+| `refund_needs_check` | - |
 | `donation_received` | `finance.donations` |
 | `pledge_due` | `finance.recurring_donations` |
 | `perk_due` | `finance.sponsors` |

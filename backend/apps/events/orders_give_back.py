@@ -6,6 +6,7 @@ cancellation give back newest change first, one refund case per charge, never mo
 charge still holds for this place. Nothing here moves money: staff approve every case.
 """
 
+from dataclasses import replace
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -73,7 +74,7 @@ def _cancelled_before(charge, registration, reason_code):
     """This cancellation was already offered on this charge. A price drop or a cheaper ticket also opens
     a due case, but it only lowered the price, so the rest stays owed (backend-B14-r7 F1)."""
     for case in charge.payment.refund_cases.all():
-        if case.separate_capture:
+        if case.separate_capture or case.status == "void":  # reversed, or nothing was left
             continue
         if case.reason_code == reason_code or any(
                 share.get("reason_code") == reason_code and share.get("registration_id") in (None, registration.pk)
@@ -110,14 +111,14 @@ def cancellation_shares(charges, due, fraction):
     return found
 
 
-def still_owed(registration, *, seat=None, reason_code="registration_cancelled"):
+def still_owed(registration, *, seat=None, reason_code="registration_cancelled", charges=None):
     """`(shares, facts)`: what is still to give back for a cancelled place, and why. Reads only.
 
     The one answer for the cancellation itself and for the sweep that repairs a missed one. `facts` is
     None when the only charge was never touched: then the policy assesses that charge as a whole."""
     from .orders_refunds import policy_share
 
-    charges = place_money(registration, seat=seat)
+    charges = place_money(registration, seat=seat) if charges is None else charges
     full = reason_code in FULL_REASONS
     if seat is None:
         asked = [_cancelled_before(charge, registration, reason_code) for charge in charges]
@@ -160,4 +161,18 @@ def cancelled_place(registration, *, actor, seat=None, reason_code="registration
                          reason_code=reason_code, actor=actor, facts=facts, take_over=True)
         if case is not None:
             opened.append(case)
+    if not opened and facts and (covered := _covered_without_a_place(registration, seat, reason_code)):
+        from apps.payments.refund_step_notice import not_offered
+        not_offered(covered, actor=actor)
     return opened
+
+
+def _covered_without_a_place(registration, seat, reason_code):
+    """The charge on which refunds nobody tied to a place cover what this place would be owed."""
+    charges = place_money(registration, seat=seat)
+    taken = next((charge.payment for charge in charges if charge.taken > 0), None)
+    if taken is None:
+        return None
+    without = still_owed(registration, seat=seat, reason_code=reason_code,
+                         charges=[replace(charge, taken=ZERO) for charge in charges])
+    return taken if without[0] else None

@@ -1,0 +1,101 @@
+"""The second attempt at refund steps of events that failed after their commit, or never ran.
+
+A cancelled place, a cancelled event and a rejected registration open their refund cases after the
+commit, so an error or a stopped worker there loses the step. Each row found here still carries the
+mark of an unfinished step: a place that is not void, a paid order without its due. The step itself
+runs again under the event's lock and reads the state again, so a person or a second sweep that was
+faster leaves it nothing to do. `payments.refund_case_sweeper` calls this once per space.
+"""
+
+from django.db.models import Q
+
+from apps.audit.models import AuditLog
+from apps.payments.constants import PAID_PAYMENT_STATUSES
+from apps.payments.models import Payment, RefundCase
+
+from .models import Event, EventOrder, EventOrderDue, EventOrderSeat, EventRegistration
+
+SUBJECT = Payment.SubjectType
+
+
+def rejected_at(space, since):
+    """`{registration id: when}` for registrations staff rejected; the row keeps no time for it."""
+    found = {}
+    for pk, when in AuditLog.objects.filter(
+            makerspace=space, action="event.registration_rejected", created_at__gte=since,
+    ).order_by("created_at", "pk").values_list("meta__registration_id", "created_at"):
+        found[pk] = when
+    return found
+
+
+def places(space, *, since, rejected):
+    """Places of paid ticket orders whose holder was cancelled or rejected and that never ended. A
+    cancelled event pays back whole orders instead."""
+    rows = EventOrderSeat.objects.filter(
+        makerspace=space, order__status=EventOrder.Status.PAID, line__kind="ticket", registration__isnull=False,
+    ).exclude(status=EventOrderSeat.Status.VOID).exclude(event__status=Event.Status.CANCELLED).filter(
+        Q(registration__status=EventRegistration.Status.CANCELLED, registration__cancelled_at__gte=since)
+        | Q(registration__status=EventRegistration.Status.REJECTED, registration__in=list(rejected)))
+    for seat in rows.select_related("event", "order").order_by("pk"):
+        yield seat.event, {"registration_id": seat.registration_id,
+                           "ended_at": rejected.get(seat.registration_id)}, (SUBJECT.EVENT_ORDER, seat.order_id)
+
+
+def cancelled_events(space, *, since):
+    return Event.objects.filter(makerspace=space, status=Event.Status.CANCELLED, updated_at__gte=since)
+
+
+def orders(space, *, since):
+    """Orders of cancelled events that are still open, or paid and without the event's due."""
+    from apps.payments.refund_case_money import free_to_give
+
+    from .orders_settlement import order_payment
+
+    rows = EventOrder.objects.filter(event__in=cancelled_events(space, since=since)).filter(
+        Q(status=EventOrder.Status.PENDING)
+        | Q(status=EventOrder.Status.PAID, total__gt=0) & ~Q(dues__kind=EventOrderDue.Kind.EVENT_CANCELLED))
+    for order in rows.select_related("event").order_by("pk"):
+        if order.status == EventOrder.Status.PAID:
+            payment = order_payment(order)
+            if payment is None or payment.status not in PAID_PAYMENT_STATUSES or free_to_give(payment) <= 0:
+                continue
+        yield order.event, {"order_id": order.pk}, (SUBJECT.EVENT_ORDER, order.pk)
+
+
+def passes(space, *, since):
+    """Cancelled events that still hold places of a series pass."""
+    for event in cancelled_events(space, since=since).filter(pk__in=EventOrderSeat.objects.filter(
+            order__kind=EventOrder.Kind.PASS, order__status=EventOrder.Status.PAID,
+    ).exclude(status=EventOrderSeat.Status.VOID).values("event")).order_by("pk"):
+        yield event, {}, None
+
+
+def order_steps(space, *, since):
+    """`(subject, work)` for every unfinished step of an order."""
+    from .orders_refunds import refund_step
+
+    rejected = rejected_at(space, since)
+    for found in (places(space, since=since, rejected=rejected), orders(space, since=since), passes(space, since=since)):
+        for event, step, subject in found:
+            yield subject, lambda event=event, step=step: refund_step(event, None, **step)
+
+
+def programme_steps(space, *, since):
+    """Entry fees, team charges and deposits of cancelled events, still open or paid and not owed back."""
+    from .programme_charges import CLOSE_ACTIONS, cancelled_event_charges, close_charge
+
+    for event in cancelled_events(space, since=since).select_related("makerspace").order_by("pk"):
+        rows = cancelled_event_charges(event)
+        payments = Payment.objects.filter(pk__in=[row[0] for row in rows]).prefetch_related("refund_cases").in_bulk()
+        for payment_id, subject_type, subject_id in rows:
+            if payments[payment_id].status in PAID_PAYMENT_STATUSES and not _owes(payments[payment_id]):
+                continue
+            yield (subject_type, subject_id), lambda event=event, row=(payment_id, subject_type, subject_id): close_charge(
+                event=event, subject_type=row[1], subject_id=row[2], actor=None, payment_id=row[0],
+                reason_code=RefundCase.ReasonCode.EVENT_CANCELLED, audit_action=CLOSE_ACTIONS[row[1]])
+
+
+def _owes(payment):
+    from apps.payments.refund_case_money import cancellation_assessed, free_to_give
+
+    return not cancellation_assessed(payment) and free_to_give(payment) > 0

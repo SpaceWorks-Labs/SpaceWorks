@@ -5,7 +5,7 @@ it needs a place in each of them (a private occurrence admits no member registra
 per occurrence, each turned into the buyer's ordinary registration (no charge of its
 own) once paid. When the space cancels one occurrence, each pass holder is owed the pass
 type's `occurrence_refund_amount` -- the organiser's partial amount -- as a staff-approved
-refund case (`orders_refunds.event_cancelled`). Skipping an occurrence owes nothing.
+refund case (`orders_refunds.pass_occurrence_cancelled`). Skipping an occurrence owes nothing.
 """
 
 from django.utils.translation import gettext

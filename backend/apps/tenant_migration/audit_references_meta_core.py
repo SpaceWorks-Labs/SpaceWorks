@@ -55,7 +55,8 @@ CORE_AUDIT_META_REFERENCES = _merge_references(
     _reference(R, "inventory.InventoryAsset", ("public_tool.problem_reported", "asset_ids")),
     _reference(R, "makerspaces.MakerspaceMembership", ("membership.dues_cancel_failed", "membership_id")),
     _reference(R, "payments.Payment",
-                 ("membership.dues_cancel_failed", "payment_ids"), ("payment.release_failed", "payment_id")),
+                 ("membership.dues_cancel_failed", "payment_ids"), ("payment.release_failed", "payment_id"),
+                 ("payment.refund_step_failed", "payment_id"), ("payment.refund_not_offered", "payment_id")),
     _reference(S, None, ("payment.release_failed", "subject_id")),  # Polymorphic ledger subject.
     _reference(S, None, *((action, field) for action in (
         "public_page.updated", "public_page.published", "public_page.unpublished",

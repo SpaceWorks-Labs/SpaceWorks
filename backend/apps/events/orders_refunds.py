@@ -96,30 +96,31 @@ def seat_cancelled(registration, *, actor):
     return opened[0] if opened else None
 
 
-def event_cancelled(event, *, actor):
+def order_of_cancelled_event(order_id, *, actor):
+    """Close or pay back one order of a cancelled event. The order's own state says whether it was done."""
     from apps.payments.reconciliation import cancel_pending
     from apps.payments.refund_policy import refundable_balance
     from .orders_codes import release_order_uses
     from .orders_settlement import order_payment, release_hold
-    for order in EventOrder.objects.select_for_update().filter(event=event).order_by("pk"):
-        if order.status == EventOrder.Status.PENDING:
-            order.status, order.closed_at = EventOrder.Status.CANCELLED, timezone.now()
-            order.save(update_fields=["status", "closed_at"])
-            release_hold(getattr(order, "hold", None), "cancelled")
-            payment = cancel_pending(makerspace=order.makerspace, subject_type="event_order",
-                                     subject_id=order.pk, actor=actor)
-            if payment is not None and payment.status in PAID_PAYMENT_STATUSES:  # paid, never seated
-                open_order_due(order, amount=refundable_balance(payment), kind=EventOrderDue.Kind.EVENT_CANCELLED,
-                               actor=actor, reason_code="event_cancelled")
-            release_order_uses(order, actor)
-            record(actor, "event.order_cancelled", makerspace=order.makerspace, target=order,
-                   meta={"order_id": order.pk, "reason": "event_cancelled"})
-        elif order.status == EventOrder.Status.PAID:
-            payment = order_payment(order)
-            if payment is not None and payment.status in PAID_PAYMENT_STATUSES:
-                open_order_due(order, amount=refundable_balance(payment), kind=EventOrderDue.Kind.EVENT_CANCELLED,
-                               actor=actor, reason_code="event_cancelled")
-    pass_occurrence_cancelled(event, actor=actor)
+    order = EventOrder.objects.select_for_update().get(pk=order_id)
+    if order.status == EventOrder.Status.PENDING:
+        order.status, order.closed_at = EventOrder.Status.CANCELLED, timezone.now()
+        order.save(update_fields=["status", "closed_at"])
+        release_hold(getattr(order, "hold", None), "cancelled")
+        payment = cancel_pending(makerspace=order.makerspace, subject_type="event_order",
+                                 subject_id=order.pk, actor=actor)
+        if payment is not None and payment.status in PAID_PAYMENT_STATUSES:  # paid, never seated
+            open_order_due(order, amount=refundable_balance(payment), kind=EventOrderDue.Kind.EVENT_CANCELLED,
+                           actor=actor, reason_code="event_cancelled")
+        release_order_uses(order, actor)
+        record(actor, "event.order_cancelled", makerspace=order.makerspace, target=order,
+               meta={"order_id": order.pk, "reason": "event_cancelled"})
+    elif order.status == EventOrder.Status.PAID and not order.dues.filter(
+            kind=EventOrderDue.Kind.EVENT_CANCELLED).exists():
+        payment = order_payment(order)
+        if payment is not None and payment.status in PAID_PAYMENT_STATUSES:
+            open_order_due(order, amount=refundable_balance(payment), kind=EventOrderDue.Kind.EVENT_CANCELLED,
+                           actor=actor, reason_code="event_cancelled")
 
 
 def _occurrence_owed(seat, amount):
@@ -150,23 +151,50 @@ def pass_occurrence_cancelled(event, *, actor):
         order_notice(seat.order, "pass_occurrence_cancelled", event=event, due=due)
 
 
-def after_event_charges(event, actor, *, registration_ids=None):
-    """Post-commit companion of `services_lifecycle._cancel_open_charges_after_commit` (L6 hook)."""
+def refund_step(event, actor, *, registration_id=None, order_id=None, ended_at=None):
+    """One refund step of a place, an order or (with neither) the passes of a cancelled event, in its own
+    transaction. The hook below does it first and `refund_sweep` again when that failed. The state is read
+    again under the event's lock, so doing it twice, or beside a person, opens nothing more.
+
+    `ended_at`: when staff rejected the place; the row keeps no time of its own for that."""
     from .services_write_boundary import event_write
 
     @event_write
     def run(event, *, actor):
-        if registration_ids is None:
-            event_cancelled(event, actor=actor)
-            return
+        from .models import Event, EventRegistration
+        if registration_id is not None:
+            registration = EventRegistration.objects.select_related("event__makerspace").get(pk=registration_id)
+            if registration.status not in (EventRegistration.Status.CANCELLED, EventRegistration.Status.REJECTED):
+                return None  # it got its place back
+            registration.cancelled_at = registration.cancelled_at or ended_at
+            return seat_cancelled(registration, actor=actor)
+        if not Event.objects.filter(pk=event.pk, status=Event.Status.CANCELLED).exists():
+            return None
+        if order_id is not None:
+            return order_of_cancelled_event(order_id, actor=actor)
+        return pass_occurrence_cancelled(event, actor=actor)
+
+    return run(event, actor=actor)
+
+
+def after_event_charges(event, actor, *, registration_ids=None):
+    """Post-commit companion of `services_lifecycle._cancel_open_charges_after_commit` (L6 hook)."""
+    def steps():
         from .models import EventRegistration
-        for registration in EventRegistration.objects.filter(pk__in=registration_ids, order_seat__isnull=False):
-            seat_cancelled(registration, actor=actor)
+        if registration_ids is not None:
+            return [{"registration_id": pk} for pk in EventRegistration.objects.filter(
+                pk__in=registration_ids, order_seat__isnull=False).order_by("pk").values_list("pk", flat=True)]
+        orders = EventOrder.objects.filter(event=event).order_by("pk").values_list("pk", flat=True)
+        return [*({"order_id": pk} for pk in orders), {}]
+
+    def attempt(work, **facts):
+        try:
+            return work()
+        except Exception:  # the others still get theirs, and `refund_sweep` repeats this one
+            logger.exception("event_order_refund_hook_failed", extra={"event_id": event.pk, **facts})
 
     def safely():
-        try:
-            run(event, actor=actor)
-        except Exception:
-            logger.exception("event_order_refund_hook_failed", extra={"event_id": event.pk})
+        for step in attempt(steps) or ():
+            attempt(lambda: refund_step(event, actor, **step), **step)
 
     transaction.on_commit(safely)

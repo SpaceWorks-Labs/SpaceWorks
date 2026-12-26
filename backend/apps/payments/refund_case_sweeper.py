@@ -7,6 +7,7 @@ Booking refund cases for settled charges commit with the cancellation (BK-0).
 
 import logging
 from datetime import timedelta
+from itertools import islice
 
 from django.db.models import Q
 from django.utils import timezone
@@ -19,6 +20,7 @@ from apps.payments.reconciliation import cancel_pending
 from apps.payments.refund_case_money import cancellation_assessed
 from apps.payments.refund_policy import assess, refundable_balance, round_down
 from apps.payments.refund_cancellation import record_pending_release_failure
+from apps.payments.refund_step_notice import step_failed
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 from apps.operations.cloud_jobs import rotation
@@ -48,9 +50,10 @@ def sweep_since(now):
 
 
 def missed_registration_cases(space, *, since):
-    """`(registration, reason_code)` for cancelled registrations that paid something themselves: their own
+    """`(registration, reason_code)` for cancelled and rejected registrations that paid something themselves: their own
     charge, a paid ticket change, or both. `still_owed` then says whether anything was missed."""
     from apps.events.models import Event, EventOrder, EventRegistration
+    from apps.events.refund_sweep import rejected_at
 
     single = EventRegistration.objects.filter(event__makerspace=space, order_seat__isnull=True).filter(
         Q(pk__in=Payment.objects.filter(
@@ -63,8 +66,12 @@ def missed_registration_cases(space, *, since):
     standing = single.filter(event__status=Event.Status.CANCELLED, event__updated_at__gte=since).exclude(
         status__in=(EventRegistration.Status.CANCELLED, EventRegistration.Status.REJECTED))
     member_cancelled = single.filter(status=EventRegistration.Status.CANCELLED, cancelled_at__gte=since)
+    times = rejected_at(space, since)
+    rejected = list(single.filter(status=EventRegistration.Status.REJECTED, pk__in=list(times)))
+    for row in rejected:
+        row.cancelled_at = row.cancelled_at or times[row.pk]
     return [*((row, RefundCase.ReasonCode.EVENT_CANCELLED) for row in standing),
-            *((row, RefundCase.ReasonCode.REGISTRATION_CANCELLED) for row in member_cancelled)]
+            *((row, RefundCase.ReasonCode.REGISTRATION_CANCELLED) for row in (*member_cancelled, *rejected))]
 
 
 def _rebuild_registration_cases(space, *, since, limit, counts):
@@ -88,7 +95,26 @@ def _rebuild_registration_cases(space, *, since, limit, counts):
             counts["failed"] += 1
             logger.error("refund_case_rebuild_failed", extra={
                 "registration_id": registration.pk, "failure_type": type(exc).__name__})
+            step_failed(space, subject_type=Payment.SubjectType.EVENT_REGISTRATION, subject_id=registration.pk)
     return attempted
+
+
+def _repeat_event_steps(space, *, since, limit, counts):
+    """Places and orders, then programme charges, whose refund step failed or never ran (`refund_sweep`)."""
+    from apps.events import refund_sweep
+
+    for steps in (refund_sweep.order_steps, refund_sweep.programme_steps):
+        for subject, work in islice(steps(space, since=since), limit):
+            try:
+                counts["opened" if work() else "skipped"] += 1
+            except Exception as exc:
+                counts["failed"] += 1
+                subject_type, subject_id = subject or ("", None)
+                logger.error("refund_step_repeat_failed", extra={
+                    "makerspace_id": space.pk, "subject_type": subject_type, "subject_id": subject_id,
+                    "failure_type": type(exc).__name__})
+                if subject:
+                    step_failed(space, subject_type=subject_type, subject_id=subject_id)
 
 
 def missed_membership_cases(space, *, since):
@@ -161,6 +187,7 @@ def _open_late_membership_cases(space, *, since, limit, counts):
         except Exception:
             counts["failed"] += 1
             logger.exception("membership_late_money_rebuild_failed", extra={"payment_id": payment_id})
+            step_failed(space, pk=payment_id)
 
 
 def _release_cancelled_charges(space, *, limit, counts, events_live, bookings_live):
@@ -230,9 +257,12 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
                     except Exception:
                         counts["failed"] += 1
                         logger.exception("membership_admission_refund_rebuild_failed", extra={"payment_id": payment.pk})
+                        step_failed(space, pk=payment.pk)
                 _open_late_membership_cases(space, since=since, limit=limit, counts=counts)
                 attempted = _rebuild_registration_cases(
                     space, since=since, limit=limit, counts=counts) if events_live else 0
+                if events_live:
+                    _repeat_event_steps(space, since=since, limit=limit, counts=counts)
                 for payment, reason, at in missed_membership_cases(space, since=since):
                     if attempted >= limit:
                         break
@@ -249,6 +279,7 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
                         counts["failed"] += 1
                         logger.error("refund_case_rebuild_failed", extra={
                             "payment_id": payment.pk, "failure_type": type(exc).__name__})
+                        step_failed(space, pk=payment.pk)
         except Exception as exc:
             counts["failed"] += 1
             logger.error("refund_case_rebuild_tenant_failed", extra={

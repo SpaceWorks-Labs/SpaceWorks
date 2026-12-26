@@ -1,6 +1,7 @@
 """Staff delivery responses include the one-time link in DRF and OpenAPI."""
 
 import pytest
+from django.urls import path
 from drf_spectacular.generators import SchemaGenerator
 
 from apps.accounts.serializers_staff_invitations import (
@@ -14,6 +15,18 @@ def test_delivery_serializer_extends_the_invitation_fields_without_secrets():
     # 23498a5e: the invite link is never handed to the inviter any more (redeemed with a code).
     assert set(fields) == set(StaffInvitationSerializer.Meta.fields) | {"delivery_status"}
     assert not {"token_digest", "email_ciphertext", "created_by", "accept_url"} & set(fields)
+
+
+def test_role_invitations_and_guest_pass_invitations_keep_their_own_shapes():
+    """Two serializers share a class name; without its own component name one shape would replace the other."""
+    from apps.accounts.views_staff_invitations import StaffInvitationRevokeView
+    from apps.admin_api.views_guest_invitations import GuestInvitationListView
+    schema = SchemaGenerator(patterns=[
+        path("roles/<int:makerspace_id>/<int:invitation_id>", StaffInvitationRevokeView.as_view()),
+        path("passes/<int:makerspace_id>", GuestInvitationListView.as_view()),
+    ]).get_schema(request=None, public=True)
+    assert set(schema["components"]["schemas"]["StaffInvitation"]["properties"]) == set(StaffInvitationSerializer.Meta.fields)
+    assert {"day", "sponsor_name", "email"} <= set(schema["components"]["schemas"]["GuestPassStaffInvitation"]["properties"])
 
 
 @pytest.mark.django_db

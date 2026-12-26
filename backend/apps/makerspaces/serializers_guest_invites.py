@@ -1,6 +1,7 @@
 """Shapes of the staff's guest-pass invitations: the desk sees the typed address, the person sees the offer."""
 from decimal import Decimal
 
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.makerspaces.serializers_community import user_name
@@ -21,6 +22,8 @@ class _InvitationBase(serializers.Serializer):
         return user_name(row.sponsor)
 
 
+# Its own name in the API description: accounts has a StaffInvitationSerializer too, and one would replace the other there.
+@extend_schema_serializer(component_name="GuestPassStaffInvitation")
 class StaffInvitationSerializer(_InvitationBase):
     email = serializers.CharField(help_text="As staff typed it. It does not say whether the address has an account.")
     created_at = serializers.DateTimeField()

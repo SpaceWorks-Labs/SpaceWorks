@@ -23,8 +23,11 @@ def _entries(client, world, **params):
 
 def test_a_limited_lead_reads_the_entry_without_the_name():
     world = World("names-audit")
+    # A unit-limited reader is shown only entries about their own members (960, 2204); one about the space is not.
     audit.record(world.boss, "makerspace.features_updated", makerspace=world.space, target=world.space)
     lead, boss = authenticated_client(world.lead), authenticated_client(world.boss)
+    assert _entries(lead, world) == set()
+    audit.record(world.boss, "makerspace.features_updated", makerspace=world.space, target=world.near)
     named = {(world.boss.pk, world.boss.get_full_name() or world.boss.username)}
     assert _entries(boss, world) == named == _entries(boss, world, actor=world.boss.pk)
     assert _entries(lead, world) == {(None, HIDDEN)}

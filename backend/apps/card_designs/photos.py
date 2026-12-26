@@ -179,8 +179,10 @@ def _admit(actor, kind, card, object_key, consent, consent_version, staff_card_f
 
 
 def record_staff_photo(actor, kind, card):
-    audit.record(actor, "card.photo_set_by_staff", makerspace=card.makerspace, target=card,
-                 meta={"holder_kind": kind, "card_id": card.pk, "holder_consented": True})
+    with transaction.atomic():
+        lock_makerspace(card.makerspace_id, role="write", no_key=True)
+        audit.record(actor, "card.photo_set_by_staff", makerspace=card.makerspace, target=card,
+                     meta={"holder_kind": kind, "card_id": card.pk, "holder_consented": True})
 
 
 def remove(actor, kind, card):
@@ -218,8 +220,10 @@ def photo_bytes(card):
 
 
 @transaction.atomic
+@transaction.atomic
 def request_update(actor, kind, card, reason):
     """Q-I4: the card stays valid; the holder is told now and reminded once after 7 days."""
+    lock_makerspace(card.makerspace_id, role="write", no_key=True)
     row = CardPhotoRequest.objects.filter(**{kind: card}, resolved_at__isnull=True).first()
     if row is None:
         row = CardPhotoRequest.objects.create(makerspace_id=card.makerspace_id, requested_by=actor,

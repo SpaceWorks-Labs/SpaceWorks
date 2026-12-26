@@ -27,6 +27,7 @@ EDGES = {"background": 2400, "image": 2400, "watermark": 1200}
 def presign(actor, makerspace, kind, content_type, size=None):
     if kind not in LIMITS or content_type not in ALLOWED:
         raise ValidationError({"content_type": gettext("Upload a PNG, JPEG or WebP image.")})
+    makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     check_upload_headroom(makerspace)
     asset_id = uuid.uuid4()
     row = CardDesignAsset.objects.create(asset_id=asset_id, makerspace=makerspace, kind=kind,

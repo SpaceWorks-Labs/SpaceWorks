@@ -51,7 +51,7 @@ function ShopOrders({ space }: { space: ReturnType<typeof useMemberSpace> }) {
     isEmpty={!rows.length} empty={{ message: t`You have no shop orders yet.`, action: visitShop }}
     pagination={{ page, pageSize: 24, count: orders.data?.count ?? 0, onChange: setPage, query: orders }}
     body={{ kind: "rows", rows: rows.map(order => {
-      const status = orderStatus(order.status);
+      const status = orderStatus(order.status, order.payment_waived); // a waived order took nothing (line-web-04a-r7 F1)
       const items = order.lines.reduce((sum, line) => sum + line.quantity, 0);
       return <RouteLink key={order.id} href={tenantPath(`member/shop-orders/${order.id}`)}
         className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line p-4 hover:border-ink focus-visible:outline-2 focus-visible:outline-focus">

@@ -31,7 +31,7 @@ def test_another_units_money_is_not_in_the_linked_finance(world, scoped, monkeyp
                           data=decision_data(world, claim, line_id, 6000, outcome="partially_approved"))
     Payment.objects.create(makerspace=world.space, member=world.owner, subject_type="event_registration",
                            subject_id=claim.award.request.registration_id, amount=Decimal("75.00"), currency="inr",
-                           event_id_snapshot=world.event.pk)
+                           event_id_snapshot=world.event.pk, created_by=world.finance.user)
 
     hidden = _sections(world, scoped)
     assert "venue_fee" not in hidden and "booking_room_charge" not in hidden

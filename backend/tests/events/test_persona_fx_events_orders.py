@@ -28,7 +28,7 @@ def test_no_payment_source_means_no_hold_and_the_sweep_leaves_the_order_pending(
     later = timezone.now() + timedelta(minutes=31)
     monkeypatch.setattr(timezone, "now", lambda: later)
     assert reminders_payments.due_expiries(50) == []
-    reminders_payments._expire_locked(order.pk, None)
+    reminders_payments._expire_locked(order.pk, None, None)
     order.refresh_from_db()
     assert order.status == "pending"
 

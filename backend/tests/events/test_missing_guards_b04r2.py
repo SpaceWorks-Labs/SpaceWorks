@@ -49,7 +49,7 @@ def test_a_refunded_sponsorship_leaves_the_prize_pool():
     Payment.objects.filter(pk=payment.pk).update(status="paid_offline")
     assert prize_pool(event)["sponsor_funded"] == Decimal("20")
     Refund.objects.create(payment=payment, amount=Decimal("5"), currency=money, created_by=staff,
-                          status=Refund.Status.SUCCEEDED)
+                          status=Refund.Status.SUCCEEDED, provider="stripe")
     assert prize_pool(event)["sponsor_funded"] == Decimal("15")
 
 

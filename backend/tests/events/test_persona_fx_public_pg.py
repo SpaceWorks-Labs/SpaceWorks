@@ -4,7 +4,6 @@ from datetime import timedelta
 
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
@@ -38,7 +37,9 @@ def test_payment_due_follows_the_price_not_the_payment_row():
     assert signup(event, guest).status_code == 201
     registration = EventRegistration.objects.select_related("event__makerspace").get(event=event, member=guest)
     assert registration.status == "registered" and payment_due(registration) is True
-    free = open_event(space, starts_at=timezone.now() + timedelta(days=2))
+    free = open_event(space)
+    free.starts_at, free.ends_at = free.starts_at + timedelta(days=1), free.ends_at + timedelta(days=1)
+    free.save(update_fields=["starts_at", "ends_at"])
     assert signup(free, guest).status_code == 201
     assert payment_due(EventRegistration.objects.get(event=free, member=guest)) is False
 

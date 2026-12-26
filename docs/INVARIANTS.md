@@ -439,11 +439,19 @@ an account has it, several walk-ins may share it, staff see "E-mail not confirme
 walk-ins out. Look an account up by email with `staff_identity.account_q()`, never `person_q()`: otherwise a desk
 record blocks the real owner from signing up. A typed address never closes an open invitation (only a
 confirmed one does, `membership_activation`), and it is dropped when the record becomes an account unless a sign-in
-provider vouched for it (`transition_walk_in_to_account(address_proven=)`). Where staff name a person by address and
+provider or an account link vouched for it (`transition_walk_in_to_account(address_proven=)`). Where staff name a person by address and
 several people they may see have it, `person_by_email` asks for the account number; it never guesses. Turning a whole ACCOUNT off is the superadmin's `/control/` "Disable
 account" action (`staff_account_lifecycle.disable_account`, control step-up and a reason): every
 session and device grant and every staff row is revoked, audited `account.disabled`; it outranks
 the last-manager rule. "Re-enable account" undoes it; staff rows stay revoked until restored.
+
+**A walk-in becomes an account through a link the desk sends (decision 2136, `accounts/walk_in_account_link.py`).** Sign-up
+stays silent about a desk record, so the way in is `Send account link`: a signed link to the address on the record, good for
+72 hours, five sendings a day. It stands for the newest sending, that address and the walk-in state, so it works once and a
+newer link or another address ends it; all three are read again under the row lock when the password is set. The same person
+row becomes the account, and loans, charges and history stay with it. An address that has an account by then is refused
+(`account_link_address_taken`): two records are never joined here. While password sign-in is off no link is sent or
+redeemed. A walk-in who holds only a guest pass is reached by whole-space staff only; everybody else gets a 404.
 
 **Staff invitations by email.** An invitation binds an address (encrypted), a role snapshot and a
 machine-scope snapshot, and never creates or binds an account (`StaffInvitation.account` stays null).
@@ -529,6 +537,10 @@ only platform operators and never promote an existing person.
   `FOR NO KEY UPDATE` to serialize writers and `FOR KEY SHARE` before child FK writes, including
   audit inserts. Never upgrade a held row lock, even before acquiring any child. On locking queries
   with `select_related`, name the intended lock targets with `of=` (usually `of=("self",)`).
+- An audit entry about a space locks that space too (`FOR KEY SHARE`). So whoever locks a row and then records about it
+  takes the space first: `lock_audited_rows` does both in the right order. `tests/test_lock_order_guard.py` reads every
+  function for this without a database. A finding that cannot deadlock goes into `tests/lock_order_register.py` with the
+  reason, and holds only while the function stays exactly as it was reviewed.
 
 **Tenant roles and write admission (rounds 44–66, decision 1959, `core/makerspace_admission.py`).**
 
@@ -558,15 +570,35 @@ only platform operators and never promote an existing person.
   `app.import_people_purge_makerspace_id` and `app.tenant_purge_makerspace_id` name the same space, and only this purge
   sets the first. `makerspace.purged` holds `people_deleted`, `people_kept`, the ids in `deleted_user_ids` and the
   unsettled amounts; the console dialog and the Django page show amounts and people first (`purge_notice`), and never block.
+- **A server never holds the same moved space twice (decision 2340, `tenant_migration/second_copy.py`).** The same archive, or
+  another export of the same source space, is refused before anything is copied and once more when the import is claimed.
+- **An organization never travels with one space (decision 2374, `tenant_migration/organization_links.py`).** A link to one
+  is cleared and named in the import report. A row that makes no sense without it is left out and counted. Money paid or
+  owed always travels as a record.
 - **A purge never deletes a file that a row still names.** Two copies of one source can share object keys. So
   `record_purge_object_receipts` runs after the space's rows and people are gone, one purge at a time (an advisory lock,
   so two purges never each leave a shared file to the other), and `_reconcile_one` asks
-  `purge_object_references.held_objects` again before every delete: once for each batch of retries, and once more for a
-  file that was never deleted before. It asks the rows of **every** space,
+  `purge_object_references.held_objects` again before every delete: once for each batch of retries, and once more right
+  before real bytes go (a first delete, or a repeat that finds the file back in the store, as after a space restore).
+  The upload sweep asks too once the space is gone, by the same rule: once for all its receipts, and again before a first
+  delete or when a file came back. A new function that deletes stored files asks
+  as well, or gives its reason in `tests/makerspaces/test_every_file_delete_asks.py`. It asks the rows of **every** space,
   whatever space the request is bound to, and raises `ObjectUseUnknown` when it cannot see them: no answer never means
   "free", because a deleted file does not come back. That list is the object ownership
   registry plus import journals; deletion journals do not count, or nothing would ever be deleted. A new import never
   takes a key another import's journal names, also after its rollback (`object_storage._occupied`).
+- **The last row that names a person's picture leaves a receipt.** The code that takes it (profile pictures, the face
+  photo, card photos, cut-outs) calls `purge_object_receipts.record_released_files` in the same transaction, then deletes
+  the file after the commit. If storage refuses, the hourly sweep tries again. Such a receipt has the space number 0 and
+  is done once the file is gone: its next check moves to the year 9999 (`DONE`). It is never deleted, because the trigger of
+  migration 0167 refuses that. The receipts of a purged space are never done. One receipt that fails is tried again an hour
+  later and never stops the others. The hourly run takes these receipts first, then first deletes of purged spaces, then
+  rechecks, and goes on in batches for up to five minutes (`RUN_SECONDS`). A picture never takes a key that has a receipt (`was_released`).
+- **A changed profile picture locks every space it is written in, at once and before the profile row**
+  (`profile_images._lock_spaces`). The space of the file's key and the space the change is recorded in must be open for
+  writing, or the change is refused. The person's other spaces never refuse it, so a removed picture disappears there too:
+  an open or archived one is locked for writing, a paused, read-only or moved one with `lock_only`. One exception: while any
+  of these spaces is being copied for a move or a backup, the change is refused, because the copy would keep the old picture.
 - **A closed space takes no money and vouches for nobody.** A guest's signed link to an unpaid gift or a pledge answers
   `donation_link_invalid`; a paid gift and its receipts stay readable (decision 2327). Its wallet passes read as void. That is
   computed (`wallet/content.space_closed`), never stored, so they are valid again when it reopens. A paused space's passes
@@ -968,8 +1000,10 @@ every write, audited (`space_control.*`), the web console primary and `/control/
   - **A person can always end what is theirs (aud-security-3-r6 F1).** `personal_rights` opens leaving, stopping a renewal,
     withdrawing a consent, asking for erasure, unsubscribing and opting out in a paused and a read-only space, and nothing
     that starts something. Account deletion runs its check and its request inside the same `leaving()` permit, so the two
-    never disagree. A space frozen for a move or a backup still refuses. A paused space stays unreadable for members, so a
-    personal data export there is made by the superadmin.
+    never disagree. A space frozen for a move or a backup still refuses. A paused space stays unreadable for members (decision
+    2365): the superadmin prepares a person's export there, and the person downloads exactly that file by its link
+    (`data_export/paused_download.py`). Listing, polling, asking and every file from before the pause stay refused, and
+    `subject_views` checks this itself, because `personal_rights` opens the download route.
   - **The screen says "stopped" only after the bridge answered `succeeded`** (`followCommand.commandEnd`,
     `useStopCheck`). Before that it says "sent"; a stop that failed, expired or got no answer in 30 seconds is a
     warning, also after the screen was left. Pause and pointer off act on the first press; cancelling a job and cutting
@@ -1802,7 +1836,8 @@ transitively `retry_email_log()`, whose existing FAILED/SENDING whitelist alread
 A blocked message becomes a **terminal `EmailLog.Status.SKIPPED`** row — recorded, not dropped, so the
 operator can see what the toggle suppressed — and `SKIPPED` is neither a delivery nor a failure:
 `notify._dispatch_email_delivery` counts it as neither, because `notify_return_due` returns
-`bool(delivered_counts)` and a skip must not read as a reminder that went out. Three messages are
+`bool(delivered_counts)` and a skip must not read as a reminder that went out. Security mail
+(`security_*`), messages about a person's own data (below) and three more are
 **exempt, matched on stream AND event** (an event name alone is not unique across streams):
 `("account","password_reset")`, `("account","email_verification")` — missing the second leaves a new
 account unable to verify and therefore unable to join — and `("hardware","return_reminder")`, a
@@ -1814,6 +1849,18 @@ Because modules are opt-in, a newly registered key is off by default, which is r
 and catastrophic for an existing one; migration `makerspaces/0050` is the one-time backfill (with a working
 reverse) that keeps every pre-existing space sending mail across the upgrade. Any future default-on module
 key needs the same treatment.
+
+**A message about a person's own data always gets its mail (decision 2378, `integrations/notification_own_data.py`).** A
+prepared data copy and an erasure request that was recorded, approved or rejected are mailed to a verified address whatever
+recipients and channels the space chose, also with its `email` module off and after the membership ended. The person's own
+opt-out still counts. Nothing else belongs on this list: it answers the person's own request, not the space's work. The
+erasure queue says that the person was told only when a message was sent, delivered or read (`erasure_origins`); a message
+that was only written down does not count.
+
+**Space-written e-mail and chat templates render only through `integrations/sandbox_templates.render_tenant` (decisions 2192,
+2238):** a fixed list of tags and filters, plain data, and the same hard cost limits when a template is saved and when it is
+sent. A new place that renders a space's wording uses it. A route that writes an SMTP password, a bounce secret or a mail
+provider's settings calls `require_secret_step_up` or stands behind a step-up mixin.
 
 **The member dashboard is membership-module-gated; money is not (2026-09-06, D8).**
 `member_activity_views` already calls `require_module(makerspace, "membership")`, so the
@@ -1932,12 +1979,19 @@ their own domain modules with `payments` in `requires_modules`.
 - *Polling never refunds.* The 5-minute gateway poll only reads providers: it settles a capture exactly
   as its webhook would, closes week-old unpaid attempts (the debt stays) and flags day-old pending refunds.
 - *Pay links are bearer capabilities for one account-less, staff-raised charge.* Digest only, expiring,
-  one live link per charge, public view shows no person; dropped from tenant dumps; no API-client scope.
+  one live link per charge, public view shows no person; dropped from tenant dumps; no API-client scope. A walk-in counts
+  as account-less, because they cannot sign in. `pay_links.paid_by_link` is the one rule, read again when a link is made,
+  opened, claimed and paid, so a link ends the moment the walk-in's record becomes an account.
 - *Spending is always recorded (C-15).* `ledger_api.record_expense`/`record_receipt`/`void` never consult
   `finance.ledger`; that switch hides screens and reports only. `LedgerEntry` rows void once and are
   otherwise immutable (trigger `payments_l5_append_only`, which also covers opening balances, event
   budgets, claims, confirmations, flags, disputes and pay links; the purge GUC still deletes). A live
   entry is unique per (kind, source_kind, source_id), so retried callers never double-record.
+- *One press books once.* A change that books money or stock by hand may carry an `Idempotency-Key`. `audit/command_retry.py`
+  finds it in the audit entry the change writes anyway, under the row lock: the same person sending the same body again
+  gets the first answer with `Idempotency-Replayed`, and another body under that key is 409 `idempotency_conflict`. The
+  screen keeps the key until the server clearly answered (`eventProgramme/useOperationId.ts` `sendOnce`). A new screen or
+  route that books money by hand uses both.
 - *PDF receipts are receipt-only (#155).* `evidence.image_validation` admits `application/pdf` (a `%PDF-`
   header and an `%%EOF` trailer) only for keys of the `receipt` evidence type; issue and return evidence
   and the staff/kiosk evidence presign stay images-only. Promotion still happens once from the staging key,
@@ -3737,6 +3791,13 @@ Owner decisions #110c/#110e and #111 Q9-Q13 (P1b, superadmin always on).
   Platform accounts and platform mail (email logs with no makerspace, owner decision #114) are not
   tenant data and are not masked. A masked `/control/` change page leaves the PII
   fields out of the form, so saving it cannot overwrite them.
+- **`/control/` without a window (decision 2370).** `config/admin_personal_search.py` leaves masked columns out of
+  the search (with a window it searches them in the rows that window covers) and never offers them for filtering or
+  sorting. A hand-written filter works only on a column the page shows, searches or offers as a filter, and on ids, so a
+  hidden column cannot be guessed at letter by letter. Every page with a search keeps one column that names nobody. Free text about one person (restriction reasons, return remarks, request and job notes, staff notices, sent
+  messages) is masked like an address. A new readable column goes into `tests/accounts/control_page_columns.py`, a new
+  hand-written page into `test_control_own_pages_b21.py`. The restore preview names people through
+  `backup/space_restore_people.as_seen_by`, on the page and in the API.
 - **Platform routes adopt the mixins explicitly (P1b B2).** Lane D's response net masks tenant staff
   routes only. On platform routes: the tenant-migration disclosure closure masks each identity's email,
   phone and name (the closure digest is computed from the real values, so approving a masked closure
@@ -5294,7 +5355,11 @@ a pass changes WHO may act and WHAT they may do; it never adds a new way in. Eve
 - **Planning needs no presence.** `require_member_or_guest(..., planning=True)` uses `planning_pass_for`: a pass that
   is issued but not yet started still counts, with no presence session and no waiver, because both belong to the
   moment of being on site. This is what lets a registrant be planned for (event equipment, a reviewed request)
-  before the event. Planning never lets anyone issue or take an item.
+  before the event. Planning never lets anyone issue or take an item. An ordinary borrow request plans too (decision
+  2132), so the reviewed issue is where a member's or pass holder's check-in is asked for:
+  `guest_lending.require_checked_in`, run from `issue_blocks.py` before the photo is used and again under the lock, and
+  named to kiosks as `not_checked_in`. It asks nothing where membership or presence is off, or of a contact borrower.
+  Returns never ask for it.
 - **Borrowing modes (c)**, frozen onto the pass as `entitlements.borrow` (`none | on_site | full_with_deposit`) and
   enforced only in `hardware_requests/guest_lending.py` (request submit, contextual intake, self-checkout, desk
   handout, reviewed issue) through `presence/guest_guard.require_borrowing`. `none` refuses; `on_site` clamps the due
@@ -5652,6 +5717,10 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
   narrows adapter-level staff reads (access decisions, usage, events, commands, the adapter summary) to bindings
   the actor can manage; config push, config history and the push webhook need EVERY machine binding of the adapter
   in scope (`scoped_adapter(..., whole=True)`); a machine type's adapter safety profile needs type authority.
+- **A machine never starts because a connection came back.** Every web call that can start, move or unlock a machine has
+  `networkMode: "always"`, so offline it fails at once instead of being sent later. For a control target it goes through
+  `sendStart` (`adapters/machineStarts.ts`), so that a stop is sent once more after a start that was still on its way.
+  `src/test/machineStarts.guard.test.ts` fails for a machine or device route that is in neither of its lists.
 - **1.0.0 supersedes the type-only wording below: reach is types UNION machines.**
   `MembershipMachineScope(membership, machine)` (machines migration 0038) sits beside the type table and
   `role_scope_resolution.link_reach` returns both as the `(type ids, machine ids)` pair every consumer already
@@ -7766,6 +7835,11 @@ responsibility; local purges never delete shared global organizations or foreign
   type: the difference. Each becomes an append-only `EventOrderDue` and a share on the order's case
   (`payments.services_refund_partial.add_due_share`: grows the active case, else opens one). Nothing
   here creates a `Refund`.
+- **A cancelled place gets the policy's share of what it cost in the end (decision 2377).** What lowered its price (a price
+  drop, a cheaper ticket) comes off first, then the percentage and the fee, then every other refund. A price drop staff
+  declined lowers nothing. `events/place_money.py` is the one count of what came in and went back for a place, over every
+  charge that took money for it, and `orders_give_back.still_owed` the one answer to what is still to give back: the
+  cancellation and the refund sweep both ask it. A reader that needs one of these numbers asks there and counts nothing itself.
 - **The refund override may only become more generous after the first sale** (any paid registration
   charge or paid order): equal or shorter windows, an equal or higher percentage, an equal or lower fee
   (409 `policy_less_generous`), and it cannot be removed. It is read through the one hook in
@@ -8342,6 +8416,19 @@ PORTABLE/Lane D path.
   (`SpaceArchive.keep_live`). A membership the space erased since comes back ended and `erase_again` empties it. The
   preview and the report count per type and never name a person. A test refuses a new consent-like column or type
   without a decision.
+- **Who left stays out, who gave up their place stays without it (decision 2366).** `space_restore_departures` reads the
+  proof from the audit log, which a restore never rolls back: the last entry names the person as the actor. An
+  answer "No" and leaving the crew free the place without an actor, so there the person's own reply or crew entry is the
+  proof. What staff ended follows the backup. Cards, passes, a transfer offer and the application behind a place end with it; money is not
+  touched. When nobody could manage the whole space afterwards, the preview and the report say so (`no_manager_left`),
+  and a superadmin uses **Transfer ownership**. The restore never names a manager itself.
+- **Answers a person changed after the backup stay (decision 2348, round 7).** `space_restore_answers` copies the sealed
+  live value of the same row, and only on a sign that the person was the last to change it: the audit log, the source and
+  time of a `MemberAnswer`, `answers_changed_at`, the sender of a form revision. Nothing is decrypted or shown. Hackathon
+  projects, event feedback and quizzes have no such sign and follow the backup; the preview says so.
+- **A new yes/no or "ended at" column about a person needs a decision, whatever its name (aud-security r8 R4).** The guard
+  in `tests/test_space_restore_choices_unit.py` finds such a type by its links. Write the column into one of the tables of
+  `space_restore_choices`, with the reason when it is not a choice.
 - **Schedule (Q4).** `scheduled_space_backups_task` (beat 01:00-07:50 every 10 minutes) builds at most
   `spaces_per_tick()` archives per tick (2, or more where a copy must wait first) for servable spaces with no live nightly archive in the last 20 h,
   oldest-covered first, off the same `automatic_backups_enabled` switch as the whole-platform nightly. A
@@ -10365,9 +10452,13 @@ articles. A text with no German translation shows in English. The contributor ho
   `i18n-ignore: <reason>`. The source catalogues are `backend/locale/en/LC_MESSAGES/django.po`
   (`makemessages ... --no-location`) and `frontend/src/locales/en/messages.po` (`lingui extract`,
   no origins); both change only when wording does. Each has a German twin under `de`.
-- **Frontend runtime.** `src/lib/i18n.ts` activates Lingui when `main.tsx` first imports it, before
-  anything renders. English ships no catalogue: the macros keep each message beside its id
-  (`descriptorFields: "message"`), compiled once per message. A change of effective locale
+- **Frontend runtime.** `main.tsx` first awaits `startLocale()` (`src/lib/i18n.ts`), which loads the one
+  catalogue the start language needs, and only then imports the app (`startApp.tsx`), so labels fixed at
+  module load are in that language. Import nothing else in `main.tsx`; `scripts/start-preload.ts` names the
+  app's files in `index.html`. English ships no catalogue: the macros keep each message beside its id
+  (`descriptorFields: "message"`), compiled once per message. Another language's catalogue is a chunk only
+  its readers download; one that cannot be loaded falls back to English, and a chosen language applies only
+  once its texts are here. Workers get an empty catalogue (`scripts/worker-catalogues.ts`). A change of effective locale
   reloads the page once, because copy evaluated at module load would otherwise keep the old
   language. The last effective locale is remembered, so this cannot loop.
   `src/lib/localeFetch.ts` adds `Accept-Language` (and `X-SpaceWorks-Locale` for an explicit
@@ -10552,6 +10643,17 @@ by `authority.require_edit`, which reading and previewing use; an organization d
 Wallet credentials, number patterns, the brand kit, the old card template, website origins, a self-host move, the public page
 (preview stays open) and the shared read mark of the old staff feed are whole-space too. A history keeps the entries of
 colleagues outside the unit and calls them "A colleague" (`makerspaces/colleague_names.py`).
+
+**Every place that names who acted follows the same rule (decisions 2344, 2375).** Loans, requests, handovers, machines,
+repairs, incidents, notices, archive and erasure requests, organization hours, the audit log and the activity feed keep the
+entry and hide only the name and the account id. A filter or search by who did it finds nobody hidden. Members stay named
+(963), and so does whoever a job of the reader's own unit is assigned to. `tests/admin_api/test_staff_name_guard.py` fails
+for a new place that returns such a name without asking `colleague_names`, or without a written reason.
+
+**Letting more access out is publishing again (decisions 2360, 2371).** Only whole-space staff open an event helper posting or
+shift that gives access. Opening it again after its closing time, also by moving that time, counts as opening, and so does
+adding places to a full shift. Adding places while some are free stays open to the organizer
+(`events/contributions/management_workflow.py`).
 
 ## Card engine: one document, one renderer, certificates included (decisions 314, 315, 317)
 

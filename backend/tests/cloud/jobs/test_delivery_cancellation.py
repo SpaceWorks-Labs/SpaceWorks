@@ -43,7 +43,7 @@ def test_drained_cancellation_locks_single_route_envelope_before_delivery(settin
             statements.append("delivery cancellation")
         return execute(sql, params, many, context)
 
-    with operation_guard(Mock()), connection.execute_wrapper(capture):
+    with operation_guard(Mock(spec=["assert_valid"])), connection.execute_wrapper(capture):
         assert cancel(actor, evidence) == "operator_cancelled_unknown"
 
     assert statements == ["envelope lock", "delivery lock", "delivery cancellation"]

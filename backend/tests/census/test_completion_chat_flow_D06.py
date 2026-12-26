@@ -1,6 +1,7 @@
 """Chat timeouts cross the real canonical delivery worker and retain retry intent."""
 import logging
 import socket
+from unittest.mock import Mock
 
 import pytest
 
@@ -43,13 +44,20 @@ def test_chat_worker_retains_retry_and_domain(family, contract, monkeypatch, cap
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443))])
         connection, _reply = pinned_fault(monkeypatch, slack_http, "timeout")
         selected, transport = connection.request, slack_http
+        # The two lookups before the post answer; the publishing call is the one that times out, so nobody
+        # can tell whether it arrived. (A lookup that times out published nothing and is simply retried.)
+        selected.side_effect = [None, None, selected.side_effect]
+        connection.getresponse.side_effect = [
+            Mock(status=200, read=Mock(return_value=body)) for body in (
+                b'{"ok": true, "team_id": "T123"}', b'{"ok": true, "channel": {"id": "D123"}}')]
     caplog.set_level(logging.WARNING)
     send(row.pk)
-    selected.assert_called_once()
+    calls = 1 if family == "telegram" else 3
+    assert selected.call_count == calls
     # notification_delivery.settle: an ambiguous result on an addressed chat channel is HELD, never retried, so a
     # timeout cannot double-send private content (same contract as the Twilio/Meta flows).
     assert_failed_attempt(row, state="held", code="timeout", ambiguous=True, retryable=False, before=before)
     assert [r.__dict__.get("error_code") for r in caplog.records if r.name == transport.__name__] == ["timeout"]
     send(row.pk)
-    selected.assert_called_once()  # A held addressed message has no replay authority.
+    assert selected.call_count == calls  # A held addressed message has no replay authority.
     assert_sanitized(caplog.records)

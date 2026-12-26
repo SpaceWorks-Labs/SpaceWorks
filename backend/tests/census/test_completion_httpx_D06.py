@@ -60,7 +60,8 @@ def _prepare(site, fault, monkeypatch, settings, tmp_path):
         fault.wire = False
         settings.TURNSTILE_SECRET_KEY = "secret"
         request = NS(headers={"X-Turnstile-Token": "proof"}, content_type="application/json")
-        value = "unavailable"
+        # Only a real outage is "unavailable"; an answer that cannot be read refuses the token.
+        value = "invalid" if fault.fault == "malformed" else "unavailable"
         call = lambda: module.verify(request, "login", "space.invalid", "203.0.113.1")
     elif site.owner == "fetch_sheet":
         # A deterministic public DNS answer still passes the real address checks.
@@ -85,8 +86,10 @@ def _prepare(site, fault, monkeypatch, settings, tmp_path):
         call = module.fetch_model
     elif site.owner == "notify":
         monkeypatch.setattr(module, "apple_for", lambda _: NS(cert_pem=b"cert", key_pem=b"key", pass_type_id="pass.census"))
-        row = NS(pk=11, makerspace_id=1, devices=NS(all=lambda: [NS(push_token="token")]))
-        call, value = lambda: module.notify(row), 0
+        device = NS(pk=7, push_token="token")
+        pending = NS(filter=lambda **_: NS(order_by=lambda *_: [device]))
+        row = NS(pk=11, makerspace_id=1, devices=pending)
+        call, value = lambda: module.notify(row), module.PushResult(failed=[device.pk])
     elif site.path.endswith("google.py"):
         creds = NS(client_email="wallet@example.test", issuer_id="123", class_id="123.census")
         monkeypatch.setattr(module, "sign_jwt", lambda *a: "local-assertion")

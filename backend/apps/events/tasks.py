@@ -9,6 +9,7 @@ from apps.events.programme.commands import ProgrammeConflict
 from apps.events.services_series import _materialize_locked
 from apps.events.services_series_collaboration import lock_series_for_materialization
 from apps.events.notifications import notify_series_lifecycle
+from apps.operations.scheduled_skip_notices import is_limit_refusal, notify_series_blocked
 from apps.events.notice_admission import run_admitted
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.servability import servable_queryset
@@ -72,12 +73,17 @@ def _extend_series(series_id, makerspace_id):
         with lock_series_for_materialization(series_id, makerspace_id, now=None) as series:
             if series.status != EventSeries.Status.PUBLISHED:
                 return
+            told = series.last_generation_error_code == code  # cleared again by a successful run
             series.last_generation_error_code = code
             series.save(update_fields=("last_generation_error_code", "updated_at"))
             audit.record(
                 None, "event.series_generation_failed", makerspace=series.makerspace,
                 target=series, meta={"error_code": code},
             )
+            if told:
+                return
+            if is_limit_refusal(exc):
+                notify_series_blocked(series.makerspace, series)
             run_admitted(series, lambda: notify_series_lifecycle(series, "series_generation_failed"))
 
 

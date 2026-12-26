@@ -134,6 +134,14 @@ def dispatch(space, reminder, message, now, local_tz):
     try:
         check_extra_quota(space, "stocktake_sessions_monthly")
     except ExtraQuotaReached as exc:
+        from apps.audit.models import AuditLog
+        from .scheduled_skip_notices import notify_stocktake_skipped
+        # The occurrence before this one was skipped for the same limit: managers were told then.
+        told = AuditLog.objects.filter(
+            makerspace=space, action="stocktake.schedule_skipped", target_type="operations.stocktakeschedule",
+            target_id=str(row.pk), meta__reason=exc.code, meta__next_due=occurrence.isoformat()).exists()
+        if not told:
+            notify_stocktake_skipped(space, row)
         record(None, "stocktake.schedule_skipped", makerspace=space, target=row,
                meta={"reason": exc.code, "due": occurrence.isoformat(), "next_due": row.next_due.isoformat()})
         return NotificationResult(scheduled=False)

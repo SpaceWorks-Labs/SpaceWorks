@@ -69,3 +69,24 @@ def test_two_different_schedules_racing_for_last_monthly_slot_have_one_winner(se
     assert AuditLog.objects.filter(makerspace=space, action="stocktake.scheduled").count() == 1
     assert skipped(space) == ["stocktake_sessions_monthly_quota_reached"]
     assert StocktakeSchedule.objects.filter(makerspace=space, next_due__gt=timezone.localdate()).count() == 2
+
+
+def test_managers_are_told_once_until_the_schedule_runs_again(settings, monkeypatch):
+    from apps.operations import scheduled_skip_notices
+
+    settings.MANAGED_PLANS_ENABLED = False
+    space, rows = world()
+    told = []
+    monkeypatch.setattr(scheduled_skip_notices, "notify_stocktake_skipped", lambda _space, row: told.append(row.pk))
+    dispatch(space, rows[0])  # uses the only session of the month
+    for _ in range(3):
+        dispatch(space, rows[1])
+        rows[1].refresh_from_db()
+    assert told == [rows[1].pk] and len(skipped(space)) == 3
+    space.resource_limit_overrides = {"stocktake_sessions_monthly": 2}
+    space.save(update_fields=["resource_limit_overrides"])
+    dispatch(space, rows[1])  # one session for the due date, not one for every skipped date
+    rows[1].refresh_from_db()
+    assert StocktakeSession.objects.filter(makerspace=space).count() == 2
+    dispatch(space, rows[1])
+    assert told == [rows[1].pk, rows[1].pk]

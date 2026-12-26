@@ -73,6 +73,8 @@ def test_a_failed_extension_notifies_staff_of_that_series_only_and_a_healthy_one
     monkeypatch.setattr("apps.events.tasks.timezone.now", lambda: advanced)
     tasks.extend_published_series()
     assert [row for row in spy if row[1] == "series_generation_failed"] == [(broken.pk, "series_generation_failed")]
+    tasks.extend_published_series()  # still broken an hour later: staff were told already
+    assert len([row for row in spy if row[1] == "series_generation_failed"]) == 1
 
 
 def series_recipients(name, told, silent, settings):

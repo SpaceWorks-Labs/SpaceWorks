@@ -2,15 +2,26 @@
 import pytest
 from django.urls import reverse
 
+from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.operations.models import ReportSchedule
 from tests.inventory.test_creator_limit_concurrency_cx7 import callers
 from tests.limits_0120.concurrency_helpers_cx7 import race_posts
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
 from tests.modules.switch_matrix_object_helpers import retained
+from tests.modules.test_switch_matrix_objects_rest_additional_support import reauthenticate
 from tests.modules.test_switch_matrix_objects_rest_support import no_domain_writes
+from tests.shop.test_native_shop_limits_cx7 import PASSWORD
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_reports]
+
+
+def proven(space, surface, settings, monkeypatch):
+    """Creating a schedule asks for a recent proof of identity; an app gives one with its password and code."""
+    pair = callers(space, surface, settings, monkeypatch)
+    if surface != "browser":
+        reauthenticate(pair[0], User.objects.get(username=f"{space.slug}-{surface}"), password=PASSWORD)
+    return pair
 
 
 def payload(count=1):
@@ -22,7 +33,7 @@ def payload(count=1):
 def test_zero_last_slot_and_plus_one_schedule_quota_preserve_existing_access(surface, settings, monkeypatch):
     settings.MANAGED_PLANS_ENABLED = False
     space = live_space("wp6-schedule-quota", MODULE_KEYS)
-    caller = callers(space, surface, settings, monkeypatch)[0]
+    caller = proven(space, surface, settings, monkeypatch)[0]
     url = reverse("report-schedules", args=[space.pk])
     baseline = AuditLog.objects.count()
     for limit in (0, 1):
@@ -62,7 +73,7 @@ def test_zero_last_slot_and_plus_one_schedule_quota_preserve_existing_access(sur
 def test_schedule_ten_external_recipients_succeed_and_eleventh_has_exact_field_error(
         surface, settings, monkeypatch):
     space = live_space("wp6-schedule-recipient-bound", MODULE_KEYS)
-    caller = callers(space, surface, settings, monkeypatch)[0]
+    caller = proven(space, surface, settings, monkeypatch)[0]
     url = reverse("report-schedules", args=[space.pk])
     accepted = caller.post(url, payload(10), format="json")
     assert (accepted.status_code, accepted.data["recipient_emails"]) == (201, payload(10)["recipient_emails"])
@@ -84,7 +95,7 @@ def test_schedule_ten_external_recipients_succeed_and_eleventh_has_exact_field_e
 def test_two_schedule_creators_at_last_slot_have_one_exact_winner(surface, settings, monkeypatch):
     settings.MANAGED_PLANS_ENABLED = False
     space = live_space("wp6-schedule-contention", MODULE_KEYS)
-    pair = callers(space, surface, settings, monkeypatch)
+    pair = proven(space, surface, settings, monkeypatch)
     space.resource_limit_overrides = {"scheduled_reports": 1}
     space.save(update_fields=["resource_limit_overrides"])
     baseline = AuditLog.objects.count()

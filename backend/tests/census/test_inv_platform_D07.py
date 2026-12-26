@@ -129,6 +129,23 @@ def marks_of(op):
     return marks
 
 
+PII_WINDOW_ROUTES = frozenset({"admin-platform-selfhost-move-export", "tenant-migration-exports"})
+QUIESCED_ROUTES = frozenset({"admin-restore-decision"})
+
+
+def open_window(space):
+    from apps.accounts import pii_access
+    from apps.accounts.models import User
+
+    pii_access.open_grant(User.objects.get(username="d07-platform-super"), space, "Exporting the space for its move")
+
+
+def reopen_deployment():
+    from apps.backup.models import DeploymentRecoveryState
+
+    DeploymentRecoveryState.objects.filter(pk=1).update(mode=DeploymentRecoveryState.Mode.NORMAL)
+
+
 @pytest.mark.parametrize("op", [pytest.param(op, id=case_id(op), marks=marks_of(op)) for op in chosen()])
 def test_platform_family_route_is_superadmin_only_and_names_its_object(op, role_matrix_world, platform_client):  # noqa: F811
     from apps.makerspaces.role_catalog import ROLE_CATALOG
@@ -139,15 +156,25 @@ def test_platform_family_route_is_superadmin_only_and_names_its_object(op, role_
     manager = world.actors["space_manager"]
     local = from_objects(world.home, manager, world.base.rows[world.home.pk], world.base.clients)
     prepared = prepare(op, local, transport="browser")
+    if op.bare_name in PII_WINDOW_ROUTES:  # decision 2235: a move export needs the superadmin's open personal-data window
+        open_window(world.home)
     with rollback_block():  # 1. the platform control succeeds
         response = send(platform_client, op, body=prepared.body, query=prepared.query, bindings=prepared.bindings)
         transaction.set_rollback(True)
     require_success(op, response, success_contract(op))
     before = domain_audit_count()
     for role in ROLE_CATALOG:  # 2. every tenant staff role gets the identical typed 403
-        with no_domain_writes(route_name=op.bare_name):
-            refused = send(world.clients[role.slug], op, body=prepared.body, query=prepared.query, bindings=prepared.bindings)
-        assert answer(refused) == REFUSAL, (op.key, role.slug, answer(refused), refused.data)
+        if op.bare_name in QUIESCED_ROUTES:  # the deployment is quiesced here: a tenant cannot even authenticate
+            with no_domain_writes(route_name=op.bare_name):
+                shut = send(world.clients[role.slug], op, body=prepared.body, query=prepared.query, bindings=prepared.bindings)
+            assert answer(shut) == (401, "deployment_quiesced"), (op.key, role.slug, answer(shut), shut.data)
+        with rollback_block():
+            if op.bare_name in QUIESCED_ROUTES:  # and the route itself still refuses them once they can sign in
+                reopen_deployment()
+            with no_domain_writes(route_name=op.bare_name):
+                refused = send(world.clients[role.slug], op, body=prepared.body, query=prepared.query, bindings=prepared.bindings)
+            assert answer(refused) == REFUSAL, (op.key, role.slug, answer(refused), refused.data)
+            transaction.set_rollback(True)
         assert domain_audit_count() == before
     converters = {name: converter for converter, name in PARAM.findall(op.path)}
     for selector in slots(op):  # 3. an unknown id is the typed 404 for the platform actor

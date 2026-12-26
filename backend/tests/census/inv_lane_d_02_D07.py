@@ -30,6 +30,7 @@ PLATFORM_PATCHES = {  # target -> return value (None: the default mock). The cen
     "apps.backup.tasks_space_restore.dispatch_preview": None,
     "apps.backup.tasks_space_restore.dispatch_apply": None,
     "apps.backup.tasks.run_restore_drill_now_task.delay": None,
+    "apps.backup.views_archives.run_backup_archive_task.delay": None,  # the build reads object storage
     "apps.tenant_migration.selfhost_move._dispatch": None,
     "apps.backup.storage.object_exists": False,
 }

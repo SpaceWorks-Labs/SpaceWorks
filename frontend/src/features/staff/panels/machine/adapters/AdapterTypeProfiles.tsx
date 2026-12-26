@@ -11,10 +11,12 @@ import { useSaveTypeProfile } from "./useSaveTypeProfile";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../../../lib/integerDraft";
 import { draftAfterSave } from "../../../../../lib/keepTyped";
 import { UnitLimitNote, useUnitLimited } from "../../../units/unitLimit";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
-const toMinutes = (value: string) => { const n = Number(value); return value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 1440 ? n : undefined; };
+const toMinutes = (value: string) => parseIntegerDraft(value, 1, 1440).value ?? undefined;
 
 type Props = { makerspaceId: number; typeId: number; name: string };
 
@@ -28,8 +30,10 @@ function ProfileForm({ makerspaceId, typeId, name, profile, reloadError }: Props
   const saved = profile.config;
   const [draft, setDraft] = useState<Partial<{ idle: string; longest: string; clear: boolean; filter: boolean }> | null>(null);
   // Only what was typed: every other field follows a reload.
-  const form = { idle: saved.auto_off_idle_minutes ? String(saved.auto_off_idle_minutes) : "", longest: saved.max_session_minutes ? String(saved.max_session_minutes) : "",
-    clear: saved.require_area_clear ?? false, filter: saved.require_filter_ok ?? false, ...draft };
+  const stored = { idle: saved.auto_off_idle_minutes ? String(saved.auto_off_idle_minutes) : "", longest: saved.max_session_minutes ? String(saved.max_session_minutes) : "",
+    clear: saved.require_area_clear ?? false, filter: saved.require_filter_ok ?? false };
+  const form = { ...stored, ...draft };
+  useUnsavedWork(JSON.stringify(form) !== JSON.stringify(stored));
   const edit = (patch: NonNullable<typeof draft>) => setDraft(now => ({ ...now, ...patch }));
   const bad = (value: string) => value.trim() !== "" && toMinutes(value) === undefined;
   const save = useSaveTypeProfile(makerspaceId, typeId);

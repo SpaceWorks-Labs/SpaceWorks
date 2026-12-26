@@ -9,7 +9,7 @@ const SRC = join(__dirname, "..");
 const BASELINE = join(__dirname, "unsavedWork.baseline.json");
 const LIST = JSON.parse(readFileSync(BASELINE, "utf8")) as Record<string, string>;
 /** Forms still to be fixed. Lower it when forms are fixed; never raise it. */
-const OPEN = 114;
+const OPEN = 2;
 /** Two reasons this test can check. Any other reason is a sentence about that one form. */
 const DRAWN = "Draws a draft its parent keeps; every parent tells the guard.";
 const ONE_DIALOG = "One dialog from top to bottom, which watches its own fields.";
@@ -28,8 +28,8 @@ const files = sources(SRC).map(full => ({ name: relative(SRC, full).split("\\").
 const offenders = (pattern: RegExp, allowed: string[]) => files.filter(file => pattern.test(file.text) && !allowed.includes(file.name)).map(file => file.name);
 
 /** The ways a file tells the guard about its unsaved text, directly or through a shared part that does. */
-const REGISTERS = /\buse(?:UnsavedWork|UnsavedDraft|UnsavedForm|UnsavedGuard|UnsavedChanges|ServerDraft)(?:<[^;()]*>)?\(|<(?:UnsavedWork|SettingsActions|SettingsEditorActions|DirtySaveBar|PlatformConfigurationSection)\b|\bconfirmDiscard=|\bleaveGuard=/;
-const TYPED = /<textarea\b|<input\b(?![^>]*type="(?:checkbox|radio|file|hidden|search|range|color)")|<(?:MarkdownEditor|RichTextEditor|FormBuilderV2|CustomFormFields|FormV2Fields)\b/;
+const REGISTERS = /\buse(?:ReportUnsaved|UnsavedWork|UnsavedDraft|UnsavedForm|UnsavedGuard|UnsavedChanges|ServerDraft)(?:<[^;()]*>)?\(|<(?:UnsavedWork|SettingsActions|SettingsEditorActions|DirtySaveBar|PlatformConfigurationSection)\b|\bconfirmDiscard=|\bleaveGuard=/;
+const TYPED = /<textarea\b|<input\b(?![^>]*type="(?:checkbox|radio|file|hidden|search|range|color)")|<(?:Number(?:Text)?Input|OptionalNumberInput|MarkdownEditor|RichTextEditor|FormBuilderV2|CustomForm(?:Builder|Fields)|FormV2Fields|ApplicationFormFields|EventFields|EventSeriesFields|ProgrammeFields|GuestIdentityFields|PrintDetailsForm|LayerEditor|RoundAnswerFields|JoinFormExtras)\b/;
 const HOLDER = /<form\b|<FormPageLayout\b|<textarea\b|<(?:Modal|ConfirmDialog)\b/;
 /** Fields that only draw a parent's draft are the parent's to report: a file counts when it keeps state or has its own form. */
 const OWNER = /\b(?:useState|useReducer)\b|<form\b|<FormPageLayout\b/;
@@ -122,6 +122,7 @@ describe("unsaved work", () => {
     ["a guided dialog", '<form><FlowLayout presentation="dialog" open><input /></FlowLayout></form>', false],
     ["a guided page", '<FlowLayout><form><input /></form></FlowLayout>', true],
     ["fields drawn for a parent's form", '<div><textarea value={a} /></div>', false],
+    ["a number box of our own", '<form><NumberInput value={a} /></form>', true],
     ["only choices", '<form><input type="checkbox" /></form>', false],
   ])("judges %s", (_name, text, expected) => { expect(misses(text)).toBe(expected); });
 

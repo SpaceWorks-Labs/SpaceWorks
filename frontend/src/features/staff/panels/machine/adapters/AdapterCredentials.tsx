@@ -12,6 +12,7 @@ import { adapterKeys, adaptersApi, type Credential } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { SearchField } from "../../../../../components/ui/SearchField";
 import { useStepBackPage } from "../../../../../lib/useStepBackPage";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 type Member = { id: number; user: { id: number; display_name: string; username: string } };
 
@@ -25,6 +26,7 @@ function AddCredential({ makerspaceId }: { makerspaceId: number }) {
   const [kind, setKind] = useState<"nfc" | "pin">("nfc");
   const [secret, setSecret] = useState("");
   const [label, setLabel] = useState("");
+  useUnsavedWork([secret, label].some(Boolean));
   const members = useMemberSearch<Member>({ queryKey: ["device-adapters", makerspaceId, "member-search"], enabled: person === null, minLetters: 2,
     fetchPage: search => staffRequest(`/admin/memberships?${new URLSearchParams({ makerspace_id: String(makerspaceId), status: "active", q: search })}`) });
   const add = useMutation({ mutationFn: () => adaptersApi.addCredential(makerspaceId, { user_id: person!.id, kind, secret, ...(label.trim() ? { label: label.trim() } : {}) }),

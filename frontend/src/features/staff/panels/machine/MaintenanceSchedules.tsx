@@ -17,7 +17,16 @@ import {
 import { StaffListContext } from "../../StaffListContext";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { NumberInput } from "../../../../components/ui/NumberInput";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
+const inputOf = (schedule: MaintenanceSchedule): ScheduleInput => ({
+  description: schedule.description,
+  trigger: schedule.trigger, usage_hours: schedule.usage_hours, job_count: schedule.job_count,
+  interval_days: schedule.interval_days,
+  anchor: schedule.anchor ?? "completion",
+  next_due: schedule.next_due,
+  blocks_use: schedule.blocks_use ?? false,
+});
 const emptySchedule = (timeZone?: string): ScheduleInput => ({
   description: "",
   interval_days: 30,
@@ -40,6 +49,8 @@ export function MaintenanceSchedules({
   const [draft, setDraft] = useState<ScheduleInput>(() => emptySchedule(spaceZone));
   const [editing, setEditing] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState<ScheduleInput>(() => emptySchedule(spaceZone));
+  const edited = schedules.find(row => row.id === editing);
+  useUnsavedWork(JSON.stringify(draft) !== JSON.stringify(emptySchedule(spaceZone)) || Boolean(edited && JSON.stringify(editDraft) !== JSON.stringify(inputOf(edited))));
   const [deactivateId, setDeactivateId] = useState<number | null>(null);
   const create = useCreateMaintenanceSchedule(makerspaceId, machineId);
   const update = useUpdateMaintenanceSchedule(makerspaceId, machineId);
@@ -152,14 +163,7 @@ export function MaintenanceSchedules({
                     className="desk-button-ghost"
                     type="button"
                     onClick={() => {
-                      setEditDraft({
-                        description: schedule.description,
-                        trigger: schedule.trigger, usage_hours: schedule.usage_hours, job_count: schedule.job_count,
-                        interval_days: schedule.interval_days,
-                        anchor: schedule.anchor ?? "completion",
-                        next_due: schedule.next_due,
-                        blocks_use: schedule.blocks_use ?? false,
-                      });
+                      setEditDraft(inputOf(schedule));
                       setEditing(schedule.id);
                     }}
                   >

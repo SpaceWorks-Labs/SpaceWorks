@@ -112,7 +112,7 @@ describe("device adapters console", () => {
     show("/staff/machines?view=adapters&adapter=a1&adapter_view=pointer");
     fireEvent.click(await screen.findByRole("button", { name: "Calibrate" }));
     fireEvent.change(await screen.findByLabelText("Storage location"), { target: { value: "Shelf C1" } });
-    await waitFor(() => expect(screen.getByLabelText("pan")).toHaveValue("10"));
+    await waitFor(() => expect(screen.getByLabelText("pan")).toHaveValue(10));
     fireEvent.click(screen.getByRole("button", { name: "Save position" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/adapter-bindings/b2/poses",
       { method: "PUT", body: JSON.stringify({ target_type: "storage_location", target_id: "Shelf C1", pose: { pan: 10, tilt: 20 } }) }));

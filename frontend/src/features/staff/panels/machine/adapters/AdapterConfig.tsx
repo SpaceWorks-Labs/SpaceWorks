@@ -6,11 +6,13 @@ import type { Binding, SafetyConfig } from "./adaptersApi";
 import { useSaveBindingConfig } from "./useSaveBindingConfig";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../../../lib/integerDraft";
 import { keepTyped } from "../../../../../lib/keepTyped";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 type Minutes = "auto_off_idle_minutes" | "max_session_minutes";
 type Flag = "require_area_clear" | "require_filter_ok";
-const toMinutes = (value: string) => { const n = Number(value); return value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 1440 ? n : undefined; };
+const toMinutes = (value: string) => parseIntegerDraft(value, 1, 1440).value ?? undefined;
 const show = (value: unknown) => value === undefined ? t`not set` : typeof value === "boolean" ? (value ? t`yes` : t`no`) : String(value);
 
 /**
@@ -28,6 +30,8 @@ export function AdapterConfig({ makerspaceId, binding, name, disabled }: { maker
   const minutesNow = (key: Minutes): string | null => key in minutes ? minutes[key] ?? null : own[key] !== undefined ? String(own[key]) : null;
   const flagNow = (key: Flag): boolean | null => key in flags ? flags[key] ?? null : own[key] ?? null;
   const autoNow = auto ?? own.auto_apply_terminal ?? false;
+  useUnsavedWork((["auto_off_idle_minutes", "max_session_minutes"] as Minutes[]).some(key => minutesNow(key) !== (own[key] !== undefined ? String(own[key]) : null))
+    || (["require_area_clear", "require_filter_ok"] as Flag[]).some(key => flagNow(key) !== (own[key] ?? null)) || autoNow !== (own.auto_apply_terminal ?? false));
   const save = useSaveBindingConfig(makerspaceId, binding);
   const send = () => {
     // The save replaces the whole config, so the shelf-pointer caps (edited on the pointer screen) are carried over untouched.

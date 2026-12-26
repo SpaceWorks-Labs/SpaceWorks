@@ -10,6 +10,7 @@ import { blankPool, ConsumablePoolCreateForm } from "./ConsumablePoolCreateForm"
 import { poolLabel, poolQueryKey } from "./servicePools";
 import { PriceOverrideCard } from "../../pricing/PriceOverrideCard";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type Props = {
   visible?: boolean;
@@ -47,6 +48,8 @@ export function poolStockState(pool: PrinterPool): StockState {
 export function SharedConsumablesSection({ makerspaceId, pools, existingPools, poolError, open, onToggle, visible = true }: Props) {
   const [poolDraft, setPoolDraft] = useState(blankPool);
   const [stockDraft, setStockDraft] = useState<StockDraft>({ adjustingId: null, quantityDelta: "" });
+  // The drafts stay when this section is closed, so they are told from here.
+  useUnsavedWork(JSON.stringify(poolDraft) !== JSON.stringify(blankPool()) || (stockDraft.adjustingId !== null && Boolean(stockDraft.quantityDelta)));
   if (!visible) return null;
   return (
     <CollapsibleSection title={t`Shared consumables`} count={pools.length} open={open} onToggle={onToggle}>
@@ -71,6 +74,7 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, canEdi
   const [localDraft, setLocalDraft] = useState<StockDraft>({ adjustingId: null, quantityDelta: "" });
   const { adjustingId, quantityDelta } = draft ?? localDraft;
   const changeDraft = onDraftChange ?? setLocalDraft;
+  useUnsavedWork(!draft && adjustingId !== null && Boolean(quantityDelta));
   const setAdjustingId = (value: number | null) => changeDraft(current => ({ ...current, adjustingId: value }));
   const setQuantityDelta = (value: string) => changeDraft(current => ({ ...current, quantityDelta: value }));
   const refresh = () => queryClient.invalidateQueries({ queryKey: poolQueryKey(makerspaceId) });

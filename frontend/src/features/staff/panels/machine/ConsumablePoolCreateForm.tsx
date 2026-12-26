@@ -10,6 +10,7 @@ import { isBuiltinPrinterType, type MachineType } from "../../machinesApi";
 import { PoolColourSelector } from "./PoolColourSelector";
 import { poolPath, poolQueryKey, type PoolUnit } from "./servicePools";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type Props = {
   visible?: boolean;
@@ -49,6 +50,7 @@ export function ConsumablePoolCreateForm({ makerspaceId, machineType, existingPo
   const [localPool, setLocalPool] = useState(blankPool);
   const pool = draft ?? localPool;
   const setPool = onDraftChange ?? setLocalPool;
+  useUnsavedWork(!draft && JSON.stringify(pool) !== JSON.stringify(blankPool()));
   const printerType = isBuiltinPrinterType(machineType);
   const materialPresets = machineType?.capability_config?.accepted_materials;
   const brands = useMemo(() => {

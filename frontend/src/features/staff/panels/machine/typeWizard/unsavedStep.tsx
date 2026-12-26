@@ -1,13 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 type Report = (id: string, dirty: boolean) => void;
-const UnsavedStepContext = createContext<Report>(() => undefined);
+const UnsavedStepContext = createContext<Report | null>(null);
 
-/** A wizard step (or a form inside one) says whether it holds edits that are not saved. Outside the wizard this does nothing. */
+/** A wizard step (or a form inside one) says whether it holds edits that are not saved. Outside the wizard it tells the page's own guard. */
 export function useReportUnsaved(dirty: boolean) {
   const id = useId();
   const report = useContext(UnsavedStepContext);
+  useUnsavedWork(dirty && !report);
   useEffect(() => {
+    if (!report) return;
     report(id, dirty);
     return () => report(id, false);
   }, [report, id, dirty]);

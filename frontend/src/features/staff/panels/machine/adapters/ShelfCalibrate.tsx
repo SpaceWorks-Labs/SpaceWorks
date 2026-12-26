@@ -14,13 +14,17 @@ import { StopFailed, StopNotice } from "./StopFailed";
 import { COMMAND_WAIT_SECONDS, usePointerLight } from "./usePointerLight";
 import { useStopCheck } from "./useStopCheck";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
+import { NumberTextInput } from "../../../../../components/ui/NumberTextInput";
+import { readTypedNumber } from "../../../../../lib/typedNumber";
 
 const STEPS = [1, 5, 20];
 /** The longest a move leaves the light on (`CALIBRATION_SECONDS` on the server). */
 const LIGHT_SECONDS = 60;
 type Axes = Record<string, string>;
 const asAxes = (pose: Pose["pose"]): Axes => Object.fromEntries(Object.entries(pose).map(([key, value]) => [key, String(value)]));
-const toPose = (axes: Axes): Pose["pose"] => Object.fromEntries(Object.entries(axes).filter(([, value]) => value.trim() !== "" && Number.isFinite(Number(value))).map(([key, value]) => [key, Number(value)]));
+const readAxis = (text: string) => readTypedNumber(text, 15, "en-US");
+const toPose = (axes: Axes): Pose["pose"] => Object.fromEntries(Object.entries(axes).flatMap(([key, text]) => { const read = readAxis(text); return read.state === "number" ? [[key, read.value]] : []; }));
 
 /** Calibration: jog or aim the pointer, save the pose it reports for a location, and keep the saved list tidy. */
 export function ShelfCalibrate({ makerspaceId, adapterId, binding }: { makerspaceId: number; adapterId: string; binding: Binding }) {
@@ -31,6 +35,7 @@ export function ShelfCalibrate({ makerspaceId, adapterId, binding }: { makerspac
   const [type, setType] = useState<TargetType>("storage_location");
   const [target, setTarget] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const [clearing, setClearing] = useState<Pose | null>(null);
   const position = useQuery({ queryKey: adapterKeys.position(makerspaceId, binding.id), queryFn: () => adaptersApi.position(binding.id), refetchInterval: 3_000 });
   const poses = useQuery({ queryKey: adapterKeys.poses(makerspaceId, binding.id), queryFn: () => adaptersApi.poses(binding.id) });
@@ -63,6 +68,8 @@ export function ShelfCalibrate({ makerspaceId, adapterId, binding }: { makerspac
   const clear = useMutation({ mutationFn: (row: Pose) => adaptersApi.clearPose(binding.id, { target_type: row.target_type, target_id: row.target_id }),
     onSuccess: () => { setClearing(null); refresh(); } });
   const pose = toPose(axes);
+  // An axis typed unreadably is not left out of the pose: nothing moves or is saved until it is clear (line-web-04b r6).
+  const ready = Object.keys(pose).length > 0 && !(typed && Object.values(typed).some(text => readAxis(text).state === "unreadable"));
   // The shelves serve every unit: a role limited to one unit aims the pointer and reads the positions, but changes none.
   const limited = useUnitLimited(makerspaceId);
   const error = jog.error ?? aim.error ?? save.error;
@@ -83,9 +90,9 @@ export function ShelfCalibrate({ makerspaceId, adapterId, binding }: { makerspac
       <p className="text-sm text-muted" role="status">{reported ? t`Reported position:` : t`The pointer has not reported a position in the last five minutes.`}
         {reported ? ` ${Object.entries(reported).map(([key, value]) => `${key} ${value}`).join(", ")}` : ""}</p>
       <div className="flex flex-wrap items-end gap-3">
-        {Object.keys(axes).map(key => <Field key={key} label={key} className="w-32 min-w-0"><input className="desk-input w-full min-w-0" inputMode="decimal" value={axes[key]}
-          onChange={event => setTyped({ ...axes, [key]: event.target.value })} /></Field>)}
-        <button type="button" className="desk-button" disabled={!Object.keys(pose).length || aim.isPending} onClick={() => aim.mutate(pose)}>{t`Aim here`}</button>
+        {Object.keys(axes).map(key => <Field key={key} label={key} className="w-32 min-w-0"><NumberTextInput decimals={15} className="desk-input w-full min-w-0" value={axes[key]}
+          onChange={text => setTyped({ ...axes, [key]: text })} /></Field>)}
+        <button type="button" className="desk-button" disabled={!ready || aim.isPending} onClick={() => aim.mutate(pose)}>{t`Aim here`}</button>
         <button type="button" className="desk-button" onClick={() => { moveOn(); stop.mutate(); }}>{t`Stop pointing`}</button>
       </div>
       {refused ? <p role="alert" className="text-sm text-danger">{refused.code ? t`The bridge refused this move (${ph({ code: refused.code })}). It may need an update.` : t`The bridge refused this move. It may need an update.`}</p> : null}
@@ -96,7 +103,7 @@ export function ShelfCalibrate({ makerspaceId, adapterId, binding }: { makerspac
       <h3 className="title-section">{t`Save this position`}</h3>
       {limited ? <UnitLimitNote /> : <><PointerTargetSelect makerspaceId={makerspaceId} type={type} onType={setType} value={target} onValue={setTarget} />
       <Field label={t`Note (optional)`}><input className="desk-input" maxLength={80} value={note} onChange={event => setNote(event.target.value)} /></Field>
-      <button type="button" className="desk-button-primary justify-self-start" disabled={!target || !Object.keys(pose).length || save.isPending} onClick={() => save.mutate()}>
+      <button type="button" className="desk-button-primary justify-self-start" disabled={!target || !ready || save.isPending} onClick={() => save.mutate()}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save position`}</button></>}
     </section>
     {error ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(error)}</p> : null}

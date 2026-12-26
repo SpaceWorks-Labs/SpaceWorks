@@ -7,9 +7,11 @@ import { adapterErrorMessage } from "./adapterCopy";
 import type { Binding, SafetyConfig } from "./adaptersApi";
 import { useSaveBindingConfig } from "./useSaveBindingConfig";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../../../lib/integerDraft";
 import { keepTyped } from "../../../../../lib/keepTyped";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
-const whole = (value: string, max: number) => { const n = Number(value); return value.trim() === "" ? null : Number.isInteger(n) && n >= 1 && n <= max ? n : undefined; };
+const whole = (value: string, max: number) => value.trim() === "" ? null : parseIntegerDraft(value, 1, max).value ?? undefined;
 
 /**
  * The two hard laser caps for one pointer. The SERVER enforces them on every command it sends (console, "Show on shelf",
@@ -22,6 +24,7 @@ export function ShelfPointerLimits({ makerspaceId, binding }: { makerspaceId: nu
   const [typed, setTyped] = useState<{ power?: string; seconds?: string }>({});
   const power = typed.power ?? String(own.laser_max_power_pct ?? "");
   const seconds = typed.seconds ?? String(own.max_on_seconds ?? "");
+  useUnsavedWork(power !== String(own.laser_max_power_pct ?? "") || seconds !== String(own.max_on_seconds ?? ""));
   const powerNow = whole(power, 100);
   const secondsNow = whole(seconds, 600);
   const save = useSaveBindingConfig(makerspaceId, binding);

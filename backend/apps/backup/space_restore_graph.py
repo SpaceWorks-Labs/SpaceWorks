@@ -23,6 +23,8 @@ from functools import lru_cache
 from django.apps import apps
 from django.db import connection, models
 
+from apps.core.lock_order import ROW_LOCK_LEVELS
+
 from . import space_restore_exact_rows as exact_rows
 from .slice_rows import SLICE_ROW_SPECS
 from .space_restore_money import CLEARED_LINKS, LEAVES_WITH_PARENT, PART_OF
@@ -150,6 +152,14 @@ def foreign_pks(makerspace_id, model, pks):
         foreign |= set(model._base_manager.filter(pk__in=pks).exclude(makerspace_id=makerspace_id)
                        .exclude(makerspace_id__isnull=True).values_list("pk", flat=True))
     return foreign
+
+
+def in_lock_order(labels):
+    """``labels`` with the tables the lock order ranks put in that order; the others keep their places."""
+    levels = {table: level for level, tables in ROW_LOCK_LEVELS.items() for table in tables}
+    tables = {label: apps.get_model(label)._meta.db_table for label in labels}
+    ranked = iter(sorted((x for x in labels if tables[x] in levels), key=lambda x: levels[tables[x]]))
+    return [next(ranked) if tables[label] in levels else label for label in labels]
 
 
 def raw_delete(model, pks):

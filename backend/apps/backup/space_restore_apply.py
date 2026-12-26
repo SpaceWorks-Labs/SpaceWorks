@@ -15,7 +15,7 @@ from django.db import DatabaseError, connection
 
 from apps.tenant_migration.dependency_order import topologically_sort_models
 
-from .space_restore_graph import raw_delete, resolve
+from .space_restore_graph import in_lock_order, raw_delete, resolve
 from .space_restore_guards import PointerDeferral, parents_first, restoring_space
 from .space_restore_keys import reopen_archive_keys
 from .space_restore_org_cards import shared_designs_kept
@@ -74,7 +74,7 @@ def apply_space_restore(makerspace, archive):
     outcome = resolve(makerspace.pk, gone, apply=True)
     if outcome.blocked:
         raise SpaceRestoreError("dangling_references", "Rows outside this space still point at rows the restore removes.")
-    for label in labels:
+    for label in in_lock_order(labels):  # a delete locks its rows: parents first, as everywhere else
         raw_delete(apps.get_model(label), live[label])
         report["replaced"][label] = len(live[label])
     skips, pointers = ArchiveSkips(planned.missing, stale=planned.stale), PointerDeferral()

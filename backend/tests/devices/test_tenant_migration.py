@@ -7,6 +7,7 @@ from apps.devices import services_identity
 from apps.devices.models import Device, DeviceEnrollment, DeviceEvent, DeviceRequestNonce
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.materialization import materialize_tenant
+from tests.account_split.p1_helpers import staff as staff_account
 from tests.data_export.portable_helpers import make_space, make_user
 from tests.encryption.conftest import enabled_encryption
 from tests.tenant_migration.materialization_helpers import portable_import_case
@@ -17,8 +18,9 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def _devices(space, user, _request):
     space.enabled_modules = sorted(set(space.enabled_modules or []) | {"devices"})
     space.save(update_fields=["enabled_modules"])
+    operator, _ = staff_account(space, f"{space.slug}-operator", role="space_manager")  # registering needs MANAGE_DEVICES
     device, _enrollment, _token = services_identity.create_device(
-        user, space.pk, kind="printer", name="Moving printer"
+        operator, space.pk, kind="printer", name="Moving printer"
     )
     # Stand in for a completed enrollment: live key material the move must not carry.
     Device.objects.filter(pk=device.pk).update(

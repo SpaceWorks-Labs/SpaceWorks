@@ -23,8 +23,8 @@ def test_report_schedule_routes_preserve_settings_and_produce_exact_delivery(nat
         next_run_at=timezone.now(), created_by=actor, recipient_emails=["g4-ops@example.test"])
     stored, sent = {}, []
     monkeypatch.setattr("apps.operations.report_schedule_services.store_report_object", lambda key, payload, fmt: stored.__setitem__(key, (payload, fmt)))
-    monkeypatch.setattr("apps.operations.report_schedule_services.signed_download_url", lambda key: f"https://storage.example.test/{key}")
-    monkeypatch.setattr("apps.operations.serializers_report_schedules.signed_download_url", lambda key: f"https://storage.example.test/{key}")
+    monkeypatch.setattr("apps.operations.report_schedule_services.signed_download_url", lambda key, _day: f"https://storage.example.test/{key}")
+    monkeypatch.setattr("apps.operations.serializers_report_schedules.signed_download_url", lambda key, _day: f"https://storage.example.test/{key}")
     monkeypatch.setattr("apps.operations.report_schedule_services.dispatch_email",
         lambda **kwargs: sent.append(kwargs) or SimpleNamespace(status="sent"))
     kwargs = {"makerspace_id": space.pk} if name == "report-schedules" else {"pk": row.pk}

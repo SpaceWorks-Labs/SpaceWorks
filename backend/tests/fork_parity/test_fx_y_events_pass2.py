@@ -82,7 +82,10 @@ def test_e49_checkin_and_offline_sync_return_typed_stage_errors(stage_env, inval
     env.event.starts_at = env.now - timedelta(minutes=30)
     env.event.save(update_fields=["starts_at"])
     enable(env.space, "events.offline_checkin")
-    registration, _ = participant(env)
+    registration, application = participant(env)
+    if application is not None:  # only a confirmed application reaches the stage check at the desk
+        application.state = "confirmed"
+        application.save(update_fields=["state"])
     configuration = ({"opening_mode": "absolute", "opens_at": env.now + timedelta(days=2)}
                      if invalid else {})
     definition(env, required=True, missed_action="block", blocked_actions=["check_in"], **configuration)

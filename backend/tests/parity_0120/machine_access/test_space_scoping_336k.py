@@ -115,7 +115,9 @@ def test_revoking_a_grant_outside_the_machine_scope_is_a_404_and_changes_nothing
     row.refresh_from_db()
     assert row.revoked_at is None
     mine = MachineAccessGrant.objects.create(makerspace=w.space, member=w.member, machine=w.laser)
-    assert scoped.post(reverse("admin-machine-access-revoke", args=[mine.pk])).status_code == 200
+    revoked = scoped.post(reverse("admin-machine-access-revoke", args=[mine.pk]), {"reason": "Induction lapsed"},  # 2137
+                          format="json")
+    assert revoked.status_code == 200, revoked.content
 
 
 def test_bulk_grant_answers_the_same_for_a_foreign_account_and_a_missing_id():

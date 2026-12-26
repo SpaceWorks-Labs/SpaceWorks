@@ -59,6 +59,8 @@ class SpaceWorksAutoSchema(AutoSchema):
         if operation is None:
             return None
         operation["security"] = self._security(operation.get("security"))
+        from apps.payments.price_drop.schema import document_preview
+        document_preview(self, operation)
         cls = self.view.__class__
         marks = contract_marks(f"{cls.__module__}.{cls.__qualname__}", self.method)
         payload = marks.get("x-free-form", {}).get("request")

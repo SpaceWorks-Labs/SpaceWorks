@@ -21,14 +21,16 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 PARAM = "price_drop_preview"
+MARK = "documents_price_drop_preview"  # read by schema.document_preview
 LIMIT = 200
 _ACTIVE = ContextVar("price_drop_preview", default=None)
 
 PREVIEW_PARAMETER = OpenApiParameter(
     PARAM, OpenApiTypes.BOOL, OpenApiParameter.QUERY, required=False,
     description="Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return "
-                "`{price_drop: {items, count, truncated, totals}}` -- the paid, not-yet-used items whose price "
-                "would drop and the difference a refund case would open for. 404 while the switch is off.",
+                "`{price_drop: ...}` instead of the saved row: the paid, not-yet-used items whose price would "
+                "drop, the difference a refund case would open for, and what no case covers. 404 while the "
+                "switch is off.",
 )
 
 
@@ -121,4 +123,5 @@ def previewable(method=None, *, prepare=None):
         if response is not None and getattr(response, "status_code", 200) >= 400:
             return response
         return Response({"price_drop": collector.report()})
+    setattr(wrapper, MARK, True)
     return wrapper

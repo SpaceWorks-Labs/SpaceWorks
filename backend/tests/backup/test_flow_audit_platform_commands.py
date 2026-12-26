@@ -94,7 +94,7 @@ def test_the_portable_import_refuses_a_missing_archive_bad_decisions_and_an_unkn
         with pytest.raises(CommandError, match="--archive"):
             call_command("import_portable_tenant_dump", f"--archive={tmp_path / 'absent'}", f"--sha256={digest}",
                          f"--actor-id={root.pk}", stdout=io.StringIO())
-        with pytest.raises(CommandError, match="--decisions"):
+        with pytest.raises(CommandError, match="decisions_unreadable"):
             call_command("import_portable_tenant_dump", f"--archive={archive}", f"--sha256={digest}",
                          f"--actor-id={root.pk}", f"--decisions={decisions}", stdout=io.StringIO())
         with pytest.raises(CommandError, match="Import refused"):

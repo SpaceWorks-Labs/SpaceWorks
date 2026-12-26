@@ -24,7 +24,7 @@ def test_the_preview_names_a_shared_design_the_backup_holds(monkeypatch):
     for name, value in {
         "required_versions": None, "planned_skips": planned, "resolve": outcome, "_accounts": {},
         "rows_after_restore_point": [], "money_kept": [], "payments_without_subject": {}, "variants_unlinked": [],
-        "shop_sales_reapplied": [], "shop_counts_to_check": [], "rows_not_in_backup": [], "_objects": {},
+        "shop_sales_reapplied": [], "shop_counts_to_check": [], "preview_change": [], "rows_not_in_backup": [], "_objects": {},
     }.items():
         monkeypatch.setattr(preview, name, lambda *_, _value=value, **__: _value)
     monkeypatch.setattr(space_restore_apply, "restore_order", lambda _archive: [])

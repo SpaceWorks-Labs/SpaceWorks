@@ -34,7 +34,8 @@ def test_verified_domain_makerspace_without_handle_links_to_its_origin_root(page
     assert canonical_url("makerspace", space, "forge") == "https://tenant.example.test/forge"
     assert space_card(space)["canonical_url"] == "https://tenant.example.test/"
     now = timezone.now()
-    event = SimpleNamespace(title="Past jam", description="Done", starts_at=now, ends_at=now, makerspace=space)
+    event = SimpleNamespace(title="Past jam", description="Done", starts_at=now, ends_at=now, makerspace=space,
+                            timezone_name="Europe/Berlin")
     assert archive_card(event)["host"]["canonical_url"] == "https://tenant.example.test/"
 
 

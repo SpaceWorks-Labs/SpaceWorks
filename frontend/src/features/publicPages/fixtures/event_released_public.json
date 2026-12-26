@@ -342,6 +342,7 @@
   "revision": 3,
   "released": true,
   "inherited": false,
+  "timezone_name": "UTC",
   "sections": [],
   "sessions": [
     {

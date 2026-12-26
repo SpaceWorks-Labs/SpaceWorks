@@ -13,6 +13,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.closing_receipt import closing_receipt
 from apps.core.lock_order import lock_audited_rows
 from apps.audit import services as audit
 
@@ -156,15 +157,17 @@ def send_rows(issue, dispatch_ids, *, note=""):
                                     message(row.issue, note), f"repair-{row.issue_id}-{row.contact_id}-{row.channel}",
                                     dispatch_id=pk)
             row.status = channels.status_of(outcome)
-            # A mail worker may already have recorded the final answer; never write over it.
-            TechnicianDispatch.objects.filter(pk=pk, status="sending").update(
-                status=row.status, failure_code=outcome.failure_code, provider_message_id=outcome.message_id)
+            # A space being copied or moved keeps its rows: this one stays "sending", shown as not confirmed.
+            with closing_receipt(row.issue.makerspace_id) as receipt:
+                # A mail worker may already have recorded the final answer; never write over it.
+                if receipt.space is not None:
+                    TechnicianDispatch.objects.filter(pk=pk, status="sending").update(
+                        status=row.status, failure_code=outcome.failure_code, provider_message_id=outcome.message_id)
         totals[row.status] += 1
     if any(totals.values()):
-        with transaction.atomic():
-            locked = history.lock(issue)
-            audit.record(actor, "dispatch.finished", makerspace=locked.makerspace, target=locked,
-                         meta={"issue_id": locked.pk, "delivered": totals["delivered"],
+        with closing_receipt(issue.makerspace_id) as receipt:  # the messages have left
+            audit.record(actor, "dispatch.finished", makerspace=receipt.space, target=issue,
+                         meta={"issue_id": issue.pk, "delivered": totals["delivered"],
                                "queued": totals["queued"], "unconfirmed": totals["sending"],
                                "failed": totals["failed"]})
     return totals

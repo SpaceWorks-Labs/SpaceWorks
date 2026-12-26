@@ -20,7 +20,7 @@ from tests.events.test_certificate_publish_unit_scope import _enqueue
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 MODEL = "EventCertificatePublicationPolicy"
-WRITES = {"create", "get_or_create", "update_or_create", "bulk_create", "update", "delete"}
+WRITES = {"create", "get_or_create", "update_or_create", "bulk_create", "bulk_update", "update", "delete", "save"}
 EVENT = SimpleNamespace(pk=7, makerspace_id=3, makerspace=None, version=1)
 
 
@@ -77,20 +77,74 @@ SWITCHES = {
 DRIVERS = [(switch, writer, drive) for switch, writers in SWITCHES.items() for writer, drive in writers.items()]
 
 
-def _names(node):
-    return {part.id for part in ast.walk(node) if isinstance(part, ast.Name)}
+def _flat(target):
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return [leaf for item in target.elts for leaf in _flat(item)]
+    return [target.value] if isinstance(target, ast.Starred) else [target]
+
+
+def _bindings(node):
+    """(targets, value) of everything that gives a name or an attribute a value."""
+    if isinstance(node, ast.Assign):
+        return [leaf for target in node.targets for leaf in _flat(target)], node.value
+    if isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension)):
+        return _flat(node.target), getattr(node, "value", None) or getattr(node, "iter", None)
+    if isinstance(node, ast.withitem) and node.optional_vars is not None:
+        return _flat(node.optional_vars), node.context_expr
+    return [], None
+
+
+def _is_policy(expression, names):
+    """The model, the event's related object, or a name holding either."""
+    return expression is not None and any(
+        (isinstance(part, ast.Name) and part.id in names)
+        or (isinstance(part, ast.Attribute) and part.attr == MODEL.lower()) for part in ast.walk(expression))
 
 
 def _writes_a_switch(function):
-    for node in ast.walk(function):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in WRITES:
-            if MODEL in _names(node.func) or any(key.arg == "signatory_approval_required" for key in node.keywords):
-                return True
-        if isinstance(node, ast.Assign) and any(
-                isinstance(target, ast.Attribute) and target.attr == "signatory_approval_required"
-                for target in node.targets):
+    names = {MODEL, "policy", "publication"}
+    bindings = [_bindings(node) for node in ast.walk(function)]
+    for _ in range(len(bindings)):  # follow names bound from other bound names
+        names |= {target.id for targets, value in bindings if _is_policy(value, names)
+                  for target in targets if isinstance(target, ast.Name)}
+    for targets, _value in bindings:
+        if any(isinstance(target, ast.Attribute) and (target.attr == "signatory_approval_required"
+                or (target.attr == "enabled" and _is_policy(target.value, names))) for target in targets):
             return True
+    for node in ast.walk(function):
+        if not isinstance(node, ast.Call):
+            continue
+        if isinstance(node.func, ast.Name) and node.func.id == "setattr":
+            if node.args and _is_policy(node.args[0], names):
+                return True
+        elif isinstance(node.func, ast.Attribute) and node.func.attr in WRITES:
+            if _is_policy(node.func.value, names) or any(key.arg == "signatory_approval_required" for key in node.keywords):
+                return True
     return False
+
+
+SAMPLE_WRITERS = [
+    f"p = {MODEL}.objects.get(event=e)\n    p.enabled = False\n    p.save()",
+    f"row = {MODEL}.objects.filter(event=e).first()\n    other = row\n    other.enabled = True",
+    f"p, made = {MODEL}.objects.get_or_create(event=e)\n    p.enabled, e.title = True, 'x'",
+    "a.signatory_approval_required, b = True, 1",
+    "e.eventcertificatepublicationpolicy.enabled = False",
+    "e.eventcertificatepublicationpolicy.save(update_fields=['enabled'])",
+    "p = e.eventcertificatepublicationpolicy\n    p.enabled = True",
+    f"for p in {MODEL}.objects.all():\n        p.enabled = False",
+    f"setattr({MODEL}.objects.get(event=e), field, True)",
+    f"{MODEL}.objects.filter(event=e).update(enabled=True)",
+]
+SAMPLE_READERS = [
+    f"p = {MODEL}.objects.get(event=e)\n    return p.enabled",
+    f"return {MODEL}.objects.filter(event=e, enabled=True).exists()",
+    "module = e.makerspace\n    module.enabled = True\n    module.save()",
+]
+
+
+@pytest.mark.parametrize("body,writes", [(body, True) for body in SAMPLE_WRITERS] + [(body, False) for body in SAMPLE_READERS])
+def test_the_writer_finder_sees_every_form_of_write(body, writes):
+    assert _writes_a_switch(ast.parse(f"def sample(e, a, field):\n    {body}\n").body[0]) is writes
 
 
 def test_every_boolean_of_the_policy_is_a_listed_switch():
@@ -102,7 +156,7 @@ def test_every_writer_of_the_policy_is_listed():
     found = set()
     for path in APPS.rglob("*.py"):
         source = path.read_text(encoding="utf-8")
-        if "migrations" in path.parts or (MODEL not in source and "signatory_approval_required" not in source):
+        if "migrations" in path.parts or (MODEL.lower() not in source.lower() and "signatory_approval_required" not in source):
             continue
         found |= {f"{path.relative_to(APPS).as_posix()}::{node.name}" for node in ast.walk(ast.parse(source))
                   if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _writes_a_switch(node)}

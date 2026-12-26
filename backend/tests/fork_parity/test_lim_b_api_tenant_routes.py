@@ -137,6 +137,8 @@ def test_tenant_route_dispatch_uses_early_gate(route, name, method, declaration,
     *namespaces, url_name = name.split(":")
     match = ResolverMatch(_AbsentTargetView.as_view(), (), {}, url_name, namespaces=namespaces, route=route)
     monkeypatch.setattr(middleware, "resolve", lambda *args, **kwargs: match)
+    # The stub match carries no path ids; a move archive's own-freeze pass (G2-10) reads the export row.
+    monkeypatch.setattr(middleware, "move_download", lambda _match: False)
     monkeypatch.setattr(notification_cutover, "boundary", nullcontext)
     monkeypatch.setattr(middleware, "unscoped_writer_shared_boundary", nullcontext)
     monkeypatch.setattr(middleware, "origin_scoped_makerspace_id", lambda _request: None)
@@ -427,6 +429,9 @@ def _legacy_target(space, target, actor):
     return make_product(space)
 
 
+_EVENT_ADDRESSED = frozenset({"admin-event-image", "admin-event-series-image"})
+
+
 def _legacy_url(name, target_id, makerspace_id):
     if name in _NESTED_LOAN_ROLES:
         args = [makerspace_id, target_id]
@@ -469,8 +474,10 @@ def test_legacy_action_refuses_before_dispatch_with_exact_missing_response(
     client = bearer_client(actor)
     send = getattr(client, method.lower())
     _lock(space, state)
+    # Event and series ids in the path keep the uniform staff 403 for foreign and missing alike (506, 625).
+    refusal = (403, "permission_denied") if name in _EVENT_ADDRESSED else (404, "not_found")
     absent = send(_legacy_url(name, MISSING, MISSING), {}, format="json")
-    assert (absent.status_code, absent.json().get("code")) == (404, "not_found"), absent.content
+    assert (absent.status_code, absent.json().get("code")) == refusal, absent.content
     before = list(model_rows.values())
     audit_before = AuditLog.objects.filter(makerspace=space).count()
 
@@ -481,7 +488,7 @@ def test_legacy_action_refuses_before_dispatch_with_exact_missing_response(
 
     monkeypatch.setattr(resolve(url).func.cls, method.lower(), unexpected)
     concealed = send(url, {}, format="json")
-    assert (concealed.status_code, concealed.json().get("code")) == (404, "not_found"), concealed.content
+    assert (concealed.status_code, concealed.json().get("code")) == refusal, concealed.content
     assert concealed.content == absent.content
     assert list(model_rows.values()) == before
     assert AuditLog.objects.filter(makerspace=space).count() == audit_before

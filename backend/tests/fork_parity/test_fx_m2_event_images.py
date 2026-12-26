@@ -33,7 +33,7 @@ def test_refused_cover_finalize_preserves_concurrently_promoted_image(
         patches.setattr(storage, "finalize_upload", finalize_with_competing_upload)
         refused = api.put(url, {"object_key": key}, format="json")
 
-    assert (refused.status_code, refused.data["object_key"][0].code) == (400, "invalid")
+    assert (refused.status_code, refused.data["object_key"].code) == (400, "invalid")
     assert objects.values[final] == (payload, "image/png")
     assert final not in objects.deletions
     assert AuditLog.objects.filter(makerspace=space, action=action).count() == 0

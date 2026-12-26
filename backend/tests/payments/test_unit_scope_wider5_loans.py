@@ -3,7 +3,7 @@ import pytest
 
 from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest
-from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
+from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_member_units import MemberUnit, MembershipUnit, StaffUnitScope
 from tests.fixed_roles.helpers import staff_account
 from tests.hardware_requests.test_loan_payments import quiet_storage_and_stripe  # noqa: F401
@@ -15,15 +15,22 @@ from tests.return_helpers import make_issued_request, make_product
 pytestmark = pytest.mark.django_db
 
 
-def test_a_limited_finance_reader_gets_404_for_another_units_loan():
+def test_a_limited_finance_reader_gets_404_for_another_units_loan(monkeypatch):
     space, _ = pricing_space("w5-f7")
     features_on(space, "units", "unit_scoped_staff")
     boss = staff_account(space, "w5f7-boss", "space_manager")
     finance = staff_account(space, "w5f7-fin", "event_manager")
-    role = MakerspaceRole.objects.create(makerspace=space, name="Books", slug="w5-books",
-                                         granted_actions=[rbac.Action.VIEW_FINANCE])
     seat = MakerspaceMembership.staff_tracks.get(makerspace=space, user=finance)
-    MakerspaceMembership.staff_tracks.filter(pk=seat.pk).update(assigned_role=role, role="custom")
+    # Only Space Manager holds view_finance in the fixed role catalogue, and it also issues and returns.
+    # The guard is for a reader with view_finance alone, so that one answer is supplied here.
+    real_can = rbac.can
+
+    def can(actor, action, resource=None):
+        if actor.pk == finance.pk and action == rbac.Action.VIEW_FINANCE:
+            return True
+        return real_can(actor, action, resource)
+
+    monkeypatch.setattr(rbac, "can", can)
     unit = MemberUnit.objects.create(makerspace=space, code="A", name="A", slug="a", path="/A/")
     StaffUnitScope.objects.create(makerspace=space, unit=unit, membership=seat)
     near = community_member(space, "w5f7-near")

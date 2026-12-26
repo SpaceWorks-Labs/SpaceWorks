@@ -142,6 +142,16 @@ export function typedInstant(value: string, timeZone?: string): string | null {
   return value ? wallTimeToIso(value, timeZone) ?? value : null;
 }
 
+/** The last minute of a picked day in `timeZone`: one minute before the next day starts there. Reading 23:59 of the day
+ *  itself is wrong on the nights the clocks change at midnight, when 23:59 comes twice (space-clock-r6 F3). Text that is
+ *  no date is returned as typed, for the server to refuse. */
+export function dayEndIso(date: string, timeZone?: string): string {
+  if (unreadableDate(date)) return date;
+  const [year, month, day] = date.split("-").map(Number);
+  const next = wallTimeToIso(`${new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)}T00:00`, timeZone);
+  return next ? new Date(Date.parse(next) - 60_000).toISOString() : date;
+}
+
 /** An instant in ISO form, or the text itself when it is no moment, for the server to refuse. Never throws. */
 export function instantOrText(value: string): string {
   const at = new Date(value);

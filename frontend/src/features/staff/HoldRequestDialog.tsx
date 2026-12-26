@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { BoxArt } from "../../components/BoxSpinner";
 import { DateBox } from "../../components/ui/DateBox";
-import { unreadableDate } from "../../lib/format";
+import { dayEndIso, unreadableDate } from "../../lib/format";
 import { ErrorBlock, ErrorText, Field, Modal } from "../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffSpaceZone } from "./EventSeriesForm";
@@ -13,9 +13,7 @@ import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** 23:59 on that date in the space's own zone, whatever zone the browser is in. */
 export function endOfDayIn(date: string, timeZone: string) {
-  const guess = new Date(`${date}T23:59:00Z`);
-  const shown = new Date(`${guess.toLocaleString("sv-SE", { timeZone }).replace(" ", "T")}Z`);
-  return new Date(2 * guess.getTime() - shown.getTime()).toISOString();
+  return dayEndIso(date, timeZone);
 }
 
 /** Decision 975: park a pending application with a note (shown to the applicant) and an optional resume date. */

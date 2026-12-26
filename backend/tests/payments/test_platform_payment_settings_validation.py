@@ -133,7 +133,7 @@ def test_failed_connect_expiry_keeps_platform_secret_rotation_and_clear_blocked(
 
 
 def test_successful_connect_expiry_allows_platform_secret_rotation(
-    settings, monkeypatch
+    settings, monkeypatch, django_capture_on_commit_callbacks
 ):
     settings.PLATFORM_DOMAIN_SUFFIX = ".managed.test"
     platform, superadmin = pending_connect_settings("platform-expiry-succeeded")
@@ -143,7 +143,9 @@ def test_successful_connect_expiry_allows_platform_secret_rotation(
         lambda *_args: True,
     )
 
-    mark_offline(payment, payment.created_by, settlement_details())
+    # The page is closed after the settlement commits, never under its locks (decision 2198).
+    with django_capture_on_commit_callbacks(execute=True):
+        mark_offline(payment, payment.created_by, settlement_details())
     client = APIClient()
     force_recent_authenticate(client, superadmin)
     response = client.patch(

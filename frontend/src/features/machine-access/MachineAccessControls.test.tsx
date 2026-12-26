@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../lib/api/errors";
 import { accessKeys, listAccess } from "./api";
 import { MachineAccessGrantForm } from "./MachineAccessGrantForm";
+import { MemberMachineAccessSection } from "./MemberMachineAccessSection";
 import { OpenToAllToggle } from "./OpenToAllToggle";
 import { RegisterMachineAccessBar } from "./RegisterMachineAccessBar";
 
@@ -199,4 +201,25 @@ describe("finding members to give access (screens-09 F12)", () => {
     expect(await screen.findByText("Search is down")).toBeVisible();
     expect(screen.queryByText(/No members match/)).toBeNull();
   });
+});
+
+it("says that the machines and types to choose from could not be loaded", async () => {
+  api.getMachines.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ results: [{ id: 9, name: "Epilog" }] });
+  api.getMachineTypes.mockResolvedValue([]);
+  wrap(<RegisterMachineAccessBar makerspaceId={4} selected={[11]} onDone={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Give machine access to 1 selected" }));
+  expect(await screen.findByText(/Couldn't load all machines and machine types/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("option", { name: "Epilog" })).toBeInTheDocument();
+});
+
+it("a person's own page says that their machine access could not be loaded, and hides it only on a refusal", async () => {
+  api.staffRequest.mockRejectedValueOnce(new StructuredApiError(503, { detail: "Service unavailable" }));
+  const page = wrap(<MemberMachineAccessSection makerspaceId={4} userId={5} name="Cy" />);
+  expect(await screen.findByText(/Couldn't load this person's machine access/)).toBeVisible();
+  page.unmount();
+  api.staffRequest.mockReset().mockRejectedValue(new StructuredApiError(403, { detail: "No." }));
+  const refused = wrap(<MemberMachineAccessSection makerspaceId={4} userId={5} name="Cy" />);
+  await waitFor(() => expect(api.staffRequest).toHaveBeenCalled());
+  expect(refused.container).toBeEmptyDOMElement();
 });

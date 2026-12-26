@@ -4,7 +4,8 @@ import { knownZone } from "../../lib/format";
 import { StaffListContext } from "../staff/StaffListContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Modal } from "../../components/ui";
+import { ErrorText, Modal } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { collectionResults, getMachines, getMachineTypes, machineKeys } from "../staff/machinesApi";
 import { accessKeys, grantAccess } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -44,6 +45,7 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
       }
     },
   });
+  const missing = [machines, types].filter(query => !query.data && query.error && isRetryable(query.error));
   // The selection is gone after a full success, so this line is all that says it worked (persona-fx-workshop F3).
   if (!selected.length && !open) return save.data && !save.data.failed.length
     ? <LiveStatus className="text-sm text-success-ink">{plural(ph({ grantedCount: save.data.granted.length }), { one: "Access given to # member.", other: "Access given to # members." })}</LiveStatus> : null;
@@ -57,6 +59,7 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
             <optgroup label={t`Every machine of a type`}>{collectionResults(types.data).map(row => <option key={row.id} value={`type:${row.id}`}>{row.name}</option>)}</optgroup>
             <optgroup label={t`One machine`}>{(machines.data?.results ?? []).map(row => <option key={row.id} value={`machine:${row.id}`}>{row.name}</option>)}</optgroup>
           </select></label>
+        {missing.length ? <ErrorText resource={t`all machines and machine types`} onRetry={() => missing.forEach(query => { void query.refetch(); })} /> : null}
         <label className="grid gap-1 text-sm">{spaceZone ? t`Access ends (optional; through that day in ${ph({ spaceZone })})` : t`Access ends (optional)`}<DateBox className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
         <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
         <button className="desk-button-primary w-fit" disabled={!target || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>

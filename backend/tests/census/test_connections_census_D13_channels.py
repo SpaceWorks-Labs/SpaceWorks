@@ -104,7 +104,7 @@ def test_each_real_room_producer_records_the_exact_channel_off_skip_and_restored
         row.refresh_from_db()
         with django_capture_on_commit_callbacks(execute=True):
             if source == "events":
-                _rooms(row.pk, space, "published", None, sync=True)
+                _rooms(row, space, "published", None, sync=True)
             else:
                 notify_booking_status.__wrapped__(row, "confirmed", sync=True)
 

@@ -15,6 +15,12 @@ from tests.events.test_collect_at_desk import _pending
 pytestmark = pytest.mark.django_db
 
 
+def _email_on(registration):
+    space = registration.event.makerspace
+    space.enabled_modules = sorted({*space.enabled_modules, "email"})
+    space.save(update_fields=["enabled_modules"])
+
+
 def _mails():
     return EmailLog.objects.filter(event="ticket_pay_link").order_by("pk")
 
@@ -22,6 +28,7 @@ def _mails():
 def test_a_second_request_later_sends_again_and_a_double_press_says_when_it_went(settings):
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     _event, staff, registration = _pending()
+    _email_on(registration)
     assert pay_link(registration, actor=staff, send=True)[1] == {"sent": True, "reason": ""}
     again = pay_link(registration, actor=staff, send=True)[1]
     assert again["reason"] == "already_sent" and again["sent_at"] and _mails().count() == 1
@@ -67,6 +74,7 @@ def test_the_pay_link_route_is_throttled(monkeypatch):
 
 def test_email_off_is_said():
     _event, staff, registration = _pending()
+    _email_on(registration)
     uninstall_module(registration.event.makerspace, "email")
     assert pay_link(registration, actor=staff, send=True)[1] == {"sent": False, "reason": "email_off"}
     assert AuditLog.objects.get(action="event.pay_link_issued").meta["emailed"] is False
@@ -82,7 +90,7 @@ def test_a_resend_that_fails_leaves_the_waiting_mail_alone(monkeypatch):
         raise RuntimeError("queue is down")
 
     monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", fail)
-    result = send_now(dict(makerspace=space, to_email="a@example.test", subject="s", text_body="t", stream="events",
+    result = send_now(dict(makerspace=space, to_email="a@example.test", subject="s", text_body="t", stream="events", feature="",
                            event="ticket_pay_link", audience="requester", persist_body=False, recipient_id=None,
                            source_kind="", source_id=None,
                            source_metadata={"p2_direct": "ticket-pay-link:1:second"}))

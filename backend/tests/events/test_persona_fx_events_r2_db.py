@@ -62,8 +62,10 @@ def test_the_default_audience_members_needs_membership(membership, expected):
     from tests.events.collab_helpers import client_for, make_staff
     from tests.events.ticketing_helpers import event_space
     space = event_space(f"r2-default-{membership}", membership=membership)
+    if membership:  # membership needs member accounts
+        space.enabled_modules = sorted({*space.enabled_modules, "member_accounts"})
     space.event_default_registration_audience = "accounts"
-    space.save(update_fields=["event_default_registration_audience"])
+    space.save(update_fields=["enabled_modules", "event_default_registration_audience"])
     url = reverse("admin-makerspace-domain-settings", args=[space.pk, "events"])
     response = client_for(make_staff(space, "r2-default-sm")).patch(
         url, {"features": {}, "settings": {"event_default_registration_audience": "members"}}, format="json")

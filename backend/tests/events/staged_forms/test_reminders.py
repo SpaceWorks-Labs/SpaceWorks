@@ -42,6 +42,8 @@ def test_extension_invalidates_old_due_identity_and_discovery_progresses(stage_e
 @pytest.mark.parametrize("stage_env", ["hackathon"], indirect=True)
 def test_rsvp_extension_uses_utc_Z_and_invalidates_old_schedule(stage_env):
     env = stage_env
+    env.space.enabled_features = [*env.space.enabled_features, "events.hackathons"]
+    env.space.save(update_fields=["enabled_features"])
     _, application = participant(env)
     application.state, application.offered_at, application.rsvp_due_at = "offered", env.now, env.now + timedelta(hours=20)
     application.decision_revision = 3

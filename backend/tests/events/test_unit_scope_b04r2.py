@@ -6,6 +6,7 @@ from django.urls import reverse
 from rest_framework.exceptions import NotFound
 
 from apps.events.certificates import batches
+from apps.events.hackathons.admission_models import HackathonConfig
 from apps.events.hackathons.admission_stage_models import AdmissionStage, AdmissionStageReviewer
 from apps.events.hackathons.views_stages import project
 from apps.events.judging import exports, peoples_choice_ballots
@@ -29,7 +30,8 @@ class World:
         self.space = l6_space(slug)
         self.space.enabled_modules = sorted(set(self.space.enabled_modules) | {"member_accounts", "membership"})
         self.space.enabled_features = sorted(set(self.space.enabled_features) | {
-            "membership.units", "membership.unit_scoped_staff"})
+            "membership.units", "membership.unit_scoped_staff", "events.saved_views", "events.hackathons",
+            "events.project_gallery", "events.peoples_choice"})
         self.space.save(update_fields=["enabled_modules", "enabled_features"])
         self.boss, self.lead = verified(f"{slug}-boss"), verified(f"{slug}-lead")
         grant_staff_role(self.boss, self.space, role_slug="space_manager")
@@ -96,6 +98,7 @@ def test_stage_panel_keeps_every_reviewer_but_names_only_the_unit():
 @pytest.mark.django_db
 def test_ballots_of_another_unit_are_not_listed():
     world = World("unit-b04r2-vote")
+    HackathonConfig.objects.create(event=world.event, enabled=True)
     team = led_team(world.event, world.boss, "Voted for")
     for voter in (world.near, world.far):
         PeoplesChoiceVote.objects.create(event=world.event, voter=voter, team=team)

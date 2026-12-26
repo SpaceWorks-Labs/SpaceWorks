@@ -18645,7 +18645,8 @@
                             }
                         }
                     }
-                }
+                },
+                "x-request-body": "none"
             }
         },
         "/api/v1/admin/event-partner-makerspaces/": {
@@ -145068,7 +145069,7 @@
                                 }
                             }
                         },
-                        "description": "idempotency_key_reused for a different refund, or refund_place_required (with `places`) when a ticket order needs to know which place the money is for."
+                        "description": "idempotency_key_reused for a different refund, or refund_place_required (with `places`) when a ticket order needs to know which place the money is for, or refund_waiting_for_place (with `case_id`) while a smaller refund case for that place or charge waits."
                     },
                     "502": {
                         "content": {
@@ -145186,7 +145187,7 @@
                                 }
                             }
                         },
-                        "description": "idempotency_key_reused for a different refund, or refund_place_required (with `places`) when a ticket order needs to know which place the money is for."
+                        "description": "idempotency_key_reused for a different refund, or refund_place_required (with `places`) when a ticket order needs to know which place the money is for, or refund_waiting_for_place (with `case_id`) while a smaller refund case for that place or charge waits."
                     },
                     "200": {
                         "headers": {
@@ -179542,7 +179543,8 @@
                         },
                         "description": "A tenant-wide administrator or an admitted protocol principal may receive this notice. The tenant is frozen (`tenant_migration_quiesced`), read-only (`space_read_only`) or suspended (`space_suspended`)."
                     }
-                }
+                },
+                "x-request-body": "none"
             }
         },
         "/api/v1/admin/makerspaces/{makerspace_id}/guest-passes/scan": {
@@ -191539,7 +191541,8 @@
                         },
                         "description": "A tenant-wide administrator or an admitted protocol principal may receive this notice. The tenant is frozen (`tenant_migration_quiesced`), read-only (`space_read_only`) or suspended (`space_suspended`)."
                     }
-                }
+                },
+                "x-request-body": "none"
             }
         },
         "/api/v1/admin/makerspaces/{makerspace_id}/members/{user_id}/erasure-request": {
@@ -210398,7 +210401,8 @@
                         },
                         "description": "A tenant-wide administrator or an admitted protocol principal may receive this notice. The tenant is frozen (`tenant_migration_quiesced`), read-only (`space_read_only`) or suspended (`space_suspended`)."
                     }
-                }
+                },
+                "x-request-body": "none"
             }
         },
         "/api/v1/admin/makerspaces/{makerspace_id}/wallet-credentials": {
@@ -226310,7 +226314,8 @@
                     "429": {
                         "description": "Rate limit exceeded; retry after the interval in Retry-After."
                     }
-                }
+                },
+                "x-request-body": "none"
             }
         },
         "/api/v1/admin/platform/firebase-web-settings": {
@@ -232905,7 +232910,7 @@
         "/api/v1/admin/platform/spaces/{makerspace_id}/purge": {
             "post": {
                 "operationId": "api_v1_admin_platform_spaces_purge_create",
-                "description": "409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and `open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals are `space_not_archived`, `import_not_aborted` (the old server could still switch over to this space), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
+                "description": "409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and `open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals are `space_not_archived`, `import_not_aborted` (the old server could still switch over to this space), `space_moved_unconfirmed` with `moved_out` (the space runs on another server: send `confirm_moved`), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
                 "summary": "Permanently delete (purge) an archived space, or one whose import was aborted",
                 "parameters": [
                     {
@@ -233108,7 +233113,7 @@
         "/api/v1/admin/platform/spaces/{makerspace_id}/schedule": {
             "post": {
                 "operationId": "api_v1_admin_platform_spaces_schedule_create",
-                "description": "One POST that runs a control service and answers the space's fresh health card.\n\nSubclasses declare ``request_serializer`` and implement ``run``; each documents its\nown ``post`` so the OpenAPI summary is per route.",
+                "description": "409 `space_moved_unconfirmed` carries `moved_out`: the space runs on another server, so send `confirm_moved` once that is checked.",
                 "summary": "Schedule a space's archive and its purge after a grace period",
                 "parameters": [
                     {
@@ -238030,7 +238035,7 @@
         "/api/v1/admin/report-schedules/{id}": {
             "patch": {
                 "operationId": "api_v1_admin_report_schedules_partial_update",
-                "description": "Staff limited to one unit receive 403 unit_scope_forbids for a room (`destination`) they newly choose; e-mail, role and action recipients stay open to them.",
+                "description": "Staff limited to one unit receive 403 unit_scope_forbids for a room (`destination`) they newly choose; e-mail, role and action recipients stay open to them. The same answer to every change of a schedule that has a room. Pausing it (`is_active: false`) and taking the room out (`destination: null`) stay open.",
                 "summary": "Update report schedule",
                 "parameters": [
                     {
@@ -292056,8 +292061,7 @@
                         },
                         "description": ""
                     }
-                },
-                "x-request-body": "none"
+                }
             }
         },
         "/api/v1/member/makerspaces/{makerspace_id}/admission/export": {
@@ -367646,7 +367650,8 @@
                     "actor": {
                         "type": "integer",
                         "readOnly": true,
-                        "nullable": true
+                        "nullable": true,
+                        "description": "Null for the system, and for a colleague the reader may not know: `actor_display` then says \"A colleague\" (decision 2375)."
                     },
                     "action": {
                         "type": "string",
@@ -372991,13 +372996,13 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "timezone": {
+                        "type": "string"
+                    },
                     "kind": {
                         "$ref": "#/components/schemas/OrganizationArchiveCardKindEnum"
                     },
                     "description": {
-                        "type": "string"
-                    },
-                    "timezone": {
                         "type": "string"
                     },
                     "host": {
@@ -373583,6 +373588,28 @@
                         },
                         "readOnly": true
                     },
+                    "refundable_balance": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,3})?$",
+                        "readOnly": true,
+                        "description": "The most a refund may be now; 0 when not paid."
+                    },
+                    "lost_to_dispute": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,3})?$",
+                        "readOnly": true,
+                        "description": "What the bank already took back in a lost dispute; it is not in `refundable_balance`."
+                    },
+                    "lost_in_other_currency": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LostAmount"
+                        },
+                        "readOnly": true,
+                        "description": "Lost disputes in another currency: not subtracted, so staff check the provider first."
+                    },
                     "settlement": {
                         "allOf": [
                             {
@@ -373625,8 +373652,11 @@
                     "due_state",
                     "id",
                     "ledger_flags",
+                    "lost_in_other_currency",
+                    "lost_to_dispute",
                     "member_id",
                     "member_name",
+                    "refundable_balance",
                     "refunded_amount",
                     "refunds",
                     "settlement",
@@ -375259,7 +375289,8 @@
                     "actor": {
                         "type": "integer",
                         "readOnly": true,
-                        "nullable": true
+                        "nullable": true,
+                        "description": "Null for the system, and for a colleague the reader may not know: `actor_display` then says \"A colleague\" (decision 2375)."
                     },
                     "action": {
                         "type": "string",
@@ -435145,6 +435176,23 @@
                     "web_sessions"
                 ]
             },
+            "LostAmount": {
+                "type": "object",
+                "properties": {
+                    "amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,3})?$"
+                    },
+                    "currency": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "amount",
+                    "currency"
+                ]
+            },
             "LostFoundClaimRequest": {
                 "type": "object",
                 "properties": {
@@ -436828,8 +436876,8 @@
                     },
                     "assigned_by_username": {
                         "type": "string",
-                        "readOnly": true,
-                        "nullable": true
+                        "nullable": true,
+                        "readOnly": true
                     },
                     "assigned_at": {
                         "type": "string",
@@ -479536,6 +479584,28 @@
                         },
                         "readOnly": true
                     },
+                    "refundable_balance": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,3})?$",
+                        "readOnly": true,
+                        "description": "The most a refund may be now; 0 when not paid."
+                    },
+                    "lost_to_dispute": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,3})?$",
+                        "readOnly": true,
+                        "description": "What the bank already took back in a lost dispute; it is not in `refundable_balance`."
+                    },
+                    "lost_in_other_currency": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LostAmount"
+                        },
+                        "readOnly": true,
+                        "description": "Lost disputes in another currency: not subtracted, so staff check the provider first."
+                    },
                     "settlement": {
                         "allOf": [
                             {
@@ -479573,8 +479643,11 @@
                     "due_state",
                     "id",
                     "ledger_flags",
+                    "lost_in_other_currency",
+                    "lost_to_dispute",
                     "member_id",
                     "member_name",
+                    "refundable_balance",
                     "refunded_amount",
                     "refunds",
                     "settlement",
@@ -480655,6 +480728,11 @@
                         "items": {
                             "$ref": "#/components/schemas/ClosureIdentity"
                         }
+                    },
+                    "organization_linked_records": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Records that point to an organization; a move cannot take that link."
                     }
                 },
                 "required": [
@@ -505240,6 +505318,14 @@
                         "readOnly": true,
                         "description": "What the bank already took back in a lost dispute; it is not in `refundable_balance`."
                     },
+                    "lost_in_other_currency": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LostAmount"
+                        },
+                        "readOnly": true,
+                        "description": "Lost disputes in another currency: not subtracted, so staff check the provider first."
+                    },
                     "needs_finance_approval": {
                         "type": "boolean",
                         "readOnly": true
@@ -505265,6 +505351,7 @@
                     "due_amount",
                     "id",
                     "kind",
+                    "lost_in_other_currency",
                     "lost_to_dispute",
                     "member_reason",
                     "needs_finance_approval",
@@ -522470,10 +522557,13 @@
                     },
                     "code": {
                         "type": "string",
-                        "description": "purge_refused_unsettled_money, space_not_archived, import_not_aborted or lifecycle_refused."
+                        "description": "purge_refused_unsettled_money, space_moved_unconfirmed, space_not_archived, import_not_aborted or lifecycle_refused."
                     },
                     "amounts": {
                         "$ref": "#/components/schemas/SpacePurgeUnsettledAmounts"
+                    },
+                    "moved_out": {
+                        "$ref": "#/components/schemas/SpaceMovedOut"
                     }
                 },
                 "required": [
@@ -522487,6 +522577,11 @@
                     "confirm_slug": {
                         "type": "string",
                         "maxLength": 50
+                    },
+                    "confirm_moved": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Needed for a space that moved to another server: it is switched on there, or nobody needs it any more. Without it the answer is 409 `space_moved_unconfirmed`."
                     }
                 },
                 "required": [
@@ -522765,6 +522860,11 @@
                     "confirm_slug": {
                         "type": "string",
                         "maxLength": 50
+                    },
+                    "confirm_moved": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Needed for a space that moved to another server: it is switched on there, or nobody needs it any more. Without it the answer is 409 `space_moved_unconfirmed`."
                     }
                 },
                 "required": [
@@ -524759,7 +524859,7 @@
                     },
                     "can_record_erasure": {
                         "type": "boolean",
-                        "description": "Erasure requests are on here, the person has a membership and no request is waiting."
+                        "description": "Erasure requests are on here and no request of this person is waiting."
                     }
                 },
                 "required": [
@@ -524780,7 +524880,8 @@
                     },
                     "membership": {
                         "type": "integer",
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "member_name": {
                         "type": "string",
@@ -532618,7 +532719,8 @@
                     "instructor": {
                         "type": "integer",
                         "readOnly": true,
-                        "nullable": true
+                        "nullable": true,
+                        "description": "Null when the reader may not know this member of staff."
                     },
                     "instructor_name": {
                         "type": "string",
@@ -532752,7 +532854,8 @@
                     "instructor": {
                         "type": "integer",
                         "readOnly": true,
-                        "nullable": true
+                        "nullable": true,
+                        "description": "Null when the reader may not know this member of staff."
                     },
                     "started_at": {
                         "type": "string",

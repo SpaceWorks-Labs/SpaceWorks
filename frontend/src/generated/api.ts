@@ -4273,9 +4273,9 @@ export type ArchiveCard = {
   "starts_at": string;
   "ends_at": string;
   "event_url": string | null;
+  "timezone": string;
   "kind": OrganizationArchiveCardKindEnum;
   "description": string;
-  "timezone": string;
   "host": ArchiveHost;
 };
 
@@ -4417,6 +4417,9 @@ export type AreaQueueRow = {
   "currency": string;
   "refunded_amount": number;
   "refunds": Array<Refund>;
+  "refundable_balance": string;
+  "lost_to_dispute": string;
+  "lost_in_other_currency": Array<LostAmount>;
   "settlement": StaffSettlement | null;
   "ledger_flags": LedgerFlags;
   "created_at": string;
@@ -18288,6 +18291,11 @@ export type LogUsage = {
   "note"?: string;
 };
 
+export type LostAmount = {
+  "amount": string;
+  "currency": string;
+};
+
 export type LostFoundClaimRequest = {
   "note"?: string;
 };
@@ -28055,6 +28063,9 @@ export type PaymentReconciliation = {
   "currency": string;
   "refunded_amount": number;
   "refunds": Array<Refund>;
+  "refundable_balance": string;
+  "lost_to_dispute": string;
+  "lost_in_other_currency": Array<LostAmount>;
   "settlement": StaffSettlement | null;
   "ledger_flags": LedgerFlags;
   "created_at": string;
@@ -28317,6 +28328,7 @@ export type PayoutUploadDescriptor = {
 export type PendingClosure = {
   "digest": string;
   "identities": Array<ClosureIdentity>;
+  "organization_linked_records"?: number;
 };
 
 export type PendingMemberVerification = {
@@ -33870,6 +33882,7 @@ export type RefundCase = {
   "refund": Refund | null;
   "refundable_balance": string;
   "lost_to_dispute": string;
+  "lost_in_other_currency": Array<LostAmount>;
   "needs_finance_approval": boolean;
   "created_at": string;
   "decided_at": string | null;
@@ -38050,10 +38063,12 @@ export type SpacePurgeRefused = {
   "detail": string;
   "code": string;
   "amounts"?: SpacePurgeUnsettledAmounts;
+  "moved_out"?: SpaceMovedOut;
 };
 
 export type SpacePurgeRequest = {
   "confirm_slug": string;
+  "confirm_moved"?: boolean;
 };
 
 export type SpacePurgeUnsettledAmounts = {
@@ -38120,6 +38135,7 @@ export type SpaceScheduleRequest = {
   "purge_grace_days"?: number;
   "note"?: string;
   "confirm_slug": string;
+  "confirm_moved"?: boolean;
 };
 
 export type SpaceScheduleState = {
@@ -38608,7 +38624,7 @@ export type StaffDataExportState = {
 
 export type StaffErasure = {
   "id": number;
-  "membership": number;
+  "membership": number | null;
   "member_name": string;
   "member_email": string;
   "status": MembershipErasureRequestStatusEnum;

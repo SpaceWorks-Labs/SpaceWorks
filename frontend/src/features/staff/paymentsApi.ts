@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { QueryClient } from "@tanstack/react-query";
 
+import type { PaymentReconciliation } from "../../generated/api";
 import { StructuredApiError, staffRequest } from "../../lib/api";
 import { paymentMethodLabel } from "../../lib/money";
 
@@ -59,7 +60,8 @@ export type RefundRow = {
   corrected?: boolean;
 };
 
-export type PaymentRow = {
+/** `refundable_balance`: the most a refund may be now, less what the bank took back in a lost dispute (B25-r9 O3). */
+export type PaymentRow = Partial<Pick<PaymentReconciliation, "refundable_balance" | "lost_to_dispute" | "lost_in_other_currency">> & {
   id: number;
   subject_type: (typeof PAYMENT_SUBJECTS)[number][0];
   subject_id: number;
@@ -75,10 +77,6 @@ export type PaymentRow = {
   currency: string;
   refunded_amount: string;
   refunds: RefundRow[];
-  /** The most a refund may be now, less what the bank took back in a lost dispute (B25-r9 O3). */
-  refundable_balance?: string;
-  lost_to_dispute?: string;
-  lost_in_other_currency?: { amount: string; currency: string }[];
   // The standing manual receipt for a `paid_offline` charge, else null. Mirrors
   // `serializers_reconciliation.StaffSettlementSerializer`.
   settlement?: StaffSettlement | null;

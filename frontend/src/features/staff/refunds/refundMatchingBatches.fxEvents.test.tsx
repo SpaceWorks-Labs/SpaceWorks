@@ -18,7 +18,7 @@ function refundCase(id: number, extra: Partial<RefundCase> = {}): RefundCase {
   return {
     id, kind: "due", area: "events", reason_code: "event_cancelled", member_reason: "", due_amount: "20.00",
     policy_snapshot: { shares: [{ rule: "explicit_share", share: "20.00" }] }, status: "open", approved_amount: null,
-    decision_note: "", refund: null, refundable_balance: "20.00", lost_to_dispute: "0.00", needs_finance_approval: false,
+    decision_note: "", refund: null, refundable_balance: "20.00", lost_to_dispute: "0.00", lost_in_other_currency: [], needs_finance_approval: false,
     created_at: "2026-12-01T10:00:00Z", decided_at: null,
     payment: { id: id + 100, subject_type: "event_order", subject_label: "Robot night", status: "paid_online",
       amount: "20.00", currency: "usd", member_name: `Buyer ${id}` },

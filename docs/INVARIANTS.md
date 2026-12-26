@@ -2141,6 +2141,14 @@ default, 404 their routes when off and keep their rows (#95, #128 C-8). These ho
   departure and blanks this space's record, titles, profile, application answers and imported details;
   `Payment`/refund/settlement rows and the audit log stay and the account is never deleted (account
   deletion is U-C's).
+- **One space erases its own data about a guest, and only its own (decisions 2363, 2379).** An erasure request names a
+  membership or a guest pass holder, never both (`erasure_request_names_one_person`). `guest_erasure.approve_guest` revokes
+  the live passes and scrubs this space's data; payments and the audit log stay. The person's record goes only when it is a
+  walk-in contact without a sign-in and nobody else knows the person. `accounts/guest_record.only_known_to` asks this over
+  the rows of ALL spaces and says no when it can see only some of them: never put such a question to a space-bound
+  connection. The account purge asks again under `FOR UPDATE` on the person (`keep_if_known`). If another space got to know
+  them in between, the purge is called off and `account.restored` with the method `known_elsewhere` is recorded. If the
+  question fails, nothing is deleted. Staff of neither space are told about the other.
 - **Refunds.** Membership refunds still move money only through a staff-approved `RefundCase`. An approved
   membership case ends the term the payment bought after the approval commits (X21) unless staff tick
   `keep_membership`; ending it opens no second case. FY/fixed terms are pro-rated to their own end; a

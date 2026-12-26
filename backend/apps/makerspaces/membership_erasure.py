@@ -151,8 +151,12 @@ def approve(actor, row, note=""):
     if not row.membership_id:
         from apps.makerspaces.guest_erasure import approve_guest
         return approve_guest(actor, row, note)
+    from apps.accounts.guest_record import mark_kept
+    from apps.accounts.models import User
     with transaction.atomic():
         space = _lock(row.makerspace_id)
+        # The space, then the person, then their rows: the one lock order of docs/INVARIANTS.md.
+        person = User.objects.select_for_update().get(pk=row.membership.user_id)
         row = _open(actor, space, row)
         # Under the space lock, so a loan or a charge made after the dialog opened still counts.
         if blockers := blockers_for([row], space.pk).get(row.membership.user_id):
@@ -171,9 +175,7 @@ def approve(actor, row, note=""):
         row.save()
         audit.record(actor, "membership.erasure_approved", makerspace=space, target=row,
                      meta={"membership_id": membership.pk, "request_id": row.pk})
-        from apps.accounts.guest_record import mark_kept
-        from apps.accounts.models import User
-        mark_kept(User.objects.select_for_update().get(pk=membership.user_id))  # a walk-in only: the daily purge asks (2387)
+        mark_kept(person)  # a walk-in only: the daily purge asks (2387)
         _tell(row)
     return row
 

@@ -49,11 +49,11 @@ def preview_import(makerspace, rows, mapping, progress_callback=None, actor=None
 
             product = InventoryProduct.objects.filter(makerspace=makerspace, name=name).first()
             if image_claims.get(image_key, name) != name:
-                row_errors["image_key"] = gettext("This image is already in use.")
+                code, row_errors["image_key"] = "invalid_row", gettext("This image is already in use.")
             else:
                 _, error = _image_size(makerspace, image_key, product_id=product.pk if product else None)
                 if error:
-                    row_errors["image_key"] = error
+                    code, row_errors["image_key"] = "invalid_row", error
                 else:
                     image_claims[image_key] = name
         if names_in_file[name] > 1:

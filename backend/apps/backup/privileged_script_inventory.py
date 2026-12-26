@@ -123,6 +123,7 @@ PRIVILEGED_SCRIPT_NAMES = (
     'module-area-selection.sh',
     'module-legacy-selection.sh',
     'module-selection.sh',
+    'move-space.sh',
     'recover-superadmin.sh',
     'release-host-bundle.py',
     'restore-database-identity.py',

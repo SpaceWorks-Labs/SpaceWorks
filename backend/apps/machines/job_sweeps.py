@@ -62,7 +62,7 @@ def _remind_pickup(row, stage):
     from apps.machines.notifications_job_flow import notify_job
     with transaction.atomic():
         claimed = Job.objects.filter(pk=row.pk, status=Job.Status.COMPLETED,
-                                     pickup_reminders_sent=stage - 1).update(pickup_reminders_sent=stage)
+                                     pickup_reminders_sent__lt=stage).update(pickup_reminders_sent=stage)
         if claimed:
             row.refresh_from_db()
             notify_job(row, "pickup_reminder")
@@ -101,8 +101,11 @@ def run_job_flow_sweep(*, now=None):
     _each(_rows(expired, "prepaid_expired", F("last_close_failure").asc(nulls_first=True)), "prepaid_expired", counts,
           lambda row: decline_quote(row, None, expired=True, now=now))
     for stage, days in enumerate(job_policy.PICKUP_REMINDER_DAYS, start=1):
-        ready = Job.objects.filter(status=Job.Status.COMPLETED, pickup_reminders_sent=stage - 1,
+        ready = Job.objects.filter(status=Job.Status.COMPLETED, pickup_reminders_sent__lt=stage,
                                    completed_at__lte=now - timedelta(days=days))
+        # Only the latest step that is due is sent; the earlier ones count as passed (decision 2398).
+        for later in job_policy.PICKUP_REMINDER_DAYS[stage:stage + 1]:
+            ready = ready.filter(completed_at__gt=now - timedelta(days=later))
         _each(_rows(ready, f"pickup_reminder_{stage}"), f"pickup_reminder_{stage}", counts,
               lambda row, s=stage: _remind_pickup(row, s))
     return counts

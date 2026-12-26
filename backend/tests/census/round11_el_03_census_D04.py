@@ -97,7 +97,7 @@ def guest_cap(case, invoke, patch):
 def loan_reminder(case, invoke, patch):
     end = case.bounds[1]
     items = NS(select_related=lambda *names: NS(order_by=lambda *fields: [NS(product=NS(name="Drill"))]))  # b85a1aea4: the line names the items
-    swap(patch, "apps.hardware_requests.loan_reminders", _current=lambda space, row: NS(pk=5, return_due_at=end, requester="borrower", items=items))
+    swap(patch, "apps.hardware_requests.loan_reminders", _current=lambda space, row, now=None: NS(pk=5, return_due_at=end, requester="borrower", items=items))
     space, row = case.space(), NS(kind="reminder")
     spoken = []
     patch.setattr("config.locale_resolution.override_for", lambda **given: spoken.append(given["user"]) or nullcontext())  # decision 2131

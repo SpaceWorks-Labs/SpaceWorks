@@ -14,6 +14,8 @@ from apps.operations.models_reminders import ReminderSchedule
 from apps.operations.reminder_types import ReminderMessage, ReminderSource, ReminderSubject
 
 SOURCE = "membership.renewal"
+# A lapse notice is news only for so long; what is still owed is reminded by the payment reminders.
+LAPSE_TIMELY = timedelta(days=30)
 
 
 def _schedules(space):
@@ -74,12 +76,12 @@ def _current(space, reminder, now):
     term = _terms(space).filter(pk=int(reminder.subject)).first()
     if term is None or (reminder.kind, reminder.due_at) not in _steps(space, term):
         return None
-    if reminder.kind == "lapsed":
-        return term if now >= grace_end(term) else None
-    if reminder.kind == "grace_started":
-        return term if term.ends_at <= now < grace_end(term) else None
-    due = [step for step in _steps(space, term) if step[0] != "lapsed" and step[1] <= now]
-    if not due or reminder.due_at != max(at for _, at in due):
+    # After a pause several steps are due together: only the latest one is sent (decision 2398).
+    rank = {"grace_started": 1, "lapsed": 2}
+    elapsed = [(at, rank.get(kind, 0), kind) for kind, at in _steps(space, term) if at <= now]
+    if not elapsed or max(elapsed)[::2] != (reminder.due_at, reminder.kind):
+        return None
+    if reminder.kind == "lapsed" and now >= reminder.due_at + LAPSE_TIMELY:
         return None
     if reminder.kind.startswith("day:-") and to_local(space, now).date() != to_local(space, reminder.due_at).date():
         return None

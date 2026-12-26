@@ -95,8 +95,9 @@ def _current_payment(makerspace, reminder, now):
     if reminder.kind != f"day:{day}":
         return None
     # A missed due-day message must not say "due today" several days later.
-    # Overdue steps can catch up; advance notices expire with their scheduled day.
-    if reminder.offset_seconds <= 0 and (
+    # Overdue steps can catch up; advance notices expire with their scheduled day. The last step
+    # of the ladder does not expire, so no debt goes unreminded (decision 2398).
+    if reminder.offset_seconds <= 0 and reminder.offset_seconds != max(offsets) and (
         to_local(makerspace, now).date() != to_local(makerspace, reminder.remind_at).date()
     ):
         return None
@@ -110,8 +111,9 @@ def _current_payment(makerspace, reminder, now):
 def build_payment_message(makerspace, reminder, now, local_tz):
     if _current_payment(makerspace, reminder, now) is None:
         return None
-    event = ("payment_due_soon" if reminder.offset_seconds < 0 else
-             "payment_due_today" if reminder.offset_seconds == 0 else "payment_overdue")
+    today, due_day = to_local(makerspace, now).date(), to_local(makerspace, reminder.due_at).date()
+    event = ("payment_overdue" if today > due_day else
+             "payment_due_today" if today == due_day else "payment_due_soon")
     return ReminderMessage(title=gettext("Payment reminder"), event=event)
 
 

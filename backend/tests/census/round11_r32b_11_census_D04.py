@@ -45,7 +45,7 @@ def current(case, patch):
     started = NS(kind="grace_started", subject=str(term.pk), due_at=steps["grace_started"])
     for at, kind, expected in ((grace - EDGE, lapsed, False), (grace, lapsed, True),
                                (term.ends_at - EDGE, started, False), (term.ends_at, started, True),
-                               (grace - EDGE, started, True), (grace, started, False)):
+                               (grace - EDGE, started, False), (grace, started, False)):
         assert (_current(space, kind, at) is not None) is expected, (case.name, kind.kind, at)
 
 

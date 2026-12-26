@@ -77,7 +77,7 @@ def discover_escalation(makerspace, now, limit, local_tz):
     return _discover(makerspace, now, limit, local_tz, kind="escalation", source="loans.escalation")
 
 
-def _current(makerspace, reminder):
+def _current(makerspace, reminder, now=None):
     policy = _rows(MakerspaceLoanPolicy, makerspace).first()
     if policy is None or reminder.offset_seconds not in _offsets(policy, reminder.kind):
         return None
@@ -88,6 +88,10 @@ def _current(makerspace, reminder):
     if loan is None or _subject(loan) != reminder.subject:
         return None
     if reminder.kind == "borrower" and reminder.offset_seconds == 0 and loan.return_reminder_sent_at:
+        return None
+    # After a pause several steps are due together: only the latest one is sent (decision 2398).
+    if now is not None and any(offset > reminder.offset_seconds and loan.return_due_at + timedelta(seconds=offset) <= now
+                               for offset in _offsets(policy, reminder.kind)):
         return None
     return loan
 
@@ -106,7 +110,7 @@ def reminder_line(loan, now, local_tz):
 def build_reminder(makerspace, reminder, now, local_tz):
     from config.locale_resolution import override_for
 
-    loan = _current(makerspace, reminder)
+    loan = _current(makerspace, reminder, now)
     if loan is None:
         return None
     overdue = now > loan.return_due_at
@@ -125,7 +129,7 @@ def dispatch_reminder(makerspace, reminder, message, now, local_tz):
     from apps.hardware_requests.loan_reminder_notifications import deliver_loan_reminder
 
     # Revalidate after the shared source gate too, just before outbound delivery.
-    loan = _current(makerspace, reminder)
+    loan = _current(makerspace, reminder, now)
     if loan is None:
         return NotificationResult(scheduled=False)
     result = deliver_loan_reminder(makerspace, loan, reminder, message, local_tz)

@@ -20,7 +20,6 @@ from apps.managed_hosting.extra_quotas import check_extra_quota, check_storage_c
 from apps.makerspaces import limits
 from apps.makerspaces.limits_uploads import STORAGE_CLASS_KEYS
 from apps.makerspaces.limits_usage import _storage
-from apps.operations.cloud_quotas import storage as capacity
 from apps.private_uploads import promotion_limit
 from apps.storage_capabilities import runtime, verification
 from apps.storage_capabilities.contracts import CapabilityError
@@ -148,6 +147,9 @@ def _check_provider(size, cap):
     method = _upload_method(contract, state, requested)
     if contract is not None:
         contract.validate_upload_limit(size)
+    # Imported here: a full-profile start must load no free-profile module.
+    from apps.operations.cloud_quotas import storage as capacity
+
     if not capacity.enabled():
         return
     if contract is None:

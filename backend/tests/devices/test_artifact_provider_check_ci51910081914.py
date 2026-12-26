@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from apps.devices import services_adapter_artifact_admission as admission
+from apps.operations.cloud_quotas import storage as capacity
 from apps.machines import service_storage
 from apps.storage_capabilities import runtime
 from apps.storage_capabilities.contracts import CapabilityError
@@ -28,7 +29,7 @@ def storage(monkeypatch, settings):
     client = SimpleNamespace(meta=SimpleNamespace(endpoint_url="https://storage.example.test"))
     monkeypatch.setattr(service_storage, "_client", lambda: client)
     monkeypatch.setattr(service_storage, "_public_client", lambda: client)
-    monkeypatch.setattr(admission.capacity, "enabled", lambda: False)
+    monkeypatch.setattr(capacity, "enabled", lambda: False)
 
     def connect(contract, *proven):
         state = SimpleNamespace(facts={"presign_methods": proven}) if contract else None

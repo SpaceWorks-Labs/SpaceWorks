@@ -21,7 +21,7 @@ The contract that makes it safe to offer at all:
 """
 
 from django.utils.translation import gettext
-from apps.core.lock_order import lock_makerspace
+from apps.core.lock_order import lock_makerspace_rows
 from apps.integrations.notification_cutover import guarded
 
 from contextlib import contextmanager, nullcontext
@@ -95,7 +95,7 @@ def _purge_module(makerspace, plan, actor):
     finance_keys = finance_key_context(makerspace, plan.key)
     with sources as clear_presentations, finance_keys, transaction.atomic():
         lock_shared_pii_fences((makerspace.pk,))
-        locked = lock_makerspace(makerspace.pk, role="lock_only")
+        locked = lock_makerspace_rows((makerspace.pk,), role="write", archived_cleanup=(makerspace.pk,)).get()
         if plan.key in {"sms", "whatsapp"}:
             from apps.integrations.notification_privacy import lock_channel_purge_settings
             lock_channel_purge_settings(locked, plan.key)

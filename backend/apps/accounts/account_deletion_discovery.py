@@ -65,8 +65,8 @@ EXTRA_OWNERS = (
 )
 
 
-def tenant_ids(user):
-    result = set()
+def owned_rows(user):
+    """``(model, rows, paths to the person, paths to the space)`` for every kind of row that names this account."""
     for label, paths in SUBJECT_PATHS.items():
         if label in RUNTIME_FIELDS:
             # Runtime rows have no portable DATASET_SPECS predicate. Discover
@@ -79,24 +79,28 @@ def tenant_ids(user):
         for path in paths:
             own |= Q(**{f"{path}_id": user.pk})
         predicate = DATASET_SPECS[label][1]
-        rows = every_row(model).filter(own)
-        for path in (*predicate.any_paths, *predicate.local_or_global_paths):
-            result.update(rows.values_list(path, flat=True))
+        yield model, every_row(model).filter(own), paths, (*predicate.any_paths, *predicate.local_or_global_paths)
     for label, owner, tenant in EXTRA_OWNERS:
         model = _model(label)
         if model is not None:
-            result.update(every_row(model).filter(**{owner: user}).values_list(tenant, flat=True))
+            yield model, every_row(model).filter(**{owner: user}), (owner,), (tenant,)
     model = _model("machines.MachineServiceRequest")
     if model is not None:
-        result.update(every_row(model).filter(member__isnull=True, requester=user)
-                      .values_list("makerspace_id", flat=True))
-    result |= _own_address_tenants(user)
+        yield model, every_row(model).filter(member__isnull=True, requester=user), ("requester",), ("makerspace_id",)
+
+
+def tenant_ids(user):
+    result = set()
+    for _model_class, rows, _owners, tenants in owned_rows(user):
+        for path in tenants:
+            result.update(rows.values_list(path, flat=True))
+    result |= address_tenant_ids(user)
     from apps.accounts.models_account_purge import AccountPurgeObject
     result.update(AccountPurgeObject.objects.filter(user=user).values_list("makerspace_id", flat=True))
     return result - {None}
 
 
-def _own_address_tenants(user):
+def address_tenant_ids(user):
     """Spaces that know the person only by an address: records made without signing in, "invite me" forms, recipients
     of report schedules and mails logged without an account. Only a proven address counts (decision 2287)."""
     from apps.accounts.address_ownership import OwnAddresses

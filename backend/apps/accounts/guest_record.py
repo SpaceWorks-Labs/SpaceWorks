@@ -1,23 +1,36 @@
 """Whether the record of an erased guest may go, or stays because somebody else still knows the person (decision 2363).
 
 One space decides about its own data only. The rows of every space are therefore asked, whatever space the caller is bound
-to, and they are asked twice: when the space approves and again when the account purge starts, because another space can
-get to know the person in between. Without an answer the record stays.
+to: when a space approves, and every day before the account purge, because another space can get to know the person in
+between, or can be the last one to let go. Without an answer the record stays.
+
+Only a purge that such an approval set is ever called off. Whoever asked for the deletion of their own account, here or on
+the deployment they were imported from, is purged whatever other spaces hold (decision 2387).
 """
 
 import logging
+from uuid import uuid4
 
+from django.db import transaction
+from django.db.models import F, Max, Q
 from django.utils import timezone
 
 from apps.accounts.models import SocialIdentity, User
 from apps.audit import services as audit
 
 logger = logging.getLogger(__name__)
+#: Written with the deletion dates and nowhere else, so it says for certain that a guest erasure set this purge. It stays on
+#: the person when the approving space is gone, and an import never carries it.
+GUEST_MARK, INACTIVE_MARK = "deleted_guest_", "deleted_guest_off_"
 
 
 def only_known_to(user, makerspace_ids):
-    """A walk-in contact without a sign-in that no space or organization outside ``makerspace_ids`` refers to."""
+    """A walk-in contact without a sign-in that no space outside ``makerspace_ids`` and no organization still knows.
+
+    A space that erased the person since and wrote nothing new about them does not know them any more. An organization
+    records no erasure, so its membership always counts."""
     from apps.accounts.account_deletion_discovery import alias_tenant_ids, organization_ids
+    from apps.accounts.guest_rows import knows_again
     from apps.events.profile_photos.purge_scope import purge_dependency_scope
     from apps.tenant_rls.context import current
 
@@ -28,15 +41,36 @@ def only_known_to(user, makerspace_ids):
         binding = current()
         if binding is not None and not binding.capability:
             return False  # only some spaces are visible: never read that as "nobody else"
-        return not organization_ids(user) and alias_tenant_ids(user) <= makerspace_ids
+        if organization_ids(user):
+            return False
+        others = alias_tenant_ids(user) - makerspace_ids
+        erased = _erased_at(user) if others else {}
+        return all(space in erased and not knows_again(user, space, erased[space]) for space in sorted(others))
+
+
+def _approved():
+    from apps.makerspaces.models import MembershipErasureRequest
+    return MembershipErasureRequest.objects.filter(
+        holder__isnull=False, decided_at__isnull=False, status=MembershipErasureRequest.Status.APPROVED)
+
+
+def _erased_at(user):
+    """When each space last erased this guest: ``{space id: time}``, from the recorded approvals only."""
+    return dict(_approved().filter(holder=user).order_by().values_list("makerspace_id").annotate(last=Max("decided_at")))
 
 
 def _deciding_spaces(user):
-    """The space whose approval set this purge. An older approval says nothing about what that space wrote since."""
-    from apps.makerspaces.models import MembershipErasureRequest
-    return set(MembershipErasureRequest.objects.filter(
-        holder=user, status=MembershipErasureRequest.Status.APPROVED, decided_at=user.deletion_requested_at,
-    ).values_list("makerspace_id", flat=True))
+    """The space whose approval set this purge, while it still exists."""
+    rows = _approved().filter(holder=user, decided_at=user.deletion_requested_at)
+    return set(rows.values_list("makerspace_id", flat=True))
+
+
+def set_purge(user, now):
+    """Hand the record to the account purge. The caller holds the person and asked ``only_known_to``."""
+    user.deletion_username = (GUEST_MARK if user.is_active else INACTIVE_MARK) + uuid4().hex
+    user.is_active = False
+    user.deletion_requested_at = user.deletion_purge_after = now
+    user.save(update_fields=["is_active", "deletion_username", "deletion_requested_at", "deletion_purge_after"])
 
 
 def keep_if_known(user):
@@ -45,13 +79,13 @@ def keep_if_known(user):
     if not user.deletion_requested_at or user.account_purged_at:
         return False
     spaces = _deciding_spaces(user)
-    if not user.is_walk_in and not spaces:
-        return False  # the person deleted their own account
+    if not spaces and not user.deletion_username.startswith(GUEST_MARK):
+        return False  # nothing says that a guest erasure set it: the person's own request is carried out
     if only_known_to(user, spaces):
         return False
     from apps.accounts.models_account_purge import AccountPurgeProgress
     AccountPurgeProgress.objects.filter(user=user).delete()  # a later erasure starts from the beginning
-    user.is_active, user.deletion_username = True, ""
+    user.is_active, user.deletion_username = not user.deletion_username.startswith(INACTIVE_MARK), ""
     user.deletion_requested_at = user.deletion_purge_after = user.purge_started_at = None
     user.save(update_fields=["is_active", "deletion_username", "deletion_requested_at", "deletion_purge_after",
                              "purge_started_at"])
@@ -59,11 +93,30 @@ def keep_if_known(user):
     return True
 
 
-def keep_known_guests():
-    """Before the daily purge ends or removes anything. An error stops the caller's step, so nothing is ended either."""
-    from django.db import transaction
-    due = User.objects.filter(account_kind="member", is_walk_in=True, deletion_requested_at__isnull=False,
-                              deletion_purge_after__lte=timezone.now(), account_purged_at__isnull=True)
-    for pk in list(due.values_list("pk", flat=True)):
-        with transaction.atomic():
-            keep_if_known(User.objects.select_for_update().get(pk=pk))
+def _let_go(user):
+    """A guest whom every space erased, or whose last other space is gone: no approval is left that could ask."""
+    if user.deletion_requested_at or not user.is_walk_in or not only_known_to(user, set()):
+        return
+    now = timezone.now()
+    set_purge(user, now)
+    audit.record(None, "account.deletion_requested", target=user, meta={"purge_after": now.isoformat()})
+
+
+def settle_guests(counts):
+    """Before the daily purge ends or removes anything. Returns the guests whose question failed: nothing of theirs ends."""
+    people = User.objects.filter(account_kind="member", account_purged_at__isnull=True)
+    pending = people.filter(deletion_purge_after__lte=timezone.now()).filter(
+        Q(deletion_username__startswith=GUEST_MARK)
+        | Q(pk__in=_approved().filter(decided_at=F("holder__deletion_requested_at")).values("holder_id")))
+    kept = people.filter(is_walk_in=True, deletion_requested_at__isnull=True, pk__in=_approved().values("holder_id"))
+    failed = set()
+    for rows, step in ((pending, keep_if_known), (kept, _let_go)):
+        for pk in list(rows.values_list("pk", flat=True)):
+            try:
+                with transaction.atomic():
+                    step(User.objects.select_for_update().get(pk=pk))
+            except Exception as exc:
+                failed.add(pk)
+                counts["failed"] += 1
+                logger.warning("guest_record_question_failed", extra={"user_id": pk, "error_type": type(exc).__name__})
+    return failed | set(User._base_manager.filter(merged_into__in=failed).values_list("pk", flat=True))

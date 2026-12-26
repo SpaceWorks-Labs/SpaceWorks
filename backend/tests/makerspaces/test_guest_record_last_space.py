@@ -1,0 +1,86 @@
+"""A guest's record goes when the last space that knew the person erased them, and never undoes an own deletion (2387)."""
+from datetime import timedelta
+from types import SimpleNamespace
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts import account_purge
+from apps.accounts.models import User
+from apps.makerspaces.models import GuestPass, MembershipErasureRequest
+from tests.accounts.account_factories import make_staff
+from tests.data_export.test_subject_access import client_for, subject_setup  # noqa: F401
+from tests.makerspaces.test_guest_erasure_2363 import _record, guest  # noqa: F401
+from tests.makerspaces.test_guest_record_known_elsewhere import _pass_in
+from tests.tenant_rls.conftest import probe  # noqa: F401
+
+
+def _erase_in(guest, space):
+    """The desk of ``space`` records and approves; returns the holder as stored."""
+    staff = make_staff(space, username=f"guest-erasure-{space.slug}") if space != guest.space else guest.staff
+    here = SimpleNamespace(space=space, staff=staff, holder=guest.holder)
+    assert _record(here).status_code == 201
+    row = MembershipErasureRequest.objects.get(holder=guest.holder, makerspace=space, status="requested")
+    answer = client_for(staff).post(reverse("admin-membership-erasure-approve", args=[row.pk]), {}, format="json")
+    assert answer.status_code == 200, answer.data
+    guest.holder.refresh_from_db()
+    return guest.holder
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("order", [("space", "foreign"), ("foreign", "space")])
+def test_the_record_goes_when_the_last_space_erased_the_person(probe, guest, order):  # noqa: F811
+    type(guest.foreign).objects.filter(pk=guest.foreign.pk).update(enabled_features=["membership.erasure"])
+    guest.foreign.refresh_from_db()
+    _pass_in(guest.foreign, guest.staff, guest.holder)
+    first, last = (getattr(guest, name) for name in order)
+    assert _erase_in(guest, first).deletion_requested_at is None
+    assert account_purge.purge_deleted_accounts()["purged"] == 0
+    assert _erase_in(guest, last).deletion_requested_at is not None
+    assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}
+    guest.holder.refresh_from_db()
+    assert (guest.holder.email, guest.holder.phone, guest.holder.display_name) == ("", "", "Deleted member")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_new_pass_in_a_space_that_erased_the_person_counts_again(probe, guest):  # noqa: F811
+    type(guest.foreign).objects.filter(pk=guest.foreign.pk).update(enabled_features=["membership.erasure"])
+    _pass_in(guest.foreign, guest.staff, guest.holder)
+    assert _erase_in(guest, guest.space).deletion_requested_at is None
+    _pass_in(guest.space, guest.staff, guest.holder)
+    assert _erase_in(guest, guest.foreign).deletion_requested_at is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_imported_person_who_deleted_their_account_is_purged(guest):  # noqa: F811
+    """As `tenant_migration.portable_people` creates them: a walk-in with the dates of the source."""
+    User.objects.filter(pk=guest.holder.pk).update(
+        is_active=False, deletion_requested_at=timezone.now() - timedelta(days=40), deletion_purge_after=timezone.now() - timedelta(days=1))
+    GuestPass.objects.filter(pk=guest.live.pk).update(status="revoked")
+    assert account_purge.purge_deleted_accounts()["purged"] == 1
+    guest.holder.refresh_from_db()
+    assert guest.holder.account_purged_at and guest.holder.display_name == "Deleted member"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_person_with_a_sign_in_never_goes_through_a_guest_erasure(probe, guest):  # noqa: F811
+    guest.holder.set_password("a-Long-pass-phrase-42")
+    guest.holder.save(update_fields=["password"])
+    assert _erase_in(guest, guest.space).deletion_requested_at is None
+    assert account_purge.purge_deleted_accounts()["purged"] == 0
+    guest.holder.refresh_from_db()
+    assert guest.holder.is_active and guest.holder.email
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_third_space_keeps_the_record_until_it_is_gone(probe, guest):  # noqa: F811
+    type(guest.foreign).objects.filter(pk=guest.foreign.pk).update(enabled_features=["membership.erasure"])
+    third = type(guest.foreign).objects.create(name="Third space", slug="guest-third")
+    _pass_in(guest.foreign, guest.staff, guest.holder)
+    last = _pass_in(third, guest.staff, guest.holder)
+    assert _erase_in(guest, guest.space).deletion_requested_at is None
+    assert _erase_in(guest, guest.foreign).deletion_requested_at is None
+    assert account_purge.purge_deleted_accounts()["purged"] == 0
+    last.delete()
+    assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}

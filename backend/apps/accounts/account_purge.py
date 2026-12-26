@@ -17,7 +17,7 @@ from apps.accounts.account_purge_aliases import purge_alias_globals, shred_accou
 from apps.accounts.account_purge_scrub import scrub_email_logs, scrub_tenant
 from apps.accounts.address_ownership import OwnAddresses, confirmed_address
 from apps.accounts.audit_events import fingerprint
-from apps.accounts.guest_record import keep_if_known, keep_known_guests
+from apps.accounts.guest_record import keep_if_known, settle_guests
 from apps.accounts.late_returns import clear_late_returns
 from apps.accounts.models import User
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress, AppleRevocation
@@ -204,8 +204,7 @@ def purge_deleted_accounts():
     sweep_revocations()
     counts = {"purged": 0, "skipped": 0, "failed": 0}
     try:
-        keep_known_guests()
-        end_for_deleted_accounts(counts)
+        end_for_deleted_accounts(counts, without=settle_guests(counts))
     except Exception as exc:
         counts["failed"] += 1
         logger.warning("account_repeating_end_failed", extra={"error_type": type(exc).__name__})

@@ -35,6 +35,7 @@ def approve_guest(actor, row, note=""):
     from apps.accounts.account_purge_objects import drain
     from apps.accounts.address_ownership import OwnAddresses
     from apps.accounts.account_purge_scrub import scrub_tenant
+    from apps.accounts.guest_record import set_purge
     from apps.accounts.repeating_ends import end_repeating
     from apps.accounts.staff_identity import actor_ids_for
     from apps.encryption.write_fence import lock_shared_pii_fences
@@ -46,7 +47,7 @@ def approve_guest(actor, row, note=""):
         lock_shared_pii_fences((row.makerspace_id,))  # the order of the account purge: fences, then the space
         space = member_erasure._lock(row.makerspace_id)
         row = member_erasure._open(actor, space, row)
-        holder = User.objects.select_for_update(no_key=True).get(pk=row.holder_id)
+        holder = User.objects.select_for_update().get(pk=row.holder_id)  # no row that names them can slip in meanwhile
         if MakerspaceMembership.objects.filter(makerspace=space, user_id__in=aliases).exists():
             raise ValidationError({"code": "became_member", "detail": gettext(
                 "This person is a member now. Reject this request and record a new one from their member page.")})
@@ -64,9 +65,7 @@ def approve_guest(actor, row, note=""):
         scrub_tenant(holder, space.pk, username=label, own=own)
         gone, now = _only_known_here(holder, space.pk), timezone.now()
         if gone:
-            holder.is_active, holder.deletion_username = False, label
-            holder.deletion_requested_at = holder.deletion_purge_after = now  # the daily purge asks again, then finishes it
-            holder.save(update_fields=["is_active", "deletion_username", "deletion_requested_at", "deletion_purge_after"])
+            set_purge(holder, now)  # the daily purge asks again, then finishes it
         row.status, row.decision_note, row.member_note = row.Status.APPROVED, (note or "").strip()[:500], ""
         row.decided_by, row.decided_at = actor, now
         row.save()

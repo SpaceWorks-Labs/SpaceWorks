@@ -5,11 +5,12 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.apps import apps
 from django.db.migrations.exceptions import IrreversibleError
 from django.utils import timezone
 
 from apps.accounts import account_deletion_discovery as discovery
-from apps.accounts import account_purge, guest_record
+from apps.accounts import account_purge, guest_record, guest_rows, repeating_ends
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.makerspaces import account_profile_purge, guest_erasure
@@ -25,7 +26,7 @@ NOW = timezone.now()
 def _holder(**changes):
     values = {"pk": 8, "account_kind": "member", "is_walk_in": True, "email_verified_at": None, "is_active": False,
               "deletion_requested_at": NOW, "deletion_purge_after": NOW, "purge_started_at": None,
-              "account_purged_at": None, "deletion_username": "deleted_x", "has_usable_password": lambda: False,
+              "account_purged_at": None, "deletion_username": "deleted_guest_x", "has_usable_password": lambda: False,
               "saved": [], **changes}
     holder = SimpleNamespace(**values)
     holder.save = lambda update_fields: holder.saved.extend(update_fields)
@@ -35,7 +36,8 @@ def _holder(**changes):
 @pytest.fixture
 def rows(monkeypatch):
     """Spaces 4 and 5 hold rows of the person. As with row security, a scope shows only its own rows."""
-    known = SimpleNamespace(spaces={4, 5}, approved={4}, decided=NOW, organizations=set(), restored=[], progress=[])
+    known = SimpleNamespace(spaces={4, 5}, approved={4}, decided=NOW, organizations=set(), erased={}, again=set(),
+                            restored=[], progress=[])
 
     def seen(_user):
         binding = current()
@@ -47,6 +49,8 @@ def rows(monkeypatch):
         filter=lambda **_kw: SimpleNamespace(exists=lambda: False)))
     monkeypatch.setattr(guest_record, "_deciding_spaces", lambda user: (
         known.approved if user.deletion_requested_at == known.decided else set()))
+    monkeypatch.setattr(guest_record, "_erased_at", lambda _user: known.erased)
+    monkeypatch.setattr(guest_rows, "knows_again", lambda _user, space, _when: space in known.again)
     monkeypatch.setattr(guest_record.audit, "record", lambda *_a, **kw: known.restored.append(kw["meta"]))
     monkeypatch.setattr("apps.accounts.models_account_purge.AccountPurgeProgress.objects", SimpleNamespace(
         filter=lambda **_kw: SimpleNamespace(delete=lambda: known.progress.append("deleted"))))
@@ -90,10 +94,65 @@ def test_the_purge_goes_on_only_when_nobody_else_knows_the_person(rows, change, 
     assert guest_record.keep_if_known(_holder()) is kept
 
 
-def test_a_record_that_became_an_account_is_kept_and_an_own_deletion_goes_on(rows):
-    rows.spaces = {4}
+@pytest.mark.parametrize("walk_in", [True, False])
+def test_an_own_deletion_is_carried_out_also_when_it_was_imported(rows, walk_in):
+    """An import creates everybody as a walk-in, with the deletion dates and without the mark."""
+    for own in (NOW, NOW - timedelta(days=9)):
+        rows.decided = None
+        holder = _holder(is_walk_in=walk_in, deletion_username="", deletion_requested_at=own)
+        assert guest_record.keep_if_known(holder) is False and holder.saved == []
+    assert guest_record.keep_if_known(_holder(is_walk_in=walk_in, deletion_username="deleted_x")) is False
+
+
+def test_the_mark_outlives_the_approving_space_and_the_record_that_became_an_account(rows):
+    rows.approved, rows.spaces = set(), {5}
+    assert guest_record.keep_if_known(_holder()) is True
+    rows.spaces = set()
+    assert guest_record.keep_if_known(_holder()) is False
     assert guest_record.keep_if_known(_holder(is_walk_in=False)) is True
-    assert guest_record.keep_if_known(_holder(is_walk_in=False, deletion_requested_at=NOW - timedelta(days=9))) is False
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_a_purge_that_is_called_off_gives_back_the_state_from_before(rows, active):
+    holder = _holder(is_active=active, deletion_requested_at=None)
+    guest_record.set_purge(holder, NOW)
+    assert not holder.is_active and holder.deletion_requested_at == holder.deletion_purge_after == NOW
+    assert guest_record.keep_if_known(holder) is True and holder.is_active is active
+
+
+@pytest.mark.parametrize("change, gone", [
+    ({"erased": {5: NOW}}, True),  # A let go before B decides, or B before A
+    ({"erased": {5: NOW}, "again": {5}}, False), ({"spaces": {4, 5, 6}, "erased": {5: NOW}}, False),
+    ({"spaces": {4, 5, 6}, "erased": {5: NOW, 6: NOW}}, True), ({"erased": {5: NOW}, "organizations": {2}}, False)])
+def test_a_space_that_erased_the_person_does_not_know_them_any_more(rows, change, gone):
+    vars(rows).update(change)
+    assert guest_record.only_known_to(_holder(), {4}) is gone
+    assert guest_record.only_known_to(_holder(has_usable_password=lambda: True), {4}) is False
+
+
+def test_the_last_other_space_that_lets_go_ends_the_record(rows):
+    rows.erased = {4: NOW}
+    holder = _holder(deletion_requested_at=None, is_active=True)
+    guest_record._let_go(holder)
+    assert holder.deletion_requested_at is None and holder.saved == []
+    rows.spaces = {4}  # space 5 is gone
+    guest_record._let_go(holder)
+    assert holder.deletion_requested_at and holder.deletion_username.startswith(guest_record.GUEST_MARK)
+
+
+@pytest.mark.parametrize("label, path, expected", [
+    ("makerspaces.GuestPass", "holder", {"created_at__gt"}), ("presence.PresenceSession", "account", {"started_at__gt"}),
+    ("hardware_requests.HardwareRequestItem", "request__requester", {"request__created_at__gt"}),
+    ("makerspaces.MembershipErasureRequest", "holder", {"created_at__gt"}),  # its own decision is no new row
+])
+def test_a_row_is_dated_by_itself_or_by_the_row_that_names_the_person(label, path, expected):
+    found = guest_rows._since(apps.get_model(label), path, NOW)
+    assert {name for name, _value in found.children} == expected
+
+
+def test_a_row_without_any_time_counts_as_knowing_the_person(monkeypatch):
+    monkeypatch.setattr(guest_rows, "_made", lambda _model: ())
+    assert guest_rows._since(GuestPass, "holder", NOW) is None
 
 
 def test_the_purge_asks_under_the_lock_and_scrubs_nothing_when_the_record_is_kept(monkeypatch):
@@ -107,16 +166,44 @@ def test_the_purge_asks_under_the_lock_and_scrubs_nothing_when_the_record_is_kep
     assert asked == [{}, holder]  # a full lock, not `no_key`, or another space could still add a row
 
 
-def test_nothing_ends_while_the_question_cannot_be_answered(monkeypatch):
-    def fails():
-        raise RuntimeError("no answer")
+def test_a_question_that_fails_leaves_out_that_guest_only(monkeypatch):
+    asked, ended = [], []
+
+    def question(user):
+        asked.append(user)
+        if user == 8:
+            raise RuntimeError("no answer")
+    people = [[8, 9], []]
+    chain = SimpleNamespace(values_list=lambda *_a, **_kw: people.pop(0))
+    chain.filter = lambda *_a, **_kw: chain
+    monkeypatch.setattr(guest_record, "_approved", lambda: SimpleNamespace(
+        filter=lambda **_kw: SimpleNamespace(values=lambda *_a: ()), values=lambda *_a: ()))
+    monkeypatch.setattr(guest_record, "User", SimpleNamespace(
+        objects=SimpleNamespace(filter=lambda **_kw: chain, select_for_update=lambda: SimpleNamespace(get=lambda pk: pk)),
+        _base_manager=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(values_list=lambda *_a, **_k: [80]))))
+    monkeypatch.setattr(guest_record.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(guest_record, "keep_if_known", question)
     monkeypatch.setattr("apps.accounts.apple_revocation.sweep_revocations", lambda: None)
-    monkeypatch.setattr(account_purge, "keep_known_guests", fails)
-    monkeypatch.setattr(account_purge, "end_for_deleted_accounts", lambda _counts: pytest.fail("ended"))
+    monkeypatch.setattr(account_purge, "end_for_deleted_accounts", lambda _counts, *, without: ended.append(without))
     monkeypatch.setattr(account_purge, "clear_late_returns", lambda _counts: None)
     monkeypatch.setattr(account_purge, "User", SimpleNamespace(objects=SimpleNamespace(
         filter=lambda **_kw: SimpleNamespace(values_list=lambda *_a, **_k: SimpleNamespace(iterator=lambda: ())))))
     assert account_purge.purge_deleted_accounts()["failed"] == 1
+    assert asked == [8, 9] and ended == [{8, 80}]
+
+
+def test_nothing_of_the_guest_that_was_left_out_ends(monkeypatch):
+    rows = SimpleNamespace(values_list=lambda *_a: [(4, 8), (4, 9), (5, 8)])
+    rows.exclude = lambda **_kw: rows
+    manager = SimpleNamespace(filter=lambda *_a, **_kw: rows)
+    ended = []
+    monkeypatch.setattr("apps.payments.models.DonationPledge.objects", manager)
+    monkeypatch.setattr("apps.operations.models.ReportSchedule.objects", manager)
+    monkeypatch.setattr("apps.tenant_migration.gate_runtime.fanout_tenant_write", lambda *_a, **_kw: nullcontext(True))
+    monkeypatch.setattr("apps.core.lock_order.lock_makerspace_rows", lambda *_a, **_kw: SimpleNamespace(get=lambda: None))
+    monkeypatch.setattr(repeating_ends, "end_repeating", lambda people, spaces, actor: ended.append((people, spaces)))
+    repeating_ends.end_for_deleted_accounts({}, without={8})
+    assert ended == [({9}, (4,))]
 
 
 def test_a_file_another_space_still_names_is_not_released(monkeypatch):

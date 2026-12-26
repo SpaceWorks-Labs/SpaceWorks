@@ -90,10 +90,11 @@ def _gone(path):
             | Q(**{f"{path}__merged_into__deletion_requested_at__isnull": False}))
 
 
-def end_for_deleted_accounts(counts):
+def end_for_deleted_accounts(counts, *, without=()):
     """The upgrade step for accounts deleted before this rule, and for rows a restored backup brought back.
 
-    Part of the daily purge job. A second run finds nothing left to end.
+    Part of the daily purge job. A second run finds nothing left to end. ``without``: accounts whose deletion may still
+    be called off, so nothing of theirs ends today.
     """
     from apps.core.lock_order import lock_makerspace_rows
     from apps.operations.models import ReportSchedule
@@ -105,7 +106,8 @@ def end_for_deleted_accounts(counts):
     schedules = ReportSchedule.objects.filter(_gone("created_by"), is_active=True)
     for tenant, user_id in [*pledges.values_list("makerspace_id", "donor_id"),
                             *schedules.values_list("makerspace_id", "created_by_id")]:
-        people.setdefault(tenant, set()).add(user_id)
+        if user_id not in without:
+            people.setdefault(tenant, set()).add(user_id)
     for tenant in sorted(people):
         with fanout_tenant_write(tenant, operation="account_purge", counts=counts) as allowed:
             if allowed:

@@ -176,3 +176,19 @@ def test_a_page_with_a_search_keeps_one_column_without_a_window(ask):
              if isinstance(page, PersonalSearchMixin) and page.has_personal_search(request)
              and not page.get_search_fields(request)]
     assert not empty
+
+
+def test_a_hand_written_filter_does_not_reach_text_on_a_related_row(ask):
+    """Remarks and restriction reasons sit on related rows too: only a path the page offers as a filter goes there."""
+    request, open_ways, asked = ask(), [], 0
+    for model, page in admin.site._registry.items():
+        offered = {entry[0] if isinstance(entry, (list, tuple)) else entry for entry in page.get_list_filter(request)}
+        for relation in model._meta.get_fields():
+            if not relation.is_relation or not relation.related_model:
+                continue
+            for field in _text_columns(relation.related_model):
+                path = f"{relation.name}__{field.name}"
+                asked += 1
+                if path not in offered and page.lookup_allowed(f"{path}__icontains", "a", request):
+                    open_ways.append((model._meta.label, path))
+    assert asked > 1000 and not open_ways, "\n".join(map(str, open_ways))

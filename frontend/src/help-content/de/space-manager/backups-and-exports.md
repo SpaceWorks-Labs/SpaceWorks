@@ -24,7 +24,7 @@ Es läuft immer nur ein Export gleichzeitig.
 
 ## Wenn jemand per E-Mail nach seinen Daten fragt
 
-1. Öffne die Person unter **Mitglieder** und suche unter ihrer Aktivität den Bereich mit den Datenanfragen.
+1. Öffne die Person unter **Mitglieder** und suche unter ihrer Aktivität den Bereich mit den Datenanfragen. Bei Laufkundschaft, die nur einen Gastpass hat, öffnest du die Datenanfragen beim Pass unter **Gäste**.
 2. Bereite ihren Datenexport vor oder erfasse einen Löschantrag und schreib dazu, wie und wann sie gefragt hat. Der Grund bleibt im Audit-Protokoll.
 
 Ein Mitglied bekommt eine Nachricht, sobald die Datei fertig ist, und lädt sie im eigenen Konto herunter; das Team kann sie nicht öffnen. Laufkundschaft hat keine Anmeldung, deshalb lädst du diese Datei herunter und gibst sie weiter. Ein erfasster Löschantrag steht bei deinen anderen Löschanträgen, und nichts wird gelöscht, bevor du ihn dort genehmigst.

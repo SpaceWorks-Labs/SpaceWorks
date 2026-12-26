@@ -24,7 +24,7 @@ Only one export runs at a time.
 
 ## When someone asks for their data by email
 
-1. Open the person in **Members** and find Data requests under their activity.
+1. Open the person in **Members** and find Data requests under their activity. For a walk-in who only holds a guest pass, press **Data requests** on their pass under **Guests**.
 2. Choose to prepare their data export, or to record an erasure request, and write how and when they asked. The reason is kept in the audit log.
 
 A member gets a message when the file is ready and downloads it from their own account; staff can't open it. A walk-in has no sign-in, so you download their file and hand it over. A recorded erasure request joins your other erasure requests, and nothing is erased until you approve it there.

@@ -23,6 +23,8 @@ Verlorene und beschädigte Artikel werden hier der ausleihenden Person zugeordne
 
 ## Eine ausleihende Person einschränken
 
-Eine Einschränkung stoppt neue Anfragen, bis der Zugriff wiederhergestellt wird. Nur die Plattformadministration schränkt eine Person ein und stellt sie wieder her; wende dich mit der Ausleihe und dem Grund an sie.
+Eine Einschränkung stoppt neue Anfragen, bis der Zugriff wiederhergestellt wird. Nur die Plattformadministration schränkt eine Person in allen Spaces ein und stellt sie wieder her; wende dich mit der Ausleihe und dem Grund an sie.
+
+Um jemanden nur in deinem Space zu stoppen, pausiere die Mitgliedschaft neben dem Namen unter den Wiederholungsfällen. Solange sie pausiert ist, kann die Person hier nichts ausleihen, buchen, keine Maschinen nutzen und nicht einchecken, aber weiterhin Dinge zurückgeben. Dafür braucht es die Funktion zum Pausieren von Mitgliedschaften und jemanden, der Mitglieder verwaltet.
 
 > **Wer das tun kann:** Wer Inventar sieht, liest das Kontobuch; Verantwortlichkeit braucht die Audit-Aktion (Inventarverwaltung, Space-Leitung).

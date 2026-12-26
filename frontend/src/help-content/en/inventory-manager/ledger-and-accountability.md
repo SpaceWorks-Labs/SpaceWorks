@@ -23,6 +23,8 @@ Lost and damaged items tie back to the borrower here. A loan closed with an issu
 
 ## Restricting a borrower
 
-Restricting someone stops new requests until access is restored. Only the platform administrator restricts and restores a person; ask them, with the loan and the reason.
+Restricting someone stops new requests until access is restored. Only the platform administrator restricts and restores a person in every space; ask them, with the loan and the reason.
+
+To stop someone in your space only, choose **Pause this membership…** beside their name under **Repeat offenders**. While it is paused they can't borrow, book, use machines or check in here, but they can still return things. It needs the membership pause feature and someone who manages members.
 
 > **Who can do this:** anyone who sees inventory reads the ledger; Accountability needs the audit action (Inventory Manager, Space Manager).

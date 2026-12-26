@@ -77,7 +77,8 @@ def test_capped_email_is_terminal_across_retry_duplicates_and_outbox(
     transport = Mock()
     enqueue = Mock()
     monkeypatch.setattr("apps.integrations.mail_providers.delivery.send", transport)
-    monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)
+    monkeypatch.setattr("apps.integrations.dispatch_outbox._enqueue", enqueue)
+    monkeypatch.setattr("apps.integrations.dispatch._enqueue", enqueue)
     if kind == "daily":
         mail_space.resource_limit_overrides = {"email": cap}
         mail_space.save(update_fields=["resource_limit_overrides"])
@@ -122,7 +123,8 @@ def test_transport_failure_can_retry_using_its_reserved_slot(mail_space, monkeyp
     log = dispatch(mail_space)
     assert (log.status, log.error, log.attempts) == ("failed", "email_delivery_failed:OSError", 1)
     with pytest.MonkeyPatch.context() as patcher:
-        patcher.setattr("apps.integrations.services._enqueue", Mock())
+        patcher.setattr("apps.integrations.dispatch_outbox._enqueue", Mock())
+        patcher.setattr("apps.integrations.dispatch._enqueue", Mock())
         assert retry_email_log(None, log).status == EmailLog.Status.PENDING
     _deliver(_claim_log(log.pk))
     log.refresh_from_db()

@@ -46,7 +46,7 @@ def test_stocktake_legacy_mirror_and_envelope_share_one_inbox_identity(world, ev
                                                                     django_capture_on_commit_callbacks):
     from types import SimpleNamespace
     monkeypatch.setattr("apps.notifications.inbox._hint", lambda *_: None)
-    monkeypatch.setattr("apps.notifications.legacy_inbox._hint", lambda *_: None)
+    monkeypatch.setattr("apps.notifications.legacy_inbox.publish_inbox_hint", lambda *_: None)
     row = StocktakeSession.objects.create(makerspace=world.space,
         status="completed" if event == "completed" else "counting",
         completed_at=timezone.now() if event == "completed" else None)
@@ -87,7 +87,7 @@ def test_first_email_failure_passes_source_identity_matching_its_envelope(world,
 def test_failed_email_legacy_mirror_deduplicates_with_envelope(world, legacy_first, monkeypatch):
     from types import SimpleNamespace
     from apps.notifications.legacy_inbox import mirror_legacy_staff
-    monkeypatch.setattr("apps.notifications.legacy_inbox._hint", lambda *_: None)
+    monkeypatch.setattr("apps.notifications.legacy_inbox.publish_inbox_hint", lambda *_: None)
     log = EmailLog.objects.create(makerspace=world.space, to_email="owner@example.test", subject="Update", text_body="Update",
         event="confirmed", status="failed", attempts=1)
     envelope = NotificationEnvelope.objects.get(makerspace=world.space, recipient=world.staff,

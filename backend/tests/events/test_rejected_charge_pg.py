@@ -66,10 +66,13 @@ def test_a_confirmed_place_with_its_charge_cannot_be_rejected():
 def test_a_programme_rejection_closes_the_charge(world, monkeypatch):  # noqa: F811
     from django.db import transaction
 
+    from apps.encryption.account_write_fence import account_fences
+
     row = submitted(world).registration
     payment = charge(world.space, world.owner, subject_id=row.pk, status=Payment.Status.PENDING)
     monkeypatch.setattr(admission, "assert_lock_context", lambda _locks: None)
-    with transaction.atomic():
+    # The command boundary declares the applicant's account before it locks the event.
+    with transaction.atomic(), account_fences((world.owner.pk,), (world.space.pk,)):
         admission.transition_locked(
             application_id=row.hackathon_application.pk, registration_id=row.pk, transition="reject", actor=world.owner,
             reason_code="review_complete", locks=SimpleNamespace(event_id=world.event.pk, account_ids=(world.owner.pk,)))

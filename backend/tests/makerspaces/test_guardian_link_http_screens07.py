@@ -1,16 +1,21 @@
 """screens-07 r2 F1 and F2 over HTTP: a guardian recorded by e-mail gets a link, connects their account and signs."""
+import uuid
 from urllib.parse import unquote
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.accounts import account_merge_shell
 from apps.audit.models import AuditLog
 from apps.makerspaces import guardian_link, minors
 from apps.makerspaces.guardian_change import record_version
 from apps.makerspaces.models import MakerspaceMembership, MinorProfile
+from tests.accounts.ua1_helpers import guc
+from tests.makerspaces.l4_helpers import features_on
 from tests.makerspaces.test_flow_member_minors_http_gmem3 import _staff, _url
-from tests.makerspaces.test_membership_j1 import user
+from tests.makerspaces.test_membership_j1 import space as new_space, user
 from tests.makerspaces.test_minors_consent import _born, _connect, _setup
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -110,7 +115,10 @@ def test_the_connected_account_can_say_it_is_not_the_guardian(mails):
     from apps.integrations.models import NotificationEnvelope
     space, staff, child, profile, stranger = _connected("guardian-not-me")
     url = _url("member-guardian-leave", space, profile.pk)
-    elsewhere = _setup("guardian-not-me-b")[0]
+    elsewhere = new_space("guardian-not-me-b")  # minors on, so the 404 below is about the record, not the module
+    elsewhere.enabled_modules = sorted(set(elsewhere.enabled_modules or []) | {"membership"})
+    elsewhere.save(update_fields=["enabled_modules"])
+    features_on(elsewhere, "minors")
     assert _staff(stranger).post(_url("member-guardian-leave", elsewhere, profile.pk)).status_code == 404
     assert _staff(staff).post(url).status_code == 404  # only the connected account itself
     assert APIClient().post(url).status_code in (401, 403)
@@ -121,6 +129,13 @@ def test_the_connected_account_can_say_it_is_not_the_guardian(mails):
     assert _staff(stranger).post(url).status_code == 404
     assert AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_disconnected").count() == 1
     assert NotificationEnvelope.objects.filter(makerspace=space, event="guardian_declined", audience="staff").exists()
+
+
+def _merge_into(account, survivor):
+    """The write that ends an account merge; only a unification run may make it."""
+    with transaction.atomic():
+        guc("app.account_unification_run_id", uuid.uuid4())
+        account_merge_shell.shell(account, survivor, timezone.now())
 
 
 def _by_mail(slug):
@@ -207,8 +222,7 @@ def test_a_merged_accounts_consent_ends_with_the_disconnect(mails, how):
     minors.sign_consent(staff, profile, "Pat at the desk", accepted=True, method="staff_recorded")
     survivor = user(f"gl-survivor-{how}")
     MinorProfile.objects.filter(pk=profile.pk).update(guardian_user=survivor)
-    type(stranger).objects.filter(pk=stranger.pk).update(
-        merged_into=survivor, merged_at=timezone.now(), is_active=False, retired_at=timezone.now(), email="")
+    _merge_into(stranger, survivor)
     if how == "leave":
         assert _staff(survivor).post(_url("member-guardian-leave", space, profile.pk)).status_code == 200
     else:
@@ -258,8 +272,7 @@ def test_not_me_blocks_the_address_the_link_went_to(mails, how):
     if how == "merged":
         leaving = _account("gl-block-survivor", "survivor@example.org")
         MinorProfile.objects.filter(pk=profile.pk).update(guardian_user=leaving)
-        people.filter(pk=stranger.pk).update(merged_into=leaving, merged_at=timezone.now(), is_active=False,
-                                             retired_at=timezone.now(), email="")
+        _merge_into(stranger, leaving)
     else:
         people.filter(pk=stranger.pk).update(email="moved@example.org")
         leaving = people.get(pk=stranger.pk)

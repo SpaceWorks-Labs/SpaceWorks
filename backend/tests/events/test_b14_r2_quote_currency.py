@@ -41,6 +41,7 @@ def test_a_waiting_quote_in_the_old_currency_is_not_charged_until_quoted_again()
                            format="json")
 
     assert requoted.status_code == 200, requoted.data
+    assert AuditLog.objects.filter(action="event.registration_requoted", makerspace=space).count() == 1
     charge = Payment.objects.get(subject_id=row.pk, subject_type="event_registration")
     assert (charge.amount, charge.currency) == (Decimal("6"), "usd")
     assert requoted.data["quote_outdated"] is False

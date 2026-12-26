@@ -64,7 +64,7 @@ def test_amendments_cannot_branch_cross_payments_or_change_money():
     values = dict(payment=payment, provider="manual", status="succeeded", currency="usd",
                   method="cash", refunded_at=timezone.now(), settled_at=timezone.now(),
                   created_by=staff, amends=original)
-    with pytest.raises(ValidationError, match="same manual refund"):
+    with pytest.raises(ValidationError, match="same refund amount and currency"):
         Refund.objects.create(amount="5.00", **values)
     # bulk_create bypasses clean(); the PostgreSQL guard must enforce the same rule.
     with pytest.raises(DatabaseError, match="same effective manual refund"), transaction.atomic():

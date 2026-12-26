@@ -71,17 +71,31 @@ const retryCache = new Map<string, Set<string>>();
 // These exact strings come only from error/empty branches and presentation slots
 // in the target's import closure. A heading in an ordinary ready state is never
 // sufficient evidence of an error. Dynamic interpolations remain unsupported.
+// What one file adds, and where reading goes on, never depends on the screen that asks: hundreds of screens share
+// the same components, and reading them again for each screen took most of a test's time.
+type FileCopy = { texts: Set<string>; retries: Set<string>; next: ts.SourceFile[] };
+const fileCopies = new Map<string, FileCopy>();
 export function stateCopyFor(row: RouteCase, phase: "empty" | "error" | "permission" | "module") {
   const key = `${row.screen}:${phase}`;
   if (stateCache.has(key)) return stateCache.get(key)!;
-  const result = new Set<string>();
-  const retries = retryCache.get(row.screen) ?? new Set<string>();
-  retryCache.set(row.screen, retries);
+  const all = new Set<string>();
+  const allRetries = retryCache.get(row.screen) ?? new Set<string>();
+  retryCache.set(row.screen, allRetries);
   const visited = new Set<string>();
   const condition = phase === "empty" ? /empty|not.?found|missing|gone|removed|\.length\s*(?:===?|<)|!.*\.length|!\w+\.data/i : /error|refused|denied|disabled|unavailable|gone|removed|!.*\.ok/i;
   const read = (sf: ts.SourceFile) => {
     if (visited.has(sf.fileName)) return;
     visited.add(sf.fileName);
+    const copy = fileCopies.get(`${phase}:${sf.fileName}`) ?? readFile(sf);
+    fileCopies.set(`${phase}:${sf.fileName}`, copy);
+    copy.texts.forEach(text => all.add(text));
+    copy.retries.forEach(text => allRetries.add(text));
+    copy.next.forEach(read);
+  };
+  const readFile = (sf: ts.SourceFile): FileCopy => {
+    const result = new Set<string>();
+    const retries = new Set<string>();
+    const next: ts.SourceFile[] = [];
     // Missing query-derived locals (!team, !own, !data) are absence branches
     // too. Limit this to declarations derived from actual query data.
     const absent = new Set<string>();
@@ -250,16 +264,17 @@ export function stateCopyFor(row: RouteCase, phase: "empty" | "error" | "permiss
         new RegExp(`<${binding.name.text}(?:\\s|/|>)`).test(sf.text));
       if (file && names && ts.isNamedImports(names)) for (const binding of names.elements) {
         if (new RegExp(`<${binding.name.text}(?:\\s|/|>)`).test(sf.text))
-          for (const target of exportedSources(file, binding.propertyName?.text ?? binding.name.text)) read(target);
+          for (const target of exportedSources(file, binding.propertyName?.text ?? binding.name.text)) next.push(target);
       }
       if (file && (child || resolve(dirname(file)) === resolve(dirname(sf.fileName)) || file.includes("components")
-        || root && normalized?.startsWith(`${root}/`))) read(source(file));
+        || root && normalized?.startsWith(`${root}/`))) next.push(source(file));
     }
+    return { texts: result, retries, next };
   };
   for (const name of row.leaves?.length ? row.leaves : [row.screen.split("/")[0]])
     for (const sf of modules.get(name) ?? []) read(sf);
-  stateCache.set(key, [...result]);
-  return [...result];
+  stateCache.set(key, [...all]);
+  return [...all];
 }
 export function retryCopyFor(row: RouteCase) {
   stateCopyFor(row, "error");

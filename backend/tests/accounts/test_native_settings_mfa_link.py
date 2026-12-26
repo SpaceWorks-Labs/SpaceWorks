@@ -12,7 +12,7 @@ from apps.accounts.models_social import SocialIdentity
 from apps.audit.models import AuditLog
 from tests.accounts.account_factories import make_staff
 from tests.accounts.native_helpers_m1d import attested_staff_login
-from tests.accounts.reauth_helpers import force_recent_authenticate
+from tests.accounts.reauth_helpers import force_recent_authenticate, session_token
 from tests.accounts.test_device_auth import attested_login
 from tests.accounts.test_password_login_surfaces_p3ii import _bearer
 from tests.accounts.test_social_auth import NONCE_URL, configure_google, mock_claims, nonce
@@ -155,7 +155,7 @@ def test_device_link_rejects_foreign_web_and_wrong_platform_nonces(settings, mon
     assert link(client, device_nonce(_bearer(second.data["access"]))).status_code == 401
     assert link(client, device_nonce(client), platform="web").status_code == 400
     web = APIClient()
-    web.force_authenticate(user)
+    web.force_authenticate(user, token=session_token(user))  # a signed-in browser session that proved nothing yet
     unproven = link(web, device_nonce(client), platform="web")
     assert (unproven.status_code, unproven.data["code"]) == (403, "recent_reauth_required")
     user.refresh_from_db()

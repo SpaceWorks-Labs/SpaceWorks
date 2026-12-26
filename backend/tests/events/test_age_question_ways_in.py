@@ -12,6 +12,7 @@ from apps.events.programme.forms import _schema as editor_form
 from apps.events.programme.role_forms import RoleForms
 from apps.events.services_core import _canonical_form as event_form
 from apps.events.services_series_templates import _written_form as series_form
+from apps.forms_schema.collectable import collectable_form
 from apps.forms_schema.validation import validate_form_schema
 from tests.answer_contracts.event_forms import AGE, FORM
 
@@ -44,6 +45,17 @@ def test_a_new_age_question_is_refused_and_an_unchanged_earlier_form_passes(way)
 def test_the_programme_form_editor_refuses_it():
     with pytest.raises(ValidationError, match="protected-data encryption"):
         editor_form(AGED)
+
+
+def test_a_heading_above_the_left_out_question_does_not_break_the_offered_form():
+    last = PLAIN["questions"][-1]
+    stored = validate_form_schema({**PLAIN, "questions": [*PLAIN["questions"][:-1], AGE, last], "sections": [
+        {"id": "about", "before": AGE["id"], "heading": "About you"}]})
+    offered = validate_form_schema(collectable_form(stored))
+    assert [s["before"] for s in offered["sections"]] == [last["id"]]
+
+    at_end = validate_form_schema({**AGED, "sections": [{"id": "about", "before": AGE["id"], "heading": "About you"}]})
+    assert validate_form_schema(collectable_form(at_end))["sections"] == []
 
 
 #: Files that may validate a form without the save check, each with why.

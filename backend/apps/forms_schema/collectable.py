@@ -18,7 +18,21 @@ def collectable_form(schema):
     """The form as it is offered: a stored age question is left out while it cannot be collected."""
     if settings.PII_ENCRYPTION_ENABLED or not asks_age(schema):
         return schema
-    return {**schema, "questions": [q for q in schema["questions"] if collects(q.get("type"))]}
+    offered = {**schema, "questions": [q for q in schema["questions"] if collects(q.get("type"))]}
+    if "sections" in schema:
+        offered["sections"] = _moved_sections(schema, {q["id"] for q in offered["questions"]})
+    return offered
+
+
+def _moved_sections(schema, kept):
+    """A heading must sit above a real question: one above a left-out question moves to the next, else goes."""
+    order, sections = [q["id"] for q in schema["questions"]], []
+    for section in schema["sections"]:
+        below = order[order.index(section["before"]):]
+        before = next((qid for qid in below if qid in kept), None)
+        if before is not None:
+            sections.append({**section, "before": before})
+    return sections
 
 
 def saved_form(raw, *, stored=None, context=None):

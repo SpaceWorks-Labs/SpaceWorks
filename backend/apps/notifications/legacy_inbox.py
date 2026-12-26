@@ -19,7 +19,8 @@ def mirror_legacy_staff(makerspace, payload, *, source_intent=""):
     from rest_framework.exceptions import PermissionDenied
 
     family = ("printing" if event.startswith("machine_service.") else "stock" if event.startswith("stocktake.")
-              else "api_access" if event == "email.failed" else "hardware_requests")
+              else "api_access" if event == "email.failed" else "events" if event.startswith("event.")
+              else "hardware_requests")
     matrix_enabled = is_notification_enabled(makerspace, family, "in_app")
     # Direct hardware/printing alerts predate the opt-in matrix channel. Mirror them
     # unless the matrix already owns this edge, preventing both loss and duplication.

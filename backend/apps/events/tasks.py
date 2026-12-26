@@ -9,7 +9,7 @@ from apps.events.programme.commands import ProgrammeConflict
 from apps.events.services_series import _materialize_locked
 from apps.events.services_series_collaboration import lock_series_for_materialization
 from apps.events.notifications import notify_series_lifecycle
-from apps.operations.scheduled_skip_notices import is_limit_refusal, notify_series_blocked
+from apps.operations.scheduled_skip_notices import generation_error_code, is_limit_refusal, notify_series_blocked
 from apps.events.notice_admission import run_admitted
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.servability import servable_queryset
@@ -68,7 +68,7 @@ def _extend_series(series_id, makerspace_id):
     except Exception as exc:  # noqa: BLE001 - record legacy generation errors under fresh admission
         if _scope_changed(exc):
             raise
-        code = str(getattr(exc, "default_code", exc.__class__.__name__))[:64]
+        code = generation_error_code(exc)
         logger.exception("event series extension failed", extra={"series_id": series_id})
         with lock_series_for_materialization(series_id, makerspace_id, now=None) as series:
             if series.status != EventSeries.Status.PUBLISHED:

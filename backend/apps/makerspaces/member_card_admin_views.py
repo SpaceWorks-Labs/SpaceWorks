@@ -3,6 +3,7 @@
 Gated by ACTIONS (`MANAGE_MEMBER_CARDS`, `SCAN_MEMBER_CARDS`), scoped through `rbac`.
 """
 from django.utils.translation import gettext
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
@@ -257,6 +258,7 @@ class MemberCardTemplateView(APIView):
         require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MEMBER_CARDS)  # decision 2304
         serializer = MemberCardTemplateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        template = member_card_templates.save_template(makerspace, serializer.validated_data)
-        audit.record(request.user, "member_card.template_updated", makerspace=makerspace, target=makerspace, meta={"version": template["version"]})
+        with transaction.atomic():  # the change and its audit row together, under the lock save_template takes
+            template = member_card_templates.save_template(makerspace, serializer.validated_data)
+            audit.record(request.user, "member_card.template_updated", makerspace=makerspace, target=makerspace, meta={"version": template["version"]})
         return Response(template)

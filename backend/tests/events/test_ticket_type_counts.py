@@ -10,7 +10,7 @@ pytestmark = pytest.mark.django_db
 
 def test_cancelled_and_crew_rows_are_not_counted_but_still_lock_the_type():
     row = event(space("ticket-counts"))
-    ticket = EventTicketType.objects.create(event=row, name="Standard", capacity=40)
+    ticket = EventTicketType.objects.create(makerspace=row.makerspace, event=row, name="Standard", capacity=40)
     for index, values in enumerate(({}, {"status": "cancelled"}, {"status": "rejected"})):
         place = registration(row, account(f"tc-{index}"), **values)
         EventRegistration.objects.filter(pk=place.pk).update(ticket_type=ticket)

@@ -34,8 +34,8 @@ export function ShopReturnDialog({ open, onClose, order, pending, error, onSubmi
       if (pending || !chosen.length || !reason.trim()) return;
       onSubmit(chosen, reason.trim(), operationId([order.id, chosen, reason.trim()]));
     }}>
-      {/* A waived order took no money, so no refund case opens (line-web-04a-r6 F3). */}
-      {moneyTaken(order) ? <p className="text-sm">{t`The refund is not paid here: a refund case opens for the money, and staff approve it in the Refunds tab.`}</p> : null}
+      {/* A waived order took no money, so no refund case opens (r6 F3); otherwise one opens only for money still owed (r7 F3). */}
+      {moneyTaken(order) ? <p className="text-sm">{t`The refund is not paid here: if money is still owed to the buyer, a refund case opens for staff to approve in the Refunds tab.`}</p> : null}
       {order.lines.map(line => {
         const left = line.quantity - returned(line.id);
         const row = rows[line.id] ?? { quantity: 0, disposition: "restock" };

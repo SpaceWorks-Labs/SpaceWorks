@@ -67,7 +67,7 @@ export function CancelDialog({ open, onClose, pending, error, paid, onSubmit }: 
   return <Modal open={open} busy={pending} onClose={onClose} title={t`Cancel this order`}
     footer={<Footer onClose={onClose} pending={pending} label={t`Cancel order`} disabled={!reason.trim()} form="shop-cancel" />}>
     <form id="shop-cancel" className="grid gap-3" onSubmit={event => { event.preventDefault(); onSubmit(reason.trim()); }}>
-      <p className="text-sm">{t`Held stock goes back on sale.`}{paid ? t` This order was paid, so a refund case opens for staff to approve in the Refunds tab.` : ""}</p>
+      <p className="text-sm">{t`Held stock goes back on sale.`}{/* A case opens only for money still refundable (`add_due_share`): not after a full refund or a lost dispute (line-web-04a-r7 F3). */}{paid ? t` If money is still owed to the buyer, a refund case opens for staff to approve in the Refunds tab.` : ""}</p>
       <Field label={t`Reason`}><textarea className="desk-input" rows={3} value={reason} onChange={event => setReason(event.target.value)} /></Field>
       {error ? <p role="alert" className="text-sm text-danger">{staffShopError(error)}</p> : null}
     </form>

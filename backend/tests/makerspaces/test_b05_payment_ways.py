@@ -64,7 +64,7 @@ def _late_webhook(space, payment, at):
 
 
 def _desk(space, payment, at):
-    manager = MakerspaceMembership.objects.get(makerspace=space, user__username="manager").user
+    manager = MakerspaceMembership.staff_tracks.get(makerspace=space, user__username="manager").user
     return lambda: mark_offline(Payment.objects.get(pk=payment.pk), manager,
                                 settlement={**settlement_details(), "received_at": at})
 
@@ -105,7 +105,7 @@ def test_after_the_week_an_unpaid_application_is_cancelled(monkeypatch):
 def test_an_i_paid_claim_keeps_the_application_until_staff_decide(monkeypatch, decision):
     space, applicant, row = _charged_then_closed()
     payment = Payment.objects.get(pk=row.admission_payment_id)
-    manager = MakerspaceMembership.objects.get(makerspace=space, user__username="manager").user
+    manager = MakerspaceMembership.staff_tracks.get(makerspace=space, user__username="manager").user
     end = deadline(payment)
     claim = submit_claim(payment, claimant=applicant, reference="UTR-B05-1", paid_on=timezone.localdate())
     later = end + timedelta(days=60)

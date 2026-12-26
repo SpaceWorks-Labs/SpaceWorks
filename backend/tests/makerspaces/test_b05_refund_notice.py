@@ -29,7 +29,7 @@ def _charged_then_closed():
 
 
 def _pay(row):
-    manager = MakerspaceMembership.objects.get(makerspace=row.makerspace, user__username="manager").user
+    manager = MakerspaceMembership.staff_tracks.get(makerspace=row.makerspace, user__username="manager").user
     mark_offline(Payment.objects.get(pk=row.admission_payment_id), manager, settlement=settlement_details())
 
 

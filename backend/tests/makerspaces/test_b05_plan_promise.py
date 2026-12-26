@@ -40,7 +40,7 @@ def _later(monkeypatch, **delta):
 
 
 def _pay(row):
-    manager = MakerspaceMembership.objects.get(makerspace=row.makerspace, user__username="manager").user
+    manager = MakerspaceMembership.staff_tracks.get(makerspace=row.makerspace, user__username="manager").user
     mark_offline(Payment.objects.get(pk=row.admission_payment_id), manager, settlement=settlement_details())
 
 
@@ -79,7 +79,7 @@ def test_a_desk_entry_is_judged_by_the_received_date_not_by_when_it_is_recorded(
     makerspace, applicant, row = _charged_then_closed()
     received = timezone.now()
     _later(monkeypatch, days=20)
-    manager = MakerspaceMembership.objects.get(makerspace=makerspace, user__username="manager").user
+    manager = MakerspaceMembership.staff_tracks.get(makerspace=makerspace, user__username="manager").user
     payment = Payment.objects.get(pk=row.admission_payment_id)
     with pytest.raises(PaymentPlanClosed):
         mark_offline(payment, manager, settlement=settlement_details())
@@ -123,7 +123,7 @@ def test_staff_see_who_has_not_paid_and_may_cancel_those_charges(monkeypatch):
     sent = []
     monkeypatch.setattr("apps.makerspaces.membership_admission_notifications.notify_admission",
                         lambda target, event: sent.append((target.pk, event)))
-    manager = MakerspaceMembership.objects.get(makerspace=row.makerspace, user__username="manager").user
+    manager = MakerspaceMembership.staff_tracks.get(makerspace=row.makerspace, user__username="manager").user
     client = APIClient()
     client.force_authenticate(manager)
     url = f"/api/v1/admin/membership-plans/{plan.pk}"

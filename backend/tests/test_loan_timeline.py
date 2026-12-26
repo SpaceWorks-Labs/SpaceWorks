@@ -280,6 +280,7 @@ def test_timeline_query_count_does_not_grow_with_audit_rows():
     makerspace, manager, _, _, request = _full_lifecycle_rows()
     client = authenticated_client(manager)
     audit.record(manager, "request.issued", makerspace=makerspace, target=request)
+    client.get(_timeline_url(request))  # the first request of a session does one-off work
     with CaptureQueriesContext(connection) as one:
         client.get(_timeline_url(request))
     for _ in range(5):

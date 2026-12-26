@@ -13,7 +13,7 @@ from django.utils import timezone
 # Closed vocabulary for `StaffCard.revoked_reason` (decision 2059): what staff pick in the revoke dialog,
 # plus the codes the system writes itself. Anything else stored before is migrated to "other".
 STAFF_REVOKE_CHOICES = ("left", "lost", "stolen", "damaged", "revoked", "other")
-STAFF_REVOKE_SYSTEM_REASONS = ("staff_access_ended", "roles_changed", "access_revocation_retry")
+STAFF_REVOKE_SYSTEM_REASONS = ("staff_access_ended", "roles_changed", "access_revocation_retry", "account_restricted")
 STAFF_REVOKE_REASONS = STAFF_REVOKE_CHOICES + STAFF_REVOKE_SYSTEM_REASONS
 
 

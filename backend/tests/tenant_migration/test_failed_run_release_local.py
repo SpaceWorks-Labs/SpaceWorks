@@ -180,6 +180,7 @@ def test_a_failed_command_reopens_only_a_freeze_it_made(monkeypatch, tmp_path, e
         return output, {"source": {"gate": {}}}, "a" * 64
 
     monkeypatch.setattr(command.Makerspace, "objects", Mock())
+    monkeypatch.setattr(command, "export_notice", lambda _space_id: "")  # reads the database (decision 2374)
     monkeypatch.setattr(command, "build_tenant_migration_archive", build)
     monkeypatch.setattr(command, "record_command_archive", Mock(side_effect=error))
     monkeypatch.setattr(command, "acquire_exclusive", Mock())

@@ -13,7 +13,9 @@ from apps.payments.refund_case_sweeper import missed_membership_cases
 from apps.payments.services_refund_cases import request_refund, withdraw_request
 from apps.payments.services_refund_partial import add_due_share
 from apps.payments.exceptions_refunds import RefundCaseConflict
-from tests.payments.refund_case_helpers import booking, charge, member, policy, space_with_currency
+from tests.payments.refund_case_helpers import (
+    booking, charge, member, paid_event, policy, registration, space_with_currency,
+)
 from tests.payments.test_refund_membership_policy import policy as term_policy
 from tests.payments.test_refund_membership_policy import setup
 from tests.return_helpers import make_member
@@ -109,7 +111,9 @@ def test_an_early_renewal_opens_its_term_after_a_price_drop_but_not_after_a_canc
     ("request", "withdrawn", False, False), ("due", "open", True, False)])
 def test_what_decides_a_deposit(kind, status, separate, decides):
     space = space_with_currency("deposit-decides")
-    payment = charge(space, member("deposit-decides-m", space), subject_type=Payment.SubjectType.EVENT_DEPOSIT)
+    payer = member("deposit-decides-m", space)
+    payment = charge(space, payer, subject_type=Payment.SubjectType.EVENT_DEPOSIT,
+                     subject_id=registration(paid_event(space), payer).pk)
     RefundCase.objects.create(payment=payment, kind=kind, status=status, separate_capture=separate, area="events",
                               reason_code="member_request", due_amount=D("1.00"))
 

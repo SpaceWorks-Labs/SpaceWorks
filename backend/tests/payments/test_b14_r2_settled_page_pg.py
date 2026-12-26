@@ -19,9 +19,10 @@ pytestmark = pytest.mark.django_db
 INTENTS = count(1)
 
 
-def paid_deposit(space, staff, *, status):
+def paid_deposit(space, staff, *, status, provider=None):
     """Every charge has its own provider intent, as the unique index asks."""
-    return test_refunds.paid_deposit(space, staff, status=status, intent=f"pi_settled_{next(INTENTS)}")
+    return test_refunds.paid_deposit(space, staff, status=status, intent=f"pi_settled_{next(INTENTS)}",
+                                     provider=provider)
 
 
 def open_page(payment, name):
@@ -124,10 +125,11 @@ def test_cancelling_two_charges_never_calls_the_provider_in_a_transaction(monkey
 
 def test_old_native_orders_do_not_hold_up_a_page_left_open_today(monkeypatch):
     space, staff = stripe_space("fair-turns", monkeypatch, [])
-    old = [paid_deposit(space, staff, status=Payment.Status.WAIVED) for _ in range(7)]
+    old = [paid_deposit(space, staff, status=Payment.Status.WAIVED, provider=Payment.Provider.RAZORPAY)
+           for _ in range(7)]
     for n, row in enumerate(old):
         Payment.objects.filter(pk=row.pk).update(
-            provider=Payment.Provider.RAZORPAY, external_order_id=f"order_old{n}",
+            external_order_id=f"order_old{n}",
             updated_at=timezone.now() - timedelta(days=30))
     fresh = open_page(paid_deposit(space, staff, status=Payment.Status.WAIVED), "cs_fresh")
     asked = []

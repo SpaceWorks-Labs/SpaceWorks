@@ -27,7 +27,7 @@ def member(slug, space):
     return user
 
 
-def booking(space, user, *, starts_in=timedelta(days=2), amount="30.00"):
+def booking(space, user, *, starts_in=timedelta(days=2), amount="30.00", settle=True):
     """A confirmed booking whose charge was raised by the real workflow, then settled."""
     from apps.bookings import services_bookings
     from apps.bookings.models import BookableSpace
@@ -36,8 +36,9 @@ def booking(space, user, *, starts_in=timedelta(days=2), amount="30.00"):
     start = timezone.now() + starts_in
     row = services_bookings.create_booking(room, starts_at=start, ends_at=start + timedelta(hours=1), member=user)
     payment = Payment.objects.get(subject_type=Payment.SubjectType.BOOKING, subject_id=row.pk)
-    Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.PAID_OFFLINE)
-    payment.refresh_from_db()
+    if settle:  # a settled charge is final, so a caller that settles it another way asks for it pending
+        Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.PAID_OFFLINE)
+        payment.refresh_from_db()
     return row, payment
 
 

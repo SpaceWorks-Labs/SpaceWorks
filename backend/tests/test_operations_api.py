@@ -711,18 +711,23 @@ def test_qr_batch_accepts_inventory_items_and_rejects_container_qrs():
         {"qr_code_id": asset_qr.id, "label_text": asset.asset_tag},
         format="json",
     )
+    card_qr = QrCode.objects.create(makerspace=makerspace, target_type=QrCode.TargetType.MEMBER_CARD,
+                                    target_id=box.id, created_by=manager)
+    card_item = client.post(f"/api/v1/admin/qr-print-batches/{batch_id}/items", {"qr_code_id": card_qr.id},
+                            format="json")
     downloaded = client.get(f"/api/v1/admin/qr-print-batches/{batch_id}/download")
 
     assert batch_response.status_code == 201
-    assert box_item.status_code == 400
+    assert box_item.status_code == 201  # container labels print too (persona-fx-lending F2)
+    assert card_item.status_code == 400  # a member card never does
     assert product_item.status_code == 201
     assert asset_item.status_code == 201
     assert downloaded.status_code == 200
     assert downloaded["Content-Type"] == "application/zip"
     with zipfile.ZipFile(io.BytesIO(downloaded.content)) as archive:
-        assert len(archive.namelist()) == 2
+        assert len(archive.namelist()) == 3
         svg_contents = "".join(archive.read(name).decode("utf-8") for name in archive.namelist())
-    assert "Soldering Bin" not in svg_contents
+    assert "Soldering Bin" in svg_contents
     assert "Multimeter" in svg_contents
     assert "ARDUINO-1" in svg_contents
 

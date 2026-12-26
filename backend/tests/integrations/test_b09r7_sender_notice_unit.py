@@ -49,9 +49,11 @@ def test_each_space_gets_one_notice_without_the_credential():
             patch("apps.tenant_migration.gate_runtime.fanout_tenant_write", side_effect=_boundary), \
             patch.object(notice.transaction, "atomic", nullcontext), \
             patch("config.locale_resolution.override_for", return_value=nullcontext()), \
+            patch("apps.core.lock_order.lock_makerspaces") as lock, \
             patch("apps.notifications.models.Notification.objects.create") as create:
         notice.tell_spaces("email", PlatformEmailSettings(smtp_host="mail.secret", smtp_password="hunter2"))
     assert [call.kwargs["makerspace"] for call in create.call_args_list] == spaces[:2]
+    assert [call.args[0] for call in lock.call_args_list] == [(1,), (2,)]
     text = str([call.kwargs["body"] for call in create.call_args_list])
     assert "hunter2" not in text and "mail.secret" not in text
 
@@ -63,6 +65,7 @@ def test_a_space_with_the_organization_sender_off_is_not_told(enabled, told):
             patch("apps.tenant_migration.gate_runtime.fanout_tenant_write", side_effect=_boundary), \
             patch.object(notice.transaction, "atomic", nullcontext), \
             patch("config.locale_resolution.override_for", return_value=nullcontext()), \
+            patch("apps.core.lock_order.lock_makerspaces"), \
             patch("apps.notifications.models.Notification.objects.create") as create:
         notice.tell_spaces("organization_email", OrganizationEmailSender(sender_name="Guild"), spaces=spaces)
     assert create.call_count == told

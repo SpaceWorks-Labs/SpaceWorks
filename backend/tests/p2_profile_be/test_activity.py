@@ -43,7 +43,9 @@ def test_speaking_is_owned_scoped_published_past_and_deduplicated(published, mom
     assert graph(published, moment)["families"] == {"speaking": 1}
     assert speaker_source.calls == [(published.membership.user_id, published.membership.makerspace_id)]
     event.status = "completed"; event.save()
-    assert graph(published, moment)["count"] == 0  # explicit PUBLISHED-only contract
+    assert graph(published, moment)["families"] == {"speaking": 1}  # a talk stays after its event is completed
+    event.status = "cancelled"; event.save()
+    assert graph(published, moment)["count"] == 0
     event.status = "published"; event.save()
     speaker_source.rows.clear()  # corrected/unlinked/purged contributions vanish immediately
     assert graph(published, moment)["count"] == 0

@@ -211,9 +211,15 @@ type (`schemas/safety.profile.json`: `auto_off_idle_minutes`, `require_area_clea
 `auto_apply_terminal` lives (`schemas/safety.config.json`): off by default, so every terminal report waits for staff; on, a
 clean (completed) report goes straight through the workflow, and a failed one still goes to review. The setting is audited.
 The sweep warns the member five minutes before `max_session_minutes`, then ends the session through the session service
-(stop reason `max_length`) and queues `control power off`, exactly like idle auto-off. The sweep also runs in a
+(stop reason `max_length`) and queues `control power off`, exactly like idle auto-off. If your bridge answers `failed`, or
+does not fetch the command in time, a new power off is queued: ten minutes after the last one, and after six tries every
+hour. While your bridge is offline nothing piles up; the next power off waits until it is heard again. This ends when a power
+off succeeds, when you report `power: "off"`, or when somebody uses the machine again (power on, `resume`, a new job, a new
+session, or its own button, which the server knows only from your `power` reports). More than a day after the session it
+is sent only while you report `idle`. The sweep also runs in a
 read-only space (it only powers a machine off or ends a session, which protects people). In a paused space and during a
-backup only idle auto-off runs, and no session is ended. Your status reports are refused there, so a paused space goes by
+backup only idle auto-off runs, and no session is ended. A session that is still open there blocks idle auto-off until it
+has passed its longest allowed time; after that it no longer counts, but it stays open until the space is back. Your status reports are refused there, so a paused space goes by
 your last report and a backup only by one of the last five minutes. A machine that somebody switches on again gets the full
 idle time first. **People can always stop a machine**: `pause`, `cancel`, power off and `clear` are
 accepted, leased and acknowledged while a space is paused, read-only or being backed up, and nothing else is. A bridge

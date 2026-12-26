@@ -22,6 +22,7 @@ OPS = {
     "in": lambda value, wanted: value in wanted, "gt": lambda value, wanted: value is not None and value > wanted,
     "lte": lambda value, wanted: value is not None and value <= wanted,
     "gte": lambda value, wanted: value is not None and value >= wanted,
+    "isnull": lambda value, wanted: (value is None) is wanted,
     "contains": lambda value, wanted: all(item in value for item in wanted),
 }
 

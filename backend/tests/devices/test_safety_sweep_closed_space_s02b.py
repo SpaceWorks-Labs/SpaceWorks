@@ -81,9 +81,19 @@ def test_an_idle_machine_is_switched_off_in_every_state_but_a_move(sweep, space,
 def test_a_session_that_runs_is_neither_ended_nor_cut_off_in_a_closed_space(sweep, space):
     lab, run = sweep
     lab.session()
-    lab.later(4 if space == "backup" else 60)
+    lab.later(4 if space == "backup" else 25)
     counts = run(space)
     assert (counts["session_ended"], counts["auto_off"], len(lab.sessions), lab.bridge.commands) == (0, 0, 1, [])
+
+
+@pytest.mark.parametrize(("minutes", "off"), [(29, 0), (31, 1)])
+def test_a_forgotten_session_does_not_keep_a_machine_on_in_a_paused_space(sweep, minutes, off):
+    """screens-02b-r6 F4: the longest session is 30 minutes, and nobody is there to end it."""
+    lab, run = sweep
+    session = lab.session()
+    lab.later(minutes)
+    counts = run("paused")
+    assert (counts["session_ended"], counts["auto_off"], session.ended_at) == (0, off, None)
 
 
 @pytest.mark.parametrize("space", ["open", "read-only"])

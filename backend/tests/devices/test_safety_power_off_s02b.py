@@ -6,10 +6,11 @@ from types import SimpleNamespace
 import pytest
 
 from apps.devices import services_adapter_safety as safety
-from apps.devices.models import AdapterStatus
+from apps.audit.models import AuditLog
+from apps.devices.models import AdapterStatus, PrinterJob
 from apps.machines import sessions_service
-from apps.machines.models import MachineSession
-from tests.devices.adapter_command_store import Bridge
+from apps.machines.models import MachineSession, SupervisedSession
+from tests.devices.adapter_command_store import Bridge, _Live
 
 ON, OFF, MACHINE = {"on": True}, {"on": False}, 7
 
@@ -25,8 +26,10 @@ class Lab:
         self.status = AdapterStatus(binding=self.binding, makerspace=self.bridge.space, state="idle", payload={},
                                     observed_at=self.bridge.now, received_at=self.bridge.now)
         self.binding.status = self.status
-        rows = _Sessions(self.sessions)
-        monkeypatch.setattr(MachineSession, "objects", rows)
+        self.jobs, self.supervised = [], []
+        for model, rows in ((MachineSession, self.sessions), (PrinterJob, self.jobs), (SupervisedSession, self.supervised)):
+            monkeypatch.setattr(model, "objects", _Live(rows))
+        monkeypatch.setattr(AuditLog, "objects", _Logs(self.bridge.audits))
         monkeypatch.setattr(safety, "lock_tenant", lambda pk: self.bridge.space)
         monkeypatch.setattr(safety, "type_defaults", lambda binding: {})
         monkeypatch.setattr(safety, "effective_max_seconds", lambda binding, machine: config["max_session_minutes"] * 60)
@@ -36,10 +39,12 @@ class Lab:
 
     def _stop(self, session, **kwargs):
         self.ended.append(session)
-        self.sessions.remove(session)
+        session.ended_at, session.stop_reason = kwargs["at"], kwargs["reason"]
 
     def report(self, state="idle", power=None):
         payload = {} if power is None else {"power": power}
+        on_at = safety.track_switched_on(self.status, self.bridge.now, power)
+        payload |= {} if on_at is None else {"switched_on_at": on_at}
         since = safety.track_idle(self.status, state, self.bridge.now, power)
         self.status.state, self.status.payload = state, payload | ({} if since is None else {"idle_since": since})
         self.status.observed_at = self.status.received_at = self.bridge.now
@@ -54,7 +59,8 @@ class Lab:
         return row
 
     def session(self):
-        row = SimpleNamespace(pk=3, started_at=self.bridge.now, machine=None)
+        row = SimpleNamespace(pk=len(self.sessions) + 3, started_at=self.bridge.now, ended_at=None, stop_reason="",
+                              machine_id=MACHINE, machine=None)
         self.sessions.append(row)
         return row
 
@@ -74,20 +80,13 @@ class Lab:
             self.bridge.commands[-1].created_at = self.bridge.now
 
 
-class _Sessions(list):
-    def __init__(self, rows):
-        self.live = rows
+class _Logs:
+    def __init__(self, audits):
+        self.audits = audits
 
-    def filter(self, **lookups):
-        return self
-
-    select_related = lambda self, *names: self  # noqa: E731
-
-    def exists(self):
-        return bool(self.live)
-
-    def __iter__(self):
-        return iter(list(self.live))
+    def filter(self, *, action, meta__step, **_lookups):
+        found = any(name == action and meta["step"] == meta__step for name, meta in self.audits)
+        return SimpleNamespace(exists=lambda: found)
 
 
 def test_a_machine_switched_on_again_is_switched_off_when_the_session_ends(monkeypatch):

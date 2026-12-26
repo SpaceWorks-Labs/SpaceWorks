@@ -80,10 +80,21 @@ def track_idle(previous, state, observed, power=None):
     """
     if state != "idle":
         return None
-    switched_on = previous is not None and previous.payload.get("power") == "off" and power == "on"
-    if previous is not None and previous.state == "idle" and previous.payload.get("idle_since") and not switched_on:
+    if (previous is not None and previous.state == "idle" and previous.payload.get("idle_since")
+            and not _switched_on(previous, power)):
         return previous.payload["idle_since"]
     return int(observed.timestamp())
+
+
+def _switched_on(previous, power):
+    return previous is not None and previous.payload.get("power") == "off" and power == "on"
+
+
+def track_switched_on(previous, observed, power):
+    """The ``switched_on_at`` stamp the status store keeps: when a machine that was off last reported on (else None)."""
+    if _switched_on(previous, power):
+        return int(observed.timestamp())
+    return previous.payload.get("switched_on_at") if previous is not None else None
 
 
 def effective_max_seconds(binding, machine):
@@ -124,13 +135,19 @@ def _already_off(binding, now, since=None):
                 and status.observed_at > last.completed_at)  # switched on again with its own button
 
 
-def _member_present(binding):
+def _member_present(binding, now, *, closed=False):
+    """Whether a session is open. A closed space ends none, so there one past its longest time counts for nobody."""
     from apps.machines.models import MachineSession
-    return binding.machine_id is not None and MachineSession.objects.filter(
-        machine_id=binding.machine_id, ended_at__isnull=True).exists()
+    if binding.machine_id is None:
+        return False
+    sessions = MachineSession.objects.filter(machine_id=binding.machine_id, ended_at__isnull=True)
+    if closed:
+        sessions = sessions.filter(
+            started_at__gt=now - timedelta(seconds=effective_max_seconds(binding, binding.machine)))
+    return sessions.exists()
 
 
-def power_off_if_idle(binding, now):
+def power_off_if_idle(binding, now, *, closed=False):
     """Queue ``control power off`` for an idle, unattended machine whose idle stretch exceeded the configured minutes."""
     minutes = config_of(binding).get("auto_off_idle_minutes")
     if not minutes or "control" not in binding.capabilities or binding.status.state != "idle":
@@ -142,7 +159,7 @@ def power_off_if_idle(binding, now):
     last = _last_power(binding)
     if last is not None and last.params.get("on") is not False:  # who switched it on gets the full time to begin
         since = max(since, (last.completed_at or last.created_at).timestamp())
-    if now.timestamp() - since < minutes * 60 or _member_present(binding):
+    if now.timestamp() - since < minutes * 60 or _member_present(binding, now, closed=closed):
         return False
     began = datetime.fromtimestamp(since, dt_timezone.utc)
     offs = _power_commands(binding).filter(params__on=False, created_at__gte=began)
@@ -232,7 +249,11 @@ def _sweep_binding(binding, now, counts, *, closed):
         ended, warned = _safety_step(binding, "session_limits", enforce_session_limits, binding, now) or (0, 0)
         counts["session_ended"] += ended
         counts["ending_soon"] += warned
-    counts["auto_off"] += bool(_safety_step(binding, "idle_power_off", power_off_if_idle, binding, now))
+        from apps.devices.services_adapter_session_off import power_off_after_limit
+        counts["auto_off"] += bool(_safety_step(
+            binding, "max_session_power_off", power_off_after_limit, binding, now))
+    counts["auto_off"] += bool(_safety_step(
+        binding, "idle_power_off", power_off_if_idle, binding, now, closed=closed))
 
 
 def sweep_safety(*, now=None):

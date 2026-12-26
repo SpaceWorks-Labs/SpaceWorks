@@ -20,7 +20,7 @@ from apps.devices.models import AdapterBinding, AdapterEvent, AdapterProfile, Ad
 from apps.devices import services_adapter_detect as detect
 from apps.devices import services_adapter_history as history
 from apps.devices.report_replay import binding_generation, intent_sha256, receipt_key_matches, scoped_receipt, target_audits, validation_before_lookup
-from apps.devices.services_adapter_safety import track_idle
+from apps.devices.services_adapter_safety import track_idle, track_switched_on
 from apps.devices.services_offline import record_activity_locked
 from apps.devices.services_adapter_core import MAX_ITEMS, AdapterError, check, check_storage_envelope
 
@@ -105,9 +105,9 @@ def _store_one(binding, item, now, observed):
     if current is not None and now - current.received_at < timedelta(seconds=MIN_INTERVAL_SECONDS):
         return "throttled"
     payload = {key: value for key, value in item.items() if key not in ("binding_id", "observed_at", "state")}
-    idle_since = track_idle(current, item["state"], observed, item.get("power"))  # server-kept: when the idle stretch began
-    if idle_since is not None:
-        payload["idle_since"] = idle_since
+    stamps = {"idle_since": track_idle(current, item["state"], observed, item.get("power")),  # server-kept
+              "switched_on_at": track_switched_on(current, observed, item.get("power"))}
+    payload.update({name: stamp for name, stamp in stamps.items() if stamp is not None})
     if current is not None and "area_clear" not in payload and "area_clear" in current.payload:
         payload["area_clear"] = current.payload["area_clear"]  # the confirmation survives ordinary status reports
     AdapterStatus.objects.update_or_create(binding=binding, defaults={

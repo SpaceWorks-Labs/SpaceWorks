@@ -53,7 +53,10 @@ def test_new_holder_accepts_the_waiver_and_answers_and_nothing_carries_over(djan
         accepted = client.post(url, {**consent, "custom_answers": {"diet": "Vegan"}}, format="json")
     assert accepted.status_code == 201, accepted.data
     registration.refresh_from_db()
-    assert registration.member == friend and registration.custom_answers == {"diet": "Vegan"}
+    assert registration.member == friend
+    # Answers are stored as a versioned snapshot; only the new holder's own words are in it.
+    assert [(row["id"], row["value"]) for row in registration.custom_answers["answers"]] == [("diet", "Vegan")]
+    assert "former holder" not in json.dumps(registration.custom_answers)
     assert registration.host_waiver_id == waiver.pk and registration.host_waiver_accepted_at
 
 

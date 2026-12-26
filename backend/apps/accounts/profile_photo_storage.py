@@ -18,7 +18,7 @@ from apps.accounts.models_profile_photo import AccountProfilePhoto
 from apps.audit import services as audit
 from apps.evidence import storage
 from apps.maker_formats import normalise_declared_mime
-from apps.makerspaces.purge_object_receipts import record_released_files
+from apps.makerspaces.purge_object_receipts import record_released_files, was_released
 
 # Decision 2099: the consent text version the web shows (`photoConsentVersion.ts`). A new text is a new version, added
 # here before any client sends it; an unknown version is refused, never stored. The earlier label `2026-11` names
@@ -82,6 +82,8 @@ def finalize(user, *, object_key, consent, crop=None, consent_version=PROFILE_PH
     existing = AccountProfilePhoto.objects.select_for_update().filter(user=user).first()
     if existing is not None and existing.object_key == object_key:
         return existing
+    if was_released(object_key):  # a second use of an old upload link, while the sweep may still delete that key
+        raise ValidationError({"object_key": [gettext("Upload not found; upload the photo first.")]})
     staging = storage.staging_key(object_key)
     size = storage.object_size(staging)
     if not size:

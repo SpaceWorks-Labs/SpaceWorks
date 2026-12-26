@@ -1,16 +1,19 @@
 """A purge or a rollback never deletes a file that another row or import still names (servability-r2 F1)."""
 from contextlib import nullcontext
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import UUID
 
 import pytest
 from botocore.exceptions import ClientError
+from django.db import DatabaseError
 from django.db.models.query import QuerySet
 from django.utils import timezone
 
 from apps.makerspaces import purge_object_receipts, purge_object_references
 from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
+from apps.storage_capabilities.contracts import CapabilityError
 from apps.tenant_migration import object_import, object_storage
 from apps.tenant_migration.models import TenantImportObject
 from apps.tenant_rls.context import Binding, bind, capability_context, current, tenant_context
@@ -106,7 +109,7 @@ def receipts(monkeypatch, buckets):
     """The real receipt functions over one due receipt, with what they write and delete."""
     row = TenantPurgeObjectReceipt(pk=1, storage_endpoint="http://store", bucket="pictures", object_key=KEY,
                                    next_reconcile_at=timezone.now())
-    seen = SimpleNamespace(row=row, rows=[row], written=[], deleted=[], stored=set())
+    seen = SimpleNamespace(row=row, rows=[row], written=[], deleted=[], stored=set(), old_versions=set())
     due = SimpleNamespace(order_by=lambda *_a: SimpleNamespace(values_list=lambda *_a: [
         (row.pk, row.bucket, row.object_key) for row in seen.rows]))
     locked = SimpleNamespace(filter=lambda **kw: SimpleNamespace(
@@ -120,7 +123,7 @@ def receipts(monkeypatch, buckets):
     monkeypatch.setattr(purge_object_receipts, "DeploymentRecoveryState", SimpleNamespace(
         Mode=SimpleNamespace(NORMAL="normal"),
         objects=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(exists=lambda: True))))
-    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: StoreClient(seen.stored))
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: StoreClient(seen.stored, seen.old_versions))
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions", lambda _client, *, bucket, key: (
         seen.deleted.append((bucket, key)), SimpleNamespace(absence_confirmed=True))[1])
     return seen
@@ -158,7 +161,7 @@ def test_a_repeat_is_asked_once_for_the_whole_batch(monkeypatch, receipts, repea
         last_reconciled_at=now if repeated else None) for pk in range(1, 101)]
     monkeypatch.setattr(purge_object_references, "named_query", lambda _kind, keys: asked.append(keys) or ["3.png"])
     assert purge_object_receipts.reconcile_purge_objects(now=now) == 99
-    assert len(receipts.deleted) == 99 and ("pictures", "3.png") not in receipts.deleted
+    assert len(receipts.deleted) == (0 if repeated else 99) and ("pictures", "3.png") not in receipts.deleted
     assert len(asked) == (questions if repeated else questions - 1)  # 3.png is held already
 
 
@@ -190,12 +193,41 @@ def test_a_repeat_deletes_bytes_that_nobody_names(monkeypatch, receipts):
     assert purge_object_receipts.reconcile_purge_objects() == 1 and receipts.deleted == [("pictures", KEY)]
 
 
-@pytest.mark.parametrize("keeps_versions", [True, False])
-def test_a_repeat_without_bytes_only_removes_old_versions(monkeypatch, receipts, keeps_versions):
-    asked = _repeat(receipts, monkeypatch)
-    monkeypatch.setattr(purge_object_receipts, "deletion_contract", lambda *_args: not keeps_versions)
-    assert purge_object_receipts.reconcile_purge_objects() == 1
-    assert len(asked) == 1 and bool(receipts.deleted) is keeps_versions
+@pytest.mark.parametrize("old_version, named, deletes", [(False, False, False), (True, False, True), (True, True, False)])
+def test_a_repeat_deletes_only_what_is_stored_and_asks_first(monkeypatch, receipts, old_version, named, deletes):
+    """With nothing stored nothing is deleted, so a restore that uploads right after the look keeps its file."""
+    asked = _repeat(receipts, monkeypatch, later=(KEY,) if named else ())
+    receipts.old_versions.update({("pictures", KEY)} if old_version else ())
+    assert purge_object_receipts.reconcile_purge_objects() == int(not named)
+    assert len(asked) == 1 + old_version and bool(receipts.deleted) is deletes
+
+
+@pytest.mark.parametrize("later_fails", [False, True])
+def test_one_bad_receipt_never_stops_the_rest(monkeypatch, receipts, later_fails):
+    """The oldest receipt comes first in every run, so an error that ends the run would starve all the others."""
+    now, real = timezone.now(), purge_object_receipts._reconcile_one
+    refused, update = Mock(side_effect=DatabaseError), Mock(side_effect=DatabaseError if later_fails else None)
+    receipts.rows[:] = [TenantPurgeObjectReceipt(
+        pk=pk, storage_endpoint="http://store", bucket="pictures", object_key=f"{pk}.png", next_reconcile_at=now)
+        for pk in (1, 2, 3)]
+    monkeypatch.setattr(purge_object_references, "named_query", lambda *_args: [])
+    monkeypatch.setattr(purge_object_receipts, "_reconcile_one", lambda pk, *args, **kw: (
+        refused() if pk == 2 else real(pk, *args, **kw)))
+    monkeypatch.setattr(purge_object_receipts, "transaction", SimpleNamespace(atomic=nullcontext))
+    due = TenantPurgeObjectReceipt.objects.filter()
+    monkeypatch.setattr(TenantPurgeObjectReceipt.objects, "filter", lambda **kw: (
+        SimpleNamespace(update=update) if kw == {"pk": 2} else due))
+    assert purge_object_receipts.reconcile_purge_objects(now=now) == 2
+    assert receipts.deleted == [("pictures", "1.png"), ("pictures", "3.png")]
+    update.assert_called_once_with(next_reconcile_at=now + timedelta(hours=1))
+
+
+def test_a_fenced_attempt_still_stops_the_run(monkeypatch, receipts):
+    monkeypatch.setattr(purge_object_references, "named_query", lambda *_args: [])
+    monkeypatch.setattr(purge_object_receipts, "_reconcile_one",
+                        Mock(side_effect=CapabilityError("storage_attempt_fenced")))
+    with pytest.raises(CapabilityError):
+        purge_object_receipts.reconcile_purge_objects()
 
 
 def test_a_store_that_does_not_answer_clearly_deletes_nothing(monkeypatch, receipts):

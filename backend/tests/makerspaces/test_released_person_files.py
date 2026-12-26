@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.accounts import profile_photo_storage
 from apps.makerspaces import profile_images, purge_object_receipts, purge_object_references
@@ -67,10 +68,10 @@ def test_no_key_no_receipt(written):
 @pytest.mark.parametrize("answer, named, ends", [("gone", False, True), ("refused", False, False), ("gone", True, False)])
 def test_the_sweep_tries_until_the_picture_is_gone(monkeypatch, written, answer, named, ends):
     purge_object_receipts.record_released_files(FACE)
-    row, = written
-    now, ended, tried = row.next_reconcile_at, [], []
-    monkeypatch.setattr(TenantPurgeObjectReceipt, "save", lambda self, **_kw: None)
-    monkeypatch.setattr(TenantPurgeObjectReceipt, "delete", lambda self: ended.append(self))
+    (row,), changed = written, set()
+    now, tried = row.next_reconcile_at, []
+    # A real `delete()` would need a database and fail here; on PostgreSQL a trigger refuses it.
+    monkeypatch.setattr(TenantPurgeObjectReceipt, "save", lambda self, *, update_fields: changed.update(update_fields))
     found = SimpleNamespace(filter=lambda **_kw: SimpleNamespace(first=lambda: row))
     monkeypatch.setattr(TenantPurgeObjectReceipt, "objects", SimpleNamespace(select_for_update=lambda **_kw: found))
     monkeypatch.setattr(purge_object_references, "named_query", lambda _kind, keys: list(keys) if named else [])
@@ -78,8 +79,32 @@ def test_the_sweep_tries_until_the_picture_is_gone(monkeypatch, written, answer,
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions", lambda _client, *, bucket, key: (
         tried.append((bucket, key)), SimpleNamespace(absence_confirmed=answer == "gone"))[1])
     assert purge_object_receipts._reconcile_one.__wrapped__(1, now, held=False) is ends
-    assert ended == ([row] if ends else []) and tried == ([] if named else [("files", FACE)])
-    assert ends or row.next_reconcile_at > now  # asked or tried again later
+    assert tried == ([] if named else [("files", FACE)])
+    assert changed <= {"next_reconcile_at", "last_reconciled_at"}  # all that the trigger of migration 0167 allows
+    assert (row.next_reconcile_at == purge_object_receipts.DONE) is ends  # or it is asked or tried again later
+    assert row.next_reconcile_at > now and (row.last_reconciled_at == now) is ends
+
+
+@pytest.mark.parametrize("call", ["face", "picture"])
+def test_a_released_key_is_never_taken_again(monkeypatch, settings, call):
+    """An old upload link still works for a while. The new row and the sweep's delete of that key would race."""
+    settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET = "files", "pictures"
+    released = {("files", FACE), ("pictures", PICTURE)}
+    monkeypatch.setattr(TenantPurgeObjectReceipt, "objects", SimpleNamespace(filter=lambda **kw: SimpleNamespace(
+        exists=lambda: (kw["bucket"], kw["object_key"]) in released)))
+    locked = SimpleNamespace(select_for_update=lambda: SimpleNamespace(
+        filter=lambda **_kw: SimpleNamespace(first=lambda: None), get=lambda **_kw: holder))
+    holder = type("Holder", (), {"objects": locked, "pk": 3, "avatar_key": ""})()
+    monkeypatch.setattr(profile_photo_storage, "AccountProfilePhoto", SimpleNamespace(objects=locked))
+    monkeypatch.setattr("apps.accounts.account_obligations.lock_obligation_owner", lambda user: user)
+    monkeypatch.setattr(profile_photo_storage.storage, "object_size", lambda _key: pytest.fail("went on"))
+    monkeypatch.setattr(profile_images.public_image_storage, "object_size", lambda _key: 5)
+    monkeypatch.setattr(profile_images.public_image_storage, "public_image_key_in_use", lambda *_args, **_kw: False)
+    with pytest.raises(ValidationError, match="Upload not found"):
+        if call == "face":
+            profile_photo_storage.finalize.__wrapped__(SimpleNamespace(pk=3), object_key=FACE, consent=True)
+        else:
+            profile_images._swap(holder, holder, "avatar_key", PICTURE)
 
 
 @pytest.mark.parametrize("file, functions", FORGETS_A_PICTURE.items())

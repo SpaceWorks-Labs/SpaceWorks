@@ -34,8 +34,7 @@ def claim(monkeypatch, settings):
             get=found.get, select_for_update=lambda: found,
             extra=lambda **_kw: SimpleNamespace(get=lambda **_kw: SimpleNamespace(claim_version="1"))))
         monkeypatch.setattr(EvidencePhoto, "objects", SimpleNamespace(select_for_update=lambda **_kw: nobody))
-        monkeypatch.setattr(storage_reservation_uploads, "lock_makerspace_rows",
-                            lambda *_args, **_kw: SimpleNamespace(first=lambda: space))
+        monkeypatch.setattr(storage_reservation_uploads, "_lock_space", lambda *_args, **_kw: space)
         return storage_reservation_uploads._claim_upload.__wrapped__(1, now=now, cancel=False, held=held)
 
     return run
@@ -105,9 +104,9 @@ def test_a_recheck_uses_the_answer_of_the_sweep_and_a_first_delete_does_not(clai
 
 
 @pytest.mark.parametrize("back, named, deleted", [
-    (False, True, EVERY_FILE), (True, True, {("files", STAGED)}), (True, False, EVERY_FILE)])
+    (False, True, set()), (True, True, set()), (True, False, {("pictures", KEY)})])
 def test_a_recheck_asks_again_for_a_file_that_came_back(monkeypatch, settings, back, named, deleted):
-    """Without bytes nothing can be lost, so nothing is asked: only old versions go."""
+    """Where nothing is stored nothing is deleted or asked, so an upload that lands right then keeps its file."""
     settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET = "files", "pictures"
     asked, gone = [], set()
     monkeypatch.setattr(purge_object_references, "named_query", lambda kind, keys: asked.append(kind) or (
@@ -120,3 +119,17 @@ def test_a_recheck_asks_again_for_a_file_that_came_back(monkeypatch, settings, b
         gone.add((bucket, key)), SimpleNamespace(absence_confirmed=True))[1])
     assert storage_reservation_uploads.cleanup_upload(1, held=set())
     assert gone == deleted and bool(asked) is back
+
+
+@pytest.mark.parametrize("alive", [True, False])
+def test_a_living_space_is_locked_for_writing_and_a_purged_one_is_not(monkeypatch, alive):
+    """Write admission refuses a space without a row, so asking for it always would end the clean-up after a purge."""
+    asked, space = [], object() if alive else None
+    monkeypatch.setattr(storage_reservation_uploads, "Makerspace", SimpleNamespace(
+        objects=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(exists=lambda: alive))))
+    monkeypatch.setattr(storage_reservation_uploads, "lock_makerspace_rows", lambda ids, **options: (
+        asked.append((ids, options)), SimpleNamespace(first=lambda: space))[1])
+    assert storage_reservation_uploads._lock_space(7, nowait=True) is space
+    (ids, options), = asked
+    assert ids == (7,) and options["role"] == ("write" if alive else "lock_only")
+    assert options["archived_cleanup"] == (7,) and options["nowait"]

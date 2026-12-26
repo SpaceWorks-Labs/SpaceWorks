@@ -19,7 +19,7 @@ from apps.core.ascii_int import ascii_int
 from apps.core.lock_order import lock_makerspace_rows
 from apps.inventory import public_image_storage
 from apps.makerspaces import limits
-from apps.makerspaces.purge_object_receipts import record_released_files
+from apps.makerspaces.purge_object_receipts import record_released_files, was_released
 
 IMAGE_KIND = "member"
 # [auto, 243] A membership-less account has no home space to mint `member/<space_id>/...` in, so its
@@ -89,6 +89,9 @@ def _swap(profile, holder, field, object_key, *, project=None):
         account_project_id=project.pk if project else None,
     ):
         raise ValidationError({"object_key": gettext("This image is already in use.")})
+    # The storage reservation of a space's upload is already spent. An account's upload has none, so its receipt answers.
+    if object_key and space is None and was_released(object_key, public=True):
+        raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
     if object_key and space is not None:
         limits.charge_upload(space, new_size or 0, object_key=object_key)
     if old_key:

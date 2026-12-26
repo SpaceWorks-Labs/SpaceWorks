@@ -10,8 +10,9 @@ from django.utils import timezone
 
 from apps.core.lock_order import lock_makerspace_rows
 from apps.audit.services import record
+from .models import Makerspace
 from .models_storage_reservations import StorageQuotaReservation as Reservation
-from .purge_object_receipts import bytes_are_back
+from .purge_object_receipts import still_stored
 from .purge_object_references import held_objects
 
 # Owner decision O2 (line-spaces-03-r2): receipts re-check every 360 minutes; a failed or
@@ -23,7 +24,7 @@ FAILURE_BACKOFF_MINUTES = 720
 def cleanup_upload(reservation_id, *, now=None, cancel=False, held=None):
     """Claim in a short transaction, delete with no row lock held, then record the result under the lock.
 
-    ``held``: the sweep's one answer for all receipts of purged spaces. It is enough for a recheck without bytes.
+    ``held``: the sweep's one answer for all receipts of purged spaces. It is enough for a recheck that finds nothing stored.
     """
     from apps.evidence import storage
     from apps.object_storage import delete_all_versions
@@ -36,9 +37,10 @@ def cleanup_upload(reservation_id, *, now=None, cancel=False, held=None):
     try:
         client = storage._client()
         if held is not None and row.released:
-            # Somebody can have put a file and its row back after that answer, as a space restore does.
-            back = {file for file in keys if bytes_are_back(client, *file)}
-            keys = keys - held_objects(back) if back else keys
+            # Somebody can have put a file and its row back after that answer, as a space restore does. Where nothing is
+            # stored nothing is deleted, so an upload that lands right now is safe.
+            keys = {file for file in keys if still_stored(client, *file)}
+            keys = keys - held_objects(keys) if keys else keys
         for bucket, key in sorted(keys):
             if not delete_all_versions(client, bucket=bucket, key=key).absence_confirmed:
                 raise storage.StorageUnavailable("Upload deletion was not confirmed.")
@@ -49,6 +51,13 @@ def cleanup_upload(reservation_id, *, now=None, cancel=False, held=None):
     return True
 
 
+def _lock_space(space_id, *, nowait=False):
+    """The space, admitted for writing, because the clean-up writes its rows and audit log. An archived space is still
+    cleaned. A purged one has no row left to admit: only its receipt goes on, and the answer is None."""
+    role = "write" if Makerspace.objects.filter(pk=space_id).exists() else "lock_only"
+    return lock_makerspace_rows((space_id,), role=role, no_key=True, nowait=nowait, archived_cleanup=(space_id,)).first()
+
+
 @transaction.atomic
 def _claim_upload(reservation_id, *, now, cancel, held=None):
     from django.conf import settings
@@ -57,7 +66,7 @@ def _claim_upload(reservation_id, *, now, cancel, held=None):
 
     found = Reservation.objects.get(pk=reservation_id)
     # The sweeper retries busy fences, tenants and evidence rows on a later pass.
-    space = lock_makerspace_rows((found.makerspace_id,), role="lock_only", no_key=True, nowait=True).first()
+    space = _lock_space(found.makerspace_id, nowait=True)
     photo = EvidencePhoto.objects.select_for_update(nowait=True).filter(object_key=found.object_key).first()
     finalization = None
     if photo is not None:
@@ -112,7 +121,7 @@ def _finish_upload(receipt, version, now):
     from apps.evidence import storage
     from .storage_reservations import claimed_receipt
 
-    space = lock_makerspace_rows((receipt.makerspace_id,), role="lock_only", no_key=True).first()
+    space = _lock_space(receipt.makerspace_id)
     row = claimed_receipt(receipt, version)
     if row is None:
         raise storage.StorageUnavailable("Upload deletion claim changed.")

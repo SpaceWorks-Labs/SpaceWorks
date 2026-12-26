@@ -1,11 +1,11 @@
 """Reconcile the exact storage keys retained by committed tenant purges, and single files whose last row went."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as datetime_timezone
 import logging
 
 from botocore.exceptions import ClientError
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
 from apps.backup.models import DeploymentRecoveryState
@@ -13,13 +13,16 @@ from apps.evidence import storage
 from apps.inventory.public_image_promotion import is_missing_object
 from apps.object_storage import delete_all_versions, deletion_contract
 from apps.storage_capabilities.budget import raise_if_fenced
+from apps.storage_capabilities.deletion import exact_versions, version_pages
 from .models_purge_receipts import TenantPurgeObjectReceipt
 from .purge_object_references import ObjectUseUnknown, held_objects
 from .models_storage_reservations import StorageQuotaReservation
 
 logger = logging.getLogger(__name__)
-# The space number of a receipt for single files. It ends once its file is gone; those of a purged space never end.
+# The space number of a receipt for single files. It is done once its file is gone; those of a purged space never are.
 NO_SPACE = 0
+# When a done receipt is due again: never. A trigger (migration 0167) refuses every DELETE and lets only the two times change.
+DONE = datetime(9999, 1, 1, tzinfo=datetime_timezone.utc)
 
 
 def _one_purge_at_a_time():
@@ -74,6 +77,12 @@ def record_released_files(*keys, public=False):
     ])
 
 
+def was_released(object_key, *, public=False):
+    """Whether the sweep may still delete this key. A picture may not take it again: its new row and the delete would race."""
+    bucket = settings.PUBLIC_IMAGE_BUCKET if public else settings.AWS_STORAGE_BUCKET_NAME
+    return TenantPurgeObjectReceipt.objects.filter(bucket=bucket, object_key=object_key).exists()
+
+
 def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
     now = now or timezone.now()
     if not DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL).exists():
@@ -85,21 +94,42 @@ def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
     try:
         # One question for the whole batch: it reads up to 30 tables, some without an index, and receipts never end.
         held = held_objects({(bucket, key) for _pk, bucket, key in batch})
-        return sum(_reconcile_one(pk, now, held=(bucket, key) in held) for pk, bucket, key in batch)
     except ObjectUseUnknown:
         logger.exception("tenant_purge_object_use_unknown")  # The receipts stay due, so the next run asks again.
         return 0
+    done = 0
+    for pk, bucket, key in batch:
+        try:
+            done += _reconcile_one(pk, now, held=(bucket, key) in held)
+        except ObjectUseUnknown:
+            logger.exception("tenant_purge_object_use_unknown")
+            break
+        except Exception as exc:  # noqa: BLE001 -- the oldest receipt comes first in every run, so it must not stop the rest
+            raise_if_fenced(exc)
+            logger.exception("tenant_purge_object_receipt_failed", extra={"receipt_id": pk})
+            _try_later(pk, now)
+    return done
 
 
-def bytes_are_back(client, bucket, key):
-    """Whether a file that was deleted before is there again. An unclear answer raises, so nothing is deleted."""
+def _try_later(pk, now):
+    try:
+        with transaction.atomic():
+            TenantPurgeObjectReceipt.objects.filter(pk=pk).update(next_reconcile_at=now + timedelta(minutes=60))
+    except DatabaseError:
+        logger.exception("tenant_purge_object_receipt_stays_due", extra={"receipt_id": pk})
+
+
+def still_stored(client, bucket, key):
+    """Whether a file that was deleted before has bytes or old versions. An unclear answer raises, so nothing is deleted."""
     try:
         client.head_object(Bucket=bucket, Key=key)
+        return True
     except ClientError as exc:
-        if is_missing_object(exc):
-            return False
-        raise
-    return True
+        if not is_missing_object(exc):
+            raise
+    if deletion_contract(client, bucket):
+        return False  # a bucket that never kept versions
+    return any(exact_versions(page, key) for page in version_pages(client, bucket=bucket, prefix=key))
 
 
 def _keep(row, now):
@@ -119,7 +149,7 @@ def _reconcile_one(pk, now, *, held):
         return False
     # The batch answer can be minutes old, so ask again right before real bytes go. A first delete always takes bytes. A
     # repeat only does when somebody put the file back, as a space restore does: it commits its rows before it uploads,
-    # so whoever sees the bytes also sees the row. Without bytes the batch answer is enough.
+    # so whoever sees the bytes also sees the row. With nothing stored a repeat deletes nothing, so nobody is asked.
     repeat, file = row.last_reconciled_at is not None, {(row.bucket, row.object_key)}
     if held or not repeat and held_objects(file):
         return _keep(row, now)
@@ -128,11 +158,10 @@ def _reconcile_one(pk, now, *, held):
             raise storage.StorageUnavailable("Purge receipt storage endpoint has changed.")
         client = storage._client()
         try:
-            back = repeat and bytes_are_back(client, row.bucket, row.object_key)
-            if back and held_objects(file):
+            stored = not repeat or still_stored(client, row.bucket, row.object_key)
+            if repeat and stored and held_objects(file):
                 return _keep(row, now)
-            # Without bytes a repeat only removes old versions, and a bucket that never kept any has nothing left.
-            if not repeat or back or not deletion_contract(client, row.bucket):
+            if stored:
                 if not delete_all_versions(client, bucket=row.bucket, key=row.object_key).absence_confirmed:
                     raise storage.StorageUnavailable("Purge object absence was not confirmed.")
         finally:
@@ -146,10 +175,7 @@ def _reconcile_one(pk, now, *, held):
         row.next_reconcile_at = now + timedelta(minutes=60)
         row.save(update_fields=["next_reconcile_at"])
         return False
-    if row.source_makerspace_id_snapshot == NO_SPACE:
-        row.delete()
-        return True
-    row.next_reconcile_at = now + timedelta(hours=6)
+    row.next_reconcile_at = DONE if row.source_makerspace_id_snapshot == NO_SPACE else now + timedelta(hours=6)
     row.last_reconciled_at = now
     row.save(update_fields=["next_reconcile_at", "last_reconciled_at"])
     return True

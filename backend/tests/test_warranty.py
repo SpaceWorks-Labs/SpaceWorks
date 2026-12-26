@@ -121,7 +121,7 @@ def mock_warranty_storage(monkeypatch, *, size=123, content_type="application/pd
         lambda object_key: SimpleNamespace(size=size, content_type=content_type),
     )
     monkeypatch.setattr("apps.warranty.storage.presigned_get_url", lambda object_key, *, filename: "https://signed")
-    delete = Mock()
+    delete = Mock(return_value=True)  # storage confirms the object is gone
     monkeypatch.setattr("apps.warranty.storage.delete_object", delete)
     return delete
 
@@ -856,7 +856,7 @@ def test_warranty_document_keys_are_collected_for_makerspace_purge():
 def test_cascade_delete_of_host_removes_warranty_document_object(
     monkeypatch, django_capture_on_commit_callbacks
 ):
-    delete = Mock()
+    delete = Mock(return_value=True)  # storage confirms the object is gone
     monkeypatch.setattr("apps.warranty.storage.delete_object", delete)
     makerspace = make_space("warranty-cascade")
     asset = make_asset(makerspace)

@@ -4,6 +4,7 @@ from copy import copy
 from django.db import transaction
 from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
+from rest_framework.exceptions import NotFound
 
 from apps.audit.services import record
 from apps.core.lock_order import lock_makerspaces
@@ -48,7 +49,11 @@ def delete_to_buy_receipt_object(sender, instance, using, **kwargs):
                     logger.exception("procurement.receipt_delete_failed", extra={"makerspace_id": space.pk})
                     deleted = False
                 if deleted is not True:
-                    audit_space = space if type(space).objects.filter(pk=space.pk).exists() else None
+                    audit_space = space
+                    try:
+                        lock_makerspaces((space.pk,), role="write", using=using)
+                    except NotFound:  # gone, paused or archived: the platform's log keeps the receipt
+                        audit_space = None
                     record(None, "procurement.receipt_delete_failed", makerspace=audit_space, target=deleted_row,
                            meta={"receipt_id": deleted_row.pk, "size_bytes": size, "object_key": key,
                                  "makerspace_id": space.pk}, using=using)

@@ -14,7 +14,7 @@ from datetime import timedelta
 
 from celery import shared_task
 from django.db import transaction
-from django.db.models import Case, CharField, DurationField, Exists, ExpressionWrapper, OuterRef, When
+from django.db.models import Case, CharField, DurationField, Exists, ExpressionWrapper, OuterRef, Subquery, When
 from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
 
@@ -63,10 +63,14 @@ def missed_settlements(limit):
 
 def due_reminders(limit):
     defaults = ShopSettings()
-    days = Case(
-        When(reminders_sent=0, then=Coalesce("makerspace__shop_settings__first_reminder_days", defaults.first_reminder_days)),
-        default=Coalesce("makerspace__shop_settings__second_reminder_days", defaults.second_reminder_days),
-    )
+
+    def saved(field):
+        # A subquery, not a join: a filter turns a joined settings row into an inner join, so a space that
+        # never saved its shop settings would get no reminder.
+        row = ShopSettings.objects.filter(makerspace_id=OuterRef("makerspace_id")).values(field)[:1]
+        return Coalesce(Subquery(row), getattr(defaults, field))
+
+    days = Case(When(reminders_sent=0, then=saved("first_reminder_days")), default=saved("second_reminder_days"))
     delay = ExpressionWrapper(days * timedelta(days=1), output_field=DurationField())
     rows = _live(ShopOrder.objects.filter(status__in=ShopOrder.PAID_STATUSES, reminders_sent__lt=2,
                                           paid_at__lte=timezone.now() - delay))

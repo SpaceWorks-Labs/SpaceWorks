@@ -73,7 +73,12 @@ def finalize(event_id, *, actor, data, correction=False):
                     invalid(gettext("Finalize every selected judging round first."))
                 calculation = round_calculation(round)
                 if not calculation["coverage_complete"] and not round.coverage_exception_id:
-                    raise ProgrammeError("incomplete_coverage", gettext("Record an explicit coverage exception before finalization."))
+                    # An exception is recorded only while a round is finalized, and a finalized round is never
+                    # changed (e.g. a project disqualified and reinstated since): name the way that exists.
+                    raise ProgrammeError("incomplete_coverage", gettext(
+                        "Judging round %(round)s no longer has every review, for example after a project was "
+                        "disqualified and reinstated. A finalized round is not changed: judge in a new round, "
+                        "finalize it and select it instead.") % {"round": round.key})
                 calculations.append(calculation)
             awards = _awards(event, values["awards"], calculations, rounds)
             aggregate = {"rounds": [{"round_id": r.pk, **c} for r, c in zip(rounds, calculations)],

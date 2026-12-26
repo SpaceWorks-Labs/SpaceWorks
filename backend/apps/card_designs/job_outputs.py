@@ -127,11 +127,14 @@ def discard_part(key):
 
 def discard_parts(job_id):
     from django.db import transaction
-    from apps.core.lock_order import lock_audited_rows
+    from apps.core.lock_order import lock_makerspace_rows
     from .models import CardJob
 
     with transaction.atomic():
-        job = lock_audited_rows(CardJob.objects.filter(pk=job_id), role="write").first()
+        rows = CardJob.objects.filter(pk=job_id)
+        owners = tuple(rows.values_list("makerspace_id", flat=True))
+        list(lock_makerspace_rows(owners, role="write", no_key=True, archived_cleanup=owners))
+        job = rows.select_for_update().first()
         if job is None or not job.finished:
             return
         failed = []

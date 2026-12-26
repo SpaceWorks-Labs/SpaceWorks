@@ -42,6 +42,7 @@ def resume_card_jobs(limit=25):
     from .notifications import design_published
     from .staff_card_hooks import retry_staff_card_revocations
     from apps.makerspaces.servability import servable_q
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     resume_stuck(limit=bounded.rows(25))
@@ -52,7 +53,8 @@ def resume_card_jobs(limit=25):
     ).order_by("event_reconcile_due_at", "pk")
     counts = {"skipped": 0}
     for design_id, space_id in bounded.items(list(due_designs.values_list("pk", "makerspace_id")[:bounded.rows(limit)])):
-        with fanout_tenant_write(space_id, operation="card_design.event_reconcile", counts=counts) as allowed:
+        with (keep_going("card_design.event_reconcile", design_id=design_id),
+              fanout_tenant_write(space_id, operation="card_design.event_reconcile", counts=counts) as allowed):
             if allowed:
                 design_published(design_id)
     rows = CardJob.objects.filter(servable_q("makerspace"), state__in=("queued", "running")).filter(
@@ -73,7 +75,8 @@ def purge_expired_card_job_results(limit=200):
     from django.utils import timezone
     from rest_framework.exceptions import NotFound
 
-    from apps.core.lock_order import lock_audited_rows
+    from apps.core.lock_order import lock_makerspace_rows
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
     from .job_outputs import discard_parts
     from .jobs import RESULT_TTL
@@ -82,7 +85,8 @@ def purge_expired_card_job_results(limit=200):
     from .photo_batch_apply import expire_stalled
     from .storage import StorageUnavailable, delete
     expire_stalled(limit=bounded.rows(20))
-    purge_expired_batches(limit=bounded.rows(50))
+    with keep_going("card_photo_batches"):
+        purge_expired_batches(limit=bounded.rows(50))
     now = timezone.now()
     expired_result = Q(result_expires_at__lte=now) & ~Q(result_key="")
     rows = CardJob.objects.filter(expired_result | (Q(finished_at__lte=now - RESULT_TTL) & ~Q(parts=[])))
@@ -92,7 +96,10 @@ def purge_expired_card_job_results(limit=200):
             if job.result_key and job.result_expires_at and job.result_expires_at <= now:
                 with transaction.atomic():
                     candidate = CardJob.objects.filter(expired_result, pk=job.pk)
-                    locked = lock_audited_rows(candidate, role="write", skip_locked=True).first()
+                    # The people on these files are owed the deletion in an archived space too.
+                    list(lock_makerspace_rows((job.makerspace_id,), role="write", no_key=True,
+                                              archived_cleanup=(job.makerspace_id,)))
+                    locked = candidate.select_for_update(skip_locked=True).first()
                     if locked is not None:
                         try:
                             delete(locked.result_key)

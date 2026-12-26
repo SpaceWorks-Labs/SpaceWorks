@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.core.lock_order import lock_makerspaces, lock_related_makerspaces
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces, lock_related_makerspaces
 from apps.admin_api import bulk_import
 from apps.admin_api.models import BulkImportJob
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
@@ -19,13 +19,12 @@ IMPORT_PAYLOAD_RETENTION = timedelta(days=30)
 def purge_expired_import_payloads():
     """Keep job counts and status after deleting the source and detailed results."""
     from apps.audit.services import record
-    from apps.makerspaces.servability import servable_queryset
     from apps.operations.cloud_jobs import rotation
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     cutoff = timezone.now() - IMPORT_PAYLOAD_RETENTION
     expired = BulkImportJob.objects.filter(
-        makerspace_id__in=servable_queryset(), completed_at__lte=cutoff,
+        completed_at__lte=cutoff,
         status__in=(BulkImportJob.Status.COMPLETED, BulkImportJob.Status.FAILED),
     ).exclude(result__contains={"payload_expired": True}).filter(
         ~Q(upload="") | ~Q(rows=[]) | ~Q(mapping={}) | ~Q(result={}) | ~Q(error=""),
@@ -40,7 +39,8 @@ def purge_expired_import_payloads():
                 if not admitted:
                     continue
                 with transaction.atomic():
-                    lock_makerspaces((space_id,), role="write")
+                    # An archived space's import files expire like any other's.
+                    list(lock_makerspace_rows((space_id,), role="write", no_key=True, archived_cleanup=(space_id,)))
                     job = expired.select_for_update().filter(pk=job_id, makerspace_id=space_id).first()
                     if job is None:
                         continue

@@ -129,13 +129,13 @@ def run_canonical_retention(*, now=None, limit=BATCH_SIZE):
     # Shared cutover lock first: conversion, replay and verification checkpoints exclude us.
     with boundary():
         verified = cutover_state().reconciled_at is not None
-        tenants = rbac.scope_for_scheduled_work(Makerspace.objects.all(), field="pk").order_by("pk")
-        for space in tenants.iterator():
+        # Archived spaces too: what they still hold expires. The write gate skips a paused or moved one.
+        for space in Makerspace.objects.order_by("pk").iterator():
             try:
                 with fanout_tenant_write(space.pk, operation="canonical_retention", counts=counts) as permitted:
                     if not permitted:
                         continue
-                    eligible = expired_deliveries(rbac.scope_for_scheduled_work(
+                    eligible = expired_deliveries(rbac.scope_notification_policy(
                         NotificationDelivery.objects.all(), makerspace_id=space.pk), now,
                         mappings_verified=verified)
                     counts["deleted"] += _delete_delivery_batch(eligible, limit)

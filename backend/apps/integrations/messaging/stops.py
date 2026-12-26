@@ -66,6 +66,7 @@ def process_stop(event):
 
 def append_stop_consents(event):
     """Best effort ledger annotation; protection above never depends on a tenant gate."""
+    from rest_framework.exceptions import NotFound
     from apps.accounts.models import User
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
@@ -89,8 +90,8 @@ def append_stop_consents(event):
                 if not permitted:
                     continue
                 _append_stop_consent(event, space_id, user_id, phone)
-        except (SourceMigrationGateClosed, User.DoesNotExist):
-            continue
+        except (NotFound, SourceMigrationGateClosed, User.DoesNotExist):
+            continue  # an archived space sends nothing, so it has nothing to stop
 
 
 def _append_stop_consent(event, space_id, user_id, phone):

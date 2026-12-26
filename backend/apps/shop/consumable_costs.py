@@ -82,7 +82,9 @@ def _record_sale_cost(movement, snapshot, *, actor):
 def sweep_sale_costs(*, limit):
     from apps.audit.models import AuditLog
     from apps.machines.models_tracking import ConsumableCostRecord
+    from apps.makerspaces.servability import servable_queryset
     from apps.operations.cloud_jobs import bounded
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     costs = ConsumableCostRecord.objects.filter(
@@ -92,13 +94,15 @@ def sweep_sale_costs(*, limit):
         makerspace_id=OuterRef("makerspace_id"), action="shop.sale_cost_failed",
         target_type=ShopStockMovement._meta.label_lower, target_id=Cast(OuterRef("pk"), CharField()),
     ).order_by("-created_at", "-pk")
-    moves = ShopStockMovement.objects.filter(kind=ShopStockMovement.Kind.SALE, order__isnull=False).filter(
+    moves = servable_queryset(ShopStockMovement.objects.all(), relation="makerspace").filter(
+        kind=ShopStockMovement.Kind.SALE, order__isnull=False).filter(
         Exists(failures),
     ).exclude(Exists(costs)).exclude(Exists(failures.filter(
         created_at__gt=timezone.now() - timedelta(minutes=15),
     ))).annotate(snapshot=Subquery(failures.values("meta")[:1])).select_related("makerspace").order_by("pk")
     for move in bounded.page(moves[:limit], "shop-sale-costs"):
-        with fanout_tenant_write(move.makerspace_id, operation="shop_sale_cost_recovery", counts={}) as allowed:
+        with (keep_going("shop_sale_cost_recovery", movement_id=move.pk),
+              fanout_tenant_write(move.makerspace_id, operation="shop_sale_cost_recovery", counts={}) as allowed):
             if allowed:
                 from .models import ShopOrder
 

@@ -57,7 +57,10 @@ def collect_unattached(kind, owner_id):
 
 def _lock_page_owner(tenant, owner_id):
     if tenant:
-        return lock_makerspace_rows((owner_id,), role="write").first()
+        # Every caller only removes bytes, which an archived space owes too. A purged space has no row left to lock.
+        from .models import Makerspace
+        owners = tuple(Makerspace.objects.filter(pk=owner_id).values_list("pk", flat=True))
+        return lock_makerspace_rows(owners, role="write", archived_cleanup=owners).first()
     from apps.organizations.models import Organization
     return Organization.objects.select_for_update().filter(pk=owner_id).first()
 
@@ -226,10 +229,12 @@ def sweep(*, limit=100):
         job = Cleanup.objects.get(pk=pk)
         from .models import Makerspace
         if job.owner_kind in {"makerspace", "event"} and Makerspace.objects.filter(pk=job.owner_id).exists():
-            with fanout_tenant_write(job.owner_id, operation="public_page_asset_cleanup", counts=counts) as allowed:
+            with (_collect_owner(counts, job.owner_kind, job.owner_id),
+                  fanout_tenant_write(job.owner_id, operation="public_page_asset_cleanup", counts=counts) as allowed):
                 if not allowed:
                     continue
                 counts["deleted"] += int(clean_object(pk))
         else:
-            counts["deleted"] += int(clean_object(pk))
+            with _collect_owner(counts, job.owner_kind, job.owner_id):
+                counts["deleted"] += int(clean_object(pk))
     return counts

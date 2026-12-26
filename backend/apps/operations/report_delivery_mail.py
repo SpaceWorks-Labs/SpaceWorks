@@ -12,7 +12,8 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
+from apps.makerspaces.local_time import to_local
 from config.locale_resolution import override_for
 
 from .models_report_schedules import ReportDelivery
@@ -73,7 +74,7 @@ def prepare(log):
                        "Download (link valid about {hours}h): {url}").format(
             title=_title(schedule), name=schedule.makerspace.name, format=schedule.format.upper(),
             hours=max(settings.REPORT_DELIVERY_URL_TTL_SECONDS // 3600, 1),
-            url=signed_download_url(delivery.object_key, delivery.created_at.date()))
+            url=signed_download_url(delivery.object_key, to_local(schedule.makerspace, delivery.created_at).date()))
     render(log, subject=log.subject, text_body=text)
     return True
 
@@ -118,7 +119,8 @@ def finished(log):
 
 def give_up(delivery):
     """The file is about to go, so a mail that still waits can no longer carry a link."""
-    lock_makerspaces((delivery.schedule.makerspace_id,), role="write")
+    space_id = delivery.schedule.makerspace_id
+    list(lock_makerspace_rows((space_id,), role="write", no_key=True, archived_cleanup=(space_id,)))
     delivery = ReportDelivery.objects.select_for_update(of=("self",)).select_related("schedule__makerspace").filter(
         pk=delivery.pk).first()
     if delivery is not None and delivery.status == Status.WAITING:

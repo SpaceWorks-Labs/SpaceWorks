@@ -1,5 +1,5 @@
 """Prepare private report files off the request path, rechecking report authority."""
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import timedelta
 from itertools import islice
 import logging
@@ -16,7 +16,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import active_user
 from apps.audit.services import record
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.evidence.storage import StorageUnavailable
 from apps.managed_hosting.extra_quotas import check_extra_quota
 from apps.makerspaces.guards import require_module_locked
@@ -38,6 +38,7 @@ from .report_exports import _csv_lines, write_xlsx
 from .report_exports_provenance import actor_label, build_provenance, export_filters
 from .report_request_contract import _export_format, _grain_param, _report_filters
 from .report_subjects import authorize, require_report_action
+from .sweep_isolation import keep_going
 from .views_report_helpers import _date_range
 
 
@@ -243,15 +244,15 @@ def _run_locked_export(job_id, space_id):
 def sweep_export_jobs(now):
     jobs = ReportExportJob.objects.filter(status="queued", expires_at__gt=now).order_by("created_at", "pk")
     for job in bounded.page(jobs.only("pk")[:10], "queued-report-exports"):
-        run_export_job(job.pk)
+        with keep_going("report_export", job_id=str(job.pk)):
+            run_export_job(job.pk)
     expired = ReportExportJob.objects.filter(expires_at__lte=now).order_by("pk")
     for job in bounded.page(expired.only("pk", "makerspace")[:100], "expired-report-exports"):
-        try:
-            with report_file_write(job.makerspace_id, "report_delivery_retention"):
-                lock_makerspaces((job.makerspace_id,), role="write")
-                locked = expired.select_for_update(skip_locked=True).filter(pk=job.pk).first()
-                if locked is not None:
-                    record(None, "report.export_expired", makerspace=locked.makerspace, target=locked)
-                    locked.delete()
-        except SourceMigrationGateClosed:
-            continue
+        with keep_going("report_export_expiry", job_id=str(job.pk)), suppress(SourceMigrationGateClosed), \
+                report_file_write(job.makerspace_id, "report_delivery_retention"):
+            owners = (job.makerspace_id,)  # an archived space owes the deletion too
+            list(lock_makerspace_rows(owners, role="write", no_key=True, archived_cleanup=owners))
+            locked = expired.select_for_update(skip_locked=True).filter(pk=job.pk).first()
+            if locked is not None:
+                record(None, "report.export_expired", makerspace=locked.makerspace, target=locked)
+                locked.delete()

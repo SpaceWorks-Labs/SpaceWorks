@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows
 from .notification_attachment_sources import (
     DocumentDeliveryError, attachment_references, authorized_attachment, media_source_for, render_attachment, source_for,
     attachment_tenant_ids,
@@ -194,7 +195,8 @@ def cleanup_grants(limit=500, *, after_id=0):
                 if not allowed:
                     continue
                 with transaction.atomic():
-                    lock_notification_makerspaces((space_id, storage_space_id), role="write")
+                    owners = (space_id, storage_space_id)
+                    list(lock_makerspace_rows(owners, role="write", no_key=True, archived_cleanup=owners))
                     rows = rbac.scope_notification_policy(NotificationMediaGrant.objects.select_for_update(of=("self",)),
                         makerspace_id=space_id, field="delivery__makerspace_id").filter(
                             pk=pk, storage_makerspace_id=storage_space_id,

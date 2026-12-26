@@ -7,14 +7,14 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace
-from apps.makerspaces.servability import servable_queryset
 from apps.operations.cloud_jobs import bounded
 from apps.operations.models_report_schedules import ReportDelivery, ReportFileCleanup, ReportSchedule
 from apps.operations.report_delivery_mail import WAIT_LIMIT, give_up
 from apps.operations.report_delivery_storage import delete_report_object
+from apps.operations.sweep_isolation import keep_going
 from apps.space_controls.write_policy import fanout_context
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.gate_runtime import boundary_tenant_write, fanout_tenant_write
@@ -69,14 +69,13 @@ def _delete_scheduled_files(receipt_ids):
 
 def sweep_report_files(now, limit=100, *, delete_object=delete_report_object):
     queued = ReportFileCleanup.objects.values("object_key")
-    expired = ReportDelivery.objects.filter(
-        schedule__makerspace_id__in=servable_queryset(), expires_at__lte=now,
-    ).exclude(status=ReportDelivery.Status.WAITING, created_at__gt=now - WAIT_LIMIT,
+    # An archived space's files expire like any other's; the write gate below skips a paused or moved space.
+    expired = ReportDelivery.objects.filter(expires_at__lte=now).exclude(status=ReportDelivery.Status.WAITING, created_at__gt=now - WAIT_LIMIT,
     ).exclude(object_key__in=queued).exclude(object_key="").select_related("schedule__makerspace").order_by("pk")
     counts = {"skipped": 0}
     attempted = 0
     for delivery in bounded.page(expired, "report-expired-files"):
-        with fanout_tenant_write(
+        with keep_going("report_delivery_retention", delivery_id=delivery.pk), fanout_tenant_write(
             delivery.schedule.makerspace_id, operation="report_delivery_retention", counts=counts,
         ) as admitted:
             if not admitted:
@@ -89,7 +88,8 @@ def sweep_report_files(now, limit=100, *, delete_object=delete_report_object):
     due = ReportFileCleanup.objects.filter(next_attempt_at__lte=now).order_by("next_attempt_at", "pk")
     attempted = 0
     for receipt in bounded.page(due, "report-file-cleanup"):
-        attempted += _delete_one(receipt, now, counts, delete_object)
+        with keep_going("report_file_cleanup", receipt_id=receipt.pk):
+            attempted += _delete_one(receipt, now, counts, delete_object)
         if not bounded.active() and attempted >= limit:
             break
 
@@ -115,7 +115,9 @@ def _queue_expired_file(delivery, now):
 
 @transaction.atomic
 def _finish_cleanup(receipt, deleted, now):
-    lock_makerspaces((receipt.source_makerspace_id,), role="write")
+    # An archived space owes the deletion too, and a file can outlive its space.
+    owners = tuple(Makerspace.objects.filter(pk=receipt.source_makerspace_id).values_list("pk", flat=True))
+    list(lock_makerspace_rows(owners, role="write", no_key=True, archived_cleanup=owners))
     current = ReportFileCleanup.objects.select_for_update().filter(
         pk=receipt.pk, next_attempt_at__lte=now,
     ).first()

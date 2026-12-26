@@ -118,10 +118,11 @@ def _finish(batch, scheduled=frozenset()):
 CHUNK_IDLE_TIMEOUT = "120s"
 
 
-def _lock_storage_owner(space_id):
+def _lock_storage_owner(space_id, *, archived_cleanup=()):
     try:
         with transaction.atomic():
-            return lock_makerspace_rows((space_id,), role="write", no_key=True, nowait=True).only("pk").first()
+            return lock_makerspace_rows((space_id,), role="write", no_key=True, nowait=True,
+                                        archived_cleanup=archived_cleanup).only("pk").first()
     except OperationalError as exc:
         if sqlstate(exc) != "55P03":
             raise
@@ -209,26 +210,29 @@ def expire_stalled(limit=20):
     """A batch still applying at its expiry lost its worker (broker loss, crash). It is RESUMED first, under a row
     lock (``skip_locked``: a worker or another sweep already on it wins, so the chunk path stays single-flight);
     only a resume that fails closes it, so its temporary photos are deleted like every other batch's
-    (`purge_expired_batches` skips applying batches): the remaining photos are skipped as `expired`. One tenant
-    boundary per space (decision 337c)."""
+    (`purge_expired_batches` skips applying batches): the remaining photos are skipped as `expired`. A batch of an
+    archived space is closed the same way and never resumed. One tenant boundary per space (decision 337c)."""
+    from apps.makerspaces.servability import is_servable
     from apps.operations.cloud_jobs import rotation
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     counts, closed = {"skipped": 0}, 0
     stalled = CardPhotoBatch.objects.filter(state=CardPhotoBatch.State.APPLYING, expires_at__lte=timezone.now())
     # In turn: a batch of a closed space stays stalled and must not hold back the others.
     taken = stalled.filter(pk__in=rotation.take(stalled, "card-photo-batch-stalled", limit))
     for batch_id, space_id in list(taken.order_by("pk").values_list("pk", "makerspace_id")):
-        with fanout_tenant_write(space_id, operation="card_photo_batch_expiry", counts=counts) as ok:
+        with (keep_going("card_photo_batch_expiry", batch_id=batch_id),
+              fanout_tenant_write(space_id, operation="card_photo_batch_expiry", counts=counts) as ok):
             if not ok:
                 continue
             with transaction.atomic():
-                if _lock_storage_owner(space_id) is None:
+                if _lock_storage_owner(space_id, archived_cleanup=(space_id,)) is None:
                     continue
                 batch = CardPhotoBatch.objects.select_for_update(skip_locked=True, of=("self",)).select_related(
                     "makerspace", "created_by").filter(pk=batch_id, makerspace_id=space_id, state=CardPhotoBatch.State.APPLYING).first()
                 if batch is None:  # locked by another worker, or it finished meanwhile
                     continue
-                if _resume(batch.pk):
+                if is_servable(batch.makerspace) and _resume(batch.pk):
                     continue
                 batch.refresh_from_db()
                 batch.items.filter(state="pending").update(state="skipped", error_code="expired")

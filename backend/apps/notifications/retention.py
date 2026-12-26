@@ -22,12 +22,13 @@ FAILED_DELIVERY_DAYS = 365
 
 def sweep_tenant_retention(space, *, now, limit):
     cutoff = now - timedelta(days=READ_INBOX_DAYS)
-    inbox = rbac.scope_for_scheduled_work(
+    # Unlike other scheduled work this includes an archived space: what it still holds expires too.
+    inbox = rbac.scope_notification_policy(
         NotificationInboxRow.objects.all(), makerspace_id=space.pk,
     ).filter(read_at__lt=cutoff)
     count = _delete_batch(inbox, limit)
     for model in (EmailLog, NotificationDeliveryLog):
-        eligible = _terminal_rows(rbac.scope_for_scheduled_work(
+        eligible = _terminal_rows(rbac.scope_notification_policy(
             model.objects.all(), makerspace_id=space.pk,
         ), now)
         count += _delete_batch(eligible, limit)
@@ -62,7 +63,7 @@ def run_notification_retention(*, now, limit):
     except Exception as exc:
         counts["failed"] += 1
         logger.error("platform_email_retention_failed", extra={"failure_type": type(exc).__name__})
-    for space in bounded.page(rbac.scope_for_scheduled_work(Makerspace.objects.all(), field="pk").order_by("pk"), "notification-retention-spaces"):
+    for space in bounded.page(Makerspace.objects.order_by("pk"), "notification-retention-spaces"):
         try:
             with fanout_tenant_write(space.pk, operation="notification_retention", counts=counts) as permitted:
                 if not permitted:

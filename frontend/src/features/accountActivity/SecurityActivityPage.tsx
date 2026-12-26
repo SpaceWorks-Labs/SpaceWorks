@@ -8,7 +8,7 @@ import { getAccessToken, memberRequest } from "../../lib/api";
 import { browserSessionIdentity } from "../../lib/api/reauthentication";
 import { eventErrorText } from "../staff/eventUi";
 import { isRetryable } from "../../lib/api/errors";
-import { InvitedStaffReview, type InvitedStaff } from "./InvitedStaffReview";
+import { InvitedStaffReview } from "./InvitedStaffReview";
 
 // Covers every name in SECURITY_ACTIONS (accounts/security_activity.py).
 const activityLabels = () => new Map([
@@ -76,7 +76,7 @@ export function SecurityActivityPage() {
     if (next === 1) updated.delete("page"); else updated.set("page", String(next));
     return updated;
   }, { replace });
-  const query = useQuery({ queryKey: ["member-security-activity", browserSessionIdentity(getAccessToken("person")), page], queryFn: () => memberRequest<ActivityPageResponse & { invited_staff?: InvitedStaff[] }>(`/member/security-activity/?page=${page}`), staleTime: 0 });
+  const query = useQuery({ queryKey: ["member-security-activity", browserSessionIdentity(getAccessToken("person")), page], queryFn: () => memberRequest<ActivityPageResponse>(`/member/security-activity/?page=${page}`), staleTime: 0 });
   const labels = activityLabels();
   // The screen a worried person opens: both remedies are one press away.
   return <ListLayout header={{ title: t`Security activity`, subtitle: t`Recent sign-in and security changes for your account.`,

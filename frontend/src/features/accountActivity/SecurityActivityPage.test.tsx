@@ -35,12 +35,17 @@ it("lists who was invited while the account was not safe and removes a role only
   vi.mocked(memberRequest).mockResolvedValue({ count: 0, results: [], invited_staff: [{ can_remove: true, membership_id: 5, makerspace_id: 2,
     space: "North Lab", person: "Cara", role: "Inventory Manager", invited_at: "2026-10-18T10:00:00Z", accepted_at: "2026-10-19T10:00:00Z",
     changed_at: "2026-10-20T10:00:00Z" }, { can_remove: false, membership_id: null, makerspace_id: 3, space: "South Lab", person: "",
-    role: "", invited_at: null, accepted_at: null, changed_at: null }] });
+    role: "", invited_at: null, accepted_at: null, changed_at: null }, { can_remove: false, membership_id: 9, makerspace_id: 2,
+    space: "North Lab", person: "Dev", role: "Space Manager", invited_at: "2026-10-18T10:00:00Z", accepted_at: "2026-10-19T10:00:00Z",
+    changed_at: null }] });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<MemoryRouter><QueryClientProvider client={client}><SecurityActivityPage /></QueryClientProvider></MemoryRouter>);
   expect(await screen.findByText("Cara · Inventory Manager · North Lab")).toBeVisible();
   expect(screen.getByText(/Somebody else gave or changed this role again/)).toBeVisible();
   expect(screen.getByText(/Ask a manager of South Lab to look at its staff\./)).toBeVisible();
+  expect(screen.getByText("Only the platform administrator can remove a Space Manager.")).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "Remove staff role" })).toHaveLength(1);
+  expect(revokeStaffRole).not.toHaveBeenCalled();
   expect(revokeStaffRole).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Remove staff role" }));
   expect(revokeStaffRole).not.toHaveBeenCalled();

@@ -54,7 +54,8 @@ class InvitedStaffSerializer(serializers.Serializer):
     makerspace_id = serializers.IntegerField()
     space = serializers.CharField()
     can_remove = serializers.BooleanField(help_text=(
-        "False where you may not manage staff today: ask a manager of that space; no person or role is given."))
+        "False where the removal would be refused. With no person you may not manage staff there today: ask a manager "
+        "of that space. With a person, they are a Space Manager, whom only the platform administrator removes."))
     membership_id = serializers.IntegerField(allow_null=True)
     person = serializers.CharField(allow_blank=True, help_text="Masked as on the staff list.")
     role = serializers.CharField(allow_blank=True, help_text="The roles held now.")

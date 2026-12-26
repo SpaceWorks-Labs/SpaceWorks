@@ -165,6 +165,7 @@ def review(monkeypatch):
     now = timezone.now()
     monkeypatch.setattr(security_not_me_review, "_periods", lambda _user: [(now - timedelta(days=2), now)])
     monkeypatch.setattr(security_not_me_review, "_may_manage", lambda *_a: True)
+    monkeypatch.setattr(security_not_me_review, "_may_remove", lambda *_a: True)
     monkeypatch.setattr(security_not_me_review, "_name", lambda _user, person, _space: person.display_name)
     monkeypatch.setattr(security_not_me_review, "_roles", lambda _held: "Machine Manager")
     monkeypatch.setattr(security_not_me_review, "_changed_at", lambda *_a: now)
@@ -193,3 +194,18 @@ def test_a_superadmin_without_a_window_reads_a_masked_name(monkeypatch):
     assert security_not_me_review._name(object(), person, 2) == pii_presentation.MASK
     monkeypatch.setattr(pii_presentation, "pii_visible", lambda *_a, **_k: True)
     assert security_not_me_review._name(object(), person, 2) == "Cara"
+
+
+def test_only_the_click_ends_the_unsafe_time(monkeypatch):
+    start, click = timezone.now() - timedelta(days=2), timezone.now() - timedelta(hours=1)
+    entry = SimpleNamespace(meta={"staff_since": start.isoformat()}, created_at=click)
+    later = SimpleNamespace(meta={"staff_since": start.isoformat()}, created_at=click + timedelta(minutes=30))
+    monkeypatch.setattr(security_not_me_left, "_entries",
+                        lambda: SimpleNamespace(filter=lambda **_kw: [entry, later]))
+    assert security_not_me_review._periods(SimpleNamespace(pk=1)) == [(start, click), (start, later.created_at)]
+
+
+def test_a_space_manager_is_shown_without_a_removal_the_staff_list_would_refuse(review, monkeypatch):
+    monkeypatch.setattr(security_not_me_review, "_may_remove", lambda *_a: False)
+    [row] = security_not_me_review.invited_staff(object())
+    assert (row["can_remove"], row["person"], row["membership_id"]) == (False, "Cara", 5)

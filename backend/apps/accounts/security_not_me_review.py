@@ -1,9 +1,10 @@
 """What the signed-in owner is asked to look at after "this wasn't me" (decision 2386). Reads only.
 
-Only invitations of the unsafe time are listed: from the start of the activity until the account was secured, by the
-click or by a password reset before it. Names are shown only for spaces whose staff the owner may manage today, and
-are masked as on the staff list; the other spaces are named so that one of their managers can be asked. The roles
-are the ones held now, with the last time somebody else gave or changed them.
+Only invitations of the unsafe time are listed: from the start of the activity until the click, and the latest click
+counts. Nothing else shortens that time: whoever holds the account can change or reset the password. Names are shown
+only for spaces whose staff the owner may manage today, and are masked as on the staff list; the other spaces are named
+so that one of their managers can be asked. The roles are the ones held now, with the last time somebody else gave or
+changed them. Removal is offered only where the staff revoke would allow it.
 """
 
 from django.utils import timezone
@@ -13,22 +14,12 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from apps.accounts import security_not_me_left as left
 
 CHANGES = ("staff_role.granted", "staff_role.changed", "staff_role.restored")
-RESET = "user.password_reset_via_email"
 
 
 def _periods(user):
     """``(start, end)`` of each unsafe time that a click of the last weeks recorded."""
-    from apps.audit.models import AuditLog
-
-    periods = []
-    for entry in left._entries().filter(actor_id=user.pk, meta__has_key="staff_since",
-                                        created_at__gte=timezone.now() - left.REVIEW_TIME):
-        start = parse_datetime(entry.meta["staff_since"])
-        reset = AuditLog.objects.filter(action=RESET, target_type="accounts.user", target_id=str(user.pk),
-                                        created_at__gt=start, created_at__lt=entry.created_at
-                                        ).order_by("created_at").first()
-        periods.append((start, reset.created_at if reset else entry.created_at))
-    return periods
+    return [(parse_datetime(entry.meta["staff_since"]), entry.created_at) for entry in left._entries().filter(
+        actor_id=user.pk, meta__has_key="staff_since", created_at__gte=timezone.now() - left.REVIEW_TIME)]
 
 
 def _may_manage(user, row, membership):
@@ -42,6 +33,15 @@ def _may_manage(user, row, membership):
     except (PermissionDenied, APIException):
         return False
     return is_platform_superadmin(user) or staff_row_in_scope(user, membership)
+
+
+def _may_remove(user, membership):
+    """Only the platform administrator removes a Space Manager."""
+    from apps.accounts.constants import SPACE_MANAGER_ROLE
+    from apps.accounts.platform_authority import is_platform_superadmin
+    from apps.accounts.staff_account_policy import role_keys
+
+    return is_platform_superadmin(user) or SPACE_MANAGER_ROLE not in role_keys(membership)
 
 
 def _name(user, person, space_id):
@@ -81,7 +81,7 @@ def invited_staff(user):
             elsewhere[row.makerspace_id] = {**place, "can_remove": False, "membership_id": None, "person": "",
                                             "role": "", "invited_at": None, "accepted_at": None, "changed_at": None}
             continue
-        shown.append({**place, "can_remove": True, "membership_id": held.pk,
+        shown.append({**place, "can_remove": _may_remove(user, held), "membership_id": held.pk,
                       "person": _name(user, held.user, row.makerspace_id), "role": _roles(held),
                       "invited_at": row.created_at, "accepted_at": row.accepted_at,
                       "changed_at": _changed_at(user, held, row.accepted_at)})

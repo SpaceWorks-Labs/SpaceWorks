@@ -428806,7 +428806,7 @@
                     },
                     "can_remove": {
                         "type": "boolean",
-                        "description": "False where you may not manage staff today: ask a manager of that space; no person or role is given."
+                        "description": "False where the removal would be refused. With no person you may not manage staff there today: ask a manager of that space. With a person, they are a Space Manager, whom only the platform administrator removes."
                     },
                     "membership_id": {
                         "type": "integer",

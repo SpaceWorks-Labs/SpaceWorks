@@ -40,7 +40,9 @@ def test_poller_reconciles_the_checkout_left_on_a_cancelled_series_pass(monkeypa
     result = ({"payment_status": "paid", "payment_intent": "pi_duplicate", "amount_total": 3000, "currency": "usd"}
               if captured else {"payment_status": "unpaid", "status": "expired"})
     retrieve = Mock(side_effect=[{"payment_status": "unpaid", "status": "open"}, result])
-    stripe = SimpleNamespace(v1=SimpleNamespace(checkout=SimpleNamespace(sessions=SimpleNamespace(retrieve=retrieve))))
+    expire = Mock(return_value={"status": "open"})  # the provider does not confirm the close: ask again next sweep
+    sessions = SimpleNamespace(retrieve=retrieve, expire=expire)
+    stripe = SimpleNamespace(v1=SimpleNamespace(checkout=SimpleNamespace(sessions=sessions)))
     monkeypatch.setattr(stripe_client, "build_client", lambda _source: stripe)
 
     assert run_gateway_poll(now + timedelta(days=8), makerspace_id=space.pk) == {
@@ -53,6 +55,7 @@ def test_poller_reconciles_the_checkout_left_on_a_cancelled_series_pass(monkeypa
         "checkouts": 0, "refunds": 0, "skipped": 0, "failed": 0,
     }
     assert [call.args for call in retrieve.call_args_list] == [("cs_duplicate",), ("cs_duplicate",)]
+    expire.assert_called_once_with("cs_duplicate")
     payment.refresh_from_db()
     keeper.refresh_from_db()
     duplicate.refresh_from_db()

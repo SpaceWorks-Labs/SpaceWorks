@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
 from apps.payments import account_change_notice
@@ -251,6 +252,8 @@ class BulkPlanAssignView(_Platform):
         if missing:
             raise BulkFailed(missing[0], serializers.ValidationError({"makerspace_ids": gettext("Unknown makerspace.")}))
         with transaction.atomic():
+            # Every space (and its privacy fence) first, by id, so two bulk calls cannot take them in opposite orders.
+            list(lock_makerspace_rows(ids, role="lock_only"))
             for pk in ids:
                 try:
                     with transaction.atomic():

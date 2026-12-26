@@ -16,6 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from apps.accounts import rbac
 from apps.integrations import outbound_names
+from apps.admin_api.api_client_access import _related_makerspace, _visible_clients, _visible_makerspace
 from apps.admin_api.api_client_serializers import (
     ApiClientSerializer,
     ApiClientCreateResponseSerializer,
@@ -37,41 +38,12 @@ from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import limits
 from apps.makerspaces.member_unit_scope import require_space_wide
-from apps.makerspaces.models import Makerspace
-from apps.makerspaces.servability import servable_queryset
 from apps.constants import PRIVATE_NO_STORE
 
 
 ERRORS = {401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer, 429: ErrorSerializer}
 # Credential management is a rare, human act: one per-person budget covers every call.
 THROTTLE = {"throttle_classes": [ScopedRateThrottle], "throttle_scope": "api_client_manage"}
-
-
-def _visible_makerspace(actor, makerspace_id):
-    makerspace = get_object_or_404(
-        rbac.scope_by_visibility_or_action(
-            actor,
-            rbac.Action.MANAGE_MAKERSPACE,
-            servable_queryset(),
-            field="id",
-        ),
-        pk=makerspace_id,
-    )
-    if not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk):
-        raise PermissionDenied()
-    return makerspace
-
-
-def _visible_clients(actor):
-    return rbac.scope_by_visibility_or_action(
-        actor, rbac.Action.MANAGE_MAKERSPACE, ApiClient.objects.all()
-    )
-
-
-def _related_makerspace(makerspace_id):
-    if makerspace_id is None:
-        return None
-    return Makerspace.objects.get(pk=makerspace_id)
 
 
 @extend_schema_view(

@@ -68,7 +68,7 @@ CELLS_C = {
             "test_source_switch_off_and_restore_keeps_the_same_authenticated_history",
             "tests/test_audit_area_scope.py::test_audit_trail_export_follows_the_same_filter", "NOLINK:audit>events"),
         "verifier/anchor/export consumers": (
-            "tests/test_audit_verification_api.py::test_scope_inventory_custom_and_org_readers_allowed_others_404",
+            "tests/test_audit_verification_api.py::test_only_a_reader_of_the_whole_space_may_use_checks",
             "tests/tenant_migration/test_audit_anchor_d8.py::test_unavailable_anchor_backend_refuses_without_an_override",
             "tests/data_export/test_portable_audit_references.py::test_exported_audit_target_keeps_a_remappable_pair"),
     }),

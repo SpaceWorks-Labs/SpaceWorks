@@ -2,5 +2,6 @@
 "expressions": [
 ],
 "readers": [
+{"id":"D13-READ-3aba1bfe996c6737","site":["apps/hardware_requests/guest_lending.py","require_member_waiver",168,"membership"],"missing_fact":"A genuine request/operation in the decided workflow state with required QR/evidence is needed.","reader_signature":"(request)"}
 ]
 }

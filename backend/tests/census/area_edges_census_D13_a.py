@@ -136,7 +136,7 @@ CELLS_A = {
         "member accounts/membership/presence": (
             "tests/modules/test_combo_lapsed_borrowing.py::"
             "test_self_checkout_with_membership_uninstalled_still_needs_a_member_but_not_a_term",
-            "tests/test_m4_member_borrowing.py::test_current_waiver_and_presence_are_required_before_member_request_mutates",
+            "tests/test_m4_member_borrowing.py::test_current_waiver_is_required_before_member_request_mutates_and_check_in_is_not",
             OFFSTATE_IDENTITY + "test_each_identity_module_off_leaves_the_complete_loan_spine_working",
             "LINK:inventory>presence", "LINK:hardware_requests>membership"),
         "charges": (LOAN_FLOW + "test_a_damaged_event_linked_loan_raises_one_loan_charge_without_any_payment_rail",
@@ -154,7 +154,7 @@ CELLS_A = {
         "bookings at submit/issue/return": (LOAN_FLOW + "test_switching_events_and_bookings_off_and_on_replays_nothing_and_keeps_the_loan_and_links",
                                             "LINK:hardware_requests>bookings"),
         "presence at submit": ("tests/test_m4_member_borrowing.py::"
-                               "test_current_waiver_and_presence_are_required_before_member_request_mutates",
+                               "test_current_waiver_is_required_before_member_request_mutates_and_check_in_is_not",
                                "LINK:inventory>presence"),
         "member_accounts at submit": ("tests/test_request_submit_requires_account.py::"
                                       "test_a_signed_in_caller_also_uses_the_contact_path_without_member_accounts",

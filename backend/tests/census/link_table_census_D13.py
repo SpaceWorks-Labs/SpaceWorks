@@ -45,6 +45,7 @@ GATE_IDS = """
 accounts>email accounts>events accounts>feature:membership.self_service admin_api>asset_units admin_api>bookings
 admin_api>events admin_api>feature:events.organization_audience admin_api>feature:events.saved_views
 admin_api>feature:loans.kit_checklist admin_api>feature:machines.maintenance admin_api>feature:machines.sessions
+admin_api>feature:membership.auto_renew
 admin_api>feature:membership.guest_passes admin_api>feature:safety.incidents admin_api>machine_service
 admin_api>machines admin_api>membership admin_api>payments admin_api>presence admin_api>public_inventory
 admin_api>request_workflow admin_api>shop bookings>email bookings>events bookings>feature:bookings.room_maintenance
@@ -60,7 +61,8 @@ events>feature:maintenance.calendar_feed events>feature:membership.guest_passes 
 events>member_accounts events>membership events>public_inventory events>reports
 events>request_workflow hardware_requests>bookings hardware_requests>containers hardware_requests>events
 hardware_requests>feature:loans.enabled hardware_requests>feature:loans.kit_checklist
-hardware_requests>member_accounts hardware_requests>membership hardware_requests>public_inventory
+hardware_requests>member_accounts hardware_requests>membership hardware_requests>presence
+hardware_requests>public_inventory
 integrations>events integrations>feature:inventory.notify_when_back integrations>feature:mobile.push
 integrations>feature:mobile.watch_actions integrations>feature:notifications.digests
 integrations>feature:notifications.inbox_snooze integrations>feature:notifications.member_inbox
@@ -71,6 +73,7 @@ inventory>membership inventory>presence inventory>request_workflow inventory>sho
 machines>events machines>feature:machines.warranty machines>feature:membership.quizzes machines>membership
 machines>presence machines>reports
 maintenance>bookings maintenance>feature:maintenance.calendar_feed maintenance>feature:maintenance.meters
+maintenance>machines
 maintenance>telegram makerspaces>analytics makerspaces>bookings makerspaces>events makerspaces>feature:events.crew
 makerspaces>feature:loans.enabled makerspaces>feature:loans.renewals makerspaces>feature:packs.import
 makerspaces>machine_service makerspaces>machines makerspaces>member_accounts makerspaces>mobile
@@ -91,7 +94,8 @@ operations>scanner operations>shop operations>staff_admin organizations>bookings
 organizations>public_inventory payments>bookings payments>event_reimbursements payments>events
 payments>feature:billing.reminders payments>feature:events.refund_cancels_tickets payments>feature:events.venue_fees
 payments>feature:loans.fee_waivers payments>feature:payments.enabled payments>membership
-payments>payments presence>bookings presence>events presence>machines procurement>machine_service
+payments>payments presence>bookings presence>events presence>feature:machines.time_booking
+presence>machines procurement>machine_service
 procurement>machines procurement>staff_admin separability>bookings separability>events shop>events
 tenant_migration>feature:events.offline_checkin tenant_migration>feature:inventory.kiosk
 tenant_migration>feature:inventory.self_checkout tenant_migration>feature:loans.enabled
@@ -152,6 +156,8 @@ GATE_PROOFS = {
         "tests/maintenance/test_meter_feed_switches_cx11b_p1.py::"
         "test_meter_policy_off_hides_due_state_and_restores_same_immutable_usage",
         "tests/maintenance/test_meter_route_dependencies_cx11b_g3.py::test_meter_policy_route_effect_no_write_and_restoration"),
+    "maintenance>machines": ("tests/census/test_connections_census_D13_r14_readers.py::"
+                             "test_direct_reader_reads_its_switch_both_ways",),
     "maintenance>telegram": ("tests/maintenance/test_repair_connected_policy_cx11b_g3.py::"
                              "test_dispatch_records_channel_off_failure_and_restored_send",),
     "managed_hosting>notifications": (D13_EDGES + "test_platform_limit_notice_follows_the_notifications_module_both_ways",),

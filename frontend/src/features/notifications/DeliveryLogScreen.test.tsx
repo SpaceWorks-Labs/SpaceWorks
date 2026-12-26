@@ -110,3 +110,15 @@ it("shows an unanswered message as not confirmed and asks before sending it agai
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Send again" }));
   await waitFor(() => expect(posts()).toHaveLength(1));
 });
+
+it("offers Retry for a message that waits too long, but not for a fresh or a delayed one", async () => {
+  const answer = request.getMockImplementation()!;
+  const row = { kind: "email", channel: "email", feature: "", event: "e", destination_label: "Email", status: "pending", attempts: 0, retry_generation: 0, error: "" };
+  request.mockImplementation((url: string, options?: { method?: string }) => !options?.method && url.includes("/delivery-logs?")
+    ? Promise.resolve({ count: 3, results: [{ ...row, id: 1, created_at: "2026-01-01T00:00:00Z" },
+      { ...row, id: 2, created_at: new Date().toISOString() },
+      { ...row, id: 3, created_at: "2026-01-01T00:00:00Z", error: "deferred:quiet_hours" }] })
+    : answer(url, options));
+  open();
+  expect(await screen.findAllByRole("button", { name: "Retry failed delivery" })).toHaveLength(1);
+});

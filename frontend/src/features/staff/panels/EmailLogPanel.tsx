@@ -3,7 +3,7 @@ import { ListLayout } from "../../../components/layouts";
 import { emailLogStatusLabel } from "../lifecycleLabels";
 import { useState } from "react";
 import { ConfirmDialog, ErrorBlock, ListRow, RelativeTime, StatusPill } from "../../../components/ui";
-import { mayHaveArrived, notConfirmedLabel, notConfirmedText } from "../../notifications/notConfirmed";
+import { deliveryReason, mayHaveArrived, notConfirmedLabel, notConfirmedText, waitsTooLong } from "../../notifications/notConfirmed";
 import { useUrlListState } from "../../../lib/useUrlListState";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useStaffGet, type Makerspace } from "./shared";
@@ -71,9 +71,9 @@ export function EmailLogPanel({ makerspace }: { makerspace: Makerspace }) {
     body={{ kind: "rows", rows: <>{retry.error ? <ErrorBlock error={retry.error} /> : null}{logs.data?.results.map(log => <ListRow key={log.id}
       title={log.subject || log.event || t`Email`} identity={{ kind: "date", date: log.created_at }}
       meta={<span className="grid gap-1"><span className="[overflow-wrap:anywhere]">{log.to_email} · {log.event || t`Email`} · {log.stream || t`General`}</span>
-        <RelativeTime date={log.created_at} />{log.status === "failed" || log.status === "skipped" ? <span>{mayHaveArrived(log) ? notConfirmedText() : truncate(log.error)}</span> : null}</span>}
+        <RelativeTime date={log.created_at} />{log.status === "failed" || log.status === "skipped" ? <span>{mayHaveArrived(log) ? notConfirmedText() : truncate(deliveryReason(log.error))}</span> : null}</span>}
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={mayHaveArrived(log) ? notConfirmedLabel() : emailLogStatusLabel(log.status)} tone={mayHaveArrived(log) ? "warn" : log.status === "failed" ? "danger" : log.status === "sent" ? "success" : "neutral"} />
-        {(log.status === "failed" || log.status === "sending") && !(retry.variables === log.id && retry.error && !isRetryable(retry.error))
+        {(log.status === "failed" || log.status === "sending" || waitsTooLong(log)) && !(retry.variables === log.id && retry.error && !isRetryable(retry.error))
           ? <button className="desk-button" disabled={retry.isPending} onClick={() => mayHaveArrived(log) || log.status === "sending" ? setAsking(log.id) : retry.mutate(log.id)}>{t`Retry`}</button> : null}</div>} />)}</> }}
     pagination={{ page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage, query: logs, onGone: list.replacePage }} />
     <ConfirmDialog open={asking !== null} title={t({ id: "delivery.repeat.title", message: "Send this message again?" })} message={notConfirmedText()}

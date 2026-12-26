@@ -13,7 +13,7 @@ import { SuppressionAdmin } from "./SuppressionAdmin";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
-import { mayHaveArrived, notConfirmedLabel, notConfirmedText } from "./notConfirmed";
+import { deliveryReason, mayHaveArrived, notConfirmedLabel, notConfirmedText, waitsTooLong } from "./notConfirmed";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Delivery = {
@@ -120,9 +120,9 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
       {logs.data?.results.map(row => <ListRow key={`${row.kind}:${row.id}`} title={`${FAMILIES()[row.feature] ?? words(row.feature)} · ${words(row.event)}`}
         identity={{ kind: "icon", icon: row.channel === "email" ? "ArrowUpRight" : "Info", tone: "accent" }}
         meta={<span className="grid gap-1"><span>{channelLabel(row.channel)} · {row.destination_label || t`Personal devices`} {t` · ${ph({ attempts: row.attempts })} attempts · `}<RelativeTime date={row.created_at} /></span>
-          {mayHaveArrived(row) ? <span className="break-words text-warn-ink">{notConfirmedText()}</span> : row.error ? <span className="break-words text-danger">{row.error}</span> : null}</span>}
+          {mayHaveArrived(row) ? <span className="break-words text-warn-ink">{notConfirmedText()}</span> : row.error ? <span className="break-words text-danger">{deliveryReason(row.error)}</span> : null}</span>}
         right={<div className="flex items-center gap-3"><StatusPill label={mayHaveArrived(row) ? notConfirmedLabel() : statusLabel(row.status)} tone={mayHaveArrived(row) ? "warn" : row.status === "failed" ? "danger" : row.status === "sent" ? "success" : "neutral"} />
-          {row.status === "failed" && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
+          {(row.status === "failed" || waitsTooLong(row)) && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
             && retry.variables.kind === row.kind && retry.variables.retry_generation === row.retry_generation)
             ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => mayHaveArrived(row) ? setAsking(row) : retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
     </> }} pagination={suppressed ? undefined : { page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage, query: logs }}

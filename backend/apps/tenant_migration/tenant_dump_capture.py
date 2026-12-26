@@ -16,7 +16,7 @@ from .gate_locks import acquire_exclusive
 from .models import TenantDumpCapture
 from .models_source_gate import SourceMigrationGate
 from .object_export import capture_tenant_objects
-from .preflight import SourcePreflightError, check_pending_provider_refunds, check_server_can_move
+from .preflight import SourcePreflightError, check_pending_provider_refunds
 from .source_gate import quiesced_snapshot
 from .source_gate_release import release_after_copy_capture, release_failed_run
 from .tenant_dump_capture_database import capture_database_image
@@ -43,7 +43,6 @@ def request_tenant_dump_capture(actor, makerspace, *, recipients):
     if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed":
         from .cloud_portable import qualify_portable_export
         qualify_portable_export()
-    check_server_can_move(makerspace)
     with transaction.atomic():
         makerspace = lock_makerspace(makerspace.pk, role="lock_only")
         capture = TenantDumpCapture.objects.create(
@@ -97,7 +96,6 @@ def _capture_tenant_dump_source(capture_id, *, sleep=None, storage_modes=None):
     claimed = []
     lineage_persisted = False
     try:
-        check_server_can_move(capture.makerspace)  # before the pause
         root = create_capture_root(capture.pk)
         gate_kwargs = {
             "purpose": SourceMigrationGate.Purpose.COPY_CAPTURE,

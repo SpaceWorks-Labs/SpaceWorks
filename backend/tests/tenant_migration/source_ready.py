@@ -5,9 +5,8 @@ What that check refuses is tested in ``test_server_can_move_2399.py``.
 import pytest
 
 STARTS = (
-    "selfhost_move.check_server_can_move", "selfhost_move.run_source_preflight",
-    "services_export_job.run_source_preflight", "views_admission_export.check_server_can_move",
-    "tenant_dump_capture.check_server_can_move",
+    "selfhost_move.check_server_can_move", "services_export_job.check_server_can_move",
+    "views_admission_export.check_server_can_move",
 )
 
 

@@ -32,8 +32,13 @@ Do these in this order. Each step is described in the sections below.
    ```
 
    Money records that are always encrypted answer with `Use --verify-only`. That is expected.
-5. **Check.** Run the same loop with `reindex_scoped_pii` instead of `backfill_scoped_pii`, and once more with
-   `reindex_scoped_pii ... --verify-only`. The [rollout sequence](#dual-read-rollout-sequence) lists everything to check.
+5. **Check.** Run the same loop with `--verify-only` added to `backfill_scoped_pii`; it covers every model. Then
+   run `reindex_scoped_pii ... --verify-only` for the four models it takes: `hardware_requests.HardwareRequest`,
+   `events.EventRegistration`, `machines.MachineServiceRequest` and `machines.MachineUsageEntry`. The
+   [rollout sequence](#dual-read-rollout-sequence) lists everything to check.
+
+The way back is the [fenced decrypt rollback](#fenced-decrypt-rollback-and-schema-reversal). It does not undo the
+mail log redaction, and records that are always encrypted stay encrypted.
 
 ## Configure secrets and a broker
 

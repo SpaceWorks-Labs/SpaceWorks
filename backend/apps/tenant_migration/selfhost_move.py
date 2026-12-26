@@ -32,7 +32,7 @@ from apps.audit import services as audit
 
 from .models_selfhost_move import SelfHostMoveRequest
 from .move_window import require_move_window, require_window_still_open
-from .preflight import check_server_can_move, run_source_preflight
+from .preflight import check_server_can_move
 from .selfhost_move_refusals import MoveConflict, require_source
 from .source_gate_sweep import hold_freeze_of, release_run_of
 
@@ -131,7 +131,7 @@ def start_export(actor, move, recipient):
     _require_superadmin(actor)
     require_move_window(actor, move)
     value, fingerprint = canonical_one_shot_recipient(recipient)
-    require_source(run_source_preflight, move.makerspace)
+    require_source(check_server_can_move, move.makerspace)  # the row scan is the job's
     try:
         with transaction.atomic():
             # A failed export may be run again with a (possibly new) target key.

@@ -32,7 +32,7 @@ from .gate_runtime import source_archive_write
 from .models_protocol import DisclosureClosureApproval, TenantMigrationExportJob
 from .models_source_gate import SourceMigrationGate
 from .move_window import MoveWindowClosed, require_window_still_open
-from .preflight import run_source_preflight
+from .preflight import check_server_can_move
 from .protocol_errors import (
     ClosureAdmissionError,
     ClosureChangedError,
@@ -50,7 +50,7 @@ def create_migration_export_job(*, actor, makerspace, approval, target_age_recip
         recipient = canonical_recipient(target_age_recipient)
     except ValidationError as exc:
         raise ValidationError(exc.messages[0], code="recipient_key_invalid") from None
-    run_source_preflight(makerspace)
+    check_server_can_move(makerspace)  # cheap checks; the job scans the rows
     current = compute_pending_closure(makerspace)
     validate_snapshot_approval(approval, current["identities"])
     now, job_id = timezone.now(), uuid.uuid4()

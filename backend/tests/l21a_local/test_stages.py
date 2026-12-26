@@ -11,7 +11,7 @@ from apps.events.hackathons.admission_errors import ProgrammeError
 from apps.events.hackathons.admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageEntry
 from apps.events.judging.assignment_planner import plan_assignments
 from apps.audit.models import AuditLog
-from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from tests.events.programme.admission.test_support import cmd, submitted, world  # noqa: F401
 from tests.events.ticketing_helpers import account
 
@@ -44,8 +44,11 @@ def open_stage(world, stage):
 def panel(world, stage, *people):
     """Only people who belong to the space (or already see the event) can sit on a panel."""
     for person in people:
-        MakerspaceMembership.objects.get_or_create(user=person, makerspace=world.event.makerspace,
-                                                   defaults={"status": "active"})
+        # A membership counts only with its role: a row without one is nobody's standing.
+        member = MakerspaceRole.objects.get(makerspace=world.event.makerspace, slug="member")
+        MakerspaceMembership.objects.get_or_create(
+            user=person, makerspace=world.event.makerspace,
+            defaults={"status": "active", "role": MakerspaceMembership.Role.CUSTOM, "assigned_role": member})
     stage.refresh_from_db()
     return admission_stages.set_panel(event_id=world.event.pk, stage_id=stage.pk, actor=world.owner,
                                       data=cmd(stage.version, reviewer_ids=[p.pk for p in people]))

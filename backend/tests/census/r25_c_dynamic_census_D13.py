@@ -219,7 +219,9 @@ def _routes_closed(commands):
                     if keyword.arg in ('command', 'capability_command') and not isinstance(keyword.value, ast.Constant):
                         if callee != 'write_boundary' or not _closed_checkin_command(rel, tree, node, keyword.value, commands):
                             found.add((rel, callee, 'command'))
-                    if keyword.arg == 'feature' and callee == 'dict':
+                    # A constant '' (a mail's unused `feature`) is never a key: the evaluator skips an empty one.
+                    if keyword.arg == 'feature' and callee == 'dict' and not (
+                            isinstance(keyword.value, ast.Constant) and keyword.value.value == ''):
                         return False
             if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store) and ast.unparse(node.slice) == "'feature'":
                 return False

@@ -72,8 +72,8 @@ def test_each_container_method_has_exact_role_scope_and_denied_write_fence(nativ
             response = send(client, method, url, body)
         # 593: standing without the action is 403 on the gated routes (list/create/detail/patch/move/contents/history; detail/patch added by D07 r5 lane B).
         gated = name in {"containers", "container-detail", "container-move", "container-contents", "container-history"}
-        # Decision 733: object-level 403 needs STAFF standing, so a plain web member gets the uniform 404 on object routes.
-        member_object = slug == "member" and not native and name != "containers"
+        # Decision 733: object-level 403 needs STAFF standing, so a plain web member gets the uniform 404 (gate_local_action, list and create too).
+        member_object = slug == "member" and not native
         assert response_pair(response) == ((403, "permission_denied") if (gated or native and slug == "member") and not member_object else (404, "not_found"))
         assert snapshot() == before
         return
@@ -97,7 +97,7 @@ def test_each_container_method_has_exact_role_scope_and_denied_write_fence(nativ
         else:
             assert response.data["id"] == row.pk
         assert snapshot() == before
-    expected_actions = ["container.created"] if operation == "create" else ["container.moved"] if method != "GET" else []
+    expected_actions = ["container.created"] if operation == "create" else ["container.updated"] if method != "GET" else []  # neither body changes the parent
     assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[audits:]) == expected_actions
 
 

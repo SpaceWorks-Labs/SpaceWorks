@@ -33,8 +33,9 @@ def test_hook_inside_checkin_transaction_locks_event_before_presence_tenant(lane
         assert event_attendance(updated).pk == session.pk
     locks = [query["sql"] for query in queries if "FOR UPDATE" in query["sql"]
              or "FOR NO KEY UPDATE" in query["sql"]]
-    assert 'FROM "events_event"' in locks[0]
-    assert 'FOR UPDATE OF "events_event", "makerspaces_makerspace"' in locks[0]
+    # The repository lock order: the makerspace row first, then the event, then anything else.
+    assert locks[0].endswith('FOR UPDATE OF "makerspaces_makerspace"')
+    assert 'FROM "events_event"' in locks[1] and 'FOR UPDATE OF "events_event"' in locks[1]
     assert PresenceSession.objects.filter(event_registration=registration).count() == 1
 
 

@@ -100,7 +100,7 @@ def test_page_authority_queries_do_not_grow_with_page_size(source, kind):
         counts.append(len(queries))
         # 19 = the base 16 + 1 entitlement candidate list + the live issuer's RBAC check
         # (decided once per (issuer, tenant)); constant at every page size (approved).
-        assert len(queries) <= 19, "\n".join(row["sql"][:300] for row in queries.captured_queries)
+        assert len(queries) <= 19, "\n".join(row["sql"][:1500] for row in queries.captured_queries)
         manager = source in ("tenant", "series_organizer") or (source == "organizer" and kind == "event")
         permissions = list(PERMISSIONS) if manager else (
             [value for value in PERMISSIONS if value in {"check_in", "edit_details"}]

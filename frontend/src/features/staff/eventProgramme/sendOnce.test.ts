@@ -82,6 +82,44 @@ it("r2 F3: a success does not lose the key of a second send whose answer is lost
   expect(new Set(keys.filter(Boolean)).size).toBe(1);
 });
 
+it("money-once O1: the same change sent again during its upload waits for it: one key, one body", async () => {
+  let finish!: (body: number) => void;
+  let uploads = 0;
+  const prepare = () => { uploads += 1; return new Promise<number>(done => { finish = done; }); };
+  const sent: [string, number][] = [];
+  const send = async (key: string, body: number) => { sent.push([key, body]); };
+  const first = sendOnce("row:1", 8, send, prepare);
+  const again = sendOnce("row:1", 8, send, prepare);
+  finish(1);
+  await Promise.all([first, again]);
+  expect(uploads).toBe(1);
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
+});
+
+it("money-once O1: a failed upload is made again, and its key is not left behind", async () => {
+  await expect(sendOnce("row:1", 8, ok, async () => { throw new Error("No upload."); })).rejects.toThrow("No upload.");
+  const bodies: number[] = [];
+  await sendOnce("row:1", 8, async (_key, body) => { bodies.push(body); }, async () => 2);
+  expect(bodies).toEqual([2]);
+});
+
+it("money-once O2: after a lost answer a refusal keeps the body with its key", async () => {
+  let made = 0;
+  const sent: [string, number][] = [];
+  const prepare = async () => ++made;
+  const answers = [new NetworkError(), new StructuredApiError(429, { detail: "Too many." }), null];
+  const press = () => sendOnce("row:1", 8, async (key: string, body: number) => {
+    sent.push([key, body]);
+    const answer = answers.shift();
+    if (answer) throw answer;
+  }, prepare).catch(() => undefined);
+  await press(); await press(); await press();
+  expect(made).toBe(1);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[2]).toEqual(sent[0]);
+});
+
 it("prepares what is sent once for a lost change, and sends nothing when that fails", async () => {
   let made = 0;
   const bodies: number[] = [];

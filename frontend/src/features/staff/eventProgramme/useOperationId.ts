@@ -13,7 +13,7 @@ export function useOperationId() {
   };
 }
 
-type Sent = { operation: string; lost: boolean; body?: unknown };
+type Sent = { operation: string; lost: boolean; body?: Promise<unknown> };
 const unsettled = new Map<string, Sent>();
 
 const mayBeSaved = () => t`Your change may already be saved. Look at the numbers before you go on. Pressing again with the same details does not book it twice; with other details it is a new change.`;
@@ -26,17 +26,29 @@ const mayBeSaved = () => t`Your change may already be saved. Look at the numbers
  * What the person reads (stock-once-r2): after no answer or a 5xx, that the change may be saved. When the server says the
  * send was a repeat (`repeatIsError`), that nothing was booked now; the key is gone then, so pressing again is a new change.
  *
- * `prepare` makes what is sent (an uploaded receipt) once, so a retry carries the very same body. If it fails, nothing was sent.
+ * `prepare` makes what is sent (an uploaded receipt) once: a second send waits for the same upload, and a retry carries the
+ * very same body for as long as the change may be saved. If it fails, nothing was sent.
  */
 export async function sendOnce<T, Body = undefined>(place: string, input: unknown, send: (key: string, body: Body) => Promise<T>,
   prepare?: () => Promise<Body>): Promise<T> {
   const home = `${toastSession()}:${place}:${JSON.stringify(input)}`;
   const mine = unsettled.get(home) ?? { operation: crypto.randomUUID(), lost: false };
-  if (prepare && mine.body === undefined) mine.body = await prepare();
-  unsettled.set(home, mine);
   const forget = () => { if (unsettled.get(home) === mine) unsettled.delete(home); };
+  // Kept before the upload: the same change sent again meanwhile must find this key (money-once O1).
+  unsettled.set(home, mine);
+  let body: unknown;
+  if (prepare) {
+    const upload = mine.body ??= prepare();
+    try {
+      body = await upload;
+    } catch (error) {
+      if (mine.body === upload) mine.body = undefined;
+      if (!mine.lost) forget();
+      throw error;
+    }
+  }
   try {
-    const result = await send(mine.operation, mine.body as Body);
+    const result = await send(mine.operation, body as Body);
     forget();
     return result;
   } catch (error) {
@@ -46,8 +58,11 @@ export async function sendOnce<T, Body = undefined>(place: string, input: unknow
     }
     const answered = error instanceof StructuredApiError;
     if (answered && (error.status < 500 || error.code === SESSION_UNKNOWN)) {
-      if (!mine.lost) forget();
-      mine.body = undefined;
+      // While an earlier send may be saved, its key and its body belong together (money-once O2).
+      if (!mine.lost) {
+        forget();
+        mine.body = undefined;
+      }
       throw error;
     }
     mine.lost = true;

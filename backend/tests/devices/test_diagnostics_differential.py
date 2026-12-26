@@ -25,7 +25,7 @@ if __name__ == "__main__":
     django.setup()
 
 from django.test import SimpleTestCase
-from rest_framework.exceptions import APIException, ErrorDetail
+from rest_framework.exceptions import APIException, ErrorDetail, ValidationError
 from rest_framework.renderers import JSONRenderer
 
 from apps.devices import (
@@ -42,7 +42,7 @@ from apps.devices.serializers_commands import AckSerializer
 from apps.devices.serializers_integrations import HeartbeatSerializer, JobReportSerializer
 from apps.devices.serializers_labels import LabelResultSerializer
 from apps.devices.serializers_printers import ResultSerializer, StrictSerializer, TelemetrySerializer
-from apps.devices.services_adapter_core import check
+from apps.devices.services_adapter_core import check, check_storage_envelope
 from apps.devices.views_adapter import AdapterBindingsView, AdapterCommandLeaseView
 from apps.devices.views_adapter_base import SignedAdapterView
 from apps.devices.views_adapter_media import AdapterAccessCacheView, AdapterArtifactCompleteView, AdapterConfigView
@@ -248,6 +248,16 @@ def serializer_validation(serializer, body):
     serializer(data=body).run_validation(body)
 
 
+def baseline_validation(serializer, body):
+    """The old serializers, except that a body that is no object now has DRF's usual shape (c04766918)."""
+    try:
+        serializer_validation(serializer, body)
+    except ValidationError as error:
+        if body is not None and isinstance(error.detail, list):  # a null body keeps its bare list
+            raise ValidationError({"non_field_errors": error.detail}) from error
+        raise
+
+
 class ValidationComplete(Exception):
     """Stop a live service immediately after it accepts the wire contract."""
 
@@ -316,14 +326,14 @@ class DiagnosticsDifferential(SimpleTestCase):
             (jobs, "require_adapters", {}),
             (jobs, "lock_printer_tenant", {}),
             (jobs, "_own_job", {"return_value": (self.device, job, command)}),
-            (jobs, "locked_device", {"return_value": (self.device.makerspace, self.device)}),
+            (jobs, "adapter_device", {"return_value": self.device}),
             (jobs, "owned_job", {"return_value": (job, command)}),
             (jobs, "live_target", {}),
             (jobs, "require_result_command", {}),
             (jobs, "target_audits", {}),
             (jobs, "claim_result", {"side_effect": prepare_report}),
             (kiosk, "_space", {"return_value": self.device.makerspace}),
-            (kiosk, "_session", {"side_effect": lambda *_: nullcontext((self.device, None, self.device.makerspace))}),
+            (kiosk, "_session", {"side_effect": lambda *_, **_kwargs: nullcontext((self.device, None, self.device.makerspace))}),
             (kiosk, "_handover_receipt", {"return_value": None}),
             (media, "_adapter_watch", {}),
             (media, "_live", {}),
@@ -361,7 +371,10 @@ class DiagnosticsDifferential(SimpleTestCase):
         current._prepare_events(self.device, None, CAPABILITIES, body["events"], NOW)
 
     def offline(self, body):
+        # The order of offline.reconcile, which stops at the outer body before it reads one decision.
+        check_storage_envelope(offline.OFFLINE_BODY, body, label="offline decisions")
         offline._check_offline_storage(body)
+        check(offline.OFFLINE_BODY, body, label="offline decisions")
         offline._prepare_batch(self.device, body, NOW, EPOCH_START)
 
     def view(self, factory, method, args, body=None, **query):
@@ -383,7 +396,7 @@ class DiagnosticsDifferential(SimpleTestCase):
 
     def route_cases(self):
         for action, (baseline, current, sample) in DRF.items():
-            yield (action, "POST"), partial(serializer_validation, baseline), partial(serializer_validation, current), sample
+            yield (action, "POST"), partial(baseline_validation, baseline), partial(serializer_validation, current), sample
         for action in SCHEMA_ROUTES:
             baseline = partial(head.check, head.SCHEMAS[action], label=head.LABELS[action])
             yield (f"adapter-{action}", "POST"), baseline, partial(self.live_schema, action), example(head.SCHEMAS[action])
@@ -461,7 +474,9 @@ class DiagnosticsDifferential(SimpleTestCase):
                         expected = status_code, response, details
                     self.assertEqual(diagnostics(current, sample[:4] + bad), expected)
         time = partial(self.query, "time", "nonce")
-        self.assertEqual(diagnostics(time, "abcdefghijklmnop\n"), diagnostics(head.time_nonce, "abcdefghijklmnop\n"))
+        # The old pattern let a line break through at the end; the nonce is signed, so it is refused now (c04766918).
+        self.assertIsNone(diagnostics(head.time_nonce, "abcdefghijklmnop\n"))
+        self.assertEqual(diagnostics(time, "abcdefghijklmnop\n"), diagnostics(head.time_nonce, "short"))
         poll = partial(self.query, "media-signal", "after")
         for cursor in ("z" * 200, "9" * 20, "5"):
             self.assertEqual(diagnostics(poll, cursor), diagnostics(head.media_after, cursor))

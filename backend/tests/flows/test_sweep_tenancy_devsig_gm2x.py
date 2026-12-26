@@ -34,7 +34,7 @@ PATH_CASES = [
     ("device-adapter-kiosk-return", "kiosk/sessions/{sid}/return", lambda i: {"qr_payload": "x", "evidence_id": 1, "remark": "r"}, NF),
     ("device-adapter-media-signal", "media/{watch}/signal", lambda i: {"kind": "offer", "sdp": "v=0"}, NF),
     ("device-adapter-media-snapshot", "media/{watch}/snapshot", lambda i: dict(FRAME), NF),
-    ("device-adapter-media-recording", "media/{watch}/recording", lambda i: {"content_type": "video/webm"}, NF),
+    ("device-adapter-media-recording", "media/{watch}/recording", lambda i: {"content_type": "video/webm", "size_bytes": 123}, NF),
     ("device-adapter-artifact-complete", "artifacts/{artifact}/complete", lambda i: {}, NF),
 ]
 NO_CONTROL = {"device-adapter-session-start", "device-adapter-kiosk-start", "device-adapter-offline-decisions"}

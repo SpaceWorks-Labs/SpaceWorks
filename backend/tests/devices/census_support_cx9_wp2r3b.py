@@ -182,7 +182,7 @@ def adapter_body(operation):
     handler = getattr(ROUTES[operation][0], operation[1].lower())
     tree = ast.parse(dedent(inspect.getsource(handler)))
     decorator = next((node for node in tree.body[0].decorator_list
-                      if isinstance(node, ast.Call) and _name(node.func) == "_doc"), None)
+                      if isinstance(node, ast.Call) and _name(node.func) in ("_doc", "_report_doc")), None)
     key = None
     if decorator:
         request = next((kw.value for kw in decorator.keywords if kw.arg == "request"), None)

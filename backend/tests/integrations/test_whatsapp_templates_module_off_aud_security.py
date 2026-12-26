@@ -11,7 +11,7 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize("name", ["whatsapp-template-list", "whatsapp-template-catalog"])
-def test_reads_answer_module_off(name):
+def test_reads_answer_module_disabled(name):
     space = make_space("wa-templates-off")
     manager = make_member("wa-templates-manager", space)  # a staff-track manager
     space.enabled_modules = [key for key in space.enabled_modules if key not in ("sms", "whatsapp")]
@@ -19,4 +19,4 @@ def test_reads_answer_module_off(name):
     api = APIClient()
     api.force_authenticate(manager)
     response = api.get(reverse(name, kwargs={"makerspace_id": space.pk}))
-    assert response.status_code == 404 and response.json()["code"] == "module_off"
+    assert response.status_code == 404 and response.json()["code"] == "module_disabled"

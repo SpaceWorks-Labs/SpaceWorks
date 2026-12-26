@@ -18,7 +18,8 @@ from apps.accounts.models_profile_photo import AccountProfilePhoto
 from apps.audit import services as audit
 from apps.evidence import storage
 from apps.maker_formats import normalise_declared_mime
-from apps.makerspaces.purge_object_receipts import record_released_files, was_released
+from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
+from apps.makerspaces.purge_object_receipts import DONE, record_released_files, was_released
 
 # Decision 2099: the consent text version the web shows (`photoConsentVersion.ts`). A new text is a new version, added
 # here before any client sends it; an unknown version is refused, never stored. The earlier label `2026-11` names
@@ -113,6 +114,9 @@ def _require_usable(object_key):
 
 def _attach(user, object_key, staging, png, width, height, box, consent_version, consent_locale):
     existing = AccountProfilePhoto.objects.select_for_update().filter(user=user).first()
+    # The claim has done its job once a row names the key; kept, so the key is never taken again.
+    TenantPurgeObjectReceipt.objects.filter(
+        bucket=settings.AWS_STORAGE_BUCKET_NAME, object_key=object_key).update(next_reconcile_at=DONE)
     transaction.on_commit(lambda: storage.delete_object(staging), robust=True)
     now = timezone.now()
     old_key = existing.object_key if existing else ""

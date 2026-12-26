@@ -121,7 +121,9 @@ def monthly_refusal(makerspace, key, adding=1):
 def check_monthly(makerspace, key, *, adding=1):
     """Raise the typed plan error when a monthly allowance would be exceeded."""
     if monthly_refusal(makerspace, key, adding) is not None:
-        raise plan_limit_error(_assignment(makerspace).plan.name, monthly_label(key), plan_limit(makerspace, key))
+        error = plan_limit_error(_assignment(makerspace).plan.name, monthly_label(key), plan_limit(makerspace, key))
+        error.monthly = True  # same code as a standing plan limit; a notice's advice differs
+        raise error
 
 
 def disallowed_modules(makerspace, keys):

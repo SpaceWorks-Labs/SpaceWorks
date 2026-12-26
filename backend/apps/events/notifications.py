@@ -19,6 +19,7 @@ from apps.integrations.email_templates_registry_fablab import EVENTS_KEYS
 from apps.integrations.fanout_attempt import destination_outcomes
 from apps.integrations.fanout_jobs import deferred_fanout, enqueue_job
 from apps.integrations.notify import LifecyclePayload, notify_lifecycle
+from apps.operations.scheduled_skip_notices import with_reason
 from apps.makerspaces.servability import servable_q
 from apps.organizations.models import OrganizationMakerspace
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
@@ -67,6 +68,8 @@ def _rooms(event, makerspace, event_name, registration, *, sync):
     context = events_context(event, event_name, registration,
                              next_steps=EVENTS_REQUESTER_BODIES.get(event_name, ""))
     staff = render(makerspace, "events", "staff", event_name, context)
+    if event_name == "series_generation_failed":
+        staff = with_reason(staff, event.series)
     payload = LifecyclePayload(text=staff["text_body"], context=context, source=source,
         data={"event_id": event.pk, "series_id": event.series_id,
               "registration_id": registration.pk if registration else None})

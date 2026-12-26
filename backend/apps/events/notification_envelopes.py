@@ -25,6 +25,7 @@ from apps.integrations.email_templates import render
 from apps.integrations.email_templates_fablab import events_context
 from apps.integrations.email_templates_registry_fablab_defaults import EVENTS_REQUESTER_BODIES
 from apps.integrations.notification_outbox import emit
+from apps.operations.scheduled_skip_notices import with_reason
 from apps.hardware_requests.notification_projection import addressed_context
 from apps.integrations.fanout_attempt import recipient_outcomes
 
@@ -135,7 +136,10 @@ def staff_envelopes(space, event, event_name, registration, intent):
     from apps.integrations.staff_notifications import staff_user_ids_for_feature
     context = events_context(event, event_name, registration,
                              next_steps=EVENTS_REQUESTER_BODIES.get(event_name, ""))
-    rendered = _rendered(render(space, "events", "staff", event_name, context), _staff_link(space, event))
+    staff = render(space, "events", "staff", event_name, context)
+    if event_name == "series_generation_failed":
+        staff = with_reason(staff, event.series)
+    rendered = _rendered(staff, _staff_link(space, event))
     staff_ids = staff_user_ids_for_feature(space, "events", event=event_name)
     source_id = f"r{registration.pk}" if registration else f"e{event.pk}"
     for user in User.objects.filter(pk__in=staff_ids).order_by("pk"):

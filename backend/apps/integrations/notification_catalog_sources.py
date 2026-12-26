@@ -150,7 +150,6 @@ EMIT_SOURCES = {
     "machine_service.": "machine_service",
     "stocktake.": "stocktake",
     "email.": "email",
-    "event.": "events",
 }
 from .notification_catalog_safety import EMIT_SOURCES_SAFETY  # noqa: E402
 EMIT_SOURCES.update(EMIT_SOURCES_SAFETY)

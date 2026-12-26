@@ -106,7 +106,8 @@ def test_finance_browser_retains_exact_payout_list_and_detail(finance_bundle):
         **summary,
         "payee": {"id": str(payee.pk), "version": payee.version, "state": "current", "country": "IN",
                   "method": "cash", "template_key": "cash", "template_version": 1,
-                  "masked_details": "Routing details hidden", "verified": True, "purge_due_at": None},
+                  "masked_details": "Routing details hidden", "verified": True, "purge_due_at": None,
+                  "correction": None},  # nothing is asked of a verified payee
         "holds": [],
         "eligibility_history": list(row.eligibility_history.values(
             "id", "evidence_revision", "evidence", "status", "reason_code", "acknowledged_by_id", "acknowledged_at",

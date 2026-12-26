@@ -156,6 +156,6 @@ def test_replaced_image_ignores_a_reposted_makerspace(monkeypatch, django_captur
     source.refresh_from_db()
     target.refresh_from_db()
     row.refresh_from_db()
-    assert (source.storage_bytes_used, target.storage_bytes_used) == (10, 0)
+    assert (source.storage_bytes_used, target.storage_bytes_used) == (SIZE, 0)
     assert row.makerspace_id == source.pk
     assert row.image_key != "items/source/old.png"

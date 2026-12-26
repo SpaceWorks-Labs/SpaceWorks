@@ -16,6 +16,7 @@ from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from tests.return_helpers import check_in_borrower
 
 pytestmark = pytest.mark.django_db
 
@@ -81,6 +82,7 @@ def make_accepted_request(makerspace, product):
         requested_quantity=1,
         accepted_quantity=1,
     )
+    check_in_borrower(makerspace, requester)
     product.available_quantity -= 1
     product.reserved_quantity += 1
     product.save(update_fields=["available_quantity", "reserved_quantity", "updated_at"])

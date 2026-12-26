@@ -6,7 +6,7 @@ from apps.hardware_requests import workflow
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.inventory import availability
 from tests.return_helpers import (
-    make_box, make_issue_evidence, make_member, make_product, make_space,
+    check_in_borrower, make_box, make_issue_evidence, make_member, make_product, make_space,
     make_user, make_return_evidence,
 )
 
@@ -31,6 +31,7 @@ def kit_setup(slug="kits", *, quantity=1, product_kit=True, box_kit=False):
         requester_username=borrower.username, status=HardwareRequest.Status.ACCEPTED)
     item = HardwareRequestItem.objects.create(request=request, product=product,
         requested_quantity=quantity, accepted_quantity=quantity)
+    check_in_borrower(space, borrower)
     with transaction.atomic():
         availability.reserve_for_request(request)
     return SimpleNamespace(space=space, actor=actor, borrower=borrower, product=product,

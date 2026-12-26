@@ -13,7 +13,7 @@ from tests.census.adapters.d02_http import request
 from tests.census.adapters.d02_replay import world_for
 from tests.census.effects_census_D02 import unchanged
 from tests.census.fixtures_census_D02 import no_network, replay_world  # noqa: F401
-from tests.return_helpers import make_issue_evidence, make_member, make_return_evidence
+from tests.return_helpers import check_in_borrower, make_issue_evidence, make_member, make_return_evidence
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_maintenance,
               pytest.mark.area_request_workflow, pytest.mark.area_audit]
@@ -29,6 +29,7 @@ def _damaged_return(world, monkeypatch, *, tracked_asset=None, asset_qr=None):
     loan = workflow.accept_request(world.actor, loan)
     box = world.objects["box"]
     loan = workflow.assign_box(world.actor, loan, box.code)
+    check_in_borrower(world.space, world.actor)
     issued = make_issue_evidence(world.space, world.actor)
     loan = workflow.issue_request(world.actor, loan, issued.pk, "D02 physical handover",
                                   asset_qr_payloads=[asset_qr.payload] if asset_qr else None)

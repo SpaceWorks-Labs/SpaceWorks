@@ -16,6 +16,7 @@ from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from tests.return_helpers import check_in_borrower
 
 pytestmark = pytest.mark.django_db
 
@@ -79,6 +80,7 @@ def make_request(makerspace, item_specs):
             product=product,
             requested_quantity=quantity,
         )
+    check_in_borrower(makerspace, requester)
     return hardware_request
 
 

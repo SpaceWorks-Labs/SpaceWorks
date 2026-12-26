@@ -38,7 +38,7 @@ def request_control(case, world, store):
     from apps.evidence.models import EvidencePhoto
     from apps.hardware_requests import waitlist, workflow
     from apps.hardware_requests.request_workflow import RequesterSnapshot
-    from tests.return_helpers import make_box
+    from tests.return_helpers import check_in_borrower, make_box
 
     product, borrower = product_for(world), member(world, "loan")
     row = workflow.submit_request(world.space, [{"product": product, "quantity": 1}],
@@ -64,6 +64,7 @@ def request_control(case, world, store):
     if case == ASSIGN:
         return bindings, {"box_code": box.code}, (row, box)
     row = workflow.assign_box(world.actor, row, box.code)
+    check_in_borrower(world.space, borrower)
     photo = stage_evidence(world, store, EvidencePhoto.EvidenceType.ISSUE)
     if case == ISSUE:
         return bindings, {"evidence_id": photo.pk, "remark": "D07 reviewed handover"}, (row, photo)

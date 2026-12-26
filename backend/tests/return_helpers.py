@@ -183,6 +183,20 @@ def make_issued_request(makerspace, actor, product_quantities):
     return hardware_request
 
 
+def check_in_borrower(makerspace, borrower):
+    """The borrower stands at the desk: a reviewed issue asks for an open check-in (decision 2132)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.presence.guest_guard import open_session
+    from apps.presence.models import PresenceSession
+
+    now = timezone.now()
+    return open_session(borrower, makerspace) or PresenceSession.objects.create(
+        makerspace=makerspace, member=borrower, account=borrower, started_at=now, expires_at=now + timedelta(days=1))
+
+
 def make_accepted_request(makerspace, product, quantity):
     requester = make_user(
         f"accepted-requester-{makerspace.slug}-{uuid.uuid4().hex[:8]}",
@@ -200,6 +214,7 @@ def make_accepted_request(makerspace, product, quantity):
         requested_quantity=quantity,
         accepted_quantity=quantity,
     )
+    check_in_borrower(makerspace, requester)
     return hardware_request
 
 

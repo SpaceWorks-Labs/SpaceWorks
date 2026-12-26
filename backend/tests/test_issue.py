@@ -20,6 +20,7 @@ from apps.boxes.models import Box, BoxScan
 from apps.evidence.models import EvidencePhoto
 from apps.evidence.storage import EvidenceValidationResult, StorageUnavailable
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
+from tests.return_helpers import check_in_borrower
 from apps.inventory import availability
 from apps.inventory.availability import InsufficientStock
 from apps.inventory.models import InventoryProduct
@@ -92,6 +93,7 @@ def make_accepted_request(makerspace, product, qty, requester=None):
         requested_quantity=qty,
         accepted_quantity=qty,
     )
+    check_in_borrower(makerspace, requester)
     product.available_quantity -= qty
     product.reserved_quantity += qty
     product.save(update_fields=["available_quantity", "reserved_quantity", "updated_at"])

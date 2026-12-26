@@ -214,7 +214,7 @@ def return_command(world, objects):
     from apps.inventory.models import InventoryProduct
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
     from tests.events.checkin_helpers import make_member
-    from tests.return_helpers import make_box, return_payload
+    from tests.return_helpers import check_in_borrower, make_box, return_payload
 
     with boundary_tenant_write(world.space.pk):
         product = InventoryProduct.objects.create(makerspace=world.space, name="D07 return item", is_public=True,
@@ -226,6 +226,7 @@ def return_command(world, objects):
             contact_snapshot=RequesterSnapshot(member.username, member.display_name, member.email, member.phone))
         loan = workflow.accept_request(world.actor, loan)
         loan = workflow.assign_box(world.actor, loan, box.code)
+        check_in_borrower(world.space, member)
         loan = workflow.issue_request(world.actor, loan, stage_evidence(world, objects, EvidencePhoto.EvidenceType.ISSUE).pk)
         photo = stage_evidence(world, objects, EvidencePhoto.EvidenceType.RETURN)
     world.objects.update(d07_return_loan=loan, d07_return_photo=photo)

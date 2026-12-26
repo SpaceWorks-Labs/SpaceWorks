@@ -14,6 +14,7 @@ from apps.hardware_requests.models import (
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from tests.return_helpers import (
     authenticated_client,
+    check_in_borrower,
     make_member,
     make_space,
     return_payload,
@@ -88,6 +89,7 @@ def make_accepted_request(makerspace, product, quantity, actor):
         requested_quantity=quantity,
         accepted_quantity=quantity,
     )
+    check_in_borrower(makerspace, requester)
     product.available_quantity -= quantity
     product.reserved_quantity += quantity
     product.save(update_fields=["available_quantity", "reserved_quantity", "updated_at"])

@@ -13,7 +13,7 @@ from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem, 
 from tests.accounts.account_factories import make_membership
 from tests.modules.switch_matrix_object_helpers import object_world
 from tests.operations.route_support_cx11b_g4 import cycle, outsider, send
-from tests.return_helpers import make_issue_evidence, make_product, make_return_evidence
+from tests.return_helpers import check_in_borrower, make_issue_evidence, make_product, make_return_evidence
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_lending]
 
@@ -47,6 +47,7 @@ def test_request_command_changes_exact_domain_rows_and_restores(native, gate, na
     finalized = EvidenceValidationResult(size=77, content_type="image/png")
     # Replace object storage's byte-validation port only; all evidence attachment and quantity services run.
     monkeypatch.setattr("apps.evidence.storage.finalize_upload", lambda evidence, limit: finalized)
+    check_in_borrower(space, actor)
     issue = make_issue_evidence(space, actor)
     if name in {"hardware_requests:request-return", "hardware_requests:guest-admin-request-return"}:
         row = workflow.issue_request(actor, row, issue.pk, "Issued complete")

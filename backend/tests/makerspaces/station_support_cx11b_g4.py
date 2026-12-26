@@ -7,7 +7,7 @@ from apps.accounts.models import User
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.makerspaces import kiosk_station_services as stations, station_operator_leases as leases
 from tests.modules.switch_matrix_object_helpers import object_world
-from tests.return_helpers import make_product
+from tests.return_helpers import check_in_borrower, make_product
 
 
 def station_world(native, settings):
@@ -30,5 +30,6 @@ def station_world(native, settings):
     row = HardwareRequest.objects.create(makerspace=space, requester=actor, requester_username=actor.username,
                                          requester_name="Retained operator", status="accepted")
     item = HardwareRequestItem.objects.create(request=row, product=product, requested_quantity=1, accepted_quantity=1)
+    check_in_borrower(space, actor)
     return SimpleNamespace(space=space, client=client, user=actor, station=station, credential=credential,
         lease=lease, headers=headers, request=row, product=product, item=item, box=objects["box"])

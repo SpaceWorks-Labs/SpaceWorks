@@ -19,6 +19,7 @@ class LoanLeadTests(SimpleTestCase):
         refusal = GuestPassError("guest_pass_required", "Pass required.", status_code=403)
         with (
             patch.object(issue_blocks.loan_payments, "require_deposit_settled"),
+            patch.object(issue_blocks.guest_lending, "require_checked_in"),
             patch.object(handover_workflow.guest_lending, "guest_issue_gate", side_effect=[None, refusal]) as admit,
             patch.object(handover_workflow.EvidencePhoto.objects, "filter") as photos,
             patch.object(handover_workflow.storage, "finalize_upload", return_value=object()) as finalize,

@@ -156,7 +156,9 @@ def test_a_voided_ballot_stops_counting_and_cannot_be_recast(world):
 def test_staff_ballot_list_shows_who_voted_never_the_project(world):
     configure(world)
     vote(world, world.voters[0], world.entries[0])
-    _event, rows = peoples_choice_ballots.listing(world.event.pk, actor=world.manager)
+    _event, ballots, published = peoples_choice_ballots.listing(world.event.pk, actor=world.manager)
+    rows = [peoples_choice_ballots.row_projection(row, published=published, attended=row.attended)
+            for row in ballots]
     assert len(rows) == 1
     assert set(rows[0]) == {"handle", "voter_name", "attended", "changed", "voided", "void_reason", "version",
                             "allowed_actions"}

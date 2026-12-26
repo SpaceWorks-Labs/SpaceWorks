@@ -24,12 +24,17 @@ def _power(binding):
 
 
 def check_last_off(binding, now):
-    """The last power command is an automatic power off that failed, expired or ran out unanswered."""
-    last = _power(binding).order_by("-created_at", "-id").first()
-    if last is None or last.params.get("on") is not False or last.created_by_id is not None:
-        return False  # a person's own power off shows its result on their screen
-    unanswered = last.status in (Status.QUEUED, Status.LEASED) and last.expires_at <= now
-    if not (unanswered or last.status in (Status.FAILED, Status.EXPIRED)) or last.created_at < now - RECENT:
+    """The last automatic power off that has an outcome failed, expired or ran out unanswered.
+
+    A retry still on its way does not hide the one before it, so a notice that could not be sent goes out then."""
+    for last in _power(binding).order_by("-created_at", "-id")[:2]:
+        if last.params.get("on") is not False or last.created_by_id is not None:
+            return False  # a person's own power off shows its result on their screen
+        if last.status not in (Status.QUEUED, Status.LEASED) or last.expires_at <= now:
+            break
+    else:
+        return False
+    if last.status == Status.SUCCEEDED or last.created_at < now - RECENT:
         return False
     status = binding.status
     if status.payload.get("power") == "off" and status.observed_at > last.created_at:

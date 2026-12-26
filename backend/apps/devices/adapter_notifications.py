@@ -13,6 +13,7 @@ import uuid
 from django.core.cache import cache
 from django.db import IntegrityError
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext as _
 
 from apps.integrations.notification_sources import NotificationSource, register_source
@@ -28,6 +29,12 @@ DENIED_WINDOW = 600
 EVENTS = {"job.needs_attention": "adapter_attention", "consumable.runout": "adapter_runout",
           "detection.reported": "adapter_detection"}
 DETECTION_WINDOW = 300
+
+
+def _server_operation(key):
+    """The operation id of a row the server writes itself: keyed, so no adapter can foresee or pre-post it."""
+    digest = salted_hmac("devices.server_event", key, algorithm="sha256").digest()
+    return uuid.UUID(bytes=digest[:16], version=4)
 
 
 def _load(envelope):
@@ -147,7 +154,7 @@ def notify_session_ending(binding, session, minutes):
         with transaction.atomic():
             row = AdapterEvent.objects.create(
                 makerspace_id=binding.makerspace_id, device=binding.device, binding=binding,
-                operation_id=uuid.uuid5(uuid.NAMESPACE_URL, f"adapter-session-ending:{session.pk}"),
+                operation_id=_server_operation(f"session-ending:{session.pk}"),
                 event_type="session.ending_soon", capability="safety", observed_at=now, received_at=now,
                 data={"session_id": session.pk, "minutes": minutes})
     except IntegrityError:
@@ -182,7 +189,7 @@ def notify_job_review(job, outcome):
         with transaction.atomic():
             row = AdapterEvent.objects.create(
                 makerspace_id=job.makerspace_id, device_id=job.device_id, binding=binding,
-                operation_id=uuid.uuid5(uuid.NAMESPACE_URL, f"adapter-job-review:{job.pk}"),
+                operation_id=_server_operation(f"job-review:{job.pk}"),
                 event_type=JOB_REVIEW, capability="job.dispatch", observed_at=now, received_at=now,
                 data={"job_id": str(job.pk), "outcome": outcome})
     except IntegrityError:
@@ -203,22 +210,32 @@ def _send_off_failed(row, text):
     return _send(row, "adapter_attention", EVENT_SOURCE, row.received_at, text)
 
 
+class _NotSent(Exception):
+    pass
+
+
 def notify_power_off_failed(binding, stretch, now):
-    """An automatic power off did not happen (decision 2395). One notice per ``stretch``."""
+    """An automatic power off did not happen (decision 2395). One notice per ``stretch``.
+
+    The row and its notice commit together: a notice that could not be sent is tried again on the next pass."""
     from django.db import transaction
 
-    operation = uuid.uuid5(uuid.NAMESPACE_URL, f"adapter-off-failed:{binding.pk}:{stretch}")
-    if AdapterEvent.objects.filter(device_id=binding.device_id, operation_id=operation).exists():
+    operation = _server_operation(f"off-failed:{binding.pk}:{stretch}")
+    if AdapterEvent.objects.filter(
+            device_id=binding.device_id, event_type=OFF_FAILED, operation_id=operation).exists():
         return False
+    text = _("%(name)s could not be switched off automatically and may still be running. "
+             "Please check it.") % {"name": _name(binding, binding.device)}
     try:
         with transaction.atomic():
             row = AdapterEvent.objects.create(
                 makerspace_id=binding.makerspace_id, device=binding.device, binding=binding, operation_id=operation,
                 event_type=OFF_FAILED, capability="safety", observed_at=now, received_at=now, data={})
-    except IntegrityError:
+            # safe_notification swallows a failure and names it this way; a queued job retries by itself.
+            if getattr(_send_off_failed(row, text), "failed_counts", None) == {"outbox": 1}:
+                raise _NotSent
+    except (IntegrityError, _NotSent):
         return False
-    _send_off_failed(row, _("%(name)s could not be switched off automatically and may still be running. "
-                            "Please check it.") % {"name": _name(binding, binding.device)})
     return True
 
 

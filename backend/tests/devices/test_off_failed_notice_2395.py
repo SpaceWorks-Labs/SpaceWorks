@@ -1,5 +1,6 @@
 """A failed automatic power off tells staff once per stretch (decision 2395)."""
 
+import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -84,3 +85,26 @@ def test_the_sweep_tells_staff_only_while_adapters_are_on(binding, sent, monkeyp
     monkeypatch.setattr("apps.devices.adapter_access.adapters_enabled", lambda space_id: enabled)
     safety.sweep_safety()
     assert sent.called is enabled
+
+
+def test_an_adapter_cannot_take_the_notice_row_in_advance(binding, sent):
+    _off(binding, Status.FAILED)
+    for stretch in ("None:None", f"{binding.pk}"):
+        AdapterEvent.objects.create(
+            makerspace_id=binding.makerspace_id, device=binding.device, binding=binding, data={},
+            operation_id=uuid.uuid5(uuid.NAMESPACE_URL, f"adapter-off-failed:{binding.pk}:{stretch}"),
+            event_type="detection.reported", capability="detection", observed_at=timezone.now())
+    assert off_alert.check_last_off(binding, timezone.now())
+    assert sent.call_count == 1
+
+
+def test_a_notice_that_could_not_be_sent_goes_out_on_a_later_pass(binding):
+    _off(binding, Status.FAILED, age=timedelta(minutes=12))
+    with patch.object(adapter_notifications, "_send", side_effect=RuntimeError("no outbox")):
+        assert not off_alert.check_last_off(binding, timezone.now())
+    assert not AdapterEvent.objects.exists()
+    _off(binding, Status.QUEUED, age=timedelta(seconds=30))  # the retry does not hide the failure
+    with patch.object(adapter_notifications, "_send", return_value=None) as send:
+        assert off_alert.check_last_off(binding, timezone.now())
+        assert not off_alert.check_last_off(binding, timezone.now())
+    assert send.call_count == 1 and AdapterEvent.objects.count() == 1

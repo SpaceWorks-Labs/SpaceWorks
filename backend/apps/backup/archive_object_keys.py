@@ -25,4 +25,6 @@ EXTRA_NON_OBJECT_KEY_FIELDS = frozenset({
     # The report definition selector and the display provisioning credential.
     ("operations.ReportExportJob", "report_key"),
     ("presence.DisplayScreen", "provision_key"),
+    # Fingerprint of an invited address and its space, so the same person is found again. No stored object.
+    ("makerspaces.GuestPassInvite", "invite_key"),
 })

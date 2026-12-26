@@ -35,6 +35,7 @@ def consent_foreign(world):
 
 
 register("apps.admin_api.views_community_minors.GuardianConsentRevokeView", "POST", Effect(
+    graph_bound=384,
     audit=("membership.guardian_consent_revoked",), tables=(CONSENT,), rows={CONSENT: {}}, scope={CONSENT: {"makerspace": "space"}},
     after={CONSENT: {"revoked_at": "set", "revoked_by": "set"}}, sources=("apps.makerspaces.minors.revoke_consent",),
     actions=("manage_members",), gates=("membership", "membership.minors"), bodyless=True, object_keys=("consent_id",),

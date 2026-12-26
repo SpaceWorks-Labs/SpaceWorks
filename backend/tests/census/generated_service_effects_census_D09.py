@@ -69,6 +69,7 @@ def register(view_key, method, effect):
 
 
 register("apps.notifications.views_preferences.MemberPreferenceView", "PATCH", Effect(
+    graph_bound=384,
     audit=("notification.preference_updated",),
     tables=("notifications.MemberNotificationPreference",),
     rows={"notifications.MemberNotificationPreference": {"feature": "feature", "channel": "channel", "enabled": "enabled"}},
@@ -86,6 +87,7 @@ from tests.census.generated_service_setup_census_D09 import (  # noqa: E402
 )
 
 register("apps.notifications.views_inbox_snooze.InboxSnoozeView", "POST", Effect(
+    graph_bound=384,
     audit=("notification.inbox_snoozed",),
     tables=("notifications.NotificationInboxRow",),
     rows={"notifications.NotificationInboxRow": {"snoozed_until": "until"}},
@@ -99,6 +101,7 @@ register("apps.notifications.views_inbox_snooze.InboxSnoozeView", "POST", Effect
 ))
 
 register("apps.makerspaces.views_community_member.MemberVolunteerHoursView", "POST", Effect(
+    graph_bound=384,
     audit=("membership.volunteer_hours_logged",),
     tables=("makerspaces.VolunteerHourEntry",),
     rows={"makerspaces.VolunteerHourEntry": {"minutes": "minutes", "worked_on": "worked_on"}},
@@ -115,6 +118,7 @@ _INBOX = "notifications.NotificationInboxRow"
 _PER_TRANSPORT = {"browser": (404, "not_found"), "native": (403, "permission_denied")}
 
 register("apps.notifications.views_inbox_snooze.InboxArchiveView", "POST", Effect(
+    graph_bound=384,
     audit=("notification.inbox_archived",), tables=(_INBOX,), rows={_INBOX: {}},
     scope={_INBOX: {"user": "actor", "makerspace": "space"}}, after={_INBOX: {"archived_on": "set"}},
     sources=("apps.notifications.access.personal_space",),
@@ -123,6 +127,7 @@ register("apps.notifications.views_inbox_snooze.InboxArchiveView", "POST", Effec
 ))
 
 register("apps.notifications.views_inbox_snooze.InboxRestoreView", "POST", Effect(
+    graph_bound=384,
     audit=("notification.inbox_restored",), tables=(_INBOX,), rows={_INBOX: {}},
     scope={_INBOX: {"user": "actor", "makerspace": "space"}},
     after={_INBOX: {"archived_on": None, "snoozed_until": None}},
@@ -140,6 +145,7 @@ register("apps.makerspaces.views_memberships.MemberWaiverAcceptView", "POST", Ef
 ))
 
 register("apps.makerspaces.views_guest_passes.MyGuestPassWaiverView", "POST", Effect(
+    graph_bound=384,
     audit=("membership.guest_pass_waiver_stamped",), tables=("makerspaces.GuestPass",), rows={"makerspaces.GuestPass": {}},
     scope={"makerspaces.GuestPass": {"holder": "actor", "makerspace": "space"}},
     after={"makerspaces.GuestPass": {"waiver_version": "census-v1", "waiver_accepted_at": "set"}},
@@ -150,6 +156,7 @@ register("apps.makerspaces.views_guest_passes.MyGuestPassWaiverView", "POST", Ef
 ))
 
 register("apps.notifications.views_inbox.InboxReadView", "POST", Effect(
+    graph_bound=384,
     audit=("notification.inbox_read",), tables=(_INBOX,), rows={_INBOX: {}},
     scope={_INBOX: {"user": "actor", "makerspace": "space"}}, after={_INBOX: {"read_at": "set"}},
     sources=("apps.notifications.access.personal_space",),
@@ -158,6 +165,7 @@ register("apps.notifications.views_inbox.InboxReadView", "POST", Effect(
 ))
 
 register("apps.notifications.views_inbox.InboxReadAllView", "POST", Effect(
+    graph_bound=384,
     audit=("notification.inbox_read_all",), tables=(_INBOX,), rows={_INBOX: {}},
     scope={_INBOX: {"user": "actor", "makerspace": "space"}}, after={_INBOX: {"read_at": "set"}},
     sources=("apps.notifications.access.personal_space",),
@@ -172,6 +180,7 @@ register("apps.makerspaces.member_card_views.MemberCardOwnView", "PATCH", Effect
 ))
 
 register("apps.admin_api.views_community_volunteer.VolunteerHoursListView", "POST", Effect(
+    graph_bound=384,
     audit=("membership.volunteer_hours_logged",), tables=("makerspaces.VolunteerHourEntry",),
     rows={"makerspaces.VolunteerHourEntry": {"minutes": "minutes", "worked_on": "worked_on"}},
     scope={"makerspaces.VolunteerHourEntry": {"makerspace": "space"}},

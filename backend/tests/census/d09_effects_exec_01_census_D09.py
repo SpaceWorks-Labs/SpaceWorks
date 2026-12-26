@@ -77,6 +77,7 @@ register("apps.admin_api.views_community_minors.GuardianTermsView", "POST", Effe
 ))
 
 register("apps.admin_api.views_community_minors.MinorConsentRecordView", "POST", Effect(
+    graph_bound=384,
     audit=("membership.guardian_consent_signed",), tables=(CONSENT,), rows={CONSENT: {"signed_name": "signed_name"}},
     scope={CONSENT: SPACE}, after={CONSENT: {"method": "staff_recorded", "recorded_by": "set"}},
     values={"signed_name": "Census guardian", "accepted": True}, status=201,
@@ -86,6 +87,7 @@ register("apps.admin_api.views_community_minors.MinorConsentRecordView", "POST",
 ))
 
 register("apps.admin_api.views_community_minors.MinorClearView", "POST", Effect(
+    graph_bound=384,
     audit=("membership.minor_cleared",), tables=(MINOR,), rows={MINOR: {}}, scope={MINOR: SPACE},
     after={MINOR: {"cleared_at": "set"}}, sources=("apps.makerspaces.minors.clear_minor",),
     actions=("manage_members",), gates=("membership", "membership.minors"), json_rendered=True,
@@ -201,6 +203,7 @@ def credit_foreign(world):
 
 
 register("apps.admin_api.views_community_volunteer.VolunteerHoursDecideView", "POST", Effect(
+    graph_bound=640,
     audit=("membership.volunteer_hours_decided",), tables=(ENTRY,), rows={ENTRY: {"review_note": "note"}}, scope={ENTRY: SPACE},
     after={ENTRY: {"status": "rejected", "reviewed_by": "set", "reviewed_at": "set"}},
     values={"approve": False, "note": "Census note"},
@@ -210,6 +213,7 @@ register("apps.admin_api.views_community_volunteer.VolunteerHoursDecideView", "P
 ))
 
 register("apps.admin_api.views_community_volunteer.VolunteerCreditVoidView", "POST", Effect(
+    graph_bound=384,
     audit=("membership.volunteer_credit_voided",), tables=(CREDIT,), rows={CREDIT: {"void_reason": "reason"}}, scope={CREDIT: SPACE},
     after={CREDIT: {"status": "void"}}, values={"reason": "Census void"},
     sources=("apps.makerspaces.volunteer_credit.void_credit",),
@@ -234,6 +238,7 @@ def invitation_foreign(world):
 
 
 register("apps.admin_api.views_invitation_requests.InvitationRequestDeclineView", "POST", Effect(
+    graph_bound=384,
     audit=("invitation_request.declined",), tables=("makerspaces.InvitationRequest",), rows={"makerspaces.InvitationRequest": {}},
     scope={"makerspaces.InvitationRequest": SPACE},
     after={"makerspaces.InvitationRequest": {"status": "declined", "handled_by": "set", "handled_at": "set"}},

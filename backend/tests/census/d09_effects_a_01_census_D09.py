@@ -66,6 +66,7 @@ register("apps.admin_api.views_guest_pass_settings.DayPassProductArchiveView", "
 ))
 
 register("apps.admin_api.views_guest_passes.GuestPassDeskWaiverView", "POST", Effect(
+    graph_bound=384,
     audit=("membership.guest_pass_waiver_stamped",), tables=(PASS,), rows={PASS: {}}, scope={PASS: SPACE},
     after={PASS: {"waiver_version": "census-v1", "waiver_accepted_at": "set"}},
     sources=("apps.makerspaces.guest_pass_lifecycle.stamp_waiver", "apps.makerspaces.membership_features.membership_feature_on"),

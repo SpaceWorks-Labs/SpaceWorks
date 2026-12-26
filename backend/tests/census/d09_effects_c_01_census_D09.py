@@ -15,6 +15,7 @@ def watch_ready(world):
 
 
 register("apps.inventory.views_watch.PublicInventoryWatchView", "POST", Effect(
+    graph_bound=640,
     audit=("inventory.watch_subscribed",), tables=("inventory.InventoryWatch",), rows={"inventory.InventoryWatch": {}},
     scope={"inventory.InventoryWatch": {"user": "actor", "makerspace": "space"}},
     sources=("apps.inventory.notify_me.subscribe",),

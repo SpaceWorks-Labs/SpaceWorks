@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.integrations.models_contract import NotificationDelivery
 from apps.integrations.notification_delivery import claim, record_result
+from apps.integrations.notification_delivery_claim import outgoing_attempt
 from apps.integrations.notification_providers import ProviderResult
 from apps.integrations.notification_wa_meta_reference import client_reference
 
@@ -98,10 +99,13 @@ def test_retry_has_new_message_correlation_and_ignores_old_attempt(wa):
     post_status(wa, first, "failed", code=131000)
     NotificationDelivery.objects.filter(pk=delivery.pk).update(next_attempt_at=timezone.now() - timedelta(seconds=1))
     second = claim(delivery.pk)
-    assert second.attempt_count == 2 and second.provider_id == ""
+    # The previous message keeps its identity until the next one is submitted; submitting counts the attempt.
+    assert second.attempt_count == 1 and second.provider_id == "wamid.early"
+    outgoing = outgoing_attempt(second)
+    assert outgoing.attempt_count == 2 and client_reference(wa.config, outgoing) != old_reference
     post_status(wa, second, "failed", code=131026, reference=old_reference)
     second.refresh_from_db()
     assert second.state == "retrying" and second.claim_until
-    assert post_status(wa, second, "delivered", provider_id="wamid.second").status_code == 200
+    assert post_status(wa, outgoing, "delivered", provider_id="wamid.second").status_code == 200
     assert record_result(first, ProviderResult(True, provider_id="wamid.early")).provider_id == "wamid.second"
     assert record_result(second, ProviderResult(True, provider_id="wamid.second")).state == "delivered"

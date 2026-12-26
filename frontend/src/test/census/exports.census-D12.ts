@@ -24,7 +24,9 @@ export function exportedSources(file: string, name: string, seen = new Set<strin
     if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name?.text === name) return [sf];
     if (ts.isVariableStatement(statement)) for (const item of statement.declarationList.declarations) {
       if (item.name.getText() !== name) continue;
-      const lazy = item.initializer?.getText().match(/lazy\(.*import\(["']([^"']+)["']\).*default:\s*\w+\.(\w+)/s);
+      // memberPanels.tsx loads each section with onDemand(() => import(...).then((m) => m.Name)).
+      const lazy = item.initializer?.getText().match(/^onDemand\(.*import\(["']([^"']+)["']\).*=>\s*\w+\.(\w+)/s)
+        ?? item.initializer?.getText().match(/lazy\(.*import\(["']([^"']+)["']\).*default:\s*\w+\.(\w+)/s);
       const child = lazy && modulePath(file, lazy[1]);
       return child ? exportedSources(child, lazy![2], seen) : [sf];
     }

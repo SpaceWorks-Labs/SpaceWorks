@@ -150,7 +150,8 @@ export function stateCopyFor(row: RouteCase, phase: "empty" | "error" | "permiss
         for (const owner of modules.get(node.expression.getText()) ?? []) {
           const fn = owner.statements.find(statement => ts.isFunctionDeclaration(statement) && statement.name?.text === node.expression.getText());
           if (!fn || !ts.isFunctionDeclaration(fn) || !fn.body) continue;
-          const values = new Map(fn.parameters.map((parameter, index) => [parameter.name.getText(), node.arguments[index]]));
+          const plain = (argument?: ts.Expression) => argument && ts.isTaggedTemplateExpression(argument) ? argument.template : argument;
+          const values = new Map(fn.parameters.map((parameter, index) => [parameter.name.getText(), plain(node.arguments[index])]));
           const templates = (child: ts.Node) => {
             if (ts.isTemplateExpression(child)) {
               const spans = child.templateSpans.map(span => ({ span, value: values.get(span.expression.getText()) }));

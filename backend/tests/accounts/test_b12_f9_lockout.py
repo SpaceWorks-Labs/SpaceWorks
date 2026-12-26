@@ -73,15 +73,15 @@ def test_the_routes_and_the_control_bulk_delete_keep_the_rule(django_user_model,
 
     monkeypatch.setattr(reauthentication_permissions, "require_recent_reauth", lambda request: None)
     boss = django_user_model.objects.create_superuser(username="boss", email="b@example.test", password="x-Pass-9-long")
-    deny = IPAccessRule.objects.create(cidr="203.0.113.0/24", action=IP_DENY)
-    mine = IPAccessRule.objects.create(cidr="203.0.113.7/32", action=IP_ALLOW)
+    deny = IPAccessRule.objects.create(cidr="203.0.113.0/24", action=IP_DENY, created_by=boss)
+    mine = IPAccessRule.objects.create(cidr="203.0.113.7/32", action=IP_ALLOW, created_by=boss)
     client = APIClient(REMOTE_ADDR="203.0.113.7")
     client.force_authenticate(boss)
     url = f"/api/v1/admin/platform/ip-rules/{mine.pk}"
     assert client.delete(url).status_code == 400
     assert client.patch(url, {"expires_at": _soon(minutes=1).isoformat()}, format="json").status_code == 400
 
-    net = IPAccessRule.objects.create(cidr="203.0.113.0/28", action=IP_ALLOW)
+    net = IPAccessRule.objects.create(cidr="203.0.113.0/28", action=IP_ALLOW, created_by=boss)
     model_admin = admin.site._registry[IPAccessRule]
     monkeypatch.setattr(model_admin, "message_user", lambda *args, **kwargs: None)
     request = rf.post("/control/", REMOTE_ADDR="203.0.113.7")

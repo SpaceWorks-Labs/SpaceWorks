@@ -19,9 +19,9 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_auth]
 def test_staff_invitation_management_effect_and_switch(native, name, key, monkeypatch):
     space, client, _ = object_world(native)
     actor = User.objects.get(username="sx-real-object-manager")
-    actor.set_password(PASSWORD)
-    actor.save(update_fields=["password"])
-    if native:
+    if native:  # the browser client signed in as this account: a password set behind its back would end that session
+        actor.set_password(PASSWORD)
+        actor.save(update_fields=["password"])
         reauthenticate(client, actor)
     foreign = outsider(native)
     if native:

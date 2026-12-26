@@ -25,7 +25,7 @@ def _posted(form):
     data = {}
     for bound in form:
         value = bound.value()
-        if value in (None, False):
+        if value is None or value is False:  # 0 is a value: the counts of an inline form set
             continue
         parts = bound.field.widget.get_context(bound.html_name, value, {})["widget"].get("subwidgets")
         if isinstance(bound.field.widget, MultiWidget):

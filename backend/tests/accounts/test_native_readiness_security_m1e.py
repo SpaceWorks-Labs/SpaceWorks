@@ -89,6 +89,7 @@ def test_association_optional_check_tracks_eligible_hosts_and_production(setting
     assert report()["associations_ready"]
     settings.PUBLIC_APP_BASE_URL = ""
     space = make_space("m1e-readiness-domain")
+    make_space("m1e-readiness-other")  # keeps the app module on when the space with the domain is archived below
     Makerspace.objects.filter(pk=space.pk).update(
         frontend_domain="custom.example.test", frontend_domain_status="pending",
     )

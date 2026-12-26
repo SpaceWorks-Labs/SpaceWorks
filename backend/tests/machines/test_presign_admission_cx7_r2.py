@@ -13,6 +13,7 @@ from apps.makerspaces.models import StorageQuotaReservation
 from apps.operations.cloud_quotas import storage as capacity
 from apps.operations.models import CloudObjectAccount, CloudObjectReservation
 from apps.storage_capabilities import presigning, runtime, verification
+from apps.storage_capabilities.contracts import StorageIdentity
 from apps.evidence.storage import StorageUnavailable
 from apps.evidence.responses import storage_unavailable_response
 from tests.cloud.storage.test_contracts import contract
@@ -30,7 +31,9 @@ def world(settings, monkeypatch, refusal=None):
     settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
     settings.FREE_OBJECT_CAP_BYTES = 3 if refusal == "capacity" else 4
     settings.FREE_MAX_PROMOTION_BYTES = 8
-    value = contract(max_object_bytes=3 if refusal == "provider_ceiling" else 8)
+    # The contract names the very bucket the client below reaches: a private upload checks that.
+    identity = StorageIdentity.build("https://storage.test", "us-east-1", settings.AWS_STORAGE_BUCKET_NAME)
+    value = contract(identity=identity, max_object_bytes=3 if refusal == "provider_ceiling" else 8)
     facts = {"presign_methods": ["put"], "conditional_create": True, "put_conditional_presign": True}
     if refusal == "unsupported":
         settings.STORAGE_PRESIGN_METHOD = "post"
@@ -47,7 +50,7 @@ def world(settings, monkeypatch, refusal=None):
     monkeypatch.setattr(runtime, "configured_contracts", lambda: {"private": value})
     monkeypatch.setattr(capacity, "identity_for", lambda *a: value.identity.fingerprint)
     CloudObjectAccount.objects.create(identity=value.identity.fingerprint, used=0, sampled_at=timezone.now(), reason="")
-    provider = Mock(meta=SimpleNamespace(endpoint_url="https://storage.test", region_name="us-east-1"))
+    provider = Mock(meta=SimpleNamespace(endpoint_url=identity.endpoint, region_name=identity.region))
     provider.generate_presigned_url.return_value = "https://storage.test/put"
     monkeypatch.setattr(service_storage, "_public_client", lambda: provider)
     monkeypatch.setattr(service_storage, "_client", lambda: provider)

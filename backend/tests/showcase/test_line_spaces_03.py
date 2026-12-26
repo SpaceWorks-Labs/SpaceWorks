@@ -93,6 +93,7 @@ def test_skills_queries_do_not_grow_with_matching_members(space_a, ada, grace, s
     path = f"/api/v1/member/makerspaces/{space_a.pk}/skills"
     if suggestions:
         path += "/suggestions"
+    client.get(path)  # one-time reads of a first request are not growth
     with CaptureQueriesContext(connection) as few:
         first = client.get(path)
     for n in range(28):
@@ -110,6 +111,7 @@ def test_skills_queries_do_not_grow_with_matching_members(space_a, ada, grace, s
 def test_gallery_queries_do_not_grow_with_owners_and_teammates(space_a, ada, grace):
     first = project(ada, "First")
     ProjectTeammate.objects.create(project=first, user=grace)
+    gallery(space_a, ada)  # one-time reads of a first request are not growth
     with CaptureQueriesContext(connection) as few:
         first_response = gallery(space_a, ada)
     for n in range(10):

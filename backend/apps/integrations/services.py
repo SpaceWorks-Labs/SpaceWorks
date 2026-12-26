@@ -66,7 +66,8 @@ def retry_email_log(actor, log):
         try:
             retry(locked, actor)
         except ValidationError as exc:
-            raise EmailRetryError(str(exc.detail)) from exc
+            detail = exc.detail.get("detail", exc.detail) if isinstance(exc.detail, dict) else exc.detail
+            raise EmailRetryError(" ".join(map(str, detail)) if isinstance(detail, list) else str(detail)) from exc
         locked.status = EmailLog.Status.PENDING
         locked.error = ""
         from .delivery_lease import new_token

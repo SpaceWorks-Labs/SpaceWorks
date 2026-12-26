@@ -4,8 +4,10 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from rest_framework.exceptions import ValidationError
 
 from apps.id_programmes import invites
+from apps.integrations.models import EmailLog
 from apps.integrations.delivery_content import content
 
 
@@ -24,11 +26,30 @@ def card(monkeypatch):
     monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
     monkeypatch.setattr("apps.card_designs.switches.programmes_on", lambda space: True)
     monkeypatch.setattr("config.locale_resolution.override_for", lambda **kwargs: nullcontext())
+    row.mail = []
+    monkeypatch.setattr(EmailLog, "objects", _Rows(row.mail))
     return row
 
 
-def _log(text_body="", to_email="one@example.test"):
-    return SimpleNamespace(text_body=text_body, to_email=to_email, subject="", html_body="",
+class _Rows:
+    """The part of the mail log's query set that the supersede check uses."""
+
+    def __init__(self, rows):
+        self.rows = rows
+
+    def filter(self, pk__gt, source_metadata__card_id, **same):
+        return _Rows([row for row in self.rows if row.pk > pk__gt
+                      and row.source_metadata["card_id"] == source_metadata__card_id])
+
+    def exclude(self, status):
+        return _Rows([row for row in self.rows if row.status != status])
+
+    def exists(self):
+        return bool(self.rows)
+
+
+def _log(text_body="", to_email="one@example.test", pk=1, status="failed"):
+    return SimpleNamespace(pk=pk, status=status, text_body=text_body, to_email=to_email, subject="", html_body="",
                            source_id=7, makerspace_id=1, source_metadata={"card_id": 3})
 
 
@@ -51,3 +72,25 @@ def test_the_first_delivery_keeps_the_secret_it_already_has(card):
 def test_a_retry_to_an_address_the_card_no_longer_has_is_refused(card):
     assert invites._may_send(_log(to_email="earlier@example.test")) is False
     card.save.assert_not_called()
+
+
+@pytest.mark.parametrize("order", [("older", "newer"), ("newer", "older")])
+def test_only_the_newest_invite_of_a_card_is_retried(card, order):
+    mail = {"older": _log(pk=1), "newer": _log(pk=2)}
+    card.mail.extend(mail.values())
+    for name in order:
+        before = card.invite_digest
+        if name == "newer":
+            invites._refuse_superseded(mail[name], None)
+            assert invites._may_send(mail[name]) is True
+            assert card.invite_digest != before
+        else:
+            with pytest.raises(ValidationError, match="A newer invite was sent"):
+                invites._refuse_superseded(mail[name], None)
+            assert invites._may_send(mail[name]) is False
+            assert card.invite_digest == before
+
+
+def test_a_later_invite_that_was_set_aside_does_not_block_the_older_one(card):
+    card.mail.extend([_log(pk=1), _log(pk=2, status=EmailLog.Status.SKIPPED)])
+    assert invites._may_send(card.mail[0]) is True

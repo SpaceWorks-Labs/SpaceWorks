@@ -122,7 +122,22 @@ def _deliver_invite(programme, card):
 def register():
     from apps.integrations.delivery_sources import DeliverySource, register as register_source
 
-    register_source(SOURCE_KIND, DeliverySource(_may_send, digestible=False))
+    register_source(SOURCE_KIND, DeliverySource(_may_send, digestible=False, retry=_refuse_superseded))
+
+
+def _superseded(log):
+    """A later invite for this card that was not set aside: a new link for this one would break that one."""
+    from apps.integrations.models import EmailLog
+
+    return EmailLog.objects.filter(
+        makerspace_id=log.makerspace_id, source_kind=SOURCE_KIND, source_id=log.source_id,
+        source_metadata__card_id=log.source_metadata.get("card_id"), pk__gt=log.pk,
+    ).exclude(status=EmailLog.Status.SKIPPED).exists()
+
+
+def _refuse_superseded(log, actor):
+    if _superseded(log):
+        raise ValidationError({"detail": gettext("A newer invite was sent. Only the newest one can be retried.")})
 
 
 def _may_send(log):
@@ -138,7 +153,7 @@ def _may_send(log):
         return False
     if log.text_body:  # the first delivery: the copy is in memory or came from its sealed task
         return True
-    if (card.email or "").strip().lower() != (log.to_email or "").strip().lower():
+    if _superseded(log) or (card.email or "").strip().lower() != (log.to_email or "").strip().lower():
         return False
     subject, body, token = _invite_message(card.programme, card)
     with transaction.atomic():

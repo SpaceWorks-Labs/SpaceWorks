@@ -83,7 +83,7 @@ def test_insert_plain_rows_are_independent():
     actor = make_member("d03-fam-plain-m", space)
     product = make_product(space)
     qr = QrCode.objects.create(makerspace=space, target_type="product", target_id=product.pk)
-    results = race(lambda _: record_scan(actor, qr, "scanner_lookup").pk)
+    results = race(lambda _: record_scan(actor, qr, "scanner_lookup", module="scanner").pk)
     assert results[0] != results[1]
     assert QrScanEvent.objects.filter(qr_code=qr).count() == 2
     assert AuditLog.objects.filter(makerspace=space, action="qr.scanned").count() == 2

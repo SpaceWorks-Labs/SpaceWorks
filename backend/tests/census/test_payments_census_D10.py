@@ -62,7 +62,7 @@ def test_batch_reconciliation_from_every_real_payment_state(target):
 
 @pytest.mark.parametrize("operation", sorted(TERMINAL_NOOP_EXEMPTIONS))
 def test_compatibility_terminal_noops_preserve_all_rows(operation):
-    w = seed(False)
+    w = seed(False, "loans")
     for state in choices(Payment):
         if state == "pending":
             continue  # Real mutations are proved by the strict reconciliation matrix.
@@ -81,8 +81,9 @@ def test_compatibility_terminal_noops_preserve_all_rows(operation):
             assert snapshot() == before
 
 
-def test_subject_cancellation_changes_only_a_pending_charge_once():
-    w = seed(False)
+@pytest.mark.parametrize("domain", ["loans", "membership"])
+def test_subject_cancellation_changes_only_a_pending_charge_once(domain):
+    w = seed(False, domain)
     audits, receipts = AuditLog.objects.count(), ManualSettlement.objects.count()
     result = reconciliation.cancel_pending(makerspace=w.space, actor=w.actor,
         subject_type=w.payment.subject_type, subject_id=w.payment.subject_id)
@@ -94,5 +95,8 @@ def test_subject_cancellation_changes_only_a_pending_charge_once():
     after = snapshot()
     replay = reconciliation.cancel_pending(makerspace=w.space, actor=w.actor,
         subject_type=w.payment.subject_type, subject_id=w.payment.subject_id)
-    assert (replay.pk, replay.status) == (w.payment.pk, "canceled")
+    if domain == "membership":  # a membership has a row per term; only a pending one is ever picked
+        assert replay is None
+    else:
+        assert (replay.pk, replay.status) == (w.payment.pk, "canceled")
     assert snapshot() == after

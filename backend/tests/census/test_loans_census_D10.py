@@ -107,9 +107,12 @@ def test_every_request_command_from_every_choice(name, monkeypatch):
             expected = ((8, 2, 0) if name == "accept_request" else (8, 0, 2) if name == "issue_request"
                         else (10, 0, 0) if name in {"return_items", "cancel_request", "expire_request", "reject_request",
                                                    "close_returned_with_issue"}
+                        else (9 if state == "partially_returned" else 8, 0, 0) if name == "declare_lost"
                         else (8, 2, 0) if state == "accepted"
                         else (9, 0, 1) if state == "partially_returned" else (8, 0, 2))
             assert (product.available_quantity, product.reserved_quantity, product.issued_quantity) == expected
+            if name == "declare_lost":  # only what was still out moves to lost
+                assert product.lost_quantity == (1 if state == "partially_returned" else 2)
             if name in {"issue_request", "return_items"}:
                 photo = issue if name == "issue_request" else returned
                 photo.refresh_from_db()

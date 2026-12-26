@@ -25,7 +25,7 @@ LIVE = {"applied", "approved"}
 def test_crew_choices_and_public_commands_cannot_outgrow_the_reviewed_matrix():
     import inspect
     assert tuple(value for value, _ in EventCrewMember._meta.get_field("state").flatchoices) == FAMILY.states
-    assert set(service.LIVE) == LIVE
+    assert set(service.ACTIVE_CREW_ASSIGNMENT_STATES) == LIVE
     # The runtime fence now wraps every helper of the module too (all carry __wrapped__), so the public commands are
     # the functions the SOURCE decorates with @event_write, read from the AST (EVT-NOTIFY-2 item 6).
     import ast

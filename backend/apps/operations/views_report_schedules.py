@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.accounts import rbac
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveStaff, require_action
@@ -133,6 +133,8 @@ class ReportScheduleListCreateView(RecentReauthenticationMixin, generics.ListCre
             require_full_session(self.request)
         from apps.managed_hosting.extra_quotas import check_extra_quota_locked
         with transaction.atomic():
+            # The quota check locks the same row again, so the first lock is already the strong one.
+            lock_makerspace(makerspace.pk, role="write")
             check_extra_quota_locked(makerspace, "scheduled_reports")  # decision 328a: refuses only a NEW schedule
             schedule = serializer.save(makerspace=makerspace, created_by=self.request.user)
             audit.record(

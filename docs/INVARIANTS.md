@@ -2146,6 +2146,14 @@ default, 404 their routes when off and keep their rows (#95, #128 C-8). These ho
   `keep_membership`; ending it opens no second case. FY/fixed terms are pro-rated to their own end; a
   lifetime term is full within `full_within_days`, then nothing; a paid-but-unopened next term is owed in
   full (#72).
+- **Money recorded after a membership ended goes back through one refund case (decision 2376).** `membership_left_charges.over`
+  is the one definition of "ended" for dues, joining, a renewal and a staff-opened term. The settlement and the refund sweep
+  both call `open_case_for_late_money`, and the payment lock lets only one of them open the case. A term follows the space's
+  refund policy; where no rule exists the whole amount is put before staff. When a claim is rejected or a debit fails, the
+  charge left behind is cancelled (`cancel_left_behind`). Dues of somebody who came back belong to the membership they have now.
+- **A renewal's money opens the next term or goes back, never both.** `membership_renewals._goes_back_now` asks again under the
+  payment lock, which a late payment and every refund decision take as well. Money that arrived for a cancelled renewal goes
+  back until staff keep it. A price drop or a second payment for the same charge does not stop the term.
 - **Switches gate changes, not stored rules.** With `membership.plan_rules` off a plan keeps the rules it
   already has (no member's term changes underneath them); only CHANGING them is refused (`feature_disabled`).
 

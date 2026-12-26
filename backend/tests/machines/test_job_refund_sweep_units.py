@@ -16,19 +16,24 @@ class _Rows(list):
     def _same(self, *_a, **_k):
         return self
 
-    order_by = values_list = select_related = _same
+    order_by = values_list = select_related = exclude = _same
+
+    def exists(self):
+        return bool(self)
 
 
 @pytest.fixture
 def world(monkeypatch):
     """One stopped job with one charge; `seen` holds every attempt at its refund."""
-    state = NS(meta={"request_id": 5, "previous_status": "accepted", "cancelled_by": "staff"}, assessed=False, seen=[],
+    state = NS(meta={"request_id": 5, "previous_status": "accepted", "cancelled_by": "staff"}, assessed=False, seen=[], later=[],
                payment=NS(pk=8, status="paid_offline", subject_type="machine_service_request", subject_id=5))
     patch = monkeypatch.setattr
     patch(transaction.Atomic, "__enter__", lambda _self: None)
     patch(transaction.Atomic, "__exit__", lambda *_: None)
     patch(job_refund_sweep.AuditLog, "objects", NS(filter=lambda **_: _Rows([state.meta])))
-    patch(job_refund_sweep.MachineServiceRequest, "objects", NS(filter=lambda **_: _Rows([NS(pk=5, makerspace_id=1)])))
+    patch(job_refund_sweep.MachineServiceRequest, "objects", NS(
+        filter=lambda *_a, **found: _Rows(
+            state.later if "pk__gt" in found else [NS(pk=5, makerspace_id=1, reprint_of_id=None)])))
     patch(job_refund_sweep, "lock_makerspaces", lambda *_a, **_k: None)
     patch(job_refund_sweep, "_assessed", lambda _payment: state.assessed)
     patch(job_charges, "prepaid_payment", lambda _job: state.payment)
@@ -52,6 +57,13 @@ def test_a_missed_case_is_opened_as_the_cancellation_would_have(world, who, by_o
 def test_a_charge_that_has_its_case_is_left_alone(world):
     [(_subject, work)] = _steps()
     world.assessed = True  # a person was faster
+    assert work() is None and world.seen == []
+    assert _steps() == []
+
+
+def test_a_charge_that_pays_for_a_later_re_run_opens_no_case(world):
+    [(_subject, work)] = _steps()
+    world.later = [NS(pk=6)]  # made while the sweep ran
     assert work() is None and world.seen == []
     assert _steps() == []
 

@@ -42,3 +42,30 @@ def test_the_sweep_opens_the_missed_case_once(monkeypatch, by_owner):
     decline_case(case, actor=w.staff, note="Kept")  # staff answered: it is not asked again
     refund_case_sweeper.rebuild_missed_refund_cases(makerspace_id=w.space.pk)
     assert RefundCase.objects.filter(payment=payment).count() == 1
+
+
+@pytest.mark.parametrize(("later", "cases"), [("completed", 0), ("in_progress", 0), ("cancelled", 1), (None, 1)])
+def test_a_stopped_re_run_opens_no_case_when_a_later_one_uses_the_money(monkeypatch, later, cases):
+    monkeypatch.setattr(refund_case_sweeper, "deploy_watermark", lambda: timezone.now() - timedelta(days=30))
+    w = world(f"job-rerun-{later}".lower())
+    features(w.space, ("machines.job_requests", "charges.enabled", "charges.machines"))
+    rows = MachineServiceRequest.objects
+    root = job(w)
+    stopped = job(w, "Second try", member=root.member)
+    rows.filter(pk=root.pk).update(prepay=True, status="failed")
+    rows.filter(pk=stopped.pk).update(prepay=True, reprint_of=root)
+    payment = Payment.objects.create(
+        makerspace=w.space, subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST, subject_id=root.pk,
+        status=Payment.Status.PAID_OFFLINE, amount="12.00", currency="usd", created_by=w.staff, member=root.member)
+    real = job_refunds.refund_stopped_job
+    monkeypatch.setattr(job_refunds, "refund_stopped_job", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("boom")))
+    stopped.refresh_from_db()
+    cancel(stopped, w.staff, reason="Stopped", by_owner=False)
+    monkeypatch.setattr(job_refunds, "refund_stopped_job", real)
+    if later:
+        third = job(w, "Third try", member=root.member)
+        rows.filter(pk=third.pk).update(prepay=True, reprint_of=root, status=later)
+
+    refund_case_sweeper.rebuild_missed_refund_cases(makerspace_id=w.space.pk)
+
+    assert RefundCase.objects.filter(payment=payment).count() == cases

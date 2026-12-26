@@ -6,6 +6,7 @@ found here once per space and hour; a job whose charge already has its case is l
 """
 
 from django.db import transaction
+from django.db.models import Q
 
 from apps.audit.models import AuditLog
 from apps.core.lock_order import lock_makerspaces
@@ -26,6 +27,15 @@ def _assessed(payment):
     ).exclude(status=RefundCase.Status.VOID).exists()
 
 
+def _paid_for_a_later_job(job):
+    """Whether a later re-run on the same charge is still open or was finished: the money pays for that one."""
+    Status = MachineServiceRequest.Status
+    root = job.reprint_of_id or job.pk
+    return MachineServiceRequest.objects.filter(
+        Q(pk=root) | Q(reprint_of_id=root), makerspace_id=job.makerspace_id, pk__gt=job.pk,
+    ).exclude(status__in=(Status.CANCELLED, Status.REJECTED, Status.FAILED)).exists()
+
+
 def job_steps(space, *, since):
     """`(subject, work)` for every stopped prepaid job whose charge is still open, or paid and never assessed."""
     from .job_charges import prepaid_payment
@@ -44,6 +54,8 @@ def job_steps(space, *, since):
             continue
         if payment.status in PAID_PAYMENT_STATUSES and _assessed(payment):
             continue
+        if _paid_for_a_later_job(job):
+            continue
         yield (payment.subject_type, payment.subject_id), lambda job=job, pk=payment.pk, meta=meta: _repeat(
             job, pk, by_owner=meta.get("cancelled_by") == "owner")
 
@@ -55,6 +67,6 @@ def _repeat(job, payment_id, *, by_owner):
     from .job_refunds import refund_stopped_job
 
     lock_makerspaces((job.makerspace_id,), role="write")
-    if _assessed(_lock_payment(payment_id, makerspace_id=job.makerspace_id)):
-        return None  # a person or another run was faster
+    if _assessed(_lock_payment(payment_id, makerspace_id=job.makerspace_id)) or _paid_for_a_later_job(job):
+        return None  # a person or another run was faster, or a re-run was made since
     return refund_stopped_job(job, None, by_owner=by_owner)

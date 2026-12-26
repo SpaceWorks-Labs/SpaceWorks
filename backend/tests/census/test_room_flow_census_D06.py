@@ -73,7 +73,8 @@ def test_room_worker_retains_domain_and_retry_intent(
         send, _reply = urllib_fault(monkeypatch, telegram.urllib_request, fault)
         error_class = "TelegramDeliveryError"
     else:
-        target = SimpleNamespace(addresses=(object(),), request_target="/hook", host_header="provider.invalid")
+        target = SimpleNamespace(url="https://provider.invalid/hook", addresses=(object(),),
+                                 request_target="/hook", host_header="provider.invalid")
         monkeypatch.setattr(webhooks, "resolve_webhook_target", lambda *_: target)
         connection, _reply = pinned_fault(monkeypatch, webhooks, fault)
         send, error_class = connection.request, "WebhookDeliveryError"

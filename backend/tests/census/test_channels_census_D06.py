@@ -69,7 +69,8 @@ def test_otp_sms_refuses_failed_acceptance(site, fault, monkeypatch, caplog):
 @pytest.mark.parametrize("channel", ("slack", "discord", "mattermost", "webhook"))
 def test_room_webhook_failure_is_typed_and_logged(site, channel, fault, monkeypatch, caplog):
     caplog.set_level(logging.WARNING)
-    target = SimpleNamespace(addresses=(object(),), request_target="/hook", host_header="provider.invalid")
+    target = SimpleNamespace(url="https://provider.invalid/hook", addresses=(object(),),
+                             request_target="/hook", host_header="provider.invalid")
     monkeypatch.setattr(webhooks, "resolve_webhook_target", lambda *_: target)
     connection, _reply = pinned_fault(monkeypatch, webhooks, fault)
     space = SimpleNamespace(pk=1)

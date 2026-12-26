@@ -11,7 +11,7 @@ from apps.machines.models import (
     Machine, MachineDocument, MachineErrorLog, MachineOperator, MachineServiceRequest, MachineUsageEntry,
 )
 from apps.makerspaces import limits
-from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.guards import require_module, require_module_locked
 
 
 def _retired(machine):
@@ -234,33 +234,41 @@ def log_error(machine, actor, severity, message):
     return row
 
 
-@transaction.atomic
 def attach_document(machine, actor, object_key, doc_type, original_filename):
+    """Storage runs outside the space lock. A crash before the row leaves the upload's reservation, whose
+    expiry sweep deletes the object."""
     from django.conf import settings
+    from apps.makerspaces.storage_reservations import object_operation
 
     if doc_type not in MachineDocument.DocType.values:
         raise ValidationError({"doc_type": gettext("Invalid machine document type.")})
     storage.assert_machine_object_key_for_makerspace(object_key, machine.makerspace_id)
-    space = require_module_locked(machine.makerspace_id, "machines")
-    machine = Machine.objects.select_for_update(of=("self",)).get(pk=machine.pk, makerspace=space)
+    require_module(machine.makerspace, "machines")
     _retired(machine)
-    if storage.document_key_attached(object_key, space.pk):
-        raise ValidationError(gettext("Evidence already used."))
-    storage.finalize_upload(object_key, settings.MACHINE_DOC_MAX_BYTES)
-    result = storage.validate_machine_object(object_key)
-    limits.charge_upload(machine.makerspace, result.size, object_key=object_key)
-    doc = MachineDocument.objects.create(
-        machine=machine,
-        doc_type=doc_type,
-        object_key=object_key,
-        original_filename=original_filename,
-        content_type=result.content_type,
-        size_bytes=result.size,
-        uploaded_by=actor,
-    )
-    _audit(machine, actor, "machine.document_added",
-           {"document_id": doc.pk, "doc_type": doc_type, "object_key": object_key})
-    return doc
+    with object_operation(object_key):
+        if storage.document_key_attached(object_key, machine.makerspace_id):
+            raise ValidationError(gettext("Evidence already used."))
+        storage.finalize_upload(object_key, settings.MACHINE_DOC_MAX_BYTES)
+        result = storage.validate_machine_object(object_key)
+        with transaction.atomic():
+            space = require_module_locked(machine.makerspace_id, "machines")
+            machine = Machine.objects.select_for_update(of=("self",)).get(pk=machine.pk, makerspace=space)
+            _retired(machine)
+            if storage.document_key_attached(object_key, space.pk):
+                raise ValidationError(gettext("Evidence already used."))
+            limits.charge_upload(machine.makerspace, result.size, object_key=object_key)
+            doc = MachineDocument.objects.create(
+                machine=machine,
+                doc_type=doc_type,
+                object_key=object_key,
+                original_filename=original_filename,
+                content_type=result.content_type,
+                size_bytes=result.size,
+                uploaded_by=actor,
+            )
+            _audit(machine, actor, "machine.document_added",
+                   {"document_id": doc.pk, "doc_type": doc_type, "object_key": object_key})
+            return doc
 
 
 def remove_document(machine, actor, document):

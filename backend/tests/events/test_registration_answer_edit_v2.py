@@ -8,10 +8,18 @@ from apps.audit.models import AuditLog
 from apps.events.answer_derivations.models import EventAnswerDerivation
 from apps.events.models import EventRegistration
 from tests.answer_contracts.event_forms import AGE, FORM
+from tests.encryption.conftest import enabled_encryption
 from tests.events.checkin_helpers import client_for, make_event, make_member, make_space, make_staff
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_events, pytest.mark.area_audit]
 DESCRIPTOR = {"schema_version": 2, "form_id": FORM["form_id"], "revision": FORM["revision"]}
+
+
+@pytest.fixture(autouse=True)
+def encryption_on():
+    """A birth date is accepted only while protected data is encrypted."""
+    with enabled_encryption():
+        yield
 
 
 @pytest.fixture

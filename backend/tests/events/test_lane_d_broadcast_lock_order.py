@@ -87,7 +87,7 @@ def test_manual_retry_and_reconciliation_use_tenant_before_campaign(monkeypatch,
     send.side_effect = OSError("SMTP offline")
     _deliver(log)
     assert log.status == "failed"
-    monkeypatch.setattr("apps.integrations.services._enqueue", lambda pk: None)
+    monkeypatch.setattr("apps.integrations.services.enqueue_email", lambda pk: None)
     monkeypatch.setattr("apps.integrations.dispatch._enqueue", lambda pk: None)
     lock_reached = ThreadEvent()
     tenant_table = f'FROM "{Makerspace._meta.db_table}"'

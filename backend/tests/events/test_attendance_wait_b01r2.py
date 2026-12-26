@@ -11,6 +11,8 @@ pytestmark = pytest.mark.django_db
 def test_an_empty_or_undelivered_send_can_be_repeated(monkeypatch):
     monkeypatch.setattr(attendance, "feature_enabled", lambda *a: True)
     space = make_space("b01r2-wait")
+    space.enabled_features = sorted({*space.enabled_features, "events.attendance_confirmation"})
+    space.save(update_fields=["enabled_features"])
     event, staff = make_event(space), make_staff(space)
     assert attendance.send(event, actor=staff, kind="confirmation").recipients == 0
     register(event, make_member(space, username="late", display_name="Late"), status="registered")

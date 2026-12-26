@@ -196,11 +196,14 @@ def test_existing_paid_orders_settle_across_module_and_account_barriers(
 
     assert_terminal()
     release_time = EventCheckoutHold.objects.get(order=order).released_at
-    before_replay = domain_snapshot()
+    # The sweep's own progress marker moves on every run; it is not the order's data.
+    def settled_state():
+        return {label: row for label, row in domain_snapshot().items() if label != "events.EventProgrammeSweepCursor"}
+    before_replay = settled_state()
     assert settle_paid_order(order.pk) is None
     assert sweep_order_checkouts_task() == 0
     assert missed_settlements(50) == []
-    assert domain_snapshot() == before_replay
+    assert settled_state() == before_replay
     assert EventCheckoutHold.objects.get(order=order).released_at == release_time
     # No interactive exemption: both purchases still refuse before attempted writes.
     refusal = SurfaceOff if barrier == "events" else PermissionDenied
@@ -211,7 +214,7 @@ def test_existing_paid_orders_settle_across_module_and_account_barriers(
                 str(caught.value.detail["module"])) == (404, "module_disabled", "events")
     else:
         assert (caught.value.status_code, caught.value.get_codes()) == (403, "permission_denied")
-    assert domain_snapshot() == before_replay
+    assert settled_state() == before_replay
     assert_terminal()
 
 

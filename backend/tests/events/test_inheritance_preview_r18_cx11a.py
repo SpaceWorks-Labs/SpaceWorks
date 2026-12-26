@@ -12,7 +12,9 @@ from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_events]
-EMPTY = {"price_drop": {"items": [], "count": 0, "truncated": False, "totals": []}}
+EMPTY = {"price_drop": {"items": [], "count": 0, "truncated": False, "totals": [],
+                        "other_currency": {"count": 0, "items": [], "currencies": []},
+                        "not_covered": {"count": 0, "items": []}}}
 
 
 @pytest.mark.parametrize("field", ["starts_at", "ends_at"])

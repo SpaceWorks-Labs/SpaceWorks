@@ -80,7 +80,7 @@ def mock_public_storage(monkeypatch, *, size=123, managed=False):
     # its own coverage, so here it is the identity and the attached key stays the uploaded key.
     for view in ('views_admin_image', 'views_series_image'):
         monkeypatch.setattr(f'apps.events.{view}.convert_to_webp', lambda object_key: object_key)
-    delete = Mock()
+    delete = Mock(return_value=True)  # only a confirmed delete frees the quota
     monkeypatch.setattr('apps.inventory.public_image_storage.delete_object', delete)
     return delete
 

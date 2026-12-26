@@ -79,10 +79,12 @@ def flag_after_terminal(payment, *, provider, provider_payment_id, event_id, min
         flag = record_flag(payment, kind=Flag.Kind.LATE, provider=provider, provider_payment_id=provider_payment_id,
                            event_id=event_id, minor=minor, currency=currency, prior_status=prior_status,
                            hold_receipt=hold_receipt)
-        _case_for_cancelled_capture(payment, flag, hold_receipt=hold_receipt)
+        # The receipt first: it takes the space row at full strength, and the case notice
+        # takes only a key share, which could not be upgraded afterwards.
         if not hold_receipt and flag.captured_amount:
             from apps.payments.documents import issue_receipt
             issue_receipt(payment, received_amount=flag.captured_amount)
+        _case_for_cancelled_capture(payment, flag, hold_receipt=hold_receipt)
         return flag
     if prior_status == Payment.Status.PAID_OFFLINE or (
             provider_payment_id and provider_payment_id not in _capture_ids(payment)):

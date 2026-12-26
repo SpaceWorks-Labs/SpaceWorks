@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.account_kind_guards import require_member_account
+from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.view_helpers import PUBLIC_ERROR_RESPONSES
 from apps.makerspaces.guards import require_module
@@ -67,7 +68,9 @@ class MemberMachineUseEventsView(APIView):
             raise NotFound()
         require_member_account(user)
         space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
-        if not MakerspaceMembership.objects.filter(user=user, makerspace=space, status="active").exists():
+        # Staff who are not members may instruct on a machine here, so they are answered as well.
+        if not (MakerspaceMembership.objects.filter(user=user, makerspace=space, status="active").exists()
+                or has_staff_standing(user, space.pk)):
             raise NotFound()
         query = MachineUseEventsQuery(data=request.query_params)
         query.is_valid(raise_exception=True)

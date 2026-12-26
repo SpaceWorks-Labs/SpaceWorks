@@ -13,6 +13,7 @@ from apps.makerspaces import purge_object_receipts
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
 from apps.makerspaces.purge_object_receipts import record_purge_object_receipts
+from tests.purge_store_helpers import StoreClient
 
 pytestmark = pytest.mark.django_db(transaction=True)
 KEY = "inventory/shared/drill.png"
@@ -41,7 +42,7 @@ def test_the_last_of_two_purges_takes_the_shared_file(settings):
 
 def test_a_hundred_repeats_ask_the_tables_once(settings, monkeypatch):
     now = timezone.now()
-    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", StoreClient)
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions",
                         lambda *_args, **_kw: SimpleNamespace(absence_confirmed=True))
     TenantPurgeObjectReceipt.objects.bulk_create([TenantPurgeObjectReceipt(

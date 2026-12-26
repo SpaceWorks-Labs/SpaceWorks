@@ -1,9 +1,11 @@
 """A purge or a rollback never deletes a file that another row or import still names (servability-r2 F1)."""
 from contextlib import nullcontext
 from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import UUID
 
 import pytest
+from botocore.exceptions import ClientError
 from django.db.models.query import QuerySet
 from django.utils import timezone
 
@@ -12,6 +14,7 @@ from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
 from apps.tenant_migration import object_import, object_storage
 from apps.tenant_migration.models import TenantImportObject
 from apps.tenant_rls.context import Binding, bind, capability_context, current, tenant_context
+from tests.purge_store_helpers import StoreClient
 
 KEY = "makerspace/source/logo.png"
 
@@ -90,7 +93,7 @@ def test_every_retry_asks_again_before_it_deletes(named, monkeypatch, held):
     monkeypatch.setattr(TenantPurgeObjectReceipt, "save", lambda self, **_kw: None)
     found = SimpleNamespace(filter=lambda **_kw: SimpleNamespace(first=lambda: row))
     monkeypatch.setattr(TenantPurgeObjectReceipt, "objects", SimpleNamespace(select_for_update=lambda **_kw: found))
-    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", StoreClient)
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions", lambda _client, *, bucket, key: (
         deleted.append((bucket, key)), SimpleNamespace(absence_confirmed=True))[1])
     assert purge_object_receipts._reconcile_one.__wrapped__(1, now, held=False) is not held
@@ -103,7 +106,7 @@ def receipts(monkeypatch, buckets):
     """The real receipt functions over one due receipt, with what they write and delete."""
     row = TenantPurgeObjectReceipt(pk=1, storage_endpoint="http://store", bucket="pictures", object_key=KEY,
                                    next_reconcile_at=timezone.now())
-    seen = SimpleNamespace(row=row, rows=[row], written=[], deleted=[])
+    seen = SimpleNamespace(row=row, rows=[row], written=[], deleted=[], stored=set())
     due = SimpleNamespace(order_by=lambda *_a: SimpleNamespace(values_list=lambda *_a: [
         (row.pk, row.bucket, row.object_key) for row in seen.rows]))
     locked = SimpleNamespace(filter=lambda **kw: SimpleNamespace(
@@ -117,7 +120,7 @@ def receipts(monkeypatch, buckets):
     monkeypatch.setattr(purge_object_receipts, "DeploymentRecoveryState", SimpleNamespace(
         Mode=SimpleNamespace(NORMAL="normal"),
         objects=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(exists=lambda: True))))
-    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: StoreClient(seen.stored))
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions", lambda _client, *, bucket, key: (
         seen.deleted.append((bucket, key)), SimpleNamespace(absence_confirmed=True))[1])
     return seen
@@ -163,6 +166,44 @@ def test_a_row_that_appears_after_the_batch_question_still_saves_its_file(monkey
     answers = iter([[], [KEY]])
     monkeypatch.setattr(purge_object_references, "named_query", lambda *_args: next(answers))
     assert purge_object_receipts.reconcile_purge_objects() == 0 and not receipts.deleted
+
+
+def _repeat(receipts, monkeypatch, *, batch_answer=(), later=(KEY,)):
+    """One repeat, whose batch answer was given before a restore committed its rows. Returns what was asked."""
+    receipts.row.last_reconciled_at = receipts.row.next_reconcile_at
+    answers, asked = iter([list(batch_answer), list(later)]), []
+    monkeypatch.setattr(purge_object_references, "named_query", lambda _kind, keys: asked.append(keys) or next(answers))
+    return asked
+
+
+def test_a_repeat_leaves_a_file_that_came_back_with_its_row(monkeypatch, receipts):
+    """servability-r4 F2: a space restore puts the row back, then the file, after the question for the batch."""
+    asked, before = _repeat(receipts, monkeypatch), receipts.row.next_reconcile_at
+    receipts.stored.add(("pictures", KEY))
+    assert purge_object_receipts.reconcile_purge_objects() == 0 and not receipts.deleted
+    assert len(asked) == 2 and receipts.row.next_reconcile_at > before
+
+
+def test_a_repeat_deletes_bytes_that_nobody_names(monkeypatch, receipts):
+    _repeat(receipts, monkeypatch, later=())  # an upload that finished late
+    receipts.stored.add(("pictures", KEY))
+    assert purge_object_receipts.reconcile_purge_objects() == 1 and receipts.deleted == [("pictures", KEY)]
+
+
+@pytest.mark.parametrize("keeps_versions", [True, False])
+def test_a_repeat_without_bytes_only_removes_old_versions(monkeypatch, receipts, keeps_versions):
+    asked = _repeat(receipts, monkeypatch)
+    monkeypatch.setattr(purge_object_receipts, "deletion_contract", lambda *_args: not keeps_versions)
+    assert purge_object_receipts.reconcile_purge_objects() == 1
+    assert len(asked) == 1 and bool(receipts.deleted) is keeps_versions
+
+
+def test_a_store_that_does_not_answer_clearly_deletes_nothing(monkeypatch, receipts):
+    asked = _repeat(receipts, monkeypatch)
+    refused = ClientError({"Error": {"Code": "403"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "HeadObject")
+    monkeypatch.setattr(StoreClient, "head_object", Mock(side_effect=refused))
+    assert purge_object_receipts.reconcile_purge_objects() == 0
+    assert len(asked) == 1 and not receipts.deleted
 
 
 def test_no_answer_never_means_that_a_file_is_free(monkeypatch, receipts):

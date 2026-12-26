@@ -3,13 +3,15 @@
 from datetime import timedelta
 import logging
 
+from botocore.exceptions import ClientError
 from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.backup.models import DeploymentRecoveryState
 from apps.evidence import storage
-from apps.object_storage import delete_all_versions
+from apps.inventory.public_image_promotion import is_missing_object
+from apps.object_storage import delete_all_versions, deletion_contract
 from apps.storage_capabilities.budget import raise_if_fenced
 from .models_purge_receipts import TenantPurgeObjectReceipt
 from .purge_object_references import ObjectUseUnknown, held_objects
@@ -72,6 +74,25 @@ def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
         return 0
 
 
+def _bytes_are_back(client, row):
+    """Whether a file that was deleted before is there again. An unclear answer raises, so nothing is deleted."""
+    try:
+        client.head_object(Bucket=row.bucket, Key=row.object_key)
+    except ClientError as exc:
+        if is_missing_object(exc):
+            return False
+        raise
+    return True
+
+
+def _keep(row, now):
+    """A living row names this file, whatever the receipt says. Ask again later: that row may go."""
+    logger.warning("tenant_purge_object_still_named", extra={"receipt_id": row.pk})
+    row.next_reconcile_at = now + timedelta(hours=6)
+    row.save(update_fields=["next_reconcile_at"])
+    return False
+
+
 @transaction.atomic
 def _reconcile_one(pk, now, *, held):
     row = TenantPurgeObjectReceipt.objects.select_for_update(skip_locked=True).filter(
@@ -79,23 +100,28 @@ def _reconcile_one(pk, now, *, held):
     ).first()
     if row is None:
         return False
-    # The first delete takes real bytes, so ask again right before it. Afterwards the batch answer is enough: the file is
-    # gone, keys are random and an import never takes a key with a receipt.
-    if held or row.last_reconciled_at is None and held_objects({(row.bucket, row.object_key)}):
-        # A living row names this file, whatever the receipt says. Ask again later: that row may go.
-        logger.warning("tenant_purge_object_still_named", extra={"receipt_id": row.pk})
-        row.next_reconcile_at = now + timedelta(hours=6)
-        row.save(update_fields=["next_reconcile_at"])
-        return False
+    # The batch answer can be minutes old, so ask again right before real bytes go. A first delete always takes bytes. A
+    # repeat only does when somebody put the file back, as a space restore does: it commits its rows before it uploads,
+    # so whoever sees the bytes also sees the row. Without bytes the batch answer is enough.
+    repeat, file = row.last_reconciled_at is not None, {(row.bucket, row.object_key)}
+    if held or not repeat and held_objects(file):
+        return _keep(row, now)
     try:
         if row.storage_endpoint != (settings.AWS_S3_ENDPOINT_URL or ""):
             raise storage.StorageUnavailable("Purge receipt storage endpoint has changed.")
         client = storage._client()
         try:
-            if not delete_all_versions(client, bucket=row.bucket, key=row.object_key).absence_confirmed:
-                raise storage.StorageUnavailable("Purge object absence was not confirmed.")
+            back = repeat and _bytes_are_back(client, row)
+            if back and held_objects(file):
+                return _keep(row, now)
+            # Without bytes a repeat only removes old versions, and a bucket that never kept any has nothing left.
+            if not repeat or back or not deletion_contract(client, row.bucket):
+                if not delete_all_versions(client, bucket=row.bucket, key=row.object_key).absence_confirmed:
+                    raise storage.StorageUnavailable("Purge object absence was not confirmed.")
         finally:
             client.close()
+    except ObjectUseUnknown:
+        raise  # not a storage failure: the receipt stays due as it is
     except Exception as exc:
         raise_if_fenced(exc)
         logger.warning("tenant_purge_object_reconcile_failed",

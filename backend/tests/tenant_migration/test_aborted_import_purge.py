@@ -23,6 +23,7 @@ from apps.tenant_migration.pairing import approve_pairing
 from apps.tenant_migration.receipts import issue_local_receipt
 from tests.accounts.account_factories import make_membership
 from tests.data_export.portable_helpers import make_space
+from tests.purge_store_helpers import StoreClient
 from tests.tenant_migration.object_helpers import encryption_key, memory_objects  # noqa: F401
 from tests.tenant_migration.protocol_helpers import external_identity, superadmin
 from tests.tenant_migration.test_finalization_retry import _case
@@ -175,7 +176,7 @@ def deleted(memory_objects, monkeypatch, settings):
         gone.add((kind, key))
         return SimpleNamespace(absence_confirmed=True)
 
-    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", StoreClient)
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions", delete)
     return gone
 

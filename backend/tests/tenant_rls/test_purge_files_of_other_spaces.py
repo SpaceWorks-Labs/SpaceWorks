@@ -13,6 +13,7 @@ from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
 from apps.makerspaces.purge_object_references import held_objects
 from apps.tenant_rls.context import current, tenant_context
 from apps.tenant_rls.role_contract import probe_role
+from tests.purge_store_helpers import StoreClient
 from tests.test_makerspace_lifecycle import authenticated_client, make_superadmin
 
 from .conftest import PROBE
@@ -26,7 +27,7 @@ def shared(spaces, settings, monkeypatch):
     """Space A (archived) and space B name one picture; no journal names it. Yields what storage deleted."""
     settings.MANAGED_POSTGRES = True  # the narrow role may not switch session_replication_role
     deleted = []
-    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", StoreClient)
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions", lambda _client, *, bucket, key: (
         deleted.append(key), SimpleNamespace(absence_confirmed=True))[1])
     gone, living = spaces

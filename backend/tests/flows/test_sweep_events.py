@@ -159,12 +159,22 @@ def _client(user):
     return client
 
 
+def _pinned(key, observed):
+    """Every label of one test against its pinned row; a failure prints all differing answers in row format."""
+    if DISCOVER:
+        return
+    rows = {f"{label}|{key[0]}|{key[1]}": answer for label, answer in observed.items()}
+    wrong = [f'"{name}": {json.dumps(answer)},  # pinned: {json.dumps(EXPECTED.get(name, "no row"))}'
+             for name, answer in rows.items() if EXPECTED.get(name) != answer]
+    if wrong:
+        pytest.fail("sweep_events_expected.json differs; observed rows:\n" + "\n".join(wrong), pytrace=False)
+
+
 def _check(label, key, observed, refusal=True):
     name = f"{label}|{key[0]}|{key[1]}"
     if DISCOVER:
         print("SWEEPOBS:" + json.dumps([name, ROUTES[key], observed]))
         return
-    assert observed == EXPECTED[name], (name, observed)
     if refusal and name in KNOWN:  # strict xfail: the reviewed exception must still be a violation
         assert observed[0] not in REFUSALS, f"{name} now refuses ({observed}); remove it from sweep_events_known.json"
     elif refusal:
@@ -175,14 +185,19 @@ def _check(label, key, observed, refusal=True):
 def test_roles_sweep_staff_route(key):
     w = _world()
     ids = _ids(key, w)
-    for label, user in (("anon", None), ("member", w["member"]), ("machine", w["machine"])):
-        _check(label, key, _call(_client(user), key, ids))
+    observed = {label: _call(_client(user), key, ids)
+                for label, user in (("anon", None), ("member", w["member"]), ("machine", w["machine"]))}
+    _pinned(key, observed)
+    for label, answer in observed.items():
+        _check(label, key, answer)
 
 
 @pytest.mark.parametrize("key", OTHER, ids=lambda k: f"{k[0]}-{k[1]}")
 def test_roles_sweep_member_or_public_route(key):
     w = _world()
-    _check("anon", key, _call(_client(None), key, _ids(key, w)))
+    answer = _call(_client(None), key, _ids(key, w))
+    _pinned(key, {"anon": answer})
+    _check("anon", key, answer)
 
 
 @pytest.mark.parametrize("key", [k for k in STAFF if _scoped(k)], ids=lambda k: f"{k[0]}-{k[1]}")
@@ -201,9 +216,10 @@ def test_tenancy_sweep_foreign_id_equals_missing_id(key):
     missing["makerspace_slug"] = "no-such-space"
     foreign = _client(w["foreign"])
     real, absent = _call(foreign, key, ids), _call(foreign, key, missing)
-    _check("foreign", key, real, refusal=False)
-    _check("missing", key, absent, refusal=False)
-    _check("own", key, _call(_client(own), key, ids), refusal=False)
+    observed = {"foreign": real, "missing": absent, "own": _call(_client(own), key, ids)}
+    _pinned(key, observed)
+    for label, answer in observed.items():
+        _check(label, key, answer, refusal=False)
     if not DISCOVER:
         name = f"tenancy|{key[0]}|{key[1]}"
         if name in KNOWN:

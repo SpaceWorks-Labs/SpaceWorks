@@ -23,6 +23,10 @@
 401,
 "not_authenticated"
 ],
+"anon|admin-event-badge-desk|POST": [
+401,
+"not_authenticated"
+],
 "anon|admin-event-badge-print-receipts|POST": [
 401,
 "not_authenticated"
@@ -228,6 +232,10 @@
 "not_authenticated"
 ],
 "anon|admin-event-machine-use-cost|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-order-seat-give-back|POST": [
 401,
 "not_authenticated"
 ],
@@ -1607,6 +1615,10 @@ null
 401,
 "not_authenticated"
 ],
+"anon|member-ticket-transfer|DELETE": [
+401,
+"not_authenticated"
+],
 "anon|member-ticket-transfer|POST": [
 401,
 "not_authenticated"
@@ -1644,6 +1656,10 @@ null
 "not_found"
 ],
 "foreign|admin-event-audience-organizations|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-badge-desk|POST": [
 404,
 "not_found"
 ],
@@ -1852,6 +1868,10 @@ null
 "not_found"
 ],
 "foreign|admin-event-machine-use-cost|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-order-seat-give-back|POST": [
 404,
 "not_found"
 ],
@@ -2883,6 +2903,10 @@ null
 403,
 "permission_denied"
 ],
+"machine|admin-event-badge-desk|POST": [
+403,
+"permission_denied"
+],
 "machine|admin-event-badge-print-receipts|POST": [
 403,
 "permission_denied"
@@ -3090,6 +3114,10 @@ null
 "machine|admin-event-machine-use-cost|POST": [
 404,
 "module_disabled"
+],
+"machine|admin-event-order-seat-give-back|POST": [
+404,
+"not_found"
 ],
 "machine|admin-event-organizers|PUT": [
 403,
@@ -4123,6 +4151,10 @@ null
 404,
 "not_found"
 ],
+"member|admin-event-badge-desk|POST": [
+404,
+"not_found"
+],
 "member|admin-event-badge-print-receipts|POST": [
 404,
 "not_found"
@@ -4330,6 +4362,10 @@ null
 "member|admin-event-machine-use-cost|POST": [
 404,
 "module_disabled"
+],
+"member|admin-event-order-seat-give-back|POST": [
+404,
+"not_found"
 ],
 "member|admin-event-organizers|PUT": [
 404,
@@ -5363,6 +5399,10 @@ null
 404,
 "not_found"
 ],
+"missing|admin-event-badge-desk|POST": [
+404,
+"not_found"
+],
 "missing|admin-event-badge-print-receipts|POST": [
 404,
 "not_found"
@@ -5568,6 +5608,10 @@ null
 "not_found"
 ],
 "missing|admin-event-machine-use-cost|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-order-seat-give-back|POST": [
 404,
 "not_found"
 ],
@@ -6599,6 +6643,10 @@ null
 400,
 null
 ],
+"own|admin-event-badge-desk|POST": [
+400,
+null
+],
 "own|admin-event-badge-print-receipts|POST": [
 400,
 null
@@ -6806,6 +6854,10 @@ null
 "own|admin-event-machine-use-cost|POST": [
 404,
 "module_disabled"
+],
+"own|admin-event-order-seat-give-back|POST": [
+404,
+"not_found"
 ],
 "own|admin-event-organizers|PUT": [
 400,

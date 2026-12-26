@@ -36,7 +36,7 @@ OBSERVED_SITES = {
     'apps/backup/object_restore.py:rollback_objects:apps.backup.storage.client().copy_object#1': 'storage',
     'apps/backup/object_restore.py:rollback_objects:apps.backup.storage.client().delete_object#1': 'storage',
     'apps/backup/object_restore.py:rollback_objects:apps.backup.storage.client().delete_object#2': 'storage',
-    'apps/backup/object_restore_cleanup.py:_clean_row:None.storage.client().delete_object#1': 'storage',
+    'apps/backup/object_restore_cleanup.py:_delete_locked:None.storage.client().delete_object#1': 'storage',
     'apps/backup/object_restore_versions.py:delete_versions_newer_than_marker:client.delete_object#1': 'storage',
     'apps/backup/offsite_client.py:open_remote:s3.get_object#1': 'storage',
     'apps/backup/offsite_client.py:probe:destination_client().put_object#1': 'storage',

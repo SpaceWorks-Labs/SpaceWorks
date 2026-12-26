@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_backup, 
 OWNERS = {
     "apps/backup/backup_control_preflight.py": ("_validate_host",),
     "apps/backup/managed/staging.py": ("store",),
-    "apps/backup/object_restore_cleanup.py": ("_clean_row",),
+    "apps/backup/object_restore_cleanup.py": ("_delete_locked",),
     "apps/operations/cloud_quotas/transport.py": ("_copy_size",),
 }
 
@@ -115,7 +115,7 @@ def test_maintenance_failure_keeps_recovery_material(site, fault, monkeypatch, s
 
 
 def test_settled_cleanup_retains_retry_receipt_and_reports_failure(monkeypatch, settings, tmp_path, caplog):
-    site = next(s for s in sites_for("maintenance_storage_completion") if s.owner == "_clean_row")
+    site = next(s for s in sites_for("maintenance_storage_completion") if s.owner == "_delete_locked")
     injected = StorageFault(site, "timeout")
     call, expected, check = prepare(site, injected, monkeypatch, settings, tmp_path)
     result, error = invoke_failure(call, injected)

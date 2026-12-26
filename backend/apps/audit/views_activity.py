@@ -27,7 +27,7 @@ from apps.admin_api.serializers_audit import (
     AuditLogListFilterSerializer, AuditLogSerializer, apply_audit_filters,
 )
 from apps.audit.area_scope import area_q, scope_audit_rows, scope_audit_tenants
-from apps.audit.member_scope import MEMBERSHIP_TARGET, about_members, scope_audit_members
+from apps.audit.member_scope import MEMBERSHIP_TARGET, about_members, known_actor_q, scope_audit_members
 from apps.audit.models import AuditLog
 from apps.hardware_requests.exceptions import ErrorSerializer
 from rest_framework.pagination import PageNumberPagination
@@ -102,7 +102,8 @@ class ActivityListView(generics.ListAPIView):
             queryset = queryset.filter(area_q({data["area"]}))
         if data.get("member"):
             queryset = queryset.filter(about_members([data["member"]]))
-        return apply_audit_filters(queryset, {k: v for k, v in data.items() if k not in ("member", "area", "makerspace")})
+        return apply_audit_filters(queryset, {k: v for k, v in data.items() if k not in ("member", "area", "makerspace")},
+                                   lambda: known_actor_q(self.request.user, space_id))
 
 
 class ActivityPersonFilterSerializer(serializers.Serializer):
@@ -136,7 +137,8 @@ class ActivityPeopleView(ActivityListView):
     filter_backends = []
 
     def get_queryset(self):
-        rows = super().get_queryset()
+        # A colleague the feed does not name (decision 2375) is not found here either.
+        rows = super().get_queryset().filter(known_actor_q(self.request.user, self.kwargs["makerspace_id"]))
         search = ActivityPersonFilterSerializer(data=self.request.query_params)
         search.is_valid(raise_exception=True)
         term = search.validated_data["q"]

@@ -7,9 +7,9 @@ import { memberRequest, StructuredApiError } from "../../lib/api";
  *  instructor may be a member, so every route is on the member prefix and is called with the
  *  person session even from the staff console (as the signatory and mentor screens do). */
 export type SupervisedParticipant = { user: number; name: string; added_at: string; removed_at: string | null };
-export type SupervisedUse = { id: number; user: number; instructor: number; started_at: string; ended_at: string | null; note: string };
+export type SupervisedUse = { id: number; user: number; instructor: number | null; started_at: string; ended_at: string | null; note: string };
 export type SupervisedSession = {
-  id: number; makerspace: number; machine: number; machine_name: string; instructor: number; instructor_name: string;
+  id: number; makerspace: number; machine: number; machine_name: string; instructor: number | null; instructor_name: string;
   event: number | null; note: string; opened_at: string; closed_at: string | null; is_open: boolean;
   participants: SupervisedParticipant[]; uses: SupervisedUse[];
 };

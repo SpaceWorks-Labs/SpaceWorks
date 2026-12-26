@@ -14,7 +14,7 @@ from django.db.models.functions import Cast
 from apps.accounts import rbac
 from apps.accounts.pii_access import open_windows
 
-from .member_scope import MEMBERSHIP_TARGET
+from .member_scope import MEMBERSHIP_TARGET, known_actor_q
 
 MAX_WORDS = 6
 
@@ -41,5 +41,5 @@ def filter_person(actor, queryset, term):
     members = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBERS, named)\
         .order_by().annotate(as_text=Cast("pk", CharField())).values("as_text")
     return queryset.alias(_about_member=KeyTextTransform("membership_id", "meta")).filter(
-        name_q(term, "actor") | Q(target_type=MEMBERSHIP_TARGET, target_id__in=members)
+        (name_q(term, "actor") & known_actor_q(actor)) | Q(target_type=MEMBERSHIP_TARGET, target_id__in=members)
         | Q(_about_member__in=members))

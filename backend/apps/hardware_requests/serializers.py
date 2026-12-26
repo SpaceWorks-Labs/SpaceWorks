@@ -5,6 +5,7 @@ from rest_framework import serializers
 from apps.accounts.pii_presentation import mask_data, pii_visible, registry_field_names
 from apps.hardware_requests.display import requester_label
 from apps.hardware_requests.due_policy import closed_notice
+from apps.hardware_requests.staff_names import lending_person
 from apps.inventory.models import TrackingMode
 
 
@@ -202,6 +203,8 @@ class AdminRequestSerializer(serializers.Serializer):
         viewer = self.context.get("actor") or getattr(self.context.get("request"), "user", None)
         if not pii_visible(viewer, instance.makerspace_id):
             mask_data(result, (*registry_field_names(instance._meta.label), "requester_display"))
+        for field in ("accepted_by", "issued_by"):
+            result[field] = lending_person(self.context, instance.makerspace_id, getattr(instance, field))
         return result
 
     def get_return_evidence_ids(self, obj) -> list:

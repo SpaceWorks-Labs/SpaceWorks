@@ -17,7 +17,7 @@ def booking_context(actor, makerspace_id, rows):
     from apps.accounts import rbac
     from apps.admin_api.serializers_payment_summary import scoped_payment_context
     from apps.payments.models import Payment
-    return {**scoped_payment_context(actor, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING,
+    return {"actor": actor, **scoped_payment_context(actor, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING,
                                      [row.pk for row in rows]),
             "reads_private_answers": rbac.can(actor, rbac.Action.VIEW_FINANCE, makerspace_id)}
 
@@ -92,7 +92,7 @@ class BookingAdminSerializer(PaymentSummaryMixin, serializers.ModelSerializer):
         # The staff list prefetches these (`departure_events` with actor); the single-row paths fall back to a query.
         prefetched = getattr(obj, "_prefetched_objects_cache", {}).get("departure_events")
         events = prefetched if prefetched is not None else obj.departure_events.select_related("actor")
-        return BookingDepartureSerializer(events, many=True).data
+        return BookingDepartureSerializer(events, many=True, context=self.context).data
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_open_issue_id(self, obj):

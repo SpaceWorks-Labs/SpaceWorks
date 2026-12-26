@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-from apps.admin_api import views_machine_downtime
+from apps.admin_api import serializers_audit, views_machine_downtime
 from apps.admin_api.serializers_audit import AuditLogSerializer
 from apps.audit import presentation
 from apps.machines.models import MachineDowntime
@@ -29,6 +29,7 @@ def test_payment_subject_fixture_lists_every_subject():
 
 def test_an_activity_link_is_a_label_and_a_path(monkeypatch):
     monkeypatch.setattr(presentation, "target_link", lambda _row: {"label": "Request 42", "path": "/m/lab/admin/requests?id=42"})
+    monkeypatch.setattr(serializers_audit, "known_actors", lambda *a: SimpleNamespace(knows_staff=lambda pk: True))
     actor = SimpleNamespace(get_full_name=lambda: "Priya", get_username=lambda: "priya")
     row = SimpleNamespace(pk=1, id=1, actor_id=3, actor=actor, action="request.issued", makerspace_id=3,
                           target_type="hardware_requests.HardwareRequest", target_id="42", meta={}, created_at=AT)

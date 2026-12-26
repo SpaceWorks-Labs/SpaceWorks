@@ -1,6 +1,10 @@
 """Serializers for induction events and supervised workshop sessions (decision 223)."""
 
+from django.utils.translation import gettext
 from rest_framework import serializers
+
+from apps.accounts.rbac import Action
+from apps.makerspaces.colleague_names import on_page
 
 from .models import EventInductionLink, SupervisedParticipant, SupervisedSession, SupervisedUse
 
@@ -90,6 +94,9 @@ class SupervisedParticipantSerializer(serializers.ModelSerializer):
 
 
 class SupervisedUseSerializer(serializers.ModelSerializer):
+    instructor = serializers.IntegerField(source="instructor_id", read_only=True, allow_null=True,
+                                          help_text="Null when the reader may not know this member of staff.")
+
     class Meta:
         model = SupervisedUse
         fields = ["id", "user", "instructor", "started_at", "ended_at", "note"]
@@ -98,6 +105,8 @@ class SupervisedUseSerializer(serializers.ModelSerializer):
 
 class SupervisedSessionSerializer(serializers.ModelSerializer):
     machine_name = serializers.CharField(source="machine.name", read_only=True)
+    instructor = serializers.IntegerField(source="instructor_id", read_only=True, allow_null=True,
+                                          help_text="Null when the reader may not know this member of staff.")
     instructor_name = serializers.SerializerMethodField()
     participants = SupervisedParticipantSerializer(many=True, read_only=True)
     uses = SupervisedUseSerializer(many=True, read_only=True)
@@ -111,6 +120,17 @@ class SupervisedSessionSerializer(serializers.ModelSerializer):
 
     def get_instructor_name(self, obj) -> str:
         return _name(obj.instructor)
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        # An instructor may be a member, who stays named (963); staff of another unit are not (decision 2375).
+        known = on_page(self.context, obj.makerspace_id, (Action.MANAGE_MACHINES,), members_named=True)
+        if not known.knows(obj.instructor_id):
+            data.update(instructor=None, instructor_name=gettext("A colleague"))
+        for use in data["uses"]:
+            if not known.knows(use["instructor"]):
+                use["instructor"] = None
+        return data
 
 
 class SupervisedSessionPageSerializer(serializers.Serializer):

@@ -31,6 +31,28 @@ def member_scope_q(actor, makerspace_id):
     return about_members(allowed) | (Q(actor_id=actor.pk) & ~names_member)
 
 
+def known_actors(context, makerspace_id):
+    """The people an audit entry may name to the reader of a page (decision 2375). The entry itself always stays."""
+    from apps.makerspaces.colleague_names import on_page
+    return on_page(context, makerspace_id, (rbac.Action.MANAGE_MEMBERS,))
+
+
+def known_actor_q(reader, makerspace_id=None):
+    """The rows whose actor the reader may know, for a filter or a search by who did it: it must tell no hidden name."""
+    query = Q()
+    for space_id in _confinable_spaces(reader, makerspace_id):
+        query &= ~Q(makerspace_id=space_id) | known_actors({"actor": reader}, space_id).q("actor_id")
+    return query
+
+
+def _confinable_spaces(actor, makerspace_id):
+    if makerspace_id is not None:
+        return (makerspace_id,)
+    from .area_scope import audit_reader_spaces
+    spaces = audit_reader_spaces(actor)
+    return () if spaces is rbac.ALL else sorted(spaces)
+
+
 def reads_whole_space(actor, makerspace_id):
     """Does the actor read every row of the space: every area, and no member limit?"""
     from . import areas
@@ -40,13 +62,7 @@ def reads_whole_space(actor, makerspace_id):
 
 def scope_audit_members(actor, queryset, *, makerspace_id=None):
     """Narrow one space's rows, or every space the reader is confined in."""
-    if makerspace_id is None:
-        from .area_scope import audit_reader_spaces
-        spaces = audit_reader_spaces(actor)
-        spaces = () if spaces is rbac.ALL else sorted(spaces)
-    else:
-        spaces = (makerspace_id,)
-    for space_id in spaces:
+    for space_id in _confinable_spaces(actor, makerspace_id):
         visible = member_scope_q(actor, space_id)
         if visible is not None:
             queryset = queryset.filter(~Q(makerspace_id=space_id) | visible)

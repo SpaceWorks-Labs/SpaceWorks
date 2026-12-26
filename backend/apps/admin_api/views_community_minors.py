@@ -8,7 +8,6 @@ detail or the consent text).
 """
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound
@@ -23,6 +22,7 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.guardian_terms_preview import (
     GuardianTermsPublishInputSerializer, GuardianTermsPublishPreviewSerializer, publish_preview,
 )
+from apps.admin_api.minor_consent_rows import _consent_row, consent_rows  # noqa: F401 - a census reads the row here
 from apps.admin_api.minor_guardian_accounts import MinorChangeView, with_guardian_accounts
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
@@ -36,7 +36,7 @@ from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms
 from apps.makerspaces.person_by_email import person_by_email
 from apps.makerspaces.serializers_community import (
     CommunityPolicySerializer, ConsentHistorySerializer, ConsentSerializer, DeskConsentInputSerializer, GuardianTermsSerializer,
-    MinorProfileSerializer, MinorRecordInputSerializer, MinorVersionInputSerializer, minors_queryset, user_name,
+    MinorProfileSerializer, MinorRecordInputSerializer, MinorVersionInputSerializer, minors_queryset,
 )
 from django.utils.translation import gettext
 
@@ -211,15 +211,6 @@ class MinorGuardianLinkView(MinorChangeView):
         return Response({**payload, "guardian_asked" if profile.guardian_user_id else "guardian_link_sent": sent})
 
 
-def _consent_row(consent, now):
-    return {"id": consent.pk, "terms_version": consent.terms_version, "method": consent.method,
-            "signed_at": consent.signed_at, "valid_until": consent.valid_until, "revoked_at": consent.revoked_at,
-            "signer": consent.signed_name or (user_name(consent.guardian_user) if consent.guardian_user_id else ""),
-            "recorded_by_name": user_name(consent.recorded_by) if consent.recorded_by_id else "",
-            "revoked_by_name": user_name(consent.revoked_by) if consent.revoked_by_id else "",
-            "is_live": consent.revoked_at is None and consent.valid_until > now}
-
-
 class MinorConsentRecordView(MinorChangeView):
     permission_classes = [IsActiveStaff]
 
@@ -231,9 +222,7 @@ class MinorConsentRecordView(MinorChangeView):
     def get(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")
         profile = _profile(request.user, space, profile_id)
-        now = timezone.now()
-        rows = profile.consents.select_related("guardian_user", "recorded_by", "revoked_by")
-        return Response([_consent_row(row, now) for row in rows])
+        return Response(consent_rows(profile, request.user, space.pk))
 
     @extend_schema(tags=[TAG], summary="Record a guardian's signature taken at the desk",
                    description="Paper or in person, on the CURRENT consent text. 409 `guardian_terms_missing` "

@@ -4,6 +4,7 @@ import inspect
 from types import SimpleNamespace
 
 import pytest
+from django.db.models import Q
 
 from apps.accounts import rbac
 from apps.admin_api.serializers_audit import AuditLogNameFilterSerializer
@@ -15,9 +16,10 @@ from apps.audit.serializers_verification import VerificationRequestSerializer
 READER = SimpleNamespace(pk=77)
 
 
-def _sql(monkeypatch, term, spaces, windows=None):
+def _sql(monkeypatch, term, spaces, windows=None, known=Q()):
     monkeypatch.setattr("apps.audit.person_filter.open_windows", lambda actor: windows)
     monkeypatch.setattr(rbac, "makerspaces_for_action", lambda actor, action: spaces)
+    monkeypatch.setattr("apps.audit.person_filter.known_actor_q", lambda actor: known)
     return str(filter_person(READER, AuditLog.objects.all(), term).query)
 
 
@@ -40,6 +42,11 @@ def test_a_platform_superadmin_finds_members_only_through_an_open_window(monkeyp
     assert "last_name" in closed  # who did it is a name the row shows
     opened = _sql(monkeypatch, "Ana", {3}, windows=({3}, {44}))
     assert '"user_id" IN (44)' in opened and opened.count('"makerspace_id" IN (3)') == 4
+
+
+def test_who_did_it_is_found_only_among_known_colleagues(monkeypatch):
+    sql = _sql(monkeypatch, "Ana", {3}, known=Q(actor_id__in={4, 77}))
+    assert '"actor_id" IN (' in sql and "77" in sql
 
 
 @pytest.mark.parametrize("term", ["", "   ", None])

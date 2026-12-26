@@ -232,7 +232,8 @@ ROWS = {
     "events.views_checkin_station_admin.EventStationRotateView.post": (
         "person | unit,window", "asks for the personal-data window: the answer carries the new PIN"),
     "events.views_collaborators.EventCollaboratorListView.put": "person | permission",
-    "events.views_equipment_desk.EventEquipmentDeskView.get": "money,person | window",
+    "events.views_equipment_desk.EventEquipmentDeskView.get": ("money,person | unit,window",
+        "Requests follow the area role (963). The unit check is only for who accepted or handed out (2375)."),
     "events.views_equipment_window.EventEquipmentPlanView.post": "person | unit,window",
     "events.views_event_loans_passes.EventGuestPassesView.get": "person | unit,window",
     "events.views_event_loans_passes.EventLoansView.get": "money,person | unit,window",

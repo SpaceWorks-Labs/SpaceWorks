@@ -1,14 +1,17 @@
 """Who has checked in: a minimal attendance list a check-in-only grantee may read."""
 
 from django.db.models import F, OuterRef, Subquery
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import serializers
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.accounts.rbac import Action
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.colleague_names import Colleagues
 
 from . import unit_scope
 from .event_permissions import CHECK_IN
@@ -63,9 +66,11 @@ def checked_in(event):
     )
 
 
-def _actor_names(rows):
+def _actor_names(rows, actor, space_id):
+    """The people at the door by id. One the reader may not know is "A colleague" (decision 2375)."""
+    knows = Colleagues(actor, space_id, (Action.MANAGE_EVENTS,)).knows_staff
     ids = {row.checkin_actor_id for row in rows if row.checkin_actor_id}
-    return {user.pk: user.display_name or user.username
+    return {user.pk: (user.display_name or user.username) if knows(user.pk) else gettext("A colleague")
             for user in User.objects.filter(pk__in=ids).only("pk", "display_name", "username")}
 
 
@@ -88,7 +93,7 @@ class EventCheckInHistoryView(APIView):
         paginator = _CheckInPagination()
         rows = unit_scope.narrow(checked_in(event), request.user, event.makerspace_id, "member_id")
         rows = paginator.paginate_queryset(rows, request, view=self)
-        names = _actor_names(rows)
+        names = _actor_names(rows, request.user, event.makerspace_id)
         for row in rows:
             row.source = SOURCE_LABELS.get(row.checkin_source, "legacy")
             row.checked_in_by = names.get(row.checkin_actor_id)

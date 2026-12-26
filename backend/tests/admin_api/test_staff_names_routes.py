@@ -1,0 +1,42 @@
+"""Decision 2375 through the real routes: the audit log and a minor's consents. Needs PostgreSQL."""
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.audit import services as audit
+from apps.makerspaces import minors
+from apps.makerspaces.models import GuardianConsent
+from tests.admin_api.test_member_scope_b15 import World, _minor
+from tests.return_helpers import authenticated_client
+
+pytestmark = pytest.mark.django_db(transaction=True)
+HIDDEN = "A colleague"
+
+
+def _entries(client, world, **params):
+    body = client.get(reverse("admin-audit-logs"), {"makerspace": world.space.pk, **params}).json()
+    return {(row["actor"], row["actor_display"]) for row in body["results"] if row["action"] == "makerspace.features_updated"}
+
+
+def test_a_limited_lead_reads_the_entry_without_the_name():
+    world = World("names-audit")
+    audit.record(world.boss, "makerspace.features_updated", makerspace=world.space, target=world.space)
+    lead, boss = authenticated_client(world.lead), authenticated_client(world.boss)
+    named = {(world.boss.pk, world.boss.get_full_name() or world.boss.username)}
+    assert _entries(boss, world) == named == _entries(boss, world, actor=world.boss.pk)
+    assert _entries(lead, world) == {(None, HIDDEN)}
+    assert _entries(lead, world, actor=world.boss.pk) == set()
+
+
+def test_a_limited_lead_reads_a_consent_without_the_recorder():
+    world = World("names-consent")
+    minors.publish_terms(world.boss, world.space, "I consent.", "v1")
+    child = _minor(world, world.near)
+    minors.sign_consent(world.boss, child, "Guardian", accepted=True, method=GuardianConsent.Method.STAFF_RECORDED,
+                        now=timezone.now() - timedelta(days=1))
+    url = world.url("admin-minor-consent-record", profile_id=child.pk)
+    row = authenticated_client(world.lead).get(url).json()[0]
+    assert (row["signer"], row["recorded_by_name"]) == ("Guardian", HIDDEN)
+    assert authenticated_client(world.boss).get(url).json()[0]["recorded_by_name"] not in ("", HIDDEN)

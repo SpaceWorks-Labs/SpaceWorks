@@ -9,20 +9,13 @@ from apps.admin_api.serializers_lending_history import (
 )
 from apps.hardware_requests.display import requester_label
 from apps.hardware_requests.models import HardwareRequestItem
+from apps.hardware_requests.staff_names import lending_person
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.member_unit_scope import narrow_user_queryset
 
 
-def _actor_payload(actor):
-    if actor is None:
-        return None
-    return {
-        "username": actor.username,
-        "role": actor.role,
-    }
-
-
-def _loan_payload(item, viewer):
+def _loan_payload(item, viewer, page):
+    """`page` holds what one answer looks up once (`colleague_names.on_page`)."""
     if item is None:
         return None
     return {
@@ -32,8 +25,8 @@ def _loan_payload(item, viewer):
         "username": requester_label(item.request, viewer=viewer),
         "issued_at": item.request.issued_at,
         "quantity": item.issued_quantity,
-        "issued_by": _actor_payload(item.request.issued_by),
-        "accepted_by": _actor_payload(item.request.accepted_by),
+        "issued_by": lending_person(page, item.request.makerspace_id, item.request.issued_by),
+        "accepted_by": lending_person(page, item.request.makerspace_id, item.request.accepted_by),
     }
 
 
@@ -83,8 +76,9 @@ class InventoryLendingHistoryView(APIView):
         all_items = narrow_user_queryset(all_items, request.user, product.makerspace_id,
                                          "request__requester_id", rbac.Action.VIEW_AUDIT)
         items = all_items[offset:offset + limit]
-        recent = [_loan_payload(item, request.user) for item in items]
-        last_borrower = _loan_payload(all_items.first(), request.user) if offset else (recent[0] if recent else None)
+        page = {"request": request}
+        recent = [_loan_payload(item, request.user, page) for item in items]
+        last_borrower = _loan_payload(all_items.first(), request.user, page) if offset else (recent[0] if recent else None)
         return Response(
             {
                 "product_id": product.id,

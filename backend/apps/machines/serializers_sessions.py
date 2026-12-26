@@ -11,10 +11,12 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.accounts.rbac import Action
 from apps.machines import sessions_billing as billing
 from apps.machines import sessions_state as state
 from apps.machines.event_use import event_summary
 from apps.machines.models import MachineSession, MachineSessionAmendment
+from apps.makerspaces.colleague_names import on_page, staff_name
 
 
 class SessionRateSerializer(serializers.Serializer):
@@ -114,7 +116,8 @@ class SessionAmendmentSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_actor_name(self, obj) -> str:
-        return (obj.actor.display_name or obj.actor.username) if obj.actor_id else ""
+        name = (obj.actor.display_name or obj.actor.username) if obj.actor_id else ""
+        return staff_name(self.context, obj.session.makerspace_id, (Action.MANAGE_MACHINES,), obj.actor, name)
 
 
 class StaffSessionSerializer(PiiMaskingSerializerMixin, MemberSessionSerializer):
@@ -139,6 +142,11 @@ class StaffSessionSerializer(PiiMaskingSerializerMixin, MemberSessionSerializer)
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data["member_id"] = state.effective_member_id(instance)
+        # Decision 2375: an account id tells as much as the name, so a colleague the reader may not know has none.
+        known = on_page(self.context, instance.makerspace_id, (Action.MANAGE_MACHINES,))
+        for field in ("started_by_id", "stopped_by_id"):
+            if not known.knows_staff(data[field]):
+                data[field] = None
         return data
 
 

@@ -2,6 +2,9 @@
 
 from rest_framework import serializers
 
+from apps.accounts.rbac import Action
+from apps.makerspaces.colleague_names import staff_name
+
 from .models_departure import DepartureOutcome, DepartureSource
 from .services_departure import MAX_REMARK
 
@@ -25,7 +28,8 @@ class BookingDepartureSerializer(serializers.Serializer):
 
     def get_recorded_by(self, obj) -> str:
         actor = obj.actor
-        return actor.get_full_name() or actor.username
+        return staff_name(self.context, obj.booking.space.makerspace_id, (Action.MANAGE_BOOKINGS,), actor,
+                          actor.get_full_name() or actor.username)
 
 
 class BookingQueueFilterSerializer(serializers.Serializer):

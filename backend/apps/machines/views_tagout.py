@@ -6,7 +6,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
+from apps.accounts.rbac import Action
 from apps.admin_api.permissions import IsActiveStaff
+from apps.makerspaces.colleague_names import staff_name
 from apps.makerspaces.folded_capabilities import require_capability
 from apps.openapi_errors import errors
 
@@ -28,11 +30,14 @@ class TagOutRowSerializer(serializers.ModelSerializer):
         model = MachineDowntime
         fields = ["id", "reason", "started_at", "ended_at", "started_by_name", "ended_by_name"]
 
+    def _staff(self, row, user):
+        return staff_name(self.context, row.machine.makerspace_id, (Action.MANAGE_MACHINES,), user, _name(user)) or None
+
     def get_started_by_name(self, row) -> str | None:
-        return _name(row.started_by)
+        return self._staff(row, row.started_by)
 
     def get_ended_by_name(self, row) -> str | None:
-        return _name(row.ended_by)
+        return self._staff(row, row.ended_by)
 
 
 class TagOutStateSerializer(serializers.Serializer):
@@ -53,12 +58,12 @@ class TagOutReleaseSerializer(serializers.Serializer):
 
 def _state(machine, user):
     current = tagout.open_tagout(machine)
-    history = MachineDowntime.objects.select_related("started_by", "ended_by").filter(
+    history = MachineDowntime.objects.select_related("machine", "started_by", "ended_by").filter(
         machine=machine, kind=tagout.KIND)[:50]
     return TagOutStateSerializer({
         "tagged_out": current is not None, "current": current, "history": list(history),
         "can_tag_out": machine.is_active and access.can_operate_machine(user, machine),
-        "can_release": access.can_manage_machine(user, machine)}).data
+        "can_release": access.can_manage_machine(user, machine)}, context={"actor": user}).data
 
 
 def _machine(request, pk, *, operate=True):

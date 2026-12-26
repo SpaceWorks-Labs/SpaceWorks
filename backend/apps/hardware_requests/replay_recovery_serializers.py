@@ -9,8 +9,9 @@ from rest_framework import serializers
 
 from apps.accounts import rbac
 from apps.hardware_requests.models_replay import ReplayCommand
-from apps.hardware_requests.replay_recovery_policy import subject_context
+from apps.hardware_requests.replay_recovery_policy import OPERATION_ACTIONS, subject_context
 from apps.hardware_requests.replay_recovery_subject import subject_summary
+from apps.makerspaces.colleague_names import staff_name
 
 
 class ReplaySubjectSummarySerializer(serializers.Serializer):
@@ -51,12 +52,15 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
                   "can_view_evidence", "resolution_code", "resolved_at", "resolved_by_display",
                   "replacement_command_id", "subject_summary")
 
+    def _staff(self, obj, user):
+        name = (user.display_name or user.username)[:150] if user else ""
+        return staff_name(self.context, obj.makerspace_id, OPERATION_ACTIONS.values(), user, name)
+
     def get_operator_display(self, obj) -> str:
-        return (obj.actor.display_name or obj.actor.username)[:150]
+        return self._staff(obj, obj.actor)
 
     def get_resolved_by_display(self, obj) -> str | None:
-        return ((obj.resolved_by.display_name or obj.resolved_by.username)[:150]
-                if obj.resolved_by_id else None)
+        return self._staff(obj, obj.resolved_by) or None
 
     def get_can_view_evidence(self, obj) -> bool:
         return rbac.can(self.context["request"].user, rbac.Action.UPLOAD_EVIDENCE, obj.makerspace_id)

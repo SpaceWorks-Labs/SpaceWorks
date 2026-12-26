@@ -134,7 +134,7 @@ class MachineAccessView(APIView):
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response(
-            MachineAccessGrantSerializer(page, many=True, context={"revocable": revocable}).data)
+            MachineAccessGrantSerializer(page, many=True, context={"request": request, "revocable": revocable}).data)
 
     @extend_schema(tags=["Admin machines"], summary="Grant machine access to one or many members",
                    request=MachineAccessCreateSerializer,
@@ -171,7 +171,8 @@ class MachineAccessView(APIView):
         for failure in failed:
             failure["membership_id"] = admitted[failure["member_id"]].pk
         failed += [{"member_id": pk, "detail": gettext(NOT_A_MEMBER)} for pk in sorted(wanted - admitted.keys())]
-        return Response({"granted": MachineAccessGrantSerializer(done, many=True).data, "failed": failed}, status=201)
+        return Response({"granted": MachineAccessGrantSerializer(
+            done, many=True, context={"request": request}).data, "failed": failed}, status=201)
 
 
 class MachineAccessRevokeView(APIView):
@@ -194,7 +195,7 @@ class MachineAccessRevokeView(APIView):
         body = MachineAccessRevokeSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         return Response(MachineAccessGrantSerializer(
-            revoke_access(request.user, row, reason=body.validated_data["reason"])).data)
+            revoke_access(request.user, row, reason=body.validated_data["reason"]), context={"request": request}).data)
 
 
 class MachineOpenAccessView(APIView):

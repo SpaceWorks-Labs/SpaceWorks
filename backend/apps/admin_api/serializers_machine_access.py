@@ -2,7 +2,9 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.accounts.rbac import Action
 from apps.machines.models import MachineAccessGrant
+from apps.makerspaces.colleague_names import staff_name
 
 
 def _name(user):
@@ -41,7 +43,8 @@ class MachineAccessGrantSerializer(serializers.ModelSerializer):
         return _name(obj.member)
 
     def get_granted_by_name(self, obj) -> str:
-        return _name(obj.granted_by)
+        return staff_name(self.context, obj.makerspace_id, (Action.MANAGE_MACHINES,), obj.granted_by,
+                          _name(obj.granted_by))
 
     def get_status(self, obj) -> str:
         return grant_status(obj)

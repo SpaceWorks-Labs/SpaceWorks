@@ -5,6 +5,8 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.rbac import Action
+from apps.makerspaces.colleague_names import staff_name
 from apps.notifications.models_notices import SpaceNotice
 
 
@@ -105,7 +107,8 @@ class SpaceNoticeStaffSerializer(serializers.ModelSerializer):
 
     def get_created_by_name(self, obj) -> str:
         user = obj.created_by
-        return (user.get_full_name() or user.email) if user else ""
+        return staff_name(self.context, obj.makerspace_id, (Action.MANAGE_MEMBERS,), user,
+                          (user.get_full_name() or user.email) if user else "")
 
     def get_dismissed_count(self, obj) -> int:
         return len(obj.dismissals.all())

@@ -57,7 +57,7 @@ class MachineOperatorsView(RecentReauthenticationMixin, APIView):
             raise PermissionDenied()
         rows = narrow_user_queryset(machine.operators.select_related('user', 'assigned_by'), request.user,
                                     machine.makerspace_id, 'user_id', 'manage_machines')
-        return Response(MachineOperatorSerializer(rows, many=True).data)
+        return Response(MachineOperatorSerializer(rows, many=True, context={"request": request}).data)
 
     @extend_schema(
         tags=['Admin machines'],
@@ -82,7 +82,7 @@ class MachineOperatorsView(RecentReauthenticationMixin, APIView):
             data['access_level'],
         )
         return Response(
-            MachineOperatorSerializer(row).data,
+            MachineOperatorSerializer(row, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
         )
 
@@ -109,7 +109,7 @@ class MachineOperatorDetailView(RecentReauthenticationMixin, APIView):
         level = serializer.validated_data['access_level']
         target = _operator_target(request.user, machine, user_pk, level)
         row = services.assign_operator(machine, request.user, target, level)
-        return Response(MachineOperatorSerializer(row).data)
+        return Response(MachineOperatorSerializer(row, context={"request": request}).data)
 
     @extend_schema(
         tags=['Admin machines'],

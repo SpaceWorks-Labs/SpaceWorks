@@ -16,7 +16,7 @@ from apps.admin_api.serializers_audit import (
     apply_audit_filters,
 )
 from apps.audit.area_scope import area_q, scope_audit_rows, scope_audit_tenants
-from apps.audit.member_scope import scope_audit_members
+from apps.audit.member_scope import known_actor_q, scope_audit_members
 from apps.audit.person_filter import filter_person
 from apps.admin_api.serializers_users import (
     StaffCreateSerializer,
@@ -162,4 +162,4 @@ class AuditLogListView(generics.ListAPIView):
             # no makerspace; only the superadmin's scope contains any.
             queryset = queryset.filter(makerspace__isnull=True)
         queryset = filter_person(self.request.user, queryset, filters.validated_data.get("person"))
-        return apply_audit_filters(queryset, filters.validated_data)
+        return apply_audit_filters(queryset, filters.validated_data, lambda: known_actor_q(self.request.user))

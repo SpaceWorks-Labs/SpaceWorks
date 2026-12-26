@@ -126,7 +126,7 @@ def _direct_handout(makerspace, user, data):
         container_id=container_id,
         kit_checklist=data.get("kit_checklist", []), idempotency_key=data.get("operation_key", ""),
     )
-    return DirectLoanSerializer(loan).data, {
+    return DirectLoanSerializer(loan, context={"actor": user}).data, {
         "loan_id": loan.pk, "request_id": loan.request_id,
         # The photo the loan holds: a handout sent again after a lost answer keeps its first one.
         "evidence_id": loan.request.issue_evidence_id,
@@ -140,7 +140,7 @@ def _direct_return(makerspace, user, data):
         capture_source=data.get("capture_source", ""), allow_partial=data.get("allow_partial", False),
         kit_checklist=data.get("kit_checklist", []), operation_key=data.get("operation_key", ""),
     )
-    return DirectLoanSerializer(returned).data, {
+    return DirectLoanSerializer(returned, context={"actor": user}).data, {
         "loan_id": returned.pk, "request_id": returned.request_id, **_return_refs(returned, data),
     }
 
@@ -217,7 +217,7 @@ def work_package(*, station, lease, user, kind, pk):
     else:
         loan = _direct_loan(makerspace, pk, user)
         requester = loan.requester
-        return_lines = DirectLoanSerializer(loan).data.get("return_items", [])
+        return_lines = DirectLoanSerializer(loan, context={"actor": user}).data.get("return_items", [])
         components = _return_components(loan.request)
         data = {
             "status": loan.status,

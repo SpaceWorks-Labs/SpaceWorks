@@ -7,9 +7,11 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
+from apps.accounts.rbac import Action
 from apps.inventory import public_image_storage
 from apps.core.input_bounds import MaxItemsValidator
 from apps.machines import services, unit_access
+from apps.makerspaces.colleague_names import staff_name
 from apps.machines.public_detail_validation import validate_public_fields
 from apps.machines.models import (
     Machine,
@@ -30,23 +32,16 @@ from apps.machines.service_queue_eta_serializers import MachineQueueSummarySeria
 class MachineOperatorSerializer(serializers.ModelSerializer):
     user = serializers.IntegerField(source='user_id', read_only=True)
     username = serializers.CharField(source='user.username', read_only=True)
-    assigned_by_username = serializers.CharField(
-        source='assigned_by.username',
-        read_only=True,
-        allow_null=True,
-    )
+    assigned_by_username = serializers.SerializerMethodField()
 
     class Meta:
         model = MachineOperator
-        fields = [
-            'id',
-            'user',
-            'username',
-            'access_level',
-            'assigned_by_username',
-            'assigned_at',
-        ]
+        fields = ['id', 'user', 'username', 'access_level', 'assigned_by_username', 'assigned_at']
         read_only_fields = fields
+
+    def get_assigned_by_username(self, row) -> str | None:
+        return staff_name(self.context, row.machine.makerspace_id, (Action.MANAGE_MACHINES,), row.assigned_by,
+                          getattr(row.assigned_by, 'username', '')) or None
 
 
 class MachineUsageEntrySerializer(serializers.ModelSerializer):

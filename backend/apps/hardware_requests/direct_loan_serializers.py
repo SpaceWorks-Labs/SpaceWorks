@@ -6,6 +6,7 @@ from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.boxes.models import ScanCaptureSource
 from apps.hardware_requests.self_checkout_serializers import PublicToolLoanSerializer
 from apps.hardware_requests.serializers import ReturnItemResolutionSerializer
+from apps.hardware_requests.staff_names import lending_person
 from apps.hardware_requests.return_helpers import remaining_quantity
 from apps.inventory.models import InventoryAsset, TrackingMode
 from apps.inventory.kit_serializers import KitCountsField
@@ -182,10 +183,7 @@ class DirectLoanSerializer(PublicToolLoanSerializer):
 
     @extend_schema_field(DirectLoanUserAttributionSerializer(allow_null=True))
     def get_issued_by(self, obj):
-        user = getattr(obj.request, "issued_by", None)
-        if user is None:
-            return None
-        return {"username": user.username, "role": user.role}
+        return lending_person(self.context, obj.makerspace_id, getattr(obj.request, "issued_by", None))
 
 
 class DirectLoanMemberSerializer(serializers.Serializer):

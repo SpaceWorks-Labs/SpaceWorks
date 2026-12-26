@@ -139,7 +139,7 @@ class PerkListView(APIView):
         rows = scoped(request.user, SponsorPerk, makerspace_id).select_related("fulfilled_by")
         if str(request.query_params.get("sponsor") or "").isdigit():
             rows = rows.filter(sponsor_id=int(request.query_params["sponsor"]))
-        return Response(s.PerkSerializer(rows[:500], many=True).data)
+        return Response(s.PerkSerializer(rows[:500], many=True, context=_ctx(request)).data)
 
     @extend_schema(tags=TAG, summary="Add a perk to a tier (template) or a sponsor (checklist)",
                    description="Audited `perk.created`; a tier perk is copied to that tier's sponsors.",
@@ -153,7 +153,7 @@ class PerkListView(APIView):
             if row.tier_id:
                 for sponsor in Sponsor.objects.filter(tier_id=row.tier_id, archived_at__isnull=True):
                     sponsors.copy_tier_perks(sponsor, actor=request.user)
-        return Response(s.PerkSerializer(row).data, status=201)
+        return Response(s.PerkSerializer(row, context=_ctx(request)).data, status=201)
 
 
 class PerkFulfilView(APIView):
@@ -168,7 +168,7 @@ class PerkFulfilView(APIView):
         payload.is_valid(raise_exception=True)
         with tenant_write(row.makerspace_id, key=SPONSORS):
             row = sponsors.fulfil_perk(row, actor=request.user, **payload.validated_data)
-        return Response(s.PerkSerializer(row).data)
+        return Response(s.PerkSerializer(row, context=_ctx(request)).data)
 
 
 class ChargeListView(APIView):

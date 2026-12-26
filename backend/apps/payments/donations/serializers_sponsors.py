@@ -7,8 +7,12 @@ from apps.payments.money_fields import MoneyField
 
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.accounts.rbac import Action
+from apps.makerspaces.colleague_names import on_page, staff_name
 
 from .models import Sponsor, SponsorEventLink, SponsorPerk, SponsorshipCharge, SponsorTier
+
+READERS = (Action.MANAGE_DONATIONS, Action.VIEW_FINANCE)
 
 
 class TierSerializer(serializers.ModelSerializer):
@@ -78,7 +82,14 @@ class PerkSerializer(_SpaceScopedRelations, serializers.ModelSerializer):
 
     def get_fulfilled_by_name(self, obj) -> str:
         user = obj.fulfilled_by
-        return (getattr(user, "display_name", "") or user.username) if user else ""
+        return staff_name(self.context, obj.makerspace_id, READERS, user,
+                          (user.display_name or user.username) if user else "")
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not on_page(self.context, instance.makerspace_id, READERS).knows_staff(instance.fulfilled_by_id):
+            data["fulfilled_by"] = None  # the account id tells as much as the name (decision 2375)
+        return data
 
 
 class SponsorSerializer(_SpaceScopedRelations, PiiMaskingSerializerMixin, serializers.ModelSerializer):

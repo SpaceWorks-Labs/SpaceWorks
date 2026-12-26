@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.audit.areas import AREAS
+from apps.audit.member_scope import known_actors
 from apps.audit.presentation import project
 
 MAX_AUDIT_RANGE = timedelta(days=366)
@@ -25,7 +26,10 @@ class AuditTargetLinkSerializer(serializers.Serializer):
 
 class AuditLogSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
-    actor = serializers.IntegerField(source="actor_id", allow_null=True, read_only=True)
+    actor = serializers.IntegerField(
+        source="actor_id", allow_null=True, read_only=True,
+        help_text="Null for the system, and for a colleague the reader may not know: `actor_display` then says "
+                  "\"A colleague\" (decision 2375).")
     action = serializers.CharField(read_only=True)
     makerspace = serializers.IntegerField(
         source="makerspace_id", allow_null=True, read_only=True
@@ -56,7 +60,19 @@ class AuditLogSerializer(serializers.Serializer):
         actor = row.actor
         if actor is None:
             return None
+        if not self._names_actor(row):
+            return gettext("A colleague")
         return actor.get_full_name() or actor.get_username()
+
+    def _names_actor(self, row):
+        """A row of no space is the platform's own, which only the superadmin reads."""
+        return row.makerspace_id is None or known_actors(self.context, row.makerspace_id).knows_staff(row.actor_id)
+
+    def to_representation(self, row):
+        data = super().to_representation(row)
+        if not self._names_actor(row):
+            data["actor"] = None
+        return data
 
     def get_meta_redacted(self, row) -> bool:
         return self._projection(row).meta_redacted
@@ -103,8 +119,11 @@ class AuditLogNameFilterSerializer(AuditLogListFilterSerializer):
         help_text="Words of a name or username: rows this person did and, where you manage members, rows about them.")
 
 
-def apply_audit_filters(queryset, filters):
-    """Apply already-validated filters; never pass a raw query string to the ORM."""
+def apply_audit_filters(queryset, filters, known):
+    """Apply already-validated filters; never pass a raw query string to the ORM.
+
+    `known()` (`member_scope.known_actor_q`) joins the filter by actor, so an id tells no more than the rows do.
+    """
     lookups = {
         "makerspace": "makerspace_id",
         "action": "action",
@@ -119,4 +138,6 @@ def apply_audit_filters(queryset, filters):
         for name, value in filters.items()
         if name in lookups and value not in (None, "")
     }
+    if "actor_id" in applied:
+        queryset = queryset.filter(known())
     return queryset.filter(**applied) if applied else queryset

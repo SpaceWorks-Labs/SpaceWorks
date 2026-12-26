@@ -41,13 +41,14 @@ def _staff_space(request, makerspace_id):
                              pk=makerspace_id)
 
 
-def _staff_payload(rows, space):
-    return SpaceNoticeStaffSerializer(rows, many=True, context={"now": timezone.now(), "space": space}).data
+def _staff_payload(rows, space, request):
+    return SpaceNoticeStaffSerializer(rows, many=True, context={
+        "request": request, "now": timezone.now(), "space": space}).data
 
 
 def _one(request, notice, space):
     """One notice as this staff member may see it (`notice_units.staff_rows`)."""
-    return _staff_payload(notice_units.staff_rows(request.user, space).filter(pk=notice.pk), space)[0]
+    return _staff_payload(notice_units.staff_rows(request.user, space).filter(pk=notice.pk), space, request)[0]
 
 
 def _resolved(space, validated):
@@ -85,7 +86,7 @@ class StaffNoticeListView(APIView):
             rows = rows.filter(removed_at__isnull=True, starts_at__lte=now, ends_at__lte=now)
         elif wanted == "live":
             rows = rows.filter(notices.live_q(now))
-        return paged_response(self, request, rows, SpaceNoticeStaffSerializer, now=now, space=space)
+        return paged_response(self, request, rows, SpaceNoticeStaffSerializer, request=request, now=now, space=space)
 
     @extend_schema(tags=[TAG], summary="Post a notice",
                    description="Staff limited to one unit post to that unit's members only: `audience: public` "

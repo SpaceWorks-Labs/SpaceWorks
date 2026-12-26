@@ -56,10 +56,10 @@ def _session(request, pk):
     return row
 
 
-def _detail(row):
+def _detail(request, row):
     row = SupervisedSession.objects.prefetch_related("participants__user", "uses").select_related(
         "machine", "instructor").get(pk=row.pk)
-    return SupervisedSessionSerializer(row).data
+    return SupervisedSessionSerializer(row, context={"request": request}).data
 
 
 def supervisee_pool(session):
@@ -103,7 +103,7 @@ class SupervisedSessionOpenView(_Base):
             raise module_off("events")  # decision 218: no event binding while Events is off
         event = get_object_or_404(Event.objects.filter(makerspace=machine.makerspace), pk=event_id) if event_id else None
         row = supervised.open_session(machine, request.user, event=event, note=serializer.validated_data["note"])
-        return Response(_detail(row), status=status.HTTP_201_CREATED)
+        return Response(_detail(request, row), status=status.HTTP_201_CREATED)
 
 
 class SupervisedSessionListView(_Base):
@@ -131,14 +131,15 @@ class SupervisedSessionListView(_Base):
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)
-        return paginator.get_paginated_response(SupervisedSessionSerializer(page, many=True).data)
+        return paginator.get_paginated_response(SupervisedSessionSerializer(
+            page, many=True, context={"request": request}).data)
 
 
 class SupervisedSessionDetailView(_Base):
     @extend_schema(tags=TAGS, summary="One supervised session with its supervisees and uses", request=None,
                    responses={200: SupervisedSessionSerializer, **errors(401, 404)})
     def get(self, request, pk):
-        return Response(_detail(_session(request, pk)))
+        return Response(_detail(request, _session(request, pk)))
 
 
 class SupervisedSuperviseeView(_Base):
@@ -150,7 +151,7 @@ class SupervisedSuperviseeView(_Base):
         serializer.is_valid(raise_exception=True)
         supervised.add_supervisee(session, _user(session, serializer.validated_data["user_id"], joining=True),
                                   actor=request.user)
-        return Response(_detail(session))
+        return Response(_detail(request, session))
 
 
 class SupervisedSuperviseeRemoveView(_Base):
@@ -159,7 +160,7 @@ class SupervisedSuperviseeRemoveView(_Base):
     def delete(self, request, pk, user_id):
         session = _session(request, pk)
         supervised.remove_supervisee(session, _user(session, user_id), actor=request.user)
-        return Response(_detail(session))
+        return Response(_detail(request, session))
 
 
 class SupervisedUseStartView(_Base):
@@ -193,4 +194,4 @@ class SupervisedSessionCloseView(_Base):
         session = _session(request, pk)
         SupervisedActionSerializer(data=request.data).is_valid(raise_exception=True)
         supervised.close_session(session, actor=request.user)
-        return Response(_detail(session))
+        return Response(_detail(request, session))

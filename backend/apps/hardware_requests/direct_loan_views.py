@@ -117,7 +117,7 @@ class DirectLoanListCreateView(generics.ListAPIView):
             idempotency_key=request.headers.get("Idempotency-Key", ""),
             due_at=serializer.validated_data.get("due_at"),
         )
-        return Response(DirectLoanSerializer(loan).data, status=status.HTTP_201_CREATED)
+        return Response(DirectLoanSerializer(loan, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 STAFF_RETURNABLE_SOURCES = (PublicToolLoan.Source.ADMIN_DIRECT, PublicToolLoan.Source.PUBLIC_SELF_CHECKOUT)
@@ -170,7 +170,7 @@ class DirectLoanReturnView(APIView):
             operation_key=request.headers.get("Idempotency-Key", ""),
             kit_checklist=serializer.validated_data["kit_checklist"],
         )
-        return Response(DirectLoanSerializer(returned).data)
+        return Response(DirectLoanSerializer(returned, context={"request": request}).data)
 
 
 class DirectLoanMemberListView(generics.ListAPIView):

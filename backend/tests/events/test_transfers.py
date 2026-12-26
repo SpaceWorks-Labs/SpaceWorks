@@ -53,7 +53,14 @@ def test_accepted_transfer_moves_registration_and_rotates_token(django_capture_o
         assert registration.checkin_token != old_token
     transfer.refresh_from_db()
     assert transfer.status == "accepted"
-    assert client_for(friend).post(url).status_code == 404
+    # A repeat after a lost answer reads the same accepted ticket and moves nothing (screens-05-r2 F4);
+    # the link opens for nobody else.
+    code = registration.checkin_token
+    assert client_for(friend).post(url).status_code == 201
+    refused = client_for(verified("second-stranger")).post(url)
+    assert (refused.status_code, refused.data["code"]) == (404, "claim_invalid"), refused.data
+    registration.refresh_from_db()
+    assert registration.member == friend and registration.checkin_token == code
 
 
 def test_an_event_that_got_approval_after_the_offer_refuses_the_link_and_the_accept(django_capture_on_commit_callbacks):

@@ -1,4 +1,5 @@
 """B04 F2-F4 (decision 2196): a transferred ticket carries nothing personal and keeps its admission rules."""
+import json
 import secrets
 
 import pytest
@@ -36,7 +37,7 @@ def test_new_holder_accepts_the_waiver_and_answers_and_nothing_carries_over(djan
     waiver = MakerspaceWaiver.objects.create(makerspace=space, version="1", body="Mind the tools.")
     event.custom_form = [{"id": "diet", "label": "Diet", "type": "short_text", "options": [], "required": True}]
     event.save(update_fields=["custom_form"])
-    EventRegistration.objects.filter(pk=registration.pk).update(custom_answers={"diet": "former holder"})
+    EventRegistration.objects.filter(pk=registration.pk).update(custom_answers=json.dumps({"diet": "former holder"}))
     client = client_for(friend)
 
     preview = client.get(url)
@@ -80,7 +81,8 @@ def test_an_unpaid_place_is_not_offered_or_accepted(django_capture_on_commit_cal
     friend = verified("friend")
     space, _event, _ticket, registration, url = _offered(django_capture_on_commit_callbacks, friend)
     Payment.objects.create(makerspace=space, subject_type="event_registration", subject_id=registration.pk,
-                           member=registration.member, amount=10, currency="INR")
+                           member=registration.member, amount=10, currency="inr",
+                           created_by=registration.member)
     refused = client_for(friend).post(url)
     assert refused.status_code == 409 and refused.data["code"] == "payment_settlement_pending", refused.data
     offered = _offer(registration.member, registration, friend.email)

@@ -41,8 +41,15 @@ def _row(scope, *, lock=False):
     if lock:
         lock_makerspaces((scope.makerspace.pk,), role="write")
         queryset = queryset.select_for_update()
-    AnalyticsConnection.objects.get_or_create(makerspace=scope.makerspace)
-    return queryset.get()
+    if lock:
+        AnalyticsConnection.objects.get_or_create(makerspace=scope.makerspace)
+        return queryset.get()
+    row = queryset.first()
+    if row is None:
+        with transaction.atomic():
+            lock_makerspaces((scope.makerspace.pk,), role="write")
+            row, _ = AnalyticsConnection.objects.get_or_create(makerspace=scope.makerspace)
+    return row
 
 
 def existing_row(scope):

@@ -153,3 +153,31 @@ def test_conversion_refuses_push_schema_or_row_drift_after_barrier(receipt_only_
     with pytest.raises(RuntimeError, match="Push rows or their schema changed"):
         conversion.copy(expanded_registry(), SimpleNamespace(connection=connection))
     assert not NotificationLegacyMapping.objects.exists()
+
+
+@pytest.mark.parametrize("stop", ["settings", "canonical_snapshots", "deliveries", "templates", "consents", "receipts", "end"])
+def test_a_stop_before_any_part_of_the_copy_changes_nothing_in_the_result(receipt_only_cutover, monkeypatch, stop):
+    from apps.integrations.models_endpoints import ChannelConfiguration
+    from apps.integrations.models_messaging_settings import MessagingSenderCredential
+    from .reconciliation_helpers import sms_config
+    tenant, user = space(), account()
+    legacy_row(tenant, user, status="sent", attempts=1)
+    config = sms_config(tenant)
+    secrets = config.get_credentials()
+    establish_barrier(drained=True)
+    if stop == "end":
+        # The last write is lost: everything is copied, only copied_at is missing.
+        conversion.copy(expanded_registry(), SimpleNamespace(connection=connection))
+        type(receipt_only_cutover).objects.filter(pk=1).update(copied_at=None)
+    else:
+        with monkeypatch.context() as patch:
+            patch.setattr(conversion, stop, lambda *args: (_ for _ in ()).throw(RuntimeError("stopped")))
+            with pytest.raises(RuntimeError, match="stopped"):
+                conversion.copy(expanded_registry(), SimpleNamespace(connection=connection))
+    conversion.copy(expanded_registry(), SimpleNamespace(connection=connection))
+    config = ChannelConfiguration.objects.get(pk=config.pk)
+    assert config.get_credentials() == secrets and not config.activation_hold
+    assert MessagingSenderCredential.objects.filter(identity__sender_key=config.sender_key).count() == 1
+    assert NotificationDelivery.objects.filter(historical=True).count() == 1
+    receipt_only_cutover.refresh_from_db()
+    assert receipt_only_cutover.copied_at

@@ -233,6 +233,26 @@ def test_backfill_links_live_coverage_without_restoring_it_and_is_idempotent():
     assert VolunteerCredit.objects.filter(split_from__in=credits).count() == len(credits)
 
 
+def test_backfill_stopped_inside_a_term_starts_that_term_again(monkeypatch):
+    from apps.makerspaces import membership_renewal_credit as service
+    space, _, term, credits, _ = _legacy_renewal()
+    backfill = import_module("apps.makerspaces.migrations.0169_backfill_renewal_credit").backfill
+    link = service._link
+
+    def stopped(*args):
+        link(*args)
+        raise RuntimeError("stopped")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "_link", stopped)
+        with pytest.raises(RuntimeError, match="stopped"):
+            backfill(apps, SimpleNamespace(connection=connection))
+    assert not VolunteerCredit.objects.filter(applied_renewal_term=term).exists()
+    backfill(apps, SimpleNamespace(connection=connection))
+    assert VolunteerCredit.objects.filter(applied_renewal_term=term).count() == len(credits)
+    assert AuditLog.objects.filter(makerspace=space, action="membership.volunteer_credit_renewal_linked").count() == len(credits)
+
+
 @pytest.mark.parametrize("record_coverage", [False, True])
 def test_backfill_revisits_a_cancellation_the_previous_release_only_audited(record_coverage):
     space, staff, term, credits, _ = _legacy_renewal(record_coverage=record_coverage)

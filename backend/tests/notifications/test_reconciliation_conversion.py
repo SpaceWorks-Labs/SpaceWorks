@@ -195,3 +195,23 @@ def test_empty_p_before_m_copy_does_not_seed_a_partial_shared_snapshot(push_migr
     conversion.verify(ctx.registry, ctx.editor)
     gate = NotificationCutover.objects.get(pk=1)
     assert gate.snapshot == {} and gate.copied_at is None
+
+
+@pytest.mark.parametrize("stop", ["preferences", "end"])
+def test_a_stop_after_the_last_push_row_copies_nothing_twice(push_migration_case, monkeypatch, stop):
+    ctx = push_migration_case
+    legacy(ctx), legacy(ctx)
+    barrier()
+    if stop == "preferences":
+        with monkeypatch.context() as patch:
+            patch.setattr(conversion, "intersect_preferences", lambda *args: (_ for _ in ()).throw(RuntimeError("stopped")))
+            with pytest.raises(RuntimeError, match="stopped"):
+                conversion.convert(ctx.registry, ctx.editor)
+    else:
+        conversion.convert(ctx.registry, ctx.editor)
+    parents = dict(MemberPushDelivery.objects.values_list("pk", "envelope_delivery_id"))
+    assert len(parents) == 2 and all(parents.values())
+    conversion.convert(ctx.registry, ctx.editor)
+    conversion.verify(ctx.registry, ctx.editor)
+    assert dict(MemberPushDelivery.objects.values_list("pk", "envelope_delivery_id")) == parents
+    assert NotificationLegacyMapping.objects.filter(legacy_model="MemberPushDelivery").count() == 2

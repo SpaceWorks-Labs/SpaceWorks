@@ -33,8 +33,10 @@ it("tells a refused save after the page reloaded, once, with a way to try again"
   expect(notices().getByText(/could not be saved to your account\. It still applies in this browser/)).toBeVisible();
   fireEvent.click(notices().getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(save.mock.calls).toEqual([["de"], ["de"]]));
-  await waitFor(() => expect(screen.getAllByText("Your language is saved to your account.").length).toBeGreaterThan(0));
+  await waitFor(() => expect(screen.getAllByText("Deine Sprache ist in deinem Konto gespeichert.").length).toBeGreaterThan(0));
+  expect(lang()).toBe("de"); // The confirmation is in the language that was just saved.
   expect(screen.queryByText(/could not be saved/)).toBeNull();
+  expect(screen.queryByText("Deine Sprache konnte nicht in deinem Konto gespeichert werden. Sie gilt trotzdem weiter in diesem Browser.")).toBeNull();
   after.unmount();
   clearToasts();
   setExplicitLocale("en");

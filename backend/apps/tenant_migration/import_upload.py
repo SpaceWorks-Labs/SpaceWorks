@@ -10,13 +10,15 @@ from django.core.files.uploadedfile import UploadedFile
 from django.core.files.uploadhandler import FileUploadHandler
 from rest_framework.exceptions import ValidationError
 
+from apps.core.request_limit import REQUEST_MAX_BYTES
+
 from . import import_staging
 
 logger = logging.getLogger(__name__)
 
 # One request holds one worker until its body has arrived, so only a small archive comes this way. A larger one is
 # sent in parts (services_import_upload), each checked for the right before it is read.
-SINGLE_REQUEST_MAX_BYTES = 10 * 1024 * 1024
+SINGLE_REQUEST_MAX_BYTES = REQUEST_MAX_BYTES
 
 
 class PersistedImportUpload(UploadedFile):

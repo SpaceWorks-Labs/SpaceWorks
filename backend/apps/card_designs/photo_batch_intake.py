@@ -13,11 +13,13 @@ from unicodedata import normalize
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.request_limit import REQUEST_MAX_BYTES
+
 from .images import MAX_UPLOAD_BYTES
 from .photo_names import stem
 
 MAX_FILES = 500
-MAX_ZIP_BYTES = 200 * 1024 * 1024
+MAX_ZIP_BYTES = REQUEST_MAX_BYTES  # a zip travels in one request
 MAX_ZIP_ENTRIES = 2000
 MAX_ZIP_UNCOMPRESSED = 600 * 1024 * 1024
 MAX_RATIO = 100
@@ -75,7 +77,7 @@ def _entry_loader(archive, info):
 
 def _plan_zip(upload, intake, room):
     if getattr(upload, "size", 0) > MAX_ZIP_BYTES:
-        _refuse(gettext("A zip can be at most 200 MB. Split it into several."))
+        _refuse(gettext("Unpack the zip and choose the photos themselves; they are sent one after the other."))
     try:
         archive = zipfile.ZipFile(upload)
     except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError):

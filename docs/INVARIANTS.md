@@ -9222,6 +9222,13 @@ Rules that must hold:
   remains for small archives only: at most
   10 MiB (`import_upload.SINGLE_REQUEST_MAX_BYTES`), refused before any byte is stored. No shipped proxy may take a
   larger body on that route: a proxy stores it before anyone is signed in.
+- **One request to the app is at most 10 MiB (decision 2402).** `apps.core.request_limit.REQUEST_MAX_BYTES`;
+  the middleware refuses more with 413 before reading, every shipped nginx, Caddy and chart setting says the same,
+  and each proxy takes in a whole body (and times out a slow sender) before the app sees it. Larger things go in
+  several requests (card photos, move archives) or straight to storage. Never add a route or proxy exception.
+  A move upload is refused when the disk cannot take what is left, the same again to unpack and a reserve
+  (`import_disk.require_room`), and a managed upload's parts are put together by the staging job, not by the
+  `complete` request.
 - **One bounded parse before locking.** `PATCH .../imports/<id>/archive` accepts only
   `application/offset+octet-stream`. `OffsetChunkParser` requires an integer `Content-Length` in
   `1..8388608` and reads exactly that many bytes, refusing short reads. The view consumes

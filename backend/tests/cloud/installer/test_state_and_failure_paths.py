@@ -205,9 +205,9 @@ def test_storage_proxy_has_large_part_limit_and_api_limit_stays_separate(tmp_pat
     assert api.count("access_log off;") == 3
     assert api.count("error_log /dev/null;") == 3
     assert "access_log off;" in storage and "error_log /dev/null;" in storage
-    assert "client_max_body_size 128m;" in api
+    assert "client_max_body_size 10m;" in api
     assert "proxy_set_header Host $http_host;" in api and "proxy_set_header Host $host;" not in api
-    assert "client_max_body_size 20481m;" in storage and "128m" not in storage
+    assert "client_max_body_size 20481m;" in storage and "client_max_body_size 10m;" not in storage
     assert "proxy_request_buffering off;" in storage
     assert "proxy_http_version 1.1;" in storage
     assert "proxy_send_timeout 3600s;" in storage and "proxy_read_timeout 3600s;" in storage

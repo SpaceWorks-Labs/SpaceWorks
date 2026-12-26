@@ -29,7 +29,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 4. Check `https://<domain>/api/v1/health/`.
 
-The generated config redirects HTTP to HTTPS, forwards to `127.0.0.1:8080`, keeps `/api/v1/live/` streams unbuffered, keeps calendar `.ics` URLs out of logs (they are bearer credentials), allows uploads up to `128m` and the tenant-migration import route up to `20g`.
+The generated config redirects HTTP to HTTPS, forwards to `127.0.0.1:8080`, keeps `/api/v1/live/` streams unbuffered, keeps calendar `.ics` URLs out of logs (they are bearer credentials), takes no request to the app larger than 10 MiB.
 
 ### If you write the proxy yourself
 
@@ -38,6 +38,7 @@ The generated config redirects HTTP to HTTPS, forwards to `127.0.0.1:8080`, keep
 - Set `TRUST_X_FORWARDED_PROTO=true` only when your proxy is the trusted TLS boundary and strips client-supplied forwarded headers.
 - Keep direct backend and frontend HTTP ports private.
 - Strip `X-SpaceWorks-Control-Tunnel` from client requests.
+- Refuse request bodies over 10 MiB, hand a request on only once its body is complete, and time out slow headers and bodies. In nginx: `client_max_body_size 10m;`, `proxy_request_buffering on;`, `client_header_timeout 15s;`, `client_body_timeout 60s;`. The app refuses anything larger itself. The `files.<domain>` storage host is separate and takes large uploads.
 
 ## Reach the control plane
 

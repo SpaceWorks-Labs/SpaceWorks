@@ -11,11 +11,29 @@
             }
         }
     }
-    import /etc/caddy/edge-trust/*.caddy
+    servers {
+        timeouts {
+            read_header 10s
+            # Generous: uploads to the storage host pass through here too.
+            read_body 1h
+        }
+        import /etc/caddy/edge-trust/*.caddy
+    }
+}
+# Decision 2402: the app never gets more than 10 MiB, and gets a request only once its body is complete.
+# The buffer is larger than the limit, so an oversized body is refused before the backend hears of it.
+(app_limit) {
+    request_body {
+        max_size 10MiB
+    }
+}
+(app_buffer) {
+    request_buffers 11MiB
 }
 import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
 import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
 {$PUBLIC_DOMAIN} {
+    import app_limit
     # One reference per request: the backend logs it, and this proxy's own error answers carry it.
     request_header X-Request-ID {http.request.uuid}
     handle_errors {
@@ -27,12 +45,14 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
 
     handle /.well-known/assetlinks.json {
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
 
     handle /.well-known/apple-app-site-association {
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -45,6 +65,7 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     @archive_download path /api/v1/backups/download/* /api/v1/backups/selfhost-moves/* /api/v1/data-exports/download/*
     handle @archive_download {
         reverse_proxy live:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
             header_up X-Forwarded-Proto https
             header_up X-Forwarded-Host {host}
@@ -52,6 +73,7 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     }
     handle /api/v1/live/* {
         reverse_proxy live:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -65,6 +87,7 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     handle @member_profile_crawler {
         rewrite * /share/profiles/{re.member_profile_card.1}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -77,6 +100,7 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     handle @profile_crawler {
         rewrite * /share/pages/{re.profile_card.1}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -88,6 +112,7 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     handle @event_crawler {
         rewrite * /share/events/{re.event_card.2}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -98,6 +123,7 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     handle @event_short_crawler {
         rewrite * /share/events/{re.event_short_card.1}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -108,6 +134,7 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     handle @event_short_code_crawler {
         rewrite * /share/e/{re.event_short_code.1}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -118,18 +145,21 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     handle @booking_crawler {
         rewrite * /share/bookings/{re.booking_card.2}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
 
     @backend path /embed/* /share/* /sitemap.xml /robots.txt /api/* /static/* /redoc* /schema*
     reverse_proxy @backend backend:8000 {
+        import app_buffer
         header_up -X-SpaceWorks-Control-Tunnel
         header_up X-Forwarded-Proto https
         header_up X-Forwarded-Host {host}
     }
 
     reverse_proxy {$SPACEWORKS_WEB_UPSTREAM:frontend:80} {
+        import app_buffer
         header_up -X-SpaceWorks-Control-Tunnel
         # Backend responses own their referrer policy (embeds and credentials use no-referrer).
         header_down Referrer-Policy strict-origin

@@ -104,6 +104,8 @@ MIDDLEWARE = [
     # Phase 8 i18n: a fresh locale context per request, OUTSIDE every layer below that can
     # answer early, so no refusal inherits another request's locale (config/locale_context.py).
     "config.locale_context.LocaleContextResetMiddleware",
+    # Decision 2402: no request over 10 MiB reaches a view, whatever proxy is in front.
+    "apps.core.request_limit.RequestSizeLimitMiddleware",
     # #189/#191: with CONTROL_PLANE_PROXY off, /control/ answers only the server and its
     # SSH tunnel; the public origin gets a plain 404 before any session or login layer runs.
     "config.control_plane_access.ControlPlaneReachMiddleware",

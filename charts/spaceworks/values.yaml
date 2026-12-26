@@ -39,7 +39,9 @@ ingress:
   enabled: false
   className: ""
   host: ""
-  annotations: {}
+  # No request to the app is larger than 10 MiB; set the same in your ingress controller.
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
   # Used only when frontend.enabled=false (API only): the backend paths the ingress exposes.
   apiOnlyPaths: [/api, /embed, /share, /sitemap.xml, /robots.txt, /static, /.well-known]
   tls: []

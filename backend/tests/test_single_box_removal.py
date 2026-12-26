@@ -94,6 +94,6 @@ def test_release_image_verification_pulls_only_backend_and_frontend(host):
 def test_bundled_edges_allow_bulk_import_bodies_and_no_huge_ones(relative):
     source = (ROOT / relative).read_text()
     assert "tenant-migrations/imports" not in source and "client_max_body_size 20g" not in source  # sent in parts
-    assert "limit_conn spaceworks_bulk 3;" in source
+    assert "client_max_body_size 220m" not in source and "proxy_request_buffering on;" in source
     api = source.split("location /api/ {" if "location /api/ {" in source else "location ~ ^/(api", 1)[1]
     assert "client_max_body_size 10m;" in api.split("}", 1)[0]

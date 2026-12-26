@@ -67,8 +67,8 @@ class PhotoBatchView(APIView):
 
 @extend_schema(tags=[TAG], summary="Add photos or a zip to an open batch",
                description="multipart/form-data, field `files` (repeat it). Up to 500 photos per batch, 8 MB each; "
-                           "one zip and at most 600 MB of photos per request; a zip may hold at most 2000 entries "
-                           "and 600 MB unpacked, with no nested archives.",
+                           "one request is at most 10 MiB (send the photos in several); a zip must fit in one request, "
+                           "hold at most 2000 entries and 600 MB unpacked, with no nested archives.",
                request={"multipart/form-data": BatchFilesSerializer}, responses={200: BatchSerializer, **_ERR, **UPLOAD_ERRORS})
 class PhotoBatchFilesView(APIView):
     permission_classes = [IsAuthenticated]

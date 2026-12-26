@@ -84,16 +84,13 @@ cut-out in the designer; the sample people show a silhouette.
 | What | Limit |
 |---|---|
 | Photos per bulk upload | 500; each at most 8 MB |
-| A zip | 200 MB, at most 2000 entries and 600 MB unpacked; no zips inside zips, no passwords |
+| A zip | 10 MiB (it travels in one request), at most 2000 entries and 600 MB unpacked; no zips inside zips, no passwords |
 | Background removals per month | The limit `photo_cutout_jobs_monthly` (none unless the platform operator sets one), counted from the audit log, so a re-run or a discarded cut-out still counts. At the limit new jobs wait until next month; existing cut-outs keep working. A bulk upload still attaches every photo and marks the rows whose removal was refused |
 | Retry | A busy or unreachable service is retried 4 times in total (30 s, 2 min, 10 min) |
 
-The bundled nginx configs (`frontend/nginx.conf`, `deploy/nginx.api-only.conf`) allow up to 220 MB for the
-bulk-photo route only (`/api/v1/admin/makerspaces/<id>/card-photo-batches/<id>/files`); every other API route keeps its
-smaller limit. The bundled Caddyfiles set no body limit. The web app sends photos in requests of at most 20 files and
-24 MB (a zip goes alone). If you put your own proxy in front, allow at least 25 MB on that route, or 220 MB to accept
-a full-size zip. Django needs no change: uploaded files are streamed to disk and are not counted by
-`DATA_UPLOAD_MAX_MEMORY_SIZE`.
+Every request is at most 10 MiB, on the bundled edges and in the app. The web app sends photos in several requests
+(at most 20 files and 9 MiB each); if one fails, **Try again** sends the rest. A zip must fit in one request: for a
+larger one, unpack it and choose the photos themselves. A proxy of your own needs no special rule for this route.
 
 ## Privacy and retention
 

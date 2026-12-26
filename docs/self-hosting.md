@@ -178,12 +178,12 @@ The generated configuration redirects HTTP to HTTPS and forwards `<domain>` to `
 It keeps `/api/v1/live/` SSE streams unbuffered and keeps calendar subscription `.ics` URLs out of
 access and error logs because those URLs are bearer credentials. With bundled storage only, it also
 forwards `files.<domain>` to `127.0.0.1:9000`, preserving the Host header for presigned uploads.
-Both HTTPS servers allow uploads up to `128m`. The bundled website and API-only edges allow `10m` for API
-bodies (bulk inventory import is the largest at 5 MiB); card photo batches allow `220m`, a few at a time.
-Other files go straight to storage through a presigned URL. A space move archive is sent from the move screen in
-8 MiB parts into the `tenant-imports` folder of the operations directory (`/var/lib/spaceworks/ops` by default;
-on a managed host, the temporary directory), which needs free space for the whole archive, up to 20 GiB. One
-request to `/api/v1/admin/platform/tenant-migrations/imports` takes at most 10 MiB.
+No request to the app is larger than 10 MiB: the generated configuration, the bundled website, the API-only
+edge and Caddy all refuse more, take in a whole body before passing it on and drop a slow sender. Larger files
+go in several requests (card photos, space move archives) or straight to storage through a presigned URL
+(`files.<domain>` allows those). A space move archive is sent from the move screen in 8 MiB parts into the
+`tenant-imports` folder of the operations directory (`/var/lib/spaceworks/ops` by default; on a managed host,
+the temporary directory), which needs free space for the whole archive, up to 20 GiB, plus room to unpack it.
 
 1. Point DNS A/AAAA for `<domain>` at this server, plus `files.<domain>` with bundled storage.
 2. Obtain the certificate (include the second `-d` only with bundled storage):
@@ -1012,7 +1012,10 @@ The installer generates the encryption and fingerprint keys on a fresh install: 
 `API_CLIENT_ENC_KEY`, `AUDIT_MAC_MASTER_KEY`, `PII_MASTER_KEY`, `PII_SEARCH_HASH_KEY` (scoped PII and finance
 encryption), `ACCOUNT_PII_MASTER_KEY` (Saved details), `EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY`,
 `EVENT_REGISTRATION_CREDENTIAL_KEYS`/`_KEY_VERSION` and `PUSH_TOKEN_HMAC_KEY`. A value you supply in the
-environment (for example one recovered from escrow) is used instead. Updates and reruns never regenerate or
+environment (for example one recovered from escrow) is used instead for `ACCOUNT_PII_MASTER_KEY`,
+`MESSAGING_RECIPIENT_HASH_KEY`, `PUSH_TOKEN_HMAC_KEY` and the two `EVENT_REGISTRATION_CREDENTIAL_*` keys. All
+of them are checked before anything is saved. If the server already stores another value, setup and updates
+stop, change nothing and say what to do. Updates and reruns never regenerate or
 replace an existing key; a key that was never declared is added once, because nothing could have used it.
 Losing or changing any of them makes the data it protects unreadable, so back the `.env` up with the
 database and object backups and keep it in separate custody.

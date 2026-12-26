@@ -18,7 +18,11 @@ server {
     server_name @DOMAIN@;
     ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
-    client_max_body_size 128m;
+    # The largest request the app takes; a slow or unfinished body never reaches it.
+    client_max_body_size 10m;
+    client_header_timeout 15s;
+    client_body_timeout 60s;
+    proxy_request_buffering on;
     # Bearer URLs and signed query strings can appear on any proxied request.
     access_log off;
     error_log /dev/null;

@@ -13,9 +13,27 @@
     on_demand_tls {
         ask http://backend:8000/api/v1/internal/tls-check
     }
+    servers {
+        timeouts {
+            read_header 10s
+            # Generous: uploads to the storage host pass through here too.
+            read_body 1h
+        }
+    }
+}
+# Decision 2402: the app never gets more than 10 MiB, and gets a request only once its body is complete.
+# The buffer is larger than the limit, so an oversized body is refused before the backend hears of it.
+(app_limit) {
+    request_body {
+        max_size 10MiB
+    }
+}
+(app_buffer) {
+    request_buffers 11MiB
 }
 import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
 (application) {
+    import app_limit
     # Text, scripts and JSON leave compressed: a phone downloads about a third of the bytes.
     encode zstd gzip
     # One reference per request: the backend logs it, and this proxy's own error answers carry it.
@@ -27,12 +45,14 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
 
     handle /.well-known/assetlinks.json {
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
 
     handle /.well-known/apple-app-site-association {
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -45,12 +65,14 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     @archive_download path /api/v1/backups/download/* /api/v1/backups/selfhost-moves/* /api/v1/data-exports/download/*
     handle @archive_download {
         reverse_proxy live:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
 
     handle /api/v1/live/* {
         reverse_proxy live:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -61,6 +83,7 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     handle @member_profile_crawler {
         rewrite * /share/profiles/{re.member_profile_card.1}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -73,6 +96,7 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     handle @profile_crawler {
         rewrite * /share/pages/{re.profile_card.1}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -84,6 +108,7 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     handle @event_code_crawler {
         rewrite * /share/e/{re.event_code_card.1}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -95,6 +120,7 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     handle @event_short_code_crawler {
         rewrite * /share/e/{re.event_short_code.1}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -106,6 +132,7 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     handle @event_crawler {
         rewrite * /share/events/{re.event_card.2}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
@@ -116,15 +143,18 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     handle @booking_crawler {
         rewrite * /share/bookings/{re.booking_card.2}/
         reverse_proxy backend:8000 {
+            import app_buffer
             header_up -X-SpaceWorks-Control-Tunnel
         }
     }
 
     @backend path /embed/* /share/* /sitemap.xml /robots.txt /api/* /static/* /redoc* /schema*
     reverse_proxy @backend backend:8000 {
+        import app_buffer
         header_up -X-SpaceWorks-Control-Tunnel
     }
     reverse_proxy {$SPACEWORKS_WEB_UPSTREAM:frontend:80} {
+        import app_buffer
         header_up -X-SpaceWorks-Control-Tunnel
         # Backend responses own their referrer policy (embeds and credentials use no-referrer).
         header_down Referrer-Policy strict-origin

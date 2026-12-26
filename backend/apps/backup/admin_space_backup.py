@@ -15,6 +15,7 @@ from django.utils.html import format_html
 from rest_framework.exceptions import APIException
 
 from apps.accounts.reauthentication import require_recent_reauth
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateError
 
 from .models import BackupArchive, BackupRunCoverage, MakerspaceRestoreOperation
 from . import space_restore_services as services
@@ -107,6 +108,8 @@ class MakerspaceBackupAdminMixin:
                 return redirect(reverse("admin:makerspaces_makerspace_space_restore", args=[space.pk, op.pk]))
         except APIException as exc:
             self.message_user(request, _detail(exc), messages.ERROR)
+        except SourceMigrationGateError as exc:
+            self.message_user(request, _gate_text(exc), messages.ERROR)
         return redirect(reverse("admin:makerspaces_makerspace_backup", args=[space.pk]))
 
     def space_restore_view(self, request, object_id, restore_id):
@@ -124,6 +127,8 @@ class MakerspaceBackupAdminMixin:
                     services.abort_restore(request.user, op)
             except APIException as exc:
                 self.message_user(request, _detail(exc), messages.ERROR)
+            except SourceMigrationGateError as exc:
+                self.message_user(request, _gate_text(exc), messages.ERROR)
             return redirect(reverse("admin:makerspaces_makerspace_space_restore", args=[space.pk, op.pk]))
         return TemplateResponse(request, "admin/backup/space_restore.html", {
             **self.admin_site.each_context(request), "title": f"Restore {space.name}", "space": space,
@@ -131,6 +136,14 @@ class MakerspaceBackupAdminMixin:
             "report": as_seen_by(request.user, space.pk, op.report), "opts": self.model._meta,
             "refresh": op.stage in ("requested", "staging", "applying"),
         })
+
+
+def _gate_text(exc):
+    # A backup's own refusal already says how long it lasts; other gate errors are not operator wording.
+    if isinstance(exc, SourceMigrationGateClosed) and exc.purpose != "backup":
+        return gettext("Changes to this space are paused while it is moved or restored. "
+                       "Nothing was changed. Try again when that has finished.")
+    return str(exc)
 
 
 def _detail(exc):

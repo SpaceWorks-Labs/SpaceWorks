@@ -99,7 +99,7 @@ class RestoreDrillListView(RecentReauthenticationMixin, GenericAPIView):
         return self.get_paginated_response(RestoreDrillReportSerializer(page, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Run a restore drill of one space now",
-                   request=DrillRunSerializer, responses={202: DrillQueuedSerializer, **errors(400, 401, 403, 404, 409, 503)})
+                   request=DrillRunSerializer, responses={202: DrillQueuedSerializer, **errors(400, 401, 403, 404, 409, 423, 503)})
     def post(self, request):
         body = DrillRunSerializer(data=request.data)
         body.is_valid(raise_exception=True)

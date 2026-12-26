@@ -23,36 +23,36 @@ def staged(monkeypatch):
 
 def test_join_photo_refuses_an_unknown_version(staged):
     with pytest.raises(ValidationError) as refusal:
-        membership_join_fields._photo(SPACE, {**PHOTO, "consent_version": "1999-01"})
+        membership_join_fields._photo(SPACE, {**PHOTO, "consent_version": "1999-01"}, 10)
     assert "consent_version" in refusal.value.detail
 
 
 def test_join_photo_refuses_an_unknown_language(staged):
     with pytest.raises(ValidationError) as refusal:
-        membership_join_fields._photo(SPACE, {**PHOTO, "consent_version": "2026-12", "consent_locale": "xx-nope"})
+        membership_join_fields._photo(SPACE, {**PHOTO, "consent_version": "2026-12", "consent_locale": "xx-nope"}, 10)
     assert "consent_locale" in refusal.value.detail
 
 
 def test_join_photo_keeps_the_sent_version_and_language(staged):
-    stored = membership_join_fields._photo(SPACE, {**PHOTO, "consent_version": "2026-12", "consent_locale": "de"})
+    stored = membership_join_fields._photo(SPACE, {**PHOTO, "consent_version": "2026-12", "consent_locale": "de"}, 10)
     assert (stored["consent_version"], stored["consent_locale"]) == ("2026-12", "de")
 
 
 def test_join_photo_without_a_record_stores_the_current_version_and_no_language(staged):
-    stored = membership_join_fields._photo(SPACE, PHOTO)
+    stored = membership_join_fields._photo(SPACE, PHOTO, 10)
     assert (stored["consent_version"], stored["consent_locale"]) == (member_card_storage.PHOTO_CONSENT_VERSION, "")
 
 
 def test_join_photo_still_refuses_unknown_keys(staged):
     with pytest.raises(ValidationError):
-        membership_join_fields._photo(SPACE, {**PHOTO, "consent_text": "anything"})
+        membership_join_fields._photo(SPACE, {**PHOTO, "consent_text": "anything"}, 10)
 
 
 @pytest.mark.parametrize("locale", [None, 5, ["de"]])
 def test_join_photo_refuses_a_locale_that_is_not_a_string(staged, locale):
     # line-web-03-r4 F2: a stored null would fail the NOT NULL card column at activation.
     with pytest.raises(ValidationError) as refusal:
-        membership_join_fields._photo(SPACE, {**PHOTO, "consent_locale": locale})
+        membership_join_fields._photo(SPACE, {**PHOTO, "consent_locale": locale}, 10)
     assert "consent_locale" in refusal.value.detail
 
 
@@ -60,12 +60,16 @@ def test_join_photo_refuses_a_locale_that_is_not_a_string(staged, locale):
 def test_join_photo_refuses_a_version_that_is_not_a_string(staged, version):
     # line-web-03-r4 F2: an unhashable version raised TypeError (a 500) in the known-set check.
     with pytest.raises(ValidationError) as refusal:
-        membership_join_fields._photo(SPACE, {**PHOTO, "consent_version": version})
+        membership_join_fields._photo(SPACE, {**PHOTO, "consent_version": version}, 10)
     assert "consent_version" in refusal.value.detail
 
 
 def test_failed_join_photo_is_logged_with_its_cause(monkeypatch, caplog):
-    monkeypatch.setattr(membership_join_fields.transaction, "atomic", lambda: _Boom())
+    from apps.makerspaces.models import MemberCard
+
+    def fail(**_kwargs):
+        raise RuntimeError("card save failed")
+    monkeypatch.setattr(MemberCard, "objects", SimpleNamespace(filter=fail))
     with caplog.at_level("WARNING", logger=membership_join_fields.logger.name):
         assert membership_join_fields.apply_join_photo(SimpleNamespace(pk=3, makerspace_id=1)) is False
     record = next(r for r in caplog.records if r.getMessage() == "membership_join_photo_failed")

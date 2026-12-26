@@ -45,8 +45,18 @@ def modes(space, plan):
     }
 
 
-def _photo(space, raw):
+def photo_size(makerspace_id, raw):
+    """The size of the uploaded photo, read BEFORE the space is locked: a slow storage must not hold up
+    everybody else's application. None when no photo of this space is named (`_photo` refuses such a key)."""
+    photo = raw.get("photo") if isinstance(raw, dict) else None
+    key = photo.get("object_key") if isinstance(photo, dict) else None
+    if not isinstance(key, str) or not key.startswith(f"member-cards/{makerspace_id}/"):
+        return None
     from apps.evidence import storage
+    return storage.object_size(storage.staging_key(key))
+
+
+def _photo(space, raw, size):
     from apps.makerspaces.member_card_storage import PHOTO_CONSENT_VERSION, check_consent_version, photo_max_bytes
     if not isinstance(raw, dict) or set(raw) - {"object_key", "content_type", "consent", "consent_version", "consent_locale"}:
         raise ValidationError(gettext("Upload the photo first, then send its key and consent."))
@@ -66,7 +76,6 @@ def _photo(space, raw):
     from config.locale_registry import canonicalize
     if not isinstance(locale, str) or (locale and canonicalize(locale) != locale):
         raise ValidationError({"consent_locale": gettext("Choose a supported language.")})
-    size = storage.object_size(storage.staging_key(key))
     if not size:
         raise ValidationError(gettext("Upload not found; upload the photo first."))
     if size > photo_max_bytes():
@@ -75,9 +84,9 @@ def _photo(space, raw):
             "consent_version": version, "consent_locale": locale}
 
 
-def _one(space, key, value):
+def _one(space, key, value, size=None):
     if key == "photo":
-        return _photo(space, value)
+        return _photo(space, value, size)
     if key == "phone":
         from apps.forms_schema.profile_fields import ProfileValueError, normalize_phone
         try:
@@ -89,10 +98,11 @@ def _one(space, key, value):
     return value.strip()
 
 
-def clean(space, plan, raw, *, existing=None):
+def clean(space, plan, raw, *, existing=None, size=None):
     """Validated `join_fields` for a submission (None when nothing is collected).
 
     `existing` is the stored value on a resubmission: a required field already on file need not be sent again.
+    `size` is `photo_size`, read by the caller before it locked the space.
     """
     raw = raw if raw is not None else {}
     if not isinstance(raw, dict) or set(raw) - KEYS:
@@ -111,7 +121,7 @@ def clean(space, plan, raw, *, existing=None):
                 errors[key] = gettext("This is required.")
             continue
         try:
-            out[key] = _one(space, key, value)
+            out[key] = _one(space, key, value, size)
         except ValidationError as exc:
             errors[key] = exc.detail
     if errors:

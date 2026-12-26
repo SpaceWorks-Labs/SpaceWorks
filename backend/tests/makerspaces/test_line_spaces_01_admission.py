@@ -180,7 +180,8 @@ def test_join_photo_rejects_a_staged_file_beyond_card_limit(monkeypatch):
     space = SimpleNamespace(pk=1)
     monkeypatch.setattr(storage, "object_size", lambda _: member_card_storage.photo_max_bytes() + 1)
     with pytest.raises(ValidationError) as refusal:
-        membership_join_fields._photo(space, {"object_key": "member-cards/1/upload", "content_type": "image/jpeg", "consent": True})
+        photo = {"object_key": "member-cards/1/upload", "content_type": "image/jpeg", "consent": True}
+        membership_join_fields._photo(space, photo, membership_join_fields.photo_size(1, {"photo": photo}))
     assert (refusal.value.status_code, refusal.value.get_codes()) == (400, ["invalid"])
 
 

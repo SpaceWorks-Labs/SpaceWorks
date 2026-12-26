@@ -214,6 +214,7 @@ def confirm_renewal(user, membership, *, answers=None, photo=None):
     from apps.makerspaces.membership_plan_policy import plan_policy
     from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
     from apps.tenant_migration.gate_runtime import assert_write_allowed
+    size = join_fields.photo_size(membership.makerspace_id, {"photo": photo})
     with transaction.atomic():
         assert_write_allowed(membership.makerspace_id)
         lock_makerspaces((membership.makerspace_id,), role="write", for_pii=True)
@@ -239,7 +240,7 @@ def confirm_renewal(user, membership, *, answers=None, photo=None):
         previous = row.application_answers
         extras = dict(join_fields.stored(row))
         if photo:
-            extras["photo"] = join_fields._photo(space, photo)
+            extras["photo"] = join_fields._photo(space, photo, size)
         if wants_answers:
             schema = application_schema_for(space, plan_policy(space, plan, settings_for(space)))
             if schema is None:

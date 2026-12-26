@@ -80,6 +80,7 @@ def resubmit(user, request, application_answers=None, join_fields=None):
     from apps.makerspaces.guards import require_module
     from apps.makerspaces.membership_plan_policy import plan_policy
     from apps.tenant_migration.gate_runtime import assert_write_allowed
+    size = membership_join_fields.photo_size(request.makerspace_id, join_fields)
     with transaction.atomic():
         assert_write_allowed(request.makerspace_id)
         space, row = _locked(request.pk, request.makerspace_id)
@@ -92,7 +93,7 @@ def resubmit(user, request, application_answers=None, join_fields=None):
         if row.expires_at and row.expires_at <= timezone.now():
             raise AdmissionError("membership_request_expired", gettext("This membership application has expired."))
         extras = membership_join_fields.clean(space, row.selected_plan, join_fields,
-                                              existing=membership_join_fields.stored(row))
+                                              existing=membership_join_fields.stored(row), size=size)
         previous = row.application_answers
         from apps.makerspaces.membership_join_order import in_profile_stage
         # A request-first request that was sent back before its form is still profile-only: no answers yet.

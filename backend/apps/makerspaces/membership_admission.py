@@ -39,7 +39,7 @@ def transition(actor, row, state, *, event=None):
 
 
 def _prepare(row, user, policy, raw_answers, plan=None, join_fields=None, collect=True, profile_only=False,
-             files=True):
+             files=True, photo_size=None):
     require_member_account(user)
     row.user = user
     row.admission_managed = True
@@ -51,7 +51,7 @@ def _prepare(row, user, policy, raw_answers, plan=None, join_fields=None, collec
     # Decision 975: a request-first request is profile-only -- the form is asked after staff accept it.
     row.application_answers = membership_join_fields.encode(
         None if profile_only else row.application_schema, None if profile_only else raw_answers,
-        membership_join_fields.clean(row.makerspace, row.selected_plan, join_fields) if collect else None,
+        membership_join_fields.clean(row.makerspace, row.selected_plan, join_fields, size=photo_size) if collect else None,
         request=row, files=files)  # decision 989: the applicant's own file uploads bind here
     row.form_completed_at = None if profile_only else timezone.now()
     row.expires_at = timezone.now() + timedelta(days=policy.request_expiry_days)
@@ -63,7 +63,9 @@ def _prepare(row, user, policy, raw_answers, plan=None, join_fields=None, collec
 def request_membership(user, makerspace, application_answers=None, *, plan_id=None, invite_code=None,
                        unit_code=None, join_fields=None, grouping_values=None):
     require_member_account(user)
+    from apps.makerspaces.membership_join_fields import photo_size
     from apps.tenant_migration.gate_runtime import assert_write_allowed
+    size = photo_size(makerspace.pk, join_fields)
     with transaction.atomic():
         assert_write_allowed(makerspace.pk)
         makerspace = lock_makerspace(makerspace.pk, role="write")
@@ -100,7 +102,8 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
                 )
         except IntegrityError as exc:
             raise AdmissionError("membership_request_exists", gettext("An open membership request already exists.")) from exc
-        _prepare(row, user, policy, application_answers, plan, join_fields, profile_only=profile_only)
+        _prepare(row, user, policy, application_answers, plan, join_fields, profile_only=profile_only,
+                 photo_size=size)
         record_request_unit(row, unit)
         from apps.groupings.assign import record_request_values
         record_request_values(row, chosen_groupings)  # decision 960

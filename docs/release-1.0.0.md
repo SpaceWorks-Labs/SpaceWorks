@@ -205,7 +205,8 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Restoring one space.** People who left after the backup stay out, and renewals they stopped stay stopped. For hackathon
   projects, event feedback and quizzes the answers from the backup come back. The preview says so before you start.
 - **Refunds** after cancelled events, places and bookings are followed up automatically. Staff are told when one needs their
-  attention.
+  attention. Without a refund policy, a paid event place that staff reject or cancel opens a case for the full remaining
+  amount; decisions from before 1.0.0 open none.
 - **Missed refund decisions** for cancelled or rejected places, passes and prepaid machine jobs are found within about an
   hour and added to the refund queue. No money is sent back by itself. A refund the provider has not confirmed after 30
   days is asked about once a week, and staff are told to check it.

@@ -231,7 +231,7 @@ A candidate build was never a published tag, so the updater cannot select it as 
 
 If your server already had refund cases before this update, missed cases from the seven days before it can arrive
 together, so the refund queue may be longer than usual once. A server updated from 0.9.x does not look back before the
-update.
+update. A space without a refund policy gets no case for a place that staff rejected or cancelled before the update.
 
 ## Review changed behavior and settings
 
@@ -245,6 +245,11 @@ should have led to a refund decision but that step failed, SpaceWorks finds it w
 refund queue. It does not send money back by itself. Finance staff are told when a refund needs checking. A refund the
 payment provider has still not confirmed after 30 days stays shown as pending and is asked about once a week; check it
 with the provider. It cannot be marked as settled by hand.
+
+**Without a refund policy, a paid event place that staff reject or cancel now opens a refund case** for the full remaining
+amount, and staff approve or decline it. This holds for decisions made with 1.0.0 or later. Places rejected or cancelled
+before stay as they are; refund such a payment by hand where money is still owed. A person who cancels their own place
+still opens no case without a policy.
 
 **A charge kept for a rejected or waiting-listed registration cannot be paid** until the person has a place again.
 

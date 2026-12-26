@@ -2322,8 +2322,9 @@ domain row -> Payment -> RefundCase -> Refund (the same Payment-first order as `
   minus refunds already made, floored at zero, rounded DOWN to min(ISO exponent, 2). Without a policy nothing is owed,
   with one exception (decision 2396): an event place the SPACE took away (rejected, or cancelled by staff) offers the whole
   rest (`space_ended_no_policy`) for staff to approve or decline. A person who cancels their own place is offered nothing.
-  Who ended a place is `registration_decision_money.who_ended`: the status `rejected`, or `ended_by` in the latest
-  `event.registration_cancelled` audit entry, which only the server writes. Policy areas are
+  Who ended a place is `registration_decision_money.who_ended`: `ended_by` in the latest
+  `event.registration_rejected` or `event.registration_cancelled` audit entry, which only the server writes. An entry
+  from before 1.0.0 has no mark and opens nothing: staff may have settled that place outside the app. Policy areas are
   `events`, `bookings` and `membership` (owner decision 68, superseding the membership half of #60). No
   per-event override in v1.
 - **Membership terms** (`refund_policy_membership`): a renewal charge raised against term T pays for the

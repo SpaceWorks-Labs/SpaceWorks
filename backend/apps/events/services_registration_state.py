@@ -159,7 +159,8 @@ def reject_registration(registration, *, actor):
     locked.save(update_fields=["status", "version"])
     calendar_registration_changed(locked)
     services._audit(event, actor, "event.registration_rejected", locked, {
-        "registration_id": locked.pk, "old_status": old_status, "new_status": EventRegistration.Status.REJECTED})
+        "registration_id": locked.pk, "old_status": old_status, "new_status": EventRegistration.Status.REJECTED,
+        "ended_by": "space"})
     from .registration_decision_money import after_rejection
     after_rejection(event, locked, actor)
     services.notify_event_lifecycle(event, "registration_rejected", locked.pk)

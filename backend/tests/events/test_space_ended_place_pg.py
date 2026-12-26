@@ -8,6 +8,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.audit.services import record
 from apps.encryption.account_write_fence import account_fences
 from apps.events import attendance_confirmation, orders_cancel, services
 from apps.events import services_registration_admission as admission, services_registration_state as states
@@ -83,6 +84,18 @@ def test_the_policy_still_decides_when_there_is_one():
     policy(space, full=10**6, partial=0, percent=25)
     states.cancel_registration(row, actor=staff)
     assert RefundCase.objects.get().due_amount == Decimal("5.00")
+
+
+@pytest.mark.parametrize("with_policy", [False, True])
+def test_a_rejection_from_before_the_update_opens_a_case_only_under_a_policy(with_policy):
+    """The old entry has no mark: staff may have settled that place outside the app."""
+    space, event, staff, row, _payment = _paid(status="rejected")
+    if with_policy:
+        policy(space, full=0, partial=0)
+    record(staff, "event.registration_rejected", makerspace=space, target=row, meta={
+        "registration_id": row.pk, "old_status": "pending_approval", "new_status": "rejected"})
+    _sweep_twice(space)
+    assert RefundCase.objects.count() == int(with_policy)
 
 
 def test_a_declined_case_is_not_asked_again():

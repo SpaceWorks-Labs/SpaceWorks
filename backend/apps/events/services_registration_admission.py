@@ -221,7 +221,7 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
     elif transition in ("waitlist", "reopen", "cohort_reset"):
         _audit(event, actor, "event.registration_created", row, meta)
     elif transition == "reject":
-        _audit(event, actor, "event.registration_rejected", row, meta)
+        _audit(event, actor, "event.registration_rejected", row, {**meta, "ended_by": "space"})
     else:
         _audit(event, actor, "event.registration_cancelled", row, {**meta, **({"ended_by": ended_by} if ended_by else {})})
     return row.pk

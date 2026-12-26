@@ -15,15 +15,15 @@ from .orders_errors import OrderRefused
 
 def who_ended(registration):
     """"event": the space cancelled the event. "space": staff took this place away. None: the person did,
-    the system did, or the entry is from before this was recorded."""
+    the system did, or it was decided before 1.0.0 recorded this: such a place may be settled already."""
     from apps.audit.models import AuditLog
 
-    if registration.status == EventRegistration.Status.REJECTED:
-        return "space"
-    if registration.status != EventRegistration.Status.CANCELLED:
+    action = {EventRegistration.Status.REJECTED: "event.registration_rejected",
+              EventRegistration.Status.CANCELLED: "event.registration_cancelled"}.get(registration.status)
+    if action is None:
         return None
     meta = AuditLog.objects.filter(
-        makerspace_id=registration.event.makerspace_id, action="event.registration_cancelled",
+        makerspace_id=registration.event.makerspace_id, action=action,
         target_type="events.eventregistration", target_id=str(registration.pk),
     ).order_by("-created_at", "-pk").values_list("meta", flat=True).first()
     return (meta or {}).get("ended_by")

@@ -73,7 +73,9 @@ def test_a_ticket_of_an_order_is_offered_its_share_only_when_the_space_took_it(m
 
 
 @pytest.mark.parametrize(("status", "meta", "answer"), [
-    ("rejected", None, "space"),
+    ("rejected", {"ended_by": "space"}, "space"),
+    ("rejected", {"old_status": "pending_approval"}, None),  # rejected before 1.0.0
+    ("rejected", None, None),
     ("cancelled", {"ended_by": "space"}, "space"),
     ("cancelled", {"ended_by": "event"}, "event"),
     ("cancelled", {"old_status": "registered"}, None),  # the person, the system, or an old entry
@@ -97,5 +99,5 @@ def test_who_ended_a_place_is_read_from_the_latest_entry(monkeypatch, status, me
 
     monkeypatch.setattr(AuditLog, "objects", NS(filter=lambda **wanted: asked.update(wanted) or Rows()))
     assert who_ended(NS(pk=5, status=status, event=NS(makerspace_id=7))) == answer
-    if status == "cancelled":
-        assert (asked["makerspace_id"], asked["target_id"], asked["action"]) == (7, "5", "event.registration_cancelled")
+    if status != "registered":
+        assert (asked["makerspace_id"], asked["target_id"], asked["action"]) == (7, "5", f"event.registration_{status}")

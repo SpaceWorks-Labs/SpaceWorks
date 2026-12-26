@@ -1,17 +1,17 @@
-// Who the designer draws the card for: a sample person (the owner's own sample and neutral names, each with a
+// Who the designer draws the card for: a sample person (neutral names, each with a
 // short and a long form), or one real holder of a card this design prints (their name and number; every
 // other field stays a sample).
 import { ph, t } from "@lingui/core/macro";
 import { nameParts, SAMPLE_LONG, SAMPLE_SHORT } from "./dataFields";
 import type { CardHolder } from "./designerHistoryApi";
 
-export type SamplePersonId = "owner" | "alex" | "sam";
+export type SamplePersonId = "jamie" | "alex" | "sam";
 export type PreviewPerson = { kind: "short" } | { kind: "long" } | { kind: "holder"; holder: CardHolder }
   | { kind: "sample"; id: SamplePersonId; long: boolean };
 
-/** Sample names: placeholder data, not copy. The owner's own sample is the reference the studio recreates styles with. */
+/** Sample names: placeholder data, not copy. */
 export const SAMPLE_PEOPLE: { id: SamplePersonId; label: string; short: string; long: string; role: string }[] = [
-  { id: "owner", label: t`Shaan Shoukath (owner sample)`, short: "Shaan Shoukath", long: "Shaan Shoukath Abdul Rahman", role: "Founder" }, // i18n-ignore: placeholder name
+  { id: "jamie", label: t`Jamie Parker`, short: "Jamie Parker", long: "Jamie Parker-Fernandes Abdul Rahman", role: "Founder" }, // i18n-ignore: placeholder name
   { id: "alex", label: t`Alex Morgan`, short: "Alex Morgan", long: "Alexandra Montgomery-Fitzgerald", role: "Member" }, // i18n-ignore: placeholder name
   { id: "sam", label: t`Sam Rivera`, short: "Sam Rivera", long: "Samuel Rivera-Hernandez de la Cruz", role: "Volunteer" }, // i18n-ignore: placeholder name
 ];

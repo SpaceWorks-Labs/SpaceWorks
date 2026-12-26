@@ -52,7 +52,7 @@ right.
 - **Backgrounds**: colour, gradient (up to 6 stops, linear or radial) or a picture with fit, zoom, focal point, blur and
   darken, plus an **overlay** fade for legibility.
 - **Guides** tab: bleed, safe zone, printer margin, a lanyard punch slot and ruler lines, shown only while you design.
-- **Preview as**: the owner sample (Shaan Shoukath), two neutral names, the long forms of each, or a real card holder.
+- **Preview as**: one of three sample names, the long form of each, or a real card holder.
 - **Undo and history**: every change is one undo step (Ctrl or Cmd + Z, Shift to redo). **History** lists saved versions
   of the design; restore any of them as a new draft, or **Compare with the current version**: the two versions side by
   side (front or back) with what changed outlined (green added, red dashed removed, orange changed) and a list of the

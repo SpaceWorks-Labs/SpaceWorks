@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { formatSlug } from "../inventory/PublicInventoryParts";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
-import { PrintDetailsForm, initialForm, optional, type FormState } from "./PublicPrintRequestForm";
+import { PrintDetailsForm, initialForm, optional, printQuantity, type FormState } from "./PublicPrintRequestForm";
 import { fetchPrintQueues, fetchPublicConsumablePools, fetchPrintStatus, presignPrintUpload, submitPrintRequest, uploadToStorage } from "./publicApi";
 import { PrintStatusPanel } from "./PublicPrintRequestPanels";
 import { uploadPrintFilesBounded } from "./PublicPrintUploads";
@@ -80,12 +80,14 @@ export function PublicPrintRequestPage() {
       uploaded.set(item.file, presigned.file_id);
       return presigned.file_id;
     }, setUploadProgress);
+    const quantity = printQuantity(form).value;
+    if (quantity === null) throw new Error(t`Enter a number.`);
     const chosenPool = poolsQuery.data?.find((pool) => String(pool.id) === form.consumablePoolId);
     if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`);
     const body = { website, queue_id: queueId, title: form.title.trim(), project_brief: optional(form.projectBrief),
       preferred_settings: optional(form.preferredSettings), material: chosenPool?.material || optional(form.material),
       color: chosenPool?.color || optional(form.color), consumable_pool_id: form.consumablePoolId ? Number(form.consumablePoolId) : null,
-      estimated_filament_grams: form.estimatedFilamentGrams.trim() || null, quantity: form.quantity,
+      estimated_filament_grams: form.estimatedFilamentGrams.trim() || null, quantity,
       source_link: optional(form.sourceLink), file_ids: fileIds };
     return submitPrintRequest(makerspaceSlug, body, submission.keyFor(makerspaceSlug, body));
   }, onSuccess: (response) => {
@@ -112,7 +114,7 @@ export function PublicPrintRequestPage() {
             submitPending={submitMutation.isPending} submitError={submitMutation.error} uploadProgress={uploadProgress} website={website} onWebsiteChange={setWebsite}
             onSubmit={(event: FormEvent<HTMLFormElement>) => {
               event.preventDefault();
-              if (submitting.current || !form.title.trim()) return;
+              if (submitting.current || !form.title.trim() || printQuantity(form).value === null) return;
               submitting.current = true;
               submitMutation.mutate();
             }} />

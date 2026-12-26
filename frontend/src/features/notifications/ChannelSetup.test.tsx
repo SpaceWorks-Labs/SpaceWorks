@@ -120,6 +120,31 @@ describe("Space Manager channel setup", () => {
     expect(patches()[0][1]).toEqual({ enabled: true, personal_enabled: false, room_enabled: false });
   });
 
+  it("refuses a limit of 0, a part number or unreadable text instead of saving no limit (line-web-04b-r5)", async () => {
+    rows = [telegram];
+    mount();
+    await open("Telegram");
+    const limit = screen.getByRole("spinbutton", { name: /Messages per day/ });
+    const problem = "Enter a whole number of 1 or more, or leave it blank.";
+    fireEvent.change(limit, { target: { value: "0" } });
+    expect(screen.getByText(problem)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Save Telegram" }));
+    fireEvent.change(limit, { target: { value: "2.5" } });
+    expect(screen.getByText(problem)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Save Telegram" }));
+    Object.defineProperty(limit, "validity", { configurable: true, value: { badInput: true } });
+    fireEvent.change(limit, { target: { value: "" } });
+    expect(screen.getByText(problem)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Save Telegram" }));
+    expect(patches()).toHaveLength(0);
+    Object.defineProperty(limit, "validity", { configurable: true, value: { badInput: false } });
+    fireEvent.change(limit, { target: { value: "40" } });
+    expect(screen.queryByText(problem)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save Telegram" }));
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(patches()[0][1].quotas).toEqual({ daily_limit: 40 });
+  });
+
   it("requires every credential before replacing them and warns that people must reconnect", async () => {
     rows = [telegram];
     mount();

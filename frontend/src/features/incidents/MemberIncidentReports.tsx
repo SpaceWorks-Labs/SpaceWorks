@@ -6,7 +6,7 @@ import { formatDate } from "../../lib/format";
 import {
   incidentErrorMessage, KIND_LABELS, SEVERITY_LABELS, severityTone, STATUS_LABELS, statusTone, useMyIncidents, useReportIncident,
 } from "./api";
-import { draftBody, emptyDraft, IncidentFields } from "./IncidentFields";
+import { draftBody, emptyDraft, IncidentFields, linksReadable } from "./IncidentFields";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
@@ -31,7 +31,7 @@ export function MemberIncidentReports({ makerspaceId }: { makerspaceId: number }
     {report.isSuccess && !open ? <LiveStatus className="text-sm text-success-ink">{t`Thank you. Your report reached the staff.`}</LiveStatus> : null}
     {open ? <form className="grid gap-4" onSubmit={event => {
       event.preventDefault();
-      if (!draft.title.trim() || !draft.severity || report.isPending) return;
+      if (!draft.title.trim() || !draft.severity || !linksReadable(draft) || report.isPending) return;
       report.mutate(draftBody(draft), { onSuccess: () => { setDraft(emptyDraft()); setOpen(false); setPage(1); } });
     }}>
       <IncidentFields draft={draft} onChange={patch => setDraft(current => ({ ...current, ...patch }))}
@@ -39,7 +39,7 @@ export function MemberIncidentReports({ makerspaceId }: { makerspaceId: number }
       {report.error ? <p role="alert" className="text-sm text-danger">{incidentErrorMessage(report.error)}</p> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="desk-button-ghost" onClick={() => setOpen(false)}>{t`Cancel`}</button>
-        <button type="submit" className="desk-button-brand" disabled={!draft.title.trim() || !draft.severity || report.isPending}>
+        <button type="submit" className="desk-button-brand" disabled={!draft.title.trim() || !draft.severity || !linksReadable(draft) || report.isPending}>
           {report.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send report`}</button>
       </div>
     </form> : <button type="button" className="desk-button-brand justify-self-start" onClick={() => { report.reset(); setOpen(true); }}>

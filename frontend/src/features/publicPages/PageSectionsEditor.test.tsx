@@ -253,3 +253,22 @@ describe("team member picker (screens-07 r2 F8)", () => {
     expect(screen.getByText(/only the first 500 people/)).toBeVisible();
   });
 });
+
+describe("public location coordinates (line-web-04b-r5)", () => {
+  it("keeps an emptied coordinate as none, names unreadable text at the box, and keeps a typed one exactly", () => {
+    show([section("location", { latitude: 12.5, longitude: null })]);
+    const latitude = screen.getByRole("spinbutton", { name: "Public latitude" });
+    const loc = () => latest.sections[0].payload as { latitude: number | null };
+    fireEvent.change(latitude, { target: { value: "52.3702157" } });
+    expect(loc().latitude).toBe(52.3702157);
+    fireEvent.change(latitude, { target: { value: "" } });
+    expect(loc().latitude).toBeNull();
+    // a box already empty gives no change event, so it holds a number before the unreadable text (line-web-04b-r5)
+    fireEvent.change(latitude, { target: { value: "1" } });
+    Object.defineProperty(latitude, "validity", { configurable: true, value: { badInput: true } });
+    fireEvent.change(latitude, { target: { value: "" } });
+    expect(loc().latitude).toBeNaN();
+    expect(latitude).toHaveAccessibleDescription("Enter a valid number.");
+    expect(latitude).toHaveAttribute("aria-invalid", "true");
+  });
+});

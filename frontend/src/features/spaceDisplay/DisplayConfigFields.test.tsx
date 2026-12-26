@@ -16,3 +16,12 @@ it("P4-F4: only the playlist layout sends slide timings, so a hidden invalid val
   expect(toInput(draft)).not.toHaveProperty("rotation_seconds");
   expect(toInput({ ...draft, layout: "playlist", slides: { here_now: "20" } })).toMatchObject({ rotation_seconds: 15, slide_seconds: { here_now: 20 } });
 });
+
+it("reads refresh and rotation whole: empty or exponent text is a problem and is never sent as a number (line-web-04b-r5)", () => {
+  const playlist = { ...blank, layout: "playlist" as const };
+  expect(displayConfigProblems({ ...playlist, refresh: "1e2" }).refresh).toBe("Enter a whole number from 10 to 600.");
+  expect(displayConfigProblems({ ...playlist, rotation: "\u0000" }).rotation).toBe("Enter a whole number from 5 to 120.");
+  expect(displayConfigProblems({ ...playlist, refresh: " 45 ", rotation: "20" })).toEqual({ refresh: undefined, rotation: undefined, slides: undefined });
+  expect(toInput({ ...playlist, refresh: "", rotation: "1e1" })).toMatchObject({ refresh_seconds: Number.NaN, rotation_seconds: Number.NaN });
+  expect(toInput({ ...playlist, refresh: " 45 ", rotation: "20" })).toMatchObject({ refresh_seconds: 45, rotation_seconds: 20 });
+});

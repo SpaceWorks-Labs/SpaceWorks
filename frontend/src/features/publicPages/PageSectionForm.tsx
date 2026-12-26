@@ -5,6 +5,15 @@ import { ExtraSectionForms } from "./ExtraSectionForms";
 import { ScreenHelp } from "../help/HelpLink";
 import type { PageAsset, PageOwner, PageSection } from "./pageTypes";
 import { useId } from "react";
+import { boxText, readTypedNumber } from "../../lib/typedNumber";
+
+/** line-web-04b-r5: an empty coordinate is none (null); text the box cannot read is NaN, named at the box, and the
+ *  page's form (no noValidate, a submit button) refuses to save while the box holds it. Never read as "no coordinate". */
+const coordinate = (text: string) => {
+  const read = readTypedNumber(text, 10, "en-US");
+  return read.state === "empty" ? null : read.state === "number" ? read.value : Number.NaN;
+};
+const unreadable = (value?: number | null) => typeof value === "number" && Number.isNaN(value);
 
 export function PageSectionForm({ section, assets, kind, onChange }: {
   section: PageSection; assets: PageAsset[]; kind: PageOwner["kind"] | "event"; onChange: (section: PageSection) => void;
@@ -27,7 +36,10 @@ export function PageSectionForm({ section, assets, kind, onChange }: {
       {section.payload.source === "entered" ? <>
         <label className={pageLabel}>{t`Public address`}<textarea className={pageInput} maxLength={500} value={section.payload.address ?? ""} onChange={e => onChange({ ...section, payload: { ...section.payload, address: e.target.value } })} /></label>
         <label className={pageLabel}>{t`HTTPS map link`}<input className={pageInput} type="url" pattern="https://.*" maxLength={500} value={section.payload.map_url ?? ""} onChange={e => onChange({ ...section, payload: { ...section.payload, map_url: e.target.value } })} /></label>
-        {(["latitude", "longitude"] as const).map(key => <label className={pageLabel} key={key}>{key === "latitude" ? t`Public latitude` : t`Public longitude`}<input className={pageInput} type="number" step="any" min={key === "latitude" ? -90 : -180} max={key === "latitude" ? 90 : 180} value={section.payload[key] ?? ""} onChange={e => onChange({ ...section, payload: { ...section.payload, [key]: e.target.value === "" ? null : Number(e.target.value) } })} /></label>)}
+        {(["latitude", "longitude"] as const).map(key => <label className={pageLabel} key={key}><span id={`${helpId}-${key}-label`}>{key === "latitude" ? t`Public latitude` : t`Public longitude`}</span><input className={pageInput} type="number" step="any" min={key === "latitude" ? -90 : -180} max={key === "latitude" ? 90 : 180}
+          aria-labelledby={`${helpId}-${key}-label`} value={unreadable(section.payload[key]) ? "" : section.payload[key] ?? ""} aria-invalid={unreadable(section.payload[key]) || undefined} aria-describedby={unreadable(section.payload[key]) ? `${helpId}-${key}` : undefined}
+          onChange={e => onChange({ ...section, payload: { ...section.payload, [key]: coordinate(boxText(e.target)) } })} />
+          {unreadable(section.payload[key]) ? <span id={`${helpId}-${key}`} className="text-xs text-danger">{t`Enter a valid number.`}</span> : null}</label>)}
         <label className={pageLabel}>{t`Directions`}<textarea className={pageInput} maxLength={2000} value={section.payload.directions ?? ""} onChange={e => onChange({ ...section, payload: { ...section.payload, directions: e.target.value } })} /></label>
       </> : null}<p className="text-sm text-muted">{t`This is public location consent. Check-in geofence coordinates are never copied into it.`}</p>
     </div> : null}

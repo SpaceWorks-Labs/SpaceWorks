@@ -39,3 +39,40 @@ it("uses plain words for who answers and for the options", () => {
   expect(screen.getByLabelText("Who fills this in")).toHaveDisplayValue("The member");
   expect(screen.queryByText(/Stable|Server-generated|minor units/)).toBeNull();
 });
+
+it("names an emptied or unreadable file size at the box and never keeps the old size (line-web-04b-r5)", () => {
+  render(<Harness initial={{ id: "f", label: "CV", type: "file", file: { purpose: "stage_form_file", max_files: 1, max_bytes_each: 10485760 } } as Question} />);
+  const size = screen.getByLabelText(/Maximum size per file \(MB\)/);
+  fireEvent.change(size, { target: { value: "" } });
+  expect(latest.file?.max_bytes_each).toBeNaN();
+  expect(screen.getByText("Enter a number.")).toBeVisible();
+  // a box already empty gives no change event, so it holds a number before the unreadable text (line-web-04b-r5)
+  fireEvent.change(size, { target: { value: "3" } });
+  Object.defineProperty(size, "validity", { configurable: true, value: { badInput: true } });
+  fireEvent.change(size, { target: { value: "" } });
+  expect(latest.file?.max_bytes_each).toBeNaN();
+  expect(screen.getByText("Enter a valid number.")).toBeVisible();
+  Object.defineProperty(size, "validity", { configurable: true, value: { badInput: false } });
+  fireEvent.change(size, { target: { value: "2.5" } });
+  expect(latest.file?.max_bytes_each).toBe(2621440);
+  expect(size).toHaveValue(2.5);
+});
+
+it("keeps an empty limit as none and names unreadable or part-number text at the box (line-web-04b-r5)", () => {
+  render(<Harness initial={{ id: "t", label: "Bio", type: "short_text", bounds: { max_length: 50 } }} />);
+  const max = screen.getByRole("spinbutton", { name: "Maximum length" });
+  fireEvent.change(max, { target: { value: "" } });
+  expect(latest.bounds?.max_length).toBeUndefined();
+  // a box already empty gives no change event, so it holds a number before the unreadable text (line-web-04b-r5)
+  fireEvent.change(max, { target: { value: "3" } });
+  Object.defineProperty(max, "validity", { configurable: true, value: { badInput: true } });
+  fireEvent.change(max, { target: { value: "" } });
+  expect(latest.bounds?.max_length).toBeNaN();
+  expect(max).toHaveAccessibleDescription("Enter a whole number.");
+  Object.defineProperty(max, "validity", { configurable: true, value: { badInput: false } });
+  fireEvent.change(max, { target: { value: "1.5" } });
+  expect(max).toHaveAccessibleDescription("Enter a whole number.");
+  fireEvent.change(max, { target: { value: "80" } });
+  expect(latest.bounds?.max_length).toBe(80);
+  expect(max).not.toHaveAccessibleDescription();
+});

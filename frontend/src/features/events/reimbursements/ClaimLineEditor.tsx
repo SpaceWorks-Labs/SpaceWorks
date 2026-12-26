@@ -6,6 +6,8 @@ import { ItineraryInput } from "../../forms/ItineraryInput";
 import { FileInput, type UploadFormFiles } from "../../forms/FileInput";
 import type { Category, ClaimLine } from "./types";
 import { travelCategoryLabel } from "./labels";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, typedNumberOrNaN } from "../../../lib/typedNumber";
 
 export function newClaimLine(currency: string, category: Category): ClaimLine {
   return { line_uuid: crypto.randomUUID(), category, vendor: "", description: "", traveller: "", expense_date: "",
@@ -15,6 +17,10 @@ export function ClaimLineEditor({ line, categories, awardCurrency, onChange, upl
   line: ClaimLine; categories: Category[]; awardCurrency: string; onChange: (value: ClaimLine) => void; upload: UploadFormFiles; onRemove: () => void; readOnly: boolean;
 }) {
   const [total, setTotal] = useState(line.receipt?.receipt_total_minor ?? 0);
+  // line-web-04b-r5: nights keep their typed text; once typed, an emptied or unreadable box is NaN (claimDraftLines refuses
+  // it) and is named here at the box.
+  const [nights, setNights] = useState(line.lodging_nights === undefined || Number.isNaN(line.lodging_nights) ? "" : String(line.lodging_nights));
+  const nightsProblem = line.lodging_nights === undefined ? undefined : parseIntegerDraft(nights, 1, 365).error ?? undefined;
   const text = (key: "vendor" | "description" | "traveller" | "expense_date" | "rate_date" | "source_note", label: string, type = "text", maxLength = 500) => <Field label={label} key={key}>
     <input className="desk-input" type={type} required={key !== "source_note"} maxLength={maxLength} value={line[key]} onChange={event => onChange({ ...line, [key]: event.target.value })} /></Field>;
   return <fieldset disabled={readOnly} className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border border-line bg-panel p-5"><legend className="px-1 font-semibold">{t`Expense`}</legend>
@@ -29,7 +35,8 @@ export function ClaimLineEditor({ line, categories, awardCurrency, onChange, upl
     {line.category === "lodging" ? <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
       <Field label={t`Lodging starts`}><input className="desk-input" required type="date" value={line.lodging_starts_on ?? ""} onChange={event => onChange({ ...line, lodging_starts_on: event.target.value })} /></Field>
       <Field label={t`Lodging ends`}><input className="desk-input" required type="date" value={line.lodging_ends_on ?? ""} onChange={event => onChange({ ...line, lodging_ends_on: event.target.value })} /></Field>
-      <Field label={t`Nights`}><input className="desk-input" required type="number" min={1} max={365} value={line.lodging_nights ?? ""} onChange={event => onChange({ ...line, lodging_nights: event.target.valueAsNumber })} /></Field></div>
+      <Field label={t`Nights`} error={nightsProblem}><input className="desk-input" required type="number" min={1} max={365} value={nights.replace("\u0000", "")}
+        onChange={event => { const text = boxText(event.target); setNights(text); onChange({ ...line, lodging_nights: typedNumberOrNaN(text, 0, "en-US") }); }} /></Field></div>
       : <ItineraryInput question={{ id: `route-${line.line_uuid}`, type: "itinerary", label: t`Expense route`, itinerary: { modes: ["rail", "air", "bus", "car", "other"] } }} value={line.route} onChange={route => onChange({ ...line, route: route as ClaimLine["route"] })} />}
     <Field label={t`Receipt total (${ph({ originalCurrency: line.original_currency })})`} hint={t`Enter the full receipt total, even when claiming only a portion.`}><MinorAmountInput required currency={line.original_currency} value={total || null} onChange={minor => {
       const next = minor ?? Number.NaN; setTotal(next); if (line.receipt) onChange({ ...line, receipt: { ...line.receipt, receipt_total_minor: next } });

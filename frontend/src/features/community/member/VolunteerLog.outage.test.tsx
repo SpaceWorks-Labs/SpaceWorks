@@ -21,3 +21,23 @@ it("retries failed credits without refetching successfully loaded hours", async 
   const error = client.getQueryState(communityKeys.myCredits(3))!.error as StructuredApiError;
   expect({ status: error.status, code: error.code }).toEqual({ status: 503, code: "service_unavailable" });
 });
+
+it("refuses part or emptied minutes at the box and sends exactly the whole minutes typed (line-web-04b-r5)", async () => {
+  vi.mocked(memberRequest).mockReset().mockImplementation(async (_path, init) => init?.method === "POST" ? { id: 1 } : []);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><VolunteerLog makerspaceId={3} /></QueryClientProvider>);
+  const minutes = await screen.findByRole("spinbutton", { name: "Minutes" });
+  fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2026-12-20" } });
+  const send = screen.getByRole("button", { name: "Send for approval" });
+  fireEvent.change(minutes, { target: { value: "1.5" } });
+  expect(screen.getByText("Enter a whole number.")).toBeVisible();
+  expect(send).toBeDisabled();
+  fireEvent.change(minutes, { target: { value: "" } });
+  expect(screen.getByText("Enter a number.")).toBeVisible();
+  fireEvent.submit(minutes.closest("form")!);
+  expect(vi.mocked(memberRequest).mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  fireEvent.change(minutes, { target: { value: "45" } });
+  fireEvent.click(send);
+  await waitFor(() => expect(vi.mocked(memberRequest)).toHaveBeenCalledWith("/member/makerspaces/3/volunteer-hours", expect.objectContaining({ method: "POST" })));
+  const post = vi.mocked(memberRequest).mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(JSON.parse(String(post[1]!.body))).toEqual({ minutes: 45, worked_on: "2026-12-20", description: "" });
+});

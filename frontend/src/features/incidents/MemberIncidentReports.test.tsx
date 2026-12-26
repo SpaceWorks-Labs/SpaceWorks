@@ -49,6 +49,25 @@ describe("MemberIncidentReports", () => {
     expect(await screen.findByText("Thank you. Your report reached the staff.")).toBeInTheDocument();
   });
 
+  it("refuses a link number that is not a whole number instead of cutting it to digits (line-web-04b-r5)", async () => {
+    api.memberRequest.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method === "POST" ? report : page([])));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Report an incident or near miss" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "How serious" }), { target: { value: "low" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Short summary" }), { target: { value: "Loose blade" } });
+    const loan = screen.getByRole("textbox", { name: "Loan number" });
+    fireEvent.change(loan, { target: { value: "1.5" } });
+    expect(loan).toHaveValue("1.5");
+    expect(screen.getByText("Enter a whole number.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Send report" })).toBeDisabled();
+    fireEvent.submit(loan.closest("form")!);
+    expect(api.memberRequest.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    fireEvent.change(loan, { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    await waitFor(() => expect(api.memberRequest).toHaveBeenCalledWith("/member/makerspaces/9/incidents", {
+      method: "POST", body: JSON.stringify({ kind: "incident", severity: "low", title: "Loose blade", loan_id: 15 }) }));
+  });
+
   it("explains a refusal in plain words", async () => {
     api.memberRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST"
       ? Promise.reject(new StructuredApiError(404, { detail: "off", code: "feature_disabled", feature: "safety.incidents" }))

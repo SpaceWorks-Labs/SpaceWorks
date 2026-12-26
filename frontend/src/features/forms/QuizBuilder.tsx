@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { LogoLoader } from "../../components/LogoLoader";
 import { ConfirmDialog } from "../../components/ui";
+import { hasBlankNumber } from "../../components/ui/NumberInput";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { useServerDraft } from "../../lib/useServerDraft";
 import { UnitLimitNote } from "../staff/units/unitLimit";
@@ -12,7 +13,7 @@ import { guestErrorText } from "../guestPasses/api";
 import { FormBuilderV2 } from "./FormBuilderV2";
 import { FormV2Fields } from "./FormV2Fields";
 import { newQuizSchema, quizKeys, quizStaffApi } from "./quizApi";
-import { QuizSettingsEditor } from "./QuizSettingsEditor";
+import { attemptsUnreadable, QuizSettingsEditor } from "./QuizSettingsEditor";
 import { QuizVersions } from "./QuizVersions";
 import type { FormSchemaV2, FormState } from "./types";
 
@@ -55,11 +56,13 @@ export function QuizBuilder({ makerspaceId, quizId, onClose, readOnly = false }:
     <QueryErrors queries={[existing]} />
     <button className="desk-button min-h-11 justify-self-start" type="button" onClick={() => onClose()}>{t`Close`}</button>
   </div>;
+  // line-web-04b-r5: a settings or question box holding unreadable text (NaN) stops the save; it is named at the box.
+  const unreadable = hasBlankNumber(schema) || attemptsUnreadable(schema.quiz?.max_attempts ?? null);
   const totalPoints = schema.questions.reduce((sum, q) => sum + (q.quiz?.points ?? 0), 0);
   return <div className="grid gap-4">
     <ConfirmDialog open={leaving} tone="danger" title={t`Leave without saving?`} message={t`Your changes to this test are not saved. They will be lost.`}
       confirmLabel={t`Discard changes`} cancelLabel={t`Keep editing`} onCancel={() => setLeaving(false)} onConfirm={() => onClose()} />
-    <form className="grid gap-4" aria-label={t`Test builder`} onSubmit={e => { e.preventDefault(); save.mutate(); }}>
+    <form className="grid gap-4" aria-label={t`Test builder`} onSubmit={e => { e.preventDefault(); if (!unreadable) save.mutate(); }}>
     <QueryErrors queries={[existing]} />
     {readOnly ? <UnitLimitNote /> : null}
     <fieldset disabled={readOnly} className="m-0 grid min-w-0 gap-4 border-0 p-0">
@@ -70,7 +73,7 @@ export function QuizBuilder({ makerspaceId, quizId, onClose, readOnly = false }:
     <FormBuilderV2 quiz value={schema} onChange={setSchema} />
     </fieldset>
     <div className="flex flex-wrap items-center gap-3">
-      {readOnly ? null : <button className="desk-button-primary min-h-11" type="submit" disabled={save.isPending || !title.trim() || !schema.questions.length}>{quizId === null ? t`Create test` : t`Save changes`}</button>}
+      {readOnly ? null : <button className="desk-button-primary min-h-11" type="submit" disabled={save.isPending || !title.trim() || !schema.questions.length || unreadable}>{quizId === null ? t`Create test` : t`Save changes`}</button>}
       <button className="desk-button min-h-11" type="button" disabled={show.isPending || !schema.questions.length} onClick={() => show.mutate()}>{t`Preview as a member`}</button>
       <button className="desk-button min-h-11" type="button" onClick={() => { if (dirty) setLeaving(true); else onClose(); }}>{t`Close`}</button>
     </div>

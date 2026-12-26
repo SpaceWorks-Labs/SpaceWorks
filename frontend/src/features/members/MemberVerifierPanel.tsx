@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorText, Field, Pagination } from "../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 import { memberRequest } from "../../lib/api";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
@@ -21,14 +22,19 @@ export function MemberVerifierPanel({ makerspaceId }: { makerspaceId: number }) 
     retry: false,
   });
   useStepBackPage(pending, page, setPage);
+  // line-web-04b-r5: the ID is read as a whole number of 1 or more; "1.5" or "0" is named at the box and sends nothing.
+  const typedId = parseIntegerDraft(membershipId, 1);
   const verify = useMutation({
-    mutationFn: (verified: boolean) => memberRequest<{ display_name: string }>(`/member/makerspaces/${makerspaceId}/verification`, { method: "POST", body: JSON.stringify({ membership_id: Number(membershipId), verified }) }),
+    mutationFn: (verified: boolean) => {
+      if (typedId.value === null) throw new Error(typedId.error ?? "");
+      return memberRequest<{ display_name: string }>(`/member/makerspaces/${makerspaceId}/verification`, { method: "POST", body: JSON.stringify({ membership_id: typedId.value, verified }) });
+    },
     onSuccess: () => {
       setPage(1);
       void client.invalidateQueries({ queryKey: ["member"] });
     },
   });
-  const valid = /^[1-9]\d*$/.test(membershipId);
+  const valid = typedId.value !== null;
   const errors = placeFieldErrors(verify.error, ["membership_id"]);
   const submit = (verified: boolean) => { if (valid && !verify.isPending) verify.mutate(verified); };
   return <section className="desk-panel p-5"><h2 className="title-panel">{t`Member verification`}</h2>
@@ -46,7 +52,7 @@ export function MemberVerifierPanel({ makerspaceId }: { makerspaceId: number }) 
     </ul> : null}
     {page > 1 || pending.data?.next ? <Pagination page={page} hasNext={Boolean(pending.data?.next)}
       disabled={pending.isFetching} onChange={setPage} /> : null}
-    <Field label={t`Membership ID`} error={errors.on("membership_id")}><input className="desk-input" inputMode="numeric" value={membershipId} onChange={(event) => { setMembershipId(event.target.value); verify.reset(); }} disabled={verify.isPending} /></Field>
+    <Field label={t`Membership ID`} error={(membershipId.trim() ? typedId.error : null) ?? errors.on("membership_id")}><input className="desk-input" inputMode="numeric" value={membershipId} onChange={(event) => { setMembershipId(event.target.value); verify.reset(); }} disabled={verify.isPending} /></Field>
     <div className="mt-3 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none"><button className="desk-button-primary" disabled={!valid || verify.isPending} onClick={() => submit(true)}>{t`Verify member`}</button>
       <button className="desk-button" disabled={!valid || verify.isPending} onClick={() => setConfirmRemove(true)}>{t`Remove verification…`}</button></div>
     {verify.isPending ? <LiveStatus className="text-sm text-muted">{t`Updating verification…`}</LiveStatus> : null}

@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 
 import { Field } from "../../components/ui";
+import { readTypedNumber } from "../../lib/typedNumber";
 import { KIND_LABELS, options, SEVERITY_LABELS, type IncidentKind, type IncidentReport, type IncidentSeverity } from "./api";
 
 /** persona-fx-machines F13: a staff form picks a machine or room by name from its scoped list. */
@@ -32,9 +33,16 @@ export function draftBody(draft: IncidentDraft): IncidentReport {
   if (draft.description.trim()) body.description = draft.description.trim();
   if (draft.location.trim()) body.location = draft.location.trim();
   if (draft.occurredAt) body.occurred_at = new Date(draft.occurredAt).toISOString();
-  for (const key of LINK_KEYS) if (/^\d+$/.test(draft.links[key])) body[key] = Number(draft.links[key]);
+  for (const key of LINK_KEYS) {
+    const id = readTypedNumber(draft.links[key]);
+    if (id.state === "number") body[key] = id.value;
+  }
   return body;
 }
+
+/** line-web-04b-r5: a link number that is not a whole number ("1.5", "12a") stops the report; it is never cut to digits. */
+export const unreadableLink = (draft: IncidentDraft, key: LinkKey) => readTypedNumber(draft.links[key]).state === "unreadable";
+export const linksReadable = (draft: IncidentDraft) => LINK_KEYS.every(key => !unreadableLink(draft, key));
 
 /** The fields a member report and a staff record share; `extra` adds the staff-only ones. `errorOn` (UX-B) is a
  *  placed 400's message for an API field name, shown on that field. */
@@ -73,8 +81,8 @@ export function IncidentFields({ draft, onChange, extra, linkHint, errorOn = () 
       </Field>
     </div>
     {extra}
-    {/* A refused link number opens the section so its message is seen. */}
-    <details className="rounded-xl border border-line bg-panel p-3" open={LINK_KEYS.some(key => errorOn(key)) || undefined}>
+    {/* A refused or unreadable link number opens the section so its message is seen. */}
+    <details className="rounded-xl border border-line bg-panel p-3" open={LINK_KEYS.some(key => errorOn(key) || unreadableLink(draft, key)) || undefined}>
       <summary className="cursor-pointer text-sm font-semibold">{t`Link it to a record (optional)`}</summary>
       <p className="mt-2 text-xs text-muted">{linkHint}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -83,9 +91,9 @@ export function IncidentFields({ draft, onChange, extra, linkHint, errorOn = () 
             <option value="">{t({ id: "incidents.fields.linkNone", message: "None" })}</option>
             {choices.map(row => <option key={row.id} value={String(row.id)}>{row.label}</option>)}
           </select></Field>
-          : <Field key={key} label={LINK_LABELS[key]} error={errorOn(key)}>
+          : <Field key={key} label={LINK_LABELS[key]} error={unreadableLink(draft, key) ? t`Enter a whole number.` : errorOn(key)}>
           <input className="desk-input" inputMode="numeric" pattern="[0-9]*" value={draft.links[key]}
-            onChange={event => link(key, event.target.value.replace(/\D/g, ""))} />
+            onChange={event => link(key, event.target.value)} />
         </Field>; })}
       </div>
     </details>

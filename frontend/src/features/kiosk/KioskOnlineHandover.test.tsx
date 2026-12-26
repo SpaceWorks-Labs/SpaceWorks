@@ -160,3 +160,23 @@ describe("a return whose answer was lost (screens-09-r2 F2, decision 2243)", () 
     expect(calls()[1][4]).toBe(calls()[0][4]);
   });
 });
+
+describe("request number (line-web-04b-r5)", () => {
+  it("refuses a request number that is not a whole number instead of cutting it to digits", async () => {
+    vi.mocked(api.loadWorkPackage).mockReset();
+    render(<KioskOnlineHandover token="desk" makerspaceId={1} lease={{ lease_token: "lease", lease_id: "id",
+      expires_at: "2999-01-01T00:00:00Z", allowed_actions: [], permitted_operations: ["reviewed_issue"] }} />);
+    const box = screen.getByRole("textbox", { name: "Request number" });
+    fireEvent.change(box, { target: { value: "1.5" } });
+    expect(box).toHaveValue("1.5");
+    expect(box).toHaveAccessibleDescription("Enter a whole number.");
+    expect(screen.getByRole("button", { name: "Load request" })).toBeDisabled();
+    fireEvent.submit(box.closest("form")!);
+    expect(api.loadWorkPackage).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "" } });
+    expect(screen.getByRole("button", { name: "Load request" })).toBeDisabled();
+    fireEvent.change(box, { target: { value: " 15 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Load request" }));
+    await waitFor(() => expect(api.loadWorkPackage).toHaveBeenCalledWith("desk", "lease", "reviewed_request", 15));
+  });
+});

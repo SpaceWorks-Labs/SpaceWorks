@@ -28,3 +28,26 @@ it("lets a member clear the expiry field and submit a new value", async () => {
     { name: "Calendar", scopes: ["account:read"], makerspace: null, expires_in_days: 7 }, expect.any(String),
   ));
 });
+
+it("keeps an emptied expiry empty on leaving the box and creates no token until days are typed (line-web-04b-r5)", async () => {
+  create.mockReset();
+  create.mockResolvedValue({ token: "swpat_token" });
+  render(<QueryClientProvider client={new QueryClient()}><PersonalApiAccessPage /></QueryClientProvider>);
+  const days = await screen.findByRole("spinbutton", { name: /Expires after/ });
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Calendar" } });
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Read account/ }));
+  fireEvent.change(days, { target: { value: "" } });
+  fireEvent.blur(days);
+  expect(days).toHaveValue(null);
+  expect(screen.getByText("Enter a number.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Create token" })).toBeDisabled();
+  fireEvent.submit(days.closest("form")!);
+  expect(create).not.toHaveBeenCalled();
+  fireEvent.change(days, { target: { value: "500" } });
+  fireEvent.blur(days);
+  expect(days).toHaveValue(365);
+  fireEvent.click(screen.getByRole("button", { name: "Create token" }));
+  await waitFor(() => expect(create).toHaveBeenCalledWith(
+    { name: "Calendar", scopes: ["account:read"], makerspace: null, expires_in_days: 365 }, expect.any(String),
+  ));
+});

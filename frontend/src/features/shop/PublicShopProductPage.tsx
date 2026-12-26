@@ -8,7 +8,7 @@ import { PageMetadata } from "../../components/PageMetadata";
 import type { QueryState, StatusPillProps } from "../../components/ui";
 import { ShopCartDrawer } from "./ShopCartDrawer";
 import { fetchProduct, fetchShop, priceRange, shopErrorMessage, shopKeys, shopMoney, stockLabel, variantLabel } from "./shopApi";
-import { ShopVariantPicker } from "./ShopVariantPicker";
+import { ShopVariantPicker, typedShopQuantity } from "./ShopVariantPicker";
 import { useShopCart } from "./useShopCart";
 import { publicShopOn } from "../inventory/PublicPageChrome";
 import { useShopSpace } from "./useShopSpace";
@@ -27,12 +27,12 @@ function ProductDetails({ space, productSlug }: { space: ReturnType<typeof useSh
   const selling = space.bootstrap?.charges_tracked?.shop !== false;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState("1");
   const [selectedProductSlug, setSelectedProductSlug] = useState(productSlug);
   if (selectedProductSlug !== productSlug) {
     setSelectedProductSlug(productSlug);
     setChosen(null);
-    setQuantity(1);
+    setQuantity("1");
     setOpen(false);
   }
   const shop = useQuery({ queryKey: shopKeys.summary(space.slug), queryFn: () => fetchShop(space.slug), enabled: !shopOff && Boolean(space.slug), retry: false });
@@ -51,10 +51,11 @@ function ProductDetails({ space, productSlug }: { space: ReturnType<typeof useSh
     : shop.isLoading || query.isLoading ? { status: "loading" } : { status: "ready" });
   const stock = variant ? stockLabel(variant) : product?.sold_out ? { label: t`Sold out`, tone: "danger" as const } : null;
   const chips: StatusPillProps[] = [...(stock ? [stock] : []), ...(product?.members_only ? [{ label: t`Members only`, tone: "info" as const }] : [])];
+  const count = typedShopQuantity(quantity);
   const add = () => {
-    if (!selling || !product || !variant || price == null) return;
+    if (!selling || !product || !variant || price == null || count === null) return;
     cart.add({ variantId: variant.id, label: variantLabel(product, variant), price: String(price), productSlug: product.slug,
-      max: product.max_per_order }, quantity);
+      max: product.max_per_order }, count);
     setOpen(true);
   };
   return <div style={space.brandStyle}>
@@ -75,8 +76,8 @@ function ProductDetails({ space, productSlug }: { space: ReturnType<typeof useSh
             {product?.unit ? <span className="ml-1 text-sm font-normal text-muted">{t`per ${unit}`}</span> : null}</p> : null,
           form: selling && product ? <ShopVariantPicker product={product} currency={currency} variantId={variant?.id ?? null} quantity={quantity}
             onVariant={setChosen} onQuantity={setQuantity} /> : null,
-          primary: selling ? { label: t`Add to basket`, onClick: add, disabled: !variant || variant.sold_out || price == null,
-            disabledReason: !variant || variant.sold_out || price == null ? t`Choose an option that is in stock.` : undefined } : undefined,
+          primary: selling ? { label: t`Add to basket`, onClick: add, disabled: !variant || variant.sold_out || price == null || count === null,
+            disabledReason: !variant || variant.sold_out || price == null ? t`Choose an option that is in stock.` : count === null ? t`Enter a quantity of 1 or more.` : undefined } : undefined,
           secondary: selling && cart.count ? [{ label: t`View basket (${ph({ cartCount: cart.count })})`, onClick: () => setOpen(true) }] : undefined,
           mobileBar: { summary: product?.name ?? t`Item`, label: selling ? t`Buy` : t`View item` } }} />
     </PublicLayout>

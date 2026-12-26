@@ -107,3 +107,22 @@ it.each(["shop", "shop.online"])("%s off hides the public product deep link", as
   expect(await screen.findByRole("button", { name: "Add to basket" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Add to basket" })).not.toHaveAttribute("aria-disabled");
 });
+
+it("refuses an emptied or zero quantity instead of adding 1, and adds exactly what was typed (line-web-04b-r5)", async () => {
+  show();
+  const box = await screen.findByRole("spinbutton", { name: "Quantity" });
+  fireEvent.change(box, { target: { value: "" } });
+  expect(screen.getByText("Enter a number.")).toBeVisible();
+  expect(box).toHaveAttribute("aria-invalid", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Add to basket" }));
+  expect(screen.queryByRole("list", { name: "Basket" })).not.toBeInTheDocument();
+  expect(window.localStorage.getItem("spaceworks.shop.cart:lab")).toBeNull();
+  fireEvent.change(box, { target: { value: "0" } });
+  expect(screen.getByText("Enter a number from 1 to 999.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Add to basket" }));
+  expect(window.localStorage.getItem("spaceworks.shop.cart:lab")).toBeNull();
+  fireEvent.change(box, { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add to basket" }));
+  expect(await screen.findByRole("list", { name: "Basket" })).toBeVisible();
+  expect(JSON.parse(window.localStorage.getItem("spaceworks.shop.cart:lab")!)[0].quantity).toBe(3);
+});

@@ -49,3 +49,17 @@ it("names the clock of the deadline (r2 F6)", () => {
   show(line());
   expect(screen.getByText(/Due Dec 20, 2026, 5:30\sAM GMT\+5:30/)).toBeVisible();
 });
+
+it("names emptied lodging nights at the box, saves nothing, and saves exactly the nights typed (line-web-04b-r5)", () => {
+  show(line({ category: "lodging", lodging_starts_on: "2026-11-20", lodging_ends_on: "2026-11-22", lodging_nights: 2 }));
+  const nights = screen.getByRole("spinbutton", { name: "Nights" });
+  expect(nights).toHaveValue(2);
+  fireEvent.change(nights, { target: { value: "" } });
+  expect(screen.getByText("Enter a number.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Save claim draft" }));
+  expect(mocked.mutate).not.toHaveBeenCalled();
+  fireEvent.change(nights, { target: { value: "3" } });
+  expect(screen.queryByText("Enter a number.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save claim draft" }));
+  expect(mocked.mutate.mock.calls[0][0].body.lines[0]).toMatchObject({ lodging_nights: 3 });
+});

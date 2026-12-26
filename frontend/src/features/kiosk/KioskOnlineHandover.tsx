@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Callout, ListRow, ResultPanel, StatusPill } from "../../components/ui";
 import { requestStatusLabel } from "../../components/ui/StatusStepper";
 import { FlowLayout } from "../../components/layouts";
@@ -14,6 +14,7 @@ import {
   type KioskWorkPackage,
 } from "./kioskApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { readTypedNumber } from "../../lib/typedNumber";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { KioskReturnLines } from "./KioskReturnLines";
 import { KioskToolLabels, toolLabelsReason } from "./KioskToolLabels";
@@ -32,6 +33,9 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
   const [loadingWork, setLoadingWork] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [requestId, setRequestId] = useState("");
+  // line-web-04b-r5: the request number is read whole; "1.5" or "12a" is named at the box and loads nothing, never cut to digits.
+  const typedRequest = readTypedNumber(requestId);
+  const requestErrorId = useId();
   const [work, setWork] = useState<KioskWorkPackage | null>(null);
   const [boxCode, setBoxCode] = useState("");
   const [remark, setRemark] = useState("");
@@ -75,10 +79,10 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
 
   function submitLoad(event: FormEvent) {
     event.preventDefault();
-    if (loadingWork || running) return;
+    if (loadingWork || running || typedRequest.state !== "number") return;
     setMessage(null); setUnknown(null);
     setRemark(""); setBoxCode("");
-    void load(Number(requestId));
+    void load(typedRequest.value);
   }
 
   // One key per return: kept while the request shows the same counts, so a second try is still the same return, also
@@ -130,8 +134,11 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
 
   return <div className="grid gap-4">
     <form className="flex flex-wrap items-end gap-3" onSubmit={submitLoad}>
-      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm">{t`Request number`}<input ref={requestField} className="desk-input w-full tabular-nums" inputMode="numeric" required value={requestId} onChange={(event) => setRequestId(event.target.value.replace(/\D/g, ""))} /></label>
-      <button className="desk-button-brand" type="submit" disabled={!requestId || loadingWork || Boolean(running)}>{loadingWork ? <><BoxArt size={16} mono />{t`Loading…`}</> : t`Load request`}</button>
+      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm"><span id={`${requestErrorId}-label`}>{t`Request number`}</span><input ref={requestField} className="desk-input w-full tabular-nums" inputMode="numeric" required value={requestId}
+        aria-labelledby={`${requestErrorId}-label`} aria-invalid={typedRequest.state === "unreadable" || undefined} aria-describedby={typedRequest.state === "unreadable" ? requestErrorId : undefined}
+        onChange={(event) => setRequestId(event.target.value)} />
+        {typedRequest.state === "unreadable" ? <span id={requestErrorId} className="text-xs text-danger">{t`Enter a whole number.`}</span> : null}</label>
+      <button className="desk-button-brand" type="submit" disabled={typedRequest.state !== "number" || loadingWork || Boolean(running)}>{loadingWork ? <><BoxArt size={16} mono />{t`Loading…`}</> : t`Load request`}</button>
     </form>
     {photo && !work ? <LiveStatus className="text-sm text-muted">{t`The saved photo will be used for the request you load.`}</LiveStatus> : null}
     {work ? <section className="grid gap-3" aria-label={work.display_label}>

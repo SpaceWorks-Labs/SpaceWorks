@@ -19,6 +19,8 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, readTypedNumber } from "../../../lib/typedNumber";
 
 export function PersonalApiAccessPage() {
   const queryClient = useQueryClient();
@@ -30,16 +32,18 @@ export function PersonalApiAccessPage() {
   const [scopes, setScopes] = useState<string[]>([]);
   const [space, setSpace] = useState<string>("");
   const [days, setDays] = useState("90");
-  const expiresInDays = Number(days);
-  const validDays = Number.isInteger(expiresInDays) && expiresInDays >= 1 && expiresInDays <= 365;
+  // line-web-04b-r5: an emptied or unreadable expiry is named at the box and blocks the token; it never becomes 90 days.
+  const typedDays = parseIntegerDraft(days, 1, 365);
+  const expiresInDays = typedDays.value;
+  const validDays = expiresInDays !== null;
   const [secret, setSecret] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "token" | "app"; id: number; name: string } | null>(null);
   const creating = useRef(false);
   const revoking = useRef(false);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const create = useMutation({
-    mutationFn: () => {
-      const body = { name: name.trim(), scopes: [...scopes].sort(), makerspace: space ? Number(space) : null, expires_in_days: expiresInDays };
+    mutationFn: (expiresIn: number) => {
+      const body = { name: name.trim(), scopes: [...scopes].sort(), makerspace: space ? Number(space) : null, expires_in_days: expiresIn };
       const signature = JSON.stringify(body);
       if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
       return createAccessToken(body, attempt.current.key);
@@ -84,9 +88,9 @@ export function PersonalApiAccessPage() {
   const errors = placeFieldErrors(create.error, ["name", "scopes", "expires_in_days", ...(needsSpace ? ["makerspace"] : [])],
     replay ? t`This token was already created. If you did not receive it, revoke it before creating a replacement.` : "");
   const submit = () => {
-    if (creating.current || !validDays || !name.trim() || !scopes.length || (needsSpace && !space)) return;
+    if (creating.current || expiresInDays === null || !name.trim() || !scopes.length || (needsSpace && !space)) return;
     creating.current = true;
-    create.mutate();
+    create.mutate(expiresInDays);
   };
   const closeConfirmation = () => { revoke.reset(); setConfirm(null); };
   const toggle = (value: string) => setScopes((current) => current.includes(value)
@@ -112,10 +116,10 @@ export function PersonalApiAccessPage() {
               <option value="">{t`Choose a space`}</option>
               {(catalog.data?.staff_spaces ?? []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
             </select></Field> : null}
-          <Field label={t`Expires after (days, up to 365)`} error={errors.on("expires_in_days")}>
-            <input type="number" min={1} max={365} className="desk-input w-32" value={days}
-              onChange={(event) => setDays(event.target.value)}
-              onBlur={() => setDays(String(Math.min(365, Math.max(1, Number(days) || 90))))} /></Field>
+          <Field label={t`Expires after (days, up to 365)`} error={typedDays.error ?? errors.on("expires_in_days")}>
+            <input type="number" min={1} max={365} className="desk-input w-32" value={days.replace("\u0000", "")}
+              onChange={(event) => setDays(boxText(event.target))}
+              onBlur={() => { const read = readTypedNumber(days); if (read.state === "number") setDays(String(Math.min(365, Math.max(1, read.value)))); }} /></Field>
           <button type="submit" className="desk-button-primary" disabled={!validDays || !name.trim() || !scopes.length || (needsSpace && !space) || create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create token`}</button>
           {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(create.error) ? submit : undefined} /> : null}</form>
           {secret ? <ApiClientSecretReveal secret={secret} onDismiss={() => setSecret(null)} /> : null}

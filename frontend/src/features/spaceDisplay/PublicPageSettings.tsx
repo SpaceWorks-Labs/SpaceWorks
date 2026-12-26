@@ -4,6 +4,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { ActionControl, ErrorBlock, ErrorText, Field } from "../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { parseIntegerDraft } from "../../lib/integerDraft";
+import { typedNumberOrNaN } from "../../lib/typedNumber";
 import { anthiasKeys, NOW_SECTIONS, nowConfigApi, type NowConfig, type NowSection } from "./anthiasApi";
 import type { DisplayPrivacy } from "./api";
 import { privacyLabel } from "./DisplayConfigFields";
@@ -16,7 +17,7 @@ export const nowSectionLabel = (key: NowSection): string => ({ here_now: t`Here 
   public_stats: t`Public stats`, opening_hours: t`Opening hours` })[key];
 
 const bodyOf = ({ sections, privacy, refresh }: { sections: NowSection[]; privacy: DisplayPrivacy; refresh: string }) =>
-  ({ sections, privacy, refresh_seconds: Number(refresh) });
+  ({ sections, privacy, refresh_seconds: typedNumberOrNaN(refresh) });
 
 function Form({ makerspaceId, initial }: { makerspaceId: number; initial: NowConfig }) {
   const client = useQueryClient();
@@ -32,7 +33,8 @@ function Form({ makerspaceId, initial }: { makerspaceId: number; initial: NowCon
     } });
   const errors = placeFieldErrors(save.error, ["privacy", "refresh_seconds"]);
   const noSections = sections.length === 0;
-  // P4-F12: an empty or out-of-range refresh is caught here, never sent as Number("") = 0.
+  // P4-F12: an empty or out-of-range refresh is caught here, never sent as Number("") = 0. line-web-04b-r5: the text is
+  // kept as typed and read whole, so "1.5" is refused rather than cut to 15.
   const refreshProblem = parseIntegerDraft(refresh, 10, 600).error ?? undefined;
   return <div className="grid gap-3 sm:grid-cols-2">
     <PanelOrderEditor legend={t`Sections, in order`} all={NOW_SECTIONS} value={sections} label={nowSectionLabel} onChange={next => set({ sections: next })} />
@@ -41,7 +43,7 @@ function Form({ makerspaceId, initial }: { makerspaceId: number; initial: NowCon
         <select className="desk-input" value={privacy} onChange={(e) => set({ privacy: e.target.value as DisplayPrivacy })}>
           {(["profiles", "first_names", "counts"] as const).map((p) => <option key={p} value={p}>{privacyLabel(p)}</option>)}</select></Field>
       <Field label={t`Refresh every (seconds)`} error={errors.on("refresh_seconds") ?? refreshProblem} hint={t`Between 10 and 600.`}>
-        <input className="desk-input" inputMode="numeric" value={refresh} onChange={(e) => set({ refresh: e.target.value.replace(/\D/g, "") })} /></Field>
+        <input className="desk-input" inputMode="numeric" value={refresh} onChange={(e) => set({ refresh: e.target.value })} /></Field>
     </div>
     {noSections ? <LiveStatus className="text-sm text-danger">{t`Choose at least one section, or turn the public page off.`}</LiveStatus>
       : errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? () => save.mutate() : undefined} /> : null}

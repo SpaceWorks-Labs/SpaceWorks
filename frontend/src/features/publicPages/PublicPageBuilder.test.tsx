@@ -14,7 +14,9 @@ vi.mock("../../lib/api", async (original) => ({ ...await original<typeof import(
 // The section, presentation, handle, asset, revision and preview editors have their own tests. Stubs here expose
 // only what the builder owns: the dirty document, the version it saves against and the operations it runs.
 vi.mock("./PagePresentationForm", () => ({ PagePresentationForm: ({ document, onChange, disabled }: { document: { accent_choice: string }; onChange: (d: unknown) => void; disabled: boolean }) =>
-  <button type="button" disabled={disabled} onClick={() => onChange({ ...document, accent_choice: "edited" })}>edit presentation ({document.accent_choice})</button> }));
+  <><button type="button" disabled={disabled} onClick={() => onChange({ ...document, accent_choice: "edited" })}>edit presentation ({document.accent_choice})</button>
+    {/* line-web-04b r5: what a section box hands over for text it cannot read ("1e3" as a latitude). */}
+    <button type="button" disabled={disabled} onClick={() => onChange({ ...document, accent_choice: "edited", unreadable_box: Number.NaN })}>type unreadable number</button></> }));
 vi.mock("./PageSectionsEditor", () => ({ PageSectionsEditor: ({ maxSections, kind }: { maxSections: number; kind: string }) => <p>sections editor kind={kind} max={maxSections}</p> }));
 vi.mock("./PageHandleForm", () => ({ PageHandleForm: ({ disabled, run, state }: { disabled: boolean; run: (i: unknown) => void; state: EditorState }) =>
   <button type="button" disabled={disabled} onClick={() => run({ action: "handle", version: state.version, handle: "new" })}>claim handle</button> }));
@@ -141,6 +143,13 @@ describe("saving, previewing and publishing", () => {
     expect(writes[0]).toMatchObject({ path: base, method: "PUT" });
     expect(writes[0].body).toMatchObject({ version: 2, document: { accent_choice: "edited" } });
     await waitFor(() => expect(screen.queryByText("Save changes before publishing, claiming a handle or uploading images.")).toBeNull());
+  });
+  it("line-web-04b r5: a draft holding an unreadable number is not saved, never sent with that number as null", async () => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "type unreadable number" }));
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    fireEvent.submit(screen.getByRole("button", { name: "Save draft" }).closest("form") ?? document.getElementById(screen.getByRole("button", { name: "Save draft" }).getAttribute("form")!)!);
+    expect(writes.filter(write => write.method === "PUT")).toEqual([]);
   });
   it("previews the draft (still a draft) and clears the preview on the next edit", async () => {
     mount();

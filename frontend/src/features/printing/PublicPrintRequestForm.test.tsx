@@ -64,4 +64,25 @@ describe("PrintDetailsForm", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Material" }), { target: { value: "PLA" } });
     expect(updateField.mock.calls).toEqual([["material", "PLA"], ["color", ""], ["consumablePoolId", ""]]);
   });
+
+  it("keeps an emptied quantity empty, names it at the box and stops the request (line-web-04b-r5)", () => {
+    const updateField = vi.fn();
+    const poolsQuery = { data: [], isSuccess: true } as unknown as UseQueryResult<PublicFilamentPool[], Error>;
+    const props = { updateField, poolsQuery, modelFiles: [], setModelFiles: vi.fn(), screenshotFiles: [], setScreenshotFiles: vi.fn(),
+      submitPending: false, uploadProgress: "", website: "", onWebsiteChange: vi.fn(), onSubmit: vi.fn() };
+    const view = render(<PrintDetailsForm {...props} form={{ ...initialForm, title: "Bracket" }} />);
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Quantity" }), { target: { value: "" } });
+    expect(updateField).toHaveBeenCalledWith("quantity", "");
+    expect(updateField).not.toHaveBeenCalledWith("quantity", 1);
+    view.rerender(<PrintDetailsForm {...props} form={{ ...initialForm, title: "Bracket", quantity: "" }} />);
+    expect(screen.getByText("Enter a number.")).toBeVisible();
+    expect(screen.getByRole("spinbutton", { name: "Quantity" })).toBeRequired();
+    expect(screen.getByRole("button", { name: "Send print request" })).toBeDisabled();
+    view.rerender(<PrintDetailsForm {...props} form={{ ...initialForm, title: "Bracket", quantity: "\u0000" }} />);
+    expect(screen.getByText("Enter a whole number.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Send print request" })).toBeDisabled();
+    view.rerender(<PrintDetailsForm {...props} form={{ ...initialForm, title: "Bracket", quantity: "3" }} />);
+    expect(screen.getByRole("spinbutton", { name: "Quantity" })).toHaveValue(3);
+    expect(screen.getByRole("button", { name: "Send print request" })).toBeEnabled();
+  });
 });

@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Callout, Field } from "../../components/ui";
+import { OptionalNumberInput } from "../../components/ui/NumberInput";
 import { channelLabel, defaultChannel, providerSpec, type ChannelSpec } from "./channelCatalog";
 import { useSaveChannel, type Channel, type ChannelWrite, type ProviderKey, type Quotas, type WhatsAppTemplate } from "./channelsApi";
 import { WhatsAppTemplatesEditor } from "./WhatsAppTemplatesEditor";
@@ -12,6 +13,9 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { makerspaceId: number; spec: ChannelSpec; row?: Channel; moduleInstalled: boolean };
 
+/** line-web-04b-r5: a limit is blank (no limit) or a whole number of 1 or more; unreadable text is NaN and refused. */
+const quotaProblem = (value?: number) => value === undefined || (Number.isInteger(value) && value >= 1) ? undefined
+  : t`Enter a whole number of 1 or more, or leave it blank.`;
 const sameQuotas = (a: Quotas, b: Quotas) => a.daily_limit === b.daily_limit && a.recipient_daily_limit === b.recipient_daily_limit;
 const sameTemplates = (a: WhatsAppTemplate[], b: WhatsAppTemplate[]) => JSON.stringify(a.map(strip)) === JSON.stringify(b.map(strip));
 const strip = ({ feature, event, audience, locale, template_name, variables }: WhatsAppTemplate) => ({ ...(feature ? { feature } : {}), event, audience, locale, template_name, variables });
@@ -37,6 +41,7 @@ export function ChannelSetupForm({ makerspaceId, spec, row, moduleInstalled }: P
   const chat = spec.providers.some(item => item.identityLabel || item.derivedIdentity || item.installation);
 
   function submit() {
+    if (quotaProblem(draft.quotas.daily_limit) || quotaProblem(draft.quotas.recipient_daily_limit)) return;
     const missing = provider.credentials.filter(field => !field.optional && !secrets[field.key]?.trim());
     if (typed && provider.identityCredential && !draft.integration_identity.trim()) missing.push({ key: provider.identityCredential, label: provider.identityLabel ?? t`Identity` });
     if (typed && missing.length) return setProblem(t`Enter every required credential to replace them: ${ph({ missing: missing.map(field => field.label).join(", ") })}.`);
@@ -61,7 +66,7 @@ export function ChannelSetupForm({ makerspaceId, spec, row, moduleInstalled }: P
       if (provider.derivedIdentity === "mattermost") body.integration_identity = body.credentials.server_url.replace(/\/+$/, "");
       if (provider.derivedIdentity === "discord") body.integration_identity = `${body.credentials.application_id}:${body.credentials.guild_id}`;
     }
-    if (!sameQuotas(draft.quotas, initial.quotas)) body.quotas = Object.fromEntries(Object.entries(draft.quotas).filter(([, value]) => value)) as Quotas;
+    if (!sameQuotas(draft.quotas, initial.quotas)) body.quotas = Object.fromEntries(Object.entries(draft.quotas).filter(([, value]) => value !== undefined)) as Quotas;
     if (spec.key === "whatsapp" && !sameTemplates(draft.templates, initial.templates)) body.templates = draft.templates.map(strip);
     save.mutate(body, { onSuccess: saved => { setDraft(saved); setSecrets({}); setClearCredentials(false); } });
   }
@@ -112,9 +117,10 @@ export function ChannelSetupForm({ makerspaceId, spec, row, moduleInstalled }: P
     {addressed ? <ChannelCallbackURLs urls={save.data?.callback_urls ?? row?.callback_urls} /> : null}
     {provider.installation ? <SlackInstallation makerspaceId={makerspaceId} configured={draft.credentials_set} /> : null}
     {spec.key !== "email" && spec.key !== "native_push" ? <div className="grid gap-3 sm:grid-cols-2">
-      {(["daily_limit", "recipient_daily_limit"] as const).map(key => <Field key={key} label={key === "daily_limit" ? t`Messages per day (optional)` : t`Messages per person per day (optional)`}>
-        <input className="desk-input" type="number" min={1} value={draft.quotas[key] ?? ""} disabled={save.isPending}
-          onChange={event => set({ quotas: { ...draft.quotas, [key]: event.target.value ? Number(event.target.value) : undefined } })} />
+      {(["daily_limit", "recipient_daily_limit"] as const).map(key => <Field key={key} label={key === "daily_limit" ? t`Messages per day (optional)` : t`Messages per person per day (optional)`}
+        error={quotaProblem(draft.quotas[key])}>
+        <OptionalNumberInput min={1} step={1} value={draft.quotas[key] ?? null} disabled={save.isPending}
+          onChange={value => set({ quotas: { ...draft.quotas, [key]: value ?? undefined } })} />
       </Field>)}
     </div> : null}
     {spec.key === "whatsapp" ? <WhatsAppTemplatesEditor templates={draft.templates} disabled={save.isPending} onChange={templates => set({ templates })} /> : null}

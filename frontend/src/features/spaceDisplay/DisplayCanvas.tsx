@@ -19,7 +19,9 @@ export function usePlaylist(panels: DisplayPanel[], seconds: Paired["config"]["s
   const panel = panels[current];
   useEffect(() => {
     if (count <= 1 || paused) return;
-    const wait = Math.max(5, seconds[panel] ?? fallback) * 1000;
+    // The preview draws a draft whose box may be empty (NaN): it then turns at the 5-second floor, never every frame.
+    const chosen = seconds[panel] ?? fallback;
+    const wait = Math.max(5, Number.isFinite(chosen) ? chosen : 5) * 1000;
     const id = window.setTimeout(() => setIndex((old) => (old + 1) % count), wait);
     return () => window.clearTimeout(id);
   }, [count, current, panel, seconds, fallback, paused]);

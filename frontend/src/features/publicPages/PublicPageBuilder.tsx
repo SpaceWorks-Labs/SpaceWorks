@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { PageMetadata } from "../../components/PageMetadata";
 import { useLayoutMedia } from "../../components/layouts/useLayoutMedia";
 import { ConfirmDialog, ErrorBlock, StatusPill } from "../../components/ui";
+import { hasBlankNumber } from "../../components/ui/NumberInput";
 import { StructuredApiError } from "../../lib/api";
 import { PageEditorAssets } from "./PageEditorAssets";
 import { PageHandleForm } from "./PageHandleForm";
@@ -97,7 +98,7 @@ function Builder({ owner }: { owner: PageOwner }) {
     <p className="text-sm text-muted">{t`Save creates a private draft. Publish selects the latest saved draft. Public collections and member links are checked live by the server.`}</p>
     {unitLimited ? <UnitLimitNote /> : null}
     <PageHandleForm key={state.handle ?? "unclaimed"} state={state} owner={owner} disabled={disabled || dirty || conflict} run={run} />
-    <form id={formId} className="grid gap-6" onSubmit={e => { e.preventDefault(); if (!disabled && !conflict) run({ action: "save", version: local.base.version, document }); }}>
+    <form id={formId} className="grid gap-6" onSubmit={e => { e.preventDefault(); if (!disabled && !conflict && !hasBlankNumber(document)) run({ action: "save", version: local.base.version, document }); }}>
       <PagePresentationForm document={document} assets={state.assets} choices={caps.palette_choices} disabled={disabled} onChange={change} />
       <PageTemplatePicker document={document} allowed={caps.allowed_section_types} maxSections={state.limits.sections} disabled={disabled} onChange={change} />
       <PageMemberChoices.Provider value={state.member_choices ?? []}><PageMemberChoicesCut.Provider value={state.member_choices_cut ?? false}><PageSectionsEditor document={document} assets={state.assets} allowed={caps.allowed_section_types} required={caps.required_groups} maxSections={state.limits.sections} kind={owner.kind} disabled={disabled} onChange={change} /></PageMemberChoicesCut.Provider></PageMemberChoices.Provider>
@@ -127,7 +128,7 @@ function Builder({ owner }: { owner: PageOwner }) {
           <button className="desk-button" type="button" disabled={pending || query.isFetching} onClick={() => settle(state.document, "discarded")}>{t`Discard edits and reload`}</button>
           <button className="desk-button" type="button" disabled={pending || query.isFetching || local.base.version === state.version} onClick={() => settle(document, "reapplied")}>{t`Reapply local edits for review`}</button></div>
       </div> : <div className="flex flex-wrap gap-2">
-        <button ref={saveButton} type="submit" form={formId} className="desk-button-primary" disabled={disabled}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>
+        <button ref={saveButton} type="submit" form={formId} className="desk-button-primary" disabled={disabled || hasBlankNumber(document)}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>
         <button type="button" className="desk-button" disabled={pending || unitLimited || dirty || !caps.can_publish || !state.handle || !saved || currentPublished} onClick={() => { if (state.draft_revision_id) run({ action: "publish", version: state.version, draft_revision_id: state.draft_revision_id }); }}>{t`Publish saved draft`}</button>
         {narrow ? null : more}
       </div>}

@@ -28,6 +28,20 @@ describe("MemberVerifierPanel", () => {
     expect(screen.getByRole("button", { name: "Verify member" })).toBeEnabled();
     expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/verification?page=1");
   });
+  it("names an ID that is not a whole number at the box and sends exactly the number typed (line-web-04b-r5)", async () => {
+    vi.mocked(memberRequest).mockImplementation(async (_path, options) => options?.method === "POST"
+      ? { display_name: "Guest" } : { results: [], next: null });
+    show();
+    fireEvent.change(screen.getByLabelText("Membership ID"), { target: { value: "1.5" } });
+    expect(screen.getByText("Enter a whole number.")).toBeVisible();
+    expect(screen.getByText("Verify member")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Membership ID"), { target: { value: "0" } });
+    expect(screen.getByText("Enter 1 or more.")).toBeVisible();
+    expect(screen.getByText("Verify member")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Membership ID"), { target: { value: " 12 " } });
+    fireEvent.click(screen.getByText("Verify member")); await screen.findByText("Verification recorded for Guest.");
+    expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/verification", { method: "POST", body: JSON.stringify({ membership_id: 12, verified: true }) });
+  });
   it("shows a scoped refusal without inventing a result", async () => {
     vi.mocked(memberRequest).mockImplementation(async (_path, options) => {
       if (options?.method === "POST") throw new Error("Not found");

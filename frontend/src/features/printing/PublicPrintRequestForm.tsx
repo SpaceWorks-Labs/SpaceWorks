@@ -5,6 +5,8 @@ import type { UseQueryResult } from "@tanstack/react-query";
 
 import { Card, EmptyState, Field } from "../../components/ui";
 import { placeFieldErrors } from "../../lib/api/errors";
+import { parseIntegerDraft } from "../../lib/integerDraft";
+import { boxText } from "../../lib/typedNumber";
 import { FilePicker } from "./PublicPrintRequestParts";
 import type { TypeIntake } from "../inventory/MachineIntakeForm";
 import type { PublicFilamentPool } from "./publicApi";
@@ -19,7 +21,8 @@ export type FormState = {
   estimatedFilamentGrams: string;
   material: string;
   color: string;
-  quantity: number;
+  /** The quantity box's text (line-web-04b-r5): read by `printQuantity`, never turned into 1 when empty. */
+  quantity: string;
   sourceLink: string;
 };
 
@@ -31,9 +34,12 @@ export const initialForm: FormState = {
   estimatedFilamentGrams: "",
   material: "",
   color: "",
-  quantity: 1,
+  quantity: "1",
   sourceLink: "",
 };
+
+/** The typed quantity as a whole number of 1 or more, with the message to show at the box when it is not one. */
+export const printQuantity = (form: FormState) => parseIntegerDraft(form.quantity, 1);
 
 export function optional(value: string) {
   const trimmed = value.trim();
@@ -89,6 +95,8 @@ export function PrintDetailsForm({
   onSubmit,
 }: PrintDetailsFormProps) {
   const noAvailablePools = poolsQuery.isSuccess && (poolsQuery.data?.length ?? 0) === 0;
+  // line-web-04b-r5: an emptied or unreadable quantity is named at the box and stops the request; it never becomes 1.
+  const quantity = printQuantity(form);
   const errors = placeFieldErrors(submitError, [
     "title", "project_brief", "preferred_settings", "quantity", "estimated_filament_grams", "source_link", "file_ids",
     ...(catalogue?.materials.length ? ["material", "color"] : []),
@@ -168,15 +176,14 @@ export function PrintDetailsForm({
                 ) : null}
               </div>
             )}
-            <Field label={t`Quantity`} error={errors.on("quantity")}>
+            <Field label={t`Quantity`} error={quantity.error ?? errors.on("quantity")}>
               <input
                 className="desk-input w-full tabular-nums"
                 min={1}
+                required
                 type="number"
-                value={form.quantity}
-                onChange={(event) =>
-                  updateField("quantity", Math.max(1, Number(event.target.value) || 1))
-                }
+                value={form.quantity.replace("\u0000", "")}
+                onChange={(event) => updateField("quantity", boxText(event.target))}
               />
             </Field>
             <Field label={t`Estimated filament (g) — optional`} error={errors.on("estimated_filament_grams")}
@@ -227,6 +234,7 @@ export function PrintDetailsForm({
           className="desk-button-brand w-full disabled:cursor-not-allowed"
           disabled={
             !form.title.trim() ||
+            quantity.value === null ||
             submitPending
           }
           type="submit"

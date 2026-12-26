@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ErrorBlock, Field, Modal } from "../../components/ui";
 import { placeFieldErrors } from "../../lib/api/errors";
 import { AREA_LABELS, incidentErrorMessage, options, useRecordIncident, type Incident, type IncidentArea } from "./api";
-import { draftBody, emptyDraft, IncidentFields, LINK_KEYS } from "./IncidentFields";
+import { draftBody, emptyDraft, IncidentFields, LINK_KEYS, linksReadable } from "./IncidentFields";
 import { BoxArt } from "../../components/BoxSpinner";
 import { useSubjectOptions } from "../staff/repairs/subjectsApi";
 import { useUnsavedWork } from "../../lib/unsavedWork";
@@ -18,7 +18,7 @@ export function RecordIncidentDialog({ makerspaceId, onClose, onRecorded }: {
   const [area, setArea] = useState<IncidentArea | "">("");
   const [involved, setInvolved] = useState("");
   useUnsavedWork(involved !== "");
-  const ready = Boolean(draft.title.trim() && draft.severity);
+  const ready = Boolean(draft.title.trim() && draft.severity) && linksReadable(draft);
   // persona-fx-machines F13: pick by name from the scoped staff lists, not by database number.
   const machines = useSubjectOptions(makerspaceId, "machine");
   const rooms = useSubjectOptions(makerspaceId, "bookable_space");

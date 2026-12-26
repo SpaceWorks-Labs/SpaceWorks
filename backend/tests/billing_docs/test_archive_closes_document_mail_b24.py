@@ -27,4 +27,7 @@ def test_a_waiting_document_is_not_mailed_after_the_space_returns(document, docu
         assert control(root, lane.space, "unarchive", {}).status_code == 200
     with patch("apps.integrations.notification_tasks.deliver_envelope.delay", side_effect=deliver_envelope.run):
         sweep_notification_outbox()
-    assert len(mailoutbox) == (0 if archive else 1)  # without the archive the same steps do send it
+    # Without the archive the same steps do send it: exactly one mail carries the document. The sweep also
+    # sends the payment's own text notice, which has no attachment; after an archive nothing at all goes out.
+    assert len([mail for mail in mailoutbox if mail.attachments]) == (0 if archive else 1)
+    assert not (archive and mailoutbox)

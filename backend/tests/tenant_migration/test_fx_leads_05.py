@@ -88,7 +88,7 @@ def test_audit_failure_closes_platform_download_stream(monkeypatch):
                            artifact_sha256="digest", makerspace=SimpleNamespace(slug="space"))
     monkeypatch.setattr(SelfHostMoveRequest.objects, "select_related",
                         Mock(return_value=SimpleNamespace(filter=Mock(return_value=Mock(first=lambda: move)))))
-    monkeypatch.setattr(User.objects, "filter", Mock(return_value=Mock(first=lambda: object())))
+    monkeypatch.setattr(User.objects, "filter", Mock(return_value=Mock(first=lambda: SimpleNamespace(pk=1))))
     monkeypatch.setattr(signing, "loads", Mock(return_value={"a": 1, "m": "move", "d": "digest"}))
     monkeypatch.setattr(views, "claim_once", lambda *_: True)
     monkeypatch.setattr(views, "open", Mock(return_value=handle), raising=False)

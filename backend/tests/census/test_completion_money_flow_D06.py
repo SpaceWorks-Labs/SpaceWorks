@@ -70,7 +70,7 @@ def test_refund_approval_keeps_unknown_outcome_reserved(
 
 @pytest.mark.parametrize("fault", FAULTS)
 def test_waiver_survives_unconfirmed_native_close_with_retained_handle(
-        fault, checkout_context, monkeypatch, caplog):
+        fault, checkout_context, monkeypatch, caplog, django_capture_on_commit_callbacks):
     from apps.payments.reconciliation import waive
     payment = _payment(checkout_context, native=True)
     before = Payment.objects.filter(pk=payment.pk).values().get()
@@ -78,7 +78,9 @@ def test_waiver_survives_unconfirmed_native_close_with_retained_handle(
     site = next(site for site in sites_for("stripe_close") if site.owner == "cancel_payment_intent")
     selected = sdk_for(monkeypatch, site, fault)
     caplog.set_level(logging.WARNING)
-    waive(payment, checkout_context.actor)
+    with django_capture_on_commit_callbacks(execute=True):  # the page is closed after commit (decision 2198)
+        waive(payment, checkout_context.actor)
+        selected.assert_not_called()
     selected.assert_called_once()
     payment.refresh_from_db()
     assert (payment.status, payment.stripe_payment_intent_id) == ("waived", "pi_completion")
@@ -106,5 +108,6 @@ def test_gateway_poll_keeps_unknown_checkout_and_ledger_unchanged(fault, checkou
         "checkouts": 0, "refunds": 0, "skipped": 0, "failed": 0}
     selected.assert_called_once()
     assert {model._meta.label: list(model.objects.order_by("pk").values()) for model in models} == before
-    assert [(r.getMessage(), r.__dict__.get("payment_id")) for r in caplog.records
+    # The one line names the failure's class and code, never the provider's message.
+    assert [(r.getMessage().split(" ")[0], r.__dict__.get("payment_id")) for r in caplog.records
             if r.name == provider_poll.__name__] == [("gateway_poll_checkout_failed", payment.pk)]

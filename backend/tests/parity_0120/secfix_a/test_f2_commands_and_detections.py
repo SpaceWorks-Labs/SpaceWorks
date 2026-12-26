@@ -152,6 +152,8 @@ def test_a_running_job_owner_sees_detections_since_it_started():
     from tests.test_machine_service_workflow import in_progress
     case = adapter_case("f2-detect-running", caps=DETECT)
     row = in_progress(case["space"], actor=case["manager"], target=case["machine"])
+    # Only whole seconds inside the run count, so the run starts before the detection's second.
+    MachineServiceRequest.objects.filter(pk=row.pk).update(started_at=timezone.now() - timedelta(seconds=60))
     _detect(case, time.time())
     owner = authenticated_client(row.member or row.requester)
     assert owner.get(f"/api/v1/member/adapter-detections/requests/{row.pk}").data["count"] == 1

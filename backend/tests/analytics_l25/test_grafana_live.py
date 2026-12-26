@@ -77,7 +77,11 @@ def test_a_space_may_not_point_the_server_at_a_private_address(monkeypatch, addr
     with pytest.raises(grafana_client.GrafanaUnreachable) as error:
         grafana_client.check_host("http://grafana:3000", allow_private=False)
     assert error.value.reason == "private_address"
-    grafana_client.check_host("http://grafana:3000", allow_private=True)
+    if address == "169.254.169.254":  # a metadata address never passes, whatever the operator allows
+        with pytest.raises(grafana_client.GrafanaUnreachable):
+            grafana_client.check_host("http://grafana:3000", allow_private=True)
+    else:
+        grafana_client.check_host("http://grafana:3000", allow_private=True)
 
 
 def test_private_hosts_follow_the_scope_and_the_operator_switch():

@@ -40,10 +40,10 @@ class EventResponseContract:
 def event_response_contract(source, module, function):
     key = module, function.name
     predicates = {
-        ("apps.events.programme.commands", "_execute_fenced"): (
+        ("apps.events.programme.commands", "_command_receipt"): (
             "digest = fingerprint({'command': command, 'payload': payload})",
             "operation_uuid=operation_id", "receipt.request_sha256 != digest",
-            "raise ProgrammeConflict('idempotency_conflict'", "return dict(receipt.response_reference)",
+            "raise _idempotency_conflict()", "return dict(receipt.response_reference)",
             "response_reference=response", "return response"),
         ("apps.events.judging.boundary", "command"): (
             "hashed = digest({'path': path, 'body': data})", "operation_uuid=operation",
@@ -54,6 +54,8 @@ def event_response_contract(source, module, function):
     if required is None or not all(value in ast.unparse(function) for value in required):
         return None
     if key[0] == "apps.events.programme.commands":
+        refusal = ast.unparse(source.symbols[module + "._idempotency_conflict"])
+        assert "ProgrammeConflict('idempotency_conflict'" in refusal, "ProgrammeConflict contract changed"
         error = source.symbols[module + ".ProgrammeConflict"]
         statuses = [node.value.value for node in error.body if isinstance(node, ast.Assign)
                     and any(isinstance(target, ast.Name) and target.id == "status_code" for target in node.targets)

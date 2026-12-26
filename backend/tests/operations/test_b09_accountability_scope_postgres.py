@@ -20,7 +20,7 @@ def test_a_unit_limited_manager_sees_only_their_units_people():
         user.save(update_fields=["access_status"])
         RequesterAccountability.objects.create(
             makerspace=world.space, requester=user, request=_issued_request(world.space, product, user),
-            issue_type="damaged", quantity=1)
+            issue_type="damaged", quantity=1, created_by=world.boss)
     url = reverse("accountability-dashboard", kwargs={"makerspace_id": world.space.pk})
 
     narrowed = authenticated_client(world.lead).get(url).json()

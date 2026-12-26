@@ -113,7 +113,7 @@ EDIT_FLOW_MATRIX = {
     ("admin-backup-download-url", "POST"): E(
         "BackupArchive",
         states=_all("BackupArchive", _API + "test_a_download_url_is_issued_only_for_an_available_unexpired_archive",
-                    _API + "test_an_available_archive_past_its_expiry_gets_no_download_url"),
+                    _API + "test_an_expired_archive_keeps_its_download_url_only_while_no_newer_one_replaces_it"),
         na=NO_TENANT, roles=BK_ROLES),
     ("admin-deployment-backups", "POST"): E(
         "generic",

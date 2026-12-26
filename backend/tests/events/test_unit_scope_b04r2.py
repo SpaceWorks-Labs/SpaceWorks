@@ -78,7 +78,7 @@ def test_speaker_picker_offers_only_the_unit():
 @pytest.mark.django_db
 def test_registration_export_leaves_out_other_units():
     world = World("unit-b04r2-list")
-    url = reverse("events-programme-admin-staff-list-export", kwargs={"pk": world.event.pk, "list_key": "registrations"})
+    url = reverse("events-programme-admin-staff-list-export", kwargs={"pk": world.event.pk, "list_key": "guests"})
     answer = client_for(world.lead).get(url)
     assert answer.status_code == 200
     text = b"".join(answer.streaming_content).decode()

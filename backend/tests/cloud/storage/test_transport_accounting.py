@@ -77,9 +77,9 @@ def test_free_signed_put_is_create_only_and_versioned_post_is_refused(settings, 
     from tests.cloud.storage.presign_stubs import stub_contract
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "free"
     settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
-    contract = SimpleNamespace(versioning="enabled", validate_upload_limit=lambda n: None,
+    contract = SimpleNamespace(versioning="enabled", conditional_create=True, validate_upload_limit=lambda n: None,
                                presign_method=lambda requested: requested)
-    stub_contract(monkeypatch, contract, put_conditional_presign=True)
+    stub_contract(monkeypatch, contract, put_conditional_presign=True, conditional_create=True)
     monkeypatch.setattr("apps.storage_capabilities.runtime.require_capability", lambda *args, **kwargs: contract)
     monkeypatch.setattr("apps.operations.cloud_quotas.storage.reserve_upload", lambda *args, **kwargs: None)
     signed = []

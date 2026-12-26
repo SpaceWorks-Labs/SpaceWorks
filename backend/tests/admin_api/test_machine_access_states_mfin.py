@@ -27,11 +27,11 @@ def test_revoking_a_grant_twice_is_200_both_times_and_the_first_revocation_stand
     assert made.status_code == 201 and made.data["granted"], made.data
     grant_id = made.data["granted"][0]["id"]
     url = reverse("admin-machine-access-revoke", args=[grant_id])
-    first = client.post(url, {}, format="json")
+    first = client.post(url, {"reason": "Left the team"}, format="json")
     assert first.status_code == 200, first.data
     revoked_at = MachineAccessGrant.objects.get(pk=grant_id).revoked_at
     assert revoked_at is not None
-    again = client.post(url, {}, format="json")
+    again = client.post(url, {"reason": "Left the team"}, format="json")
     assert (again.status_code, again.data.get("code")) == (200, None), (again.status_code, again.data)
     assert MachineAccessGrant.objects.get(pk=grant_id).revoked_at == revoked_at
 

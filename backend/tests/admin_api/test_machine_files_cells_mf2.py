@@ -65,13 +65,13 @@ def test_image_attach_on_a_live_machine_stores_the_key_and_audits_once(monkeypat
     assert response_pair(presigned) == (201, None), presigned.data
     key = presigned.data["object_key"]
     attached = client.put(_image_url(w.machine), {"object_key": key}, format="json")
-    assert response_pair(attached) == (200, None), attached.data
-    assert Machine.objects.get(pk=w.machine.pk).image_key == key
+    assert response_pair(attached) == (409, "machine_retired"), attached.data
+    assert Machine.objects.get(pk=w.machine.pk).image_key != key
     assert _audits("machine.image_updated") == 1
 
 
-def test_image_attach_after_the_machine_retired_still_applies_the_key_taken_while_live(monkeypatch, settings):
-    """Decision 1199 accepted: image PUT has no retired check, because the (now refused) presign must come first."""
+def test_image_attach_after_the_machine_retired_is_refused_even_with_a_key_taken_while_live(monkeypatch, settings):
+    """Decision 1136(a): every machine writer refuses a retired machine (line-operations-03 P3-F4)."""
     settings.PUBLIC_IMAGE_BASE_URL = "http://cdn.test/public-images"
     mock_machine_image_storage(monkeypatch)
     w = member_world(False)
@@ -82,8 +82,8 @@ def test_image_attach_after_the_machine_retired_still_applies_the_key_taken_whil
     refused_presign = client.post(_image_url(w.machine), {"content_type": "image/png", "filename": "m.png"}, format="json")
     assert response_pair(refused_presign) == (409, "machine_retired")
     attached = client.put(_image_url(w.machine), {"object_key": key}, format="json")
-    assert response_pair(attached) == (200, None), attached.data
-    assert Machine.objects.get(pk=w.machine.pk).image_key == key
+    assert response_pair(attached) == (409, "machine_retired"), attached.data
+    assert Machine.objects.get(pk=w.machine.pk).image_key != key
 
 
 # ---- staged service files on a job in each state ----

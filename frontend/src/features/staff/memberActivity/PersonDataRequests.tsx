@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { BoxArt } from "../../../components/BoxSpinner";
-import { ErrorBlock, Field, Modal, StatusPill } from "../../../components/ui";
+import { ErrorBlock, ErrorText, Field, Modal, StatusPill } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import type { DataExportDownloadUrl, StaffDataExport, StaffDataExportState } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
@@ -50,6 +51,8 @@ export function PersonDataRequests({ makerspaceId, userId }: { makerspaceId: num
   });
   const file = useMutation({ mutationFn: (id: string) =>
     staffRequest<DataExportDownloadUrl>(`${base}/data-export/${id}/download`, { method: "POST" }) });
+  if (!state.data && state.error && isRetryable(state.error))
+    return <ErrorText resource={t`this person's data requests`} onRetry={() => void state.refetch()} />;
   if (!state.data) return null;
   const { latest, can_download: walkIn, can_record_erasure: canErase, person_link: personLink, latest_reason: preparedReason } = state.data;
   const status = latest ? statusOf(latest) : null;

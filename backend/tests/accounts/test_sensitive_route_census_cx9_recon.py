@@ -39,6 +39,10 @@ accounts.admin_mfa_reset::MfaResetAdminMixin.reset_two_step accounts.admin_pii_a
 accounts.admin_staff_lifecycle::StaffLifecycleAdminMixin._one_person accounts.passkeys.services::_gate
 accounts.reauthentication_control::RecentReauthenticationAdminMixin._recent_redirect
 accounts.reauthentication_permissions::RecentReauthenticationMixin.initial accounts.views_mfa_reset::StaffMfaResetView.post
+accounts.reauthentication::require_phone_step_up accounts.reauthentication_permissions::require_secret_step_up
+accounts.social_link_browser::link_binding accounts.views_email_change::EmailChangeView.post
+accounts.views_social_identities::SocialProviderDetailView.delete admin_api.views_payment_settings::StripeConnectOnboardingView.post
+tenant_migration.views_reopen::SourceForceReopenView.post tenant_migration.views_reopen::SourcePauseView.post
 accounts.views_pii_access::PiiAccessView.post accounts.views_reauthentication::ReauthenticationView.get
 accounts.views_social_identities::SocialProviderListLinkView.post admin_api.views_payment_settings::MakerspacePaymentSettingsView.patch
 admin_api.views_community_minors::GuardianTermsView.post
@@ -83,6 +87,14 @@ CITED = (
     ("tests/operations/test_fx_leads_04_unit.py::test_platform_step_up_only_gates_patch_when_enabled", ("recent_reauth_required",)),
     ("tests/operations/test_reauth_defaults_2160.py::test_user_access_refuses_without_recent_reauth_by_default", ("recent_reauth_required",)),
     ("tests/operations/test_reauth_defaults_2160.py::test_platform_settings_patch_refuses_without_recent_reauth_by_default", ("recent_reauth_required",)),
+    # Every way in, the address, a mail secret, the payout account and the end of a move (2227, 2238, 2263, 2369).
+    ("tests/accounts/test_sign_in_doors_aud_security.py::test_every_way_in_needs_recent_reauthentication", ("recent_reauth_required", "403")),
+    ("tests/accounts/test_sign_in_doors_aud_security.py::test_unlinking_a_provider_needs_recent_reauthentication", ("recent_reauth_required", "403")),
+    ("tests/accounts/test_email_change_2263.py::test_it_needs_a_recent_sign_in", ("recent_reauth_required", "403")),
+    ("tests/integrations/test_secret_write_step_up.py::test_a_secret_in_the_write_needs_a_confirmed_request_even_when_it_is_empty", ("RecentAuthenticationRequired",)),
+    ("tests/payments/test_b09r8_step_up_unit.py::test_starting_stripe_connect_asks_again_before_any_link_is_made", ("RecentAuthenticationRequired",)),
+    ("tests/tenant_migration/test_move_undo.py::test_a_dead_target_is_undone_by_name_and_recent_sign_in", ("recent_reauth_required", "403")),
+    ("tests/tenant_migration/test_source_pause.py::test_an_unused_pause_ends_on_request", ("recent_reauth_required", "403")),
     # line-web-02-r2 F5 (decision 2093): publishing guardian-consent text, its dry run included.
     ("tests/admin_api/test_guardian_terms_publish_preview.py::test_publish_and_dry_run_need_a_recent_reauthentication", ("recent_reauth_required", "403")),
 )

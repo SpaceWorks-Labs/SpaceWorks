@@ -112,7 +112,7 @@ def test_retries_and_stuck_sends_do_not_go_out_after_unarchive(monkeypatch, sett
     lab, root = space(), superadmin()
     manager(lab)
     retry, stuck, finished, unknown = _log(lab), _log(lab), _log(lab), _log(
-        lab, source_metadata={"canonical_acceptance": "unknown"})
+        lab, source_kind="notification.envelope", source_metadata={"canonical_acceptance": "unknown"})
     long_ago, soon = timezone.now() - timedelta(days=2), timezone.now() + timedelta(minutes=5)
     EmailLog.objects.filter(pk=retry.pk).update(status="failed", error="smtp", email_retry_at=soon)
     EmailLog.objects.filter(pk=stuck.pk).update(status="sending", updated_at=long_ago)

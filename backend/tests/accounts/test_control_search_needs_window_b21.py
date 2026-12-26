@@ -129,3 +129,12 @@ def test_the_page_says_in_one_line_why(ask, monkeypatch, term, said):
 def test_anybody_but_a_platform_administrator_searches_as_before(monkeypatch):
     page = admin.site._registry[MakerspaceMembership]
     assert "user__email" in page.get_search_fields(SimpleNamespace(user=None))
+
+
+def test_a_page_with_a_search_keeps_one_column_without_a_window(ask):
+    """r9 F2: without any, Django draws no search box and shows every row as found."""
+    request = ask()
+    empty = [model._meta.label for model, page in admin.site._registry.items()
+             if isinstance(page, PersonalSearchMixin) and page.has_personal_search(request)
+             and not page.get_search_fields(request)]
+    assert not empty

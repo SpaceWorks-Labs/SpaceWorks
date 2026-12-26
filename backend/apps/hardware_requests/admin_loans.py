@@ -86,6 +86,7 @@ class PublicProblemReportAdmin(
         "requester__username",
         "requester__email",
         "note",
+        "loan__target_label",
     )
     readonly_fields = (
         "makerspace",

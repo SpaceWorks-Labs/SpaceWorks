@@ -92,12 +92,13 @@ def showcase_environment(settings):
 
 
 @pytest.fixture
-def world(settings):
+def world(settings, monkeypatch):
     from apps.machines.models import MachineSession
     from apps.machines.sessions_service import confirm, stop
     from apps.machines.sessions_state import needs_review
 
     settings.DEBUG = True
+    monkeypatch.setenv("SPACEWORKS_ALLOW_DEMO_SEED", "true")
     call_command("seed_showcase", password="pw-switch-matrix-1")
     space = Makerspace.objects.get(slug=data.SLUG)
     actor = User.objects.filter(is_superuser=True).first()

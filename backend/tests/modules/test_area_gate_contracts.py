@@ -127,13 +127,16 @@ def test_retired_capabilities_stay_refused_even_when_stored_on(key):
     assert key in space.enabled_features
 
 
+@pytest.mark.django_db
 @pytest.mark.parametrize("module_key", sorted(CORE))
 def test_core_area_modules_refuse_uninstallation_without_touching_configuration(module_key):
     from apps.makerspaces.module_install import ModuleInstallError, uninstall_module
 
     space = _space()
+    space.save()  # the refusal is decided on the locked row
     before = deepcopy(space.enabled_modules)
     with pytest.raises(ModuleInstallError) as caught:
         uninstall_module(space, module_key)
     assert str(caught.value) == f"{module_key} is a core module and cannot be uninstalled."
+    space.refresh_from_db()
     assert space.enabled_modules == before

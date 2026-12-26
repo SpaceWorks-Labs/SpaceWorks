@@ -139,7 +139,7 @@ def test_member_accounts_on_allows_the_phone_login_surface(monkeypatch):
     _space("identity-member-accounts-on", "member_accounts")
     started = []
     monkeypatch.setattr(
-        "apps.accounts.views_phone.start_login", lambda phone: started.append(phone)
+        "apps.accounts.views_phone.start_login", lambda phone, later: started.append(phone)
     )
 
     response = _client().post(

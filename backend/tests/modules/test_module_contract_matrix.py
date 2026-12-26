@@ -11,12 +11,14 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.accounts.pii_access import open_grant
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_registry import (
     BY_KEY,
     core_module_keys,
     with_dependencies,
 )
+from apps.makerspaces.platform import module_enabled
 from tests.modules.test_offstate_inventory import _exercise_surface
 from tests.modules.test_offstate_machines import _machine, _printer_queue
 
@@ -129,6 +131,8 @@ def _notifications(space, client):
 
 
 def _telegram(space, client):
+    if module_enabled(space, "telegram"):  # the test alert carries names, so it asks for the window; switched off it is refused first
+        open_grant(client.handler._force_user, space, "Contract probe of the test alert")
     return client.post(
         reverse("telegram-test-alert"),
         {"makerspace_id": space.pk, "message": "Contract probe"},

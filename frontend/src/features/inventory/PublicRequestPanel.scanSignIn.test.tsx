@@ -1,6 +1,6 @@
 /** Inventory journey (1.0.0): the borrow panel tells each requester the rule that applies to them. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { memberRequest } from "../../lib/api";
@@ -50,4 +50,16 @@ it("offers an outstanding borrower the return panel when checkout is disabled", 
   expect(await screen.findByText("Scan panel")).toBeVisible();
   expect(mock.scanProps).toHaveBeenLastCalledWith(expect.objectContaining({ borrowOff: true }));
   expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/borrowing-history?period=current&page=1", { signal: expect.any(AbortSignal) });
+});
+
+it("says that the tools to return could not be loaded, and offers the return panel after another try", async () => {
+  let down = true;
+  vi.mocked(memberRequest).mockImplementation(path => (path === "/auth/me" ? Promise.resolve({ id: 1 })
+    : down ? Promise.reject(new Error("offline")) : Promise.resolve({
+      results: [{ id: 9, status: "issued", source: "public_self_checkout" }], count: 1, next: null })) as ReturnType<typeof memberRequest>);
+  setup({ makerspaceId: 7, modules: ["request_workflow"], features: ["loans.enabled"], activeTab: "scan" });
+  expect(await screen.findByText(/Couldn't load the tools you still have to return/)).toBeVisible();
+  down = false;
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("Scan panel")).toBeVisible();
 });

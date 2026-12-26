@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { SegmentedControl } from "../../components/ui";
+import { ErrorText, SegmentedControl } from "../../components/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -28,7 +28,7 @@ import { WaiverLink } from "../members/WaiverLink";
 import { acquireOrdinary, ordinaryEntry } from "./ordinaryRequestFence";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { stashCartForSignIn } from "./publicInventory/cartHandoff";
-import { accountStatusRefusal, StructuredApiError } from "../../lib/api/errors";
+import { accountStatusRefusal, isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
 import { DEFAULT_PRESETS, presenceKeys, usePresenceCurrent, type PresenceCurrent } from "../presence/api";
 import { PresenceCheckInSheet } from "../presence/PresenceCheckInSheet";
@@ -195,6 +195,7 @@ export function PublicRequestPanel({
     <div data-replay-block className="grid min-w-0 gap-4 xl:flex xl:max-h-[calc(100dvh-9rem)] xl:flex-col">
       {planConfirmed || planSubmittedScope === scope ? <LiveStatus>{t`Consumable plan saved. No equipment was issued or stock used.`}</LiveStatus> : null}
       {accountRefusal ? <LiveStatus as="div" className="grid gap-2 text-sm"><p>{eligibilityMessage(identity.error)}</p><a className="desk-button w-fit" href={tenantPath(tenantMode, makerspaceSlug, "member/payments")}>{t`Payments & receipts`}</a></LiveStatus> : !contactMode && session.owner && identity.error ? <div className="grid gap-2 text-sm" role="alert"><p>{t`Couldn’t verify your signed-in account. Try again before submitting.`}</p><button type="button" className="desk-button w-fit" disabled={identity.isFetching} onClick={() => void identity.refetch()}>{t`Retry`}</button></div> : null}
+      {outstanding.error && isRetryable(outstanding.error) ? <ErrorText resource={t`the tools you still have to return`} onRetry={() => void outstanding.refetch()} /> : null}
       {disabled && activeTab !== "scan" ? (
         <div>
           <p className="eyebrow text-brand-ink">

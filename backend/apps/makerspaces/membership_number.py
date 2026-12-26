@@ -79,9 +79,17 @@ def formatted(number, pattern="", year=None):
     return _TOKEN.sub(token, pattern or DEFAULT_PATTERN)
 
 
+def joined_year(makerspace, joined):
+    """The ``{year}`` of a member number: the year on the space's own clock when the person joined."""
+    from .local_time import to_local
+
+    return to_local(makerspace, joined).year if joined else None
+
+
 def display_number(membership, pattern=None):
     if pattern is None:
         pattern = pattern_for(membership.makerspace_id)
     # The membership row outlives revocation and rejoining, so its creation year is fixed.
     joined = membership.created_at
-    return formatted(membership.member_number, pattern, joined.year if joined else None)
+    year = joined_year(membership.makerspace, joined) if "{year}" in (pattern or "") else None
+    return formatted(membership.member_number, pattern, year)

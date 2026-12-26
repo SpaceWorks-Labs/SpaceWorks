@@ -92,7 +92,7 @@ def build_membership_expiry_calendar(makerspace_id, *, limit=None, date_range=No
         left, right = local_day_bounds(space, day)[0], local_day_bounds(space, day + timedelta(days=7))[0]
         groups = {}
         for term in terms:
-            if left <= term.ends_at < right:
+            if left < term.ends_at <= right:  # ends_at is exclusive: Monday 00:00 closes the week before
                 currency, amount = renewal_forecast_basis(term)
                 groups.setdefault(currency, []).append(amount)
         for currency, due in sorted(groups.items()) or [("", [])]:
@@ -115,14 +115,14 @@ def build_membership_win_back(makerspace_id, *, limit=None, date_range=None, now
         if last[2] == "lapsed" and last[1] >= since:
             lapsed[membership_id] = last[1]
     latest = _latest_terms(space, ids)
-    from apps.makerspaces.membership_number import formatted, pattern_for
+    from apps.makerspaces.membership_number import formatted, joined_year, pattern_for
     pattern = pattern_for(space)
     rows = []
     for member in (MakerspaceMembership.objects.filter(pk__in=lapsed, status="active").select_related("user")
                    .order_by("pk")):
         term = latest.get(member.pk)
         rows.append({"membership_id": member.pk, "member_number": formatted(member.member_number, pattern,
-                                                                            member.created_at.year),
+                                                                            joined_year(space, member.created_at)),
                      "name": member.user.display_name, "email": member.user.email,
                      "plan": term.plan.name if term else "", "lapsed_at": lapsed[member.pk]})
     rows.sort(key=lambda row: row["lapsed_at"], reverse=True)
@@ -138,7 +138,7 @@ def build_member_register(makerspace_id, *, limit=None, date_range=None, now=Non
     now, space = now or timezone.now(), _space(makerspace_id)
     ids = member_ids if member_ids is not None else scoped_member_ids(actor, space.pk)
     latest = _latest_terms(space, ids)
-    from apps.makerspaces.membership_number import formatted, pattern_for
+    from apps.makerspaces.membership_number import formatted, joined_year, pattern_for
     pattern = pattern_for(space)
     rows = []
     members = MakerspaceMembership.objects.filter(makerspace=space, status="active", user__account_kind="member")
@@ -150,7 +150,7 @@ def build_member_register(makerspace_id, *, limit=None, date_range=None, now=Non
         if standing and value != standing:
             continue
         rows.append({"membership_id": member.pk,  # O-B2: the register screen's bulk actions need it (not a CSV column)
-                     "member_number": formatted(member.member_number, pattern, member.created_at.year),
+                     "member_number": formatted(member.member_number, pattern, joined_year(space, member.created_at)),
                      "name": member.user.display_name, "email": member.user.email,
                      "plan": term.plan.name if term else "", "standing": value,
                      "term_ends_at": None if term is None or term.is_lifetime else term.ends_at,

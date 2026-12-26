@@ -110,8 +110,10 @@ class WorklistRowSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializ
         read_only_fields = fields
 
     def get_member_number(self, obj) -> str:
-        from apps.makerspaces.membership_number import formatted
-        return formatted(obj.member_number, self.context.get("pattern", ""), obj.created_at.year)
+        from apps.makerspaces.membership_number import formatted, joined_year
+        pattern = self.context.get("pattern", "")
+        year = joined_year(obj.makerspace, obj.created_at) if "{year}" in pattern else None
+        return formatted(obj.member_number, pattern, year)
 
     def get_desk(self, obj) -> dict:
         row = obj._desk

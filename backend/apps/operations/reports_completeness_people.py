@@ -41,7 +41,7 @@ def _name(user):
 
 def build_roster_export(makerspace_id, *, limit=None, date_range=None, now=None, actor=None):
     from django.utils import timezone
-    from apps.makerspaces.membership_number import formatted, pattern_for
+    from apps.makerspaces.membership_number import formatted, joined_year, pattern_for
     from apps.makerspaces.models import Makerspace
     space, now = Makerspace.objects.get(pk=makerspace_id), now or timezone.now()
     latest, pattern = _latest_terms(space), pattern_for(space)
@@ -53,7 +53,7 @@ def build_roster_export(makerspace_id, *, limit=None, date_range=None, now=None,
     members = member_unit_scope.narrow_memberships(members, actor, space.pk, Action.MANAGE_MEMBERS)
     for member in members.order_by("member_number", "pk"):
         term = latest.get(member.pk)
-        rows.append({"member_number": formatted(member.member_number, pattern, member.created_at.year),
+        rows.append({"member_number": formatted(member.member_number, pattern, joined_year(space, member.created_at)),
                      "name": _name(member.user), "email": member.user.email, "status": member.status,
                      "access_status": member.user.access_status, "plan": term.plan.name if term else "",
                      "standing": _standing(term, now), "verified": member.verified_at is not None,

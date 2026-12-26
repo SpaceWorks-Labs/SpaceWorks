@@ -10,6 +10,7 @@ import { adapterKeys, adaptersApi, type Webhook } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 import { UnitLimitNote } from "../../../units/unitLimit";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 /** The `whsec_` secret, shown exactly once after a save that created it or a rotation. */
 function SecretReveal({ secret, onDone }: { secret: string; onDone: () => void }) {
@@ -50,6 +51,7 @@ export function AdapterWebhook({ makerspaceId, adapterId, locked = false }: { ma
   const remove = useMutation({ mutationFn: () => adaptersApi.removeWebhook(adapterId), onSuccess: () => { setAsking(null); refresh(); } });
   const shownUrl = url ?? current?.url ?? "";
   const shownNames = names ?? current?.include_data ?? false;
+  useUnsavedWork(shownUrl !== (current?.url ?? "") || shownNames !== (current?.include_data ?? false));
   const disabled = Boolean(current && !current.enabled);
   const ask = (what: "rotate" | "off") => { rotate.reset(); remove.reset(); setAsking(what); };
   // Only a 404 means "no webhook yet". Anything else is unknown, and a Create form over an existing webhook would replace it (F19).

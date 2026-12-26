@@ -5,6 +5,7 @@ import { StagePlanner } from "./StagePlanner";
 import { useStaffCommand, useStaffQuery, type Stage } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { useUnsavedDraft } from "../../../lib/unsavedWork";
 
 const stageStateLabel = (state: Stage["state"]) => ({ draft: t`Draft`, open: t`Open`, closed: t`Closed` })[state];
 
@@ -30,11 +31,13 @@ export function ReviewStagesPanel({ eventId }: { eventId: number }) {
   const command = useStaffCommand<Stage>(eventId);
   const [name, setName] = useState(""), [target, setTarget] = useState(2), [blind, setBlind] = useState(false);
   const [criteria, setCriteria] = useState("Motivation\nExperience"), [open, setOpen] = useState<number | null>(null);
+  const [touched, setTouched] = useState(false);
+  useUnsavedDraft(touched, [name, target, blind, criteria]);
   const labels = criteria.split("\n").map(line => line.trim()).filter(Boolean);
   const create = () => command.mutate({ suffix: "/application-stages/", idempotent: true, body: {
     expected_version: 0, name, reviews_per_application: target, blind,
     criteria: criteriaFrom(labels),
-  } }, { onSuccess: () => setName("") });
+  } }, { onSuccess: () => { setName(""); setTouched(false); } });
   const move = (stage: Stage, state: Stage["state"]) => command.mutate({ suffix: `/application-stages/${stage.id}/`,
     method: "PATCH", idempotent: true, body: { expected_version: stage.version, state } });
   if (stages.error) return <ErrorBlock error={stages.error} resource={t`Review stages`} onRetry={() => void stages.refetch()} />;
@@ -67,7 +70,7 @@ export function ReviewStagesPanel({ eventId }: { eventId: number }) {
       </div>
       {open === stage.id ? <StagePlanner eventId={eventId} stage={stage} /> : null}
     </div></Card>)}
-    <Card><form className="grid gap-3" onSubmit={event => { event.preventDefault(); create(); }}>
+    <Card><form className="grid gap-3" onChange={() => setTouched(true)} onSubmit={event => { event.preventDefault(); create(); }}>
       <p className="font-semibold text-ink">{t`Add a stage`}</p>
       <label className="grid gap-1 text-sm text-ink">{t`Name`}<input className="desk-input" required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
       <label className="grid gap-1 text-sm text-ink">{t`Reviews per application (1 to 20)`}<NumberInput className="desk-input" min={1} max={20} value={target} onChange={next => setTarget(next)} /></label>

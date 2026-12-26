@@ -11,6 +11,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type SeriesInvite = { id: number; expires_at: string | null; revoked_at: string | null; created_at: string };
 const MAX_BATCH = 200;
@@ -34,6 +35,7 @@ export function SeriesInvitesPanel({ seriesId, disabled = false, timeZone }: { s
   const [text, setText] = useState("");
   const [expires, setExpires] = useState<string | null>(null);
   const [result, setResult] = useState("");
+  useUnsavedWork(Boolean(text));
   const key = ["event-series-invites", seriesId];
   const rows = useQuery({ queryKey: [...key, page], retry: false,
     queryFn: () => staffRequest<Paginated<SeriesInvite>>(`/admin/event-series/${seriesId}/invites/?page=${page}`) });

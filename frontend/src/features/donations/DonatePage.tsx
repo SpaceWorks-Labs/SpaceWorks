@@ -22,7 +22,7 @@ import { NonprofitNote } from "./NonprofitNote";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { usePageRestored } from "../../lib/usePageRestored";
-import { agreeToLeave } from "../../lib/unsavedWork";
+import { agreeToLeave, anyFilled, useUnsavedWork } from "../../lib/unsavedWork";
 
 type Frequency = "once" | Interval;
 
@@ -54,6 +54,7 @@ export function DonatePage() {
   const tax = giver.wants_tax_receipt
     ? { wants_tax_receipt: true, donor_pan: giver.donor_pan, donor_address: giver.donor_address } : {};
   const normalizedAmount = page.data ? normalizeDecimalAmount(amount, currencyExponent(page.data.currency)) : null;
+  useUnsavedWork(!done && (Boolean(amount || note) || anyFilled(giver)));
   const inFlight = useRef(false);
   const [badCheckout, setBadCheckout] = useState(false);
   const pledgeAttempt = useRef<{ signature: string; key: string } | null>(null);
@@ -77,6 +78,8 @@ export function DonatePage() {
     },
     onSettled: () => { inFlight.current = false; },
     onSuccess: result => {
+      // The gift was taken: going on from here loses nothing.
+      agreeToLeave();
       if ("interval" in result) {
         pledgeAttempt.current = null;
         if (result.manage_token) navigate(path(`donate/pledge/${encodeURIComponent(result.manage_token)}`));
@@ -85,7 +88,7 @@ export function DonatePage() {
       }
       if (result.checkout_url) {
         const url = safeExternalUrl(result.checkout_url);
-        if (url) { rememberGiftCheckout(result.status_token); agreeToLeave(); window.location.assign(url); return; }
+        if (url) { rememberGiftCheckout(result.status_token); window.location.assign(url); return; }
         setBadCheckout(true);
         setDone(result);
         return;

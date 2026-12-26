@@ -7,6 +7,7 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { draftAfterSave } from "../../lib/keepTyped";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type ClosedNotice = { public_closed_notice: string; public_reopens_on: string | null };
 
@@ -19,6 +20,7 @@ export function ClosedNoticeSettings({ makerspaceId }: { makerspaceId: number })
   const path = `/admin/makerspace/${makerspaceId}/public-closed-notice`;
   const query = useQuery({ queryKey: ["closed-notice", makerspaceId], retry: false, queryFn: () => staffRequest<ClosedNotice>(path) });
   const [draft, setDraft] = useState<ClosedNotice | null>(null);
+  useUnsavedWork(draft !== null && JSON.stringify(draft) !== JSON.stringify(query.data));
   const save = useMutation({
     mutationFn: (body: ClosedNotice) => staffRequest<ClosedNotice>(path, { method: "PUT", body: JSON.stringify(body) }),
     onSuccess: (data, sent) => {

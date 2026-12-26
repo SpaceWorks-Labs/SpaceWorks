@@ -70,6 +70,16 @@ export function useUnsavedDraft(touched: boolean, value: unknown) {
   useUnsavedWork(touched && now !== loaded);
 }
 
+/** For a form that is filled from its first values and may stay open after a save. The function it returns says "this was sent": give
+ *  it to `mutate(..., { onSuccess })`, which keeps the values of the moment of sending, so text typed while saving is still
+ *  unsaved. (`useMutation`'s own `onSuccess` is replaced on every render and would count that text as sent.) */
+export function useUnsavedForm(value: unknown) {
+  const now = JSON.stringify(value);
+  const [saved, setSaved] = useState(now);
+  useUnsavedWork(now !== saved);
+  return () => setSaved(now);
+}
+
 /** Does a set of answers hold anything the person filled in? An untouched question is absent, empty or unticked. */
 export const anyFilled = (answers: Record<string, unknown>) =>
   Object.values(answers).some(value => Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "" && value !== false);

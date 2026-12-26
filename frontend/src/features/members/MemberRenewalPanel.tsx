@@ -11,6 +11,7 @@ import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from ".
 import { confirmRenewal, ownRenewal, renewalKey, uploadRenewalPhoto } from "./memberRenewalApi";
 import { MEMBER_PHOTO_MAX_BYTES } from "./memberCard/api";
 import { photoConsentText } from "./memberCard/photoConsentVersion";
+import { anyFilled, useUnsavedForm } from "../../lib/unsavedWork";
 
 /**
  * What the member's renewal still needs: waiting for staff, re-confirm details or a photo, the plan they renew
@@ -25,6 +26,7 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
   const [photoError, setPhotoError] = useState("");
   const [consent, setConsent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const sent = useUnsavedForm([anyFilled(answers) ? answers : {}, photo?.name]);
   const send = useMutation({
     mutationFn: async () => confirmRenewal(makerspaceId, {
       ...(data?.asks_answers ? { answers } : {}),
@@ -45,7 +47,7 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
     const noPhoto = data.asks_photo && (!photo || !consent) ? t`Add a current photo and agree to its storage.` : null;
     setErrors(next);
     setProblem(noPhoto);
-    if (!Object.keys(next).length && !noPhoto) send.mutate();
+    if (!Object.keys(next).length && !noPhoto) send.mutate(undefined, { onSuccess: sent });
   };
   const body = send.error instanceof StructuredApiError ? send.error.body : null;
   const answerErrors = customAnswerErrors(body?.answers);

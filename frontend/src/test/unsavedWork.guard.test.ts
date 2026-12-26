@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const SRC = join(__dirname, "..");
 const BASELINE = join(__dirname, "unsavedWork.baseline.json");
 /** The list may never be longer than this. Lower it when forms are fixed; raising it needs a reason in the commit. */
-const LONGEST = 154;
+const LONGEST = 130;
 function sources(directory: string, out: string[] = []): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const full = join(directory, entry.name);
@@ -22,13 +22,13 @@ const files = sources(SRC).map(full => ({ name: relative(SRC, full).split("\\").
 const offenders = (pattern: RegExp, allowed: string[]) => files.filter(file => pattern.test(file.text) && !allowed.includes(file.name)).map(file => file.name);
 
 /** The ways a file tells the guard about its unsaved text, directly or through a shared part that does. */
-const REGISTERS = /\buse(?:UnsavedWork|UnsavedDraft|UnsavedGuard|UnsavedChanges|ServerDraft)(?:<[^;()]*>)?\(|<(?:UnsavedWork|SettingsActions|SettingsEditorActions|DirtySaveBar)\b|\bconfirmDiscard=|\bleaveGuard=/;
+const REGISTERS = /\buse(?:UnsavedWork|UnsavedDraft|UnsavedForm|UnsavedGuard|UnsavedChanges|ServerDraft)(?:<[^;()]*>)?\(|<(?:UnsavedWork|SettingsActions|SettingsEditorActions|DirtySaveBar|PlatformConfigurationSection)\b|\bconfirmDiscard=|\bleaveGuard=/;
 const TYPED = /<textarea\b|<input\b(?![^>]*type="(?:checkbox|radio|file|hidden|search|range|color)")|<(?:MarkdownEditor|RichTextEditor|FormBuilderV2|CustomFormFields|FormV2Fields)\b/;
 const HOLDER = /<form\b|<FormPageLayout\b|<textarea\b|<(?:Modal|ConfirmDialog)\b/;
 /** Fields that only draw a parent's draft are the parent's to report: a file counts when it keeps state or has its own form. */
 const OWNER = /\b(?:useState|useReducer)\b|<form\b|<FormPageLayout\b/;
 /** The shared dialog notices text typed in its own fields (decision 2317), unless it is told not to. */
-const DIALOG = /<(Modal|ConfirmDialog)\b(?:(?!guardTyping=\{false\}|<\/\1>)[\s\S])*<\/\1>/g;
+const DIALOG = /<(Modal|ConfirmDialog|ActionDialog|FlowLayout(?= presentation="dialog"))\b(?:(?!guardTyping=\{false\}|<\/\1>)[\s\S])*<\/\1>/g;
 const CONFIRM = /\bwindow\s*(?:\.\s*|\[["'])confirm\b/;
 export const misses = (text: string) => {
   const outside = code(text).replace(DIALOG, "");
@@ -40,8 +40,14 @@ const EXEMPT = /^features\/(?:kiosk|auth)\/|^features\/inventory\/Public(?:SelfC
 /** Parts with a state of their own (a chosen tab, an open list) that only draw a parent's draft: the parent is the one that tells. */
 const DRAWN_BY: Record<string, string> = {
   "features/staff/EventWebsiteLayout.tsx": "features/staff/EventWebsiteEditor.tsx",
+  "features/donations/GiverFieldsets.tsx": "features/donations/DonatePage.tsx",
+  "features/staff/panels/ProcurementMoveForms.tsx": "features/staff/panels/ProcurementMoveModal.tsx",
   "features/staff/OperationalNoticeSettings.tsx": "features/staff/PlatformConfigurationSection.tsx",
 };
+
+/** Files that are one dialog from top to bottom, with the form handed over in `work={...}`: the shared dialog notices the typing. */
+const WHOLE_DIALOG = ["features/staff/PaymentRefundDialog.tsx", "features/staff/RefundReceiptAmendDialog.tsx", "features/staff/refunds/RefundDecisionDialog.tsx",
+  "features/staff/panels/ProcurementMoveModal.tsx"];
 
 /** Editors that stay on screen after a save. In a dialog they must be marked `data-unwatched`, else the dialog's own watching
  *  sees the saved text as typed and asks for nothing (leave-guard-r3 F1). */
@@ -86,7 +92,7 @@ describe("unsaved work", () => {
   });
 
   it("every form with typed text tells the guard, apart from the known list", () => {
-    const missing = files.filter(({ name, text }) => name.endsWith(".tsx") && !EXEMPT.test(name) && !DRAWN_BY[name] && misses(text)).map(file => file.name).sort();
+    const missing = files.filter(({ name, text }) => name.endsWith(".tsx") && !EXEMPT.test(name) && !DRAWN_BY[name] && !WHOLE_DIALOG.includes(name) && misses(text)).map(file => file.name).sort();
     if (process.env.UPDATE_UNSAVED_BASELINE) {
       writeFileSync(BASELINE, `${JSON.stringify(missing, null, 2)}\n`);
       throw new Error(`The list was written with ${missing.length} forms. Read the difference, then run the test without UPDATE_UNSAVED_BASELINE.`);
@@ -98,11 +104,18 @@ describe("unsaved work", () => {
     expect(known.length).toBeLessThanOrEqual(LONGEST);
   });
 
+  it.each(WHOLE_DIALOG)("%s is only a dialog that watches its own fields", name => {
+    const text = code(files.find(file => file.name === name)?.text ?? "");
+    expect(text).toMatch(/\breturn \(?\s*<FlowLayout presentation="dialog"/);
+    expect(text).not.toMatch(/guardTyping=\{false\}/);
+  });
+
   it("a part that leaves the telling to its parent has a parent that tells", () => {
     const text = (name: string) => code(files.find(file => file.name === name)?.text ?? "");
     for (const [part, parent] of Object.entries(DRAWN_BY)) {
       expect(text(part), part).toMatch(/\bonChange\b/);
-      expect(text(parent), parent).toMatch(REGISTERS);
+      // A parent that is one watched dialog tells by being one (checked above).
+      if (!WHOLE_DIALOG.includes(parent)) expect(text(parent), parent).toMatch(REGISTERS);
     }
   });
 
@@ -115,6 +128,9 @@ describe("unsaved work", () => {
     ["a dialog, which notices by itself", '<Modal open title="x"><input value={a} /></Modal>', false],
     ["a dialog that opted out", 'const [a] = useState(""); <Modal open guardTyping={false} title="x"><input value={a} /></Modal>', true],
     ["a page form beside a dialog", '<form><input /></form><Modal open><input /></Modal>', true],
+    ["a page form beside a guided dialog", '<form><input /></form><FlowLayout presentation="dialog" open><input /></FlowLayout>', true],
+    ["a guided dialog", '<form><FlowLayout presentation="dialog" open><input /></FlowLayout></form>', false],
+    ["a guided page", '<FlowLayout><form><input /></form></FlowLayout>', true],
     ["fields drawn for a parent's form", '<div><textarea value={a} /></div>', false],
     ["only choices", '<form><input type="checkbox" /></form>', false],
   ])("judges %s", (_name, text, expected) => { expect(misses(text)).toBe(expected); });

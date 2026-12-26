@@ -1,12 +1,14 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import type { CertificationInput } from "../../certificationsApi";
+import { useUnsavedForm } from "../../../../lib/unsavedWork";
 
 export function CertificationTypeForm({ initial, pending, onSave, onCancel }: {
   initial: CertificationInput; pending: boolean;
   onSave: (value: CertificationInput) => void; onCancel?: () => void;
 }) {
   const [value, setValue] = useState(initial);
+  useUnsavedForm(value);
   return <form className="grid gap-3 rounded-lg border border-line p-3" onSubmit={(event) => { event.preventDefault(); onSave(value); }}>
     <label className="grid gap-1 text-sm">{t`Certification name`}<input className="desk-input" required maxLength={200} value={value.name} onChange={(e) => setValue({ ...value, name: e.target.value })} /></label>
     <label className="grid gap-1 text-sm">{t`Description`}<textarea className="desk-input" value={value.description} onChange={(e) => setValue({ ...value, description: e.target.value })} /></label>

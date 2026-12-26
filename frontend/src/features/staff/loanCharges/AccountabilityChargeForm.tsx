@@ -8,6 +8,7 @@ import {
   type LoanAccountabilityChargeResult, type LoanAccountabilityRow,
 } from "./loanChargesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 const AMOUNT = /^\d+(\.\d{1,3})?$/;
 
@@ -32,6 +33,7 @@ export function AccountabilityChargeForm({ makerspaceId, requestId, currency, ro
   const [amount, setAmount] = useState(row.suggested_amount);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const sent = useUnsavedForm([noCharge, amount, note]);
   const mutation = useMutation({
     mutationFn: () => chargeAccountability(makerspaceId, requestId, row.id, noCharge ? "0" : amount.trim(), note.trim()),
     onSuccess: (result) => { invalidateLoanCharges(queryClient, makerspaceId, requestId); onDone?.(result); },
@@ -42,7 +44,7 @@ export function AccountabilityChargeForm({ makerspaceId, requestId, currency, ro
     const found = noCharge ? null : !AMOUNT.test(value) ? t`Enter an amount like 12.50, or choose No charge.`
       : Number(value) <= 0 ? t`Choose No charge instead of a zero amount.` : null;
     setProblem(found);
-    if (!found) mutation.mutate();
+    if (!found) mutation.mutate(undefined, { onSuccess: sent });
   };
   const error = problem ?? (mutation.error ? chargeErrorMessage(mutation.error) : null);
   const shown = formatMoney(amount.trim() || "0", currency);

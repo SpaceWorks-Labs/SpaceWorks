@@ -13,6 +13,7 @@ import {
 } from "./reportSchedulesApi";
 import { reportFieldLabel } from "./reportFieldLabels";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 export type ScheduleFormValues = {
   report_key: string;
@@ -116,6 +117,7 @@ export function ReportScheduleForm({
   onCancel?: () => void;
 }) {
   const [form, setForm] = useState(initial);
+  useUnsavedForm(form);
   const [problem, setProblem] = useState<string | null>(null);
   const selected = reports.find((report) => report.key === form.report_key);
   const grains = selected?.grains ?? ["day"];

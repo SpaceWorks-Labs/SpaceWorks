@@ -13,6 +13,7 @@ import {
 import { ErrorText } from "./tenantMigrationUi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 export function TenantMigrationPairings({ pairings, active = true }: { pairings: Pairing[]; active?: boolean }) {
   const client = useQueryClient();
@@ -22,6 +23,7 @@ export function TenantMigrationPairings({ pairings, active = true }: { pairings:
   const [sourceText, setSourceText] = useState("");
   const [targetText, setTargetText] = useState("");
   const [localError, setLocalError] = useState("");
+  const sent = useUnsavedForm([migrationId, sourceTenantId, archiveDigest, sourceText, targetText]);
   const identity = useQuery({
     queryKey: tenantMigrationKeys.deploymentIdentity,
     queryFn: getDeploymentIdentity,
@@ -44,7 +46,7 @@ export function TenantMigrationPairings({ pairings, active = true }: { pairings:
         archive_digest: archiveDigest.trim(),
         source,
         target,
-      });
+      }, { onSuccess: sent });
     } catch {
       setLocalError(t`Source and target deployment identities must be valid JSON objects.`);
     }

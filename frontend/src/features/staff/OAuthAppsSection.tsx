@@ -11,6 +11,7 @@ import { staffRequest } from "../../lib/api";
 import { ApiClientSecretReveal } from "./ApiClientSecretReveal";
 import { splitOrigins } from "./apiClientsApi";
 import { useStaffGet } from "./StaffPanels";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type OAuthApp = { id: number; name: string; client_id: string; client_type: "confidential" | "public";
   redirect_uris: string[]; allowed_scopes: string[]; is_active: boolean };
@@ -29,6 +30,7 @@ export function OAuthAppsSection({ makerspaceId }: { makerspaceId: number }) {
   const [scopes, setScopes] = useState<string[]>(["account:read"]);
   const [created, setCreated] = useState<{ client_id: string; client_secret: string } | null>(null);
   const [remove, setRemove] = useState<number | null>(null);
+  useUnsavedWork(Boolean(name || uris));
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
   const create = useMutation({
     mutationFn: () => staffRequest<OAuthApp & { client_secret: string }>(`/admin/makerspace/${makerspaceId}/oauth-apps`, {

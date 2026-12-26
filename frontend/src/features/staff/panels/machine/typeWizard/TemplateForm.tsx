@@ -7,6 +7,7 @@ import { freeKey } from "./freeKey";
 import { SpecEditor } from "./SpecEditor";
 import { sectionOfMessage, validateSpec } from "./specValidate";
 import type { TemplateInput, TypeTemplate } from "./templatesApi";
+import { useUnsavedForm } from "../../../../../lib/unsavedWork";
 
 const keyFrom = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 50);
 
@@ -20,6 +21,7 @@ export function TemplateForm({ source, copy, takenKeys = [], saving, error: refu
   const [icon, setIcon] = useState(source.icon);
   const [active, setActive] = useState(source.is_active);
   const [spec, setSpec] = useState(source.spec);
+  useUnsavedForm([name, description, category, icon, active, spec]);
   const key = copy ? keyFrom(name) || freeKey("template", takenKeys) : source.key;
   const problems = validateSpec(spec);
   const blocked = Object.keys(problems).length > 0;

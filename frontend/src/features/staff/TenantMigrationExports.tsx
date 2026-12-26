@@ -27,6 +27,7 @@ import { freezeLostReason, SourceFreezeStatus, useSourceFreezeRenewal } from "./
 import { abortReceiptWords, ErrorText, openDownload, parseReceipt, ReceiptOutput, StatusPill } from "./tenantMigrationUi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { anyFilled, useUnsavedWork } from "../../lib/unsavedWork";
 
 export function TenantMigrationExports({
   makerspaceId,
@@ -48,6 +49,7 @@ export function TenantMigrationExports({
   const [approvalId, setApprovalId] = useState("");
   const [recipient, setRecipient] = useState("");
   const [abortReceipts, setAbortReceipts] = useState<Record<string, string>>({});
+  useUnsavedWork(Boolean(recipient) || anyFilled(abortReceipts));
   const approvals = useQuery({
     queryKey: tenantMigrationKeys.approvals(makerspaceId),
     queryFn: () => listDisclosureApprovals(makerspaceId),
@@ -78,7 +80,7 @@ export function TenantMigrationExports({
       approval_id: selectedApproval,
       target_age_recipient: recipient.trim(),
     }),
-    onSuccess: () => client.invalidateQueries({ queryKey: tenantMigrationKeys.exports(makerspaceId) }),
+    onSuccess: () => { setRecipient(""); return client.invalidateQueries({ queryKey: tenantMigrationKeys.exports(makerspaceId) }); },
   });
   const download = useMutation({
     mutationFn: (jobId: string) => issueMigrationDownload(makerspaceId, jobId),
@@ -100,7 +102,7 @@ export function TenantMigrationExports({
   const recover = useMutation({
     mutationFn: ({ pairingId, receipt }: { pairingId: string; receipt: ReceiptEnvelope }) =>
       recoverSource(makerspaceId, pairingId, { receipt }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }),
+    onSuccess: (_result, { pairingId }) => { setAbortReceipts(now => ({ ...now, [pairingId]: "" })); return client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }); },
   });
 
   if (!active) return null;

@@ -8,6 +8,7 @@ import { fieldErrors } from "../../../lib/api/errors";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { Field, FormErrorSummary } from "../../../components/ui";
 import { ContainerSearchPicker } from "./SearchPickers";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 type AssetEditRow = {
   id: number;
@@ -37,6 +38,7 @@ export function AssetEditForm({
   const [boxId, setBoxId] = useState(asset.box ? String(asset.box) : "");
   const [notes, setNotes] = useState(asset.notes ?? "");
   const [publicEnabled, setPublicEnabled] = useState(asset.public_self_checkout_enabled);
+  useUnsavedForm([assetTag, serial, boxId, notes, publicEnabled]);
   const locked = LOCKED_STATUSES.includes(asset.status);
   const save = useMutation({
     mutationFn: () =>

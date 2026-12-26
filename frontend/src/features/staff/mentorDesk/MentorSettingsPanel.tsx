@@ -7,6 +7,7 @@ import { errorText, useProgrammeCommand, useProgrammeDetail } from '../../events
 import { SetupText, SetupTime, tags, iso, localDate, edited, useStartingRow } from './setupFields'
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 interface Profile extends Aggregate { assignment_id: number; skills: string[]; availability: Array<{ starts_at: string; ends_at: string }>; affiliation: string; max_active_teams: number }
 function ProfileEditor({ scope, row: latest }: { scope: EventScope; row: Profile }) {
@@ -17,9 +18,10 @@ function ProfileEditor({ scope, row: latest }: { scope: EventScope; row: Profile
   const [capacity, setCapacity] = useState(String(row.max_active_teams))
   const [windows, setWindows] = useState(row.availability.map(value => ({ starts_at: localDate(value.starts_at), ends_at: localDate(value.ends_at) })))
   const [error, setError] = useState<unknown>(null)
+  const sent = useUnsavedForm([skills, affiliation, capacity, windows])
   return <form className="grid gap-4" onSubmit={event => { event.preventDefault(); setError(null)
     try { command.mutate({ path: `/mentor-profiles/${row.assignment_id}/`, method: 'PATCH', version: row.version,
-      fields: edited(row, { skills: tags(skills), affiliation, max_active_teams: Number(capacity), availability: windows.map(value => ({ starts_at: iso(value.starts_at), ends_at: iso(value.ends_at) })) }) }, { onSuccess: savedHere }) }
+      fields: edited(row, { skills: tags(skills), affiliation, max_active_teams: Number(capacity), availability: windows.map(value => ({ starts_at: iso(value.starts_at), ends_at: iso(value.ends_at) })) }) }, { onSuccess: () => { savedHere(); sent() } }) }
     catch (cause) { setError(cause) }
   }}>
     <SetupText label={t`Mentor skills, separated by commas`} value={skills} onChange={setSkills} />
@@ -59,9 +61,10 @@ export function HelpCategoryEditor({ scope, initial: latest }: { scope: EventSco
   const [claim, setClaim] = useState(String(initial?.claim_minutes ?? 10))
   const [expiry, setExpiry] = useState(String(initial?.expiry_minutes ?? 240))
   const [contact, setContact] = useState(initial?.organizer_contact_action ?? '')
+  const sent = useUnsavedForm([key, label, skills, priority, limit, claim, expiry, contact])
   return <Card><h2 className="title-section">{t`Help category`}</h2><form className="mt-4 grid gap-4" onSubmit={event => {
     event.preventDefault(); command.mutate({ path: initial ? `/help-types/${initial.id}/` : '/help-types/', method: initial ? 'PATCH' : 'POST', version: initial?.version ?? 0,
-      fields: edited(initial, { key, label, skill_tags: tags(skills), priority: Number(priority), open_limit: Number(limit), claim_minutes: Number(claim), expiry_minutes: Number(expiry), organizer_contact_action: contact }) }, { onSuccess: savedHere })
+      fields: edited(initial, { key, label, skill_tags: tags(skills), priority: Number(priority), open_limit: Number(limit), claim_minutes: Number(claim), expiry_minutes: Number(expiry), organizer_contact_action: contact }) }, { onSuccess: () => { savedHere(); sent() } })
   }}>
     <SetupText label={t`Category key`} value={key} onChange={setKey} required /><SetupText label={t`Category label`} value={label} onChange={setLabel} required />
     <SetupText label={t`Category skills`} value={skills} onChange={setSkills} /><SetupText label={t`Priority (0–100)`} type="number" value={priority} onChange={setPriority} />

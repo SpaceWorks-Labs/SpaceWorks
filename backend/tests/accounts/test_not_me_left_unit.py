@@ -1,11 +1,19 @@
 """"This wasn't me" when one space refuses the change: the others still end, and what is left is dead anyway."""
 
+import inspect
 from contextlib import nullcontext
+from datetime import timedelta
+from types import SimpleNamespace
 
+import pytest
 from django.db import DatabaseError
+from django.utils import timezone
 
-from apps.accounts import security_not_me_left, security_not_me_links
+from apps.accounts import security_not_me_left, security_not_me_links, security_not_me_methods
+from apps.bookings import views_feed as booking_feed
 from apps.events import calendar_feed_tokens, services_calendar_feeds
+from apps.maintenance import calendar_feed as maintenance_feed
+from apps.notifications import browser_alerts, browser_firebase_delivery
 
 
 class Rows:
@@ -67,3 +75,79 @@ def test_the_calendar_readers_refuse_a_link_that_is_marked_dead(monkeypatch):
         assert call() is row
         monkeypatch.setattr(module, "is_dead", lambda _row: True)
         assert call() is None
+
+
+READERS = {
+    "events.MemberCalendarFeed": services_calendar_feeds.resolve_feed,
+    "events.PersonalCalendarFeed": calendar_feed_tokens.resolve,
+    "bookings.BookingCalendarFeed": booking_feed.PublicBookingFeedView.get,
+    "maintenance.MaintenanceCalendarFeed": maintenance_feed.resolve,
+    "notifications.BrowserAlertSubscription": browser_alerts._deliver,
+    "notifications.BrowserFirebaseRegistration": browser_firebase_delivery._deliver,
+}
+
+
+def test_every_kind_the_click_ends_has_a_reader_that_asks():
+    ended = [label for label, _also in (*security_not_me_links.CALENDARS, *security_not_me_links.BROWSERS)]
+    assert set(ended) == set(READERS)
+    assert [label for label, read in READERS.items() if "is_dead(" not in inspect.getsource(inspect.unwrap(read))] == []
+
+
+def test_a_click_and_the_daily_run_cannot_take_a_staff_role():
+    for module in (security_not_me_left, security_not_me_methods, security_not_me_links):
+        source = inspect.getsource(module)
+        assert "staff_account_lifecycle" not in source and "revoke_staff_grants" not in source
+
+
+class Alerts(list):
+    def filter(self, *_args, **_kwargs):
+        return self
+
+    def exclude(self, kind):
+        return Alerts(row for row in self if row.kind != kind)
+
+    def order_by(self, *_fields):
+        return Alerts(sorted(self, key=lambda row: row.sent_at))
+
+    def first(self):
+        return self[0] if self else None
+
+
+@pytest.mark.parametrize("clicked", ["lockout", "new_device"])
+def test_a_pause_after_wrong_passwords_dates_links_only(monkeypatch, clicked):
+    now = timezone.now()
+    paused = SimpleNamespace(kind="lockout", sent_at=now - timedelta(days=10), user_id=1)
+    entry = SimpleNamespace(kind="new_device", sent_at=now, user_id=1)
+    monkeypatch.setattr(security_not_me_methods, "_mailed", lambda _user: Alerts([paused, entry]))
+    alert = paused if clicked == "lockout" else entry
+    assert security_not_me_methods._since(alert) == paused.sent_at
+    assert security_not_me_methods._since(alert, entered=True) == entry.sent_at
+    monkeypatch.setattr(security_not_me_methods, "_mailed", lambda _user: Alerts([paused]))
+    assert security_not_me_methods._since(paused, entered=True) is None
+
+
+def test_an_unreadable_row_counts_as_listed_instead_of_failing_the_answer(monkeypatch):
+    def broken(_item):
+        raise DatabaseError("connection lost")
+
+    monkeypatch.setattr(security_not_me_left, "_open_row", broken)
+    assert security_not_me_left.is_open("events.PersonalCalendarFeed:7:abc") is True
+
+
+def test_a_space_that_moved_away_is_not_written_again(monkeypatch):
+    from apps.tenant_migration import gate_runtime
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
+
+    written = []
+    monkeypatch.setattr(SourceMigrationGate, "objects", SimpleNamespace(
+        filter=lambda **_kwargs: SimpleNamespace(exists=lambda: True)))
+    monkeypatch.setattr(gate_runtime, "tenant_write", lambda space: written.append(space) or nullcontext())
+    security_not_me_left._close_row(SimpleNamespace(makerspace_id=4))
+    assert written == []
+
+
+def test_the_click_enters_the_privacy_fence_before_it_locks_a_space():
+    from apps.accounts import security_not_me
+
+    source = inspect.getsource(security_not_me.use)
+    assert 0 <= source.find("enter_pii_fence(()") < source.find("security_not_me_links.lock_first(user)")

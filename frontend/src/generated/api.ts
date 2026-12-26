@@ -16650,6 +16650,16 @@ export type InviteAcceptResult = {
   "status": string;
 };
 
+export type InvitedStaff = {
+  "membership_id": number;
+  "makerspace_id": number;
+  "space": string;
+  "person": string;
+  "role": string;
+  "invited_at": string;
+  "accepted_at": string;
+};
+
 export type InviteInput = {
   "email"?: string;
   "max_uses"?: number;
@@ -22506,7 +22516,6 @@ export type NotMeRemoved = {
   "older_calendar_links": number;
   "staff_invitations": number;
   "browser_alerts": number;
-  "staff_roles": number;
 };
 
 export type NotMeRequest = {
@@ -22525,6 +22534,7 @@ export type NotMeResult = {
   "deletion_pending": boolean;
   "linked_elsewhere": boolean;
   "closing_later": boolean;
+  "staff_to_review": boolean;
   "check_spaces": boolean;
 };
 
@@ -35975,6 +35985,7 @@ export type SecurityActivityPage = {
   "next": string | null;
   "previous": string | null;
   "results": Array<SecurityActivity>;
+  "invited_staff": Array<InvitedStaff>;
 };
 
 export type SecurityLock = {

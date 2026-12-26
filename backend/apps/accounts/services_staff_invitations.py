@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.accounts import audit_events, rbac
 from apps.accounts.mfa_challenges import digest
 from apps.accounts.models import StaffInvitation
@@ -93,6 +94,12 @@ def issue(actor, space_id, *, email, roles, machine_type_ids=(), machine_ids=(),
         if prior is None:
             prior = next((row for row in open_rows.filter(email_hmac="").iterator()
                           if row.email.strip().lower() == email), None)
+        if prior is not None and is_dead(prior):  # "this wasn't me" ended it; the space could not be marked then
+            prior.revoked_at = now
+            prior.save(update_fields=["revoked_at"])
+            record(actor, "staff_invitation.revoked", makerspace=space, target=prior,
+                   meta={"reason": "account_secured"})
+            prior = None
         if prior is not None:
             proposed = snapshot(roles, scopes, machines, limits)
             if any(getattr(prior, key) != value for key, value in proposed.items()):

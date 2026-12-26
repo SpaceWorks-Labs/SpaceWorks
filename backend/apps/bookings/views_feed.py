@@ -84,6 +84,7 @@ class BookingFeedSettingsView(APIView):
         space = get_public_makerspace(makerspace_slug)
         _require_owner(request.user, space)
         row = _feeds(space).filter(user=request.user, revoked_at__isnull=True).first()
+        row = None if row is None or is_dead(row) else row
         return Response({'enabled': row is not None, 'token_hint': row.token_hint if row else None})
 
     @extend_schema(summary="Issue a new booking calendar feed link",

@@ -57,15 +57,50 @@ def _refuse(*_args):
     raise RuntimeError("space is being moved")
 
 
-def test_an_accepted_invitation_loses_the_role_it_gave(
+def _accepted(space, user, invited):
+    row = _invitation(space, user, role_snapshot=["inventory_manager"])
+    grant_staff_role(invited, space, role_slug="inventory_manager")
+    StaffInvitation.objects.filter(pk=row.pk).update(accepted_at=timezone.now(), accepted_by=invited)
+
+
+def _held(space, person_):
+    return MakerspaceMembership.staff_tracks.filter(makerspace=space, user=person_, status="active").exists()
+
+
+def test_neither_the_click_nor_the_daily_run_takes_an_accepted_role(
         mail, resets, django_capture_on_commit_callbacks):  # noqa: F811
     space, user, invited = make_space("left-accepted"), person("left-inviter"), person("left-invited")
     grant_staff_role(user, space, role_slug="space_manager")
     token = _alerted(user, mail, django_capture_on_commit_callbacks)
-    row = _invitation(space, user, role_snapshot=["inventory_manager"])
-    grant_staff_role(invited, space, role_slug="inventory_manager")
-    StaffInvitation.objects.filter(pk=row.pk).update(accepted_at=timezone.now(), accepted_by=invited)
+    _accepted(space, user, invited)
     answer = _not_me(token, django_capture_on_commit_callbacks).data
-    assert answer["removed"]["staff_roles"] == 1, answer
-    assert not MakerspaceMembership.staff_tracks.filter(makerspace=space, user=invited, status="active").exists()
-    assert AuditLog.objects.filter(action="staff_role.revoked", makerspace=space).exists()
+    security_not_me_left.close_all()
+    assert answer["staff_to_review"] is True and _held(space, invited), answer
+    listed = security_not_me_left.invited_staff(user)
+    assert [(row["person"], row["space"]) for row in listed] == [(invited.display_name or invited.username, space.name)]
+    assert not AuditLog.objects.filter(action="staff_role.revoked", makerspace=space).exists()
+
+
+def test_a_pause_after_wrong_passwords_lists_nobody(
+        mail, resets, django_capture_on_commit_callbacks):  # noqa: F811
+    space, user, invited = make_space("left-paused"), person("left-paused-inviter"), person("left-paused-invited")
+    grant_staff_role(user, space, role_slug="space_manager")
+    with django_capture_on_commit_callbacks(execute=True):
+        security_alerts.create(user, "lockout")
+    token = _token(mail, "security_account_locked")
+    _accepted(space, user, invited)
+    answer = _not_me(token, django_capture_on_commit_callbacks).data
+    assert answer["staff_to_review"] is False and security_not_me_left.invited_staff(user) == [], answer
+    assert _held(space, invited)
+
+
+def test_a_dead_invitation_does_not_block_a_new_one(monkeypatch):
+    from apps.accounts import services_staff_invitations as invitations
+
+    space, user = make_space("left-again"), person("left-again")
+    grant_staff_role(user, space, role_slug="space_manager")
+    first, _raw = invitations.issue(user, space.pk, email="new@example.test", roles=["inventory_manager"])
+    monkeypatch.setattr(invitations, "is_dead", lambda row: row.pk == first.pk)
+    second, raw = invitations.issue(user, space.pk, email="new@example.test", roles=["inventory_manager"])
+    first.refresh_from_db()
+    assert second.pk != first.pk and raw and first.revoked_at

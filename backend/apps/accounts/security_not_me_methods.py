@@ -19,7 +19,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts import audit_events, security_not_me_links
-from apps.accounts.login_security_contract import ALERT_EMAIL_CHANGED, ALERT_MFA_CHANGED
+from apps.accounts.login_security_contract import ALERT_EMAIL_CHANGED, ALERT_LOCKOUT, ALERT_MFA_CHANGED
 
 # A two-step change is alerted right after it commits, so "at the event" reaches this far back.
 SAME_EVENT = timedelta(minutes=1)
@@ -43,17 +43,22 @@ def open_since(user_id):
     return _cut_off(_mailed(user_id).filter(used_at__isnull=True))
 
 
-def _since(alert, undo=None):
+def _since(alert, undo=None, *, entered=False):
     """When the earliest event the person has not dealt with began.
 
     ``undo`` is the undo link used with ``alert``: whoever changed the address may have ended the alerts
-    sent before it, so an alert used since then was not the person's doing.
+    sent before it, so an alert used since then was not the person's doing. ``entered``: only alerts that can mean
+    somebody got in; a pause after wrong passwords cannot, so it dates nothing but links (``None`` if it is all).
     """
     open_then = Q(used_at__isnull=True)
     if undo is not None:
         open_then |= Q(used_at__gte=undo.sent_at)
-    return _cut_off(_mailed(alert.user_id).filter(open_then)) or (
-        alert.sent_at - SAME_EVENT if alert.kind == ALERT_MFA_CHANGED else alert.sent_at)
+    rows = _mailed(alert.user_id).filter(open_then)
+    if entered:
+        rows = rows.exclude(kind=ALERT_LOCKOUT)
+        if alert.kind == ALERT_LOCKOUT:
+            return _cut_off(rows)
+    return _cut_off(rows) or (alert.sent_at - SAME_EVENT if alert.kind == ALERT_MFA_CHANGED else alert.sent_at)
 
 
 def plan(user, alert, row=None, *, undo=None):
@@ -61,21 +66,22 @@ def plan(user, alert, row=None, *, undo=None):
     from apps.accounts.models import UserMFA, WebAuthnCredential
     from apps.audit.models import AuditLog
 
-    since = _since(alert, undo)
+    since, entered = _since(alert, undo), _since(alert, undo, entered=True)
     row = row or UserMFA.objects.filter(user=user).first()
-    passkeys = list(WebAuthnCredential.objects.filter(user=user, created_at__gte=since))
-    kept_passkeys = WebAuthnCredential.objects.filter(user=user, created_at__lt=since).exists()
-    authenticator = bool(row and row.enabled_at and row.enabled_at >= since)
+    added = WebAuthnCredential.objects.filter(user=user)
+    passkeys = list(added.filter(created_at__gte=entered)) if entered else []
+    kept_passkeys = (added.filter(created_at__lt=entered) if entered else added).exists()
+    authenticator = bool(entered and row and row.enabled_at and row.enabled_at >= entered)
     codes = False
-    if row and row.recovery_digests:
+    if entered and row and row.recovery_digests:
         regenerated = AuditLog.objects.filter(
-            actor=user, action="auth.mfa_recovery_regenerated", created_at__gte=since).exists()
+            actor=user, action="auth.mfa_recovery_regenerated", created_at__gte=entered).exists()
         no_factor_left = bool(passkeys) and not kept_passkeys and not (row.enabled_at and not authenticator)
         codes = authenticator or regenerated or no_factor_left
     return {"phone": bool(user.phone_e164),
             "providers": sorted(user.social_identities.values_list("provider", flat=True)),
             "authenticator": authenticator, "passkeys": passkeys, "kept_passkeys": kept_passkeys,
-            "recovery_codes": codes, "since": since, **security_not_me_links.count(user, since)}
+            "recovery_codes": codes, "since": since, "entered_since": entered, **security_not_me_links.count(user, since)}
 
 
 def summary(found):
@@ -83,7 +89,7 @@ def summary(found):
     return {"phone": bool(found.get("phone")), "providers": found["providers"],
             **{key: found.get(key, False) for key in ("authenticator", "recovery_codes")},
             **{key: found.get(key, 0) for key in ("calendar_links", "older_calendar_links", "browser_alerts",
-                                                  "staff_invitations", "staff_roles")},
+                                                  "staff_invitations")},
             "passkeys": len(found["passkeys"])}
 
 

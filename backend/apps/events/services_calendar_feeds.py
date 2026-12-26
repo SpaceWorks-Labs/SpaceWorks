@@ -24,7 +24,7 @@ def token_digest(raw_token):
 
 def feed_state(membership):
     feed = MemberCalendarFeed.objects.filter(membership=membership).first()
-    if feed is None or feed.revoked_at is not None:
+    if feed is None or feed.revoked_at is not None or is_dead(feed):
         return {"enabled": False, "token_hint": None, "created_at": None, "rotated_at": None}
     return {
         "enabled": True,

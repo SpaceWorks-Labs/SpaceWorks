@@ -94,5 +94,5 @@ def test_a_closed_space_gets_no_push(world):
 
 def test_a_browser_ended_by_this_was_not_me_gets_no_push(world, monkeypatch):
     monkeypatch.setattr(browser_alerts, "is_dead", lambda row: row.pk == 1)
-    assert browser_alerts.deliver_browser_alert(50) == 1
+    assert deliver(50) == 1
     assert [pk for pk, _gate in world.pushes] == [2]

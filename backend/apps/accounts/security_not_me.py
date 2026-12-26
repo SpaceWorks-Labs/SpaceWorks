@@ -42,6 +42,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts import security_not_me_left, security_not_me_links, security_sign_in_link
 from apps.accounts.login_security_contract import SECURITY_ALERT_USED
 from apps.accounts.security_not_me_methods import plan, remove_added_methods, summary
+from apps.core.lock_order import enter_pii_fence
 
 RESTORE_TIME = timedelta(hours=48)  # the restore mail works for 24 hours, and somebody may have to set an address first
 
@@ -200,7 +201,8 @@ def _linked_elsewhere(user, row):
 
     audit_events.record_auth_event(None, "auth.not_me_used", target=user,
                                    meta={"kind": row.kind, "linked_elsewhere": True})
-    return {"signed_out": False, "closing_later": False, "email_restored": None, "password_reset_requested": False, "sign_in_link": None,
+    return {"signed_out": False, "closing_later": False, "staff_to_review": False,
+            "email_restored": None, "password_reset_requested": False, "sign_in_link": None,
             "deletion_pending": False, "linked_elsewhere": True, "check_spaces": False,
             "removed": summary({"passkeys": [], "providers": []}),
             "mfa_reset": {"superadmin": True, "space_managers_of": []}}
@@ -221,6 +223,7 @@ def use(token, request):
     if user.merged_into_id is not None:
         return _linked_elsewhere(user, row)
     with transaction.atomic():
+        enter_pii_fence(())  # level 0: before any space row; the credential revocation asks for it again
         security_not_me_links.lock_first(user)
         # The shared credential lock order first (Tenant -> Invitations -> User -> ...).
         try:
@@ -240,8 +243,9 @@ def use(token, request):
         email_restored = email_change.restore(locked, undo) if undo else None
         found = remove_added_methods(locked, row, undo=undo)
         removed = {**summary(found), "browser_alerts": ended["browser_alerts"]}
-        left = security_not_me_left.remaining(locked, found["since"])  # refused, or still to be taken back
-        role_keys = {security_not_me_left.key(item) for item, _held in security_not_me_left.given(locked, found["since"])}
+        left = security_not_me_left.remaining(locked, found["since"])  # what a space refused
+        entered = found.get("entered_since")  # roles are only listed to the signed-in owner, never removed here
+        review = bool(entered and security_not_me_left.given(locked, entered))
         check_spaces = has_elevated_authority(locked) or locked.is_superuser
         if check_spaces:
             transaction.on_commit(lambda: account_secured(locked), robust=True)
@@ -249,7 +253,8 @@ def use(token, request):
         locked.save(update_fields=["password"])
         expire_outstanding(locked, now=now, used=undo or row)
         audit_events.record_auth_event(locked, "auth.not_me_used", target=locked,
-                                       meta={"kind": row.kind, "removed": removed, **({"left": left} if left else {})})
+                                       meta={"kind": row.kind, "removed": removed, **({"left": left} if left else {}),
+                                             **({"staff_since": entered.isoformat()} if review else {})})
         email = (locked.email or "").strip()
         platform = _context(locked) == "platform"
         link_needed, reset = _way_back(locked, found, email_restored, email, request)
@@ -263,10 +268,10 @@ def use(token, request):
             # Whoever asked for a code a moment ago must not keep the owner's own from leaving.
             PasswordResetEnvelope.objects.filter(user=locked).update(requested_at=now - RESEND_COOLDOWN)
             transaction.on_commit(lambda: _request_reset(email, platform, request))
-    security_not_me_left.close(left, now)  # after the commit: the staff revoke takes its own locks
-    still = [item for item in left if security_not_me_left.is_open(item)]
-    removed["staff_roles"] -= len(role_keys.intersection(still))
-    return {"signed_out": True, "email_restored": email_restored, "closing_later": bool(still),
+    security_not_me_left.close(left)
+    closing_later = any(security_not_me_left.is_open(item) for item in left)
+    return {"signed_out": True, "email_restored": email_restored, "closing_later": closing_later,
+            "staff_to_review": review,
             "password_reset_requested": reset, "removed": removed,
             "sign_in_link": ("sent" if any(link_sent) else "failed") if link_needed else None,
             "deletion_pending": pending, "linked_elsewhere": False, "check_spaces": check_spaces,

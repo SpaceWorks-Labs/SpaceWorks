@@ -10,7 +10,7 @@ import type { MfaChallenge, MfaCompleted } from "./mfaApi";
  */
 export type NotMeResult = GeneratedResult & {
   removed?: { phone: boolean; providers: string[]; authenticator: boolean; passkeys: number; recovery_codes: boolean;
-    calendar_links?: number; older_calendar_links?: number; browser_alerts?: number; staff_invitations?: number; staff_roles?: number };
+    calendar_links?: number; older_calendar_links?: number; browser_alerts?: number; staff_invitations?: number };
   /** Only for an alert about a changed address: whether the old one is back (decision 2263d). */
   email_restored?: boolean | null;
   /** Set where password sign-in is off and a one-time sign-in link replaces the reset. */
@@ -23,6 +23,8 @@ export type NotMeResult = GeneratedResult & {
   check_spaces?: boolean;
   /** A space refused the change: its links no longer work, and it is closed once the space allows it. */
   closing_later?: boolean;
+  /** Roles were given by invitations sent since the activity; they are reviewed after signing in. */
+  staff_to_review?: boolean;
 };
 
 async function post<T>(body: Record<string, unknown>, route = "not-me", credentials: RequestCredentials = "omit"): Promise<T> {

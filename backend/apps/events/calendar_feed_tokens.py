@@ -26,6 +26,7 @@ TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{43}")
 def feed_state(space, user, kind):
     row = PersonalCalendarFeed.objects.filter(makerspace=space, user=user, kind=kind,
                                               revoked_at__isnull=True).first()
+    row = None if row is None or is_dead(row) else row
     return {"enabled": row is not None, "token_hint": row.token_hint if row else None,
             "created_at": row.created_at if row else None, "rotated_at": row.rotated_at if row else None}
 

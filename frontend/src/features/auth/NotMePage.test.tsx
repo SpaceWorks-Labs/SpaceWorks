@@ -89,13 +89,13 @@ describe("NotMePage", () => {
     expect(screen.getByText(/We ended open staff invitations sent from your account: 2\./)).toBeInTheDocument();
   });
 
-  it("says what was taken back and what a space could not change yet", async () => {
-    answers(200, { ...RESULT, closing_later: true, removed: { phone: false, providers: [], authenticator: false,
-      passkeys: 0, recovery_codes: false, staff_roles: 1 } });
+  it("removes no role and sends the person to review them after signing in", async () => {
+    answers(200, { ...RESULT, closing_later: true, staff_to_review: true, removed: { phone: false, providers: [],
+      authenticator: false, passkeys: 0, recovery_codes: false } });
     render(<NotMePage />);
-    await screen.findByText("take back staff roles given by invitations sent from your account: 1;");
-    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
-    expect(await screen.findByText(/We took back staff roles given by invitations sent from your account: 1\./)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Secure my account" }));
+    expect(await screen.findByRole("link", { name: "Review staff roles" })).toHaveAttribute("href", "/member/account/security-activity");
+    expect(screen.getByText(/None were removed\./)).toBeInTheDocument();
     expect(screen.getByText(/A space could not be changed just now\./)).toBeInTheDocument();
   });
 

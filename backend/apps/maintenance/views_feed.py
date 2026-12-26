@@ -11,6 +11,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.admin_api.permissions import IsActiveStaff
 from apps.accounts import rbac
 from apps.apiclients.throttling import MemberPrincipalRateThrottle, ClientTierRateThrottle
@@ -50,6 +51,7 @@ class MaintenanceFeedView(APIView):
     def get(self, request, makerspace_id):
         space = feed_space(request.user, makerspace_id)
         row = rbac.scope_verified_tenant(MaintenanceCalendarFeed.objects.all(), space).filter(user=request.user, revoked_at__isnull=True).first()
+        row = None if row is None or is_dead(row) else row
         return Response({"enabled": bool(row), "token_hint": row.token_hint if row else None})
 
     @extend_schema(summary="Create or rotate the maintenance calendar feed link", request=EmptySerializer,

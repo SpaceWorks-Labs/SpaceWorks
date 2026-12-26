@@ -66,13 +66,11 @@ def _invitations(user, since):
 
 def count(user, since):
     """What ends, and how many older calendar links stay. Reads only."""
-    from apps.accounts.security_not_me_left import given
-
     new = sum(rows.count() for rows, _also in _calendars(user, since))
     every = sum(rows.count() for rows in (_live(*item, user) for item in CALENDARS) if rows is not None)
     return {"calendar_links": new, "older_calendar_links": every - new,
             "browser_alerts": sum(rows.count() for rows, _also in _browsers(user)),
-            "staff_invitations": _invitations(user, since).count(), "staff_roles": len(given(user, since))}
+            "staff_invitations": _invitations(user, since).count()}
 
 
 def end(user, since):

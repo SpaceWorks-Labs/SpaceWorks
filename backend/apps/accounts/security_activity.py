@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.security_not_me_left import invited_staff
 from apps.accounts.staff_identity import actor_ids_for, is_person
 from apps.admin_api.permissions import active_user
 from apps.audit.models import AuditLog
@@ -49,11 +50,23 @@ class SecurityActivitySerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
 
 
+class InvitedStaffSerializer(serializers.Serializer):
+    membership_id = serializers.IntegerField()
+    makerspace_id = serializers.IntegerField()
+    space = serializers.CharField()
+    person = serializers.CharField()
+    role = serializers.CharField()
+    invited_at = serializers.DateTimeField()
+    accepted_at = serializers.DateTimeField()
+
+
 class SecurityActivityPageSerializer(serializers.Serializer):
     count = serializers.IntegerField()
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = SecurityActivitySerializer(many=True)
+    invited_staff = InvitedStaffSerializer(many=True, help_text=(
+        "After \"this wasn't me\": staff roles held through invitations sent from the account while it was not safe."))
 
 
 class SecurityActivityError(serializers.Serializer):
@@ -71,5 +84,6 @@ class MemberSecurityActivityView(APIView):
         paginator.page_size = 24
         rows = paginator.paginate_queryset(own_security_activity(request.user), request, view=self)
         response = paginator.get_paginated_response(SecurityActivitySerializer(rows, many=True).data)
+        response.data["invited_staff"] = InvitedStaffSerializer(invited_staff(request.user), many=True).data
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response

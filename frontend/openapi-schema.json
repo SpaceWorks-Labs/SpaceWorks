@@ -428746,6 +428746,43 @@
                     "results"
                 ]
             },
+            "InvitedStaff": {
+                "type": "object",
+                "properties": {
+                    "membership_id": {
+                        "type": "integer"
+                    },
+                    "makerspace_id": {
+                        "type": "integer"
+                    },
+                    "space": {
+                        "type": "string"
+                    },
+                    "person": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "invited_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "accepted_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "accepted_at",
+                    "invited_at",
+                    "makerspace_id",
+                    "membership_id",
+                    "person",
+                    "role",
+                    "space"
+                ]
+            },
             "IssueAssign": {
                 "type": "object",
                 "properties": {
@@ -453290,10 +453327,6 @@
                     "browser_alerts": {
                         "type": "integer",
                         "description": "Browsers that got this person's notifications."
-                    },
-                    "staff_roles": {
-                        "type": "integer",
-                        "description": "Staff roles taken back, given by invitations sent since the activity."
                     }
                 },
                 "required": [
@@ -453305,8 +453338,7 @@
                     "phone",
                     "providers",
                     "recovery_codes",
-                    "staff_invitations",
-                    "staff_roles"
+                    "staff_invitations"
                 ]
             },
             "NotMeRequest": {
@@ -453381,7 +453413,11 @@
                     },
                     "closing_later": {
                         "type": "boolean",
-                        "description": "Something is in a space that refused the change: links and open invitations there no longer work, and it is closed, and a role taken back, once the space allows it."
+                        "description": "Something is in a space that refused the change: links and open invitations there no longer work, and it is closed once the space allows it."
+                    },
+                    "staff_to_review": {
+                        "type": "boolean",
+                        "description": "Somebody holds a staff role through an invitation sent from the account since the activity. Nothing was removed; the owner reviews them after signing in (`member/security-activity`)."
                     },
                     "check_spaces": {
                         "type": "boolean",
@@ -453398,7 +453434,8 @@
                     "password_reset_requested",
                     "removed",
                     "sign_in_link",
-                    "signed_out"
+                    "signed_out",
+                    "staff_to_review"
                 ]
             },
             "Note": {
@@ -513945,10 +513982,18 @@
                         "items": {
                             "$ref": "#/components/schemas/SecurityActivity"
                         }
+                    },
+                    "invited_staff": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InvitedStaff"
+                        },
+                        "description": "After \"this wasn't me\": staff roles held through invitations sent from the account while it was not safe."
                     }
                 },
                 "required": [
                     "count",
+                    "invited_staff",
                     "next",
                     "previous",
                     "results"
@@ -524406,10 +524451,11 @@
                     "other",
                     "staff_access_ended",
                     "roles_changed",
-                    "access_revocation_retry"
+                    "access_revocation_retry",
+                    "account_restricted"
                 ],
                 "type": "string",
-                "description": "* `left` - left\n* `lost` - lost\n* `stolen` - stolen\n* `damaged` - damaged\n* `revoked` - revoked\n* `other` - other\n* `staff_access_ended` - staff_access_ended\n* `roles_changed` - roles_changed\n* `access_revocation_retry` - access_revocation_retry"
+                "description": "* `left` - left\n* `lost` - lost\n* `stolen` - stolen\n* `damaged` - damaged\n* `revoked` - revoked\n* `other` - other\n* `staff_access_ended` - staff_access_ended\n* `roles_changed` - roles_changed\n* `access_revocation_retry` - access_revocation_retry\n* `account_restricted` - account_restricted"
             },
             "StaffCardRole": {
                 "type": "object",

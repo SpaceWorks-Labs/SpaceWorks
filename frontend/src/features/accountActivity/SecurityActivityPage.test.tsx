@@ -1,12 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { memberRequest } from "../../lib/api";
+import { revokeStaffRole } from "../staff/panels/staffRoles/staffRolesApi";
 import { SecurityActivityPage } from "./SecurityActivityPage";
 
 vi.mock("../../lib/api", async original => ({
   ...await original<typeof import("../../lib/api")>(), memberRequest: vi.fn(),
+}));
+vi.mock("../staff/panels/staffRoles/staffRolesApi", async original => ({
+  ...await original<typeof import("../staff/panels/staffRoles/staffRolesApi")>(), revokeStaffRole: vi.fn().mockResolvedValue({}),
 }));
 
 it("shows descriptive security labels and a neutral fallback for unknown actions", async () => {
@@ -25,4 +29,17 @@ it("shows descriptive security labels and a neutral fallback for unknown actions
   // screens-08 F31: the remedies are on the screen a worried person opens.
   expect(screen.getByRole("link", { name: "Change your password" })).toHaveAttribute("href", "/reset-password?return=%2F"); // and back here (screens-08-r2 F2)
   expect(screen.getByRole("link", { name: "Sign out everywhere" })).toHaveAttribute("href", "/mfa#sessions"); // the words of the button there (r2 F7)
+});
+
+it("lists who was invited while the account was not safe and removes a role only after a second press", async () => {
+  vi.mocked(memberRequest).mockResolvedValue({ count: 0, results: [], invited_staff: [{ membership_id: 5, makerspace_id: 2,
+    space: "North Lab", person: "Cara", role: "Inventory Manager", invited_at: "2026-10-18T10:00:00Z", accepted_at: "2026-10-19T10:00:00Z" }] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={client}><SecurityActivityPage /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText("Cara · Inventory Manager · North Lab")).toBeVisible();
+  expect(revokeStaffRole).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Remove staff role" }));
+  expect(revokeStaffRole).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Yes, remove Cara's staff role" }));
+  await vi.waitFor(() => expect(revokeStaffRole).toHaveBeenCalledWith(2, 5, "Invited while my account was not safe"));
 });

@@ -19,7 +19,7 @@ def test_apple_latest_signing_failure_is_a_logged_503(monkeypatch, caplog):
                                     auth_token_digest=digest(token), pass_type_id="pass.test")
     monkeypatch.setattr("apps.card_designs.wallet.views_apple.apple_for",
                         lambda *_: SimpleNamespace(pass_type_id="pass.test"))
-    monkeypatch.setattr("apps.card_designs.wallet.content.pass_content", lambda *_: {})
+    monkeypatch.setattr("apps.card_designs.wallet.content.pass_content", lambda *_: {"standing": "valid"})
     monkeypatch.setattr("apps.card_designs.wallet.service.update_allowed", lambda *_: True)
     sign = Mock(side_effect=ValueError("mock signing failure"))
     monkeypatch.setattr("apps.card_designs.wallet.apple.build_pkpass", sign)

@@ -27,7 +27,7 @@ def test_a_file_that_cannot_be_deleted_goes_to_the_back_of_the_queue(monkeypatch
         capture = TenantDumpCapture.objects.create(
             makerspace=space, requested_by=actor, source_deployment_identity={}, source_makerspace_id=space.pk,
             source_makerspace_slug=space.slug, tenant_recipients=[], status=TenantDumpCapture.Status.REFUSED,
-            unpublished_object_key=key)
+            unpublished_object_key=key, source_encryption_mode=False)
         TenantDumpCapture.objects.filter(pk=capture.pk).update(
             updated_at=timezone.now() - timedelta(hours=5 - index))
     monkeypatch.setattr(tenant_dump_cleanup.storage, "delete_archive", lambda key: key != "stuck")

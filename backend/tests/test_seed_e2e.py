@@ -23,7 +23,7 @@ pytestmark = pytest.mark.django_db
 def test_seed_e2e_creates_a_fresh_makerspace_with_both_requests(settings, tmp_path, monkeypatch):
     settings.DEBUG = True
     settings.EVENT_STATION_PIN_PEPPER = "test-only-independent-station-pepper"
-    monkeypatch.delenv("E2E_SEED_ALLOWED", raising=False)
+    monkeypatch.setenv("SPACEWORKS_ALLOW_DEMO_SEED", "true")
     out = tmp_path / "seed.json"
     call_command("seed_e2e", "--write-json", str(out), "--password", "pw-for-test")
     seeded = json.loads(out.read_text())
@@ -60,16 +60,27 @@ def test_seed_e2e_creates_a_fresh_makerspace_with_both_requests(settings, tmp_pa
     assert machine_fixture_snapshot(space, member) == before
 
 
-def test_seed_e2e_refuses_outside_development(settings, monkeypatch):
+def test_seed_e2e_refuses_outside_development(settings, tmp_path, monkeypatch):
     settings.DEBUG = False
     settings.EVENT_STATION_PIN_PEPPER = "test-only-independent-station-pepper"
-    monkeypatch.delenv("E2E_SEED_ALLOWED", raising=False)
+    monkeypatch.delenv("SPACEWORKS_ALLOW_DEMO_SEED", raising=False)
+    args = ("seed_e2e", "--password", "pw-for-test", "--write-json", str(tmp_path / "seed.json"))
     before = Makerspace.objects.count()
-    with pytest.raises(CommandError):
-        call_command("seed_e2e")
-    assert Makerspace.objects.count() == before
-    monkeypatch.setenv("E2E_SEED_ALLOWED", "1")
-    call_command("seed_e2e", "--password", "pw-for-test")
+
+    def refused():
+        with pytest.raises(CommandError, match="SPACEWORKS_ALLOW_DEMO_SEED"):
+            call_command(*args)
+        assert Makerspace.objects.count() == before
+
+    refused()
+    # The opt-in alone is not enough without DEBUG, and DEBUG alone is not enough without the opt-in.
+    monkeypatch.setenv("SPACEWORKS_ALLOW_DEMO_SEED", "true")
+    refused()
+    monkeypatch.delenv("SPACEWORKS_ALLOW_DEMO_SEED")
+    settings.DEBUG = True
+    refused()
+    monkeypatch.setenv("SPACEWORKS_ALLOW_DEMO_SEED", "true")
+    call_command(*args)
     assert Makerspace.objects.count() == before + 1
 
 

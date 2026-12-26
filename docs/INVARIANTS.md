@@ -1878,8 +1878,12 @@ the gate — `member_may_see_own_charges` admits an account with no membership t
 here, because a loan deposit is raised against a BORROWER who needs an active account rather than
 a membership. A restricted or suspended (but `is_active`) account can SEE and PAY its own
 charges (decision 260, G-1: paying is how a restriction is cleared; `active_member_memberships(
-allow_restricted=True)` is used by the payments surfaces only). It still refuses a revoked member,
-which is a deliberate pre-existing contract. **The session boundary admits it only there (decision
+allow_restricted=True)` is used by the payments surfaces only). **A former member, also a removed one, sees and pays
+their OWN old charges and nothing else (decisions 2382, 2384):** the list, the payment totals, web checkout, the native
+payment sheet, "I've paid" and their own receipts. The rows always come from `member_payment_queryset`. Every member page
+still asks for an active membership itself. A former member cannot ask for a refund here (`former_member`), only take back
+an earlier request, and paying never brings the membership back. The unpaid charge of a new application is listed only while
+that application is approved and open (`admission_access.without_closed_applications`). **The session boundary admits a restricted or suspended account only there (decision
 358 C, `accounts/restricted_admission.py`).** `surface_policy._active`, `validated_device_grant` and the
 native heartbeat refuse every non-active account with the typed 401 `account_restricted` /
 `account_suspended`, EXCEPT a restricted/suspended person's browser session or native MEMBER grant on:
@@ -1906,8 +1910,8 @@ the server-resolved tenant, without invoking staff reports. An active membership
 the `membership` module enables non-payment usage; otherwise an eligible caller receives
 only `payments` with `usage_available=false`. Payments use `member_may_see_own_charges`
 and `member_payment_queryset`, preserving own-charge and collaborative-event routing
-without requiring membership or the online rail module. Revoked/inactive memberships
-are refused here, including the separate rejoining-admission exception. Recovery and
+without requiring membership or the online rail module. Former members get their
+payment totals here and nothing else (decision 2382). Recovery and
 archived payment surfaces remain in payments; my-usage requires a servable tenant.
 Loan counts represent handovers, deduplicating a direct loan's workflow request; monthly
 returns count ReturnEvents by event time, including partial returns; only legacy direct

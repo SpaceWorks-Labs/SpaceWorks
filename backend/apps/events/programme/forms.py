@@ -12,6 +12,7 @@ from apps.audit.services import record
 from apps.forms_schema.profile_fields import PROFILE_FIELDS
 from apps.forms_schema.questions import form_questions
 from apps.forms_schema.submission import validate_submission
+from apps.events.answer_derivations.errors import age_question_refusal
 from apps.forms_schema.validation import validate_form_schema
 
 from .commands import ProgrammeConflict, ProgrammeUnavailable, event_version, execute_command
@@ -67,10 +68,14 @@ def project_form(event, *, actor, key, selector=None):
 
 def _schema(raw):
     try:
-        return validate_form_schema(raw)
+        schema = validate_form_schema(raw)
     except SchemaError as exc:
         raise ValidationError({"code": getattr(exc, "code", None) or "invalid_form_schema",
                                "detail": " ".join(exc.messages)}) from exc
+    refusal = age_question_refusal(schema)
+    if refusal:
+        raise ValidationError({"code": "event_pii_unavailable", "detail": refusal})
+    return schema
 
 
 def save_form(event, *, actor, key, data):

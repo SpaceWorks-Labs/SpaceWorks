@@ -12,6 +12,7 @@ from apps.events.models import (
     EventSeries,
 )
 from apps.events.notifications import notify_event_lifecycle
+from apps.events.answer_derivations.errors import age_question_refusal
 from apps.forms_schema.validation import validate_form_schema
 
 EVENT_FIELDS = frozenset(
@@ -56,9 +57,13 @@ def _validate(instance):
 
 def _canonical_form(value):
     try:
-        return validate_form_schema(value)
+        schema = validate_form_schema(value)
     except DjangoValidationError as exc:
         raise serializers.ValidationError({'custom_form': exc.messages}) from exc
+    refusal = age_question_refusal(schema)
+    if refusal:
+        raise serializers.ValidationError({'custom_form': [refusal]})
+    return schema
 
 
 def _audit(event, actor, action, target, meta=None):

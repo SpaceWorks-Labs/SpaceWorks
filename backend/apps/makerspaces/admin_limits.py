@@ -70,7 +70,7 @@ def check_admin_capacity(instance, key, *, role="lock_only"):
 class CapacityAdminMixin:
     """Opt in only the writable admin models that have a registered row quota."""
     quota_key = ""
-    capacity_lock_role = "lock_only"
+    capacity_lock_role = "write"
 
     def get_form(self, request, obj=None, **kwargs):
         base = super().get_form(request, obj, **kwargs)

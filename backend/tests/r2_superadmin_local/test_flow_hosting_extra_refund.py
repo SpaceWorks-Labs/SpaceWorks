@@ -25,7 +25,7 @@ def _arrived(invoice, reference):
 
 
 def test_only_a_payment_for_a_closed_invoice_can_be_refunded_once(plans_on, monkeypatch):
-    send = Mock()
+    send = Mock(return_value="done")
     monkeypatch.setattr(extra_payments, "_send", send)
     lab, root = space("fm-extra"), superadmin("fm-extra-root")
     client, body = api(root), {"reference": "pi_extra"}

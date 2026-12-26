@@ -440,7 +440,7 @@ REVIEWED_ON_GROUPS = {
         'POST /api/v1/admin/makerspaces/<int:makerspace_id>/volunteer-hours/<int:entry_id>/decide',
         'POST /api/v1/integrations/makerspace/<int:makerspace_id>/slack/install/start',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/cancel',
-        'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch',
+        'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<str:request_id>/vouch',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/change-type/',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/transfer/',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/event-series/<int:series_id>/passes/',

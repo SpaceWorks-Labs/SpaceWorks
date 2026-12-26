@@ -6,7 +6,7 @@ from apps.operations.platform_checks import backup_check, offsite_check
 
 
 @pytest.mark.parametrize("check,data,key", [
-    (backup_check, {"has_error": True}, "backup"),
+    (backup_check, {"has_error": True, "status": "failed", "automatic_enabled": True}, "backup"),
     (offsite_check, [], "offsite"),
     (offsite_check, [{"name": "Offsite", "has_error": True, "state": "pending"}], "offsite"),
 ])

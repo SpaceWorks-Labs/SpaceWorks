@@ -128,12 +128,15 @@ def test_missing_evidence_bucket_returns_503_and_storage_code(monkeypatch):
 
 
 def test_private_evidence_and_document_urls_are_never_cached(monkeypatch):
-    target = SimpleNamespace(pk=2, makerspace=object(), object_key="evidence/1/issue/photo")
+    target = SimpleNamespace(pk=2, makerspace=object(), makerspace_id=1, object_key="evidence/1/issue/photo")
     monkeypatch.setattr(views, "require_module", Mock())
     monkeypatch.setattr(views.EvidenceDetailView, "get_object", Mock(return_value=target))
     monkeypatch.setattr(EvidenceObjectRetentionState.objects, "filter", Mock(**{"return_value.first.return_value": None}))
     monkeypatch.setattr(views, "object_exists", Mock(return_value=True))
     monkeypatch.setattr(views.audit, "record", Mock())
+    # The view records who looked under the space lock; neither needs a database here.
+    monkeypatch.setattr(views, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(views, "lock_makerspaces", Mock())
     monkeypatch.setattr(views_receipts, "resolve_receipt", Mock(return_value=SimpleNamespace(pk=3, object_key="receipt.pdf")))
     monkeypatch.setattr(views_documents, "resolve_document", Mock(return_value=SimpleNamespace(
         pk=4, warranty=object(), object_key="warranty.pdf", original_filename="Receipt.pdf",
@@ -246,6 +249,7 @@ def test_unconfirmed_receipt_or_warranty_object_delete_does_not_credit_quota(mon
         monkeypatch.setattr(namespace, "archived_authority", Mock(return_value=None))
         audit = Mock()
         monkeypatch.setattr(namespace, "record", audit)
+        monkeypatch.setattr(namespace, "lock_makerspaces", Mock())  # the failure record takes the space lock
         monkeypatch.setattr(storage_module, "delete_object", Mock(return_value=False))
 
         delete(None, receipt, "default")

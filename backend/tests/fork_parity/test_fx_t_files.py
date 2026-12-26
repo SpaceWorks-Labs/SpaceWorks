@@ -328,7 +328,8 @@ def test_recording_quota_refuses_before_signing(limit, status, code, monkeypatch
 
 @pytest.mark.parametrize("kind", ["warranty", "procurement"])
 @pytest.mark.parametrize("cascade", [False, True])
-def test_document_delete_releases_storage_once_and_audits_provider_failure(kind, cascade, monkeypatch):
+@pytest.mark.parametrize("removed", [True, False], ids=["removed", "unconfirmed"])
+def test_document_delete_releases_storage_once_and_audits_provider_failure(removed, kind, cascade, monkeypatch):
     from apps.procurement import storage as procurement_storage
     from apps.procurement.models import ToBuyItem, ToBuyReceipt
     from apps.warranty import storage as warranty_storage
@@ -350,7 +351,7 @@ def test_document_delete_releases_storage_once_and_audits_provider_failure(kind,
         route, storage, action = "procurement:to-buy-receipt-detail", procurement_storage, "procurement.receipt_delete_failed"
     w.space.storage_bytes_used = 17
     w.space.save(update_fields=["storage_bytes_used"])
-    remove = Mock(return_value=False)
+    remove = Mock(return_value=removed)
     monkeypatch.setattr(storage, "delete_object", remove)
     row_id, key = row.pk, row.object_key
     if cascade:
@@ -358,9 +359,13 @@ def test_document_delete_releases_storage_once_and_audits_provider_failure(kind,
     else:
         result(w.client.delete(reverse(route, args=[row_id])), 204)
     w.space.refresh_from_db()
-    assert w.space.storage_bytes_used == 5
     remove.assert_called_once_with(key)
-    failure = AuditLog.objects.get(action=action, makerspace=w.space)
+    failures = AuditLog.objects.filter(action=action, makerspace=w.space)
+    if removed:
+        assert w.space.storage_bytes_used == 5 and not failures.exists()
+        return
+    assert w.space.storage_bytes_used == 17  # the file may still be there, so its bytes still count
+    failure = failures.get()
     assert (failure.target_id, failure.meta["size_bytes"]) == (str(row_id), 12)
 
 

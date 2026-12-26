@@ -15,6 +15,13 @@ function view() {
   fireEvent.click(screen.getByRole("button", { name: "Send account link" }));
 }
 
+it("names no address where the desk does not see it", async () => {
+  staffRequest.mockResolvedValue({ user_id: 9, account_link_sent: true });
+  render(<QueryClientProvider client={new QueryClient()}><WalkInAccountLink makerspaceId={3} userId={9} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Send account link" }));
+  expect(await screen.findByText("Link sent to the address on file. It works once, for 72 hours.")).toBeVisible();
+});
+
 beforeEach(() => { staffRequest.mockReset(); });
 
 it("sends the link for this walk-in and says where it went", async () => {
@@ -31,7 +38,7 @@ it("explains the daily limit in its own words", async () => {
 });
 
 it.each([
-  ["account_link_not_possible", "An account link goes only to a walk-in with an e-mail address. The platform administrator can add or correct the address."],
+  ["account_link_not_possible", "An account link goes only to a walk-in whose record is active and has an e-mail address. The platform administrator can change both."],
   ["account_link_password_off", "Password sign-in is turned off here, so an account link would not work."],
 ])("says why no link can go out (%s)", async (code, sentence) => {
   staffRequest.mockRejectedValue(new StructuredApiError(409, { code, detail: "x" }));

@@ -10,6 +10,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { BorrowerPicker } from "./handover/LoanPickers";
+import { WalkInAccountLink } from "./WalkInAccountLink";
 
 export type ClaimableMember = {
   /** Null for a live guest-pass holder (1.0.0), who borrows without a membership. */
@@ -103,6 +104,8 @@ export function MemberClaimCodes({ makerspaceId }: { makerspaceId: number }) {
           {issue.isPending ? <><BoxArt size={16} mono />{t`Issuing…`}</> : t`Issue claim code`}
         </button>
       </div>
+      {/* A front desk without the member list has the button here (persona-fx-borrowers L5). */}
+      {walkInUserId ? <WalkInAccountLink key={walkInUserId} makerspaceId={makerspaceId} userId={Number(walkInUserId)} /> : null}
       {issued ? (
         <div className="mt-4 grid gap-4 rounded-lg border border-line bg-surface p-4 md:grid-cols-[1fr_180px]">
           <div>

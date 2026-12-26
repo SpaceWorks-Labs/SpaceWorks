@@ -75,3 +75,11 @@ it("disables the walk-in waiver button while the stamp is pending", async () => 
   expect(await screen.findByText("Waiver accepted.")).toBeVisible();
   expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: guestKeys.all(3) });
 });
+
+it("lets the desk that added the walk-in mail them an account link", async () => {
+  vi.mocked(staffRequest).mockResolvedValue({ user_id: 9, account_link_sent: true });
+  show(true);
+  fireEvent.click(screen.getByRole("button", { name: "Send account link" }));
+  expect(await screen.findByText(/^Link sent to the address on file/)).toBeVisible();
+  expect(staffRequest).toHaveBeenCalledExactlyOnceWith("/admin/makerspaces/3/walk-in-members/9/account-link", { method: "POST" });
+});

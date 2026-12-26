@@ -78,6 +78,16 @@ describe("MemberClaimCodes", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/member-claim-codes/41/revoke", { method: "POST" }));
     await waitFor(() => expect(screen.queryByText(ISSUED.code)).toBeNull());
   });
+  it("mails an account link to the walk-in the front desk picked", async () => {
+    renderPanel();
+    expect(screen.queryByRole("button", { name: "Send account link" })).toBeNull();
+    await chooseWalkIn("Counter");
+    staffRequest.mockImplementation((path: string, options?: RequestInit) => path.endsWith("/account-link")
+      ? Promise.resolve({ user_id: 21, account_link_sent: true }) : answer([])(path, options));
+    fireEvent.click(await screen.findByRole("button", { name: "Send account link" }));
+    expect(await screen.findByText(/^Link sent to the address on file/)).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/walk-in-members/21/account-link", { method: "POST" });
+  });
   it("shows load errors without claiming the list is empty", async () => {
     staffRequest.mockRejectedValue(new Error("Claim codes unavailable")); renderPanel();
     expect(screen.getByText("Loading active claim codes…")).toBeVisible();

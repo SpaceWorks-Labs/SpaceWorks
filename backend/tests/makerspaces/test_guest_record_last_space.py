@@ -106,3 +106,18 @@ def test_the_refund_of_the_pass_the_approval_ends_keeps_the_record_until_it_is_s
     assert guest.holder.is_active and guest.holder.email
     RefundCase.objects.update(status="declined")
     assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_space_that_erased_the_person_as_a_member_does_not_know_them_any_more(probe, guest):  # noqa: F811
+    from tests.accounts.account_factories import make_membership
+    membership = make_membership(guest.holder, guest.foreign)
+    assert _erase_in(guest, guest.space).deletion_requested_at is None
+    request = MembershipErasureRequest.objects.create(
+        makerspace=guest.foreign, membership=membership, status="approved", decided_at=timezone.now())
+    assert account_purge.purge_deleted_accounts()["purged"] == 0  # still a member there
+    type(membership).objects.filter(pk=membership.pk).update(status="revoked")
+    MembershipErasureRequest.objects.filter(pk=request.pk).update(status="rejected")
+    assert account_purge.purge_deleted_accounts()["purged"] == 0
+    MembershipErasureRequest.objects.filter(pk=request.pk).update(status="approved", decided_at=timezone.now())
+    assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}

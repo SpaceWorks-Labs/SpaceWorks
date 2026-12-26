@@ -73,6 +73,8 @@ def test_a_message_about_older_business_is_not_asked_about(monkeypatch):
     monkeypatch.setattr(discovery, "address_tenant_ids", lambda _user: set())
     monkeypatch.setattr("apps.makerspaces.models.GuestPass.objects", type("None_", (), {
         "filter": lambda *_a, **_kw: type("Empty", (), {"exists": lambda _self: False})()})())
+    monkeypatch.setattr("apps.backup.capture_managers.every_row", lambda _model: type("None_", (), {
+        "filter": lambda *_a, **_kw: type("Empty", (), {"exists": lambda _self: False})()})())
     asked = lambda label: monkeypatch.setattr(discovery, "owned_rows", lambda _user: [  # noqa: E731
         (apps.get_model(label), Rows(), ("recipient",), ("makerspace",))])
     asked("integrations.EmailLog")

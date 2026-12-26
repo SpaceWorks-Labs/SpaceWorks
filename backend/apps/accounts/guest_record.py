@@ -63,8 +63,12 @@ def _approved():
 
 
 def _erased_at(user):
-    """When each space last erased this guest: ``{space id: time}``, from the recorded approvals only."""
-    return dict(_approved().filter(holder=user).order_by().values_list("makerspace_id").annotate(last=Max("decided_at")))
+    """When each space last erased this person: ``{space id: time}``, from the recorded approvals only. A walk-in can have
+    been a member of a space too, and then the request names the membership."""
+    from apps.makerspaces.models import MembershipErasureRequest
+    rows = MembershipErasureRequest.objects.filter(
+        Q(holder=user) | Q(membership__user=user), status=MembershipErasureRequest.Status.APPROVED, decided_at__isnull=False)
+    return dict(rows.order_by().values_list("makerspace_id").annotate(last=Max("decided_at")))
 
 
 def _deciding_spaces(user):

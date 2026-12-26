@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { MfaFlow } from "../auth/MfaFlow";
 import { isMfaChallenge, type MfaChallenge } from "../auth/mfaApi";
-import { lazy, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AuthLayout } from "../../components/layouts";
 import { SegmentedControl } from "../../components/ui";
 import { AuthStepCard } from "../auth/AuthStepCard";
@@ -29,6 +29,7 @@ import type { UsernameStatus } from "../profile/username/usernameApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { Smartphone } from "lucide-react";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import type { MemberAuthPanelProps } from "./memberAuthPanelProps";
 
 const AuthShowcase = lazy(() => import("../auth/AuthShowcase").then((m) => ({ default: m.AuthShowcase })));
 
@@ -43,25 +44,8 @@ export function MemberAuthPanel({
   context,
   footer,
   initialMode = "login",
-}: {
-  /** Runs once the tokens are stored (the host loads who just signed in); the panel waits for it instead of flashing the form again. */
-  onAuthenticated: () => void | Promise<void>;
-  makerspaceSlug?: string;
-  tenantBrand?: { name: string; logo?: string };
-  /** true inside another page (an action card, a ticket panel): no logo, no brand panel, no h1. */
-  embedded?: boolean;
-  /** Page variant only: a line naming why sign-in is being asked for (e.g. an invitation). */
-  eyebrow?: string;
-  /** Heading for the sign-in mode where "Member sign in" would be wrong (the staff console). */
-  loginTitle?: string;
-  verifyExistingEmail?: boolean;
-  /** Shown above the form, e.g. the reason for signing in or an error from the host page. */
-  context?: ReactNode;
-  /** Shown after the form, e.g. a way to back out of the host flow. */
-  footer?: ReactNode;
-  /** persona-fx-public F12: "Join" links open Create account (`?mode=signup`); spaces without self sign-up still get sign-in. */
-  initialMode?: "login" | "signup";
-}) {
+}: MemberAuthPanelProps) {
+
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge>();
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [displayName, setDisplayName] = useState("");

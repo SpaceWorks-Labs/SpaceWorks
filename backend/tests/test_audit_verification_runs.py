@@ -125,7 +125,9 @@ def test_requester_deletion_is_protected_but_actor_filter_never_blocks_it():
     makerspace = space("vrun-user")
     requester, filtered = superadmin("vrun-requester"), superadmin("vrun-filtered")
     _run(makerspace, requested_by=requester, actor_filter=filtered.pk)
-    filtered.delete()  # a filter value is not a reference
+    with transaction.atomic():  # the account row first, as the repository lock order asks
+        type(filtered).objects.select_for_update().get(pk=filtered.pk)
+        filtered.delete()  # a filter value is not a reference
     assert AuditVerificationRun.objects.filter(requested_by=requester).exists()
 
 

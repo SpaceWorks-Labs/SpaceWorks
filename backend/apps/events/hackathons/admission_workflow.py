@@ -38,7 +38,8 @@ def save_application(*, event, actor, payload, submit=False):
     from django.apps import apps
     has_receipt = apps.get_model("events", "EventCommandReceipt").objects.filter(
         event=event, actor=actor, operation_uuid=data["operation_id"]).exists()
-    editable = existing is None or existing.state in ("draft", "submitted", "rejected", "declined", "expired", "withdrawn")
+    editable_states = ("draft", "submitted", "rejected", "declined", "expired", "withdrawn")
+    editable = existing is None or existing.state in editable_states
     from apps.events.services_capabilities import admit_capabilities
     def revalidate(fresh):
         from apps.events.services_preflight import fresh_actor
@@ -72,7 +73,8 @@ def save_application(*, event, actor, payload, submit=False):
         if application and application.state != "draft":
             from .admission_editing import require_unchanged_admission
             require_unchanged_admission(application, selection)
-        if prepared is None:
+        # An application past editing was never prepared; it answers `invalid_transition` below, not "retry".
+        if prepared is None and (application is None or application.state in editable_states):
             fail("programme_dependency_unavailable", gettext("Retry this command to prepare its current inputs."), status=503)
         reopening = bool(application and application.state in ("rejected", "declined", "expired", "withdrawn") and not submit)
         if application and application.state != "draft" and not reopening and not answer_edit:

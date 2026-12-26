@@ -8,6 +8,7 @@ from apps.events import services
 from apps.events.credentials.models import EventRegistrationCredential
 from apps.events.hackathons.admission_errors import ProgrammeError
 from apps.events.hackathons.admission_rsvp import rsvp
+from apps.events.hackathons.admission_workflow import save_application
 from apps.events.models import EventRegistration, EventTicketType
 from apps.events.promos import create_promo
 from apps.payments.models import Payment
@@ -151,3 +152,15 @@ def test_schedule_delegate_keeps_exact_existing_field_permissions():
     assert updated.event_date_revision == 2
     with pytest.raises(PermissionDenied):
         services.update_event(event, actor=delegate, title="Cannot edit details")
+
+
+def test_an_application_past_editing_is_told_so_and_not_to_retry(canonical_world):
+    w = canonical_world
+    app = apply(w)
+    rsvp(event_id=w.event.pk, actor=w.owner, data=command(app.version, decision="accept"))
+    app.refresh_from_db()
+    with pytest.raises(ProgrammeError) as error:
+        save_application(event=w.event, actor=w.owner, submit=True, payload=command(
+            app.version, form={"schema_version": 2, "form_id": "application", "revision": 1}, answers={},
+            event_date_revision=w.event.event_date_revision, coc={"revision": 1, "accepted": True}))
+    assert error.value.detail["code"] == "invalid_transition"

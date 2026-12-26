@@ -52,6 +52,9 @@ export function readTypedAmount(raw: string, currency: string | undefined, store
 /** A number box's own text, or nothing when the browser holds text it could not read ("1e", "-", "1,5" in some). */
 export const boxText = (input: HTMLInputElement) => input.validity?.badInput ? "\u0000" : input.value;
 
+/** Refused text as a draft keeps it: marked, so no reader or server takes it as a number after its box was hidden. */
+export const refusedText = (text: string) => "\u0000" + shownBoxText(text);
+
 /** The text to show in a box that keeps its `boxText`: the mark for unreadable text is never shown. */
 export const shownBoxText = (text: string) => text.replace("\u0000", "");
 

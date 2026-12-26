@@ -33,6 +33,11 @@ const emptySchedule = (timeZone?: string): ScheduleInput => ({
   anchor: "completion",
   next_due: localDateIn(timeZone), // today in the space, the day its reminders count from (space-clock-r6 F2)
 });
+/** What a trigger hides keeps its saved value, so text refused in a hidden box is never sent, nor saved as "none" (review B-1). */
+const sendable = (draft: ScheduleInput, saved: ScheduleInput): ScheduleInput => ({ ...draft,
+  ...(!draft.trigger || draft.trigger === "days" ? { usage_hours: saved.usage_hours, job_count: saved.job_count } : {}),
+  ...(draft.trigger === "usage" && Number.isNaN(draft.interval_days) ? { interval_days: saved.interval_days } : {}),
+});
 
 export function MaintenanceSchedules({
   makerspaceId, machineId, schedules, canEdit, retired, onComplete, metersEnabled = false,
@@ -132,7 +137,7 @@ export function MaintenanceSchedules({
               onSubmit={(event) => {
                 event.preventDefault();
                 update.mutate(
-                  { id: schedule.id, input: editDraft },
+                  { id: schedule.id, input: sendable(editDraft, inputOf(schedule)) },
                   { onSuccess: () => setEditing(null) },
                 );
               }}
@@ -185,7 +190,7 @@ export function MaintenanceSchedules({
           className="grid gap-2 rounded-lg border border-line bg-surface p-3 sm:grid-cols-3"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate(draft, { onSuccess: () => setDraft(emptySchedule(spaceZone)) });
+            create.mutate(sendable(draft, emptySchedule(spaceZone)), { onSuccess: () => setDraft(emptySchedule(spaceZone)) });
           }}
         >
           <h4 className="title-section sm:col-span-3">{t`New schedule`}</h4>

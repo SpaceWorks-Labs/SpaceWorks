@@ -26,7 +26,9 @@ function OptionsRow({ ticket, eventId, disabled }: { ticket: OrderTicket; eventI
         event.preventDefault();
         if (disabled || submitting.current) return;
         submitting.current = true;
-        update.mutate({ id: ticket.id, patch: values }, { onSuccess: sent, onSettled: () => { submitting.current = false; } });
+        // The lowest amount counts only while buyers choose the price; hidden, the saved one is sent (review B-1).
+        const patch = values.pricing_mode === "pwyw" ? values : { ...values, min_amount: ticket.min_amount ?? "0.00" };
+        update.mutate({ id: ticket.id, patch }, { onSuccess: sent, onSettled: () => { submitting.current = false; } });
       }}>
       <p className="font-semibold text-ink sm:col-span-2">{ticket.name}</p>
       <label className={panelField}>{t`Tier group`}<input className={panelInput} value={values.tier_group} disabled={disabled} onChange={event => set("tier_group", event.target.value)} /></label>

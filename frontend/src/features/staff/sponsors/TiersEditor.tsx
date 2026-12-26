@@ -3,11 +3,11 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Card, EmptyState, ErrorBlock, Field } from "../../../components/ui";
-import { amountProblem } from "../../../lib/decimalAmount";
+import { amountProblem, typedAmount } from "../../../lib/decimalAmount";
 import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { boxText, readTypedAmount, shownBoxText } from "../../../lib/typedNumber";
 import { useSpaceCurrency } from "../../../lib/useSpaceCurrency";
-import { formatMoney } from "../../../lib/money";
+import { currencyExponent, formatMoney } from "../../../lib/money";
 import { fundraisingError, sponsorApi, sponsorKeys, type Tier } from "./staffSponsorsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
@@ -35,6 +35,9 @@ function TierPerks({ makerspaceId, tier, perks, canRecord, onEdit }: {
     {add.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(add.error)}</p> : null}
   </div></Card>;
 }
+
+/** The stored amount as this language types it: "1.500" dinars is "1,500" in German, which the reader knows (review B-2). */
+const shownAmount = ({ amount, currency }: Tier) => amount && currency ? typedAmount(amount, currencyExponent(currency)) : amount ?? "";
 
 /** Tiers group sponsors; a tier's perks are copied onto each of its sponsors as their own checklist. */
 export function TiersEditor({ makerspaceId, canRecord }: { makerspaceId: number; canRecord: boolean }) {
@@ -67,7 +70,7 @@ export function TiersEditor({ makerspaceId, canRecord }: { makerspaceId: number;
     <ErrorBlock error={perks.error} resource={t`Sponsor perks`} onRetry={() => void perks.refetch()} />
     {tiers.data && !tiers.data.length ? <EmptyState message={t`No tiers yet. Tiers are optional.`} /> : null}
     {tiers.data?.map(tier => <TierPerks key={tier.id} makerspaceId={makerspaceId} tier={tier} perks={templates(tier.id)}
-      canRecord={canRecord} onEdit={() => { create.reset(); setEditing(tier.id); setForm({ name: tier.name, rank: String(tier.rank), amount: tier.amount ?? "", description: tier.description });
+      canRecord={canRecord} onEdit={() => { create.reset(); setEditing(tier.id); setForm({ name: tier.name, rank: String(tier.rank), amount: shownAmount(tier), description: tier.description });
         nameBox.current?.focus(); }} />)}
     {canRecord ? <form className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr] sm:items-end" aria-label={editing ? t`Edit tier` : t`New tier`}
       onSubmit={event => { event.preventDefault(); if (rank.value !== null && !amountBad) create.mutate(); }}>

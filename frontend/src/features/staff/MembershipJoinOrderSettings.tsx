@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { NumberInput, OptionalNumberInput } from "../../components/ui/NumberInput";
+import { hasBlankNumber, NumberInput, OptionalNumberInput } from "../../components/ui/NumberInput";
 import type { AdmissionSettings, AutoApprovalCondition, JoinOrder } from "../members/membershipAdmissionApi";
 import { AutoApprovalTargetConditions } from "./AutoApprovalTargetConditions";
 
@@ -41,6 +41,9 @@ export function MembershipJoinOrderSettings({ value, features, onChange, makersp
     const { form_due_days, ...rest } = value;
     onChange({ ...rest, join_order, ...(Number.isNaN(form_due_days) ? {} : { form_due_days }) });
   };
+  // An age box that holds no clear number must not be saved as "no limit" once this switch hides it (review B-1).
+  const setAutoApprove = (auto_approve: boolean) => onChange({ ...value, auto_approve,
+    ...(hasBlankNumber([age?.min, age?.max]) ? { auto_approval_conditions: conditions.filter((item) => item !== age) } : {}) });
   return <>
     {features.includes("membership.join_order") ? <fieldset className="grid gap-3 rounded border border-line p-3">
       <legend className="text-sm font-semibold text-ink">{t`Join order`}</legend>
@@ -56,7 +59,7 @@ export function MembershipJoinOrderSettings({ value, features, onChange, makersp
     {features.includes("membership.auto_approval") ? <fieldset className="grid gap-3 rounded border border-line p-3">
       <legend className="text-sm font-semibold text-ink">{t`Automatic approval`}</legend>
       <label className="min-h-11 flex gap-2 text-sm text-ink"><input type="checkbox" checked={Boolean(value.auto_approve)}
-        onChange={(event) => onChange({ ...value, auto_approve: event.target.checked })} />{t`Approve applications automatically when all conditions below hold`}</label>
+        onChange={(event) => setAutoApprove(event.target.checked)} />{t`Approve applications automatically when all conditions below hold`}</label>
       {value.auto_approve ? <>
         {SIMPLE_CONDITIONS.map((item) => <label key={item.type} className="min-h-11 flex gap-2 text-sm text-ink">
           <input type="checkbox" checked={conditions.some((entry) => entry.type === item.type)}

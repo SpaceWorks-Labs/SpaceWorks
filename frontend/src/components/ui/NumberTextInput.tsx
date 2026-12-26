@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
-import { useState, type InputHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import { amountProblem } from "../../lib/decimalAmount";
-import { boxText, readTypedAmount, readTypedNumber, shownBoxText } from "../../lib/typedNumber";
+import { boxText, readTypedAmount, readTypedNumber, refusedText, shownBoxText } from "../../lib/typedNumber";
 
 /** What is wrong with a box's text, or null. An empty box is no problem here: a box that needs a number is `required`. */
 export function numberTextProblem(text: string, kind: { money: true; currency?: string } | { decimals: number }): string | null {
@@ -15,8 +15,9 @@ export function numberTextProblem(text: string, kind: { money: true; currency?: 
  * text: "1e3", "1.000" dollars and text the browser could not read make the box invalid, so its form is not sent and
  * the text is never saved as something else. What passes is already the exact number, so the draft can be sent as it is.
  * A screen that saves without a form also checks `numberTextProblem`. Give `money` for an amount (with the currency when
- * the screen knows it), or `decimals`. A plain decimal the person did not type here is the stored
- * value, also when it arrives after the box was drawn, and is always accepted.
+ * the screen knows it), or `decimals`. A plain decimal the person did not type is the stored value, also when it
+ * arrives after the box was drawn, and is always accepted. Refused text goes into the draft with the "unreadable" mark
+ * (`refusedText`), so a box that is hidden and shown again still refuses it, and it is never sent as an amount (review B-1).
  */
 export function NumberTextInput({ value: given, onChange, money = false, currency, decimals = 0, className = "desk-input", ...rest }:
   Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
@@ -24,9 +25,18 @@ export function NumberTextInput({ value: given, onChange, money = false, currenc
   }) {
   const value = given ?? ""; // an older stored record may lack the field: an empty box
   const [typed, setTyped] = useState<string | null>(null);
-  const stored = value !== typed && /^(?:-?[0-9]+(?:\.[0-9]+)?)?$/.test(value);
-  const problem = stored ? null : numberTextProblem(value, money ? { money, currency } : { decimals });
-  return <input step={money || decimals ? "any" : undefined} min={money ? 0 : undefined} {...rest} className={className} type="number" value={shownBoxText(value)}
+  const problemOf = (text: string) => numberTextProblem(text, money ? { money, currency } : { decimals });
+  const shown = shownBoxText(value), marked = shown !== value;
+  const stored = !marked && value !== typed && /^(?:-?[0-9]+(?:\.[0-9]+)?)?$/.test(value);
+  const problem = stored ? null : problemOf(shown || value);
+  // Another currency can make typed text clear or unclear: the draft's mark follows.
+  const due = stored ? value : problem ? refusedText(shown) : shown;
+  const report = useRef(onChange); report.current = onChange;
+  useEffect(() => { if (due !== value) report.current(due); }, [due, value]);
+  return <input step={money || decimals ? "any" : undefined} min={money ? 0 : undefined} {...rest} className={className} type="number" value={shown}
     ref={box => { box?.setCustomValidity(problem ?? ""); }} aria-invalid={problem ? true : rest["aria-invalid"]}
-    data-number-blank={problem ? "unreadable" : undefined} onChange={event => { const text = boxText(event.target); setTyped(text); onChange(text); }} />;
+    data-number-blank={problem ? "unreadable" : undefined} onChange={event => {
+      const next = boxText(event.target); setTyped(shownBoxText(next));
+      onChange(problemOf(next) ? refusedText(next) : next);
+    }} />;
 }

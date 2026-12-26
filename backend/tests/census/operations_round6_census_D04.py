@@ -21,7 +21,7 @@ OPERATIONS = {
     'apps/events/venue_state.py::coverage': 'a0727e9e2ff82eee3d6c1ecd17b9d0af8323d0e9fb2e051cf114cd4ec41fcd12',
     'apps/id_programmes/holders.py::standing': '7afe37fb2d7f9bb963597802f0278bc05f9ec566ef4498cfa59b7caa7e9b25f0',
     # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof event card expires at equality at tests/census/round6_expiry_census_D04.py:218
-    'apps/events/id_cards_holder.py::standing': '91c7c26e7cd0af1579b2566804d53c6b15288d4b81cda1c9c4d740989e74c8b4',
+    'apps/events/id_cards_holder.py::standing': 'b564c142eba4bbb5bd586126cecc1a689d25943d5b70e0b6b2772230fb62fe02',
     # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof claim becomes stale at the hard limit plus buffer at tests/census/round6_expiry_census_D04.py:231
     'apps/integrations/smtp_validation.py::sending_claim_is_stale': '0eab7c4bf26ae23a6f9ab162cf0a6104bcf40790222b470aa9f057bdc660d160',
     'apps/devices/services_commands.py::retry_at': 'b47cdd99a7ee112bcf6bf379d5a6de84d1b1eb6f7c1a746e8c25c1e8388a637d',

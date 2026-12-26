@@ -61,7 +61,7 @@ def ticket_values(registration):
     event = registration.event
     return {"name": registration.name, "event": event.title, "number": f"EV-{event.pk}-{registration.pk}",
             "plan": registration.ticket_type.name if registration.ticket_type_id else "Ticket",
-            "valid_until": fmt_date(event.ends_at, makerspace=event.makerspace),
+            "valid_until": fmt_date(_event_local(event, event.ends_at)),
             "issued_on": fmt_date(registration.created_at, makerspace=event.makerspace),
             "space": event.makerspace.name,
             "role": crew_labels(event, [registration.pk]).get(registration.pk, "Attendee"),

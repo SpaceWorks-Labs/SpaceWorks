@@ -38,11 +38,6 @@ def seed_member_event(space):
     space._d13_event = make_event(space, registration_audience='members')
 
 
-def _own_membership(space, key):
-    from apps.makerspaces.self_service_access import own_membership
-    return gated(lambda: own_membership(space._d13_member.user, space.pk), key)
-
-
 def _card_issue(space, key):
     from django.db import transaction
     from apps.card_designs.staff_card_services import issue
@@ -176,9 +171,6 @@ L4 = ('feature:membership.admission_tools', 'feature:membership.erasure', 'featu
 CONSUMABLES = 'feature:inventory.consumables'
 ADMIN = APPS + 'admin_api/serializers_inventory_products.py'
 CASES = {
-    'r18_own_membership': space_case(APPS + 'makerspaces/self_service_access.py', 'own_membership',
-                                     ('member_accounts',), _own_membership, modules=('membership',),
-                                     features=('membership.self_service',), seed=seed_member),
     'r18_card_issue': space_case(APPS + 'card_designs/staff_card_services.py', 'issue', ('membership',), _card_issue,
                                  seed=seed_member),
     'r18_template_live': value_case(APPS + 'integrations/notification_catalog_money.py', 'template_live',

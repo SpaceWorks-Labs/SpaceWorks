@@ -60,7 +60,7 @@ def _check_out(space, key):
 def _maintenance_link(space, key):
     from apps.bookings.admission_readiness import _maintenance_link
     checks = [{'code': 'machine_repair', 'state': 'd13-blocked'}]
-    return sentinel(lambda: _maintenance_link(actor(), ns(makerspace=fresh(space), pk=1), checks), None)
+    return sentinel(lambda: _maintenance_link(actor(), ns(makerspace=fresh(space), pk=1, is_active=True), checks), None)
 
 
 def _loan_due(space, key):

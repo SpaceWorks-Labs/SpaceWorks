@@ -13,8 +13,21 @@ def _slack(space, key):
 
 
 def _closed_notice(space, key):
+    from unittest import mock
+    from apps.makerspaces import folded_capabilities
     from apps.makerspaces.closed_notice import save_notice
-    return gated(lambda: save_notice(actor(), fresh(space), {}), key)
+
+    def save():
+        return save_notice(actor(), fresh(space), {'public_closed_notice': ''})
+
+    def switched_off_after_admission():
+        # Only the re-check under the row lock answers: the switch went off after the first read.
+        with mock.patch.object(folded_capabilities, 'require_capability'):
+            return save()
+
+    first = gated(save, key)
+    assert gated(switched_off_after_admission, key) == first
+    return first
 
 
 def _loan_policy(space, key):
@@ -111,8 +124,13 @@ def _donation_member_space(space, key):
 
 
 def _subject_makerspace(space, key):
+    from types import SimpleNamespace
     from apps.data_export.subject_views import SubjectExportBaseView
-    return gated(lambda: SubjectExportBaseView().makerspace(request_of(), space.pk), key)
+    from tests.census.r18_support_census_D13 import member_row
+    view = SubjectExportBaseView()
+    view.kwargs = {}
+    request = SimpleNamespace(user=member_row(space).user)  # the view answers only a person who was a member here
+    return gated(lambda: view.makerspace(request, space.pk), key)
 
 
 def _subject_create(space, key):

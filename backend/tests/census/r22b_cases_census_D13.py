@@ -99,7 +99,7 @@ def _announce(space, key):
     from tests.census.r18_support_census_D13 import touched
     now = timezone.now()
     notice = ns(pinned=True, announced_at=None, starts_at=now - timedelta(days=1), title='t', body='b', pk=0,
-                save=lambda **kwargs: None)
+                removed_at=None, ends_at=None, unit_id=None, save=lambda **kwargs: None)
     return touched(lambda: _announce_if_due(actor(), fresh(space), notice, now),
                    MemberBroadcast._meta.db_table, 'apps.notifications.notices')
 

@@ -81,8 +81,12 @@ def set_feature(space, key, on):
     rows = AuditLog.objects.filter(makerspace=space, action="makerspace.features_changed")
     before = set(rows.values_list("pk", flat=True))
     all_before = set(AuditLog.objects.values_list("pk", flat=True))
-    response = space._d13_settings_client.patch(reverse("admin-makerspace", args=[space.pk]),
-                                    {"enabled_features": sorted(features)}, format="json")
+    url, body = reverse("admin-makerspace", args=[space.pk]), {"enabled_features": sorted(features)}
+    response = space._d13_settings_client.patch(url, body, format="json")
+    if response.status_code == 409 and response.data.get("code") == "staff_limits_confirmation_required":
+        # Decision 2200: a change that lifts a limit on staff is sent again with what the person was shown.
+        body = {**body, "confirm_staff_limits": True, "staff_limits_shown": response.data["staff_limits"]}
+        response = space._d13_settings_client.patch(url, body, format="json")
     assert response.status_code == 200, (response.status_code, getattr(response, "data", None))
     space.refresh_from_db()
     assert sorted(space.enabled_features) == sorted(features)

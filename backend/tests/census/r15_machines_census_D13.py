@@ -17,6 +17,25 @@ def _pk(space):
     return (space.pk,)
 
 
+def seed_outsider(space):
+    """Staff here who may not see machines: the list's other switch line answers only such a caller."""
+    from tests.census.r17_support_census_D13 import made_staff
+    made_staff(space, 'inventory_manager')
+
+
+def _types_list(space, key):
+    """Both callers: the list reads its switch before refusing staff without machines, and for everyone else."""
+    from django.urls import reverse
+    from tests.census.r15_support_census_D13 import _refusal
+    from tests.return_helpers import authenticated_client
+    response = authenticated_client(space._d13_staff).get(reverse('admin-machine-types', args=[space.pk]))
+    closed = response.status_code == 404 and _refusal(response.data, key)
+    assert closed or response.status_code == 403, response.status_code  # never a list
+    root = http_gated(space, key, 'get', 'admin-machine-types', (space.pk,))
+    assert (root == 'refused') == closed, (root, response.status_code)
+    return root
+
+
 def _machine_pk(space):
     return (machine_row(space).pk,)
 
@@ -92,9 +111,10 @@ CASES = {
     'machines_list': space_case(ADMIN + 'views_machines.py', 'MachineListCreateView.get', MACHINES,
                                 _http('get', 'admin-machines', _pk)),
     'machine_types_list': space_case(ADMIN + 'views_machine_types.py', 'MachineTypeListCreateView.get', MACHINES,
-                                     _http('get', 'admin-machine-types', _pk)),
+                                     _types_list, seed=seed_outsider),
     'machine_types_create': space_case(ADMIN + 'views_machine_types.py', 'MachineTypeListCreateView.post', MACHINES,
-                                       _http('post', 'admin-machine-types', _pk)),
+                                       _http('post', 'admin-machine-types', _pk,
+                                             {'name': 'D13 type', 'slug': 'd13-type'})),
     'machine_type_patch': space_case(ADMIN + 'views_machine_types.py', 'MachineTypeDetailView.patch', MACHINES,
                                      _http('patch', 'admin-machine-type-detail', lambda s: (s.pk, 1))),
     'operator_candidates': space_case(ADMIN + 'views_machine_candidates.py', 'MachineOperatorCandidatesView.get',

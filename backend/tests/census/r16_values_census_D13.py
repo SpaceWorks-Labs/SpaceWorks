@@ -78,7 +78,7 @@ def _digest_due(space, key):
 
 def _pay_links(space, key):
     from apps.payments.payment_rows_l5 import staff_row_context
-    return space.pk in staff_row_context([SimpleNamespace(pk=0, makerspace_id=space.pk)])['pay_links']
+    return space.pk in staff_row_context([SimpleNamespace(pk=0, makerspace_id=space.pk, member_id=None)])['pay_links']
 
 
 def _offline_claims(space, key):

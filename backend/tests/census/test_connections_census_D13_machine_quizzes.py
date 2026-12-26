@@ -58,7 +58,8 @@ def test_quiz_readers_apply_each_switch_without_changing_a_machine_or_attempt(up
         choices = {"count": int(enabled), "next": None, "previous": None,
                    "results": [quiz_item] if enabled else [], **setting}
         test = {"machine_id": machine.pk, "machine_name": machine.name,
-                "quiz_title": quiz.title if enabled else None, "passed": enabled}
+                "quiz_title": quiz.title if enabled else None,
+                "quiz_id": quiz.pk if enabled else None, "passed": enabled}
         return ((200, None), choices, (200, None) if enabled else (404, off_code),
                 setting if enabled else None, (200, None),
                 {"required_quiz": None, "quizzes_enabled": enabled}, [test],

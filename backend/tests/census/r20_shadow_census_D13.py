@@ -56,5 +56,12 @@ BORROWING_PROOF = ('tests/census/test_connections_census_D13_borrowing_history.p
                    'test_history_keeps_an_item_still_held_while_lending_is_off')
 
 
+# Its guard for `membership`, which requires these accounts, sits in the function it calls: a test of its own.
+OWN = ('apps/makerspaces/self_service_access.py', 'own_membership', 'member_accounts')
+OWN_PROOF = ('tests/census/test_connections_census_D13_own_membership.py::'
+             'test_own_membership_needs_member_accounts_even_where_membership_stayed_on')
+
+
 def shadow_proofs():
-    return {**{(*case.reader, key): SHADOW for (_, key), case in shadow_cases().items()}, BORROWING: BORROWING_PROOF}
+    return {**{(*case.reader, key): SHADOW for (_, key), case in shadow_cases().items()},
+            BORROWING: BORROWING_PROOF, OWN: OWN_PROOF}

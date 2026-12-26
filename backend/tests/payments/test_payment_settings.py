@@ -160,7 +160,7 @@ def test_superadmin_updates_platform_connect_settings_without_secret_leakage(set
     assert denied.get(url, HTTP_HOST="localhost").status_code == 403
 
     client = APIClient()
-    client.force_authenticate(superadmin)
+    force_recent_authenticate(client, superadmin)
     response = client.patch(
         url,
         {

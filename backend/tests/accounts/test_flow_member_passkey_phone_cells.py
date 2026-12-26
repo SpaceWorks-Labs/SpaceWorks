@@ -11,6 +11,7 @@ from apps.accounts.models import User
 from apps.accounts.models_webauthn import WebAuthnCredential
 from apps.audit.models import AuditLog
 from tests.accounts.test_passkey_rp_id import origins, register, session  # noqa: F401
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.accounts.test_phone_auth_p8 import UNLINK, sms_on  # noqa: F401
 from tests.return_helpers import make_user
 
@@ -68,6 +69,8 @@ def test_unlinking_a_number_that_was_never_linked_is_idempotent(sms_on):  # noqa
     assert user.phone_e164 == ""
     client = APIClient()
     client.force_authenticate(user=user)
+    assert client.delete(UNLINK).status_code == 403  # a way to sign in changes only after a fresh proof
+    force_recent_authenticate(client, user)
     assert client.delete(UNLINK).status_code == 200
     user.refresh_from_db()
     assert user.phone_e164 == "" and user.phone_verified_at is None

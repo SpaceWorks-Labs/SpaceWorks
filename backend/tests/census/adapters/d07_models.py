@@ -33,10 +33,13 @@ def model_reference(node, namespace, assignments, seen=frozenset()):
             field = None
         return field.related_model if field is not None and field.is_relation else owner
     if isinstance(node, ast.IfExp):
-        # `Model.objects.select_for_update() if lock else Model.objects`: both
-        # branches name one model, so the lookup's model is known either way.
+        # `Model.objects.select_for_update() if lock else Model.objects`: both branches name one model.
         branches = {model_reference(item, namespace, assignments, seen) for item in (node.body, node.orelse)}
         return branches.pop() if len(branches) == 1 else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.BitOr, ast.BitAnd)):
+        # `own | Model.objects.filter(...)`: Django joins two querysets of one model only, so one readable side is enough.
+        sides = {model_reference(item, namespace, assignments, seen) for item in (node.left, node.right)} - {None}
+        return sides.pop() if len(sides) == 1 else None
     if isinstance(node, ast.Call):
         value = model_reference(node.func, namespace, assignments, seen)
         if value is not None:

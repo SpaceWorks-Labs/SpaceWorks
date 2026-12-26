@@ -161,8 +161,6 @@
   "test_inv_lane_d_02_D07::test_lane_d_slot_case": [
    "browser-admin-event-stage-file-download@@GET@@/api/v1/admin/events/<int:pk>/stage-files/<int:asset_id>/download/@@asset_id",
    "browser-admin-event-stage-file-download@@GET@@/api/v1/admin/events/<int:pk>/stage-files/<int:asset_id>/download/@@pk",
-   "browser-admin-event-stage-form-detail@@GET@@/api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/@@stage_form_id",
-   "browser-admin-event-stage-response-detail@@GET@@/api/v1/admin/events/<int:pk>/stage-responses/<int:response_id>/@@response_id",
    "browser-admin-event-stage-response-finance-detail@@GET@@/api/v1/admin/events/<int:pk>/stage-responses/<int:response_id>/finance/@@response_id",
    "browser-admin-machine-job-consumables@@GET@@/api/v1/admin/makerspaces/<int:makerspace_id>/machine-jobs/<int:pk>/consumables@@pk",
    "browser-admin-machine-job-consumables@@POST@@/api/v1/admin/makerspaces/<int:makerspace_id>/machine-jobs/<int:pk>/consumables@@pk",
@@ -205,8 +203,6 @@
    "browser-selfhost-move-download@@GET@@/api/v1/backups/selfhost-moves/<uuid:pk>/<str:token>@@pk",
    "native-admin-event-stage-file-download@@GET@@/api/v1/admin/events/<int:pk>/stage-files/<int:asset_id>/download/@@asset_id",
    "native-admin-event-stage-file-download@@GET@@/api/v1/admin/events/<int:pk>/stage-files/<int:asset_id>/download/@@pk",
-   "native-admin-event-stage-form-detail@@GET@@/api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/@@stage_form_id",
-   "native-admin-event-stage-response-detail@@GET@@/api/v1/admin/events/<int:pk>/stage-responses/<int:response_id>/@@response_id",
    "native-admin-event-stage-response-finance-detail@@GET@@/api/v1/admin/events/<int:pk>/stage-responses/<int:response_id>/finance/@@response_id",
    "native-admin-machine-job-consumables@@GET@@/api/v1/admin/makerspaces/<int:makerspace_id>/machine-jobs/<int:pk>/consumables@@pk",
    "native-admin-machine-job-consumables@@POST@@/api/v1/admin/makerspaces/<int:makerspace_id>/machine-jobs/<int:pk>/consumables@@pk",

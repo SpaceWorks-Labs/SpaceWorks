@@ -233,3 +233,11 @@ def test_model_reference_resolves_conditional_querysets_and_related_managers():
     assignments = {"page": ast.parse("EventPage.objects.get(pk=1)").body[0].value}
     assert model_reference(ast.parse("page.assets").body[0].value, namespace, assignments) is EventPageAsset
     assert model_reference(ast.parse("EventPage.objects").body[0].value, namespace, {}) is EventPage
+    # `own | shared`: Django joins querysets of one model only; two different ones stay unknown.
+    joined = ast.parse("rows | EventPage.objects.filter(pk=1)").body[0].value
+    assert model_reference(joined, namespace, {}) is EventPage
+    assert model_reference(ast.parse("EventPage.objects.all() | EventPageAsset.objects.all()").body[0].value, namespace, {}) is None
+    from apps.machines.models import MachineType
+    from apps.machines.views_member_type_guide import MemberTypeGuideView
+    from tests.census.adapters.d07_source import selector_models
+    assert selector_models(MemberTypeGuideView.get, "type_id", MemberTypeGuideView) == {MachineType}

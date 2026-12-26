@@ -98,3 +98,17 @@ it.each([["refused", true], ["saved", false]])("text typed while the choice is %
   expect(Object.values({ ...localStorage })).toContain("de");
   done();
 });
+
+it("keeps the language and the typed text guarded when the new texts cannot be loaded", async () => {
+  vi.resetModules();
+  vi.doMock("../../locales/de/messages.po", () => { throw new TypeError("Failed to fetch dynamically imported module"); });
+  const { applyLanguage, savingLanguage } = await import("./languageSave");
+  const { toastStore } = await import("../ui/toastStore");
+  const applying = applyLanguage("de");
+  expect(savingLanguage()).toEqual({ code: "de" }); // The switcher shows the choice and "Saving" meanwhile.
+  expect(await applying).toBe(false);
+  expect(savingLanguage()).toBeNull();
+  expect(lang()).toBe("en");
+  expect(toastStore.snapshot().map((toast) => toast.message).join()).toMatch(/could not be loaded, so your language stays/);
+  vi.doUnmock("../../locales/de/messages.po");
+});

@@ -10,7 +10,7 @@ describe("static import graph", () => {
   });
 
   it("keeps the kiosk desk, the scanner and the request panel out of every page's first load", () => {
-    const files = staticImports("main.tsx");
+    const files = staticImports("startApp.tsx");
     expect(files).toContain("AppRoutes.tsx");
     for (const file of ["features/kiosk/ScannerPage.tsx", "features/kiosk/PublicDeskKioskPage.tsx",
       "features/inventory/PublicRequestPanel.tsx"]) expect(files).not.toContain(file);
@@ -27,5 +27,10 @@ describe("static import graph", () => {
     expect(files).toContain("features/members/memberPanels.tsx");
     for (const file of ["features/members/PartnerEvents.tsx", "features/members/MemberProfilePanel.tsx",
       "features/profile/edit/GlobalProfileEditor.tsx", "features/bookings/MyBookings.tsx"]) expect(files).not.toContain(file);
+  });
+
+  it("starts the app after the language, so no label is fixed in English for a German reader", () => {
+    expect(staticImports("main.tsx").filter((file) => /\.tsx?$/.test(file)).sort())
+      .toEqual(["generated/locales.ts", "lib/i18n.ts", "lib/safeStorage.ts", "lib/startProblem.ts", "main.tsx"]);
   });
 });

@@ -18,14 +18,16 @@ const SAVE_WAIT_MS = 3000;
 const NOTICE_KEY = "spaceworks.locale.unsaved";
 const listeners = new Set<() => void>();
 let wanted: Choice | null = null;
+/** The choice whose texts are being downloaded. */
+let loading: Choice | null = null;
 
 function setWanted(next: Choice | null) {
   wanted = next;
   listeners.forEach((listener) => listener());
 }
 
-/** The choice being saved now, for `useSyncExternalStore`. */
-export const savingLanguage = () => wanted;
+/** The choice being saved or downloaded now, for `useSyncExternalStore`. */
+export const savingLanguage = () => wanted ?? loading;
 export function onSavingLanguage(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -63,6 +65,19 @@ function tell(choice: Choice, problem: Problem, save: SaveLanguage) {
 
 export const languageLeaveText = () => t`Changing the language reloads this page. Your unsaved changes will be lost.`;
 
+/** Applies a choice, which downloads its texts first. When that fails the language stays, and this says so. */
+export async function applyLanguage(code: LocaleCode | null): Promise<boolean> {
+  const mine = { code };
+  const show = (choice: Choice | null) => { loading = choice; listeners.forEach((listener) => listener()); };
+  show(mine);
+  const applied = await setExplicitLocale(code);
+  if (loading === mine) show(null);
+  if (applied) return true;
+  resumeUnsavedWork(); // The page is not drawn anew, so typed text counts again.
+  toast(t`This language could not be loaded, so your language stays as it is. Check your connection and choose it again.`, { tone: "error" });
+  return false;
+}
+
 /** Saves the choice, then applies it. "Use the space's default" (null) applies only once the account has it. */
 export async function chooseLanguage(code: LocaleCode | null, save: SaveLanguage): Promise<boolean> {
   const alreadySaving = wanted !== null;
@@ -85,7 +100,10 @@ export async function chooseLanguage(code: LocaleCode | null, save: SaveLanguage
   if (choice.code !== null || !told) leaveThen(() => {
     // Only a page that really reloads keeps the note: after "Keep editing" it would be told much later (screens-06-r3 F5).
     if (told && reloads) writeSession(NOTICE_KEY, JSON.stringify({ code: choice.code, problem: told }));
-    setExplicitLocale(choice.code);
+    void applyLanguage(choice.code).then((applied) => {
+      if (!applied) removeSession(NOTICE_KEY);
+      if (!applied && told && reloads) tell(choice, told, save);
+    });
   }, { message: languageLeaveText(), stay: () => {
     keepLocaleForNextLoad(choice.code);
     toast(t`Your new language applies the next time this page loads.`);

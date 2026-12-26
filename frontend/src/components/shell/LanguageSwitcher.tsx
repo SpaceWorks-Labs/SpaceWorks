@@ -8,10 +8,10 @@ import { t } from "@lingui/core/macro";
 import { Languages } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { SUPPORTED_LOCALES, type LocaleCode } from "../../generated/locales";
-import { activeLocale, localeSource, onLocaleChange, setExplicitLocale } from "../../lib/i18n";
+import { activeLocale, localeSource, onLocaleChange } from "../../lib/i18n";
 import { leaveThen, releaseUnsavedWork } from "../../lib/unsavedWork";
 import { LiveStatus } from "../ui/LiveStatus";
-import { chooseLanguage, languageLeaveText, onSavingLanguage, savingLanguage, type SaveLanguage } from "./languageSave";
+import { applyLanguage, chooseLanguage, languageLeaveText, onSavingLanguage, savingLanguage, type SaveLanguage } from "./languageSave";
 import { focusRing } from "./types";
 
 type Choice = { code: LocaleCode | null; label: string };
@@ -39,7 +39,7 @@ export function LanguageSwitcher({ variant = "menu", onPersist }: Props) {
   // Another language draws the whole page anew, so typed text is asked about before anything is saved or changed.
   const choose = (next: LocaleCode | null) => leaveThen(() => {
     releaseUnsavedWork(); // Agreed to be lost. Text typed while the choice is being saved counts again.
-    if (onPersist) void chooseLanguage(next, onPersist); else setExplicitLocale(next);
+    if (onPersist) void chooseLanguage(next, onPersist); else void applyLanguage(next);
   }, { message: languageLeaveText() });
   const current = LOCALES.find((locale) => locale.code === code)?.label ?? code;
   if (variant === "select") {

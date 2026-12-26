@@ -6,16 +6,18 @@
 // (`makerspace`), then `en` (`system`). Only an explicit choice is ever sent as
 // `X-SpaceWorks-Locale`; the effective locale always travels as `Accept-Language`.
 //
-// This module activates Lingui when it is first imported, so `main.tsx` imports it before
-// anything that renders text. Copy evaluated at module load (labels in a constant) keeps the
-// locale it loaded in; a change of effective locale therefore reloads the page once, and the
-// last effective locale is remembered so the next load starts in it. `reloadMay` prevents a reload loop.
+// This module activates English when it is first imported. Every page entry then calls `startLocale()`, which
+// loads the one catalogue its start language needs, and imports the app only after that. Copy evaluated at
+// module load (labels in a constant) keeps the locale it loaded in; a change of effective locale therefore
+// reloads the page once, and the last effective locale is remembered so the next load starts in it.
+// `reloadMay` prevents a reload loop.
 //
 // English, the source locale, ships no catalogue: the macros keep each message beside its
 // id (vite.config.ts `descriptorFields: "message"`), so English renders from the code that is
 // already in each lazy chunk, compiled once per message. Any other locale's compiled
-// catalogue (German today) is bundled eagerly, so activation stays synchronous. A text without a
-// translation shows in English.
+// catalogue (German: 590 kB gzip) is a chunk of its own that only its readers download (decision 2372). One that
+// cannot be loaded is skipped, so the page is in English and not blank, and the next load tries again. A text
+// without a translation shows in English.
 import { i18n, type Messages } from "@lingui/core";
 import { compileMessage } from "@lingui/message-utils/compileMessage";
 import { SUPPORTED_LOCALES, SYSTEM_LOCALE, type LocaleCode } from "../generated/locales";
@@ -24,8 +26,10 @@ import { readSession, readStorage, removeStorage, writeSession, writeStorage } f
 export type LocaleSource = "explicit" | "user" | "makerspace" | "system";
 
 const CATALOGS = import.meta.glob<{ messages: Messages }>(
-  ["../locales/*/messages.po", "!../locales/en/messages.po"], { eager: true },
+  ["../locales/*/messages.po", "!../locales/en/messages.po"],
 );
+/** The longest a page waits for its language before it goes on in English. */
+const CATALOGUE_WAIT_MS = 15_000;
 const EXPLICIT_KEY = "spaceworks.locale";
 const EFFECTIVE_KEY = "spaceworks.locale.effective";
 /** "user" when the remembered locale was the account's: the space's default, which answers first, must not undo it. */
@@ -58,16 +62,21 @@ let userLocale: LocaleCode | null = readStorage(EFFECTIVE_SOURCE_KEY) === "user"
 let makerspaceLocale: LocaleCode | null = null;
 const listeners = new Set<() => void>();
 
+/** Languages whose texts this page has, and those it tried in vain. */
+const ready = new Set<LocaleCode>([SYSTEM_LOCALE]);
+const unavailable = new Set<LocaleCode>();
+const usable = (code: LocaleCode | null): code is LocaleCode => code !== null && !unavailable.has(code);
+
 function resolveLocale(): { code: LocaleCode; source: LocaleSource } {
-  if (explicit) return { code: explicit, source: "explicit" };
-  if (userLocale) return { code: userLocale, source: "user" };
-  if (makerspaceLocale) return { code: makerspaceLocale, source: "makerspace" };
+  if (usable(explicit)) return { code: explicit, source: "explicit" };
+  if (usable(userLocale)) return { code: userLocale, source: "user" };
+  if (usable(makerspaceLocale)) return { code: makerspaceLocale, source: "makerspace" };
   return { code: SYSTEM_LOCALE, source: "system" };
 }
 
 let current = resolveLocale();
-// Before session/bootstrap data arrives, start in the last effective locale.
-const startup: LocaleCode = explicit ?? canonicalLocale(readStorage(EFFECTIVE_KEY)) ?? SYSTEM_LOCALE;
+/** The language this page started in: labels fixed at module load are in it. */
+let startup: LocaleCode = SYSTEM_LOCALE;
 const compiled = new Map<string, ReturnType<typeof compileMessage>>();
 i18n.setMessagesCompiler((message) => {
   let result = compiled.get(message);
@@ -75,11 +84,41 @@ i18n.setMessagesCompiler((message) => {
   return result;
 });
 
-const catalog = (code: LocaleCode): Messages => CATALOGS[`../locales/${code}/messages.po`]?.messages ?? {};
-
-for (const code of CODES as LocaleCode[]) i18n.load(code, catalog(code));
+for (const code of CODES as LocaleCode[]) i18n.load(code, {});
 i18n.activate(startup);
 applyDocumentLocale(startup);
+
+/** Loads a language's texts once. False when they cannot be had now (offline, an old page after an update). */
+async function loadCatalogue(code: LocaleCode): Promise<boolean> {
+  if (ready.has(code)) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const loading = CATALOGS[`../locales/${code}/messages.po`]?.();
+    const late = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("late")), CATALOGUE_WAIT_MS); });
+    if (loading) i18n.load(code, (await Promise.race([loading, late])).messages);
+    ready.add(code);
+    unavailable.delete(code);
+    return true;
+  } catch {
+    unavailable.add(code);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * For a page's entry file: resolves when the texts of the start language are active. Import the app after it, so that
+ * labels fixed at module load are in that language too. Never rejects.
+ */
+export async function startLocale(): Promise<void> {
+  // Before session/bootstrap data arrives, start in the last effective locale.
+  const wanted = explicit ?? canonicalLocale(readStorage(EFFECTIVE_KEY)) ?? SYSTEM_LOCALE;
+  if (!await loadCatalogue(wanted)) current = resolveLocale();
+  else startup = wanted;
+  i18n.activate(startup);
+  applyDocumentLocale(startup);
+}
 
 /** `<html lang dir>` follows the rendered language, so screen readers pronounce it correctly (WCAG 3.1.1). */
 function applyDocumentLocale(code: LocaleCode) {
@@ -102,8 +141,16 @@ function reloadMay(next: { code: LocaleCode; source: LocaleSource }): boolean {
   return writeSession(RELOADED_KEY, String(Date.now()));
 }
 
+let latestChange = 0;
+
 function recompute() {
   const next = resolveLocale();
+  const change = ++latestChange;
+  if (!ready.has(next.code)) {
+    // The page keeps its language until the new one is here; without it, the next candidate counts.
+    void loadCatalogue(next.code).then(() => { if (change === latestChange) recompute(); });
+    return;
+  }
   const changed = next.code !== current.code || next.source !== current.source;
   current = next;
   if (!changed) return;
@@ -127,10 +174,21 @@ export function onLocaleChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** A deliberate in-app choice (`null` clears it and drops `?lang=` from the URL). */
-export function setExplicitLocale(code: string | null) {
+let latestChoice = 0;
+
+/**
+ * A deliberate in-app choice (`null` clears it and drops `?lang=` from the URL). Its texts are loaded first; when they
+ * cannot be, the answer is false and nothing has changed.
+ */
+export async function setExplicitLocale(code: string | null): Promise<boolean> {
   const next = code === null ? null : canonicalLocale(code);
-  if (code !== null && next === null) return;
+  if (code !== null && next === null) return true;
+  const choice = ++latestChoice;
+  if (next && !ready.has(next)) {
+    const loaded = await loadCatalogue(next);
+    if (choice !== latestChoice) return true; // A newer choice counts.
+    if (!loaded) return false;
+  }
   explicit = next;
   if (next) {
     writeStorage(EXPLICIT_KEY, next);
@@ -147,6 +205,7 @@ export function setExplicitLocale(code: string | null) {
     }
   }
   recompute();
+  return true;
 }
 
 /** The choice of someone who wants to finish typing first: this page keeps its language, the next load has the new one. */

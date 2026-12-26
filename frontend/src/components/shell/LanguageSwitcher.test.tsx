@@ -52,7 +52,8 @@ describe("LanguageSwitcher", () => {
     expect(field).toHaveValue("de");
     expect(document.documentElement.lang).toBe("en");
     await act(async () => saved());
-    expect(document.documentElement.lang).toBe("de");
+    // The switch waits for the language's texts, which are downloaded first (decision 2372).
+    await waitFor(() => expect(document.documentElement.lang).toBe("de"), { timeout: 10_000 });
 
     vi.useFakeTimers();
     try {

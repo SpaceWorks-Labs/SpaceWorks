@@ -26,6 +26,8 @@ type Suggestion = { applies: boolean; suggested_amount: string | null; currency:
 function RefundSuggestion({ makerspaceId, paymentId }: { makerspaceId: number; paymentId: number }) {
   const suggestion = useQuery({ queryKey: ["member", "refund-suggestion", makerspaceId, paymentId],
     queryFn: () => memberRequest<Suggestion>(`/member/makerspaces/${makerspaceId}/payments/${paymentId}/refund-suggestion`), retry: false });
+  if (!suggestion.data && suggestion.error && isRetryable(suggestion.error))
+    return <ErrorText resource={t`what the refund policy suggests`} onRetry={() => void suggestion.refetch()} />;
   if (!suggestion.data?.applies || suggestion.data.suggested_amount == null) return null;
   return <p className="text-sm text-ink"><Trans>The space's refund policy suggests about{" "}
     <strong>{ph({ suggestedAmount: formatMoney(suggestion.data.suggested_amount, suggestion.data.currency) })}</strong> if you cancel today. Staff decide the final amount.</Trans></p>;

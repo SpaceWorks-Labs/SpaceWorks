@@ -54,3 +54,12 @@ describe("MemberRefundControl", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+it("says that the suggested refund could not be loaded", async () => {
+  memberRequest.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ applies: true, suggested_amount: "12.50", currency: "eur" });
+  renderControl({ id: 31, refund_case: null, refund_requestable: true });
+  fireEvent.click(screen.getByRole("button", { name: "Request refund" }));
+  expect(await screen.findByText(/Couldn't load what the refund policy suggests/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText(/12\.50/)).toBeVisible();
+});

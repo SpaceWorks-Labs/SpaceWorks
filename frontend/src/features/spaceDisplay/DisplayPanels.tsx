@@ -1,5 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { formatLocale } from "../../lib/format";
+import { formatLocale, knownZone } from "../../lib/format";
 import type { DisplayCalendar, DisplayEvent, HereNow, MachinesNow } from "./api";
 import { machineStatusLabel } from "./MachinesNowSection";
 import { othersLabel, PersonCard } from "./PersonCard";
@@ -13,8 +13,13 @@ const PER_ROW = 3;
 const MACHINE_ORDER = { free: 0, in_use: 1, out_of_service: 2 } as const;
 const more = "text-3xl font-semibold text-ink";
 
-const when = (event: DisplayEvent, timeZone: string) => new Intl.DateTimeFormat(formatLocale(), {
-  weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone }).format(new Date(event.starts_at));
+/** An event starts on its own clock (decision 2236). The zone is named when it is not the space's, which the screen's own
+ *  clock shows: the people in front of it read that one, whatever zone the TV's computer is set to (screens-01a-r6 F2). */
+const when = (event: DisplayEvent, spaceZone: string) => {
+  const zone = knownZone(event.timezone_name);
+  return new Intl.DateTimeFormat(formatLocale(), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+    timeZone: zone ?? spaceZone, timeZoneName: zone && zone !== spaceZone ? "short" : undefined }).format(new Date(event.starts_at));
+};
 
 const heading = "mb-6 text-4xl font-semibold text-ink";
 

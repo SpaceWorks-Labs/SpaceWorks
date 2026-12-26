@@ -11,7 +11,8 @@ export type HereNow = { audience: "public" | "member"; people: PersonCard[]; oth
 export type MachineNowStatus = "in_use" | "free" | "out_of_service";
 export type MachinesNow = { in_use: number; free: number; out_of_service: number;
   items: { name: string; type: string; status: MachineNowStatus }[] };
-export type DisplayEvent = { token: string; title: string; starts_at: string; ends_at: string; location: string;
+export type DisplayEvent = { token: string; title: string; starts_at: string; ends_at: string;
+  /** The event's own zone; a screen that has not reloaded since the update can still hold a row without it. */ timezone_name?: string; location: string;
   delivery_mode: string; live: boolean };
 export type DisplayCalendar = { month: string; events: DisplayEvent[]; live: DisplayEvent[] };
 export type DisplayPanel = "here_now" | "calendar" | "machines" | "announcement" | "public_stats" | "opening_hours"

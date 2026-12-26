@@ -105,7 +105,7 @@ def calendar_events(space, month=None, *, now=None):
     rows = (listed_events(space).filter(starts_at__lt=end, ends_at__gte=start)
             .order_by("starts_at", "pk")[:MAX_EVENTS])
     events = [{"token": str(e.public_token), "title": e.title, "starts_at": e.starts_at.isoformat(),
-               "ends_at": e.ends_at.isoformat(), "location": e.location,
+               "ends_at": e.ends_at.isoformat(), "timezone_name": e.timezone_name, "location": e.location,
                "delivery_mode": e.delivery_mode, "live": e.starts_at <= now <= e.ends_at} for e in rows]
     return {"month": first.strftime("%Y-%m"), "events": events,
             "live": [e for e in events if e["live"]]}

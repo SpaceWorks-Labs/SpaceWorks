@@ -63,7 +63,7 @@ def test_live_card_marks_the_running_event(lane):
     _event(lane, "On now", starts_at=now - timedelta(minutes=10), ends_at=now + timedelta(minutes=50))
     result = calendar_events(lane.space, now=now)
     assert [e["title"] for e in result["live"]] == ["On now"]
-    assert set(result["events"][0]) == {"token", "title", "starts_at", "ends_at", "location", "delivery_mode", "live"}
+    assert set(result["events"][0]) == {"token", "title", "starts_at", "ends_at", "timezone_name", "location", "delivery_mode", "live"}
 
 
 def test_calendar_module_off_is_none(lane):

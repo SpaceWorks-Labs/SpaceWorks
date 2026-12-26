@@ -61,6 +61,6 @@ OPERATIONS = {
     'apps/operations/views_report_export_jobs.py::_owned_job': '47baee5d4e7f4a48a1c494e13d1785e875945793206c9296f66dc5841eac7b46',
     'apps/payments/event_payouts/retention_policy.py::Closure.expires_at': 'b68be08cf6c9e3c1604981a090e3d714a58486bb3caf1e0c0f9812594c21e79e',
     'apps/payments/event_payouts/retention_policy.py::deletion_due': 'c5f8cae95b22153b8ed6018f1469eeaec3000ced45d73be326eb16c40b198978',
-    'apps/presence/public_feed.py::calendar_events': '18ef0e0e5b91c0e07f6fe0283702de21ca8ba3d5927bd5fb0449bec5fdd3417d',
+    'apps/presence/public_feed.py::calendar_events': '87ede7103b02e4880d0a1153e433c194d989c5224ff0f49b7c86b4610e458205',
     'apps/payments/donations/tasks.py::_local_candidates': '832535317e040b53d8f4ebfcceb760a0286f0a6c9cc21fb11cea9750384b9c46',
 }

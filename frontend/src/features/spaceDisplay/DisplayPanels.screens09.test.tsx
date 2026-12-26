@@ -48,3 +48,12 @@ it("gives up rows on the real screen until the page fits, but not in the scrolli
   render(<DisplayCanvas state={state} now={0} />);
   expect(screen.getAllByRole("listitem")).toHaveLength(18);
 });
+
+// screens-01a-r6 F2: an event is at its own hour; the zone is named only when it is not the space's.
+it("shows a coming event on its own clock and names a zone that is not the space's", () => {
+  const at = (i: number, timezone_name: string): DisplayEvent => ({ ...event(i, false), starts_at: "2027-07-15T12:00:00Z", ends_at: "2027-07-15T14:00:00Z", timezone_name });
+  render(<CalendarPanel now={0} timeZone="Asia/Kolkata" data={{ month: "2027-07", live: [], events: [at(1, "Europe/Lisbon"), at(2, "Asia/Kolkata")] }} />);
+  const [away, here] = screen.getAllByRole("listitem");
+  expect(away).toHaveTextContent(/Thu, Jul 15, 1:00\sPM GMT\+1$/);
+  expect(here).toHaveTextContent(/Thu, Jul 15, 5:30\sPM$/);
+});

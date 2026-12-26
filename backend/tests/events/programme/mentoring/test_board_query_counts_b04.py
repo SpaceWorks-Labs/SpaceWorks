@@ -12,6 +12,7 @@ from apps.events.mentoring import projections, round_board
 from apps.events.mentoring.help_facts import HelpFacts
 from apps.events.mentoring.models_queue import EventHelpRequest, EventHelpType
 from apps.events.mentoring.models_rounds import MentorRound
+from apps.events.models import EventRegistration
 from tests.events.programme.mentoring.helpers import led_team, setup_help
 from tests.events.ticketing_helpers import account
 
@@ -51,7 +52,8 @@ def test_help_queue_rows_cost_the_organiser_no_queries(settings):
 
     def raise_help(count):
         for _ in range(count):
-            EventHelpRequest.objects.create(event=event, makerspace=space, team=team, type=kind, raised_by=users[0])
+            EventHelpRequest.objects.create(event=event, makerspace=space, team=team, type=kind, raised_by=users[0],
+                                            exclusive_until=event.starts_at)
 
     def queue():
         rows = EventHelpRequest.objects.filter(event=event).select_related("type", "raised_by")
@@ -71,7 +73,11 @@ def test_stage_progress_coverage_queries_do_not_grow_with_applications(settings)
 
     def apply(count):
         for _ in range(count):
-            application_model.objects.create(event=event, member=account(f"app-{uuid4().hex[:10]}"), state="submitted")
+            person = account(f"app-{uuid4().hex[:10]}")
+            place = EventRegistration.objects.create(event=event, member=person, name=person.display_name,
+                                                     email=person.email, status="registered",
+                                                     registration_audience="accounts")
+            application_model.objects.create(event=event, member=person, registration=place, state="submitted")
 
     def progress():
         rows = admission_stage_assign.candidates(stage)

@@ -124,7 +124,7 @@ def test_disabled_admission_cannot_discover_or_deliver_old_rsvp_reminders():
 
 @pytest.mark.parametrize("kind,manager", [("none", False), ("block", True), ("block", False)])
 def test_published_stage_can_retire_after_deadline_with_existing_manager_requirements(kind, manager):
-    row = Mock(state="published", version=3, missed_action=kind)
+    row = Mock(state="published", version=3, missed_action=kind, published_revision_number=None)
     ctx = Mock(replay=None, event=SimpleNamespace(pk=21, version=2, save=Mock()))
     with (
         patch.object(stage_workflow, "command", return_value=nullcontext(ctx)),

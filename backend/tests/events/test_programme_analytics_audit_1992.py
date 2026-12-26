@@ -82,6 +82,8 @@ def test_live_arrivals_use_the_valid_check_in_after_a_correction():
     now = timezone.now()
     evidence = dict(makerspace=space, event=event, registration=attendee, actor=manager, source="online")
     undone = EventCheckInEvent.objects.create(**evidence, attended_at=now)
+    # The database takes a correction only at the registration's own attendance revision.
+    EventRegistration.objects.filter(pk=attendee.pk).update(attendance_revision=2)
     EventAttendanceCorrection.objects.create(event=event, registration=attendee, attendance_revision=2,
                                              invalidated_through_checkin_id=undone.pk, actor=manager)
     rechecked_at = now - timedelta(minutes=20)

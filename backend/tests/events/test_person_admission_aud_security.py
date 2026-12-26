@@ -32,9 +32,10 @@ def register(client, event, member_id, **data):
 
 
 def propose(client, event, member_id):
+    operation = str(uuid4())
     return client.post(reverse("events-programme-admin-roles-list", args=[event.pk]),
-                       {"operation_id": str(uuid4()), "expected_version": 0, "member_id": member_id, "role": "volunteer"},
-                       format="json")
+                       {"operation_id": operation, "expected_version": 0, "member_id": member_id, "role": "volunteer"},
+                       format="json", HTTP_IDEMPOTENCY_KEY=operation)
 
 
 @pytest.mark.parametrize("door", [crew, register, propose])
@@ -87,7 +88,7 @@ def test_an_organization_member_is_registered_without_showing_staff_their_contac
     person = direct(organizations[0])
     client = client_for(manager)
     refused = register(client, event, person.pk)
-    assert refused.status_code == 400 and {"email", "phone"} <= set(refused.data)
+    assert refused.status_code == 400 and "email" in refused.data  # a phone is never needed
     assert person.email not in refused.content.decode() and person.phone not in refused.content.decode()
     accepted = register(client, event, person.pk, email="desk@example.test", phone="+15550199000")
     assert accepted.status_code == 201, accepted.data

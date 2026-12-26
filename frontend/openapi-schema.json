@@ -101870,7 +101870,7 @@
         "/api/v1/admin/inventory/{id}/chain-of-custody": {
             "get": {
                 "operationId": "api_v1_admin_inventory_chain_of_custody_retrieve",
-                "description": "Staff limited to one unit read the loans of people in that unit only.",
+                "description": "Staff limited to one unit read the loans of people in that unit only, and \"A colleague\" for staff they do not know.",
                 "summary": "Read-only chain of custody for one inventory item",
                 "parameters": [
                     {
@@ -125244,6 +125244,162 @@
                 }
             }
         },
+        "/api/v1/admin/makerspace/{makerspace_id}/direct-loan-due": {
+            "get": {
+                "operationId": "api_v1_admin_makerspace_direct_loan_due_retrieve",
+                "description": "Reads the due time a handout to this borrower gets from the loan period of the given products, units and boxes, the opening hours and the borrower's guest pass. Nothing is stored. Ids of another space are ignored. Needs issue_direct_loan; a person who may not borrow here is 403.",
+                "summary": "When a direct handout would be due",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "asset_id",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "maximum": 9223372036854775807,
+                                "minimum": 1,
+                                "format": "int64"
+                            },
+                            "maxItems": 70
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "borrower_id",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "box_id",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "maximum": 9223372036854775807,
+                                "minimum": 1,
+                                "format": "int64"
+                            },
+                            "maxItems": 10
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "makerspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "product_id",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "maximum": 9223372036854775807,
+                                "minimum": 1,
+                                "format": "int64"
+                            },
+                            "maxItems": 70
+                        }
+                    }
+                ],
+                "tags": [
+                    "Admin requests"
+                ],
+                "security": [
+                    {
+                        "personalAccessToken": []
+                    },
+                    {
+                        "oauth2": []
+                    },
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DirectLoanDue"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Invalid request."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Authentication required."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Permission denied."
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Not found."
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Workflow conflict."
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Tenant admission is unavailable (`tenant_migration_gate_unavailable`)."
+                    }
+                }
+            }
+        },
         "/api/v1/admin/makerspace/{makerspace_id}/direct-loan-members": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_direct_loan_members_list",
@@ -125281,7 +125437,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Name, username or email contains this text. `search` is an alias."
+                        "description": "Name, username or email contains this text; six or more digits also match a walk-in's phone. `search` is an alias."
                     },
                     {
                         "in": "query",
@@ -142597,7 +142753,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/organizations/{organization_id}/hours-bank/": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_organizations_hours_bank_retrieve",
-                "description": "An unservable space or a caller without staff standing there receives 404 not_found. For staff with standing, the bookings module and bookings.organization_bookings feature are checked first. An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. Staff with neither action receive 403 permission_denied.",
+                "description": "An unservable space or a caller without staff standing there receives 404 not_found. For staff with standing, the bookings module and bookings.organization_bookings feature are checked first. An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. Staff with neither action receive 403 permission_denied. These hours count in every room, so staff limited to one unit read them and receive 403 unit_scope_forbids for a change.",
                 "summary": "An organization's hours bank at this space",
                 "parameters": [
                     {
@@ -142697,7 +142853,7 @@
             },
             "patch": {
                 "operationId": "api_v1_admin_makerspace_organizations_hours_bank_partial_update",
-                "description": "An unservable space or a caller without staff standing there receives 404 not_found. For staff with standing, the bookings module and bookings.organization_bookings feature are checked first. An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. Staff with neither action receive 403 permission_denied.",
+                "description": "An unservable space or a caller without staff standing there receives 404 not_found. For staff with standing, the bookings module and bookings.organization_bookings feature are checked first. An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. Staff with neither action receive 403 permission_denied. These hours count in every room, so staff limited to one unit read them and receive 403 unit_scope_forbids for a change.",
                 "summary": "Set an organization's hours allowance",
                 "parameters": [
                     {
@@ -142828,7 +142984,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/organizations/{organization_id}/hours-bank/ledger/": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_organizations_hours_bank_ledger_retrieve",
-                "description": "An unservable space or a caller without staff standing there receives 404 not_found. For staff with standing, the bookings module and bookings.organization_bookings feature are checked first. An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. Staff with neither action receive 403 permission_denied.",
+                "description": "An unservable space or a caller without staff standing there receives 404 not_found. For staff with standing, the bookings module and bookings.organization_bookings feature are checked first. An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. Staff with neither action receive 403 permission_denied. These hours count in every room, so staff limited to one unit read them and receive 403 unit_scope_forbids for a change.",
                 "summary": "An organization's hours ledger (newest first)",
                 "parameters": [
                     {
@@ -142935,7 +143091,7 @@
             },
             "post": {
                 "operationId": "api_v1_admin_makerspace_organizations_hours_bank_ledger_create",
-                "description": "An unservable space or a caller without staff standing there receives 404 not_found. For staff with standing, the bookings module and bookings.organization_bookings feature are checked first. An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. Staff with neither action receive 403 permission_denied. A reason is required; the balance may not go below zero.",
+                "description": "An unservable space or a caller without staff standing there receives 404 not_found. For staff with standing, the bookings module and bookings.organization_bookings feature are checked first. An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. Staff with neither action receive 403 permission_denied. These hours count in every room, so staff limited to one unit read them and receive 403 unit_scope_forbids for a change. A reason is required; the balance may not go below zero.",
                 "summary": "Grant or adjust an organization's hours",
                 "parameters": [
                     {
@@ -179205,7 +179361,7 @@
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/components/schemas/StaffInvitation"
+                                        "$ref": "#/components/schemas/GuestPassStaffInvitation"
                                     }
                                 }
                             }
@@ -198583,6 +198739,7 @@
             },
             "post": {
                 "operationId": "api_v1_admin_makerspaces_report_schedules_create",
+                "description": "Staff limited to one unit receive 403 unit_scope_forbids for a room (`destination`) they newly choose; e-mail, role and action recipients stay open to them.",
                 "summary": "Create report schedule",
                 "parameters": [
                     {
@@ -210094,11 +210251,11 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                    "$ref": "#/components/schemas/PossibleDuplicate"
                                 }
                             }
                         },
-                        "description": ""
+                        "description": "`possible_duplicate`: this space already has a walk-in with this phone number. Only this space's names are listed."
                     },
                     "423": {
                         "content": {
@@ -210126,7 +210283,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/walk-in-members/{user_id}/account-link": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_walk_in_members_account_link_create",
-                "description": "For a walk-in of this space, a member or a guest-pass holder, with an e-mail address (409 `account_link_not_possible` otherwise; 409 `account_link_password_off` while password sign-in is off). Mails a single-use link for 72 hours; choosing the password there makes the same person record an account. Every earlier link ends. At most five a day per person (429 `account_link_limit`). The answer never says whether the address has an account. Needs manage_members or issue_direct_loan; a person outside the actor's unit or group scope is 404, and a guest-pass holder is 404 for staff limited to a unit or group. Audited as member.walk_in_account_link_sent.",
+                "description": "For a walk-in of this space, a member or a guest-pass holder, with an active record and an e-mail address (409 `account_link_not_possible` otherwise; 409 `account_link_password_off` while password sign-in is off). Mails a single-use link for 72 hours; choosing the password there makes the same person record an account. Every earlier link ends. At most five a day per person (429 `account_link_limit`). The answer never says whether the address has an account. Needs manage_members or issue_direct_loan; a person outside the actor's unit or group scope is 404, and a guest-pass holder is 404 for staff limited to a unit or group. Audited as member.walk_in_account_link_sent.",
                 "summary": "Send a walk-in the link to make their own account",
                 "parameters": [
                     {
@@ -228499,6 +228656,15 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "expected_updated_at",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "The `updated_at` of the text that was read. It is then removed only if nobody saved the page since (409 `stale_version`)."
+                    },
+                    {
+                        "in": "query",
                         "name": "language",
                         "schema": {
                             "oneOf": [
@@ -228547,6 +228713,9 @@
                     },
                     "404": {
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
+                    },
+                    "409": {
+                        "description": "Conflicts with the current state."
                     }
                 }
             }
@@ -237861,6 +238030,7 @@
         "/api/v1/admin/report-schedules/{id}": {
             "patch": {
                 "operationId": "api_v1_admin_report_schedules_partial_update",
+                "description": "Staff limited to one unit receive 403 unit_scope_forbids for a room (`destination`) they newly choose; e-mail, role and action recipients stay open to them.",
                 "summary": "Update report schedule",
                 "parameters": [
                     {
@@ -238076,6 +238246,7 @@
         "/api/v1/admin/report-schedules/{id}/run-now": {
             "post": {
                 "operationId": "api_v1_admin_report_schedules_run_now_create",
+                "description": "Staff limited to one unit receive 403 unit_scope_forbids for a schedule that posts to a room.",
                 "summary": "Run a report schedule now",
                 "parameters": [
                     {
@@ -240473,7 +240644,7 @@
         "/api/v1/admin/requests/{id}/timeline": {
             "get": {
                 "operationId": "api_v1_admin_requests_timeline_retrieve",
-                "description": "Scans, evidence, asset outcomes, accountability, problem reports and related audit rows (`kind=audit`; metadata is the presentation-catalogue projection), ordered by (at, kind, source id). Events with an `evidence_id` carry `evidence_retention` (`null` = no retention-state row, not proof the bytes exist). No object key or signed URL is ever returned; photo bytes stay behind the UPLOAD_EVIDENCE-gated evidence endpoint. Staff limited to one unit get 404 for a direct loan of somebody outside it.",
+                "description": "Scans, evidence, asset outcomes, accountability, problem reports and related audit rows (`kind=audit`; metadata is the presentation-catalogue projection), ordered by (at, kind, source id). Events with an `evidence_id` carry `evidence_retention` (`null` = no retention-state row, not proof the bytes exist). No object key or signed URL is ever returned; photo bytes stay behind the UPLOAD_EVIDENCE-gated evidence endpoint. Staff limited to one unit get 404 for a direct loan of somebody outside it, and read \"A colleague\" for staff they do not know.",
                 "summary": "Read-only immutable timeline for one hardware request",
                 "parameters": [
                     {
@@ -259696,7 +259867,7 @@
         "/api/v1/auth/reset-password": {
             "post": {
                 "operationId": "api_v1_auth_reset_password_create",
-                "description": "`account_link` + `new_password`: a walk-in's link from the desk (decision 2136) sets the first password and makes the person record an account; 400 `account_link_invalid` when used, replaced or expired.",
+                "description": "`account_link` + `new_password`: a walk-in's link from the desk (decision 2136) sets the first password and makes the person record an account; 400 `account_link_invalid` when used, replaced or expired, `account_link_address_taken` when the address has an account by now, `account_link_password_off` while password sign-in is off.",
                 "summary": "Confirm a context-bound OTP (legacy UID/token links are member-only)",
                 "tags": [
                     "Auth"
@@ -261322,6 +261493,64 @@
                         "description": "A required dependency is unavailable."
                     }
                 }
+            }
+        },
+        "/api/v1/auth/walk-in-contact/confirm": {
+            "post": {
+                "operationId": "api_v1_auth_walk_in_contact_confirm_create",
+                "description": "Spends the link mailed to a person recorded at the desk. Loan receipts and reminders may then go to that address. It makes no account and signs nobody in. One answer, `contact_link_invalid` (400), covers a used, expired or outdated link.",
+                "summary": "Confirm an address for loan reminders",
+                "tags": [
+                    "Auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/WalkInContactConfirm"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/WalkInContactConfirm"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/WalkInContactConfirm"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WalkInContactConfirmed"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "`contact_link_invalid`."
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded; retry after the interval in Retry-After."
+                    }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/api/v1/backups/download/{archive_id}/{token}": {
@@ -400304,6 +400533,24 @@
                     "time_zone"
                 ]
             },
+            "DirectLoanDue": {
+                "type": "object",
+                "properties": {
+                    "due_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When a handout confirmed now is due, unless staff type another time."
+                    },
+                    "on_site_only": {
+                        "type": "boolean",
+                        "description": "True for a guest pass that covers using items on site only: the loan ends with the visit."
+                    }
+                },
+                "required": [
+                    "due_at",
+                    "on_site_only"
+                ]
+            },
             "DirectLoanIssue": {
                 "type": "object",
                 "properties": {
@@ -400350,6 +400597,12 @@
                         "items": {
                             "$ref": "#/components/schemas/DirectLoanItem"
                         }
+                    },
+                    "due_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "A due time staff chose; omitted or null uses the space's loan period. 400 `due_in_past` or `due_too_late` (more than 365 days); 403 `guest_pass_on_site_only` after an on-site pass ends."
                     }
                 },
                 "required": [
@@ -409300,6 +409553,7 @@
                     "next_occurrence_at": {
                         "type": "string",
                         "format": "date-time",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "future_occurrence_count": {
@@ -409620,6 +409874,7 @@
                     "next_occurrence_at": {
                         "type": "string",
                         "format": "date-time",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "future_occurrence_count": {
@@ -420130,6 +420385,47 @@
                     "valid_until"
                 ]
             },
+            "GuestPassStaffInvitation": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "day": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "valid_until": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "sponsor_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "product_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "email": {
+                        "type": "string",
+                        "description": "As staff typed it. It does not say whether the address has an account."
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "day",
+                    "email",
+                    "id",
+                    "product_name",
+                    "sponsor_name",
+                    "valid_until"
+                ]
+            },
             "GuestPassWallet": {
                 "type": "object",
                 "properties": {
@@ -420725,6 +421021,15 @@
                         "nullable": true,
                         "description": "Only for an aborted import: what a purge of this copy takes with it."
                     },
+                    "moved_out": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SpaceMovedOut"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "Set while the space counts as moved to another server. Ask whether it runs there before a purge."
+                    },
                     "hosting_type": {
                         "allOf": [
                             {
@@ -420759,6 +421064,7 @@
                     "lifecycle_state",
                     "managers",
                     "modules",
+                    "moved_out",
                     "name",
                     "open_issues",
                     "public_code",
@@ -420869,6 +421175,15 @@
                         "nullable": true,
                         "description": "Only for an aborted import: what a purge of this copy takes with it."
                     },
+                    "moved_out": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SpaceMovedOut"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "Set while the space counts as moved to another server. Ask whether it runs there before a purge."
+                    },
                     "hosting_type": {
                         "allOf": [
                             {
@@ -420909,6 +421224,7 @@
                     "lifecycle_state",
                     "managers",
                     "modules",
+                    "moved_out",
                     "name",
                     "open_issues",
                     "problems",
@@ -428442,12 +428758,13 @@
                 "enum": [
                     "deposit_due",
                     "guest_pass",
+                    "not_checked_in",
                     "borrower_blocked",
                     "overdue",
                     "borrow_limit"
                 ],
                 "type": "string",
-                "description": "* `deposit_due` - deposit_due\n* `guest_pass` - guest_pass\n* `borrower_blocked` - borrower_blocked\n* `overdue` - overdue\n* `borrow_limit` - borrow_limit"
+                "description": "* `deposit_due` - deposit_due\n* `guest_pass` - guest_pass\n* `not_checked_in` - not_checked_in\n* `borrower_blocked` - borrower_blocked\n* `overdue` - overdue\n* `borrow_limit` - borrow_limit"
             },
             "IssueDispatchRequest": {
                 "type": "object",
@@ -431307,7 +431624,7 @@
                         "nullable": true
                     },
                     "issue_blocked_reason": {
-                        "description": "Why this accepted request cannot be issued now, so that a kiosk does not record it offline; blank if it can.\n\n* `deposit_due` - deposit_due\n* `guest_pass` - guest_pass\n* `borrower_blocked` - borrower_blocked\n* `overdue` - overdue\n* `borrow_limit` - borrow_limit",
+                        "description": "Why this accepted request cannot be issued now, so that a kiosk does not record it offline; blank if it can.\n\n* `deposit_due` - deposit_due\n* `guest_pass` - guest_pass\n* `not_checked_in` - not_checked_in\n* `borrower_blocked` - borrower_blocked\n* `overdue` - overdue\n* `borrow_limit` - borrow_limit",
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/IssueBlockedReasonEnum"
@@ -434122,7 +434439,9 @@
                     },
                     "created_by": {
                         "type": "integer",
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true,
+                        "description": "Null when the reader, limited to one unit, does not know this colleague."
                     },
                     "created_by_name": {
                         "type": "string",
@@ -440423,7 +440742,8 @@
                     "requested_by": {
                         "type": "integer",
                         "readOnly": true,
-                        "nullable": true
+                        "nullable": true,
+                        "description": "Null when the reader, limited to one unit, does not know this person."
                     },
                     "requested_by_username": {
                         "type": "string",
@@ -456157,6 +456477,25 @@
                 "type": "string",
                 "description": "* `own` - Create my own organization\n* `join` - Join the inviting organization"
             },
+            "OrganizationCleared": {
+                "type": "object",
+                "properties": {
+                    "record": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "record"
+                ]
+            },
             "OrganizationContact": {
                 "type": "object",
                 "properties": {
@@ -456992,6 +457331,22 @@
                     "operation_id"
                 ]
             },
+            "OrganizationLeftOut": {
+                "type": "object",
+                "properties": {
+                    "record": {
+                        "type": "string"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                },
+                "required": [
+                    "count",
+                    "record"
+                ]
+            },
             "OrganizationLink": {
                 "type": "object",
                 "properties": {
@@ -457062,6 +457417,28 @@
                 "required": [
                     "makerspace_id",
                     "relationship"
+                ]
+            },
+            "OrganizationLinks": {
+                "type": "object",
+                "description": "Links to organizations of the old server (decision 2374): cleared, or the row left out.",
+                "properties": {
+                    "cleared": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationCleared"
+                        }
+                    },
+                    "left_out": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationLeftOut"
+                        }
+                    }
+                },
+                "required": [
+                    "cleared",
+                    "left_out"
                 ]
             },
             "OrganizationList": {
@@ -484353,6 +484730,35 @@
                     "y_mm"
                 ]
             },
+            "PossibleDuplicate": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "$ref": "#/components/schemas/PossibleDuplicateCodeEnum"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "candidates": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WalkInCandidate"
+                        }
+                    }
+                },
+                "required": [
+                    "candidates",
+                    "code",
+                    "detail"
+                ]
+            },
+            "PossibleDuplicateCodeEnum": {
+                "enum": [
+                    "possible_duplicate"
+                ],
+                "type": "string",
+                "description": "* `possible_duplicate` - possible_duplicate"
+            },
             "Posting": {
                 "type": "object",
                 "properties": {
@@ -507016,6 +507422,12 @@
                         "items": {
                             "$ref": "#/components/schemas/DirectLoanItem"
                         }
+                    },
+                    "due_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "A due time staff chose; omitted or null uses the space's loan period. 400 `due_in_past` or `due_too_late` (more than 365 days); 403 `guest_pass_on_site_only` after an on-site pass ends."
                     }
                 },
                 "required": [
@@ -507892,6 +508304,7 @@
                     "download_url": {
                         "type": "string",
                         "format": "uri",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "download_withheld": {
@@ -514048,6 +514461,7 @@
                     "next_occurrence_at": {
                         "type": "string",
                         "format": "date-time",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "timezone_name": {
@@ -521542,6 +521956,27 @@
                     "rows"
                 ]
             },
+            "SpaceMovedOut": {
+                "type": "object",
+                "properties": {
+                    "server": {
+                        "type": "string",
+                        "description": "The number of the server the space moved to."
+                    },
+                    "fingerprint": {
+                        "type": "string"
+                    },
+                    "moved_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "fingerprint",
+                    "moved_at",
+                    "server"
+                ]
+            },
             "SpaceNoticeAudienceEnum": {
                 "enum": [
                     "members",
@@ -524946,43 +525381,100 @@
             },
             "StaffInvitation": {
                 "type": "object",
+                "description": "The invitee address is masked for a superadmin without a PII window (#114.1).",
                 "properties": {
                     "id": {
-                        "type": "integer"
-                    },
-                    "day": {
-                        "type": "string",
-                        "format": "date"
-                    },
-                    "valid_until": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "sponsor_name": {
-                        "type": "string",
-                        "readOnly": true
-                    },
-                    "product_name": {
-                        "type": "string",
+                        "type": "integer",
                         "readOnly": true
                     },
                     "email": {
                         "type": "string",
-                        "description": "As staff typed it. It does not say whether the address has an account."
+                        "readOnly": true
+                    },
+                    "makerspace": {
+                        "type": "integer"
+                    },
+                    "role": {
+                        "type": "integer"
+                    },
+                    "role_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
+                    "machine_type_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "readOnly": true
+                    },
+                    "machine_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "readOnly": true
+                    },
+                    "machine_types": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        },
+                        "readOnly": true
+                    },
+                    "machines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        },
+                        "readOnly": true
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "accepted_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "revoked_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
                     },
                     "created_at": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "pii_masked": {
+                        "type": "boolean",
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "created_at",
-                    "day",
                     "email",
+                    "expires_at",
                     "id",
-                    "product_name",
-                    "sponsor_name",
-                    "valid_until"
+                    "machine_ids",
+                    "machine_type_ids",
+                    "machine_types",
+                    "machines",
+                    "makerspace",
+                    "role",
+                    "role_name",
+                    "roles"
                 ]
             },
             "StaffInvitationAccept": {
@@ -525235,7 +525727,7 @@
                         "type": "string"
                     },
                     "invitation": {
-                        "$ref": "#/components/schemas/StaffInvitation"
+                        "$ref": "#/components/schemas/GuestPassStaffInvitation"
                     }
                 },
                 "required": [
@@ -538486,6 +538978,13 @@
                             "$ref": "#/components/schemas/StaffRoleLeftOut"
                         }
                     },
+                    "pictures_left_out": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "organization_links": {
+                        "$ref": "#/components/schemas/OrganizationLinks"
+                    },
                     "imported": {
                         "type": "object",
                         "additionalProperties": {}
@@ -539396,6 +539895,48 @@
                     }
                 ]
             },
+            "WalkInCandidate": {
+                "type": "object",
+                "properties": {
+                    "user_id": {
+                        "type": "integer"
+                    },
+                    "display_name": {
+                        "type": "string",
+                        "description": "The username when the caller may not read names."
+                    }
+                },
+                "required": [
+                    "display_name",
+                    "user_id"
+                ]
+            },
+            "WalkInContactConfirm": {
+                "type": "object",
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "description": "The value after `#token=` in the mailed link.",
+                        "maxLength": 1024
+                    }
+                },
+                "required": [
+                    "token"
+                ]
+            },
+            "WalkInContactConfirmed": {
+                "type": "object",
+                "properties": {
+                    "space": {
+                        "type": "string",
+                        "description": "The name of the space that lends."
+                    }
+                },
+                "required": [
+                    "space"
+                ]
+            },
             "WalkInGuestPassOutcome": {
                 "type": "object",
                 "description": "Decision 223 (i): the walk-in got a guest pass for today, not a membership.",
@@ -539462,6 +540003,19 @@
                     },
                     "application_answers": {
                         "nullable": true
+                    },
+                    "existing_user_id": {
+                        "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 1,
+                        "format": "int64",
+                        "nullable": true,
+                        "description": "Use this walk-in from the 409 `candidates` instead of making a new record."
+                    },
+                    "another_person": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Make a new record although the phone number is already known here."
                     }
                 },
                 "required": [

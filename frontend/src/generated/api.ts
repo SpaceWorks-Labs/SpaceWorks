@@ -926,6 +926,7 @@ export const openApiPaths = [
   "/api/v1/admin/makerspace/{makerspace_id}/data-exports/{job_id}/download-url",
   "/api/v1/admin/makerspace/{makerspace_id}/device-printer-bindings",
   "/api/v1/admin/makerspace/{makerspace_id}/devices",
+  "/api/v1/admin/makerspace/{makerspace_id}/direct-loan-due",
   "/api/v1/admin/makerspace/{makerspace_id}/direct-loan-members",
   "/api/v1/admin/makerspace/{makerspace_id}/direct-loans",
   "/api/v1/admin/makerspace/{makerspace_id}/direct-loans/{loan_id}/booking-context",
@@ -1924,6 +1925,7 @@ export const openApiPaths = [
   "/api/v1/auth/social/providers",
   "/api/v1/auth/social/providers/{provider}",
   "/api/v1/auth/staff-invitations/accept",
+  "/api/v1/auth/walk-in-contact/confirm",
   "/api/v1/backups/download/{archive_id}/{token}",
   "/api/v1/backups/selfhost-moves/{id}/{token}",
   "/api/v1/booking-integration/bookings/",
@@ -10718,6 +10720,11 @@ export type DirectLoan = {
   "return_items": Array<DirectLoanReturnItem>;
 };
 
+export type DirectLoanDue = {
+  "due_at": string;
+  "on_site_only": boolean;
+};
+
 export type DirectLoanIssue = {
   "kit_checklist"?: Array<KitCount>;
   "borrower_id": number;
@@ -10726,6 +10733,7 @@ export type DirectLoanIssue = {
   "container_id"?: number | null;
   "qr_payloads"?: Array<string>;
   "items"?: Array<DirectLoanItem>;
+  "due_at"?: string | null;
 };
 
 export type DirectLoanItem = {
@@ -12659,7 +12667,7 @@ export type EventSeriesDetail = {
   "recurrence_rule": string;
   "duration_minutes": number;
   "revision": number;
-  "next_occurrence_at": string;
+  "next_occurrence_at": string | null;
   "future_occurrence_count": number;
   "last_materialized_at": string | null;
   "last_generation_error_code": string;
@@ -12725,7 +12733,7 @@ export type EventSeriesSummary = {
   "recurrence_rule": string;
   "duration_minutes": number;
   "revision": number;
-  "next_occurrence_at": string;
+  "next_occurrence_at": string | null;
   "future_occurrence_count": number;
   "last_materialized_at": string | null;
   "last_generation_error_code": string;
@@ -14772,6 +14780,16 @@ export type GuestPassScanResult = {
 };
 };
 
+export type GuestPassStaffInvitation = {
+  "id": number;
+  "day": string;
+  "valid_until": string;
+  "sponsor_name": string;
+  "product_name": string;
+  "email": string;
+  "created_at": string;
+};
+
 export type GuestPassWallet = {
   "platform": GuestPassWalletPlatformEnum;
   "url": string;
@@ -14923,6 +14941,7 @@ export type HealthCard = {
   "modules": Array<string>;
   "managers": Array<SpaceHealthManager>;
   "import_purge": SpaceImportPurge | null;
+  "moved_out": SpaceMovedOut | null;
   "hosting_type": HostingTypeEnum;
   "hosted": boolean;
   "plan"?: SpaceHealthPlan | null;
@@ -14949,6 +14968,7 @@ export type HealthCardDetail = {
   "modules": Array<string>;
   "managers": Array<SpaceHealthManager>;
   "import_purge": SpaceImportPurge | null;
+  "moved_out": SpaceMovedOut | null;
   "hosting_type": HostingTypeEnum;
   "hosted": boolean;
   "plan"?: SpaceHealthPlan | null;
@@ -16714,7 +16734,7 @@ export type IssueAssignment = {
   "name": string;
 };
 
-export type IssueBlockedReasonEnum = "deposit_due" | "guest_pass" | "borrower_blocked" | "overdue" | "borrow_limit";
+export type IssueBlockedReasonEnum = "deposit_due" | "guest_pass" | "not_checked_in" | "borrower_blocked" | "overdue" | "borrow_limit";
 
 export type IssuedCertificate = {
   "pii_masked"?: boolean;
@@ -18087,7 +18107,7 @@ export type LoanFeeWaiver = {
   "reason": string;
   "revokes": number | null;
   "revoked": boolean;
-  "created_by": number;
+  "created_by": number | null;
   "created_by_name": string;
   "created_at": string;
 };
@@ -23068,6 +23088,12 @@ export type OrganizationChoice = {
 
 export type OrganizationChoiceEnum = "own" | "join";
 
+export type OrganizationCleared = {
+  "record": string;
+  "id": string;
+  "name": string;
+};
+
 export type OrganizationContact = {
   "member_id": number;
   "name": string;
@@ -23251,6 +23277,11 @@ export type OrganizationLeaveInput = {
   "expected_version": number;
 };
 
+export type OrganizationLeftOut = {
+  "record": string;
+  "count": number;
+};
+
 export type OrganizationLink = {
   "id": number;
   "makerspace_id": number;
@@ -23263,6 +23294,11 @@ export type OrganizationLinkPage = {
   "next": string | null;
   "previous": string | null;
   "results": Array<OrganizationLink>;
+};
+
+export type OrganizationLinks = {
+  "cleared": Array<OrganizationCleared>;
+  "left_out": Array<OrganizationLeftOut>;
 };
 
 export type OrganizationLinkWrite = {
@@ -29269,6 +29305,14 @@ export type PositionedElement = {
   "colour"?: string;
 };
 
+export type PossibleDuplicate = {
+  "code": PossibleDuplicateCodeEnum;
+  "detail": string;
+  "candidates": Array<WalkInCandidate>;
+};
+
+export type PossibleDuplicateCodeEnum = "possible_duplicate";
+
 export type Posting = {
   "id": number;
   "event_id": number;
@@ -34373,6 +34417,7 @@ export type ReplayDirectHandout = {
   "container_id"?: number | null;
   "qr_payloads"?: Array<string>;
   "items"?: Array<DirectLoanItem>;
+  "due_at"?: string | null;
 };
 
 export type ReplayDirectReturn = {
@@ -34564,7 +34609,7 @@ export type ReportDelivery = {
   "error": string;
   "created_at": string;
   "expires_at": string | null;
-  "download_url": string;
+  "download_url": string | null;
   "download_withheld": string;
 };
 
@@ -36062,7 +36107,7 @@ export type SeriesCollaborationInbox = {
   "host_name": string;
   "host_slug": string;
   "status": EventCollaborationStatusEnum;
-  "next_occurrence_at": string;
+  "next_occurrence_at": string | null;
   "timezone_name": string | null;
   "created_at": string;
   "responded_at": string | null;
@@ -37887,6 +37932,12 @@ export type SpaceLimitsUsage = {
   "rows": Array<LimitUsageRow>;
 };
 
+export type SpaceMovedOut = {
+  "server": string;
+  "fingerprint": string;
+  "moved_at": string;
+};
+
 export type SpaceNoticeAudienceEnum = "members" | "public";
 
 export type SpaceNoticeImageInput = {
@@ -38671,12 +38722,24 @@ export type StaffIncidentCreate = {
 
 export type StaffInvitation = {
   "id": number;
-  "day": string;
-  "valid_until": string;
-  "sponsor_name": string;
-  "product_name": string;
   "email": string;
+  "makerspace": number;
+  "role": number;
+  "role_name": string;
+  "roles": Array<string>;
+  "machine_type_ids": Array<number>;
+  "machine_ids": Array<number>;
+  "machine_types": Array<{
+  [key: string]: unknown;
+}>;
+  "machines": Array<{
+  [key: string]: unknown;
+}>;
+  "expires_at": string;
+  "accepted_at"?: string | null;
+  "revoked_at"?: string | null;
   "created_at": string;
+  "pii_masked"?: boolean;
 };
 
 export type StaffInvitationAccept = {
@@ -38726,7 +38789,7 @@ export type StaffInviteBulkResult = {
 
 export type StaffInvited = {
   "detail": string;
-  "invitation": StaffInvitation;
+  "invitation": GuestPassStaffInvitation;
 };
 
 export type StaffInviteItem = {
@@ -41831,6 +41894,8 @@ export type VerificationReport = {
   "unresolved_audit_meta_ids"?: number;
   "deleted_record_references"?: Array<DeletedRecordReference>;
   "staff_roles_left_out"?: Array<StaffRoleLeftOut>;
+  "pictures_left_out"?: number;
+  "organization_links"?: OrganizationLinks;
   "imported": {
   [key: string]: unknown;
 };
@@ -42065,6 +42130,19 @@ export type WalkInAdmissionOutcome = {
 
 export type WalkInAdmissionResult = DirectLoanMember | WalkInAdmissionOutcome | WalkInGuestPassOutcome;
 
+export type WalkInCandidate = {
+  "user_id": number;
+  "display_name": string;
+};
+
+export type WalkInContactConfirm = {
+  "token": string;
+};
+
+export type WalkInContactConfirmed = {
+  "space": string;
+};
+
 export type WalkInGuestPassOutcome = {
   "user_id": number;
   "display_name": string;
@@ -42080,6 +42158,8 @@ export type WalkInMemberCreate = {
   "email"?: string;
   "phone"?: string;
   "application_answers"?: unknown | null;
+  "existing_user_id"?: number | null;
+  "another_person"?: boolean;
 };
 
 export type WalkInRegistrationCreatesEnum = "guest_pass" | "membership";

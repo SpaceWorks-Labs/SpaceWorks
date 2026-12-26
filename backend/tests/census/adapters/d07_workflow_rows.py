@@ -47,8 +47,11 @@ def programme_rows(world, participant=True):
             actor = world.actor  # the applicant needs the contacts the ordinary application writer requires (D02 dispatch.seeded_world)
             if not (actor.email and actor.phone):
                 actor.email, actor.phone = actor.email or "d02-manager@example.test", actor.phone or "+919876543210"
-                actor.display_name, actor.email_verified_at = actor.display_name or "D02 Maker", actor.email_verified_at or timezone.now()
-                actor.save(update_fields=["email", "phone", "display_name", "email_verified_at"])
+                actor.display_name = actor.display_name or "D02 Maker"
+                stamp = actor.email_verified_at or timezone.now()
+                actor.save(update_fields=["email", "phone", "display_name"])
+                actor.email_verified_at = stamp  # a new address clears its stamp, so the stamp is saved after it
+                actor.save(update_fields=["email_verified_at"])
             seed_programme(rows, event, world.actor, None, participant=False, workflow=True)
             world.objects.update(rows)
             world.objects.update({row._meta.label: row for row in rows.values() if hasattr(row, "_meta")})

@@ -103,7 +103,10 @@ def verified_actor(world):
     actor.email = actor.email or f"{world.space.slug}@example.test"
     actor.email_verified_at = actor.email_verified_at or timezone.now()
     actor.phone = actor.phone or "+919876543210"
-    actor.save(update_fields=["email", "email_verified_at", "phone"])
+    stamp = actor.email_verified_at
+    actor.save(update_fields=["email", "phone"])
+    actor.email_verified_at = stamp  # a new address clears its stamp, so the stamp is saved after it
+    actor.save(update_fields=["email_verified_at"])
     return actor
 
 

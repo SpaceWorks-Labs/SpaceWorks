@@ -169,6 +169,13 @@ def selected_success(op, declared):
         if json_key in declared and zip_key in declared:
             return {status: schema for status, schema in declared.items() if status != zip_key}
     # 1290 sweep: CSV dry-run and stage-form preview commands select the declared JSON/200 branch; backend/apps/card_designs/views_library.py:71-84 and backend/apps/events/staged_forms/views_admin.py:77-82
+    # views_application.py: saving a draft answers `201 if created else 200`, and the control's first save creates.
+    if (name, op.method) == ("events-programme-member-application-detail", "PATCH") and 201 in declared:
+        return {status: schema for status, schema in declared.items() if status != 200}
+    # views_uploads.py AssetCommandView: `202 if self.action == "complete" else 200`, one class mounted per action.
+    action = getattr(getattr(op, "callback", None), "view_initkwargs", {}).get("action")
+    if action in {"complete", "abort"} and 200 in declared and 202 in declared:
+        return {status: schema for status, schema in declared.items() if status == (202 if action == "complete" else 200)}
     key = {
         ("admin-card-design-csv-merge", "POST"): (200, "application/pdf"),
         ("admin-event-stage-form-activate", "POST"): 202,

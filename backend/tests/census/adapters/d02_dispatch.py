@@ -34,8 +34,10 @@ def seeded_world(*, active_event=False, admission_owner=False):
     # The account is a real single-person fixture, including contacts required
     # by the ordinary registration and booking writers (not an anonymous shell).
     base.actor.email, base.actor.phone = "d02-manager@example.test", "+919876543210"
-    base.actor.display_name, base.actor.email_verified_at = "D02 Maker", timezone.now()
-    base.actor.save(update_fields=["email", "phone", "display_name", "email_verified_at"])
+    base.actor.display_name = "D02 Maker"
+    base.actor.save(update_fields=["email", "phone", "display_name"])
+    base.actor.email_verified_at = timezone.now()  # a new address clears its stamp, so the stamp is saved after it
+    base.actor.save(update_fields=["email_verified_at"])
     if active_event:
         from datetime import timedelta
         event = base.objects["event"]

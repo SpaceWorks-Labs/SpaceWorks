@@ -112,15 +112,30 @@ def committed_request(case, settings, fixtures, monkeypatch):
         if case.source == "D02 family":
             from tests.census.adapters.d02_preparation import FactoryOperation as D02Operation
 
-            world = d02_dispatch.seeded_world()
+            from cryptography.fernet import Fernet
+
+            # As the D02 census fixture builds it: the saved-details vault has a key, and the applicant's own
+            # application routes start without a participant.
+            settings.ACCOUNT_SAVED_DETAILS_ENABLED, settings.ACCOUNT_PII_KEY_BROKER = True, "local"
+            settings.ACCOUNT_PII_MASTER_KEY = Fernet.generate_key().decode()
+            settings.ACCOUNT_PII_MASTER_KEY_PREVIOUS = ""
+            world = d02_dispatch.seeded_world(
+                active_event=adapted.view_key.startswith("apps.events.mentoring."),
+                admission_owner=adapted.view_key.startswith("apps.events.hackathons.views_application."))
             d02_op = D02Operation(op.path, op.method, adapted.view_key, op.callback, op.name)
             command = d02_dispatch.prepare(d02_op, world, "browser")
             path = command.prepared.url
             assert resolve(path).func is op.callback, (op.key, path)
-            yield AdmissionRequest(world.actor, path, command.body, world.space.pk,
-                                   success_contract(op)[0], command.send)
+            status = success_contract(op)[0]
+            if adapted.view_key.startswith("apps.events.hackathons.views_application.") and status == 201:
+                # `201 if created else 200`: this world already holds the draft the command names.
+                status = 200 if command.body.get("expected_version") else 201
+            yield AdmissionRequest(world.actor, path, command.body, world.space.pk, status, command.send)
         else:
-            world = new_programme_world(adapted) if programme_operation(adapted) else d09_factory.seeded_world()
+            from tests.census.adapters.d09_event_mounts import owns_event_mount
+
+            isolated = owns_event_mount(adapted) or programme_operation(adapted)
+            world = new_programme_world(adapted) if isolated else d09_factory.seeded_world()
             with mount_inputs(adapted, world) as (bindings, values):
                 command = d09_factory.prepare_operation(adapted, world, bindings=bindings, values=values)
                 bound = resolve(command.url)

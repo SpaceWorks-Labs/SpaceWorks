@@ -159,7 +159,8 @@ export function PublicRequestPanel({
 
   const presenceRefused = submitMutation.error instanceof StructuredApiError
     && submitMutation.error.status === 403 && refusalCode(submitMutation.error) === "presence_required";
-  const checkPresence = canCheckIn && (presenceOn || presenceRefused);
+  // Asking is done from home; the check-in is asked for when the item is handed over (decision 2132).
+  const checkPresence = canCheckIn && presenceRefused;
   const presence = usePresenceCurrent(makerspaceSlug, checkPresence && activeTab === "borrow" && items.length > 0);
   const needsPresence = checkPresence && presence.data?.active === false;
   const bootstrap = useTenantBootstrap(makerspaceSlug, needsPresence && checkInScope === scope);
@@ -213,7 +214,7 @@ export function PublicRequestPanel({
                   ? t`No account needed. Give your name, phone and email and confirm the email with the code we send; staff review every request before anything is handed over.`
                   : t`No account needed. Give your name, phone and email and confirm the email with the code we send.`
                 : membershipBorrowing
-                  ? presenceOn ? t`Requests use your signed-in member account. You need an active membership, the space's current waiver if it has one, and to be checked in at the space.` : t`Requests use your signed-in member account. You need an active membership and the space's current waiver if it has one.`
+                  ? presenceOn ? t`Requests use your signed-in member account. You need an active membership, the space's current waiver if it has one, and to check in at the space when you collect.` : t`Requests use your signed-in member account. You need an active membership and the space's current waiver if it has one.`
                   : t`Requests use your signed-in account. Staff review every request before anything is handed over.`}
             </p>
             {/* 1.0.0 row 29: sign in, then come back to this page with the cart as it was. */}

@@ -18,7 +18,7 @@ The space's **Inventory** page lists its public items. Each item shows the avail
 
 ![Screenshot: the Inventory page with the Your request card](screenshot:member-borrow-request)
 
-Staff review each request. Follow an account-based request in **Borrowing history**. For a request made with contact details, staff will contact you by email or phone. When the request is accepted, collect it at the desk. Staff scan the box and take a photo as they hand it over. Some spaces let an uncollected request expire after its pickup window.
+Staff review each request. Follow an account-based request in **Borrowing history**. For a request made with contact details, staff will contact you by email or phone. When the request is accepted, collect it at the desk. You can ask from home; if the space uses check-in, check in when you come to collect. Staff scan the box and take a photo as they hand it over. Some spaces let an uncollected request expire after its pickup window.
 
 ## Your borrowing history
 

@@ -61,18 +61,14 @@ it("sends an ordinary request when nothing is linked", async () => {
   expect(contextualBodies()).toHaveLength(0);
 });
 
-it("lets a member who is not checked in send a request for an event, but not an ordinary one (screens-09-r2 F5)", async () => {
+it("lets a member who is not checked in send a request for an event and an ordinary one (persona-fx-borrowers F9)", async () => {
   await open("one-submit-home", ["events", "membership", "presence"]);
-  expect(await screen.findByRole("button", { name: "Check in to borrow" })).toBeVisible();
   const submit = () => screen.getByRole("button", { name: "Submit request" });
-  expect(submit()).toHaveAccessibleDescription("Check in at the space to borrow these items.");
-  fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
   await waitFor(() => expect(submit()).not.toHaveAttribute("aria-disabled"));
   expect(screen.queryByRole("button", { name: "Check in to borrow" })).toBeNull();
-  fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "" } });
-  await waitFor(() => expect(submit()).toHaveAttribute("aria-disabled", "true"));
   fireEvent.click(submit());
-  expect(mock.submit).not.toHaveBeenCalled();
+  await waitFor(() => expect(mock.submit).toHaveBeenCalledTimes(1));
+  fireEvent.change(screen.getByLabelText("Request purpose"), { target: { value: "Build two" } });
   fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
   await waitFor(() => expect(submit()).not.toHaveAttribute("aria-disabled"));
   fireEvent.click(submit());

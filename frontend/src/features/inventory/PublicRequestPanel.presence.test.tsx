@@ -62,13 +62,10 @@ async function checkIn(slug: string) {
   });
 }
 
-it("offers check-in before sending when presence is known to be inactive", async () => {
+it("sends a request from home without asking for a check-in (persona-fx-borrowers F9)", async () => {
   mount("before-presence", false);
-  expect(await screen.findByRole("button", { name: "Check in to borrow" })).toBeEnabled();
-  expect(submitButton()).toHaveAttribute("aria-disabled", "true");
-  expect(submitPublicRequest).not.toHaveBeenCalled();
-
-  await checkIn("before-presence");
+  await waitFor(() => expect(isUsable(submitButton())).toBe(true));
+  expect(screen.queryByRole("button", { name: "Check in to borrow" })).toBeNull();
   fireEvent.click(submitButton());
   expect(await screen.findByText("Request submitted")).toBeVisible();
   expect(submitPublicRequest).toHaveBeenCalledTimes(1);
@@ -78,7 +75,7 @@ it("lets the member check in and resubmit after a typed presence refusal", async
   submitPublicRequest.mockRejectedValueOnce(new StructuredApiError(403, {
     code: "presence_required", detail: "An active presence session is required.",
   }));
-  mount("after-presence", true);
+  mount("after-presence", false);
   await waitFor(() => expect(isUsable(submitButton())).toBe(true));
   fireEvent.click(submitButton());
   expect(await screen.findByRole("button", { name: "Check in to borrow" })).toBeEnabled();

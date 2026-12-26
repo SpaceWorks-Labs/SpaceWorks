@@ -18,7 +18,7 @@ Die Seite **Inventar** des Space listet seine öffentlichen Artikel. Jeder Artik
 
 ![Screenshot: the Inventory page with the Your request card](screenshot:member-borrow-request)
 
-Das Team prüft jede Anfrage. Eine Anfrage mit Konto verfolgst du unter **Ausleihverlauf**. Bei einer Anfrage mit Kontaktdaten meldet sich das Team per E-Mail oder Telefon. Sobald die Anfrage angenommen ist, holst du sie am Empfang ab. Das Team scannt die Box und macht beim Übergeben ein Foto. Manche Spaces lassen eine nicht abgeholte Anfrage nach Ablauf ihres Abholzeitraums verfallen.
+Das Team prüft jede Anfrage. Eine Anfrage mit Konto verfolgst du unter **Ausleihverlauf**. Bei einer Anfrage mit Kontaktdaten meldet sich das Team per E-Mail oder Telefon. Sobald die Anfrage angenommen ist, holst du sie am Empfang ab. Anfragen kannst du von zu Hause; nutzt der Space das Einchecken, checke ein, wenn du zum Abholen kommst. Das Team scannt die Box und macht beim Übergeben ein Foto. Manche Spaces lassen eine nicht abgeholte Anfrage nach Ablauf ihres Abholzeitraums verfallen.
 
 ## Dein Ausleihverlauf
 

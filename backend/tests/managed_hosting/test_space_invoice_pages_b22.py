@@ -17,7 +17,7 @@ def test_the_space_invoice_list_is_paginated_and_hides_void_ones(settings):
         HostingInvoice.objects.create(
             number=f"B22-{number}", makerspace=space, makerspace_id_snapshot=space.pk, makerspace_name=space.name,
             description="Hosting", amount_minor=100, currency="INR", due_on=timezone.localdate(),
-            status="void" if number == 0 else "open")
+            status="void" if number == 0 else "open", voided_at=timezone.now() if number == 0 else None)
     client = APIClient()
     client.force_authenticate(make_staff(space, username="invoice-pages-manager"))
     url = f"/api/v1/admin/makerspace/{space.pk}/hosting-invoices"

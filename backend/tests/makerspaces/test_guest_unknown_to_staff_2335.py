@@ -8,7 +8,7 @@ from apps.audit.models import AuditLog
 from apps.card_designs.wallet.guest import token_for
 from apps.data_export.subject_selectors import subject_query
 from apps.makerspaces.guest_pass_sponsoring import invite_guest
-from apps.makerspaces.models import GuestPass, GuestPassInvite
+from apps.makerspaces.models import GuestPass, GuestPassInvite, MakerspaceWaiver
 from apps.operations.reports_completeness_people import build_guest_passes_export
 from apps.presence.views_staff import scoped_account
 from tests.makerspaces.guest_invite_help import settle_invites
@@ -116,5 +116,7 @@ def test_the_day_limit_and_the_mail_health_say_nothing_about_an_address(world):
     assert _guest_passes(space) == 2 and grouped([space]) == {space.pk: 2}
     shown = without_unknown_mail(EmailLog.objects.filter(makerspace=space)).count()
     assert _email_section(space)["total"] == shown
-    GuestPass.objects.filter(makerspace=space, holder=guest).update(waiver_accepted_at=timezone.now())
+    waiver = MakerspaceWaiver.objects.create(makerspace=space, version="1", body="Be careful", is_active=True)
+    GuestPass.objects.filter(makerspace=space, holder=guest).update(
+        accepted_waiver=waiver, waiver_version=waiver.version, waiver_accepted_at=timezone.now())
     assert _guest_passes(space) == 2 and grouped([space]) == {space.pk: 2}

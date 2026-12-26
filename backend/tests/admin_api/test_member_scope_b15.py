@@ -16,11 +16,12 @@ from apps.makerspaces.models import (
     MembershipErasureRequest, MembershipInviteLink, MembershipPlan,
 )
 from apps.makerspaces.models_member_units import ImportedMemberUnit, MembershipUnit, MemberUnit, StaffUnitScope
+from tests.accounts.account_factories import make_membership
 from tests.fixed_roles.helpers import staff_account
 from tests.makerspaces.l4_helpers import features_on
 from tests.makerspaces.test_membership_j1 import space
 from tests.rbac_f6_helpers import community_member
-from tests.return_helpers import authenticated_client
+from tests.return_helpers import authenticated_client, make_user
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -84,7 +85,8 @@ def test_minors_and_consents_are_limited_to_the_leads_unit():
     record = {"user_id": world.far.user_id, "declared_under_age": True, "guardian_name": "G",
               "guardian_email": "g@example.test"}
     assert lead.post(world.url("admin-minors"), record, format="json").status_code == 404
-    record = {"user_id": world.near.user_id, "guardian_user_id": world.far.user_id, "declared_under_age": True}
+    fresh = world.member("b15-fresh", world.inside)  # no minor record yet, so only the guardian decides the answer
+    record = {"user_id": fresh.user_id, "guardian_user_id": world.far.user_id, "declared_under_age": True}
     assert lead.post(world.url("admin-minors"), record, format="json").status_code == 404
     assert boss.post(revoke).status_code == 200
 
@@ -111,10 +113,17 @@ def test_imported_and_erasure_lists_are_narrowed_and_paged():
     assert len(boss.get(world.url("admin-membership-erasure-requests"), {"page": 2}).json()["results"]) == 1
 
 
+def _visitor(world, name, unit):
+    """A pass given to a visitor who joined afterwards: a member cannot be given one, and the unit comes with joining."""
+    guest = make_user(name, access_status="active")
+    row, _ = guest_pass_issue.issue_staff_pass(world.boss, world.space, guest)
+    MembershipUnit.objects.create(makerspace=world.space, membership=make_membership(guest, world.space), unit=unit)
+    return row
+
+
 def test_guest_passes_are_narrowed_and_invitation_requests_are_space_wide():
     world = World("b15-guests")
-    mine, _ = guest_pass_issue.issue_staff_pass(world.boss, world.space, world.near.user)
-    theirs, _ = guest_pass_issue.issue_staff_pass(world.boss, world.space, world.far.user)
+    mine, theirs = _visitor(world, "b15-visitor-in", world.inside), _visitor(world, "b15-visitor-out", world.outside)
     lead, boss = authenticated_client(world.lead), authenticated_client(world.boss)
     listed = lead.get(world.url("admin-guest-passes")).json()
     assert [row["id"] for row in listed["results"]] == [mine.pk]
@@ -124,7 +133,7 @@ def test_guest_passes_are_narrowed_and_invitation_requests_are_space_wide():
     assert lead.post(world.url("admin-guest-pass-waiver", pass_id=theirs.pk)).status_code == 404
     theirs.refresh_from_db()
     assert theirs.status != GuestPass.Status.REVOKED
-    issue = lead.post(world.url("admin-guest-passes"), {"holder_id": world.far.user_id}, format="json")
+    issue = lead.post(world.url("admin-guest-passes"), {"holder_id": theirs.holder_id}, format="json")
     assert issue.status_code == 404
 
     applicant = InvitationRequest.objects.create(makerspace=world.space, name="A", email="a@example.test")

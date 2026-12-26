@@ -73,6 +73,8 @@ def test_a_newer_link_ends_the_older_one_and_an_expired_one_fails(mails, monkeyp
 def test_refusals_roles_tenancy_and_the_daily_limit(mails):
     space, actor, client, foreign, (walk_in, regular) = setup(False)
     _walk_in(walk_in)
+    walk_in.user.email = ""
+    walk_in.user.save(update_fields=["email"])
     assert _send(client, space, walk_in.user_id).data["code"] == "account_link_not_possible"  # no e-mail yet
     assert _send(client, space, regular.user_id).status_code == 409  # already an account: nothing to send
     walk_in.user.email = "walkin-limit@example.test"

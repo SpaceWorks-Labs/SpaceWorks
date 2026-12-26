@@ -18,8 +18,8 @@ def test_control_bulk_decision_skips_a_vanished_request(monkeypatch):
     message_user = Mock()
     monkeypatch.setattr(panel, "message_user", message_user)
     request = object()
-    vanished = SimpleNamespace(space_name="Vanished space")
-    waiting = SimpleNamespace(space_name="Waiting space")
+    vanished = SimpleNamespace(space_name="Vanished space", space_label="Vanished space")
+    waiting = SimpleNamespace(space_name="Waiting space", space_label="Waiting space")
     decide = Mock(side_effect=[Http404("Internal lookup details"), None])
 
     panel._decide(request, [vanished, waiting], decide, "Accepted")

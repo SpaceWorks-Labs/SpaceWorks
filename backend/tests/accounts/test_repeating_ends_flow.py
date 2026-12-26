@@ -11,7 +11,7 @@ from apps.accounts.repeating_ends import end_for_deleted_accounts
 from apps.audit.models import AuditLog
 from apps.operations.models import ReportSchedule
 from apps.payments.donations.pledges import due_pledge_ids
-from apps.payments.models import DonationPledge
+from apps.payments.models import Donation, DonationPledge, Payment
 from tests.accounts import deletion_factories as f
 from tests.accounts.test_support_m1d import account, due, m1d_config, proven  # noqa: F401
 
@@ -39,7 +39,10 @@ def test_deleting_an_account_ends_its_pledges_and_report_schedules_and_nobody_el
     person, other, space, second = account(), account(), f.space(), f.space()
     mine, paused = _pledge(space, person), _pledge(second, person, status="paused")
     theirs = _pledge(space, other)
-    paid = f.payment(person, space, status="paid", subject_type="donation")
+    gift = Donation.objects.create(makerspace=space, donor=person, created_by=other, amount="10.00", currency="usd")
+    paid = Payment.objects.create(makerspace=space, member=person, subject_type="donation", subject_id=gift.pk,
+                                  amount="10.00", currency="usd", created_by=other)
+    Payment.objects.filter(pk=paid.pk).update(status=Payment.Status.PAID_ONLINE)
     own, shared = _schedule(space, person), _schedule(space, other, person.email.upper(), "board@example.test")
 
     account_deletion.request_deletion(proven(person))  # the recurring-gifts switch is off here: it must not matter
@@ -51,7 +54,7 @@ def test_deleting_an_account_ends_its_pledges_and_report_schedules_and_nobody_el
     shared.refresh_from_db()
     assert (own.is_active, shared.is_active, shared.recipient_emails) == (False, True, ["board@example.test"])
     paid.refresh_from_db()
-    assert paid.status == "paid"
+    assert paid.status == Payment.Status.PAID_ONLINE
 
 
 def test_accounts_deleted_earlier_are_caught_up_once():

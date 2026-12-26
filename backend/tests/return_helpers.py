@@ -22,9 +22,9 @@ def make_user(username, role=User.Role.REQUESTER, **kw):
     if role == User.Role.SUPERADMIN:
         kw.setdefault("account_kind", "platform")
         kw.setdefault("is_superuser", True)
+    kw.setdefault("email", f"{username}@e.com")
     return _create_test_user(
         username=username,
-        email=f"{username}@e.com",
         role=role,
         **kw,
     )

@@ -20,6 +20,13 @@ from tests.return_helpers import make_member, make_space, settlement_details
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
+def _stored_at_its_start(term):
+    """The dates here are fixed: a term stored after it ended is history and gets no reminder."""
+    MembershipTerm.objects.filter(pk=term.pk).update(created_at=term.starts_at)
+    term.refresh_from_db()
+    return term
+
+
 @pytest.fixture
 def renewal_setup():
     space = make_space("renewal-auto")
@@ -37,7 +44,7 @@ def renewal_setup():
         reminder_days_before=[14, 7, 1], reminder_days_after=[1, 2],
     )
     end = datetime(2026, 11, 20, 12, tzinfo=UTC)
-    term = create_term(manager, membership, plan, starts_at=end - timedelta(days=30))
+    term = _stored_at_its_start(create_term(manager, membership, plan, starts_at=end - timedelta(days=30)))
     return space, manager, membership, plan, term
 
 
@@ -260,7 +267,7 @@ def test_discovery_skips_fully_scheduled_history_with_a_small_budget(renewal_set
         schedule_reminders(makerspace=space, source="membership.renewal", subject=step.subject,
                            kind=step.kind, due_at=step.due_at, offsets=step.offsets)
     other = member("reminder-next-person", space)
-    due = create_term(manager, other, plan, starts_at=term.starts_at + timedelta(days=1))
+    due = _stored_at_its_start(create_term(manager, other, plan, starts_at=term.starts_at + timedelta(days=1)))
     assert {step.subject for step in discover(space, now, 1, None)} == {str(due.pk)}
 
 

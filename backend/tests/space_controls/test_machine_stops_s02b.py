@@ -161,7 +161,7 @@ def test_the_routes_of_a_closed_space(state):
     from apps.devices.models import AdapterCommand
     from apps.makerspaces.models import Makerspace
     from apps.space_controls.models import SpaceControlState
-    from tests.parity_0120.adapter_api.adapter_case import adapter_case, call
+    from tests.parity_0120.adapter_api.adapter_case import adapter_case
     case = adapter_case(f"stop-{state}")
     url = reverse(f"devices:{COMMAND}", args=[case["binding_id"]])
     send = lambda on: case["client"].post(url, control("power", on=on), format="json")  # noqa: E731
@@ -171,13 +171,13 @@ def test_the_routes_of_a_closed_space(state):
     else:
         SpaceControlState.objects.update_or_create(makerspace=case["space"], defaults={
             "read_only_at": timezone.now(), "read_only_source": SpaceControlState.ReadOnlySource.MANUAL})
-    assert call(case, f"devices:{LEASE}").data["command"] is None
+    assert case["sim"].post("commands/lease").data["command"] is None
     assert send(True).status_code == 423
     stopped = send(False)
     assert stopped.status_code == 201, stopped.data
-    leased = call(case, f"devices:{LEASE}").data["command"]
+    leased = case["sim"].post("commands/lease").data["command"]
     assert leased["params"] == {"on": False}
-    done = call(case, f"devices:{ACK}", [leased["command_id"]], {"lease_token": leased["lease_token"], "outcome": "succeeded"})
+    done = case["sim"].post(f"commands/{leased['command_id']}/ack", {"lease_token": leased["lease_token"], "outcome": "succeeded"})
     assert done.status_code == 200
     assert AuditLog.objects.filter(action="devices.adapter_command_queued", actor=case["manager"], meta__command_id=stopped.data["id"]).count() == 1
     assert AdapterCommand.objects.filter(status="queued").count() == 0  # the older power-on ended with the stop

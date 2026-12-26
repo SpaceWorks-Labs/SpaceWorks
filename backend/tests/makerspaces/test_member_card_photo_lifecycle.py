@@ -142,6 +142,7 @@ def test_revoking_a_photo_card_releases_storage_and_preview_is_watermarked(photo
     card.photo_consent_at = timezone.now()
     card.photo_consent_version = member_card_storage.PHOTO_CONSENT_VERSION
     card.save()
+    objects[card.photo_object_key] = 1234  # space is given back only for a file that was really deleted
     freed = []
     monkeypatch.setattr(member_card_storage, "free_storage", lambda ms, size: freed.append(size))
     monkeypatch.setattr(member_card_storage, "photo_bytes", lambda card: None)

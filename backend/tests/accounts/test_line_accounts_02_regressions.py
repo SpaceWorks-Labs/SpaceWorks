@@ -425,7 +425,7 @@ def test_ip_rule_change_rolls_back_when_its_audit_fails(monkeypatch):
     actor = User.objects.create_user("ip-rule-editor")
     row = IPAccessRule.objects.create(cidr="203.0.113.0/24", action="allow", note="previous", created_by=actor)
     monkeypatch.setattr(views_platform_ip_access.audit, "record", Mock(side_effect=RuntimeError("unavailable")))
-    request = SimpleNamespace(user=actor, data={"note": "changed"}, META={})
+    request = SimpleNamespace(user=actor, data={"note": "changed"}, META={}, headers={})
     with pytest.raises(RuntimeError, match="unavailable"):
         views_platform_ip_access.IPAccessRuleDetailView().patch(request, row.pk)
     row.refresh_from_db()

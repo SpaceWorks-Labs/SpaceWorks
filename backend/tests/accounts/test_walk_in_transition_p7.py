@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from django.contrib.auth import authenticate
 from django.db import DatabaseError, connection, transaction
@@ -222,7 +224,7 @@ def test_walk_in_email_verification_issue_and_confirm_are_generic(monkeypatch):
         user=confirmer,
         email=confirmer.email,
         code_digest=services_registration._digest("123456"),
-        expires_at=timezone.now() + services_registration.CHALLENGE_TTL,
+        expires_at=timezone.now() + timedelta(minutes=10),
     )
     User.objects.filter(pk=confirmer.pk).update(is_walk_in=True)
     client.force_authenticate(confirmer)

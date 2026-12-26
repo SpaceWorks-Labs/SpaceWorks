@@ -6,7 +6,7 @@ import pytest
 from apps.accounts import staff_account_lifecycle as lifecycle
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
-from apps.makerspaces.models import MakerspaceMembership
+from tests.accounts.account_factories import make_membership
 from tests.return_helpers import authenticated_client, make_space, make_user
 
 
@@ -46,7 +46,7 @@ def test_restrict_and_restore_reach_every_space_of_the_person():
     root = make_user("f10-root", role=User.Role.SUPERADMIN)
     person, one, two, other = make_user("f10-person"), make_space("f10-one"), make_space("f10-two"), make_space("f10-other")
     for space in (one, two):
-        MakerspaceMembership.objects.create(user=person, makerspace=space, status="active")
+        make_membership(person, space)
     client = authenticated_client(root)
     assert client.post(f"/api/v1/admin/users/{person.pk}/restrict", {"reason": "Private note", "status": "restricted"},
                        format="json").status_code == 200

@@ -61,7 +61,7 @@ def test_held_captures_and_disputes_of_another_unit_are_not_listed():
     world, lead, boss, unlimit = three("us3-dispute", *MONEY, "billing.disputes", modules=("payments",))
     rows = {}
     for key, membership in (("near", world.near), ("far", world.far)):
-        payment = Payment.objects.create(makerspace=world.space, subject_type="membership", subject_id=membership.pk,
+        payment = Payment.objects.create(makerspace=world.space, subject_type="makerspace_membership", subject_id=membership.pk,
                                          member=membership.user, amount="4.00", currency="usd",
                                          created_by=world.boss, status=Payment.Status.PAID_OFFLINE)
         rows[key] = PaymentDispute.objects.create(

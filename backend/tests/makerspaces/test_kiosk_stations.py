@@ -328,7 +328,7 @@ def test_cleanup_purges_only_past_retention_and_quarantine_revokes(settings):
 
 def test_every_station_is_reachable_through_pages():
     space = kiosk_space("paged-stations")
-    staff = make_staff("paged-station-staff", space)
+    staff = make_staff(space, username="paged-station-staff")
     made = Station.objects.bulk_create(
         [Station(makerspace=space, name=f"Desk {n:03}", kind="handover") for n in range(201)])
     client = client_for(staff)

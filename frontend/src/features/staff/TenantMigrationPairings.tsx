@@ -27,6 +27,8 @@ export function TenantMigrationPairings({ pairings, active = true }: { pairings:
   const identity = useQuery({
     queryKey: tenantMigrationKeys.deploymentIdentity,
     queryFn: getDeploymentIdentity,
+    // The step stays mounted while it is closed, to keep what was typed; it reads nothing until it opens.
+    enabled: active,
   });
   const localPairingIdentity = identity.data ? pairingIdentity(identity.data) : null;
   const effectiveTarget = targetText || (localPairingIdentity ? JSON.stringify(localPairingIdentity, null, 2) : "");

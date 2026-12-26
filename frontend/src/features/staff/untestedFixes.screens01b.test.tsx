@@ -46,11 +46,11 @@ it("a refused lock is no longer shown once another setting is changed (F20)", as
   await waitFor(() => expect(screen.queryByText("Someone else locked it.")).toBeNull());
 });
 
-it("a hidden pairing step shows nothing, not even its load error (F21)", async () => {
+it("a hidden pairing step reads and shows nothing, so no load error can stay hidden (F21)", async () => {
   answer(() => new StructuredApiError(500, { detail: "Identity unavailable." }));
   const view = show(<TenantMigrationPairings pairings={[]} active={false} />);
-  await waitFor(() => expect(staffRequest).toHaveBeenCalled());
   await new Promise(resolve => setTimeout(resolve, 0));
+  expect(staffRequest).not.toHaveBeenCalled();
   expect(view.container).toBeEmptyDOMElement();
 });
 

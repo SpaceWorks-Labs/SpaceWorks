@@ -203,8 +203,8 @@ class SlackInstallStartView(APIView):
         responses={201: OAuthStartSerializer, **errors(400, 401, 403, 404, 429, 423, 503)})
     def post(self, request, makerspace_id):
         space = channel_write_space(request.user, makerspace_id)
+        config = configuration(space.pk, "slack")  # the switches first: a channel that is off answers module_disabled
         outbound_names.require_window(request.user, space.pk)
-        config = configuration(space.pk, "slack")
         try:
             creds = config.get_credentials()
         except Exception:
@@ -233,8 +233,8 @@ class ChatInstallationView(APIView):
         space = channel_write_space(request.user, makerspace_id)
         # Every installation body carries bot/app secrets.
         require_recent_reauth(request)
-        outbound_names.require_window(request.user, space.pk)
         config = configuration(space.pk, self.channel)
+        outbound_names.require_window(request.user, space.pk)
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

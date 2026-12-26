@@ -18,6 +18,8 @@ pytestmark = pytest.mark.django_db
 
 def test_a_finished_rotation_leaves_the_server_ready(monkeypatch):
     monkeypatch.setattr(views_health, "_encryption_ready_until", 0.0)
+    # The test host has no host marker; this test is about the keys, not the marker.
+    monkeypatch.setattr("apps.backup.host_readiness.assert_host_ready", lambda _path: None)
     with enabled_encryption():
         space, _rows = _space_with_requests()
         start_dek_rotation(_superadmin(), space)

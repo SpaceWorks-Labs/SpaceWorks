@@ -44,7 +44,7 @@ export type ErasureRow = { id: number; membership: number; member_name: string; 
 export type ErasureBlocker = { code: string; count: number };
 export type ImportPreviewRow = { row: number; action: "create" | "update" | "skip"; reason: string; data: Record<string, unknown>; number_owner?: string;
   /** The term accepting will open (absent without a plan and a date). `ends_on` null: it never ends. */
-  term?: { starts_on: string | null; ends_on: string | null; ended: boolean } };
+  term?: { starts_on: string; ends_on: string | null; ended: boolean } };
 export type ImportPreview = { headers: string[]; mapping: Record<string, string>; suggested_mapping: Record<string, string>;
   counts: { create: number; update: number; skip: number }; rows: ImportPreviewRow[]; total_rows: number;
   /** People whose stored values this file would empty, with the field names. */

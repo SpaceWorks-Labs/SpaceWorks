@@ -34,7 +34,6 @@ function ImportClears({ clears }: { clears: NonNullable<ImportPreview["clears"]>
 
 function termText(term: ImportPreviewRow["term"]) {
   if (!term) return "";
-  if (!term.starts_on) return t`No term: the end date has passed`;
   const start = formatDate(term.starts_on);
   if (!term.ends_on) return t`From ${ph({ start })}, never ends`;
   const end = formatDate(term.ends_on);

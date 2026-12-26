@@ -4,7 +4,7 @@
 * ``membership_renewal_desk.extend``  ``days`` adds an ABSOLUTE ``timedelta`` to the end; ``until`` ends at the space's
   LOCAL midnight after that day (23/25 h days), and an ``until`` not after the current end is refused
 * ``membership_import_accept._open_term``  an imported ``ends_on`` becomes the local end-of-day instant; a term already over
-  at ``now`` (``ends_at <= now``) opens nothing
+  at ``now`` (``ends_at <= now``) is stored as expired
 * ``reports_membership_l4_lists.build_membership_expiry_calendar``  terms ending in each local-Monday week ``[left, right)``
 * ``membership_invite_links.peek`` / ``redeem_locked`` / ``create_link``  a link is live while ``expires_at > now``
 """
@@ -100,9 +100,8 @@ def open_term(invoke, case, patch):
         member = new_user()
         membership = MakerspaceMembership.objects.get(pk=assign_builtin_roles(member, own.space, "member").pk)
         term = invoke(member, membership, _imported(plan, case.date, case.date), own.space)
-        assert (term is not None) is opens, (case.name, at)
-        if opens:
-            assert term.starts_at == start and term.ends_at == end, case.name
+        assert term.status == ("active" if opens else "expired"), (case.name, at)
+        assert term.starts_at == start and term.ends_at == end, case.name
 
 
 def expiry_calendar(invoke, case, patch):

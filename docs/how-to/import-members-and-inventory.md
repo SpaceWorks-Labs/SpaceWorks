@@ -16,7 +16,7 @@ Needs the **Membership** area on and its **Import** capability switched on (**Se
 1. Open the **Members** area, go to the **Import** tab and press **Import members**.
 2. Choose a file: CSV, TSV or Excel (`.xlsx`), up to 5 MB and 5,000 rows. The first row holds the column names. Alternatively paste a Google Sheets link (see below).
 3. Press **Preview**. Match your columns to SpaceWorks fields if the names differ, then **Check again with these columns**.
-4. Read the dry run: it counts rows as new, updated or skipped, and gives a reason for each skip (email missing or invalid, start or end date not understood, plan name not found, email or phone repeated, member number already used, already an active member).
+4. Read the dry run: it counts rows as new, updated or skipped, and gives a reason for each skip (email missing or invalid, start or end date not understood, plan name not found, email or phone repeated, member number already used, already an active member). A term whose end date has passed is marked "already ended": the person still joins, shows as lapsed, and is not renewed or charged.
 5. Tick **Record only** on rows that should be saved without sending an invitation, or **Skip** on rows to leave out.
 6. Press **Import**, then **Download result CSV** to keep the outcome.
 

@@ -56,14 +56,18 @@ def _text(row, mapping, field):
 
 
 def _date(raw):
+    from apps.makerspaces.membership_import_accept import usable_date
     if not raw:
         return None
     for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%Y-%m-%dT%H:%M:%S",
                 "%Y-%m-%d %H:%M:%S"):
         try:
-            return datetime.strptime(raw[:19], fmt).date()
+            day = datetime.strptime(raw[:19], fmt).date()
         except ValueError:
             continue
+        if usable_date(day):
+            return day
+        break  # "31.12.9999" and the like: term arithmetic cannot use it, so the row is named
     raise ValueError(raw)
 
 

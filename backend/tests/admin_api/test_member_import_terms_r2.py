@@ -31,10 +31,3 @@ def test_rolling_and_lifetime():
     assert _term(_plan("rolling", "monthly")) == {"starts_on": "2026-12-01", "ends_on": "2026-12-31", "ended": False}
     assert _term(_plan("lifetime")) == {"starts_on": "2022-03-01", "ends_on": None, "ended": False}
     assert accept.current_period_start(_plan("lifetime"), SPACE, datetime(2022, 3, 1, tzinfo=UTC), NOW).year == 2022
-
-
-def test_a_passed_fixed_end_date_opens_no_term():
-    plan = _plan("fixed_end")
-    plan.fixed_end_date = datetime(2021, 1, 1).date()
-    assert accept.import_term(plan, SPACE, datetime(2022, 3, 1).date(), None, NOW) is None
-    assert _term(plan) == {"starts_on": None, "ends_on": None, "ended": True}

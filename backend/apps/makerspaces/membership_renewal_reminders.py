@@ -3,7 +3,7 @@ from django.utils.translation import gettext
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, F, OuterRef
 
 from apps.accounts import rbac
 from apps.makerspaces.local_time import local_day_bounds, to_local
@@ -33,7 +33,7 @@ def _terms(space):
     ).filter(membership__status="active", membership__renewal_cancelled_at__isnull=True,
              plan__auto_renew=True, status__in=("active", "expired"), next_term__isnull=True,
              membership__user__is_active=True, membership__user__access_status="active",
-             membership__in=_group_eligible(space))
+             membership__in=_group_eligible(space)).exclude(created_at__gte=F("ends_at"))  # over before it was stored
 
 
 def _steps(space, term):

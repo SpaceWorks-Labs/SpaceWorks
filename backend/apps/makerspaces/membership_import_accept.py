@@ -5,7 +5,7 @@ transaction and makerspace lock, AFTER it has checked that the signed-in person'
 VERIFIED email equals the invitation's. Only then is the membership activated (source
 `import`, no dues -- the space already counted this person as a member), the imported
 term opened with the file's dates and an unknown price, and the record fields copied.
-An imported term that had already ended is not reopened.
+An imported term that had already ended is stored as expired history: never renewed or charged.
 Someone whose membership here was ended by staff comes back only when staff decide: accepting turns the
 invitation into a request, and `finish_import` runs when it is approved.
 """
@@ -47,20 +47,27 @@ def current_period_start(plan, space, starts_at, now):
     return start
 
 
+def usable_date(day):
+    """A date term arithmetic can work with: from 1900, and before the year that stands for "never ends"."""
+    from apps.makerspaces.models_membership_terms import LIFETIME_ENDS_AT
+    return 1900 <= day.year < LIFETIME_ENDS_AT.year
+
+
 def import_term(plan, space, starts_on, ends_on, now):
-    """The term accepting an import opens: (start, end or None for the plan's own end), or None when the
-    file's end (or a fixed-end plan's date) has passed. The preview shows these dates, so both read this."""
+    """The term accepting an import opens: (start, end or None for the plan's own end). An end already past (the
+    file's, or a fixed-end plan's date) is a term to store as expired. The preview reads this too."""
+    # A row stored before such a date was refused is read without it, so that person can still accept.
+    starts_on = starts_on if starts_on and usable_date(starts_on) else None
+    ends_on = ends_on if ends_on and usable_date(ends_on) else None
     starts_at = local_day_bounds(space, starts_on)[0] if starts_on else now
     ends_at = local_day_bounds(space, ends_on)[1] if ends_on else None
-    if ends_at is not None and ends_at <= now:
-        return None
-    if ends_at is not None and ends_at <= starts_at:
-        starts_at = ends_at - timedelta(days=1)
     if ends_at is None and starts_on:
         starts_at = current_period_start(plan, space, starts_at, now)
     from apps.makerspaces.membership_plan_types import term_end
-    if ends_at is None and term_end(plan, starts_at) <= starts_at:
-        return None  # a fixed date already passed: the person still joins, with no term
+    if ends_at is None and (planned_end := term_end(plan, starts_at)) <= now:
+        ends_at = planned_end  # a fixed date already passed
+    if ends_at is not None and ends_at <= starts_at:
+        starts_at = ends_at - timedelta(days=1)
     return starts_at, ends_at
 
 
@@ -69,14 +76,15 @@ def _open_term(actor, membership, imported, space):
     plan, now = imported.plan, timezone.now()
     if plan is None or not plan.is_active or plan.archived_at is not None:
         return None
-    dates = import_term(plan, space, imported.starts_on, imported.ends_on, now)
-    if dates is None:
-        return None
-    starts_at, ends_at = dates
+    starts_at, ends_at = import_term(plan, space, imported.starts_on, imported.ends_on, now)
     term = create_term(actor, membership, plan, starts_at=starts_at, ends_at=ends_at,
                        kind=MembershipTerm.Kind.NEW)
     # What the member paid before the import was never stored here (X6: price unknown).
     MembershipTerm.objects.filter(pk=term.pk).update(price=None)
+    if ends_at is not None and ends_at <= now:
+        # Without a term the card would say valid; an active one would be renewed and charged.
+        from apps.makerspaces.membership_renewals import _expire
+        _expire(term)
     return term
 
 

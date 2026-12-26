@@ -11,7 +11,7 @@ actions: manage_members
 1. Öffne **Mitglieder**, dann **Import**, und drücke **Mitglieder importieren**.
 2. Wähle eine CSV-, TSV- oder Excel-Datei (bis zu 5 MB und 5.000 Zeilen).
 3. Sage Space Works unter **Ordne deine Spalten zu**, welche Spalte was enthält.
-4. Drücke **Vorschau**. Jede Zeile zeigt, was passieren wird, etwa eine in der Datei wiederholte E-Mail.
+4. Drücke **Vorschau**. Jede Zeile zeigt, was passieren wird, etwa eine in der Datei wiederholte E-Mail. Eine bereits abgelaufene Laufzeit bleibt als Verlauf erhalten: Die Person tritt als abgelaufen bei, ohne Verlängerung und ohne Forderung.
 5. Drücke **Import**, dann **Ergebnis als CSV herunterladen** für deine Unterlagen.
 
 ![Screenshot: die Importvorschau mit den Ergebnissen je Zeile](screenshot:sm-member-import)

@@ -11,7 +11,7 @@ actions: manage_members
 1. Open **Members**, then **Import**, and press **Import members**.
 2. Choose a CSV, TSV or Excel file (up to 5 MB and 5,000 rows).
 3. Under **Match your columns**, tell Space Works which column holds what.
-4. Press **Preview**. Each row shows what will happen, such as an email repeated in the file.
+4. Press **Preview**. Each row shows what will happen, such as an email repeated in the file. A term marked **already ended** is kept as history: the person joins as lapsed and is not renewed or charged.
 5. Press **Import**, then **Download result CSV** for your records.
 
 ![Screenshot: the import preview with row outcomes](screenshot:sm-member-import)

@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from apps.admin_api.bulk_import_members import present_fields
+from apps.admin_api.bulk_import_members import PREVIEW_ROWS, present_fields
 from apps.makerspaces.local_time import to_local
 from apps.makerspaces.membership_import_accept import import_term
 from apps.makerspaces.membership_plan_types import term_end
@@ -24,19 +24,15 @@ def _values(item, raw, mapping, existing):
 
 
 def add_terms(space, planned, raw_rows, mapping, existing, now=None):
-    """Add `term` to each row that carries a plan and a date; `ended` when accepting would open none."""
+    """Add `term` to each row shown in the preview that carries a plan and a date; `ended` when it will be stored as already expired."""
     now = now or timezone.now()
-    for item in planned:
+    for item in planned[:PREVIEW_ROWS]:
         if item["action"] == "skip":
             continue
         plan, starts_on, ends_on = _values(item, raw_rows[item["row"] - 2], mapping, existing)
         if plan is None or not (starts_on or ends_on):
             continue
-        dates = import_term(plan, space, starts_on, ends_on, now)
-        if dates is None:
-            item["term"] = {"starts_on": None, "ends_on": None, "ended": True}
-            continue
-        starts_at, ends_at = dates
+        starts_at, ends_at = import_term(plan, space, starts_on, ends_on, now)
         ends_at = ends_at or term_end(plan, starts_at)
         item["term"] = {
             "starts_on": to_local(space, starts_at).date().isoformat(),

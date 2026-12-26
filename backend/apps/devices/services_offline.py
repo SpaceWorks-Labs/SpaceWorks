@@ -8,7 +8,7 @@ import logging
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.audit import services as audit
 from apps.devices.models import Device, DeviceEnrollment, DeviceRequestNonce
@@ -18,6 +18,7 @@ from apps.devices.services_locks import lock_tenant
 from apps.makerspaces.module_registry import module_available
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import servable_queryset
+from apps.operations.sweep_isolation import keep_going
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ def scan_offline_devices(*, now=None, batch_size=AUTH_CLEANUP_BATCH_SIZE):
     for space in bounded.page(servable_queryset().order_by("pk"), "device-spaces"):
         if not module_enabled(space, "devices"):
             continue
-        with fanout_tenant_write(
+        with keep_going("devices.offline_scan", makerspace_id=space.pk), fanout_tenant_write(
             space.pk, operation="devices.offline_scan", counts=counts,
         ) as should_process:
             if not should_process:
@@ -43,7 +44,7 @@ def scan_offline_devices(*, now=None, batch_size=AUTH_CLEANUP_BATCH_SIZE):
                     space = lock_tenant(space.pk)
                     _scan_tenant(space, now, batch_size, counts)
                     counts["scanned"] += 1
-            except (PermissionDenied, ValidationError):
+            except (NotFound, PermissionDenied, ValidationError):
                 # Archive/uninstall can win the row lock after the initial selection.
                 counts["skipped"] += 1
     logger.info("devices_offline_scan_completed", extra=counts)

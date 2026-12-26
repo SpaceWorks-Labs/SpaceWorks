@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace_rows
+from apps.operations.sweep_isolation import keep_going
 
 from .gate_locks import try_acquire_exclusive
 from .models_selfhost_move import SelfHostMoveRequest
@@ -32,7 +33,7 @@ def fail_interrupted_selfhost_move_exports(*, now=None):
         interrupted(now or timezone.now(), settings.TENANT_MIGRATION_GATE_LEASE_SECONDS))
     failed = []
     for move_id, space_id in stuck.order_by("pk").values_list("pk", "makerspace_id").iterator(chunk_size=100):
-        with transaction.atomic():
+        with keep_going("selfhost_move_recovery", move_id=move_id), transaction.atomic():
             # Held means the worker is still reading the space: it ends its own freeze when it stops.
             if not try_acquire_exclusive(space_id):
                 continue

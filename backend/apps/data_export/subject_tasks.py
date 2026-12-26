@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.core.lock_order import lock_makerspaces
+from apps.operations.sweep_isolation import keep_going
 from apps.space_controls.personal_rights import leaving
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
@@ -40,8 +41,9 @@ def sweep_subject_exports_task():
                 expires_at__gt=timezone.now(),
             ), label, 20)
             for job in bounded.page(jobs, label):
-                with fanout_tenant_write(job.makerspace_id, operation="subject_export_recovery",
-                                         counts=counts) as process:
+                with (keep_going("subject_export_recovery", job_id=str(job.pk)),
+                      fanout_tenant_write(job.makerspace_id, operation="subject_export_recovery",
+                                          counts=counts) as process):
                     if process and _recover(job):
                         counts["processed"] += 1
     return counts

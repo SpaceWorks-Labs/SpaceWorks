@@ -28,6 +28,7 @@ from apps.evidence.models import EvidenceRetentionPolicy
 from apps.makerspaces.models import Makerspace
 from apps.space_controls.write_policy import retention_makerspaces
 from apps.operations.report_rollups import REFINALIZE_LOOKBACK, satisfy_retention_fence
+from apps.operations.sweep_isolation import keep_going
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.storage_capabilities.chunks import FreeSweep
 from apps.storage_capabilities.budget import checkpoint, log_traceback, raise_if_fenced
@@ -85,7 +86,7 @@ def sweep_abandoned_evidence_uploads(*, dry_run=False, now=None, batch_size=None
         # Free profile: move the cursor past this tenant first; a processed tenant's
         # sweep then records any narrower continuation. Inert on full deployments.
         window.skip(makerspace.pk)
-        with fanout_tenant_write(
+        with keep_going("evidence_abandoned_upload_cleanup", makerspace_id=makerspace.pk), fanout_tenant_write(
             makerspace.pk,
             operation="evidence_abandoned_upload_cleanup",
             counts=gate_counts,

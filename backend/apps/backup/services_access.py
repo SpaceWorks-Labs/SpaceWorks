@@ -25,6 +25,7 @@ from apps.backup.models import (
 )
 from apps.backup.restore_services import TERMINAL_RESTORE_STAGES
 from apps.backup.retention import is_usable, superseded_archives
+from apps.operations.sweep_isolation import keep_going
 from apps.space_controls.write_policy import BOTH, permitted
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 
@@ -121,8 +122,12 @@ def purge_expired_archives(limit=100):
     # In turn: one whose bytes cannot be deleted, or whose newer backup cannot be read, stays expired.
     archives = rotation.turn(_prunable_archives(), "expired-archives", limit)
     checked = {}
-    return sum(_purge_archive(archive.pk) for archive in bounded.page(archives, "expired-archives")
-               if _may_go(archive, checked))
+    deleted = 0
+    for archive in bounded.page(archives, "expired-archives"):
+        with keep_going("expired_backup_purge", archive_id=str(archive.pk)):
+            if _may_go(archive, checked):
+                deleted += _purge_archive(archive.pk)
+    return deleted
 
 
 def _may_go(archive, checked):

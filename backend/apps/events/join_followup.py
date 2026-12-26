@@ -71,6 +71,7 @@ def send_join_followups(now=None):
     next hour; the 14-day window leaves room for that). Rides the hourly membership sweep.
     """
     from apps.makerspaces.servability import servable_queryset
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     now = now or timezone.now()
@@ -79,7 +80,8 @@ def send_join_followups(now=None):
     for space in servable_queryset().filter(community_policy__join_followup_enabled=True).order_by("pk"):
         if not _funnel_live(space):
             continue
-        with fanout_tenant_write(space.pk, operation="join_followup_sweep", counts=counts) as go:
+        with (keep_going("join_followup", makerspace_id=space.pk),
+              fanout_tenant_write(space.pk, operation="join_followup_sweep", counts=counts) as go):
             if not go:
                 continue
             total += _send_for_space(space, now)

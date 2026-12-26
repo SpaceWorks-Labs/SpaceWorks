@@ -19,6 +19,7 @@ def purge_expired_operator_leases(*, now=None, tenant_limit=500):
     One skip-and-count source-gate boundary per makerspace, in bounded PK order, so a
     migrating tenant is skipped (and counted) rather than written to.
     """
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     now = now or timezone.now()
@@ -33,7 +34,7 @@ def purge_expired_operator_leases(*, now=None, tenant_limit=500):
     limit = bounded.limit(tenant_limit)
     tenant_ids = sorted(set(lease_tenants[:limit]) | set(revocation_tenants[:limit]))[:limit]
     for makerspace_id in bounded.items(tenant_ids):
-        with fanout_tenant_write(
+        with keep_going("kiosk_operator_lease_cleanup", makerspace_id=makerspace_id), fanout_tenant_write(
             makerspace_id, operation="kiosk_operator_lease_cleanup", counts=counts
         ) as should_process:
             if not should_process:

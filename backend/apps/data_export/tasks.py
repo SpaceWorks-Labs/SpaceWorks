@@ -16,6 +16,7 @@ from apps.data_export.models import DataExportJob
 from apps.data_export.services import _fail_job, run_export_job
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
+from apps.operations.sweep_isolation import keep_going
 from apps.space_controls.write_policy import retention_makerspaces
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.tenant_rls.context import tenant_context
@@ -44,7 +45,8 @@ def purge_expired_exports_task(self):
     attempted = 0
     for job in bounded.page(overdue, "overdue-export-recovery"):
         operation = "expired_data_export_purge" if job.expires_at <= now else "expired_data_export_recovery"
-        with fanout_tenant_write(job.makerspace_id, operation=operation, counts=counts) as process:
+        with (keep_going(operation, job_id=str(job.pk)),
+              fanout_tenant_write(job.makerspace_id, operation=operation, counts=counts) as process):
             if process:
                 recover_expired_job(retention_jobs.filter(makerspace_id=job.makerspace_id), job.pk)
                 attempted += 1
@@ -56,7 +58,7 @@ def purge_expired_exports_task(self):
     ).order_by("expires_at", "pk")
     attempted = 0
     for job in bounded.page(expired, "expired-export-purge"):
-        with fanout_tenant_write(
+        with keep_going("expired_data_export_purge", job_id=str(job.pk)), fanout_tenant_write(
             job.makerspace_id,
             operation="expired_data_export_purge",
             counts=counts,
@@ -71,7 +73,8 @@ def purge_expired_exports_task(self):
     # space's keys and personal data (reviews G2-9, G3-2, G3-6).
     frozen = frozen_expired_jobs(now)
     for job in bounded.page(frozen, "frozen-export-purge"):
-        counts["deleted"] += _purge_frozen_job(job)
+        with keep_going("frozen_export_purge", job_id=str(job.pk)):
+            counts["deleted"] += _purge_frozen_job(job)
     return counts
 
 

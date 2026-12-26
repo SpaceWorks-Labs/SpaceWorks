@@ -92,6 +92,7 @@ def _revoke_or_audit(actor, card, *, reason):
 def retry_staff_card_revocations(*, limit=25):
     """Recover live rows that lost standing or whose access hook failed, even if access was restored later."""
     from apps.operations.cloud_jobs import bounded
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     failed = AuditLog.objects.filter(action="staff_card.revoke_failed", target_type=StaffCard._meta.label_lower,
@@ -108,7 +109,8 @@ def retry_staff_card_revocations(*, limit=25):
         return
     counts = {"skipped": 0}
     for card_id, space_id in bounded.items(page):
-        with fanout_tenant_write(space_id, operation="staff_card.retry_revocation", counts=counts) as allowed:
+        with (keep_going("staff_card.retry_revocation", card_id=card_id),
+              fanout_tenant_write(space_id, operation="staff_card.retry_revocation", counts=counts) as allowed):
             if allowed:
                 with transaction.atomic():
                     lock_makerspaces((space_id,), role="write")

@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.operations.cloud_jobs import bounded
 from apps.operations.durable_dispatch import dispatch
 from apps.operations.models import PeriodicTaskRun
+from apps.operations.sweep_isolation import keep_going
 
 from .archive_retention import schedule_import_archive_unlink
 from .import_expiry import GIVEN_UP, awaiting_abort_receipt, give_up
@@ -58,13 +59,19 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
     delete_ids = [row["pk"] for row in candidates if row["target_makerspace_id"] is None]
 
     # Object-storage cleanup is external I/O and stays outside the deletion transaction.
+    failed = set()
     if delete_ids:
         from .object_import import rollback_import_objects
 
         for job in bounded.page(TenantImportJob.objects.filter(
             pk__in=delete_ids, status__in=TenantImportJob.TERMINAL_STATUSES,
         ), "import-delete-jobs"):
-            rollback_import_objects(job)
+            failed.add(job.pk)  # a job whose files could not be removed keeps its row for the next run
+            with keep_going("import_job_cleanup", job_id=str(job.pk)):
+                rollback_import_objects(job)
+                failed.discard(job.pk)
+    candidates = [row for row in candidates if row["pk"] not in failed]
+    delete_ids = [job_id for job_id in delete_ids if job_id not in failed]
 
     with transaction.atomic():
         from .services_import_staging import staging_lease_name

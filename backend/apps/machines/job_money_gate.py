@@ -52,6 +52,7 @@ def reevaluate_held_heads():
 
     from apps.accounts import rbac
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     from . import job_policy
@@ -63,7 +64,8 @@ def reevaluate_held_heads():
         makerspace_id__in=live_space_ids(job_policy.JOB_REQUESTS)))
     held = held_ids(rows)
     for row in rows.filter(pk__in=held).select_related("queue", "bucket"):
-        with fanout_tenant_write(row.makerspace_id, operation="held_queue_heads", counts={}) as go:
+        with (keep_going("held_queue_heads", job_id=row.pk),
+              fanout_tenant_write(row.makerspace_id, operation="held_queue_heads", counts={}) as go):
             if go:
                 with transaction.atomic():
                     _lock_scope(row)

@@ -57,6 +57,7 @@ def register():
 def send_open_notices():
     """Backfill missing profiles, then deliver pending notices. Returns the number sent."""
     from apps.accounts.models import User
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     from .account_profile import account_profile_for
@@ -76,7 +77,8 @@ def send_open_notices():
             space = home_space(profile.user)
             if space is None:
                 continue
-            with fanout_tenant_write(space.pk, operation="profile_open_notice", counts=counts) as go:
+            with (keep_going("profile_open_notice", profile_id=profile.pk),
+                  fanout_tenant_write(space.pk, operation="profile_open_notice", counts=counts) as go):
                 if not go:
                     continue
                 if notify_opened(profile, space) is None:

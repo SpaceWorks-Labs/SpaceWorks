@@ -26,6 +26,7 @@ from apps.evidence.retention_policy import lock_eligible_object, object_candidat
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.space_controls.write_policy import retention_makerspaces
+from apps.operations.sweep_isolation import keep_going
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.storage_capabilities.chunks import FreeSweep
 from apps.storage_capabilities.budget import checkpoint, error_text, log_traceback, raise_if_fenced
@@ -84,7 +85,7 @@ def sweep_evidence_retention(*, dry_run=False, now=None, batch_size=None, cursor
         # Free profile: move the cursor past this tenant first; a processed tenant's
         # sweep then records any narrower continuation. Inert on full deployments.
         window.skip(makerspace.pk)
-        with fanout_tenant_write(
+        with keep_going("evidence_object_expiry", makerspace_id=makerspace.pk), fanout_tenant_write(
             makerspace.pk,
             operation="evidence_object_expiry",
             counts=gate_counts,

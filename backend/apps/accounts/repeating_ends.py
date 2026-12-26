@@ -98,6 +98,7 @@ def end_for_deleted_accounts(counts, *, without=()):
     """
     from apps.core.lock_order import lock_makerspace_rows
     from apps.operations.models import ReportSchedule
+    from apps.operations.sweep_isolation import keep_going
     from apps.payments.models import DonationPledge
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
@@ -109,7 +110,8 @@ def end_for_deleted_accounts(counts, *, without=()):
         if user_id not in without:
             people.setdefault(tenant, set()).add(user_id)
     for tenant in sorted(people):
-        with fanout_tenant_write(tenant, operation="account_purge", counts=counts) as allowed:
+        with (keep_going("account_repeating_ends", makerspace_id=tenant),
+              fanout_tenant_write(tenant, operation="account_purge", counts=counts) as allowed):
             if allowed:
                 lock_makerspace_rows((tenant,), role="write", archived_cleanup=(tenant,)).get()
                 end_repeating(people[tenant], (tenant,), actor=None)

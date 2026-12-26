@@ -57,9 +57,11 @@ def sweep_contributor_maintenance_task():
     if not runtime_active("events"):
         return counts
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.operations.sweep_isolation import keep_going
     spaces = servable_queryset(Makerspace.objects.filter(pk__in=live_space_ids("events")))
     for space in bounded.page(spaces.order_by("pk"), "event-contributor-spaces"):
-        with fanout_tenant_write(space.pk, operation="event_contributor_maintenance", counts=counts) as allowed:
+        with (keep_going("event_contributor_maintenance", makerspace_id=space.pk),
+              fanout_tenant_write(space.pk, operation="event_contributor_maintenance", counts=counts) as allowed):
             if not allowed:
                 continue
             maintain_tenant(space, counts)

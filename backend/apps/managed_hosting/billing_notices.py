@@ -136,6 +136,7 @@ def sweep(now=None):
     now = now or timezone.now()
     count = 0
     from apps.operations.cloud_jobs import bounded
+    from apps.operations.sweep_isolation import keep_going
     rows = HostingInvoice.objects.select_related("makerspace").filter(
         hosted_q(), status="open", makerspace__isnull=False,
     )
@@ -154,10 +155,12 @@ def sweep(now=None):
         existed_for_tomorrow = (row.due_on - created_day).days >= 1
         if days in (7, 1) or 1 < days < 7 and existed_for_week or days == 0 and existed_for_tomorrow:
             lead = 1 if days <= 1 else 7
-            count += int(notify(row, "due_soon", slot=f"due:{lead}") is not None)
+            with keep_going("hosting_invoice_notices", invoice_id=row.pk):
+                count += int(notify(row, "due_soon", slot=f"due:{lead}") is not None)
         elif days < 0:
             milestone = max(offset for offset in (1, 8, 15, 22, 29) if offset <= -days)
-            count += int(notify(row, "overdue", slot=f"overdue:{milestone}") is not None)
+            with keep_going("hosting_invoice_notices", invoice_id=row.pk):
+                count += int(notify(row, "overdue", slot=f"overdue:{milestone}") is not None)
     return count
 
 

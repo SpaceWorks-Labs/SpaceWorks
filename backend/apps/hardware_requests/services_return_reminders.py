@@ -33,6 +33,7 @@ def run_return_reminders(*, now=None, limit=200) -> dict:
 
 def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
     from apps.core.lock_order import lock_makerspaces
+    from apps.operations.sweep_isolation import keep_going
 
     now = now or timezone.now()
     limit = max(int(limit), 1)
@@ -42,7 +43,7 @@ def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
     )[:limit]
     counts = {"sent": 0, "skipped": 0}
     for hardware_request in bounded.page(queryset, "return-reminders"):
-        with fanout_tenant_write(
+        with keep_going("return_reminder", request_id=hardware_request.pk), fanout_tenant_write(
             hardware_request.makerspace_id,
             operation="return_reminder",
             counts=counts,

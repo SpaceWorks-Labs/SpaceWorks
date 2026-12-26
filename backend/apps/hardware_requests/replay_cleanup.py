@@ -14,6 +14,7 @@ from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_claims import fail_locked
 from apps.hardware_requests.replay_failures import ReplayFailure
 from apps.hardware_requests.replay_records import lease_snapshot
+from apps.operations.sweep_isolation import keep_going
 
 
 def cleanup_replay_commands(*, now=None, tenant_limit=500):
@@ -27,7 +28,8 @@ def cleanup_replay_commands(*, now=None, tenant_limit=500):
         "makerspace_id", flat=True,
     ).distinct()[:tenant_limit]
     for makerspace_id in bounded.page(tenants, "replay-tenants", key="makerspace_id"):
-        with fanout_tenant_write(makerspace_id, operation="kiosk_replay_cleanup", counts=counts) as allowed:
+        with (keep_going("kiosk_replay_cleanup", makerspace_id=makerspace_id),
+              fanout_tenant_write(makerspace_id, operation="kiosk_replay_cleanup", counts=counts) as allowed):
             if not allowed:
                 continue
             with transaction.atomic():

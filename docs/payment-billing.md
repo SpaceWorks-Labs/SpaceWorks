@@ -235,8 +235,8 @@ cancels a booking or ticket and never refunds. Receipts show the provider's mask
 
 The gateway poll (every 5 minutes, both schedulers) asks providers about open online attempts and
 settles a capture exactly as its webhook would; an attempt unpaid after a week is closed while
-the debt stays. Pending provider refunds are polled for status for 30 days and flagged after a
-day. Polling never creates, approves or cancels a refund.
+the debt stays. Pending provider refunds are polled for status and flagged after a day; after 30
+days they are polled once a week, and staff are told once to check with the provider. Polling never creates, approves or cancels a refund.
 
 ## Pay links
 

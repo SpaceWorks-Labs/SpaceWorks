@@ -3,6 +3,7 @@ the claim decision. Rendered through the generic `payments` templates, so no amo
 reference or note reaches a staff chat room -- staff read those in the console.
 """
 
+from django.utils import timezone
 from django.utils.translation import gettext, ngettext
 
 from apps.integrations.email_templates_registry_helpers import bag
@@ -28,12 +29,22 @@ def _rendered(payment, event, audience):
     if event == "checkout_unverifiable":
         subject["status"] = _unverifiable_count(space)
     if event == "refund_needs_check":
-        subject["status"] = gettext("something was cancelled, but no refund was offered")
+        subject["status"] = (
+            gettext("a refund is still not confirmed, please check with the payment provider") if _refund_is_late(payment)
+            else gettext("something was cancelled, but no refund was offered"))
     if audience != "staff":
         subject.update(amount=str(payment.amount)[:32], currency=str(payment.currency)[:8], due_date="")
     return template(space, "payments", audience, event,
         {"makerspace": bag(name=space.name), "event_name": event, "subject": bag(**subject)},
         link=payment_link(space) if audience != "staff" else staff_link(space, "payments"))
+
+
+def _refund_is_late(payment):
+    from .gateway_poll import REFUND_POLL_FOR
+    from .models import Refund
+
+    return Refund.objects.filter(payment=payment, status=Refund.Status.PENDING,
+                                 created_at__lt=timezone.now() - REFUND_POLL_FOR).exists()
 
 
 def _unverifiable_count(space):

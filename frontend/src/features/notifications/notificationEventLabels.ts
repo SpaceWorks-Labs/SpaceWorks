@@ -115,7 +115,7 @@ export function notificationEventLabel(key: string): string {
     paid_claim_rejected: t`Payment claim rejected`, settlement_awaiting_confirmation: t`Settlement awaiting confirmation`,
     capture_flagged: t`Payment capture flagged for review`, dispute_opened: t`Payment dispute opened`,
     checkout_unverifiable: t({ id: "notifications.event.checkoutUnverifiable", message: "Payment page cannot be checked" }),
-    refund_needs_check: t`Check if a refund is owed`,
+    refund_needs_check: t`Check a refund`,
     donation_received: t`Donation received`, pledge_due: t`Pledge payment due`, perk_due: t`Sponsor perk due`,
     shop_low_stock: t`Shop stock running low`, shop_order_placed: t`Shop order placed`, shop_order_paid: t`Shop order paid`,
     shop_order_ready: t`Shop order ready`, shop_order_ready_for_pickup: t`Shop order ready for pickup`,

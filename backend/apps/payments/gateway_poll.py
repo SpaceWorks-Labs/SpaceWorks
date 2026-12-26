@@ -9,7 +9,8 @@ Every 5 minutes, both schedulers:
   that still hold a provider handle use a rotating page after refund polling
   (`terminal_rail_poll`) until the provider confirms the page can take no money.
 * PENDING provider refunds -- ones a staff member already approved -- are asked for
-  their status for 30 days and flagged once when still pending after a day. A refund whose
+  their status and flagged once when still pending after a day. After 30 days each is asked
+  once a week, and staff are told once to check with the provider. A refund whose
   create call had an UNKNOWN outcome (no provider id bound yet) is looked up at the provider
   by our refund id and bound/settled the same way; until it resolves it stays PENDING, so
   its amount stays reserved against the payment's balance. Settlement is idempotent
@@ -22,6 +23,7 @@ nothing when the payment rail is tombstoned.
 import logging
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -39,6 +41,7 @@ from apps.payments.terminal_rail_poll import (
 logger = logging.getLogger(__name__)
 ABANDON_AFTER = timedelta(days=7)
 REFUND_POLL_FOR = timedelta(days=30)
+REFUND_LATE_EVERY = timedelta(days=7)  # after that: money that is still on its way is never forgotten
 REFUND_FLAG_AFTER = timedelta(days=1)
 UNBOUND_GRACE = timedelta(minutes=5)  # an in-flight dispatch is not an unknown outcome
 BATCH = 200
@@ -213,8 +216,7 @@ def _abandon(payment_id, *, intent_id=""):
 
 
 def _pending_refunds(space, now):
-    rows = (Refund.objects.filter(payment__makerspace=space, status=Refund.Status.PENDING, provider__in=("stripe", "razorpay"),
-                                  created_at__gte=now - REFUND_POLL_FOR)
+    rows = (Refund.objects.filter(payment__makerspace=space, status=Refund.Status.PENDING, provider__in=("stripe", "razorpay"))
             .filter(Q(external_refund_id__isnull=False) | Q(created_at__lte=now - UNBOUND_GRACE))
             .select_related("payment__makerspace"))
     return _poll_batch(rows, f"poll-refund:{space.pk}")
@@ -231,6 +233,9 @@ def _poll_refund(refund, now):
     from apps.payments.services_refunds import settle_refund
     from apps.payments_rail.provider_poll import find_refund, poll_refund
 
+    late = now - refund.created_at > REFUND_POLL_FOR
+    if late and not cache.add(f"poll-late-refund:{refund.pk}", 1, timeout=int(REFUND_LATE_EVERY.total_seconds())):
+        return False
     source = source_for_payment(refund.payment)
     if source is not None and not refund.external_refund_id:
         found = find_refund(refund, source)
@@ -245,15 +250,18 @@ def _poll_refund(refund, now):
         settle_refund(refund, external_refund_id=refund.external_refund_id, status=status, actor=None)
         return True
     if now - refund.created_at > REFUND_FLAG_AFTER:
-        _flag_pending_refund(refund)
+        _flag_pending_refund(refund, late=late)
     return False
 
 
 @transaction.atomic
-def _flag_pending_refund(refund):
+def _flag_pending_refund(refund, *, late=False):
     lock_makerspace(refund.payment.makerspace_id, role="write", no_key=True)
     if not AuditLog.objects.filter(
             makerspace_id=refund.payment.makerspace_id, action="payment.refund_pending_flagged",
             target_type="payments.payment", target_id=str(refund.payment_id), meta__refund_id=refund.pk).exists():
         audit.record(None, "payment.refund_pending_flagged", makerspace=refund.payment.makerspace,
                      target=refund.payment, meta={"refund_id": refund.pk, "provider": refund.provider})
+    if late:  # the same marker every week, so staff hear of each refund once
+        from apps.payments.notifications_l5 import notify_refund_needs_check
+        notify_refund_needs_check(refund.payment, f"still-pending:{refund.pk}")

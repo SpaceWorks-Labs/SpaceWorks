@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.core.lock_order import enter_pii_fence
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.events import notification_envelopes, notifications
@@ -709,6 +710,7 @@ def test_newly_paused_room_retries_after_the_destination_lock(monkeypatch, setti
 
     def pause_before_lock(ids, **kwargs):
         assert partner.pk in ids
+        enter_pii_fence(ids)  # the privacy fences come before any space row, including this stand-in for a pause
         Makerspace.objects.filter(pk=partner.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
         return original(ids, **kwargs)
 

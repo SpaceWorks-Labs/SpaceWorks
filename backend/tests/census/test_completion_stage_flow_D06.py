@@ -26,8 +26,8 @@ def stage_upload(stage_env, monkeypatch):
     from types import SimpleNamespace
     from django.db import transaction
     from apps.events.contracts.providers import LockedContext
-    from apps.events.models import Event
     from apps.events.programme_locks import fences
+    from apps.events.services_core import lock_event_parent
     from apps.events.staged_forms.stage_workflow import activate_locked
     from apps.events.staged_forms.trigger_service import Participant
     from tests.events.admitted_setup_r41_cx11a import admitted
@@ -39,7 +39,7 @@ def stage_upload(stage_env, monkeypatch):
         form = definition(env, questions=[{"id": "file", "label": "File", "type": "file", "required": True,
             "file": {"purpose": "stage_form_file", "max_files": 2, "max_bytes_each": 10485760}}])
         with transaction.atomic(), fences(tenant_ids=(env.space.pk,), account_ids=(env.owner.pk,)):
-            event = Event.objects.select_for_update().get(pk=env.event.pk)
+            event = lock_event_parent(env.event).get()  # the space before its event, as activation does
             locks = LockedContext(event_id=event.pk, tenant_ids=(env.space.pk,), account_ids=(env.owner.pk,))
             assignment = activate_locked(definition=form,
                 subject=Participant(event, env.owner.pk, registration, application), locks=locks)

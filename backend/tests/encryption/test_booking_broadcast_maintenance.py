@@ -66,6 +66,7 @@ def test_backfill_encrypts_legacy_booking_broadcast_for_strict_reads_in_one_tena
                 _ = BookingBroadcast.objects.get(pk=other.pk).subject
 
 
+@pytest.mark.django_db(transaction=True)  # the fence is closed in its own transaction, as in the product
 def test_fenced_rollback_decrypts_booking_broadcast_only_in_requested_tenant():
     actor = get_user_model().objects.create_superuser(
         username="booking-rollback-operator", is_active=True, is_superuser=True,

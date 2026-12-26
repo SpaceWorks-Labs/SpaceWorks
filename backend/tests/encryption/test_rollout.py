@@ -20,7 +20,8 @@ from apps.makerspaces.models import Makerspace
 from apps.machines.models import Machine, MachineServiceRequest, MachineType, ServiceBucket
 from tests.encryption.conftest import enabled_encryption
 
-pytestmark = pytest.mark.django_db
+# Real commits: the fences these tests close and reopen are each their own transaction in the product.
+pytestmark = pytest.mark.django_db(transaction=True)
 
 
 def _request(name="Rollout"):

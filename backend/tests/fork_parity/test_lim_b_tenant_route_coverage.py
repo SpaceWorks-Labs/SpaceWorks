@@ -23,6 +23,7 @@ from rest_framework.test import APIClient
 from rest_framework.views import APIView
 from rest_framework.viewsets import ViewSet
 
+from apps.core.lock_order import enter_pii_fence
 from apps.accounts.models import User
 from apps.apiclients import scope_registry
 from apps.makerspaces.origin_scope_routes import MODEL_LOOKUPS
@@ -359,6 +360,7 @@ def test_public_pay_link_claim_resolves_the_locked_charge_before_dispatch(settin
     space, manager, _ = setup("lim-b5-pay-link", "billing.pay_links", "billing.offline_claims")
     payment = accountless(space, manager)
     _, token = create_link(actor=manager, makerspace_id=space.pk, payment_id=payment.pk)
+    enter_pii_fence((space.pk,))  # this setup stands in for another transaction; fences come before space rows
     _lock(space, "frozen")
     sentinel = Mock(side_effect=AssertionError("Refused pay link reached the claim handler"))
     monkeypatch.setattr(PublicPayLinkClaimView, "post", sentinel)

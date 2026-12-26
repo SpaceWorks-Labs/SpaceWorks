@@ -4,11 +4,13 @@ import io
 from datetime import timedelta
 
 import pytest
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit.models import AuditLog
 from apps.evidence import storage
 from apps.forms_schema.validation import validate_form_schema
@@ -257,7 +259,9 @@ def test_walk_in_desk_upload_binds_to_the_new_application_and_becomes_the_applic
     from apps.makerspaces.membership_admission_direct import admit_walk_in
     space, actor, applicant = world()
     reference = upload(store, actor, space)  # staged under the staff member: the person does not exist yet
-    admit_walk_in(actor, space, applicant, {"doc": [reference]})
+    with transaction.atomic():
+        lock_makerspace(space.pk, role="write")  # the walk-in route takes the space first
+        admit_walk_in(actor, space, applicant, {"doc": [reference]})
     row = File.objects.get(pk=reference["asset_id"])
     assert row.state == "attached" and row.owner_id == applicant.pk and row.request.user_id == applicant.pk
     attached = AuditLog.objects.get(action="membership.application_file_attached", target_id=str(row.request_id))

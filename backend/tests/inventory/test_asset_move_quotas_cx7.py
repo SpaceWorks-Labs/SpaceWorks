@@ -1,10 +1,11 @@
 """QR relocation must reserve destination product and asset capacity atomically."""
 import pytest
-from django.db import connection, transaction
+from django.db import connection
 
 from apps.audit.models import AuditLog
 from apps.boxes.asset_rebind import move_asset_across_makerspaces
 from apps.boxes.models import QrCode, QrScanEvent
+from apps.core.lock_order import makerspace_write_boundary
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.operations.models import InventoryAdjustment
 from tests.limits_0120.creator_races_cx7 import race_creators
@@ -86,7 +87,7 @@ def test_two_qr_moves_to_last_destination_slot_admit_one(key, settings):
     destination.save(update_fields=["resource_limit_overrides"])
 
     def create(index):
-        with transaction.atomic():
+        with makerspace_write_boundary((source.pk, destination.pk), role="write"):  # as the rebind route does
             move_asset_across_makerspaces(actor, [qr, other_qr][index], destination.pk, None, "")
 
     assert race_creators(create) == [(201, "created"), (400, "limit_reached")]

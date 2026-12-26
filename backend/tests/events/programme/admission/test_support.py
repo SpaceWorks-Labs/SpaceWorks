@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 import pytest
 from django.utils import timezone
-from apps.core.lock_order import lock_domain_parent
+from apps.core.lock_order import enter_pii_fence, lock_domain_parent
 from apps.events.models import Event, EventRegistration
 from apps.events.contracts.subjects import AnswerSubject
 from apps.events.hackathons import admission_ports, admission_transactions
@@ -89,8 +89,9 @@ def world(monkeypatch, settings):
         order.append("event")
         return lock_domain_parent((space.pk,), Event.objects.all(), role="lock_only", strength="update").get(pk=event_id)
     @contextmanager
-    def fences(**kwargs):
+    def fences(*, tenant_ids, **kwargs):
         order.append("fences")
+        enter_pii_fence(tenant_ids)  # the production port's order: privacy fences before any space row
         yield
     def scopes(*, event_id, account_ids):
         return ((space.pk,), tuple(sorted(set(account_ids) | set(

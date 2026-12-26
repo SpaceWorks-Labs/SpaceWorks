@@ -17,15 +17,14 @@ pytestmark = pytest.mark.django_db
 
 
 def test_a_checkout_that_settles_while_cancelling_still_opens_the_refund_case(monkeypatch):
+    from apps.machines import job_charges
     from apps.payments import reconciliation
     w, row, payment = build("b18r2-race", "unpaid", "approved")
-    real = reconciliation.cancel_pending
-
-    def paid_first(**kwargs):
-        reconciliation.mark_offline(payment, w.staff, settlement=_settlement())
-        return real(**kwargs)
-
-    monkeypatch.setattr(reconciliation, "cancel_pending", paid_first)
+    # The settlement commits before the cancellation gets its lock; the cancellation still holds the
+    # pending row it read earlier.
+    stale = Payment.objects.get(pk=payment.pk)
+    reconciliation.mark_offline(payment, w.staff, settlement=_settlement())
+    monkeypatch.setattr(job_charges, "prepaid_payment", lambda job: stale)
     reject(row, w.staff, reason="No")
     assert RefundCase.objects.get(payment=payment).reason_code == RefundCase.ReasonCode.STAFF_CANCELLED
 

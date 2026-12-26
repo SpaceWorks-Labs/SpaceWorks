@@ -1,6 +1,7 @@
 """B14 r2 F1 and F9 (decision 2268): a page left open on a settled charge is closed until the
 provider confirms it, money found on it is flagged, and no request waits for more than one page."""
 from datetime import timedelta
+from itertools import count
 
 import pytest
 from django.db import connection, transaction
@@ -11,9 +12,16 @@ from apps.payments import gateway_poll, reconciliation, reconciliation_rail
 from apps.payments.models import Payment
 from apps.payments import terminal_rail_poll
 from apps.payments_rail import provider_poll
-from tests.payments.test_refunds import paid_deposit, stripe_space
+from tests.payments import test_refunds
+from tests.payments.test_refunds import stripe_space
 
 pytestmark = pytest.mark.django_db
+INTENTS = count(1)
+
+
+def paid_deposit(space, staff, *, status):
+    """Every charge has its own provider intent, as the unique index asks."""
+    return test_refunds.paid_deposit(space, staff, status=status, intent=f"pi_settled_{next(INTENTS)}")
 
 
 def open_page(payment, name):

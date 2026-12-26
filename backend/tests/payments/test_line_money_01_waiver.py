@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from django.db import DatabaseError, connections, transaction
 
+from apps.core.db import sqlstate
 from apps.payments import reconciliation
 from apps.payments.models import Payment
 from apps.payments.pricing.waivers import waive_loan
@@ -22,7 +23,7 @@ def test_waiver_locks_payment_before_branching_on_its_status(monkeypatch):
         try:
             with pytest.raises(DatabaseError) as locked, transaction.atomic():
                 Payment.objects.select_for_update(nowait=True).get(pk=payment.pk)
-            return locked.value.__cause__.sqlstate
+            return sqlstate(locked.value)
         finally:
             connections.close_all()
 

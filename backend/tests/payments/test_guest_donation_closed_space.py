@@ -23,7 +23,8 @@ def test_only_the_paid_gift_stays_readable(closed):
                                       amount="10.00", currency="inr", created_by=s.actor, status=status,
                                       paid_at=timezone.now() if paid else None)
         Payment.objects.create(makerspace=s.space, subject_type="donation", subject_id=row.pk, amount="10.00",
-                               currency="inr", created_by=s.actor, provider="unclaimed", status=status)
+                               currency="inr", created_by=s.actor, provider="unclaimed",
+                               status=Payment.Status.PAID_ONLINE if paid else Payment.Status.PENDING)
         return reverse("public-donation-status", kwargs={"token": link_token(row, "access_secret", STATUS_SALT)})
 
     pledge = DonationPledge.objects.create(

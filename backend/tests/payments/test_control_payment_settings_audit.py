@@ -43,6 +43,7 @@ def test_audit_failure_rolls_back_the_credential_update(monkeypatch):
     request.user = make_superadmin("payment-control-atomic-root")
     form = SimpleNamespace(
         changed_data=["default_currency"],
+        cleaned_data={"default_currency": "eur"},
         payment_setting_changes=lambda: {"default_currency": "eur"},
     )
 

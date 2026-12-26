@@ -137,9 +137,10 @@ def open_value(instance, field, raw, load_dek):
 def keys_loader(keys):
     """A loader over keys already in memory; a version that is not there is an unavailable key."""
     def load(version):
-        if version not in keys:
-            raise PiiKeyUnavailable()
-        return keys[version]
+        try:
+            return keys[version]  # not ``in``: a mapping that unwraps on demand answers only when asked
+        except KeyError:
+            raise PiiKeyUnavailable() from None
     return load
 
 

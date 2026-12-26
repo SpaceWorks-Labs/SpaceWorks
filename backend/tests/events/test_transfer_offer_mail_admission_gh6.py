@@ -16,3 +16,14 @@ def test_offer_mail_is_written_after_an_admitted_request(django_capture_on_commi
             offer_transfer(registration, actor=owner, to_email="friend@example.test")
 
     assert EmailLog.objects.filter(makerspace=event.makerspace, event="ticket_transfer_received").count() == 1
+
+
+def test_offer_mail_row_is_written_with_the_offer(django_capture_on_commit_callbacks):
+    event, owner, registration = _registered(django_capture_on_commit_callbacks)
+    settings_for(event, transfers_allowed=True)
+
+    # The process stops, or the space is frozen, right after the commit: no hook runs.
+    with django_capture_on_commit_callbacks(execute=False):
+        offer_transfer(registration, actor=owner, to_email="friend@example.test")
+
+    assert EmailLog.objects.filter(makerspace=event.makerspace, event="ticket_transfer_received").count() == 1

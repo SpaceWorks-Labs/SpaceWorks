@@ -12,9 +12,11 @@ from django.utils.translation import gettext
 
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.encryption.events_admission import EventsAdmissionRequired, strict_active
 from apps.integrations.admitted_commit import on_commit_admitted
 from apps.integrations.notification_outbox import emit
 from apps.integrations.notify import NotificationResult
+from apps.transaction_guards import in_domain_transaction
 from apps.integrations.staff_notifications import staff_user_ids_for_feature
 from apps.integrations.constants import STAFF_ROOM_FANOUT_CHANNELS
 
@@ -253,7 +255,17 @@ def direct_mail_unless_routed(*, space, source_kind, row, revision, event, owner
             logger.exception("direct_mail_dispatch_failed", extra={"makerspace_id": space.pk, "event": event})
             _record_failed_mail(values, exc)
 
-    if source_kind == "events.linked_booking_notice_guest":
+    if owner is None and strict_active() and in_domain_transaction():
+        # Events work: the mail row is written with the change. If the space is frozen or the process stops
+        # after the commit, the row stays PENDING and the recovery sends or closes it (never silently lost).
+        try:
+            with transaction.atomic():
+                send()
+        except EventsAdmissionRequired:
+            raise
+        except Exception:
+            logger.exception("direct_mail_not_queued", extra={"makerspace_id": space.pk, "event": event})
+    elif source_kind == "events.linked_booking_notice_guest":
         def send_linked_notice():
             from apps.events.linked_booking_notices import linked_event
             from apps.events.notice_admission import run_admitted

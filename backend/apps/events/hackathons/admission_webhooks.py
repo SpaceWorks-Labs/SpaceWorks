@@ -35,7 +35,9 @@ def application_changed(event, application, name, *, stage=None):
                                                               "source_id": str(application.pk)})
     try:
         with transaction.atomic():  # a notification failure never poisons the admission transaction
-            return notify_lifecycle(event.makerspace, feature="events", event=name, build=build)
+            # Stored with the change, so the outbox can still send it after a crash or a freeze.
+            return notify_lifecycle(event.makerspace, feature="events", event=name, build=build,
+                                    snapshot_on_schedule=True)
     except Exception:
         logger.warning("application_webhook_failed", extra={"application_id": application.pk})
         return None

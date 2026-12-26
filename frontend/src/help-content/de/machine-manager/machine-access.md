@@ -25,6 +25,8 @@ Drücke in einer Zeile **Zugang widerrufen** und bestätige. Der Eintrag bleibt 
 
 Schalte im Tab **Zugang** einer Maschine **Offen für alle Mitglieder** ein, und jedes aktive Mitglied darf diese Maschine ohne Zugriffsrecht nutzen. Standardmäßig ist es aus.
 
+Die öffentliche Maschinenseite kann anzeigen, ob für eine Maschine Zugang nötig ist oder ob sie allen Mitgliedern offensteht. Öffne die Maschine und schalte **Anzeigen, ob Zugang nötig ist** ein. Wer Zugang hat, steht dort nie.
+
 ## Was es abdeckt
 
 Das Starten einer Maschinensitzung, das Senden eines Maschinenauftrags, das Buchen eines Raums oder einer Maschine, die mit einem Maschinentyp verknüpft ist, das Verknüpfen einer Maschinenbuchung mit einer Veranstaltung und ein Tippen mit Ausweis, PIN oder NFC an einer verbundenen Maschine. Eine beaufsichtigte Sitzung ist davon getrennt: Eine Ausbildungsperson kann jemanden ohne Zugang an eine Maschine mitnehmen.

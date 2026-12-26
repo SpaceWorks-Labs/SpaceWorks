@@ -9,7 +9,7 @@
 
 ## What the page does
 
-Browse the space’s public machines and available actions. The page can link to the common job form. It shows loading, empty and unavailable states.
+Browse the space’s public machines and available actions. The page can link to the common job form. It shows loading, empty and unavailable states. Where the space publishes it, a machine says whether access has to be given first or it is open to all members (`training_required` on the wire, from `machines/access_grants.py`); it never says who has access.
 
 ## What changed for 1.0.0 and why
 

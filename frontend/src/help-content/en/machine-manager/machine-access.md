@@ -25,6 +25,8 @@ Press **Revoke access** on a row and confirm. The record stays in the history, a
 
 On a machine's **Access** tab, switch on **Open to all members** and any active member may use that machine with no grant. It is off by default.
 
+The public machines page can say whether a machine needs access or is open to all members. Open the machine and switch on **Show whether access is needed**. It never shows who has access.
+
 ## What it covers
 
 Starting a machine session, sending a machine job, booking a room or machine linked to a machine type, linking a machine booking to an event, and a card, PIN or NFC tap at a connected machine. A supervised session is separate: an instructor can take someone with no access onto a machine.

@@ -134,7 +134,7 @@ export function PublicMachinesPage() {
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t`Filter machines`}>
         <button className={!kind ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={!kind} onClick={() => setFilters({ kind: "" })}>{t`All kinds`}</button>
         {kinds.map(group => <button key={group.name} className={kind === group.name ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={kind === group.name} onClick={() => setFilters({ kind: group.name })}>{group.name}</button>)}
-        {detailEnabled ? <button className={trainingOnly ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={trainingOnly} onClick={() => setFilters({ training: !trainingOnly })}>{t`Training required`}</button> : null}
+        {detailEnabled ? <button className={trainingOnly ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={trainingOnly} onClick={() => setFilters({ training: !trainingOnly })}>{t`Access needed`}</button> : null}
       </div>
       {!visibleGroups.length ? <EmptyState message={t`No machines match these filters.`} action={{ label: t`Clear filters`, onClick: () => setFilters({ kind: "", training: false }) }} /> : null}
       <div className="grid gap-6">{visibleGroups.map(group => <CollapsibleSection headingLevel={2} key={group.name} title={group.name} icon={group.icon || null}
@@ -142,7 +142,7 @@ export function PublicMachinesPage() {
         <div className="grid gap-3 p-3">{group.machines.map((machine, index) => <div key={machine.id ?? `${index}-${machine.name}`}>
           <ListRow title={machine.name} identity={machine.image_url ? { kind: "image", src: machine.image_url } : { kind: "icon", icon: "Wrench", tone: "neutral" }}
             meta={<>{t`${ph({ usageHours: machine.usage_hours })} h logged`}{machine.status_since ? <>{" · "}<Trans>Status since <RelativeTime date={machine.status_since} inline /></Trans></> : null}
-              {machine.training_required != null ? <span className="mt-1 block">{machine.training_required ? t`Training required` : t`No service training required`}</span> : null}
+              {machine.training_required != null ? <span className="mt-1 block">{machine.training_required ? t`Access needed: ask the space` : t`Open to all members`}</span> : null}
               {machine.queue ? <span className="mt-1 block"><QueueSummary summary={machine.queue} /></span> : null}</>}
             right={<StatusPill label={MACHINE_STATUS[machine.status] ?? machine.status} tone={machine.status === "idle" ? "success" : machine.status === "maintenance" || machine.status === "offline" ? "warn" : "info"} />} />
           {machine.machine_type.id && jobTypeIds.has(machine.machine_type.id) ? <Link className="desk-button mt-3" to={tenantPath(`machine-jobs/new?type=${machine.machine_type.id}`)}>{t`Request a job`}</Link>

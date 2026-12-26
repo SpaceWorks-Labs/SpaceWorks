@@ -1,19 +1,16 @@
 """Safe derived disclosures. Aggregate service estimates never carry requester data."""
 
 
-from apps.accounts import rbac
-from apps.makerspaces.platform import module_enabled, feature_enabled
-from .models import CertificationType
+from apps.makerspaces.platform import module_enabled
+from .access_grants import access_needed
 
 
 def training(machine):
+    """Whether somebody must be given access first (decision 319: grants replaced certifications). The wire name
+    `training_required` stays for older clients. None: the space does not publish it for this machine."""
     if "training" not in machine.public_fields:
         return None
-    if not feature_enabled(machine.makerspace, "machines.certifications"):
-        return False
-    return rbac.scope_public_catalogue(CertificationType.objects.all(), machine.makerspace).filter(
-        machine_type_id=machine.machine_type_id, is_active=True, is_required_for_service=True,
-    ).exists()
+    return access_needed(machine)
 
 
 def queue_eligible(machine):

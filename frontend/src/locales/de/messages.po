@@ -5388,6 +5388,12 @@ msgstr "Zugangsschlüssel nicht erkannt"
 msgid "Access level"
 msgstr "Zugangsstufe"
 
+msgid "Access needed"
+msgstr "Zugang nötig"
+
+msgid "Access needed: ask the space"
+msgstr "Zugang nötig: frag im Space nach"
+
 msgid "Access restored."
 msgstr "Zugang wiederhergestellt."
 
@@ -40204,9 +40210,6 @@ msgstr "Noch keine Serie. Lege deine erste wiederkehrende Veranstaltung an."
 msgid "No server recovery record was confirmed. Keep this local evidence for staff review."
 msgstr "Es wurde kein Wiederherstellungsdatensatz des Servers bestätigt. Bewahre diesen lokalen Nachweis für die Prüfung durch das Team auf."
 
-msgid "No service training required"
-msgstr "Keine Einweisung für den Dienst erforderlich"
-
 msgid "No sessions match these filters. Clear filters to see them all."
 msgstr "Keine Sitzungen passen zu diesen Filtern. Setze die Filter zurück, um alle zu sehen."
 
@@ -59158,14 +59161,14 @@ msgstr "Die Arbeiten dieser Phase nach der Veröffentlichung in der Galerie zeig
 msgid "Show this team in the team finder."
 msgstr "Dieses Team im Team-Finder anzeigen."
 
-msgid "Show training requirement"
-msgstr "Einweisungspflicht anzeigen"
-
 msgid "Show transfers for makerspace"
 msgstr "Übertragungen für den Makerspace anzeigen"
 
 msgid "Show where cards and social previews crop the cover"
 msgstr "Anzeigen, wo Karten und Social-Vorschauen das Titelbild zuschneiden"
+
+msgid "Show whether access is needed"
+msgstr "Anzeigen, ob Zugang nötig ist"
 
 msgid "Show who is here, events, machines and public stats on a TV. A screen shows only what a visitor who is not signed in can see."
 msgstr "Zeigt auf einem Fernseher, wer da ist, Veranstaltungen, Maschinen und öffentliche Statistiken. Ein Bildschirm zeigt nur, was auch ein nicht angemeldeter Besucher sieht."
@@ -69191,9 +69194,6 @@ msgstr "Einweisungsnotizen gespeichert."
 
 msgid "Training or briefing exception"
 msgstr "Ausnahme von Einweisung oder Unterweisung"
-
-msgid "Training required"
-msgstr "Einweisung erforderlich"
 
 msgid "Transaction reference"
 msgstr "Transaktionsreferenz"

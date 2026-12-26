@@ -47,7 +47,7 @@ class PublicMachineDetailMixin:
         ).filter(is_public=True, is_active=True).order_by("name", "pk")
         if getattr(self, "list_filters", False):
             self.public_kinds = public_kinds(machines)
-            machines = filter_training(filter_kind(machines, self.request), self.request, space)
+            machines = filter_training(filter_kind(machines, self.request), self.request)
         open_downtime = MachineDowntime.objects.filter(
             makerspace=space, machine_id=OuterRef("pk"), ended_at__isnull=True,
         ).values("expected_back_at")

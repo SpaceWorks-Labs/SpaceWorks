@@ -85,12 +85,14 @@ it("sends kind and training filters to the server, which filters before paging, 
     <PublicMachinesPage /><Spy />
   </QueryClientProvider></MemoryRouter>);
   await screen.findByText("Laser cutter");
+  expect(screen.getByText("Access needed: ask the space")).toBeVisible();
   await waitFor(() => expect(request).toHaveBeenCalledWith("lab", "/public/lab/machines/details?page=1&page_size=24&training_required=true"));
-  expect(screen.getByRole("button", { name: "Training required" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: "Training required" }));
+  expect(screen.getByRole("button", { name: "Access needed" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Access needed" }));
   await waitFor(() => expect(request).toHaveBeenLastCalledWith("lab", "/public/lab/machines/details?page=1&page_size=24"));
   fireEvent.click(await screen.findByRole("button", { name: "Drill" }));
   expect(await screen.findByText("Drill press")).toBeVisible();
+  expect(screen.getByText("Open to all members")).toBeVisible();
   expect(screen.queryByText("Laser cutter")).toBeNull();
   expect(request).toHaveBeenLastCalledWith("lab", "/public/lab/machines/details?page=1&page_size=24&kind=Drill");
   expect(location).toBe("?kind=Drill");

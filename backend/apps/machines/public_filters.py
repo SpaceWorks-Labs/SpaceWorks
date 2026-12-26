@@ -5,16 +5,13 @@ had fetched, so a match on page 2 read as "no machines match" (decision 2100).
 Both parameters are optional; without them the lists answer exactly as before.
 """
 
-from django.db.models import Exists, OuterRef
 from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 
-from apps.accounts import rbac
-from apps.makerspaces.platform import feature_enabled
-from .models import CertificationType
+from .access_grants import ACCESS_NEEDED
 
 KIND_MAX_LENGTH = 200  # MachineType.name max_length
 _BOOLEANS = {"true": True, "1": True, "false": False, "0": False}
@@ -61,18 +58,13 @@ def filter_kind(queryset, request):
     return queryset if kind is None else queryset.filter(machine_type__name=kind)
 
 
-def filter_training(queryset, request, space):
+def filter_training(queryset, request):
     """Mirror of ``public_detail.training``: only machines that publish the rule match either value."""
     wanted = training_param(request)
     if wanted is None:
         return queryset
     published = queryset.filter(public_fields__contains=["training"])
-    if not feature_enabled(space, "machines.certifications"):
-        return published.none() if wanted else published
-    required = Exists(rbac.scope_public_catalogue(CertificationType.objects.all(), space).filter(
-        machine_type_id=OuterRef("machine_type_id"), is_active=True, is_required_for_service=True,
-    ))
-    return published.filter(required if wanted else ~required)
+    return published.filter(ACCESS_NEEDED if wanted else ~ACCESS_NEEDED)
 
 
 class PublicMachinePagination(PageNumberPagination):

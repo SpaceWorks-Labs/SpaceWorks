@@ -4,7 +4,8 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.machines.models import CertificationType, Machine, MachineType
+from apps.forms_quiz.models import Quiz
+from apps.machines.models import Machine, MachineType
 from apps.makerspaces.models import Makerspace
 
 pytestmark = pytest.mark.django_db
@@ -44,21 +45,33 @@ def test_kind_filter_returns_a_page_two_match_on_page_one(name):
     assert [kind["name"] for kind in filtered.data["kinds"]] == ["Drill", "Laser"]
 
 
-def test_training_filter_applies_before_pagination_and_reads_retired_certifications_as_off():
-    # Decision 319: certifications are retired and always read off, so a kept record requires nothing.
-    space, _, drill, drill_machine = world("filters-training", "machines.public_detail", "machines.certifications")
-    CertificationType.objects.create(makerspace=space, machine_type=drill, name="Drill induction",
-                                     is_required_for_service=True)
-    Machine.objects.filter(makerspace=space).update(public_fields=["training"])
-    assert get("public-machine-details", space, training_required="true").data["count"] == 0
-    free = get("public-machine-details", space, training_required="false", page=2)
-    assert free.data["count"] == 30
-    assert free.data["results"][-1]["name"] == "Z drill"
-    assert {row["training_required"] for row in free.data["results"]} == {False}
-    # A machine that does not publish its training rule matches neither value.
-    Machine.objects.filter(pk=drill_machine.pk).update(public_fields=[])
+@pytest.mark.parametrize("catalogue", [True, False], ids=["catalogue-on", "catalogue-off"])
+def test_the_page_says_whether_access_has_to_be_given_and_the_filter_agrees(catalogue):
+    # Decision 319: access grants replaced certifications. A machine is free only if it is open to all members
+    # and asks for no test. The hardware catalogue switch has no say in it.
+    space, _, _, drill = world(f"filters-access-{catalogue}".lower(), "machines.public_detail")
+    Makerspace.objects.filter(pk=space.pk).update(public_inventory_enabled=catalogue)
+    Machine.objects.filter(makerspace=space).update(public_fields=["training"], open_to_all_members=True)
+    quiz = Quiz.objects.create(makerspace=space, title="Drill test", schema={})
+    for change, needed in (({"open_to_all_members": True}, False), ({"open_to_all_members": False}, True),
+                           ({"open_to_all_members": True, "required_quiz": quiz}, True)):
+        Machine.objects.filter(pk=drill.pk).update(**change)
+        yes, no = (get("public-machine-details", space, training_required=value) for value in ("true", "false"))
+        assert (yes.data["count"], no.data["count"]) == ((1, 29) if needed else (0, 30))
+        assert [(row["name"], row["training_required"]) for row in yes.data["results"]] == (
+            [("Z drill", True)] if needed else [])
+        one = APIClient().get(reverse("public-machine-detail", args=[space.slug, drill.pk]))
+        assert one.data["training_required"] is needed
+        # Only whether access is needed is public, never the setting, the test or a person.
+        assert not {"open_to_all_members", "required_quiz", "access_grants"} & set(one.data)
+    # A machine that does not publish it matches neither value and says nothing.
+    Machine.objects.filter(pk=drill.pk).update(public_fields=[])
     assert get("public-machine-details", space, training_required="true").data["count"] == 0
     assert get("public-machine-details", space, training_required="false").data["count"] == 29
+    space.refresh_from_db()
+    space.enabled_modules = [key for key in space.enabled_modules if key != "machines"]
+    space.save(update_fields=["enabled_modules"])
+    assert get("public-machine-details", space, training_required="true").status_code == 404
 
 
 def test_invalid_filters_are_refused_and_no_filters_keep_todays_answer():

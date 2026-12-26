@@ -5388,6 +5388,12 @@ msgstr "access key not recognised"
 msgid "Access level"
 msgstr "Access level"
 
+msgid "Access needed"
+msgstr "Access needed"
+
+msgid "Access needed: ask the space"
+msgstr "Access needed: ask the space"
+
 msgid "Access restored."
 msgstr "Access restored."
 
@@ -40204,9 +40210,6 @@ msgstr "No series yet. Create your first recurring event."
 msgid "No server recovery record was confirmed. Keep this local evidence for staff review."
 msgstr "No server recovery record was confirmed. Keep this local evidence for staff review."
 
-msgid "No service training required"
-msgstr "No service training required"
-
 msgid "No sessions match these filters. Clear filters to see them all."
 msgstr "No sessions match these filters. Clear filters to see them all."
 
@@ -59158,14 +59161,14 @@ msgstr "Show this stage's work in the gallery once published (only teams that pa
 msgid "Show this team in the team finder."
 msgstr "Show this team in the team finder."
 
-msgid "Show training requirement"
-msgstr "Show training requirement"
-
 msgid "Show transfers for makerspace"
 msgstr "Show transfers for makerspace"
 
 msgid "Show where cards and social previews crop the cover"
 msgstr "Show where cards and social previews crop the cover"
+
+msgid "Show whether access is needed"
+msgstr "Show whether access is needed"
 
 msgid "Show who is here, events, machines and public stats on a TV. A screen shows only what a visitor who is not signed in can see."
 msgstr "Show who is here, events, machines and public stats on a TV. A screen shows only what a visitor who is not signed in can see."
@@ -69191,9 +69194,6 @@ msgstr "Training notes saved."
 
 msgid "Training or briefing exception"
 msgstr "Training or briefing exception"
-
-msgid "Training required"
-msgstr "Training required"
 
 msgid "Transaction reference"
 msgstr "Transaction reference"

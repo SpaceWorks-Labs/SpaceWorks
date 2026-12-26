@@ -174,11 +174,11 @@ describe("PublicMachineDisclosure states", () => {
 
   it("adds a field to the public list when ticked and removes it when cleared", async () => {
     wrap(<PublicMachineDisclosure id={4} makerspaceId={1} fields={["training"]} />);
-    expect(screen.getByLabelText("Show training requirement")).toBeChecked();
+    expect(screen.getByLabelText("Show whether access is needed")).toBeChecked();
     fireEvent.click(screen.getByLabelText("Show queue length and estimate"));
     await waitFor(() => expect(sent("PATCH", "/admin/machines/4")).toHaveLength(1));
     expect(JSON.parse(sent("PATCH", "/admin/machines/4")[0][1].body)).toEqual({ public_fields: ["training", "queue_eta"] });
-    fireEvent.click(screen.getByLabelText("Show training requirement"));
+    fireEvent.click(screen.getByLabelText("Show whether access is needed"));
     await waitFor(() => expect(sent("PATCH", "/admin/machines/4")).toHaveLength(2));
     expect(JSON.parse(sent("PATCH", "/admin/machines/4")[1][1].body)).toEqual({ public_fields: [] });
   });
@@ -186,7 +186,7 @@ describe("PublicMachineDisclosure states", () => {
   it("shows a refused change", async () => {
     respond({ "PATCH /admin/machines/4": refusal("Public machine details are off.") });
     wrap(<PublicMachineDisclosure id={4} makerspaceId={1} fields={[]} />);
-    fireEvent.click(screen.getByLabelText("Show training requirement"));
+    fireEvent.click(screen.getByLabelText("Show whether access is needed"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Public machine details are off.");
   });
 });

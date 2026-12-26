@@ -37,6 +37,15 @@ class MachineAccessRefused(PermissionDenied):
         self.code = reason
 
 
+# Whether a machine lets any member in, or somebody has to be given access (or pass a test) first. The public
+# pages show this answer and nothing about who has access. Row and queryset form of one rule.
+ACCESS_NEEDED = Q(open_to_all_members=False) | Q(required_quiz__isnull=False)
+
+
+def access_needed(machine):
+    return not machine.open_to_all_members or machine.required_quiz_id is not None
+
+
 def _grants(member, makerspace_id):
     from .models import MachineAccessGrant
     return MachineAccessGrant.objects.filter(makerspace_id=makerspace_id, member=member, revoked_at__isnull=True)

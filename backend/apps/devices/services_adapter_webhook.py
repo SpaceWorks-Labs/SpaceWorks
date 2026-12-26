@@ -14,24 +14,24 @@ staff can opt in to the command/capability names (``include_data``), never param
   DNS rebinding cannot aim a push into the network. Staff see only delivered or failed: no status code or network
   error detail is kept for a failed attempt, so the delivery log is not a port scanner (security review M1).
 """
-import hashlib
-import hmac
 import json
 import logging
 import uuid
 from datetime import timedelta
 
-from django.conf import settings
-from django.db import transaction
+from celery.exceptions import SoftTimeLimitExceeded
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from apps.core.lock_order import lock_audited_rows, lock_makerspace_rows
 from apps.audit import services as audit
 from apps.devices.adapter_access import adapters_enabled, authorize_staff, scoped_adapter
+from apps.devices.adapter_webhook_signing import secret_for, sign
 from apps.devices.models import AdapterWebhook, AdapterWebhookDelivery
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_locks import lock_tenant
 from apps.devices.shared_authority import adapter_to_change, lock_adapter_to_change
+from apps.makerspaces.servability import is_servable
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 6
@@ -44,16 +44,6 @@ REPLY_BYTES = 4096
 LEASE_SECONDS = 60  # longer than one push can take (the push task is hard-killed at 45 s); an expired lease retries
 SWEEP_BATCH = 40  # 40 x TIMEOUT_SECONDS stays inside the sweep task's soft limit; the rest wait a minute
 from apps.devices.adapters.webhook import EVENT_TYPES  # noqa: E402,F401  (the published envelope schema)
-
-
-def secret_for(webhook):
-    key = hashlib.sha256(settings.SECRET_KEY.encode("utf-8") + b"adapter-webhook").digest()
-    message = f"{webhook.makerspace_id}:{webhook.pk}:{webhook.secret_version}".encode("utf-8")
-    return "whsec_" + hmac.new(key, message, hashlib.sha256).hexdigest()
-
-
-def sign(secret, timestamp, body):
-    return hmac.new(secret.encode("utf-8"), f"{timestamp}.".encode("utf-8") + body, hashlib.sha256).hexdigest()
 
 
 def _clean_url(url):
@@ -204,7 +194,8 @@ def deliver(delivery_id, *, now=None, post=None):
 
 def _lock_delivery(rows):
     makerspace_id = rows.values_list("makerspace_id", flat=True).first()
-    if makerspace_id is None or not lock_makerspace_rows((makerspace_id,), role="write").first():
+    if makerspace_id is None or not lock_makerspace_rows(
+            (makerspace_id,), role="write", archived_cleanup=(makerspace_id,)).first():
         return None
     return rows.filter(makerspace_id=makerspace_id).select_for_update(of=("self",)).first()
 
@@ -218,8 +209,10 @@ def _claim(delivery_id, now):
             return "skipped"
         hook = AdapterWebhook.objects.select_related("makerspace", "device").select_for_update(of=("self", "device"))
         hook = hook.filter(device_id=row.device_id, makerspace_id=row.makerspace_id).first()
-        if hook is None or not hook.enabled:
-            row.status, row.last_error = AdapterWebhookDelivery.Status.DEAD, "endpoint_disabled"
+        closed = not is_servable(row.makerspace)  # an archived space sends nothing any more
+        if closed or hook is None or not hook.enabled:
+            row.status = AdapterWebhookDelivery.Status.DEAD
+            row.last_error = "space_closed" if closed else "endpoint_disabled"
             row.save(update_fields=["status", "last_error"])
             return "dead"
         if hook.device.status != "active":
@@ -270,30 +263,38 @@ def sweep(now=None):
                                                 created_at__lt=now - timedelta(days=RETENTION_DAYS))
     stale_pending = AdapterWebhookDelivery.objects.filter(status="pending",
                                                            created_at__lt=now - timedelta(days=RETENTION_DAYS))
-    spaces = sorted(set(pending.values_list("makerspace_id", flat=True).distinct().order_by())
-                    | set(old.values_list("makerspace_id", flat=True).distinct().order_by())
-                    | set(stale_pending.values_list("makerspace_id", flat=True).distinct().order_by()))
+    spaces = sorted({space_id for rows in (pending, old, stale_pending)
+                     for space_id in rows.values_list("makerspace_id", flat=True).distinct().order_by()})
     counts, results, pruned, budget = {"skipped": 0}, [], 0, SWEEP_BATCH
     for space_id in spaces:
-        with fanout_tenant_write(space_id, operation="devices.adapter_webhook", counts=counts) as should_process:
-            if not should_process:
-                continue
-            pruned += old.filter(makerspace_id=space_id).delete()[0]
-            enabled = adapters_enabled(space_id)
-            expired = stale_pending.filter(makerspace_id=space_id)
-            if enabled:
-                expired = expired.filter(device__status="revoked")
-            removed = expired.delete()[0]
-            if removed:
-                from apps.makerspaces.models import Makerspace
-                audit.record(None, "devices.adapter_webhook_expired", makerspace=Makerspace.objects.get(pk=space_id),
-                             meta={"count": removed})
-            pruned += removed
-            if budget <= 0 or not enabled:
-                continue
-            due = list(pending.filter(makerspace_id=space_id, device__status="active")
-                       .order_by("next_attempt_at", "pk").values_list("pk", flat=True)[:budget])
-            budget -= len(due)
-            results += [deliver(pk, now=now) for pk in due]
+        try:
+            with fanout_tenant_write(space_id, operation="devices.adapter_webhook", counts=counts) as should_process:
+                if not should_process:
+                    continue
+                pruned += old.filter(makerspace_id=space_id).delete()[0]
+                enabled = adapters_enabled(space_id)
+                expired = stale_pending.filter(makerspace_id=space_id)
+                if enabled:
+                    expired = expired.filter(device__status="revoked")
+                removed = expired.delete()[0]
+                if removed:
+                    from apps.makerspaces.models import Makerspace
+                    audit.record(None, "devices.adapter_webhook_expired",
+                                 makerspace=Makerspace.objects.get(pk=space_id), meta={"count": removed})
+                pruned += removed
+                if budget <= 0 or not enabled:
+                    continue
+                due = list(pending.filter(makerspace_id=space_id, device__status="active")
+                           .order_by("next_attempt_at", "pk").values_list("pk", flat=True)[:budget])
+                budget -= len(due)
+                for pk in due:
+                    try:
+                        results.append(deliver(pk, now=now))
+                    except DatabaseError:  # the row stays due; the other deliveries go on
+                        logger.warning("adapter_webhook_delivery_failed", extra={"delivery_id": pk}, exc_info=True)
+        except SoftTimeLimitExceeded:
+            raise
+        except Exception:  # noqa: BLE001 - one space never stops the others
+            logger.warning("adapter_webhook_sweep_failed", extra={"makerspace_id": space_id}, exc_info=True)
     return {"attempted": len(results), "delivered": results.count("delivered"), "pruned": pruned,
             "skipped_spaces": counts["skipped"]}

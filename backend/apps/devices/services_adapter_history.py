@@ -89,9 +89,13 @@ def _roll(source, target, cutoff, space_id=None):
     scope = AdapterTelemetryPoint.objects.filter(makerspace_id=space_id) if space_id else AdapterTelemetryPoint.objects
     candidates = scope.filter(resolution=source, ts__lt=cutoff)
     batch = list(candidates.order_by("ts", "pk").values_list("pk", "makerspace_id")[:BATCH])
+    if not batch:
+        return 0
     with transaction.atomic():
-        from apps.core.lock_order import lock_makerspaces
-        lock_makerspaces((tenant_id for _, tenant_id in batch), role="write", serialize=True)
+        from apps.core.lock_order import lock_makerspace_rows
+        tenants = {tenant_id for _, tenant_id in batch}
+        # Retention goes on after a space is archived.
+        list(lock_makerspace_rows(tenants, role="write", no_key=True, archived_cleanup=tenants))
         # Another sweep might have folded these rows while this one waited for the tenant lock.
         rows = list(candidates.filter(pk__in=[pk for pk, _ in batch]))
         groups = {}

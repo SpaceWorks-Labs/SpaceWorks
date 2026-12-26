@@ -20,7 +20,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
 from apps.audit import services as audit
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_makerspace_rows
 from apps.devices.adapters.caps.media_stream import RECORDING
 from apps.devices.models import AdapterArtifact, AdapterWatch
 from apps.devices.services_adapter_cleanup import eligible_retries, record_delete_failure, retry_order
@@ -126,8 +126,9 @@ def _purge_recording(watch, now):
             return 0
         purge_upload(watch.recording_key)  # final AND staging, every version, confirmed
         with transaction.atomic():
-            # Retention still expires bytes after module disable. Serialize the DB writes against purge.
-            lock_makerspaces((watch.makerspace_id,), role="write")
+            # Retention still expires bytes after module disable and archive. Serialize the DB writes against purge.
+            list(lock_makerspace_rows((watch.makerspace_id,), role="write", no_key=True,
+                                      archived_cleanup=(watch.makerspace_id,)))
             updated = due_recordings(now).filter(
                 pk=watch.pk, makerspace_id=watch.makerspace_id, recording_key=watch.recording_key,
             ).update(recording_purged_at=now)

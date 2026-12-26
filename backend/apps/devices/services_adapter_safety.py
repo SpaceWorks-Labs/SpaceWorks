@@ -259,25 +259,32 @@ def _sweep_binding(binding, now, counts, *, closed):
 def sweep_safety(*, now=None):
     """Periodic server-side safety pass. Returns counters; each binding is isolated from the others' failures.
 
-    The idle power off also runs in a paused, read-only or backed-up space (decision 2352); a move stays closed.
+    The idle power off also runs in a paused, read-only or backed-up space (decision 2352); a move stays closed, and
+    an archived space takes no commands any more.
     """
     from apps.devices.adapter_access import adapters_enabled
+    from apps.makerspaces.models import Makerspace
     from apps.space_controls.machine_stops import only_stops, stops_context
+    from apps.space_controls.write_policy import retention_makerspaces
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     now = now or timezone.now()
     counts = {"auto_off": 0, "ending_soon": 0, "session_ended": 0, "skipped": 0}
-    space_ids = AdapterBinding.objects.filter(enabled=True, status__isnull=False).values_list(
-        "makerspace_id", flat=True).distinct().order_by("makerspace_id")
+    space_ids = AdapterBinding.objects.filter(
+        enabled=True, status__isnull=False, makerspace__in=retention_makerspaces(Makerspace.objects.all()),
+    ).values_list("makerspace_id", flat=True).distinct().order_by("makerspace_id")
     for space_id in space_ids:
         if not adapters_enabled(space_id):
             continue
-        with stops_context(), fanout_tenant_write(
-                space_id, operation="devices.adapter_safety", counts=counts) as should_process:
-            if not should_process:
-                continue
-            closed = only_stops(space_id)
-            bindings = AdapterBinding.objects.select_related("device", "status", "machine", "makerspace").filter(
-                makerspace_id=space_id, enabled=True, status__isnull=False, device__status="active")
-            for binding in bindings:
-                _sweep_binding(binding, now, counts, closed=closed)
+        try:
+            with stops_context(), fanout_tenant_write(
+                    space_id, operation="devices.adapter_safety", counts=counts) as should_process:
+                if not should_process:
+                    continue
+                closed = only_stops(space_id)
+                bindings = AdapterBinding.objects.select_related("device", "status", "machine", "makerspace").filter(
+                    makerspace_id=space_id, enabled=True, status__isnull=False, device__status="active")
+                for binding in bindings:
+                    _sweep_binding(binding, now, counts, closed=closed)
+        except Exception:  # one space never keeps the machines of the others running
+            logger.exception("adapter_safety_space_failed", extra={"makerspace_id": space_id})
     return counts

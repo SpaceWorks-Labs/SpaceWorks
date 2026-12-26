@@ -199,14 +199,14 @@ class DeviceAuditTests(SimpleTestCase):
     def test_rollup_reloads_candidates_after_acquiring_tenant_lock(self):
         with (patch.object(services_adapter_history.AdapterTelemetryPoint.objects, "filter") as query,
               patch.object(services_adapter_history.transaction, "atomic", return_value=nullcontext()),
-              patch("apps.core.lock_order.lock_makerspaces") as lock,
+              patch("apps.core.lock_order.lock_makerspace_rows", return_value=[]) as lock,
               patch.object(services_adapter_history.AdapterTelemetryPoint.objects, "create") as create):
             rows = query.return_value.filter.return_value
             rows.order_by.return_value.values_list.return_value = [(7, 1)]
             rows.filter.return_value = []  # A prior sweep already consumed the candidate.
             self.assertEqual(services_adapter_history._roll(0, 60, timezone.now(), space_id=1), 0)
         self.assertEqual(list(lock.call_args.args[0]), [1])
-        self.assertEqual(lock.call_args.kwargs, {"role": "write", "serialize": True})
+        self.assertEqual(lock.call_args.kwargs, {"role": "write", "no_key": True, "archived_cleanup": {1}})
         rows.filter.assert_called_once_with(pk__in=[7])
         create.assert_not_called()
 

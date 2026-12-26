@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 from uuid import uuid4
 
 import pytest
@@ -250,6 +250,28 @@ def test_booking_root_discovery_is_tenant_scoped(monkeypatch):
     assert _roots(5, [12, 25]) == {12: 9}
     lookup.assert_called_once_with(space__makerspace_id=5)
     assert [call.kwargs["replaces__space__makerspace_id"] for call in rows.filter.call_args_list[1:]] == [5, 5]
+
+
+def test_a_pending_replacement_of_an_event_booking_holds_the_room(monkeypatch):
+    """Every approval of a room booking asks this; it once called the root lookup without the space."""
+    from datetime import datetime
+
+    from apps.bookings.models import Booking
+    from apps.events import venue_holds
+    from apps.events.models_booking_decision import EventBookingDecision
+
+    room = SimpleNamespace(makerspace_id=5)
+    decisions = Mock(return_value=Mock(values_list=Mock(return_value=[9])))
+    monkeypatch.setattr(Booking.objects, "filter", Mock(return_value=Mock(values_list=Mock(return_value=[12, 25]))))
+    monkeypatch.setattr(EventBookingDecision.objects, "filter", decisions)
+
+    def roots(makerspace_id, booking_ids):
+        assert (makerspace_id, booking_ids) == (5, [12, 25])
+        return {12: 9, 25: 25}
+
+    monkeypatch.setattr(venue_holds, "_roots", create_autospec(venue_holds._roots, side_effect=roots))
+    assert venue_holds.pending_linked_ids(room, datetime(2026, 1, 1), datetime(2026, 1, 2)) == [12]
+    assert decisions.call_args.kwargs["makerspace_id"] == 5
 
 
 def test_certificate_list_projects_annotated_publication_without_policy_lookup(monkeypatch):

@@ -17,8 +17,9 @@ def pending_linked_ids(space, starts_at, ends_at):
     ).values_list("pk", flat=True))
     if not pending:
         return []
-    roots = _roots(pending)
+    roots = _roots(space.makerspace_id, pending)
     linked = set(EventBookingDecision.objects.filter(
-        booking_id__in=set(roots.values()), event__status__in=(Event.Status.DRAFT, Event.Status.PUBLISHED),
+        makerspace_id=space.makerspace_id, booking_id__in=set(roots.values()),
+        event__status__in=(Event.Status.DRAFT, Event.Status.PUBLISHED),
     ).values_list("booking_id", flat=True))
     return [pk for pk in pending if roots[pk] in linked]

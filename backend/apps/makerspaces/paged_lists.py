@@ -13,7 +13,7 @@ class DeskPagination(PageNumberPagination):
     max_page_size = 100
 
 
-def paged_response(view, request, queryset, serializer_class, **context):
+def paged_response(view, request, queryset, serializer_class, /, **context):
     paginator = DeskPagination()
     page = paginator.paginate_queryset(queryset, request, view=view)
     data = serializer_class(page, many=True, context=context).data

@@ -91,6 +91,9 @@ def test_every_staff_operation_needs_a_reviewed_http_role_case(record_property):
     # independent policies and verifies their implementation over real HTTP;
     # an unpreparable or mismatching operation fails there, never here as a pass.
     from tests.census.test_badge_print_roles_census_D07 import BADGE_PRINT_ROLE_CASES
+    from tests.census.test_event_staff_roles_census_D07 import EVENT_STAFF_ROLE_CASES
+    from tests.census.test_lending_money_roles_census_D07 import LENDING_MONEY_ROLE_CASES
+    from tests.census.test_member_desk_roles_census_D07 import MEMBER_DESK_ROLE_CASES
     from tests.census.test_event_sponsor_roles_census_D07 import SPONSOR_ROLE_CASES
     from tests.census.test_machine_quiz_roles_census_D07 import MACHINE_QUIZ_ROLE_CASES
     from tests.census.test_related_census_D07 import ROLE_HTTP_CASES
@@ -101,7 +104,8 @@ def test_every_staff_operation_needs_a_reviewed_http_role_case(record_property):
     subjects = [op for op in operations() if role_subject(op)]
     live = {op.key for op in subjects}
     dedicated = (REPORT_ROLE_CASES | MACHINE_QUIZ_ROLE_CASES | SPONSOR_ROLE_CASES
-                 | SCREEN_PRIVACY_ROLE_CASES | BADGE_PRINT_ROLE_CASES)
+                 | SCREEN_PRIVACY_ROLE_CASES | BADGE_PRINT_ROLE_CASES
+                 | EVENT_STAFF_ROLE_CASES | LENDING_MONEY_ROLE_CASES | MEMBER_DESK_ROLE_CASES)
     dedicated_ops = [op for op in subjects if (op.bare_name, op.method) in dedicated]
     assert {(op.bare_name, op.method) for op in dedicated_ops} == dedicated
     assert len(dedicated_ops) == len(dedicated), "Aliases need separate role probes"

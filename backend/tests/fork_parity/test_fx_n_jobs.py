@@ -222,7 +222,7 @@ def test_p07_saved_view_rejects_non_ascii_event_id(membership_world):
     from apps.operations.models_saved_views import SavedView
 
     space, client, _ = membership_world
-    enable(space, modules=("events",))
+    enable(space, modules=("events",), features=("events.saved_views",))
     url = reverse("admin-saved-views", kwargs={"makerspace_id": space.pk})
     response = client.post(url, {"name": "Guest list", "entity": "event_guests",
                                  "state": {"event": "\u00b2"}}, format="json")

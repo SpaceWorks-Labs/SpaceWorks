@@ -174,11 +174,18 @@ def test_pending_release_failure_audits_original_terms_and_sweeps_once(
                 payment = charge(space, member, subject_type=subject, subject_id=target.pk,
                                  status=Payment.Status.PENDING)
                 patch.setattr(booking_payments, "cancel_or_hold", _cannot_release)
-                cancelled = booking_services.cancel_booking(target, actor=member, member_cancel=True)
+                # A booking keeps its place and its charge together: the whole cancel is undone and can be tried again.
+                with pytest.raises(RuntimeError):
+                    booking_services.cancel_booking(target, actor=member, member_cancel=True)
 
-    assert cancelled.status == "cancelled"
     payment.refresh_from_db()
     assert payment.status == Payment.Status.PENDING
+    if subject == "booking":
+        target.refresh_from_db()
+        assert target.status != "cancelled"
+        assert not AuditLog.objects.filter(makerspace=space, action="payment.release_failed").exists()
+        return
+    assert cancelled.status == "cancelled"
     failed = AuditLog.objects.get(makerspace=space, action="payment.release_failed")
     assert failed.actor_id == member.pk
     assert failed.meta == {

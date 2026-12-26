@@ -690,8 +690,7 @@ def test_trial_sweep_prioritizes_due_trials_and_rolls_back_a_failed_restriction(
     )
     original = services_access.set_read_only
     monkeypatch.setattr(services_access, "set_read_only", Mock(side_effect=RuntimeError("Simulated failure")))
-    with pytest.raises(RuntimeError, match="Simulated failure"):
-        trials.sweep(now)
+    assert trials.sweep(now) == {"reminded": 0, "expired": 0, "failed": 1}  # one failure never stops the other rows
     due.refresh_from_db()
     assert due.trial_expired_at is None
     monkeypatch.setattr(services_access, "set_read_only", original)
@@ -735,7 +734,7 @@ def test_plan_reassignment_audits_the_replaced_plan_and_trial(billing_world):
     assert meta["previous_trial_ends_at"] == previous.trial_ends_at.isoformat()
 
 
-def test_inactive_webhook_releases_quota_but_reactivation_cannot_overbook(settings, monkeypatch):
+def test_a_switched_off_webhook_keeps_its_place_until_it_is_deleted(settings, monkeypatch):
     from cryptography.fernet import Fernet
     from apps.integrations.models_destinations import NotificationDestination
     from apps.managed_hosting import extra_quotas
@@ -750,16 +749,14 @@ def test_inactive_webhook_releases_quota_but_reactivation_cannot_overbook(settin
     room.save()
     monkeypatch.setattr(extra_quotas, "quota_limit", lambda _space, key: 1 if key == "webhook_endpoints" else None)
     client = authenticated_client(make_staff(space, username="fx-u-webhook-manager", role_slug="space_manager"))
-    create = client.post(reverse("admin-notification-destinations", args=[space.pk]), {
-        "channel": "webhook", "label": "Replacement", "webhook_url": "https://8.8.8.8/new",
-    }, format="json")
-    assert create.status_code == 201
-    response = client.put(reverse("admin-notification-destination-detail", args=[space.pk, room.pk]), {
-        "label": room.label, "is_active": True,
-    }, format="json")
-    assert response.status_code == 409 and response.data["code"] == "webhook_endpoints_quota_reached"
-    room.refresh_from_db()
-    assert not room.is_active
+    url, body = reverse("admin-notification-destinations", args=[space.pk]), {
+        "channel": "webhook", "label": "Replacement", "webhook_url": "https://8.8.8.8/new"}
+    refused = client.post(url, body, format="json")
+    assert refused.status_code == 409 and refused.data["code"] == "webhook_endpoints_quota_reached"
+    assert NotificationDestination.objects.filter(makerspace=space).count() == 1
+    room.delete()
+    assert client.post(url, body, format="json").status_code == 201
+    assert client.post(url, {**body, "label": "Third"}, format="json").status_code == 409
 
 
 def test_telegram_test_respects_configuration_quota_and_its_own_throttle(monkeypatch):

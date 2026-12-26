@@ -119,7 +119,7 @@ def test_hardware_lifecycle_uses_staff_context_and_keeps_owner_template_out_of_r
     row = HardwareRequest.objects.create(makerspace=world.space, requester=world.owner,
         requester_username=world.owner.username, status="accepted")
     monkeypatch.setattr(producer, "fanout", room_sink.sink)
-    monkeypatch.setattr("apps.hardware_requests.notifications_p2_contact.notify", lambda *_: None)
+    monkeypatch.setattr("apps.hardware_requests.notifications_p2_contact.notify", lambda *_, **__: None)
     monkeypatch.setattr(producer, "render", lambda *_, **__: {"subject": "Mail", "text_body": "Owner/private", "html_body": ""})
     ChatTemplate.objects.create(makerspace=world.space, feature="hardware_requests", event="accepted",
         text_body="Staff loan {{ request.id }} {{ request.status }}")

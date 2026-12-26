@@ -43,6 +43,7 @@ def _change_module_after_view_check(monkeypatch, views, space, key):
 
 
 @pytest.mark.django_db
+@pytest.mark.allow_unadmitted_write(reason="The test itself switches the module off inside the request.")
 @pytest.mark.parametrize("add_item", [False, True])
 def test_p1_9_qr_mutation_rechecks_module_under_lock(monkeypatch, add_item):
     from apps.operations import views_qr_batches
@@ -64,6 +65,7 @@ def test_p1_9_qr_mutation_rechecks_module_under_lock(monkeypatch, add_item):
 
 
 @pytest.mark.django_db
+@pytest.mark.allow_unadmitted_write(reason="The test itself switches the module off inside the request.")
 @pytest.mark.parametrize(("route", "initial"), [
     ("stocktakes", None), ("stocktake-count-lines", "counting"), ("stocktake-complete", "counting"),
     ("stocktake-approve", "completed"), ("stocktake-apply-adjustments", "approved"),

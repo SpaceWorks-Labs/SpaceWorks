@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from apps.boxes.models import QrScanEvent
+from apps.boxes.models import QrCode, QrScanEvent
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import HardwareRequestItemAsset, ReturnEvent
 from apps.inventory.models import InventoryAsset
@@ -69,6 +69,11 @@ def test_return_payload_exposes_issued_individual_assets(monkeypatch):
     assert [asset["asset_tag"] for asset in issued_assets] == [asset.asset_tag for asset in assets]
 
 
+def _asset_qr(asset):
+    """A scan record is written only for a unit whose own label was read, not one picked from the list."""
+    return QrCode.objects.get(target_type=QrCode.TargetType.ASSET, target_id=asset.pk).payload
+
+
 def test_exact_individual_return_flips_selected_asset_only(monkeypatch):
     makerspace, admin, _, hardware_request, issue_evidence = setup_individual_issue(
         "serialized-return-exact",
@@ -84,7 +89,7 @@ def test_exact_individual_return_flips_selected_asset_only(monkeypatch):
             "returned": 0,
             "damaged": 1,
             "missing": 0,
-            "assets": [{"asset_id": assets[1].id, "outcome": "damaged"}],
+            "assets": [{"asset_id": assets[1].id, "outcome": "damaged", "qr_payload": _asset_qr(assets[1])}],
         }
     ]
 

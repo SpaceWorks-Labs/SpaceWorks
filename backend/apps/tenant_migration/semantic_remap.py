@@ -49,7 +49,13 @@ def remap_semantic_references(label, source, row, pk_map, references):
         else:
             # The exporter marks every payment whose subject was deleted: without the mark the archive is faulty.
             subject = apps.get_model(PAYMENT_SUBJECT_REFERENCES[row["subject_type"]])
-            row["subject_id"] = pk_map.lookup(subject, row["subject_id"])
+            try:
+                row["subject_id"] = pk_map.lookup(subject, row["subject_id"])
+            except PrimaryKeyMapUnavailable as error:
+                raise PrimaryKeyMapUnavailable(
+                    f"Payment {source.get('id')} is for a {subject._meta.verbose_name} that the archive does not hold. "
+                    "The archive is incomplete: export it again on the old server."
+                ) from error
     elif label == "machines.ConsumableCostRecord":
         from .tracking_references import COST_SOURCE_MODELS
         row["source_id"] = map_id(COST_SOURCE_MODELS[row["source_kind"]], row["source_id"])

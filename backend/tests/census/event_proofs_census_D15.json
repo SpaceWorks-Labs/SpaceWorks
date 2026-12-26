@@ -633,6 +633,12 @@
     "once_or_absence": true
    }
   ],
+  "join_followup": [
+   {
+    "citation": "tests/events/test_join_followup_notice_proofs_d15.py::test_join_followup_reaches_only_non_members_of_that_space_who_still_want_it_and_only_once",
+    "once_or_absence": true
+   }
+  ],
   "joined": [
    {
     "citation": "tests/makerspaces/test_membership_notifications_j3.py::test_activation_is_idempotent_and_does_not_duplicate_member_delivery",

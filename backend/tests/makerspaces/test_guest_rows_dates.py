@@ -1,5 +1,6 @@
 """When a row about an erased guest was made, for every model that can name a person (decision 2387)."""
 import re
+from types import SimpleNamespace
 
 import pytest
 from django.apps import apps
@@ -10,6 +11,7 @@ from apps.accounts import account_deletion_discovery as discovery
 from apps.accounts import guest_rows
 
 NOW = timezone.now()
+NOBODY = SimpleNamespace(pk=8)
 AHEAD = re.compile(r"valid_until|expires|_due|due_|opens_|not_after|locked|ends_")
 
 
@@ -52,3 +54,29 @@ def test_a_row_whose_times_are_all_still_empty_counts():
     empty = [child for child in query.children if hasattr(child, "children")]
     assert [(child.connector, _columns(child)) for child in empty] == [
         ("AND", {"submitted_at__isnull", "approved_at__isnull"})]
+
+
+@pytest.mark.parametrize("label", ["ManualSettlement", "PaymentDocument", "Refund", "RefundCase"])
+def test_what_settles_an_older_payment_is_as_old_as_the_payment(label):
+    query = guest_rows._since(apps.get_model("payments", label), "payment__member", NOW)
+    assert {name for name in _columns(query) if name.endswith("__gt")} == {"payment__created_at__gt"}
+
+
+def test_a_message_about_older_business_is_not_asked_about(monkeypatch):
+    class Rows:
+        def filter(self, *_args, **_kw):
+            return self
+
+        def exists(self):
+            return True
+    monkeypatch.setattr(discovery, "aliases", lambda _user: [NOBODY])
+    monkeypatch.setattr(discovery, "address_tenant_ids", lambda _user: set())
+    monkeypatch.setattr("apps.makerspaces.models.GuestPass.objects", type("None_", (), {
+        "filter": lambda *_a, **_kw: type("Empty", (), {"exists": lambda _self: False})()})())
+    asked = lambda label: monkeypatch.setattr(discovery, "owned_rows", lambda _user: [  # noqa: E731
+        (apps.get_model(label), Rows(), ("recipient",), ("makerspace",))])
+    asked("integrations.EmailLog")
+    assert guest_rows.knows_again(NOBODY, 4, NOW) is False
+    assert guest_rows.MESSAGES <= {model._meta.label for model, _path in _named()}
+    monkeypatch.setattr(guest_rows, "MESSAGES", set())
+    assert guest_rows.knows_again(NOBODY, 4, NOW) is True

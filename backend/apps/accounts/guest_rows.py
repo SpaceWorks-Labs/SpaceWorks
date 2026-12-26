@@ -11,6 +11,9 @@ from django.utils import timezone
 
 #: Models without a creation time: the columns that say when it happened.
 MADE = {
+    # What settles older business is as old as the payment it is about.
+    **dict.fromkeys(("payments.ManualSettlement", "payments.PaymentClaim", "payments.PaymentDocument", "payments.Refund",
+                     "payments.RefundCase"), ("payment__created_at",)),
     "event_reimbursements.ClaimAppeal": ("submitted_at",),
     "event_reimbursements.ClaimDecision": ("decided_at",),
     "event_reimbursements.ClaimRevision": ("submitted_at",),
@@ -31,6 +34,12 @@ MADE = {
     "makerspaces.ImportedMemberUnit": ("reviewed_at",),
     "makerspaces.MembershipConsent": ("given_at",),
     "presence.PresenceSession": ("started_at",),
+}
+#: A message only repeats what another row says.
+MESSAGES = {
+    "integrations.EmailLog", "integrations.MessagingDelivery", "integrations.NotificationDelivery",
+    "integrations.NotificationEnvelope", "integrations.PushDeliveryAttempt", "notifications.MemberPushDelivery",
+    "notifications.NotificationInboxRow",
 }
 
 
@@ -72,6 +81,8 @@ def knows_again(user, makerspace_id, when):
         if makerspace_id in address_tenant_ids(account):
             return True
         for model, rows, owners, tenants in owned_rows(account):
+            if model._meta.label in MESSAGES:
+                continue
             here = Q()
             for path in tenants:
                 here |= Q(**{path: makerspace_id})

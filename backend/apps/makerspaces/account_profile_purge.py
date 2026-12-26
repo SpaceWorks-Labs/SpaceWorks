@@ -6,7 +6,7 @@ from django.utils import timezone
 from apps.inventory import public_image_storage
 
 from .models_account_profile import AccountProfile, AccountProject
-from .models_profiles import PublicHandle
+from .models_profiles import MemberProfile, MemberProject, PublicHandle
 from .models_showcase import ProjectImage
 
 
@@ -51,3 +51,20 @@ def without_account_held(keys):
     held |= set(AccountProject.objects.filter(image_key__in=keys).values_list("image_key", flat=True))
     held |= set(ProjectImage.objects.filter(image_key__in=keys).values_list("image_key", flat=True))
     return [key for key in keys if key not in held]
+
+
+def release_unnamed(keys):
+    """Delete the files that no profile row, of an account or of a space, names any more.
+
+    A moved space brings profile rows without their account rows, so the row that is dropped or
+    repointed can be the only one that ever named the file.
+    """
+    keys = set(without_account_held(keys))
+    if not keys:
+        return
+    keys -= set(MemberProfile.objects.filter(avatar_key__in=keys).values_list("avatar_key", flat=True))
+    keys -= set(MemberProject.objects.filter(image_key__in=keys).values_list("image_key", flat=True))
+    from .profile_images import _release
+
+    for key in sorted(keys):
+        _release(key)

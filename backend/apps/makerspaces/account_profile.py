@@ -60,13 +60,19 @@ def ensure_legacy_pointer(membership):
 
 
 def mirror_avatar(user, object_key):
-    """Keep the pointer rows' `avatar_key` equal to the account avatar for photo-source consumers."""
+    """Keep the pointer rows' `avatar_key` equal to the account avatar for photo-source consumers.
+
+    Returns the keys those rows named before, so the caller can delete the ones nothing names now.
+    """
     from .models_profiles import MemberProfile
 
     from django.utils import timezone
 
     # `updated_at` doubles as the photo-source revision of event photo selections, so it moves too.
-    MemberProfile.objects.filter(membership__user=user).update(avatar_key=object_key, updated_at=timezone.now())
+    rows = MemberProfile.objects.filter(membership__user=user)
+    replaced = set(rows.values_list("avatar_key", flat=True)) - {object_key, ""}
+    rows.update(avatar_key=object_key, updated_at=timezone.now())
+    return replaced
 
 
 def account_profile_for(user):

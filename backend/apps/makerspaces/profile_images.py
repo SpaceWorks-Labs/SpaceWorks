@@ -98,9 +98,12 @@ def _swap(profile, holder, field, object_key, *, project=None):
 
 @transaction.atomic
 def set_avatar(profile, object_key, *, makerspace=None):
+    before = type(profile).objects.filter(pk=profile.pk).values_list("avatar_key", flat=True).first()
     result = _swap(profile, profile, "avatar_key", object_key)
     from .account_profile import mirror_avatar
-    mirror_avatar(profile.user, object_key)
+    from .account_profile_purge import release_unnamed
+    # `_swap` has released the account row's own old key; a moved space's rows can name another one.
+    release_unnamed(mirror_avatar(profile.user, object_key) - {before})
     _audit_image(profile.user, "avatar", None, object_key, makerspace)
     return result
 

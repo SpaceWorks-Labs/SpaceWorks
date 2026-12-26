@@ -14,6 +14,8 @@ from apps.accounts.erasure_catalog import scrub_catalogued
 from apps.accounts.models_account_purge import AccountPurgeObject
 from apps.backup.capture_managers import every_row
 from apps.inventory import public_image_storage
+from apps.makerspaces.account_profile_purge import without_account_held
+from apps.makerspaces.profile_images import is_account_key
 
 
 def _rows(label, **filters):
@@ -90,11 +92,15 @@ def _profiles(user, makerspace_id, journal_user):
     for profile in _rows("makerspaces.MemberProfile", membership__user=user,
                          membership__makerspace_id=makerspace_id):
         keys = [profile.avatar_key, *profile.projects.values_list("image_key", flat=True)]
-        # `account/<user_id>/` keys are charged to no space and deleted by the account-profile purge.
-        for key in {k for k in keys if k and not k.startswith("account/")}:
+        # An `account/<user_id>/` key is left out only when an account row names it, because the
+        # account-profile purge deletes what those rows name. A moved profile has no account row here.
+        own = {k for k in keys if is_account_key(k)}
+        held = own - set(without_account_held(own))
+        for key in {k for k in keys if k} - held:
             # A missing object has no bytes to account for. A storage outage raises
             # and rolls back, leaving both the owning row and its key for a retry.
-            size = public_image_storage.object_size(key)
+            # An account key was never charged to a space, so no quota is given back for it.
+            size = 0 if key in own else public_image_storage.object_size(key)
             AccountPurgeObject.objects.get_or_create(
                 user=journal_user, makerspace_id=makerspace_id, bucket=settings.PUBLIC_IMAGE_BUCKET,
                 object_key=key, defaults={"size_bytes": size or 0},

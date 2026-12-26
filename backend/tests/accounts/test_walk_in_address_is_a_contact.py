@@ -56,7 +56,8 @@ def test_staff_see_the_same_for_a_known_and_an_unknown_address(desk):
     space, manager = desk
     person("owner", email=ADDRESS)
     known, unknown, again = _walk_in(desk), _walk_in(desk, email="nobody@example.test"), _walk_in(desk, name="Twin")
-    rows = authenticated_client(manager).get(reverse("admin-membership-list-create", args=[space.pk])).data["results"]
+    rows = authenticated_client(manager).get(
+        reverse("admin-memberships-roster"), {"makerspace_id": space.pk}).data["results"]
     shown = {row["user"]["id"]: row["user"] for row in rows}
     assert [(shown[row.user_id]["email"], shown[row.user_id]["is_walk_in"]) for row in (known, unknown, again)] == [
         (ADDRESS, True), ("nobody@example.test", True), (ADDRESS, True)]

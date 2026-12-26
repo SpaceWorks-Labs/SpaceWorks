@@ -2,6 +2,7 @@
 import pytest
 
 from apps.makerspaces.membership_invite_links import create_link
+from apps.makerspaces.membership_plan_policy import render_public_plans
 from apps.makerspaces.membership_plan_services import create_term
 from tests.events.route_support_cx11a_a4 import exact, send
 from tests.makerspaces.test_membership_switch_gaps_cx11a import member_client
@@ -30,7 +31,9 @@ def test_public_admission_returns_retained_plan_or_unused_invite(native, route, 
         if feature == "public_plans":
             assert [(r["id"], r["slug"]) for r in data] == [(plan.pk, plan.slug)]
         else:
-            assert data == {"valid": True, "plan_id": plan.pk, "plan_name": plan.name, "label": "A4 public invite"}
+            assert data == {"valid": True, "plan_id": plan.pk, "plan_name": plan.name, "label": "A4 public invite",
+                            "plan": render_public_plans(space, [plan])[0]}
+            assert (data["plan"]["amount"], data["plan"]["currency"]) == ("0.00", "usd")
             link.refresh_from_db()
             assert link.uses == 0
     def observe(enabled, switched):

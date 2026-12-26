@@ -127,8 +127,9 @@ def test_every_catalogue_role_gets_exactly_its_authority_on_the_space_legal_page
         assert response.status_code == 200 and response.data["source"] == "space", response.data
         assert space.branding_config["legal_pages"]["terms"]["markdown"] == "# Our terms"
         return
-    # Makerspace-path route: `require_action` answers 403 to every caller without the action, member included.
-    assert response.status_code == 403, (role.slug, response.data)
+    # Staff without the action get 403 (593, 733); a member in the browser is told nothing (481/494).
+    expected = 404 if role.slug == "member" and not native else 403
+    assert response.status_code == expected, (role.slug, response.data)
     assert "legal_pages" not in (space.branding_config or {})
     assert AuditLog.objects.count() == audits
 

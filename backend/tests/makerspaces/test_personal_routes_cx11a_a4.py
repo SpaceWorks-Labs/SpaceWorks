@@ -3,7 +3,7 @@ import pytest
 from django.apps import apps
 
 from apps.makerspaces.membership_admission_settings import update_settings
-from tests.events.route_support_cx11a_a4 import audit, exact, off_restore, send
+from tests.events.route_support_cx11a_a4 import audit, exact, off_restore, response_pair, send
 from tests.makerspaces.test_membership_switch_gaps_cx11a import member_client
 from tests.modules.test_switch_matrix_objects_ev_support import no_domain_writes
 from tests.modules.test_switch_matrix_objects_ev_world import world
@@ -82,8 +82,10 @@ def test_erasure_request_list_withdraw_retains_request_and_refuses_off(native, k
             with no_domain_writes():
                 exact(send(foreign, name, args, method=method), 403 if native else 404,
                       "permission_denied" if native else "not_found")
+        # 520: somebody else's request is not found. Switched off, a peer hears what the owner hears, before any lookup.
+        own = response_pair(send(client, "member-erasure-requests", listing, method="get"))
         with no_domain_writes():
-            exact(send(peer, "member-erasure-request-withdraw", withdraw), 404, "not_found")  # 520: addressed owner first
+            exact(send(peer, "member-erasure-request-withdraw", withdraw), *((404, "not_found") if own[0] == 200 else own))
     def restored():
         data = exact(send(client, "member-erasure-requests", listing, method="get"))
         assert [(r["id"], r["status"]) for r in data] == [(pending.pk, "requested"), (erasure.pk, "withdrawn")]

@@ -79,6 +79,8 @@ def test_unit_route_retains_assignments_and_refuses_fresh_and_replayed_commands(
                 from apps.makerspaces.member_unit_scope import unit_paths_for
                 assert unit_paths_for(saved.membership.user, space.pk) == [unit.path]
             elif name == "admin-member-import-reviews":
+                assert data["count"] == 2 and data["next"] is None
+                data = data["results"]
                 assert {r["id"] for r in data} == set(model("ImportedMember").objects.values_list("pk", flat=True))
                 assert len(data) == 2
                 assert [(r["review_status"], r["name"], r["email"]) for r in data] == [

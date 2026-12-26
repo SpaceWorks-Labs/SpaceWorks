@@ -104,7 +104,11 @@ def test_archive_contains_only_own_tenant_rows_and_no_other_identity(subject_set
     assert person["id"] == member.pk and person["email"] == member.email
     assert set(person) == {"id", "username", "email", "first_name", "last_name",
                            "display_name", "phone", "date_joined", "account_kind", "is_active",
-                           "preferred_locale"}  # L9: the person's own language travels with them
+                           "preferred_locale",  # L9: the person's own language travels with them
+                           # The person's own account dates and choices. A staff note is never here.
+                           "access_status", "last_login", "email_verified_at", "phone_verified_at",
+                           "self_registered_at", "optional_notice_events", "telegram_user_id", "is_walk_in",
+                           "deletion_requested_at", "deletion_purge_after", "account_restored_at"}
     assert person["account_kind"] == "member"
     assert manifest["row_counts"]["payments.Payment"] == 1
     assert manifest["row_counts"]["makerspaces.MemberProfile"] == 1

@@ -94,7 +94,9 @@ def test_expansion_follows_both_parent_histories_and_preserves_helpers():
     # 0061 adds the delivery lease token (FIX-876).
     # 0062 adds reminder routing settings, per-kind wording and the single-live-leg guard (d3b959f94).
     # 0063 records a durable quota reservation on room deliveries.
-    assert loader.graph.leaf_nodes("integrations") == [("integrations", "0063_room_delivery_quota_reserved_at")]
+    # 0064 widens the WhatsApp template key, 0065 adds who an envelope is written for, 0066 the imprint page,
+    # 0067 gives columns database defaults so an older release can still insert. None retires a legacy table.
+    assert loader.graph.leaf_nodes("integrations") == [("integrations", "0067_rollback_defaults")]
     assert ("integrations", "0042_notification_history_conversion") in loader.graph.forwards_plan(
         ("integrations", "0044_restore_receipt_received_at"))
     assert not any(app == "integrations" and name.startswith("0043") for app, name in loader.graph.nodes)

@@ -35,7 +35,7 @@ def approve_guest(actor, row, note=""):
     from apps.accounts.account_purge_objects import drain
     from apps.accounts.address_ownership import OwnAddresses
     from apps.accounts.account_purge_scrub import scrub_tenant
-    from apps.accounts.guest_record import set_purge
+    from apps.accounts.guest_record import mark_kept, set_purge
     from apps.accounts.repeating_ends import end_repeating
     from apps.accounts.staff_identity import actor_ids_for
     from apps.encryption.write_fence import lock_shared_pii_fences
@@ -66,6 +66,8 @@ def approve_guest(actor, row, note=""):
         gone, now = _only_known_here(holder, space.pk), timezone.now()
         if gone:
             set_purge(holder, now)  # the daily purge asks again, then finishes it
+        else:
+            mark_kept(holder)
         row.status, row.decision_note, row.member_note = row.Status.APPROVED, (note or "").strip()[:500], ""
         row.decided_by, row.decided_at = actor, now
         row.save()

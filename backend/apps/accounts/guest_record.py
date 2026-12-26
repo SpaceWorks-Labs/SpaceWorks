@@ -23,6 +23,9 @@ logger = logging.getLogger(__name__)
 #: Written with the deletion dates and nowhere else, so it says for certain that a guest erasure set this purge. It stays on
 #: the person when the approving space is gone, and an import never carries it.
 GUEST_MARK, INACTIVE_MARK = "deleted_guest_", "deleted_guest_off_"
+#: In the same column while the record stays: some space erased this guest. The approval goes with its space, this does not.
+#: It never starts a deletion by itself and never looks like one; an own deletion writes over it.
+KEPT_MARK = "erased_guest"
 KEPT_PER_RUN, KEPT_POSITION = 500, "guest-record-kept-position"
 
 
@@ -87,6 +90,14 @@ def set_purge(user, now):
     user.save(update_fields=["is_active", "deletion_username", "deletion_requested_at", "deletion_purge_after"])
 
 
+def mark_kept(user):
+    """The approval erased what the space held, and the record stays: ``settle_guests`` asks about it from now on. Never
+    touches a deletion that is already set."""
+    if not user.deletion_requested_at and user.is_walk_in:
+        user.deletion_username = KEPT_MARK
+        user.save(update_fields=["deletion_username"])
+
+
 def keep_if_known(user):
     """True when the pending purge of a guest's record was called off. The caller holds the person ``FOR UPDATE``, which
     keeps out new rows that name them. What the approving space held is erased already and stays erased."""
@@ -99,7 +110,7 @@ def keep_if_known(user):
         return False
     from apps.accounts.models_account_purge import AccountPurgeProgress
     AccountPurgeProgress.objects.filter(user=user).delete()  # a later erasure starts from the beginning
-    user.is_active, user.deletion_username = not user.deletion_username.startswith(INACTIVE_MARK), ""
+    user.is_active, user.deletion_username = not user.deletion_username.startswith(INACTIVE_MARK), KEPT_MARK
     user.deletion_requested_at = user.deletion_purge_after = user.purge_started_at = None
     user.save(update_fields=["is_active", "deletion_username", "deletion_requested_at", "deletion_purge_after",
                              "purge_started_at"])
@@ -133,7 +144,8 @@ def settle_guests(counts):
     pending = people.filter(deletion_purge_after__lte=timezone.now()).filter(
         Q(deletion_username__startswith=GUEST_MARK)
         | Q(pk__in=_approved().filter(decided_at=F("holder__deletion_requested_at")).values("holder_id")))
-    kept = people.filter(is_walk_in=True, deletion_requested_at__isnull=True, pk__in=_approved().values("holder_id"))
+    kept = people.filter(is_walk_in=True, deletion_requested_at__isnull=True).filter(
+        Q(deletion_username=KEPT_MARK) | Q(pk__in=_approved().values("holder_id")))
     failed = set()
     # A pending purge is always asked about, or it would go on without an answer.
     for ids, step in ((list(pending.values_list("pk", flat=True)), keep_if_known), (_next_kept(kept), _let_go)):

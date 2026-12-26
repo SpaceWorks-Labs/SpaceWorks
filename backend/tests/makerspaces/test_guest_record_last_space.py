@@ -121,3 +121,51 @@ def test_a_space_that_erased_the_person_as_a_member_does_not_know_them_any_more(
     assert account_purge.purge_deleted_accounts()["purged"] == 0
     MembershipErasureRequest.objects.filter(pk=request.pk).update(status="approved", decided_at=timezone.now())
     assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}
+
+
+def _purge_space(space):
+    from apps.makerspaces.lifecycle_purge import purge
+    owner = User.objects.filter(username="guest-space-purger").first() or User.objects.create_superuser(
+        "guest-space-purger", "guest-space-purger@example.test", "owner-password")
+    type(space).objects.filter(pk=space.pk).update(archived_at=timezone.now())
+    space.refresh_from_db()
+    purge(space, owner)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("order", [("space", "foreign"), ("foreign", "space")])
+@pytest.mark.parametrize("third", [False, True])
+def test_the_record_goes_when_every_space_is_deleted(guest, order, third):  # noqa: F811
+    """The approval goes with its space; what stays with the person says that one was given."""
+    _pass_in(guest.foreign, guest.staff, guest.holder)
+    if third:
+        other = type(guest.foreign).objects.create(name="Third space", slug="guest-third")
+        _pass_in(other, make_staff(other, username="guest-third-staff"), guest.holder)
+    assert _erase_in(guest, guest.space).deletion_requested_at is None
+    _purge_space(getattr(guest, order[0]))
+    account_purge.purge_deleted_accounts()
+    guest.holder.refresh_from_db()
+    # The space that never erased them is gone first: only the erased one is left, so the record goes already.
+    assert bool(guest.holder.account_purged_at) is (order[0] == "foreign" and not third)
+    _purge_space(getattr(guest, order[1]))
+    account_purge.purge_deleted_accounts()
+    guest.holder.refresh_from_db()
+    assert bool(guest.holder.account_purged_at) is not third
+    assert bool(guest.holder.email) is third and guest.holder.is_active is third
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_marked_person_who_signs_in_or_joined_an_organization_stays(guest):  # noqa: F811
+    GuestPass.objects.filter(pk=guest.live.pk).delete()
+    guest.holder.set_password("a-Long-pass-phrase-42")
+    guest.holder.deletion_username = "erased_guest"
+    guest.holder.save(update_fields=["password", "deletion_username"])
+    assert account_purge.purge_deleted_accounts() == {"purged": 0, "skipped": 0, "failed": 0}
+    guest.holder.set_unusable_password()
+    guest.holder.save(update_fields=["password"])
+    from apps.organizations.models import Organization, OrganizationMembership
+    link = OrganizationMembership.objects.create(
+        user=guest.holder, organization=Organization.objects.create(name="Guest org", slug="guest-org"))
+    assert account_purge.purge_deleted_accounts() == {"purged": 0, "skipped": 0, "failed": 0}
+    link.delete()
+    assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}

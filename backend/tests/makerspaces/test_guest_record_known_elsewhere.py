@@ -80,7 +80,7 @@ def test_an_answer_over_some_spaces_only_never_counts(rows, monkeypatch):
 def test_a_space_that_got_to_know_the_person_since_calls_the_purge_off(rows):
     holder = _holder(purge_started_at=NOW)
     assert guest_record.keep_if_known(holder) is True
-    assert holder.is_active and holder.deletion_username == ""
+    assert holder.is_active and holder.deletion_username == guest_record.KEPT_MARK
     assert (holder.deletion_requested_at, holder.deletion_purge_after, holder.purge_started_at) == (None, None, None)
     assert {"is_active", "deletion_requested_at", "deletion_purge_after", "purge_started_at"} <= set(holder.saved)
     assert rows.restored == [{"method": "known_elsewhere"}] and rows.progress == ["deleted"]
@@ -129,6 +129,18 @@ def test_a_space_that_erased_the_person_does_not_know_them_any_more(rows, change
     vars(rows).update(change)
     assert guest_record.only_known_to(_holder(), {4}) is gone
     assert guest_record.only_known_to(_holder(has_usable_password=lambda: True), {4}) is False
+
+
+def test_the_mark_of_a_kept_guest_starts_no_deletion_and_writes_over_none(rows):
+    holder = _holder(deletion_requested_at=None, deletion_username="", is_active=True)
+    guest_record.mark_kept(holder)
+    assert holder.deletion_username == guest_record.KEPT_MARK and holder.saved == ["deletion_username"] and holder.is_active
+    rows.approved, rows.spaces = set(), set()
+    for own in (_holder(deletion_username="deleted_x"), _holder(is_walk_in=False, deletion_requested_at=None)):
+        guest_record.mark_kept(own)
+        assert own.saved == [] and guest_record.KEPT_MARK != own.deletion_username
+    # Were the mark ever left beside a person's own deletion, that deletion still goes on.
+    assert guest_record.keep_if_known(_holder(deletion_username=guest_record.KEPT_MARK)) is False
 
 
 def test_the_last_other_space_that_lets_go_ends_the_record(rows):

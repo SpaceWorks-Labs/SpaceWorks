@@ -21,5 +21,8 @@ def on_commit_admitted(send, admitted=None):
     from apps.events.models import Event
     from apps.events.notice_admission import run_admitted
 
-    event = Event.objects.get(pk=min(grant.events))
+    event = Event.objects.filter(pk=min(grant.events)).first()
+    if event is None:  # the command removed it: the send still runs and logs its own refusal
+        transaction.on_commit(send, robust=True)
+        return
     transaction.on_commit(lambda: run_admitted(event, send), robust=True)

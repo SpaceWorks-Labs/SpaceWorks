@@ -16,7 +16,7 @@ def test_events_work_re_admits_the_send_after_commit(monkeypatch):
     hooks, ran, event = _hooks(monkeypatch), [], object()
     monkeypatch.setattr(admitted_commit, "strict_active", lambda: True)
     monkeypatch.setattr(admitted_commit, "effective_grant", lambda: SimpleNamespace(events=frozenset({7})))
-    monkeypatch.setattr(Event.objects, "get", lambda pk: event if pk == 7 else None)
+    monkeypatch.setattr(Event.objects, "filter", lambda pk: SimpleNamespace(first=lambda: event if pk == 7 else None))
     monkeypatch.setattr(notice_admission, "run_admitted", lambda target, send: ran.append((target, send())))
 
     admitted_commit.on_commit_admitted(lambda: "sent")

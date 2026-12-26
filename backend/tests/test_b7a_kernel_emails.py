@@ -62,8 +62,12 @@ def _printer_request(slug, status="accepted"):
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 def test_kernel_printer_lifecycle_uses_printing_templates_and_honours_mutes():
-    for event in ("accepted", "started", "rejected", "completed"):
-        _, request, requester, staff = _printer_request(f"b7a-email-{event}", {"started": "in_progress"}.get(event, event))
+    events = ("accepted", "started", "rejected", "completed")
+    cases = [_printer_request(f"b7a-email-{event}", {"started": "in_progress"}.get(event, event)) for event in events]
+    muted = _printer_request("b7a-email-mutes")
+    # Stands in for each transition's own transaction: fences come before any request row lock.
+    enter_pii_fence(tuple(case[0].pk for case in (*cases, muted)))
+    for event, (_, request, requester, staff) in zip(events, cases):
         notify_printer_service_status(request, event, sync=True)
         drain_outbox()
         logs = EmailLog.objects.filter(stream="printing", event=event).order_by("audience", "to_email")
@@ -73,7 +77,7 @@ def test_kernel_printer_lifecycle_uses_printing_templates_and_honours_mutes():
         assert logs.get(audience="requester").subject == PRINTING_REQUESTER_SUBJECTS[event]
         assert event in logs.get(audience="staff").subject
 
-    makerspace, request, requester, staff = _printer_request("b7a-email-mutes")
+    makerspace, request, requester, staff = muted
     EmailNotificationMute.objects.create(
         makerspace=makerspace, target="requester", stream="printing", event="accepted", audience="requester",
     )
@@ -83,7 +87,6 @@ def test_kernel_printer_lifecycle_uses_printing_templates_and_honours_mutes():
     )
     notify_printer_service_status(request, "accepted", sync=True)
     drain_outbox()
-    enter_pii_fence((makerspace.pk,))  # stands in for the transition's own transaction: fences come first
     request.status = "in_progress"
     request.save(update_fields=["status", "updated_at"])
     notify_printer_service_status(request, "started", sync=True)

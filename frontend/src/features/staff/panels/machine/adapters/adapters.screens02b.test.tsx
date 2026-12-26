@@ -151,6 +151,8 @@ describe("F14 and F22: the access log", () => {
     expect(adapterKindLabel("fdm_printer")).toBe("Filament 3D printer");
     expect(adapterKindLabel("new_kind")).toBe("new kind");
     expect(accessReasonLabel("out_of_order")).toBe("Out of order");
+    // The rule asks for the current version: an accepted older one is refused too.
+    expect(accessReasonLabel("waiver_acceptance_required")).toBe("Current waiver not accepted yet");
     expect(accessReasonLabel("some_code")).toBe("some code");
   });
 });

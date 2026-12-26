@@ -54,7 +54,7 @@ export function adapterKindLabel(kind: string): string {
 export const accessReasons = (): Record<string, string> => ({
   ok: t`Allowed by the rules`, unknown_credential: t`Card, tag or PIN not recognised`, credential_locked: t`Credential locked`, credential_disabled: t`Credential disabled`,
   pin_required: t`PIN needed with the card`, too_many_attempts: t`Too many wrong tries`, member_restricted: t`Member is restricted`, membership_required: t`Not an active member`,
-  waiver_acceptance_required: t`Waiver not accepted`, presence_required: t`Not checked in`, no_machine_access: t`No access to this machine`, machine_access_expired: t`Machine access expired`,
+  waiver_acceptance_required: t`Current waiver not accepted yet`, presence_required: t`Not checked in`, no_machine_access: t`No access to this machine`, machine_access_expired: t`Machine access expired`,
   machine_quiz_required: t`Machine quiz not passed`, machine_unavailable: t`Machine not available`, machine_in_use: t`Machine in use`, session_already_live: t`A session is already running`,
   session_closed: t`Session already closed`, sessions_off: t`Sessions are turned off`, locked_out: t`Machine locked out`, maintenance_lockout: t`Locked for overdue maintenance`, out_of_order: t`Out of order`,
   booking_required: t`Booking needed`, booked_by_other: t`Booked by someone else`, booking_conflict: t`Clashes with a booking`, outside_opening_hours: t`Outside opening hours`,

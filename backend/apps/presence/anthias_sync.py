@@ -75,33 +75,42 @@ def _hash(payload):
     return hashlib.sha256(repr(sorted(stable.items())).encode()).hexdigest()
 
 
+def _create(client, payload):
+    """Create the asset, or take over the one a sync made whose result could not be saved: the address is the
+    screen's own secret link, so an asset that shows it is ours and a second one would be a duplicate."""
+    asset_id = client.find(payload["uri"])
+    if not asset_id:
+        return client.create(payload)
+    client.update(asset_id, payload)
+    return asset_id
+
+
 def _push_screen(client, player, row, order, now):
+    """Bring one screen in step on the player; `(shown, link)`, where `link` is a changed row still to be saved."""
     payload = asset_payload(row, order, now)
     if not payload["uri"]:
-        return False
+        return False, None
     digest = _hash(payload)
     link = AnthiasAssetLink.objects.filter(player=player, display=row).first()
     if link and link.synced_hash == digest:
-        return True
+        return True, None
     uri_hash = hashlib.sha256(payload["uri"].encode()).hexdigest()
     if link and link.uri_hash != uri_hash:
         # Anthias's update serializer takes no `uri` (src/anthias_server/api/serializers/__init__.py), so a new
         # address means a new asset: remove the old one, then create.
         client.delete(link.asset_id)
-        link.asset_id = client.create(payload)
+        link.asset_id = _create(client, payload)
     elif link:
         try:
             client.update(link.asset_id, payload)
         except AnthiasError as exc:
             if exc.reason != "not_found":
                 raise
-            link.asset_id = client.create(payload)  # someone deleted it on the player: recreate
+            link.asset_id = _create(client, payload)  # someone deleted it on the player: recreate
     else:
-        link = AnthiasAssetLink(player=player, display=row, asset_id=client.create(payload))
+        link = AnthiasAssetLink(player=player, display=row, asset_id=_create(client, payload))
     link.synced_hash, link.uri_hash = digest, uri_hash
-    lock_makerspaces((player.makerspace_id,), role="write")  # with the first write, not across every remote call
-    link.save()
-    return True
+    return True, link
 
 
 def _finish(player, actor, *, error="", skipped=()):
@@ -110,18 +119,40 @@ def _finish(player, actor, *, error="", skipped=()):
     player.skipped_display_ids = list(skipped)
     if not error:
         player.last_synced_at = timezone.now()
-    lock_makerspaces((player.makerspace_id,), role="write")
     player.save(update_fields=["status", "last_error", "last_synced_at", "api_version", "anthias_version"])
     audit.record(actor, "presence.anthias_synced", makerspace=player.makerspace, target=player,
                  meta={"ok": not error, "error": error, "skipped_display_ids": list(skipped)})
 
 
+def _record(player, actor, changed, gone, *, error, skipped):
+    """Save what the player calls did, under the space lock. A space that closed meanwhile refuses this; the assets
+    are on the player then, so the refusal is logged and the next sync takes them over instead of adding copies."""
+    try:
+        with tenant_write(player.makerspace_id):
+            lock_makerspaces((player.makerspace_id,), role="write")
+            for link in changed:
+                link.save()
+            for link in gone:
+                link.delete()
+            _finish(player, actor, error=error, skipped=skipped)
+    except Exception:
+        logger.warning("anthias_sync_not_recorded", extra={
+            "player_id": player.pk, "changed_asset_ids": [link.asset_id for link in changed],
+            "removed_asset_ids": [link.asset_id for link in gone]})
+        raise
+
+
 def sync_player(player, actor=None):
-    """Bring one player in step; returns the player (its `status`/`last_error` say how it went)."""
+    """Bring one player in step; returns the player (its `status`/`last_error` say how it went).
+
+    The player can answer slowly, so neither the space nor its write gate is held while it is called: only the
+    per-player lock is. A closed space is refused before the first call and again when the result is saved.
+    """
     space = player.makerspace
     with tenant_write(space.pk):
         if not anthias_enabled(space):
             return player
+    with transaction.atomic():
         if not _claim_player_sync(player):
             return player  # another sync of this player is running; it brings the player in step
         player = AnthiasPlayer.objects.filter(pk=player.pk, makerspace=space).first()
@@ -129,25 +160,28 @@ def sync_player(player, actor=None):
             from rest_framework.exceptions import NotFound
             raise NotFound()
         player.makerspace = space
-        keep, skipped = set(), []
+        keep, skipped, changed, gone, error = set(), [], [], [], ""
         try:
             client = AnthiasClient(player)
             player.api_version, player.anthias_version = client.detect()
             wanted = list(player.screens.select_related("makerspace").filter(revoked_at__isnull=True).order_by("pk"))
             now = timezone.now()
             for row in wanted:
-                if _push_screen(client, player, row, len(keep), now):
+                shown, link = _push_screen(client, player, row, len(keep), now)
+                if link is not None:
+                    changed.append(link)
+                if shown:
                     keep.add(row.pk)
                 else:
                     skipped.append(row.pk)
             for link in list(player.links.exclude(display_id__in=keep)):
                 client.delete(link.asset_id)
-                lock_makerspaces((space.pk,), role="write")
-                link.delete()
+                gone.append(link)
         except AnthiasError as exc:
-            _finish(player, actor, error=exc.reason, skipped=skipped)
+            error = exc.reason
         else:
-            _finish(player, actor, error="no_link" if skipped else "", skipped=skipped)
+            error = "no_link" if skipped else ""
+        _record(player, actor, changed, gone, error=error, skipped=skipped)
         return player
 
 

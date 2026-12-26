@@ -56,6 +56,9 @@ def _double(patch, *, fail=None):
                 raise AnthiasError(fail)
             return "v2", "0.19.1"
 
+        def find(self, uri):
+            return ""
+
         def create(self, payload):
             log.created.append(payload)
             return f"asset-{len(log.created)}"

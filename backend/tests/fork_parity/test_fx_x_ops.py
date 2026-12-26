@@ -573,6 +573,7 @@ def test_sf42_legacy_paired_screen_does_not_abort_sync(monkeypatch, settings):
     linked.players.add(player)
     remote = Mock()
     remote.detect.return_value = ("v2", "1")
+    remote.find.return_value = ""  # nothing of this screen is on the player yet
     remote.create.return_value = "new"
     monkeypatch.setattr(anthias_sync, "AnthiasClient", lambda *_: remote)
     synced = anthias_sync.sync_player(player, actor)

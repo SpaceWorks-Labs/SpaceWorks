@@ -96,6 +96,7 @@ class AnthiasClient:
         password = player.get_password()
         self.auth = (player.username, password) if player.username else None
         self.version = player.api_version if player.api_version in API_VERSIONS else ""
+        self._listed = []
 
     def _request(self, method, path, json=None):
         target = _target(self.base).with_path(path)
@@ -146,7 +147,7 @@ class AnthiasClient:
                     last = exc
                     continue
                 raise
-            self.version = version
+            self.version, self._listed = version, assets
             return version, self._anthias_version(version)
         raise last
 
@@ -161,6 +162,13 @@ class AnthiasClient:
 
     def _assets(self):
         return f"/api/{self.version}/assets"
+
+    def find(self, uri):
+        """The id of an asset `detect` saw on the player that shows exactly this address, or `""`."""
+        for asset in self._listed:
+            if isinstance(asset, dict) and asset.get("uri") == uri:
+                return _asset_id(asset.get("asset_id"))
+        return ""
 
     def create(self, payload):
         asset_id = self._object("POST", self._assets(), self._body(payload)).get("asset_id")

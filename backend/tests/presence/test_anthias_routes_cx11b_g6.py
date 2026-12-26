@@ -36,6 +36,8 @@ def test_anthias_route_persists_exact_effect_and_never_contacts_foreign_player(o
         def detect(self):
             calls.append(("detect",))
             return "v2", "g6-version"
+        def find(self, uri):
+            return ""
         def create(self, payload):
             calls.append(("create", payload))
             return "g6-asset-id"

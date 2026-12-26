@@ -1161,9 +1161,23 @@ class _AuditedProject:
             if not isinstance(node, ast.Call):
                 continue
             function = owners[node]
-            target = self.functions.get(self.canonical(_called_name(node, imports, bindings[function])))
-            if target is not None and isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                self.callers[target].add((relative, function, self.invocation(relative, node, function, parents, imports)))
+            if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            names = [_called_name(node, imports, bindings[function])]
+            if isinstance(node.func, ast.Name):
+                names += self._chosen_names(relative, bindings[function].get(node.func.id, ()))
+            for name in names:
+                if target := self.functions.get(self.canonical(name)):
+                    self.callers[target].add(
+                        (relative, function, self.invocation(relative, node, function, parents, imports)))
+
+    def _chosen_names(self, relative, values):
+        """The functions behind `run = one if flag else other`: the later `run(...)` calls either of them."""
+        module = "apps." + relative.removesuffix(".py").replace("/", ".")
+        imports = self.imports[relative]
+        return [name if "." in (name := _qualified_name(arm, imports)) else f"{module}.{name}"
+                for value in values if isinstance(value, ast.IfExp)
+                for arm in (value.body, value.orelse) if isinstance(arm, (ast.Name, ast.Attribute))]
 
     def invocation(self, relative, call, function, parents, imports):
         node = call
@@ -1734,6 +1748,49 @@ def followed(ids, pk, space):
         assert [finding for _, _, finding in project.scan(f"example/{name}.py")] == [
             "Item lock needs a preceding makerspace lock",
         ], name
+
+
+def test_guard_counts_a_call_through_a_chosen_function_as_a_caller():
+    claim = """\
+from django.db import transaction
+from apps.core.lock_order import lock_makerspaces
+
+@transaction.atomic
+def claim(space):
+    lock_makerspaces((space,), role="write", serialize=True)
+"""
+    runner = """\
+from django.db import transaction
+from apps.core.lock_order import lock_makerspaces
+from apps.example.claim import claim
+
+def chunk(space):
+    claim(space)
+
+@transaction.atomic
+def direct(space):
+    lock_makerspaces((space,), role="write")
+    chunk(space)
+
+def run(space, is_direct):
+    process = direct if is_direct else chunk
+    process(space)
+"""
+    def findings(source):
+        sources = {"example/claim.py": claim, "example/runner.py": source}
+        project = _AuditedProject({name: ast.parse(text) for name, text in sources.items()})
+        return [finding for _, _, finding in project.scan("example/claim.py")]
+
+    assert findings(runner) == []  # `run` reaches `chunk` with no lock held, so not every caller holds one
+    # Wrong forms still fail: the only caller holds the weak lock, also when it chooses the function first.
+    only_locked = runner.split("def run(")[0]
+    assert findings(only_locked) == ["makerspace lock upgrade (1 to 2)"]
+    assert findings(only_locked + """def run(space, is_direct):
+    with transaction.atomic():
+        lock_makerspaces((space,), role="write")
+        process = direct if is_direct else chunk
+        process(space)
+""") == ["makerspace lock upgrade (1 to 2)"]
 
 
 def test_guard_reads_a_serialize_flag_through_or_but_not_and():

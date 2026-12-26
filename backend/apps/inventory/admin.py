@@ -54,6 +54,7 @@ class CategoryAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, PublicImageAdminMixin,
                             SuperuserOnlyModelAdmin, ModelAdmin):
     quota_key = "products"
+    capacity_lock_role = "write"
     form = InventoryProductAdminForm
     image_field = "image_key"
     image_kind = "items"

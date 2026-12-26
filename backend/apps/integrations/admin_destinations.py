@@ -109,6 +109,7 @@ class NotificationDestinationAdmin(NamesWindowAdminMixin, CapacityAdminMixin, Su
     """A room a makerspace posts into. No scope links means space-wide."""
 
     quota_key = "webhook_endpoints"
+    capacity_lock_role = "write"
 
     form = NotificationDestinationAdminForm
     inlines = [

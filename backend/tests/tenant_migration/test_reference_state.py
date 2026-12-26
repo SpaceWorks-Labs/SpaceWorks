@@ -49,7 +49,7 @@ def _two_full_batches_and_more():
     rows = {path: [{"source_model_label": f"test.Model{index}", "source_object_id": number, "field_name": "f",
                     "kind": "ordinary_provenance", "detail": {"n": number}} for number in range(501)]
             for index, path in enumerate(SIDECARS)}
-    return SimpleNamespace(json_lines=lambda path: iter(rows[path]))
+    return SimpleNamespace(json_lines=lambda path: iter(rows[path]), rows=lambda _label: [])
 
 
 def test_every_record_of_both_sidecars_is_inserted_in_bounded_batches():

@@ -34,7 +34,7 @@ class PkMap:
 def _references(rows=()):
     """The real state over an archive that holds `rows` as (label, id), without its PostgreSQL table."""
     state = ReferenceState.__new__(ReferenceState)
-    state.inert_ids, state.absent_references, state._archived = {}, set(), {}
+    state.inert_ids, state.absent_references, state._archived, state.left_out = {}, set(), {}, {}
     state.archive = SimpleNamespace(raw_rows=lambda label: [{"id": str(pk)} for name, pk in rows if name == label])
     state.get = lambda *_args: None
     state.external_snapshot = lambda *_args: None

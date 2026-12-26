@@ -96,7 +96,10 @@ affected() {
     }
     sel=()
     if [[ -n "$output" ]]; then mapfile -t sel <<<"$output"; fi
-    if ((${#sel[@]})); then
+    if [[ "${sel[0]:-}" == ALL ]]; then
+      echo "Shared frontend configuration changed; running the full frontend suite." >&2
+      (cd "$ROOT/frontend" && npm test) || return
+    elif ((${#sel[@]})); then
       # Batches keep each command line under the Windows limit.
       local i
       for ((i = 0; i < ${#sel[@]}; i += 200)); do

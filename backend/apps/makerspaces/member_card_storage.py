@@ -194,8 +194,10 @@ def delete_photo(card):
         lock_makerspace(card.makerspace_id, role="write", no_key=True)
         from apps.card_designs.cutouts import purge_for_card
         purge_for_card("member_card", card)  # D314c: the derived cut-out goes with its original
+        # The receipt commits with the blanked row; bytes go after it, and the hourly sweep retries a failed delete.
         record_released_files(card.photo_object_key)
-        _release(card.makerspace, card.photo_object_key, card.photo_size_bytes or 0)
+        space, key, size = card.makerspace, card.photo_object_key, card.photo_size_bytes or 0
+        transaction.on_commit(lambda: _release(space, key, size), robust=True)
 
 
 def photo_url(card, *, allow_pending=False):

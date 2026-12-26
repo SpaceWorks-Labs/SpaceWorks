@@ -69,6 +69,11 @@ def _image_key_error(makerspace, key):
 def _image_size(makerspace, key, *, product_id=None):
     if public_image_storage.public_image_key_in_use(makerspace.pk, key, product_id=product_id):
         return None, gettext("This image is already in use.")
+    return _probe_image(key)
+
+
+def _probe_image(key):
+    """The storage half of `_image_size`: run it before any lock."""
     try:
         size = public_image_storage.object_size(key)
         if size is not None and 0 < size <= settings.PUBLIC_IMAGE_MAX_BYTES:

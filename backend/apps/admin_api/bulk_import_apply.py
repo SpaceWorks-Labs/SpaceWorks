@@ -6,7 +6,8 @@ from rest_framework.exceptions import ValidationError
 from apps.core.lock_order import lock_makerspace
 from apps.admin_api import bulk_import_qr
 from apps.admin_api.bulk_import_preview import preview_import
-from apps.admin_api.bulk_import_rows import QUANTITY_BUCKET_FIELDS, _image_size, initial_stock_problem
+from apps.admin_api.bulk_import_rows import QUANTITY_BUCKET_FIELDS, _probe_image, initial_stock_problem
+from apps.inventory import public_image_storage
 from apps.audit import services as audit
 from apps.boxes.external_qr import assign_external_qr
 from apps.boxes.models import Box, QrCode
@@ -36,6 +37,12 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
     resolved_mapping = mapping or preview.get("mapping") or {}
     mapped = {field for field, column in resolved_mapping.items() if column}
     mode_mapped = "tracking_mode" in mapped
+    # Storage is asked before the space lock; only quota and rows are decided under it.
+    probes = {
+        key: _probe_image(key)
+        for key in {item["data"].get("image_key") for item in preview["rows"] if item["action"] != "error"}
+        if key
+    }
     with transaction.atomic():
         # Serialize imports even when the space has no product limit.
         makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
@@ -61,7 +68,7 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
                 continue
             try:
                 with transaction.atomic():
-                    was_created = _apply_import_row(actor, makerspace, item, mode_mapped, mapped)
+                    was_created = _apply_import_row(actor, makerspace, item, mode_mapped, mapped, probes)
             except ImportRowRefused as exc:
                 item["action"] = "error"
                 preview["errors"].append({"row": item["row"], "code": exc.code, "errors": exc.errors})
@@ -100,7 +107,7 @@ _DEFAULTED_ON_ABSENT = {
 }
 
 
-def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
+def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None, probes=None):
     data = dict(item["data"])
     box_id = data.pop("box_id", None)
     qr_code = data.pop("qr_code", "")
@@ -129,7 +136,7 @@ def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
         code, errors = initial_stock_problem(makerspace, data)
         if errors:
             raise ImportRowRefused(code, errors)
-        _account_for_image(makerspace, data.get("image_key"))
+        _account_for_image(makerspace, data.get("image_key"), probes=probes)
         product = InventoryProduct.objects.create(makerspace=makerspace, name=name, box=box, **data)
         if product.tracking_mode == TrackingMode.INDIVIDUAL:
             add_units(product, product.total_quantity)
@@ -147,7 +154,7 @@ def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
             if column not in mapped:
                 update_defaults.pop(field, None)
     if "image_key" in update_defaults:
-        _account_for_image(makerspace, update_defaults["image_key"], product=product)
+        _account_for_image(makerspace, update_defaults["image_key"], product=product, probes=probes)
     for field, value in update_defaults.items():
         setattr(product, field, value)
     product.save(update_fields=[*update_defaults.keys(), "updated_at"])
@@ -155,12 +162,16 @@ def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
     return False
 
 
-def _account_for_image(makerspace, key, *, product=None):
+def _account_for_image(makerspace, key, *, product=None, probes=None):
     old_key = product.image_key if product else ""
     if key == old_key:
         return
     if key:
-        size, error = _image_size(makerspace, key, product_id=product.pk if product else None)
+        product_id = product.pk if product else None
+        if public_image_storage.public_image_key_in_use(makerspace.pk, key, product_id=product_id):
+            size, error = None, gettext("This image is already in use.")
+        else:
+            size, error = probes[key] if probes and key in probes else (None, gettext("The image changed. Retry the import."))
         if error:
             raise ImportRowRefused("invalid_row", {"image_key": error})
         try:

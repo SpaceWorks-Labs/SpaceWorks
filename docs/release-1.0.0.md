@@ -196,6 +196,8 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **A copy of one's data from a paused space.** The platform operator prepares it, and the person downloads it with a link.
 - **Restoring one space.** People who left after the backup stay out, and renewals they stopped stay stopped. For hackathon
   projects, event feedback and quizzes the answers from the backup come back. The preview says so before you start.
+- **Refunds** after cancelled events, places and bookings are followed up automatically. Staff are told when one needs their
+  attention.
 - **Former members** can see and pay their own old charges online. Nothing else opens for them, and paying does not bring
   the membership back.
 - **Walk-ins.** The desk can send a walk-in a link to make their own account. Their loans stay with them.

@@ -21,7 +21,7 @@ RUNNERS = {
     ("apps/makerspaces/profile_github_fetch.py", "fetch_calendar", "urlopen"): "github_profile",
     ("apps/makerspaces/profile_github_fetch.py", "fetch_database_id", "urlopen"): "github_profile",
     ("apps/makerspaces/github_contributions.py", "fetch_total", "urlopen"): "github_profile",
-    ("apps/evidence/storage.py", "validate_evidence_object", "head_object"): "evidence",
+    ("apps/evidence/storage.py", "_object_head", "head_object"): "evidence",  # the validator reads the head here
     ("apps/evidence/storage.py", "validate_evidence_object", "get_object"): "evidence",
     ("apps/payments/stripe_client.py", "create_checkout_session", "create"): "stripe_checkout",
     ("apps/payments/stripe_client.py", "create_refund", "create"): "stripe_refund",

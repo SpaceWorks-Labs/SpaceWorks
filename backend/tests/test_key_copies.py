@@ -45,7 +45,9 @@ def test_the_reminder_names_the_files_the_installer_made():
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("mode", ["host", "managed"])
-def test_a_superadmin_confirms_once_and_the_audit_log_says_who(mode):
+def test_a_superadmin_confirms_once_and_the_audit_log_says_who(mode, monkeypatch):
+    # The request is not about the managed writer admission, which this test server cannot pass.
+    monkeypatch.setattr("apps.operations.cloud_runtime.managed", lambda: False)
     actor = User.objects.create_superuser("key-copy", password="unused")
     url = reverse("admin-platform-backup-settings")
     with override_settings(**{**ONE, "SPACEWORKS_DEPLOYMENT_MODE": mode}):

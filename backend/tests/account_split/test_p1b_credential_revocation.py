@@ -34,6 +34,7 @@ from apps.integrations.models_endpoints import (
     ChannelConfiguration, NotificationEndpoint, NotificationEndpointChallenge,
 )
 from apps.integrations.models_push import PushDevice
+from apps.notifications.models_browser_alerts import BrowserAlertSubscription
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
 from apps.makerspaces.models_stations import Station
 from apps.makerspaces.models_station_leases import StationOperatorLease
@@ -147,6 +148,9 @@ def credentials():
         integration_generation=1, code_digest="n" * 64, expires_at=expiry,
         consented_at=now, consent_version="v1",
     )
+    browser = BrowserAlertSubscription(makerspace=space, user=user, endpoint_sha256="a" * 64, p256dh="a" * 87)
+    browser.set_secrets("https://fcm.googleapis.com/x", "auth")
+    browser.save()
     return SimpleNamespace(**locals())
 
 
@@ -163,6 +167,8 @@ def test_revokes_every_account_owned_credential_and_preserves_other_principals(c
     with pytest.raises(AuthenticationFailed):
         validate_session(c.user, c.refresh)
     assert not OutstandingToken.objects.filter(user=c.user, blacklistedtoken__isnull=True).exists()
+    c.browser.refresh_from_db()
+    assert c.browser.revoked_at is not None
     assert not BlacklistedToken.objects.filter(token__user=c.other).exists()
     for row in (c.grant, c.family, c.lease, c.invitation, c.endpoint):
         row.refresh_from_db()

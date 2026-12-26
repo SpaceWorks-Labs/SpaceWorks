@@ -14,6 +14,7 @@ from apps.payments.donations.pledges import due_pledge_ids
 from apps.payments.models import Donation, DonationPledge, Payment
 from tests.accounts import deletion_factories as f
 from tests.accounts.test_support_m1d import account, due, m1d_config, proven  # noqa: F401
+from tests.accounts.ua1_helpers import merged_shell
 
 pytestmark = pytest.mark.django_db
 
@@ -62,8 +63,7 @@ def test_accounts_deleted_earlier_are_caught_up_once():
     old, shell, live = _pledge(space, gone), _pledge(space, merged), _pledge(space, other)
     schedule = _schedule(space, gone)
     due(gone)
-    merged.merged_into = gone
-    merged.save(update_fields=["merged_into"])
+    merged_shell(merged, gone)
     assert old.pk not in due_pledge_ids(50, timezone.localdate())
 
     for _ in range(2):

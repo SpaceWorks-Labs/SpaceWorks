@@ -22,10 +22,10 @@ pytestmark = pytest.mark.django_db
 IMPORTED = ("name", "email", "phone", "state_code", "gstin", "staff_notes", "external_number")
 
 
-def _imported(tenant, person, **links):
+def _imported(tenant, person, number, **links):
     return ImportedMember.objects.create(
         makerspace=tenant, name="Private Person", email=person.email, phone="123", state_code="32", gstin="GST",
-        staff_notes="Private", external_number="7", **links)
+        staff_notes="Private", external_number=number, **links)
 
 
 def test_the_spaces_own_record_and_matched_import_rows_are_blanked(archived):  # noqa: F811
@@ -33,10 +33,10 @@ def test_the_spaces_own_record_and_matched_import_rows_are_blanked(archived):  #
     membership = make_membership(archived, tenant, status="revoked")
     record = MembershipRecord.objects.create(makerspace=tenant, membership=membership, state_code="32", gstin="GST",
                                              staff_notes="Private")
-    by_membership = _imported(tenant, archived, membership=membership)
-    by_invitation = _imported(tenant, archived, invitation=MembershipRequest.objects.create(
+    by_membership = _imported(tenant, archived, "7", membership=membership)
+    by_invitation = _imported(tenant, archived, "8", invitation=MembershipRequest.objects.create(
         user=archived, makerspace=tenant, state="canceled"))
-    someone_else = _imported(tenant, archived)
+    someone_else = _imported(tenant, archived, "9")
     assert run(archived)["purged"] == 1
     for row in (record, by_membership, by_invitation, someone_else):
         row.refresh_from_db()

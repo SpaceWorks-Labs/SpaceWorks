@@ -120,7 +120,7 @@ def _due_order(slug, monkeypatch):
     from apps.events.models import EventOrder
     from apps.makerspaces import platform
     space, event, staff = world(slug)
-    space.enabled_features = sorted(set(space.enabled_features) | {"events.orders"})
+    space.enabled_features = sorted(set(space.enabled_features) | {"events.orders", "events.ticket_types"})
     space.save(update_fields=["enabled_features"])
     # The reminder is the fallback for a space where L5's `billing.reminders` is off (it is on by default).
     real = platform.feature_enabled

@@ -1,4 +1,5 @@
 """B04-r3 F4: a bought seat on a version 2 form is claimed with answers prepared before the transaction."""
+import base64
 from uuid import uuid4
 
 import pytest
@@ -9,6 +10,13 @@ from tests.events.collab_helpers import client_for
 from tests.events.test_seat_claim_requirements_b04 import _bought
 
 pytestmark = pytest.mark.django_db
+
+@pytest.fixture(autouse=True)
+def credential_keys(settings):
+    settings.EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION = 1
+    settings.EVENT_REGISTRATION_CREDENTIAL_KEYS = {"1": base64.b64encode(b"e" * 32).decode()}
+    settings.EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY = base64.b64encode(b"d" * 32).decode()
+
 
 FORM = {"schema_version": 2, "form_id": "seat", "revision": 1, "questions": []}
 

@@ -111,11 +111,14 @@ def test_taxed_order_settles_against_frozen_ledger_once(
         assert RefundCase.objects.filter(payment=payment).count() == 0
     assert AuditLog.objects.filter(target_id=str(order.pk), action="event.order_paid").count() == int(not full)
     assert AuditLog.objects.filter(target_id=str(order.pk), action="event.order_unfulfilled").count() == int(full)
-    before = domain_snapshot()
+    # The sweep's own progress marker moves on every run; it is not the order's data.
+    def settled_state():
+        return {label: row for label, row in domain_snapshot().items() if label != "events.EventProgrammeSweepCursor"}
+    before = settled_state()
     assert settle_paid_order(order.pk) is None
     assert sweep_order_checkouts_task() == 0
     assert missed_settlements(50) == []
-    assert domain_snapshot() == before
+    assert settled_state() == before
 
 
 @pytest.mark.parametrize("currency,entered,gross", [("jpy", "30.50", "31"), ("kwd", "30.005", "30.01"),

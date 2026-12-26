@@ -10,6 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 import reportlab
+from botocore.exceptions import ClientError
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
@@ -93,6 +94,9 @@ def test_pre_migration_promoted_pdf_recovers_after_quota_failure(monkeypatch):
     original = historical_pdf(certificate)
     storage = Mock()
     storage.get_object.side_effect = lambda **kwargs: {"Body": BytesIO(original)}
+    # The staged copy is already gone: no version is listed and the final check finds nothing.
+    storage.list_object_versions.return_value = {}
+    storage.head_object.side_effect = ClientError({"Error": {"Code": "404"}}, "HeadObject")
     monkeypatch.setattr(certificate_storage, "_client", lambda endpoint: storage)
     quota = Mock(side_effect=[ValidationError("Storage quota exceeded"), None])
     from apps.events.certificates import lifecycle  # the facade re-exports the workflow

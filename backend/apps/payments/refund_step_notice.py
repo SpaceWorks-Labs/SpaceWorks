@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from django.core.cache import cache
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -21,9 +22,23 @@ FORGET_AFTER = 6 * 60 * 60
 REPORT_EVERY = timedelta(days=7)
 
 
+def _charges(space, *, registration_id=None, **charge):
+    """A registration may have paid a ticket change only: then that order holds its charge."""
+    rows = Payment.objects.filter(makerspace=space, **charge)
+    if registration_id is None:
+        return rows
+    from apps.events.models import EventOrder
+
+    changes = EventOrder.objects.filter(makerspace=space, source_registration_id=registration_id,
+                                        kind=EventOrder.Kind.TYPE_CHANGE, status=EventOrder.Status.PAID)
+    return rows.filter(
+        Q(subject_type=Payment.SubjectType.EVENT_REGISTRATION, subject_id=registration_id)
+        | Q(subject_type=Payment.SubjectType.EVENT_ORDER, subject_id__in=changes.values("pk")))
+
+
 def step_failed(space, **charge):
     """Count one failed attempt of the sweep; from the second in a row staff are told, once a week.
-    `charge`: the filters that find it. Nothing here may stop the sweep."""
+    `charge`: the filters that find it, or `registration_id`. Nothing here may stop the sweep."""
     named = ":".join(str(charge[key]) for key in sorted(charge))
     try:
         key = f"refund-step-failed:{space.pk}:{named}"
@@ -31,7 +46,7 @@ def step_failed(space, **charge):
         cache.set(key, failures, timeout=FORGET_AFTER)
         if failures < FAILURES:
             return
-        payment = Payment.objects.filter(makerspace=space, **charge).order_by("-programme_generation", "-pk").first()
+        payment = _charges(space, **charge).order_by("-programme_generation", "-pk").first()
         if payment is not None:
             _tell(payment.pk, failed_step=True)
     except Exception as exc:

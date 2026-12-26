@@ -48,14 +48,39 @@ def test_the_sweep_repeats_every_step_and_counts_a_failure(monkeypatch):
     failed = []
     boom = lambda: (_ for _ in ()).throw(RuntimeError("boom"))
     monkeypatch.setattr(refund_sweep, "order_steps", lambda *_a, **_k: iter([
-        (("event_order", 4), boom), (("event_order", 5), lambda: "case"), (None, boom)]))
+        (("event_order", 4), boom), (("event_order", 5), lambda: "case"), (("event_order", 6), boom)]))
     monkeypatch.setattr(refund_sweep, "programme_steps", lambda *_a, **_k: iter([
         (("submission_fee", 6), lambda: None), (("submission_fee", 7), lambda: pytest.fail("over the limit"))][:1]))
     monkeypatch.setattr(refund_case_sweeper, "step_failed", lambda _space, **charge: failed.append(charge))
     counts = {"opened": 0, "skipped": 0, "failed": 0}
     refund_case_sweeper._repeat_event_steps(SPACE, since=None, limit=3, counts=counts)
     assert counts == {"opened": 1, "skipped": 1, "failed": 2}
-    assert failed == [{"subject_type": "event_order", "subject_id": 4}]
+    assert failed == [{"subject_type": "event_order", "subject_id": pk} for pk in (4, 6)]
+
+
+def test_steps_that_always_fail_do_not_hide_the_later_ones(monkeypatch):
+    """T2: every run takes the next batch, and comes round again."""
+    tried = []
+    steps = [(("event_order", pk), lambda pk=pk: tried.append(pk)) for pk in range(5)]
+    monkeypatch.setattr(refund_sweep, "order_steps", lambda *_a, **_k: iter(steps))
+    monkeypatch.setattr(refund_sweep, "programme_steps", lambda *_a, **_k: iter([]))
+    for run in range(3):
+        monkeypatch.setattr(refund_case_sweeper.rotation, "hour", lambda run=run: run)
+        refund_case_sweeper._repeat_event_steps(SPACE, since=None, limit=2, counts={"opened": 0, "skipped": 0, "failed": 0})
+    assert tried == [0, 1, 2, 3, 4, 0]
+
+
+def test_a_search_that_fails_leaves_the_others_their_turn(monkeypatch, caplog):
+    done, counts = [], {"opened": 0, "skipped": 0, "failed": 0}
+
+    def broken(*_a, **_k):
+        yield ("event_order", 1), lambda: done.append(1)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(refund_sweep, "order_steps", broken)
+    monkeypatch.setattr(refund_sweep, "programme_steps", lambda *_a, **_k: iter([(("event_deposit", 2), lambda: done.append(2))]))
+    refund_case_sweeper._repeat_event_steps(SPACE, since=None, limit=5, counts=counts)
+    assert (done, counts["failed"], caplog.records[0].message) == ([2], 1, "refund_sweep_search_failed")
 
 
 def test_staff_hear_of_the_second_failure_in_a_row_not_of_the_first(monkeypatch):

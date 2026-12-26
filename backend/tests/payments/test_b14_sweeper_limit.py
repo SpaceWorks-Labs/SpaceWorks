@@ -31,6 +31,7 @@ def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
     monkeypatch.setattr(sweeper, "_repeat_event_steps", lambda *a, **k: None)  # test_refund_sweep_units.py
     monkeypatch.setattr(sweeper, "missed_membership_cases",
                         lambda *a, **k: [(row, "membership_cancelled", at) for row in (zero_one, zero_two, owed)])
+    monkeypatch.setattr(sweeper.rotation, "hour", lambda: 0)
     monkeypatch.setattr(sweeper, "assess", lambda payment, **k: (500 if payment is owed else 0, {}))
     monkeypatch.setattr(tasks_loans, "sweep_missing_loan_charges", lambda **k: None)
     monkeypatch.setattr(refund_membership_term, "retry_term_ends", lambda *a, **k: None)

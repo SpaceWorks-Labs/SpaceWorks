@@ -8,11 +8,12 @@ from django.db import close_old_connections, connections
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.events import orders_give_back, orders_refunds, services_registration_state as states
+from apps.events import orders_give_back, orders_refunds, refund_sweep, services_registration_state as states
 from apps.events.models import Event, EventOrder, EventOrderDue, EventRegistration
 from apps.events.orders_errors import OrderRefused
-from apps.payments import refund_case_sweeper
+from apps.payments import refund_case_sweeper, refund_step_notice
 from apps.payments.models import Payment, RefundCase
+from apps.payments.services_refund_decisions import decline_case
 from tests.events.orders_helpers import order_payment, place, settle_offline, ticketed_event, verified
 from tests.payments.refund_case_helpers import charge
 from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
@@ -105,6 +106,26 @@ def test_accepting_again_takes_the_offered_refund_back():
     assert RefundCase.objects.get(payment=payment, status="open").due_amount == Decimal("20")
 
 
+def test_a_declined_refund_of_a_rejection_does_not_hide_a_later_cancellation():
+    """T1: the declined case answered the rejection, and staff took that back."""
+    space, event, staff, _ticket = ticketed_event(amount=0)
+    member = verified("declined-then-back")
+    registration = EventRegistration.objects.create(
+        event=event, member=member, name="Guest", email=member.email, phone="+919999999999", status="pending_approval")
+    payment = charge(space, member, subject_id=registration.pk)
+    states.reject_registration(registration, actor=staff)
+    decline_case(RefundCase.objects.get(payment=payment), actor=staff, note="No refund for this one")
+    states.reaccept_registration(registration, actor=staff)
+
+    states.cancel_registration(registration, actor=staff)
+    offered = RefundCase.objects.get(payment=payment, status="open")
+    assert offered.due_amount == Decimal("20")
+
+    decline_case(offered, actor=staff, note="Still no refund")  # this cancellation stands: it is not asked again
+    _sweep(space)
+    assert not RefundCase.objects.filter(payment=payment, status="open").exists()
+
+
 def test_an_open_charge_of_a_rejected_person_stays_for_a_second_acceptance():
     space, event, staff, _ticket = ticketed_event(amount=0)
     member = verified("open-charge")
@@ -164,6 +185,23 @@ def test_one_failing_order_does_not_stop_the_others(monkeypatch):
     monkeypatch.setattr(orders_refunds, "order_of_cancelled_event", real)
     _sweep(space)
     assert EventOrderDue.objects.count() == 2
+
+
+def test_a_failing_step_of_a_pass_names_one_of_its_orders(paid_place):
+    """T2: without a charge the notice has nowhere to go."""
+    space, event, _staff, order, _registration = paid_place
+    EventOrder.objects.filter(pk=order.pk).update(kind=EventOrder.Kind.PASS)
+    Event.objects.filter(pk=event.pk).update(status=Event.Status.CANCELLED, updated_at=timezone.now())
+    [(found, step, subject)] = refund_sweep.passes(space, since=timezone.now() - timedelta(days=1))
+    assert (found.pk, step, subject) == (event.pk, {}, ("event_order", order.pk))
+
+
+def test_a_free_registration_with_a_paid_change_is_told_on_the_change(paid_place):
+    space, _event, _staff, order, registration = paid_place
+    EventOrder.objects.filter(pk=order.pk).update(kind=EventOrder.Kind.TYPE_CHANGE, source_registration=registration)
+    for _hour in range(2):
+        refund_step_notice.step_failed(space, registration_id=registration.pk)
+    assert AuditLog.objects.get(action="payment.refund_step_failed").target_id == str(order_payment(order).pk)
 
 
 def _on_its_own_connection(work):

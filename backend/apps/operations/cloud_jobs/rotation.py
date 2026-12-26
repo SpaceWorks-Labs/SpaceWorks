@@ -8,6 +8,7 @@ The place is kept in the shared cache. It is only a hint: when it is lost, the n
 the first row again. The rows themselves stay the durable work.
 """
 from django.core.cache import cache
+from django.utils import timezone
 
 from . import bounded
 
@@ -37,6 +38,17 @@ def batch(rows, label, limit):
 def turn(rows, label, limit):
     """`batch` for a loop over `bounded.page`, which keeps its own cursor inside a free chunk."""
     return rows.order_by("pk")[:limit] if bounded.active() else batch(rows, label, limit)
+
+
+def hour():
+    return int(timezone.now().timestamp() // 3600)
+
+
+def hourly(found, limit):
+    """The whole list for a sweep that runs once an hour and handles `limit` of it. When there is more, each
+    hour starts one batch further on. It keeps nothing, so it also works for a list that is no queryset."""
+    start = hour() * limit % len(found) if len(found) > limit else 0
+    return found[start:] + found[:start]
 
 
 def shift(label, size):

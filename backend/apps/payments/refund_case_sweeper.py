@@ -7,7 +7,6 @@ Booking refund cases for settled charges commit with the cancellation (BK-0).
 
 import logging
 from datetime import timedelta
-from itertools import islice
 
 from django.db.models import Q
 from django.utils import timezone
@@ -74,12 +73,24 @@ def missed_registration_cases(space, *, since):
             *((row, RefundCase.ReasonCode.REGISTRATION_CANCELLED) for row in (*member_cancelled, *rejected))]
 
 
+def _in_turn(space, limit, counts, find):
+    """What `find()` lists, in this run's order. A search that fails is counted and leaves the rest its turn."""
+    try:
+        return rotation.hourly(list(find()), limit)
+    except Exception as exc:
+        counts["failed"] += 1
+        logger.error("refund_sweep_search_failed", extra={
+            "makerspace_id": getattr(space, "pk", None), "failure_type": type(exc).__name__})
+        return []
+
+
 def _rebuild_registration_cases(space, *, since, limit, counts):
-    """Ask the cancellation's own function again (backend-B14-r7 F1, F5). Returns the attempts made."""
+    """Ask the cancellation's own function again (backend-B14-r7 F1, F5)."""
     from apps.events.orders_give_back import cancelled_place, still_owed
 
     attempted = 0
-    for registration, reason in missed_registration_cases(space, since=since):
+    for registration, reason in _in_turn(
+            space, limit, counts, lambda: missed_registration_cases(space, since=since)):
         if attempted >= limit:
             break
         try:
@@ -95,8 +106,7 @@ def _rebuild_registration_cases(space, *, since, limit, counts):
             counts["failed"] += 1
             logger.error("refund_case_rebuild_failed", extra={
                 "registration_id": registration.pk, "failure_type": type(exc).__name__})
-            step_failed(space, subject_type=Payment.SubjectType.EVENT_REGISTRATION, subject_id=registration.pk)
-    return attempted
+            step_failed(space, registration_id=registration.pk)
 
 
 def _repeat_event_steps(space, *, since, limit, counts):
@@ -104,17 +114,16 @@ def _repeat_event_steps(space, *, since, limit, counts):
     from apps.events import refund_sweep
 
     for steps in (refund_sweep.order_steps, refund_sweep.programme_steps):
-        for subject, work in islice(steps(space, since=since), limit):
+        for (subject_type, subject_id), work in _in_turn(
+                space, limit, counts, lambda steps=steps: steps(space, since=since))[:limit]:
             try:
                 counts["opened" if work() else "skipped"] += 1
             except Exception as exc:
                 counts["failed"] += 1
-                subject_type, subject_id = subject or ("", None)
                 logger.error("refund_step_repeat_failed", extra={
                     "makerspace_id": space.pk, "subject_type": subject_type, "subject_id": subject_id,
                     "failure_type": type(exc).__name__})
-                if subject:
-                    step_failed(space, subject_type=subject_type, subject_id=subject_id)
+                step_failed(space, subject_type=subject_type, subject_id=subject_id)
 
 
 def missed_membership_cases(space, *, since):
@@ -259,11 +268,12 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
                         logger.exception("membership_admission_refund_rebuild_failed", extra={"payment_id": payment.pk})
                         step_failed(space, pk=payment.pk)
                 _open_late_membership_cases(space, since=since, limit=limit, counts=counts)
-                attempted = _rebuild_registration_cases(
-                    space, since=since, limit=limit, counts=counts) if events_live else 0
                 if events_live:
+                    _rebuild_registration_cases(space, since=since, limit=limit, counts=counts)
                     _repeat_event_steps(space, since=since, limit=limit, counts=counts)
-                for payment, reason, at in missed_membership_cases(space, since=since):
+                attempted = 0
+                for payment, reason, at in _in_turn(
+                        space, limit, counts, lambda: missed_membership_cases(space, since=since)):
                     if attempted >= limit:
                         break
                     try:

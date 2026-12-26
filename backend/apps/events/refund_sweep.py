@@ -7,7 +7,7 @@ runs again under the event's lock and reads the state again, so a person or a se
 faster leaves it nothing to do. `payments.refund_case_sweeper` calls this once per space.
 """
 
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 
 from apps.audit.models import AuditLog
 from apps.payments.constants import PAID_PAYMENT_STATUSES
@@ -47,37 +47,44 @@ def cancelled_events(space, *, since):
 
 def orders(space, *, since):
     """Orders of cancelled events that are still open, or paid and without the event's due."""
-    from apps.payments.refund_case_money import free_to_give
-
-    from .orders_settlement import order_payment
-
     rows = EventOrder.objects.filter(event__in=cancelled_events(space, since=since)).filter(
         Q(status=EventOrder.Status.PENDING)
         | Q(status=EventOrder.Status.PAID, total__gt=0) & ~Q(dues__kind=EventOrderDue.Kind.EVENT_CANCELLED))
     for order in rows.select_related("event").order_by("pk"):
-        if order.status == EventOrder.Status.PAID:
-            payment = order_payment(order)
-            if payment is None or payment.status not in PAID_PAYMENT_STATUSES or free_to_give(payment) <= 0:
-                continue
         yield order.event, {"order_id": order.pk}, (SUBJECT.EVENT_ORDER, order.pk)
 
 
 def passes(space, *, since):
-    """Cancelled events that still hold places of a series pass."""
-    for event in cancelled_events(space, since=since).filter(pk__in=EventOrderSeat.objects.filter(
-            order__kind=EventOrder.Kind.PASS, order__status=EventOrder.Status.PAID,
-    ).exclude(status=EventOrderSeat.Status.VOID).values("event")).order_by("pk"):
-        yield event, {}, None
+    """Cancelled events that still hold places of a series pass. One pass stands for all in a notice."""
+    held = EventOrderSeat.objects.filter(
+        event=OuterRef("pk"), order__kind=EventOrder.Kind.PASS, order__status=EventOrder.Status.PAID,
+    ).exclude(status=EventOrderSeat.Status.VOID).order_by("pk")
+    for event in cancelled_events(space, since=since).annotate(
+            pass_order=Subquery(held.values("order_id")[:1])).filter(pass_order__isnull=False).order_by("pk"):
+        yield event, {}, (SUBJECT.EVENT_ORDER, event.pass_order)
 
 
 def order_steps(space, *, since):
     """`(subject, work)` for every unfinished step of an order."""
-    from .orders_refunds import refund_step
-
     rejected = rejected_at(space, since)
     for found in (places(space, since=since, rejected=rejected), orders(space, since=since), passes(space, since=since)):
         for event, step, subject in found:
-            yield subject, lambda event=event, step=step: refund_step(event, None, **step)
+            yield subject, lambda event=event, step=step: _repeat(event, step)
+
+
+def _repeat(event, step):
+    from apps.payments.refund_case_money import free_to_give
+
+    from .orders_refunds import refund_step
+    from .orders_settlement import order_payment
+
+    if "order_id" in step:
+        order = EventOrder.objects.get(pk=step["order_id"])
+        payment = order_payment(order) if order.status == EventOrder.Status.PAID else None
+        if order.status == EventOrder.Status.PAID and (
+                payment is None or payment.status not in PAID_PAYMENT_STATUSES or free_to_give(payment) <= 0):
+            return None  # nothing is left to offer; the order keeps no mark of that
+    return refund_step(event, None, **step)
 
 
 def programme_steps(space, *, since):

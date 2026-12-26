@@ -99,7 +99,8 @@ def record_erasure(actor, membership, reason):
 def withdraw(member, row):
     with transaction.atomic():
         space = _lock(row.makerspace_id)
-        row = MembershipErasureRequest.objects.select_for_update().select_related("membership").get(pk=row.pk)
+        # of=("self",): the membership link is nullable (guest requests), and PostgreSQL will not lock that side.
+        row = MembershipErasureRequest.objects.select_for_update(of=("self",)).select_related("membership").get(pk=row.pk)
         if row.person.pk != member.pk or row.status != row.Status.REQUESTED:
             raise ValidationError({"detail": gettext("This request can no longer be withdrawn.")})
         row.status, row.decided_at = row.Status.WITHDRAWN, timezone.now()

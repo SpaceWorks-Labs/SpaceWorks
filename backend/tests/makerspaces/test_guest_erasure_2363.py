@@ -64,7 +64,7 @@ def guest(subject_setup):  # noqa: F811
     holder.save(update_fields=["password"])
     live = GuestPass.objects.create(makerspace=space, holder=holder, kind=GuestPass.Kind.SPONSORED, issued_by=staff,
                                     status=GuestPass.Status.ACTIVE, valid_from=now, valid_until=now + timedelta(hours=4),
-                                    entitlements={})
+                                    pass_date=now.date(), entitlements={})
     return SimpleNamespace(space=space, foreign=foreign, staff=staff, holder=holder, live=live)
 
 

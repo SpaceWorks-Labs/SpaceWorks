@@ -13,6 +13,7 @@ from apps.accounts import rbac
 from apps.admin_api.machine_access import resolve_machine
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.machines import access
 from apps.machines.models import Machine, MachineType
 from apps.machines.serializers import MachineListResponseSerializer, MachineSerializer
@@ -216,6 +217,7 @@ class MachineDetailView(APIView):
         serializer = MachineSerializer(machine, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
+            lock_makerspaces((machine.makerspace_id,), role='write')
             machine = serializer.save()
             audit.record(
                 request.user,

@@ -107,8 +107,10 @@ def issue_code(makerspace, email):
             sent = bool(send_email_verification_otp(email, code))
         except Exception:
             logger.exception("borrower_email_code_dispatch_failed")
-    audit.record(None, "request.contact_code_sent", makerspace=makerspace,
-                 meta={"email_hash": key, "email_sent": sent})
+    with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
+        audit.record(None, "request.contact_code_sent", makerspace=makerspace,
+                     meta={"email_hash": key, "email_sent": sent})
 
 
 def check_code(makerspace, email, code):

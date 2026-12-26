@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 import logging
 
 from django.conf import settings
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
@@ -17,6 +18,7 @@ from apps.accounts.permissions import (
 from apps.accounts.models import User
 from apps.admin_api.permissions import gate_local_action
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
 from apps.evidence.serializers import (
@@ -217,12 +219,9 @@ class EvidenceDetailView(generics.RetrieveAPIView):
             )
             return storage_unavailable_response(gettext("Storage is unavailable."))
 
-        audit.record(
-            request.user,
-            "evidence.viewed",
-            makerspace=photo.makerspace,
-            target=photo,
-        )
+        with transaction.atomic():
+            lock_makerspaces((photo.makerspace_id,), role="write")
+            audit.record(request.user, "evidence.viewed", makerspace=photo.makerspace, target=photo)
         return Response(
             EvidenceGetResponseSerializer(
                 {"url": url, "expires_in": settings.EVIDENCE_URL_TTL_SECONDS}

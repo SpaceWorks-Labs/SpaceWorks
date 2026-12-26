@@ -111,6 +111,7 @@ def email_receipt(order, address="", *, actor=None, confirm_other=False):
     from apps.audit import services as audit
 
     with transaction.atomic():
+        lock_makerspaces((order.makerspace_id,), role="write")
         audit.record(actor, "shop.receipt_emailed", makerspace=order.makerspace, target=order,
                      meta={"guest_email_saved": saved, **({"other_address": True} if other else {}),
                            **({"address_replaced": True} if replaced else {}),

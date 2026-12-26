@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import ValidationError
@@ -13,6 +14,7 @@ from apps.admin_api.serializers_bulk import (
 )
 from apps.admin_api.views_bulk import _authorized_makerspace
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 
 class BulkImportSheetView(APIView):
@@ -45,11 +47,13 @@ class BulkImportSheetView(APIView):
             rows = sheet_rows_from_upload(serializer.validated_data["file"])
         except ValueError as exc:
             raise ValidationError({"file": str(exc) or gettext("Uploaded file could not be read.")})
-        audit.record(
-            request.user,
-            "inventory.bulk_import_sheet_read",
-            makerspace=makerspace,
-            target=makerspace,
-            meta={"rows": len(rows), "columns": len(rows[0]) if rows else 0},
-        )
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
+            audit.record(
+                request.user,
+                "inventory.bulk_import_sheet_read",
+                makerspace=makerspace,
+                target=makerspace,
+                meta={"rows": len(rows), "columns": len(rows[0]) if rows else 0},
+            )
         return Response({"rows": rows})

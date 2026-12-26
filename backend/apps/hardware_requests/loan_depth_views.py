@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.ascii_int import ascii_int
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.hardware_requests import waitlist, workflow
@@ -201,6 +202,7 @@ class LoanReservationPolicyView(APIView):
     def put(self, request, makerspace_id):
         from apps.makerspaces.settings_authority import assert_setting_write, record_change
         space = _staff_space(request, makerspace_id, rbac.Action.EDIT_INVENTORY)
+        lock_makerspaces((space.pk,), role="write", serialize=True)  # one change at a time: "from" is the saved value
         policy = LoanReservationPolicy.for_makerspace(space)
         before = ReservationPolicySerializer(policy).data
         payload = ReservationPolicySerializer(policy, data=request.data, partial=True)

@@ -4,6 +4,7 @@ from django.utils.text import slugify
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.core.lock_order import lock_makerspaces
 from apps.inventory.models import Category
 
 
@@ -71,6 +72,7 @@ class CategoryAdminSerializer(serializers.ModelSerializer):
         # Write onto a FOR UPDATE re-read, not the copy loaded before validation, so a concurrent edit of the
         # same category is not overwritten by stale columns. The list annotation is carried over for the response.
         with transaction.atomic():
+            lock_makerspaces((instance.makerspace_id,), role="write")
             locked = Category.objects.select_for_update().get(pk=instance.pk)
             updated = super().update(locked, validated_data)
         updated.product_count = getattr(instance, "product_count", 0)

@@ -18,6 +18,7 @@ from apps.admin_api.serializers_inventory import (
     PublicImageAttachRequestSerializer, PublicImageUploadRequestSerializer, PublicImageUploadResponseSerializer,
 )
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.inventory import public_image_storage
@@ -88,6 +89,7 @@ class ShopProductImageView(APIView):
         old_key = product.image_key
         if object_key != old_key:
             charge_upload(product.makerspace, result.size, object_key=object_key)
+        lock_makerspaces((product.makerspace_id,), role="write")  # after the charge, which takes the stronger lock
         product.image_key = object_key
         product.save(update_fields=["image_key", "updated_at"])
         if old_key and old_key != object_key:
@@ -98,9 +100,11 @@ class ShopProductImageView(APIView):
 
     @extend_schema(tags=TAGS, summary="Clear a product image", request=None,
                    responses={200: ShopProductSerializer, **ERRORS})
+    @transaction.atomic
     def delete(self, request, pk):
         product = product_for(request, pk, MANAGE)
         if product.image_key:
+            lock_makerspaces((product.makerspace_id,), role="write")
             old_key, product.image_key = product.image_key, ""
             product.save(update_fields=["image_key", "updated_at"])
             public_image_storage.release_public_image_on_commit(product.makerspace, old_key)

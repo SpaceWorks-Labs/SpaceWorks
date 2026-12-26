@@ -127,6 +127,9 @@ def test_personal_only_chat_exclusions_are_explicit_registered_events():
             "security_password_changed", "security_mfa_changed", "security_account_locked")),
         # Release 2 personal notices (R3 AG1, classified from each producer: one recipient, no staff leg).
         ("events", "invitation"), ("bookings", "invitation"),
+        *(("events", f"collaboration_{step}") for step in ("invited", "accepted", "declined", "removed", "left")),
+        # A plan that closes or must be paid by a date: the applicant only.
+        ("members", "plan_closed"), ("members", "plan_pay_by"), ("members", "refund_due"),
         *(("events", event) for event in (
             "order_confirmed", "order_payment_reminder", "order_abandoned", "ticket_type_changed",
             "pass_occurrence_cancelled", "ticket_claim_invite", "ticket_transfer_received", "ticket_pay_link",

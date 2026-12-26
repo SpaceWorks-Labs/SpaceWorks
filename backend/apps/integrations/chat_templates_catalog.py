@@ -141,6 +141,8 @@ RELEASE_2_PERSONAL_EVENTS = frozenset({
     # Interconnection 18: webhook-only link changes have no staff chat or room leg.
     ("events", "event_booking_linked"), ("events", "event_loan_linked"), ("events", "event_loan_unlinked"),
     ("bookings", "booking_loan_linked"), ("bookings", "booking_loan_unlinked"),
+    # Co-hosting notices: an envelope per events manager of the other space (collaboration_notices), never a room.
+    *(("events", f"collaboration_{step}") for step in ("invited", "accepted", "declined", "removed", "left")),
     # Decision 221(f): the borrower's pickup-expiring reminder (no staff leg).
     ("hardware_requests", "pickup_expiring"),
     # Notifications audit 0.12.0: the named guardian's consent request (owner only; never names the minor).

@@ -67,7 +67,8 @@ def _repeat(job, payment_id, *, by_owner):
 
     from .job_refunds import refund_stopped_job
 
-    lock_makerspaces((job.makerspace_id,), role="write")
+    # The strength `open_due_case` needs: a lock is never raised within one transaction.
+    lock_makerspaces((job.makerspace_id,), role="write", serialize=True)
     if _assessed(_lock_payment(payment_id, makerspace_id=job.makerspace_id)) or _paid_for_a_later_job(job):
         return None  # a person or another run was faster, or a re-run was made since
     return refund_stopped_job(job, None, by_owner=by_owner)

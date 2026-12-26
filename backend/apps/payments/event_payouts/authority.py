@@ -1,4 +1,5 @@
 """Core finance authority never depends on event grants or the payments rail."""
+from rest_framework.exceptions import NotFound
 from apps.accounts.staff_identity import actor_ids_for, is_person, is_platform
 from apps.accounts import rbac
 from apps.accounts.account_kind_guards import require_member_account
@@ -44,20 +45,26 @@ def require_payout_session(request):
     return actor
 
 
+def _visible(condition):
+    """A hidden row answers exactly like a missing one, down to the body (494, 733)."""
+    if not condition:
+        raise NotFound()
+
+
 def authorize(request, space, *, owner_id=None, payout=False, mutation=False, owner=False):
     actor = require_payout_session(request)
-    require(is_servable(space), "not_found", status=404)
+    _visible(is_servable(space))
     origin_id = origin_scoped_makerspace_id(request)
-    require(origin_id is None or origin_id == space.pk, "not_found", status=404)
+    _visible(origin_id is None or origin_id == space.pk)
     if owner:
         require_member_account(actor)
-        require(owner_id is not None and actor.pk == owner_id, "not_found", status=404)
+        _visible(owner_id is not None and actor.pk == owner_id)
         require(not MakerspaceMembership.objects.filter(user=actor, makerspace=space).exclude(status="active").exists(),
                 "account_restricted", status=403)
     else:
         # 494: an actor with no standing in this space gets the same 404 as a missing one (no existence oracle).
         from apps.accounts.tenant_refusal import has_staff_standing
-        require(has_staff_standing(actor, space.pk), "not_found", status=404)
+        _visible(has_staff_standing(actor, space.pk))
         require(rbac.can(actor, rbac.Action.VIEW_FINANCE, space.pk), "finance_required", status=403)
         if payout:
             require(rbac.can(actor, rbac.Action.RECORD_REIMBURSEMENT_PAYOUT, space.pk),

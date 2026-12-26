@@ -23,7 +23,8 @@ class PrivateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def handle_exception(self, exc):
-        if isinstance(exc, ObjectDoesNotExist):
+        if isinstance(exc, ObjectDoesNotExist) or (
+                isinstance(exc, PayoutError) and exc.status_code == 404 and exc.detail["code"] == "not_found"):
             exc = NotFound()
         elif isinstance(exc, PayoutValidationError):
             exc = PayoutError(exc.code, status=400)

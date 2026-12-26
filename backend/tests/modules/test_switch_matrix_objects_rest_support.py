@@ -204,11 +204,11 @@ def world(operation, native):
 OUTBOX_ACTIONS = frozenset({"notification.intent_created", "notification.email_accepted"})
 
 
-def successful(client, operation, url, body, objects):
+def successful(client, operation, url, body, objects, *, silenced=False):
     before = set(AuditLog.objects.values_list("pk", flat=True))
     if operation.target == "reimbursement":
         from tests.event_reimbursements.effects_cx11b_g5 import assertions
-        check, expected, prefix = assertions(operation, objects, body)
+        check, expected, prefix = assertions(operation, objects, body, silenced=silenced)
     response = send(client, operation, url, body)
     assert response_pair(response) == (operation.status, operation.code), getattr(response, "data", None)
     if operation.target == "reimbursement":
@@ -270,7 +270,7 @@ def prove(case, prepared, operation=None):
         # Retained finance can extend an existing claim when intake is off.
         # The separate Events-off case still requires a refusal with no writes.
         assert retained(objects) == before and domain_rows() == rows
-        extended = successful(client, operation, url, body, objects)
+        extended = successful(client, operation, url, body, objects, silenced=True)  # no notice while the area is off
         written = domain_rows()
         switch(space, key, original=original)
         assert domain_rows() == written

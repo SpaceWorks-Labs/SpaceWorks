@@ -101,7 +101,7 @@ def test_each_seeded_write_refuses_silently_then_emits_the_complete_action_set(
     reimbursement = None
     if op.target == "reimbursement":
         from tests.event_reimbursements.effects_cx11b_g5 import assertions
-        reimbursement = assertions(op, objects, body)
+        reimbursement = assertions(op, objects, body, silenced=retained_finance)  # no notice while the area is off
     baseline = audit_rows()
     response = send(client, op, url, body)
     assert response_pair(response) == (op.status, op.code), getattr(response, "data", None)

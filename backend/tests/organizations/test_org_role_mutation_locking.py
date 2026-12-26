@@ -1,8 +1,10 @@
 import pytest
+from django.db import transaction
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspace
 from apps.machines import member_scope_services
 from apps.machines.models import MachineType
 from apps.machines.models_membership_scope import MembershipMachineTypeScope
@@ -122,8 +124,10 @@ def test_machine_scope_write_fails_when_org_link_is_revoked_after_lookup(
     monkeypatch,
 ):
     case = _machine_scope_case("org-scope-link-race")
-    _put_scope_after_revocation(
-        monkeypatch,
-        case,
-        case["organization_link"].delete,
-    )
+
+    def revoke():  # the injected write takes the space write lock, as the real link writer does
+        with transaction.atomic():
+            lock_makerspace(case["membership"].makerspace_id, role="write", no_key=True)
+            case["organization_link"].delete()
+
+    _put_scope_after_revocation(monkeypatch, case, revoke)

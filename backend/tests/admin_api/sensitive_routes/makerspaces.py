@@ -19,7 +19,7 @@ ROWS = {
     "makerspaces.member_card_admin_views_l3.MemberCardEmailView.post": "person | unit",
     "makerspaces.member_card_admin_views_l3.MemberCardPhotoRequestView.post": "person | unit",
     "makerspaces.member_card_admin_views_l3.MemberCardPresenceView.post": ("person | unit",
-        'A scan at the door checks in whoever presents a card, from any unit. The unit check guards presence settings and does not run here. The answer holds two numbers and no name.'),
+        'A scan at the door checks in whoever presents a card, from any unit: a door serves the whole space (decision 2373). The unit check guards presence settings and does not run here. The answer holds two numbers and no name.'),
     "makerspaces.member_card_admin_views_l3.MemberCardSettingsView.get": "person | permission",
     "makerspaces.member_card_admin_views_l3.MemberCardSettingsView.put": "person | unit",
     "makerspaces.member_card_photo_review_views.MemberCardPhotoReviewView.get": "file | unit,window",

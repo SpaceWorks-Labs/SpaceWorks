@@ -20,7 +20,7 @@ def test_station_sync_bridges_only_fresh_uncorrected_tickets(
     lane, django_capture_on_commit_callbacks, monkeypatch, age, corrected, expected,
 ):
     now = timezone.now()
-    monkeypatch.setattr(timezone, "now", lambda: now)
+    monkeypatch.setattr(timezone, "now", lambda: now - timedelta(minutes=5))  # the station got its lease earlier
     lane.space.enabled_features = sorted(set(lane.space.enabled_features) | {"events.offline_checkin"})
     lane.space.save(update_fields=["enabled_features"])
     event = Event.objects.create(makerspace=lane.space, title="Running workshop", status="published",
@@ -34,6 +34,7 @@ def test_station_sync_bridges_only_fresh_uncorrected_tickets(
     lease, _ = build_lease(
         event, kind="station", session_id=session_id, station_version=credential.version,
     )
+    monkeypatch.setattr(timezone, "now", lambda: now)
     with django_capture_on_commit_callbacks(execute=True):
         result = synchronize(event, [{"operation_id": uuid4(), "checkin_token": registration.checkin_token,
             "reported_occurred_at": now - timedelta(seconds=age)}], lease=lease, actor=None,

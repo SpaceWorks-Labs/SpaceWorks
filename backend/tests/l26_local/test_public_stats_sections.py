@@ -185,15 +185,23 @@ def test_headline_picks_metrics_of_shown_sections_only():
     assert headline[0]["value"] == 3 and headline[0]["label"] == "Tools in the library"
 
 
-def test_response_is_cached_per_space_and_settings_change_is_a_new_key():
+def test_response_is_cached_per_space_and_a_card_or_settings_change_is_a_new_key(monkeypatch):
+    from apps.inventory import views_public_stats
+
     client = APIClient()
     makerspace = space("l26-cache", sections="events")
     assert client.get(url(makerspace)).data["events"]["upcoming"] == []
+    builds = []
+    monkeypatch.setattr(views_public_stats, "build_public_stats",
+                        lambda target: builds.append(target.pk) or build_public_stats(target))
+    assert client.get(url(makerspace)).data["events"]["upcoming"] == [] and builds == []  # within the TTL
     event(makerspace, "Fresh event")
-    assert client.get(url(makerspace)).data["events"]["upcoming"] == []  # within the TTL
+    # The listed cards are part of the key, so a card that appears (or is hidden) shows at once.
+    assert [row["title"] for row in client.get(url(makerspace)).data["events"]["upcoming"]] == ["Fresh event"]
+    assert builds == [makerspace.pk]
     makerspace.public_stats_period = "year"
     makerspace.save(update_fields=["public_stats_period"])
-    assert [row["title"] for row in client.get(url(makerspace)).data["events"]["upcoming"]] == ["Fresh event"]
+    assert client.get(url(makerspace)).status_code == 200 and builds == [makerspace.pk] * 2
 
 
 def test_edition_change_is_never_served_from_the_cache(settings):

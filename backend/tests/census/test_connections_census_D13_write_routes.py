@@ -214,7 +214,13 @@ def test_locked_pledge_conceals_the_lock_from_the_donor_and_checks_the_feature_f
     path = reverse("member-pledge", args=[space.pk, pledge.pk])
     body = {"action": "pause"}
     donor_client = bearer_client(donor)
-    admin = bearer_client(make_member("d13-locked-pledge-admin", space), recent=True)
+    manager = make_member("d13-locked-pledge-admin", space)
+    admin = bearer_client(manager, recent=True)
+    own = DonationPledge.objects.create(  # the route serves only the caller's own pledge, so the staff caller has one
+        makerspace=space, donor=manager, donor_name="D13 staff donor", amount="10.00", currency="inr",
+        starts_on=timezone.localdate(), next_due_on=timezone.localdate(), created_by=manager,
+    )
+    own_path = reverse("member-pledge", args=[space.pk, own.pk])
     missing_path = reverse("member-pledge", args=[2_147_483_647, pledge.pk])
     missing = donor_client.post(missing_path, body, format="json")
     assert (missing.status_code, missing.json()["code"]) == (404, "not_found")
@@ -224,11 +230,11 @@ def test_locked_pledge_conceals_the_lock_from_the_donor_and_checks_the_feature_f
     assert pledge.status == "active"
 
     reader_cycle(
-        space, "feature:" + key, lambda: _post_while_frozen(space, admin, path, body),
+        space, "feature:" + key, lambda: _post_while_frozen(space, admin, own_path, body),
         expected_on=FROZEN_RESPONSE,
         expected_off=(404, "feature_disabled", {
             "detail": "This feature is turned off here.", "code": "feature_disabled", "key": key,
         }),
         readers={("apps/tenant_migration/locked_targets.py", "check_route_refusal")},
-        retained=[DonationPledge.objects.filter(pk=pledge.pk)],
+        retained=[DonationPledge.objects.filter(pk__in=(pledge.pk, own.pk))],
     )

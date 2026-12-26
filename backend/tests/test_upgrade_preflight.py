@@ -1,5 +1,4 @@
 """The data that a migration would refuse is named before the site is closed."""
-import re
 import sqlite3
 from decimal import Decimal
 from pathlib import Path
@@ -108,14 +107,11 @@ def test_a_second_paid_place_stays_paid_and_is_marked_cancelled():
     assert lines == ["SpaceWorks pre-1.0 repair: cancelled extra event registration 2; charges: 102 (paid_offline)"]
 
 
-def test_the_updater_shows_each_cancelled_registration_with_its_charge():
-    """The migrate container is removed; the updater keeps only what its filter lets through."""
+def test_each_cancelled_registration_is_reported_with_its_charge():
     database = places([(1, 5, 1, "attended"), (2, 5, 1, "registered")], charged=[2])
     lines = cancel_extra_places(_Cursor(database), True)
-    cleanup = (ROOT / "scripts/cleanup-run-once.sh").read_text(encoding="utf-8")
-    shown = re.search(r"awk '/\^([^']*)/'", cleanup)[1].replace("\\.", ".")
-    assert lines and all(line.startswith(shown) for line in lines)
-    assert lines[0].endswith("registration 2; charges: 102 (was pending, now canceled)") and "asha" not in lines[0]
+    assert lines == ["SpaceWorks pre-1.0 repair: cancelled extra event registration 2; "
+                     "charges: 102 (was pending, now canceled)"]
 
 
 def test_each_paid_place_that_was_cancelled_gets_one_full_refund_case():
@@ -189,6 +185,25 @@ def test_the_refund_cases_are_opened_after_the_places_are_cancelled():
     graph.ensure_not_cyclic()
     plan = graph.forwards_plan(("payments", "0067_duplicate_place_refund_cases"))
     assert ("events", "0043_events_programme_backfills") in plan
+
+
+@pytest.mark.parametrize("written, asked", [("staff_cancelled", "registration_cancelled"),
+                                            ("registration_cancelled", "staff_cancelled")])
+def test_a_decided_cancellation_is_not_offered_again_under_the_other_name(written, asked):
+    """The update's refund case says "cancelled by staff"; the sweep asks about a cancelled registration."""
+    from apps.events.orders_give_back import _cancelled_before
+
+    case = SimpleNamespace(separate_capture=False, status="declined", reason_code=written, decided_at=None,
+                           policy_snapshot={})
+    charge = SimpleNamespace(payment=SimpleNamespace(refund_cases=SimpleNamespace(all=lambda: [case])))
+    assert _cancelled_before(charge, SimpleNamespace(pk=1), asked)
+    assert not _cancelled_before(charge, SimpleNamespace(pk=1), "event_cancelled")
+
+
+def test_a_rerun_of_the_same_release_still_shows_what_the_update_repaired():
+    update = (ROOT / "scripts/update.sh").read_text(encoding="utf-8")
+    start = update.index('if [[ "$current" == "$version" ]]; then')
+    assert "cleanup_run_once_jobs report-migration-repairs" in update[start:update.index("exit 0", start)]
 
 
 def test_the_updater_asks_before_it_stops_the_app():

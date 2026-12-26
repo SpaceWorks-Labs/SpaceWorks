@@ -82,11 +82,13 @@ def _accepted_again(registration, case):
 def _cancelled_before(charge, registration, reason_code):
     """This cancellation was already offered on this charge. A price drop or a cheaper ticket also opens
     a due case, but it only lowered the price, so the rest stays owed (backend-B14-r7 F1)."""
+    ended = {"registration_cancelled", "staff_cancelled"}  # one end of a place, under either name
+    reasons = ended if reason_code in ended else {reason_code}
     for case in charge.payment.refund_cases.all():
         if case.separate_capture or case.status == "void":  # reversed, or nothing was left
             continue
-        if case.reason_code == reason_code or any(
-                share.get("reason_code") == reason_code and share.get("registration_id") in (None, registration.pk)
+        if case.reason_code in reasons or any(
+                share.get("reason_code") in reasons and share.get("registration_id") in (None, registration.pk)
                 for share in (case.policy_snapshot or {}).get("shares", [])):
             if _accepted_again(registration, case):
                 continue

@@ -4,18 +4,20 @@ from decimal import Decimal
 from threading import Event as Flag
 
 import pytest
-from django.db import close_old_connections, connections
+from django.apps import apps
+from django.db import close_old_connections, connection, connections
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.events import orders_give_back, orders_refunds, refund_sweep, services_registration_state as states
 from apps.events.models import Event, EventOrder, EventOrderDue, EventRegistration
 from apps.events.orders_errors import OrderRefused
+from apps.makerspaces.migration_support.duplicate_places import open_refund_cases
 from apps.payments import refund_case_sweeper, refund_step_notice
 from apps.payments.models import Payment, RefundCase
-from apps.payments.services_refund_decisions import decline_case
+from apps.payments.services_refund_decisions import approve_case, decline_case
 from tests.events.orders_helpers import order_payment, place, settle_offline, ticketed_event, verified
-from tests.payments.refund_case_helpers import charge
+from tests.payments.refund_case_helpers import charge, policy, receipt
 from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -85,6 +87,32 @@ def test_a_rejected_place_whose_step_failed_gets_its_case_from_the_sweep(paid_pl
     _sweep(space)
 
     assert (order.seats.get().status, RefundCase.objects.get().due_amount) == ("void", Decimal("10"))
+
+
+@pytest.mark.parametrize("answer", ["declined", "reduced", "paid out"])
+def test_the_case_the_upgrade_opens_is_the_only_one_after_staff_answer_it(answer):
+    """events.0043 cancelled the second paid place; payments.0067 asks staff once, whatever they say."""
+    space, event, staff, _ticket = ticketed_event(amount=0)
+    policy(space)  # the refund policy alone would offer this money too
+    member = verified("paid-twice")
+    rows = [EventRegistration.objects.create(
+        event=event, member=member, name="Guest", email=member.email, phone="+919999999999", status=status,
+        cancelled_at=cancelled) for status, cancelled in (("attended", None), ("cancelled", timezone.now()))]
+    for row in rows:
+        charge(space, member, subject_id=row.pk)  # paid offline
+    with connection.cursor() as cursor:
+        open_refund_cases(apps, cursor)
+    case = RefundCase.objects.get()
+    if answer == "declined":
+        decline_case(case, actor=staff, note="kept by agreement")
+    else:
+        approve_case(case, actor=staff, receipt=receipt(), note="agreed",
+                     amount=Decimal("5") if answer == "reduced" else None)
+
+    _sweep(space)
+    _sweep(space)
+
+    assert RefundCase.objects.get().pk == case.pk
 
 
 def test_accepting_again_takes_the_offered_refund_back():

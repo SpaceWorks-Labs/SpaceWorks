@@ -15,7 +15,7 @@ from .models import Event, EventSeries
 from .programme_locks import event_write_scopes, fences, lock_authority
 from .services_series_collaboration import accepted_series_tenant_ids
 from .staff_grant_locks import authority_sources
-from .notice_admission import end_admission
+from .notice_admission import cover_commit_hooks, end_admission
 from .runtime_admission import boundary_scope, declare_private_scope
 
 _held = ContextVar("event_service_write_boundary", default=None)
@@ -103,14 +103,15 @@ def write_boundary(target, *, lock_only_tenants, pii_tenants, write_tenants, act
                 or not accounts <= set(held[1][1]) or not lock_tenants <= held[2] or not write_tenants <= held[3]):
             raise ProgrammeConflict("scope_changed", gettext("Write scope changed. Retry the whole command."))
         declare_private_scope(event_ids, declaration[0], declaration[1])
-        yield actor
+        with ExitStack() as nested:
+            cover_commit_hooks(nested, target)
+            yield actor
         return
     declare_private_scope(event_ids, declaration[0], declaration[1])
     # Prepare broker material without provisioning a tenant key. Publish missing
     # keys only after locked admission, in the same rollback scope as the command.
     with ExitStack() as stack:
         if paid_order_id is not None:
-            # Key preparation also requires the paid settlement permit.
             from apps.space_controls.write_policy import fanout_context
             settlement = stack.enter_context(ExitStack())
             settlement.enter_context(fanout_context("event_order_settlement"))

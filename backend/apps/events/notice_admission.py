@@ -59,6 +59,20 @@ def run_admitted(event, function):
         return None
 
 
+def cover_commit_hooks(stack, event):
+    """Every hook registered from here until ``stack`` closes re-admits for ``event``, unless an inner command
+    already covered it: in a command over several events (a bulk decision) each hook keeps its own event."""
+    connection = transaction.get_connection()
+    first = len(connection.run_on_commit)
+
+    def cover():
+        connection.run_on_commit[first:] = [
+            (savepoints, hook if getattr(hook, "_events_covered", False) else _readmitted(event, hook), robust)
+            for savepoints, hook, robust in connection.run_on_commit[first:]]
+
+    stack.callback(cover)
+
+
 def end_admission(stack, event):
     """A write boundary's grant ends before the commit, so every hook the command registers re-admits.
 
@@ -67,14 +81,7 @@ def end_admission(stack, event):
     """
     from apps.encryption.events_admission import clear_grant
 
-    connection = transaction.get_connection()
-    first = len(connection.run_on_commit)
-
-    def readmit_registered():
-        connection.run_on_commit[first:] = [(savepoints, _readmitted(event, hook), robust)
-                                            for savepoints, hook, robust in connection.run_on_commit[first:]]
-
-    stack.callback(readmit_registered)
+    cover_commit_hooks(stack, event)
     stack.callback(clear_grant)
 
 
@@ -95,6 +102,7 @@ def _readmitted(event, hook):
         # Refused (the event or the module is gone): the hook still runs and meets its own refusals.
         return result if ran else hook()
 
+    run._events_covered = True
     return run
 
 

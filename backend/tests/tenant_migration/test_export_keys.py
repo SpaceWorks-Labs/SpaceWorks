@@ -71,6 +71,8 @@ def test_archive_stream_is_age_output_with_matching_in_memory_ledger(
     monkeypatch, settings, tmp_path
 ):
     settings.BACKUP_AGE_RECIPIENT = "age1recipient"
+    # Which platform keys are retired is read from the database; no database here.
+    monkeypatch.setattr(archive_envelope, "assert_not_retired", lambda _recipients: None)
     monkeypatch.chdir(tmp_path)
     # Globbing tmp_path alone cannot show this: the export runner builds its tree in a
     # `tempfile.TemporaryDirectory` under the SYSTEM temp dir, so a plaintext ZIP would

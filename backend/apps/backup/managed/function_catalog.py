@@ -87,6 +87,9 @@ APPLICATION_FUNCTIONS = frozenset({
     "printing_filament_adjustment_reject_mutation",
     "service_request_consumption_reject_mutation",
     "space_restore_member_identity",
+    # Fill a column an older application does not send (events 0115, presence 0009).
+    "events_certificate_fill_event",
+    "presence_session_fill_account",
     # Search-vector triggers named by apps.inventory.search.vector_trigger_sql
     # (f"{trigger_name}_fn") in events 0022, inventory 0010 and machines 0023.
     "event_search_vector_trg_fn",

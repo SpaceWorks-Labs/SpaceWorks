@@ -171,7 +171,9 @@ def test_a_nightly_that_never_started_is_picked_up_by_the_next_tick(monkeypatch)
 
     def run(pk):
         ran.append(pk)
-        BackupArchive.objects.filter(pk=pk).update(status="available", completed_at=timezone.now())
+        now = timezone.now()  # an available archive always carries its expiry
+        BackupArchive.objects.filter(pk=pk).update(status="available", completed_at=now,
+                                                   expires_at=now + timedelta(days=7))
         return BackupArchive.objects.get(pk=pk)
 
     monkeypatch.setattr("apps.backup.services.run_archive", run)

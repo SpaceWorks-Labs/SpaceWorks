@@ -8,6 +8,7 @@ import { memberRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { isRetryable } from "../../../lib/api/errors";
 import { Card, ConfirmDialog, ErrorText } from "../../../components/ui";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 // Loaded only when a signed-out reader needs it (these pages are usually opened from an email).
 const MemberAuthPanel = lazy(() => import("../../members/MemberAuthPanel").then(m => ({ default: m.MemberAuthPanel })));
 
@@ -27,10 +28,11 @@ export function AttendanceReplyPage() {
   const client = useQueryClient();
   const own = useQuery({ queryKey: ["member-attendance", eventId], retry: false, queryFn: () => memberRequest<Own>(url) });
   const [note, setNote] = useState("");
+  useUnsavedWork(Boolean(note));
   const [confirmNo, setConfirmNo] = useState(false);
   const reply = useMutation({ mutationFn: (answer: "yes" | "no") => memberRequest<Own>(url, {
     method: "POST", body: JSON.stringify({ answer, note }) }),
-  onSuccess: data => client.setQueryData(["member-attendance", eventId], data) });
+  onSuccess: data => { client.setQueryData(["member-attendance", eventId], data); setNote(""); } });
   // Decision 588: only an outage is retried; a refusal (not registered, event gone, events off) gets the way out.
   // UIUX-AUDIT-1.0.0 (UX-A): these links arrive by email, so signed out is the usual case -- sign in here, then the page loads.
   if (own.error instanceof StructuredApiError && own.error.status === 401) return <Suspense fallback={<LogoLoader label={t`Loading…`} />}><MemberAuthPanel makerspaceSlug={slug ?? ""} onAuthenticated={() => client.invalidateQueries({ queryKey: ["member-attendance", eventId] })} /></Suspense>;

@@ -11,6 +11,7 @@ import type { MemberJob } from "./types";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /**
  * "Needs changes": the staff message, then the member's answer -- a note and, when the files were
@@ -34,8 +35,9 @@ export function JobChangesPanel({ job, slug, onUpdated }: { job: MemberJob; slug
     onSuccess: onUpdated,
     onError: error => { if (error instanceof JobUploadError) setErrors(error.errors); },
   });
-  if (job.label !== "needs_changes") return null;
   const empty = !note.trim() && !models.length && !screenshots.length;
+  useUnsavedWork(job.label === "needs_changes" && !empty);
+  if (job.label !== "needs_changes") return null;
   const badFile = type ? models.some(file => formatError(file, extensionList(type))) : false;
   return <section className="desk-panel grid gap-4 border-warn p-5" aria-labelledby="job-changes-title">
     <div><h2 id="job-changes-title" className="title-panel">{t`Needs changes`}</h2>

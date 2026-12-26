@@ -15,6 +15,7 @@ import type { OrganiserTeam } from "./organiserTeamApi";
 import { ReinstateDialog } from "../hackathonJudging/ReinstateDialog";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Project = { id: number; team_name: string; title: string; state: string; version: number; triage: string; allowed_actions: string[]; assets: { id: number; state: string; kind: string; bytes: number }[] };
 type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
@@ -48,11 +49,12 @@ function Pager({ page, data, change }: { page: number; data?: { count: number; p
 function ProjectCard({ eventId, row, onReinstate }: { eventId: number; row: Project; onReinstate: () => void }) {
   const [reason, setReason] = useState(""); const [triage, setTriage] = useState(row.triage);
   const [confirming, setConfirming] = useState(false);
+  useUnsavedWork(row.allowed_actions.includes("triage") && (Boolean(reason) || triage !== row.triage));
   const command = useRef(new CommandSession()); const client = useQueryClient();
   const save = useMutation({ mutationFn: () => command.current.send(`/api/v1/admin/events/${eventId}/submissions/${row.id}/triage/`, "POST", {
     expected_version: row.version, triage, reason,
   }, true), onSuccess: () => {
-    setConfirming(false);
+    setConfirming(false); setReason("");
     void client.invalidateQueries({ queryKey: ["programme-projects", eventId] });
     void client.invalidateQueries({ queryKey: ["hackathon-judging"] });
     void client.invalidateQueries({ queryKey: ["refund-cases"] });

@@ -7,6 +7,7 @@ import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { money, reasonIsValid } from "./format";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { ReasonCodeField } from "./ReasonCodeField";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export function CancelObligation({ scope, payout, poolVersion }: {
   scope: FinanceScope; payout: Payout & Pick<PayoutDetail, "reason_codes">; poolVersion?: number;
@@ -21,6 +22,7 @@ export function CancelObligation({ scope, payout, poolVersion }: {
   const eligible = payout.state === "open" && payout.remaining_minor > 0 &&
     (payout.effective_paid_minor === 0 ? canCancel : closeRemainder) && payout.current_revision_sequence !== null &&
     (payout.coordination_state === "detached" || Number.isSafeInteger(poolVersion) && poolVersion! > 0);
+  useUnsavedWork((canCancel || closeRemainder) && Boolean(reason || note));
   if (!canCancel && !closeRemainder) return null;
   const label = closeRemainder ? t`Close unpaid remainder` : t`Cancel unpaid obligation`;
   const remainder = money(payout.remaining_minor, payout.currency);
@@ -43,7 +45,7 @@ export function CancelObligation({ scope, payout, poolVersion }: {
         if (!eligible || mutation.isPending) return;
         mutation.mutate({ expected_version: payout.version, expected_revision_sequence: payout.current_revision_sequence!,
           expected_pool_version: payout.coordination_state === "attached" ? poolVersion! : null, reason_code: reason, note },
-          { onSuccess: () => setReview(false) });
+          { onSuccess: () => { setReview(false); setReason(""); setNote(""); setConfirmed(false); } });
       }} />
     {!eligible ? <p className="text-sm text-muted">{closeRemainder ? t`Closing the remainder requires the current obligation and budget versions.`
       : t`Cancellation requires an unpaid open obligation and its current budget version when attached.`}</p> : null}

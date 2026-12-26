@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { ErrorText } from "../../components/ui";
 
 import type { BookingDeparture, BookingDepartureOutcomeEnum } from "../../generated/api";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 export type { BookingDeparture } from "../../generated/api";
 export type DepartureOutcome = BookingDepartureOutcomeEnum;
 export type DepartureInput = Pick<BookingDeparture, "outcome" | "remark">;
@@ -32,6 +33,7 @@ export function DepartureForm({ onSubmit, pending = false, error, submitLabel = 
   const [outcome, setOutcome] = useState<DepartureOutcome>("all_good");
   const [remark, setRemark] = useState("");
   const [touched, setTouched] = useState(false);
+  useUnsavedWork(Boolean(remark) || outcome !== "all_good");
   const needsRemark = outcome !== "all_good";
   const missing = needsRemark && !remark.trim();
   return (

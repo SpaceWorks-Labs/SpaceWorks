@@ -15,6 +15,7 @@ import {
   type LoanRepairIssue, type LoanRepairLine,
 } from "./loanRepairsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { anyFilled, useUnsavedWork } from "../../../lib/unsavedWork";
 
 type LoanLike = { id: number; status: string; makerspace_id?: number };
 
@@ -65,6 +66,7 @@ function LoanRepairsSection({ makerspaceId, requestId, showEmpty }: { makerspace
     retry: (count, error) => !isHiddenError(error) && count < 2,
   });
   const [notes, setNotes] = useState<Record<number, string>>({});
+  useUnsavedWork(anyFilled(notes));
   const send = useMutation({
     mutationFn: (accountabilityId: number) => handOffToRepairs(makerspaceId, requestId, accountabilityId, notes[accountabilityId] ?? ""),
     onSuccess: (_result, accountabilityId) => {

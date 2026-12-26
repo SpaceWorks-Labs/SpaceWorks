@@ -14,6 +14,7 @@ import { PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export type RoomChoice = { mode: "none" | RoomMode; space_id: number; member_id: number; booking_id: number; price_confirmation: string; note: string };
 export const emptyRoomChoice: RoomChoice = { mode: "none", space_id: 0, member_id: 0, booking_id: 0, price_confirmation: "", note: "" };
@@ -43,6 +44,7 @@ export function EventRoomStep({ makerspaceId, start, end, capacity, value, onCha
 }) {
   const { actions, isSuperadmin } = useContext(StaffListContext);
   const [page, setPage] = useState(1);
+  useUnsavedWork(Boolean(value.note));
   const rooms = useQuery({ queryKey: ["bookings", makerspaceId, "spaces", "event-room-step", page], retry: false,
     queryFn: () => staffRequest<Paginated<BookableSpace>>(`/admin/makerspaces/${makerspaceId}/spaces/?page=${page}`) });
   useStepBackPage(rooms, page, setPage);

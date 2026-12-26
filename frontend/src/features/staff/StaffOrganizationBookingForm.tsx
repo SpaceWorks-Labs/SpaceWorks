@@ -14,6 +14,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { ActionControl, ErrorBlock } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type OrganizationChoice = { organization_id: number; name: string; contacts: { member_id: number; name: string }[] };
 
@@ -31,6 +32,7 @@ export function StaffOrganizationBookingForm({ makerspaceId, space }: { makerspa
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedWork(Boolean(organizationId || start || end || note));
   const create = useMutation({
     mutationFn: (body: { organization_id: number; contact_member_id: number; starts_at: string; ends_at: string; note: string }) =>
       staffRequest<Booking>(`/admin/spaces/${space.id}/organization-bookings/`, { method: "POST", body: JSON.stringify(body) }),

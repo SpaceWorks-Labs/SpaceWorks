@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const SRC = join(__dirname, "..");
 const BASELINE = join(__dirname, "unsavedWork.baseline.json");
 /** The list may never be longer than this. Lower it when forms are fixed; raising it needs a reason in the commit. */
-const LONGEST = 176;
+const LONGEST = 154;
 function sources(directory: string, out: string[] = []): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const full = join(directory, entry.name);
@@ -36,6 +36,12 @@ export const misses = (text: string) => {
 };
 /** Shared stations clear themselves for the next person, and sign-in screens hold nothing worth a question. */
 const EXEMPT = /^features\/(?:kiosk|auth)\/|^features\/inventory\/Public(?:SelfCheckoutPage|ToolScanPanel)\.tsx$/;
+
+/** Parts with a state of their own (a chosen tab, an open list) that only draw a parent's draft: the parent is the one that tells. */
+const DRAWN_BY: Record<string, string> = {
+  "features/staff/EventWebsiteLayout.tsx": "features/staff/EventWebsiteEditor.tsx",
+  "features/staff/OperationalNoticeSettings.tsx": "features/staff/PlatformConfigurationSection.tsx",
+};
 
 /** Editors that stay on screen after a save. In a dialog they must be marked `data-unwatched`, else the dialog's own watching
  *  sees the saved text as typed and asks for nothing (leave-guard-r3 F1). */
@@ -80,7 +86,7 @@ describe("unsaved work", () => {
   });
 
   it("every form with typed text tells the guard, apart from the known list", () => {
-    const missing = files.filter(({ name, text }) => name.endsWith(".tsx") && !EXEMPT.test(name) && misses(text)).map(file => file.name).sort();
+    const missing = files.filter(({ name, text }) => name.endsWith(".tsx") && !EXEMPT.test(name) && !DRAWN_BY[name] && misses(text)).map(file => file.name).sort();
     if (process.env.UPDATE_UNSAVED_BASELINE) {
       writeFileSync(BASELINE, `${JSON.stringify(missing, null, 2)}\n`);
       throw new Error(`The list was written with ${missing.length} forms. Read the difference, then run the test without UPDATE_UNSAVED_BASELINE.`);
@@ -90,6 +96,14 @@ describe("unsaved work", () => {
     expect(missing.filter(name => !known.includes(name))).toEqual([]);
     expect(known.filter(name => !missing.includes(name))).toEqual([]);
     expect(known.length).toBeLessThanOrEqual(LONGEST);
+  });
+
+  it("a part that leaves the telling to its parent has a parent that tells", () => {
+    const text = (name: string) => code(files.find(file => file.name === name)?.text ?? "");
+    for (const [part, parent] of Object.entries(DRAWN_BY)) {
+      expect(text(part), part).toMatch(/\bonChange\b/);
+      expect(text(parent), parent).toMatch(REGISTERS);
+    }
   });
 
   it.each([

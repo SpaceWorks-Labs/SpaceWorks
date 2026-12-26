@@ -19,6 +19,7 @@ import { AsyncSearchPicker } from "./AsyncSearchPicker";
 import { bookingStatusLabel } from "../bookings/bookingStatusLabel";
 import { StaffBookingEventPicker } from "../machine-event-use/StaffBookingEventPicker";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { anyFilled, useUnsavedWork } from "../../lib/unsavedWork";
 
 export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false, onSingleCreated, initialWindow }: {
   makerspaceId: number; space: BookableSpace; recurringEnabled?: boolean;
@@ -42,23 +43,26 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
   // An event's second 02:30 on the autumn night stays the second until someone types over it (space-clock-r3 F5).
   const [start, setStart] = useState(() => formTime(initialWindow?.starts_at, zone));
   const [end, setEnd] = useState(() => formTime(initialWindow?.ends_at, zone));
+  const [prefill] = useState({ start, end });
   const startsAt = formInstant(start, zone) ?? "";
   const endsAt = formInstant(end, zone) ?? "";
   const [note, setNote] = useState("");
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [eventId, setEventId] = useState("");
   // Decision 216: a single booking charges only a price staff reviewed. The server
   // re-verifies the digest under the booking lock; any input change needs a fresh review.
   const [confirmation, setConfirmation] = useState<StaffBookingQuote | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState("");
   const ticket = useRef(0);
+  // The times come filled in from an event; an emptied box is what a finished booking leaves behind.
+  useUnsavedWork(Boolean(memberId || note || eventId || (start && start !== prefill.start) || (end && end !== prefill.end)) || anyFilled(answers));
   const single = house || !(repeat && recurringEnabled);
   const unconfirm = () => { ticket.current += 1; setConfirmation(null); setPreviewing(false); setPreviewError(""); };
   const members = useBookingEligibleMembers(space.id, term);
   const found = members.data?.results ?? [];
   const create = useStaffCreateBooking(makerspaceId, space.id);
-  const [eventId, setEventId] = useState("");
   const slot = () => ({ member_id: Number(memberId), starts_at: startsAt, ends_at: endsAt });
   const review = async () => {
     const mine = ++ticket.current;

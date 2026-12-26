@@ -9,6 +9,7 @@ import { StructuredApiError } from "../../../lib/api/errors";
 import { isRetryable } from "../../../lib/api/errors";
 import { ActionControl, Card, ErrorText, StatusBadge } from "../../../components/ui";
 import { ownSavedDetails } from "../../accountSavedDetails/api";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 // Loaded only when a signed-out reader needs it (these pages are usually opened from an email).
 const MemberAuthPanel = lazy(() => import("../../members/MemberAuthPanel").then(m => ({ default: m.MemberAuthPanel })));
 
@@ -26,6 +27,7 @@ export function CrewSignupPage() {
   const state = useQuery({ queryKey: ["member-crew", eventId], retry: false, queryFn: () => memberRequest<State>(url) });
   const [role, setRole] = useState(""), [dietary, setDietary] = useState(""), [notes, setNotes] = useState("");
   const [shown, setShown] = useState(false), [prefillNote, setPrefillNote] = useState("");
+  useUnsavedWork(Boolean(role || dietary || notes || shown));
   // Opt-in (#28): Saved details are read only when the member asks, and only the dietary
   // field is copied into this form; nothing leaves the browser until they sign up.
   const prefill = useMutation({ mutationFn: ownSavedDetails, onSuccess: details => {
@@ -35,7 +37,8 @@ export function CrewSignupPage() {
   }, onError: () => setPrefillNote(t`Your Saved details are not available right now.`) });
   const save = (data: State) => client.setQueryData(["member-crew", eventId], data);
   const signup = useMutation({ mutationFn: () => memberRequest<State>(url, { method: "POST",
-    body: JSON.stringify({ crew_role: role, dietary, notes, show_publicly: shown }) }), onSuccess: save });
+    body: JSON.stringify({ crew_role: role, dietary, notes, show_publicly: shown }) }),
+    onSuccess: data => { save(data); setRole(""); setDietary(""); setNotes(""); setShown(false); setPrefillNote(""); } });
   const withdraw = useMutation({ mutationFn: () => memberRequest<State>(url + "withdraw/", { method: "POST", body: "{}" }), onSuccess: save });
   // Decision 588: only an outage is retried; a closed or refused sign-up gets the way out.
   // UIUX-AUDIT-1.0.0 (UX-A): these links arrive by email, so signed out is the usual case -- sign in here, then the page loads.

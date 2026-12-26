@@ -12,6 +12,7 @@ import { toast } from '../../../components/ui/toastStore'
 import { sentenceCase } from '../../../lib/sentenceCase'
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 interface Lease extends Aggregate { lease_uuid: string; generation: number; expires_at: string; team_id: number }
 interface TeamVisit { team_id: number; team_alias: string; visit_state: string; lease: Lease | null; prior_notes: Array<{ round_id: number; notes: Record<string, unknown>; away: boolean }> }
@@ -42,6 +43,7 @@ export function MentorRoundsPanel({ scope, roundId, sessionId, renderForm }: {
   const [nominate, setNominate] = useState(false)
   const [draftError, setDraftError] = useState<unknown>(null)
   const [nominated, setNominated] = useState<number[]>([])
+  useUnsavedWork(Boolean(selected) && (JSON.stringify(answers) !== stored || Boolean(reason) || away || nominate))
   const row = query.data
   const draftScope = `mentor:${sessionId}:${scope.accountId}:${scope.makerspaceId}:${scope.eventId}:${roundId}`
   // The visit opens above the list: on a phone the press would otherwise seem to do nothing.
@@ -90,7 +92,7 @@ export function MentorRoundsPanel({ scope, roundId, sessionId, renderForm }: {
         <div className="mt-4 flex flex-wrap gap-2">
           {!liveLease ? <ActionControl action={{ label: t`Claim visit`, pending: command.isPending, onClick: () => command.mutate({ path: `/mentor-rounds/${roundId}/teams/${selected.team_id}/claim/`, version: row.version, fields: { override_reason: reason } }, { onSuccess: value => setLease(asLease(value)) }) }} /> : <>
             <ActionControl primary action={{ label: t`Submit visit`, pending: command.isPending || heartbeat.isPending, onClick: () => command.mutate({ path: `/mentor-rounds/${roundId}/teams/${selected.team_id}/submit/`, version: lease.version,
-              fields: { lease_uuid: lease.lease_uuid, generation: lease.generation, answers, away, nominate: nominate && !away } }, { onSuccess: () => { setLease(null); setSelected(null); setAnswers({}); setStored('{}'); void clearTeamDraft(draftScope, selected.team_id).catch(setDraftError) } }) }} />
+              fields: { lease_uuid: lease.lease_uuid, generation: lease.generation, answers, away, nominate: nominate && !away } }, { onSuccess: () => { setLease(null); setSelected(null); setAnswers({}); setStored('{}'); setReason(''); void clearTeamDraft(draftScope, selected.team_id).catch(setDraftError) } }) }} />
             <ActionControl action={{ label: t`Release visit`, pending: command.isPending || heartbeat.isPending, onClick: () => command.mutate({ path: `/mentor-rounds/${roundId}/teams/${selected.team_id}/release/`, version: lease.version, fields: { lease_uuid: lease.lease_uuid, generation: lease.generation } }, { onSuccess: () => setLease(null) }) }} /></>}
           <ActionControl action={{ label: t`Save draft on this device`, onClick: () => { setDraftError(null); void saveDraft().catch(setDraftError) } }} />
         </div></Card> : null}

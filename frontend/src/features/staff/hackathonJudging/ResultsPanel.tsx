@@ -11,6 +11,7 @@ import type { Prize, ResultRow, Round, Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
 import { NumberInput, hasBlankNumber } from "../../../components/ui/NumberInput";
 import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
+import { useUnsavedDraft, useUnsavedWork } from "../../../lib/unsavedWork";
 
 type PreviewRound = { id: number; rows: ResultRow[] };
 
@@ -22,6 +23,7 @@ export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope:
   const [preview, setPreview] = useState(''); const [previewRounds, setPreviewRounds] = useState<PreviewRound[]>([]); const [confirm, setConfirm] = useState<'finalize' | 'publish' | 'unpublish' | null>(null);
   // The result version this form was filled from: a correction starts from its winners and is refused if it moved on.
   const [loaded, setLoaded] = useState(0); const [touched, setTouched] = useState(false);
+  useUnsavedDraft(touched, [selected, awards]); useUnsavedWork(Boolean(reason));
   const current = result.data; const before = currentAwards(current);
   const load = () => { setSelected((current?.aggregates.rounds ?? []).map(row => row.round_id)); setAwards(before.map(editable)); setLoaded(current?.version ?? 0); setTouched(false); };
   useEffect(() => { if (current?.version && current.version !== loaded && !touched) load(); }, [current, loaded, touched]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -44,7 +46,7 @@ export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope:
     };
     mutate.mutate({ suffix: `results/${suffix}/`, version: action === 'finalize' && version ? loaded : version, fields }, {
       onSuccess: response => {
-        setConfirm(null); if (action === 'finalize') setTouched(false);
+        setConfirm(null); if (action === 'finalize') { setTouched(false); setReason(''); }
         // The preview answers each selected round's calculation; it is shown as the same table the rounds use.
         setPreviewRounds(action === 'preview' ? (response.rounds as PreviewRound[] | undefined) ?? [] : []);
         setPreview(action === 'preview' ? t`Calculations preview. Nothing is frozen until you finalize.` : saved(action));

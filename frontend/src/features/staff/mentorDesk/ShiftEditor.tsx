@@ -7,6 +7,7 @@ import { SetupText, SetupTime, Toggle, ids, iso, localDate, tags, edited, useSta
 import { mentorTitle } from './mentorNames'
 import { useWholeList } from './useWholeList'
 import { BoxArt } from '../../../components/BoxSpinner'
+import { useUnsavedDraft } from '../../../lib/unsavedWork';
 
 export interface ShiftConfig extends Shift {
   signup_deadline: string; mentor_assignment_id: number | null; grace_minutes: number
@@ -47,6 +48,7 @@ export function ShiftEditor({ scope, initial: latest, onSaved }: { scope: EventS
   const [cancel, setCancel] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<unknown>(null)
+  useUnsavedDraft(true, [posting, kind, mentor, task, zone, start, end, deadline, capacity, grace, waitlist, approval, training, briefing, waiver, permissions, state, cancel, reason])
   const postings = useWholeList<Aggregate & { title: string }>(scope, '/volunteer-postings/')
   const mentors = useWholeList<Aggregate & { member_name?: string }>(scope, '/roles/', kind === 'office_hours', { filters: { role: 'mentor', state: 'approved' } })
   const postingChoices = (postings.data ?? []).map(row => ({ id: row.id, label: row.title }))

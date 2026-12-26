@@ -21,6 +21,7 @@ import { isRetryable } from "../../../lib/api/errors";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { anyFilled, useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Round lifecycle in words; the raw state stays the server's. */
 const roundStateLabel = (state: string | undefined) => state === 'open' ? t`Open for judging` : state === 'closed' ? t`Closed`
@@ -52,6 +53,7 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
   useStepBackPage(query, page, setPage);
   const [judges, setJudges] = useState<number[]>([]);
   const [reasons, setReasons] = useState<Record<number, string>>({});
+  useUnsavedWork(anyFilled(reasons));
   const [strategy, setStrategy] = useState('balanced'); const [maxLoad, setMaxLoad] = useState(100);
   const [confirm, setConfirm] = useState<{ round: Round; action: string } | null>(null);
   const [plan, setPlan] = useState(''); const [seed, setSeed] = useState('0');
@@ -69,7 +71,7 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
       judge_role_assignment_ids: judges }
       : action === 'finalize' && reasonFor(round) ? { coverage_exception_reason: reasonFor(round) } : {};
     mutate.mutate({ suffix: `judging-rounds/${round.id}/${action}/`, version: round.version, fields }, {
-      onSuccess: result => { setConfirm(null); if (action !== 'assign') return;
+      onSuccess: result => { setConfirm(null); if (action !== 'assign') { setReasons(now => ({ ...now, [round.id]: '' })); return; }
         if (dry) { setPreview({ roundId: round.id, plan: result as unknown as AssignPlan, stale: false }); setPlan(''); return; }
         setPreview(null); setPlan(result.coverage_complete ? t`Assignments applied. Every project has its judges.` : deficitText(result.deficits, projects)); },
       onError: error => { if (action === 'assign' && !dry && error instanceof StructuredApiError && error.code === 'plan_changed')

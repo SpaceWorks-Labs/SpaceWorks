@@ -8,6 +8,7 @@ import { EvidenceDetails } from "./DecisionHistory";
 import type { FinanceScope, Hold, PayoutDetail } from "./types";
 import { ReasonCodeField } from "./ReasonCodeField";
 import { formatDateTime } from "../../../lib/format";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 // Named placeholders, and the review time formatted rather than shown as ISO text (line-web-02-r2 F7, P6-F10).
 function holdText({ kind, reason_code, hold_until }: Hold) {
@@ -43,13 +44,16 @@ function HoldForm({ scope, payout, hold }: { scope: FinanceScope; payout: Payout
   const valid = reasonIsValid(reason) && confirmed && references.length <= 100
     && references.every(id => Number.isSafeInteger(id) && id > 0) && (!until || Boolean(utcInstant(until)));
   const authorized = hold ? releasable(payout, hold) : permits(payout, "hold");
+  useUnsavedWork(authorized && Boolean(reason || note || until || evidence));
+  // A recorded hold leaves an empty form: the same text sent again would be a second hold.
+  const clear = () => { setReason(""); setNote(""); setUntil(""); setEvidence(""); setConfirmed(false); };
   const holdReason = hold ? reasonCodeLabel(hold.reason_code) : "", holdNote = hold?.note ?? "";
   if (!authorized) return null;
   return <form className="grid gap-3 rounded-2xl border border-line p-4" aria-label={hold ? t`Release hold ${ph({ id: hold.id })}` : t`Place finance hold`}
     onSubmit={event => { event.preventDefault(); if (!valid || mutation.isPending) return;
       mutation.mutate({ expected_version: payout.version, eligibility_revision: payout.eligibility_revision,
         kind, reason_code: reason, note, evidence_refs: references, hold_until: until ? utcInstant(until) : null,
-        ...(hold ? { hold_id: hold.id } : {}) }); }}>
+        ...(hold ? { hold_id: hold.id } : {}) }, { onSuccess: clear }); }}>
     <h3 className="font-semibold">{hold ? (hold.kind === "retention" ? t`Release retention hold` : t`Release eligibility hold`) : t`Place finance hold`}</h3>
     {hold ? <p>{holdNote ? t`Reason: ${holdReason} · ${holdNote}` : t`Reason: ${holdReason}`}</p>
       : <label className="grid gap-1">{t`Hold kind`}<select className="desk-input" value={kind} onChange={event => setKind(event.target.value as Hold["kind"])}>
@@ -70,10 +74,12 @@ function Acknowledgement({ scope, payout }: { scope: FinanceScope; payout: Payou
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const mutation = usePayoutCommand(scope, payout.id, "acknowledge-eligibility", t`Acknowledgement recorded.`);
+  useUnsavedWork(permits(payout, "acknowledge_eligibility") && Boolean(reason));
   if (!permits(payout, "acknowledge_eligibility")) return null;
   return <form className="grid gap-3 rounded-2xl border border-line p-4" aria-label={t`Acknowledge eligibility correction`}
     onSubmit={event => { event.preventDefault(); if (!payout.eligibility_evidence || !confirmed || !reasonIsValid(reason) || mutation.isPending) return;
-      mutation.mutate({ expected_version: payout.version, eligibility_revision: payout.eligibility_revision, reason_code: reason }); }}>
+      mutation.mutate({ expected_version: payout.version, eligibility_revision: payout.eligibility_revision, reason_code: reason },
+        { onSuccess: () => { setReason(""); setConfirmed(false); } }); }}>
     <h3 className="font-semibold">{t`Acknowledge corrected eligibility`}</h3><p>{t`Review the latest attendance and project evidence before acknowledging revision ${ph({ eligibilityRevision: payout.eligibility_revision })}. This does not release a hold or record a payment.`}</p>
     <ReasonCodeField label={t`Acknowledgement reason code`} value={reason} onChange={setReason}
       codes={payout.reason_codes?.acknowledge_eligibility} />

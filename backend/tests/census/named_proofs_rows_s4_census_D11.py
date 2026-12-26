@@ -13,12 +13,23 @@ PROOFS = {(name, "POST"): (_OK, _NO) for name in (
     "platform-tenant-report-job", "platform-tenant-report-download", "platform-tenant-report-ticket",
     "report-export-job-aggregate", "report-export-job-download-aggregate", "report-export-job-ticket-aggregate",
 )}
+# A download is refused by its ticket first, so these post a really issued ticket after the right is gone.
+_TICKET_ENDS = (
+    "tests/fork_parity/test_lim_h2_report_exports.py::"
+    "test_browser_attachment_ticket_is_one_use_and_follows_session_revocation",
+    "tests/census/test_report_export_roles_census_D07.py::"
+    "test_report_export_roles_recheck_the_live_action_and_own_the_job",
+)
+PROOFS.update({(name, "POST"): (_OK, _NO + _TICKET_ENDS) for name in (
+    "report-export-job-download", "platform-tenant-report-download", "report-export-job-download-aggregate")})
+_MOVE_ROLES = "tests/tenant_migration/test_tenant_migration_role_conditions_246.py::" \
+    "test_no_built_in_role_reaches_a_tenant_migration_route"
 PROOFS.update({
     ("tenant-migration-source-force-reopen", "POST"): (
         ("tests/tenant_migration/test_move_undo.py::test_a_dead_target_is_undone_by_name_and_recent_sign_in",),
-        (_MOVE_FOREIGN,)),
+        (_MOVE_ROLES, _MOVE_FOREIGN)),
     ("tenant-migration-source-pause", "POST"): (
-        ("tests/tenant_migration/test_source_pause.py::test_an_unused_pause_ends_on_request",), (_MOVE_FOREIGN,)),
+        ("tests/tenant_migration/test_source_pause.py::test_an_unused_pause_ends_on_request",), (_MOVE_ROLES, _MOVE_FOREIGN)),
     ("admin-platform-announcement-retry-email", "POST"): (
         ("tests/fork_parity/test_fx_x_ops.py::test_sf37_retry_sends_only_failed_announcement_recipients",),
         (_PLAT + "test_announcement_retry_is_refused_below_superadmin_and_for_a_missing_notice",)),

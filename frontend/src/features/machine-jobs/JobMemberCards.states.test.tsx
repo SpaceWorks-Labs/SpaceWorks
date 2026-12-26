@@ -1,3 +1,4 @@
+process.env.TZ = "Europe/Lisbon";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -35,6 +36,11 @@ describe("JobQuoteCard states", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve quote" }));
     await waitFor(() => expect(api.approveQuote).toHaveBeenCalledWith(7, "d1"));
     await waitFor(() => expect(onUpdated).toHaveBeenCalled());
+  });
+
+  it("says until when a quote is valid on the space's clock, and names it (screens-01a L3)", () => {
+    wrap(<JobQuoteCard job={job({ quote, quote_expires_at: "2027-07-15T12:00:00Z" })} timeZone="Asia/Kolkata" paymentsHref="/pay" onUpdated={vi.fn()} />);
+    expect(screen.getByText(/Jul 15, 2027, 5:30\sPM GMT\+5:30/)).toBeVisible();
   });
 
   it("disables approving an expired quote and tells the member to ask for a new one", () => {

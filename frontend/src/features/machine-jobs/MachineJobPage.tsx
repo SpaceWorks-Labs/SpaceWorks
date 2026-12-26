@@ -66,7 +66,7 @@ function JobDetail({ id, context }: { id: number; context: MemberJobsContext }) 
         ? t({ id: "machines.memberJob.reprintCovered", message: "This is a re-run. Your original payment covers it." })
         : t({ id: "machines.memberJob.reprintCharged", message: "This is a re-run. It is charged when it completes." })}</p> : null}
       <JobPickupCard job={job} />
-      <JobQuoteCard job={job} paymentsHref={context.path("member/payments")} onUpdated={updated} />
+      <JobQuoteCard job={job} timeZone={context.timeZone} paymentsHref={context.path("member/payments")} onUpdated={updated} />
       <JobChangesPanel job={job} slug={context.slug} onUpdated={updated} />
       <JobConsumablesReportCard job={job} onUpdated={() => { void query.refetch(); }} />
       {job.label === "in_queue" || job.label === "in_progress" ? <section className="desk-panel p-5" aria-label={t`Queue and estimate`}><JobQueueStatus job={job} timeZone={context.timeZone} /></section> : null}

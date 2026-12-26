@@ -49,25 +49,27 @@ def test_profile_currency_and_payment_settings_edits_serialize_without_losing_fi
 def test_first_profile_currency_save_serializes_with_first_payment_settings_save(profile, monkeypatch):
     from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Barrier
+    from time import sleep
     from django.db import close_old_connections, connection
     lab, manager, _ = profile
     ready = Barrier(2)
-    validate_unique = MakerspacePaymentSettings.validate_unique
+    validate_unique, inserts = MakerspacePaymentSettings.validate_unique, []
 
-    def simultaneous_unique_checks(settings, *args, **kwargs):
+    def counted_unique_check(settings, *args, **kwargs):
         validate_unique(settings, *args, **kwargs)
         if settings._state.adding:
-            # Both inserts pass model validation before contending on the DB's
-            # one-to-one constraint. This exercises real creation/lock coordination.
-            ready.wait(timeout=10)
+            # Both routes hold the space row while they create, so the second one has to find the first one's row.
+            inserts.append(settings.makerspace_id)
+            sleep(0.5)  # hold the lock while the other request arrives
 
-    monkeypatch.setattr(MakerspacePaymentSettings, "validate_unique", simultaneous_unique_checks)
+    monkeypatch.setattr(MakerspacePaymentSettings, "validate_unique", counted_unique_check)
 
     def patch(path, body):
         close_old_connections()
         try:
             with connection.cursor() as cursor:
                 cursor.execute("SET lock_timeout = '10s'")
+            ready.wait(timeout=10)
             return authenticated_client(manager).patch(path, body, format="json").status_code
         finally:
             connections.close_all()
@@ -78,3 +80,4 @@ def test_first_profile_currency_save_serializes_with_first_payment_settings_save
         assert [result.result(timeout=30) for result in results] == [200, 200]
     payment = MakerspacePaymentSettings.objects.get(makerspace=lab)
     assert (payment.default_currency, payment.loan_grace_days) == ("eur", 3)
+    assert inserts == [lab.pk]

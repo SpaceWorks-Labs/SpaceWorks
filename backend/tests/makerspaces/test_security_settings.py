@@ -154,7 +154,7 @@ def test_audit_rows_are_visible_to_the_space_manager(ctx):
 def test_archived_space_is_refused(ctx):
     from django.utils import timezone
     Makerspace.objects.filter(pk=ctx.space.pk).update(archived_at=timezone.now())
-    assert client(ctx.root).get(url(ctx.space)).status_code == 403
+    assert client(ctx.root).get(url(ctx.space)).status_code == 404  # answers like a space that does not exist
 
 
 def test_staff_mfa_is_no_setting(ctx):

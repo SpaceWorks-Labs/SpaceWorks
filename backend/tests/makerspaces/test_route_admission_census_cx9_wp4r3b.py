@@ -18,6 +18,13 @@ FAMILIES = ("membership", "member_card", "member_unit", "admission", "guest_pass
             "day_pass", "minor", "guardian", "waiver", "volunteer", "community")
 
 
+# Decision 2364: a restricted or suspended person may still read and withdraw an erasure request staff recorded.
+# The person of this census has none and is no member here, so these routes answer that and still change nothing.
+ERASURE = "/api/v1/member/makerspaces/<int:makerspace_id>/erasure-requests"
+ADMITTED = {(ERASURE, "GET"): (404, "not_found"), (ERASURE, "POST"): (403, "permission_denied"),
+            (ERASURE + "/<int:request_id>/withdraw", "POST"): (404, "not_found")}
+
+
 def owns(module):
     if module.startswith(("apps.card_designs.", "apps.id_programmes.")):
         return True
@@ -70,7 +77,8 @@ def test_all_protected_methods_reject_ineligible_account_without_domain_changes(
     for template, method in cases:
         with no_domain_writes():
             response = getattr(client, method.lower())(fill(template, space), {}, format="json")
-        assert (response.status_code, response.data["code"]) == expected, (template, method, identity)
+        answer = expected if identity == "anonymous" else ADMITTED.get((template, method), expected)
+        assert (response.status_code, response.data["code"]) == answer, (template, method, identity)
         assert (list(MakerspaceMembership.all_tracks.order_by("pk").values()),
                 list(AuditLog.objects.order_by("pk").values())) == before
         visited.add((template, method))

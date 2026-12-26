@@ -13,6 +13,7 @@ from apps.accounts import rbac, rbac_organizations
 from apps.makerspaces import member_unit_scope as scope
 from apps.makerspaces.models import MembershipPlan
 from tests.fixed_roles.helpers import staff_account
+from tests.makerspaces.l4_helpers import features_on
 from tests.return_helpers import authenticated_client, make_space
 from tests.unit_scope_helpers import confine, refused, units
 
@@ -88,6 +89,7 @@ def test_the_routes_refuse_an_unrelated_grant_and_accept_the_right_one(route, me
     space = make_space("us4-l1")
     space.enabled_modules = sorted({*(space.enabled_modules or []), "membership", "member_accounts"})
     space.save(update_fields=["enabled_modules"])
+    features_on(space, "public_plans")
     lead = staff_account(space, "l1-lead")
     confine(space, lead, units(space)[0])
     plan = MembershipPlan.objects.create(makerspace=space, name="Basic", slug="basic", interval="monthly")

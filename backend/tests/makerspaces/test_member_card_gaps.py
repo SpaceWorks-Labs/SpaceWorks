@@ -48,7 +48,7 @@ def fake_bucket(monkeypatch):
     monkeypatch.setattr("apps.evidence.storage.object_size", lambda key: len(upload))
     monkeypatch.setattr("apps.evidence.storage.validate_evidence_object", lambda key: None)
     monkeypatch.setattr("apps.evidence.storage.copy_object", lambda source, target: None)
-    monkeypatch.setattr("apps.evidence.storage.delete_object", lambda key: deleted.append(key))
+    monkeypatch.setattr("apps.evidence.storage.delete_object", lambda key: deleted.append(key) or True)  # True = the bytes are gone, so the quota is given back
     # Decision 345(a): finalize reads the upload, re-encodes it and writes the result.
     monkeypatch.setattr("apps.makerspaces.member_card_storage._read_upload", lambda key: upload)
     monkeypatch.setattr("apps.makerspaces.member_card_storage._write_photo", lambda key, data: written.update({key: data}))

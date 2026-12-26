@@ -26,6 +26,9 @@ VIEWS = [
 ]
 
 EXPECTED_409 = {
+    ("apps.admin_api.views_machine_image", "MachineImageView", "PUT"): (
+        "storage_public_images_bytes_quota_reached or machine_retired."
+    ),
     ("apps.admin_api.views_machine_image", "MachineImageView", "POST"): (
         "storage_public_images_bytes_quota_reached, or machine_retired (1136, 1190)."
     ),

@@ -43,7 +43,8 @@ def test_mixed_policy_refuses_changed_disabled_field_before_any_write(key, field
     disable(space, key)
     before = domain_snapshot()
     with no_writes(), pytest.raises(CommunityError) as caught:
-        update_policy(actor, space, {other: getattr(policy, other) + 1, field: getattr(policy, field) + 1})
+        # 15: the smallest step every one of these settings accepts (a volunteer block is 0 or at least 15 minutes).
+        update_policy(actor, space, {other: getattr(policy, other) + 15, field: getattr(policy, field) + 15})
     assert (caught.value.status_code, caught.value.error_code) == (403, "feature_disabled")
     assert domain_snapshot() == before
 

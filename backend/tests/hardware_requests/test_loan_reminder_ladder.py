@@ -62,7 +62,8 @@ def test_timezone_rendering_and_elapsed_offsets_across_dst(mailoutbox):
     policy.save()
     assert run_reminder_sweep(now=due - timedelta(hours=24, seconds=1))["dispatched"] == 0
     assert run_reminder_sweep(now=due - timedelta(hours=24))["dispatched"] == 1
-    assert "2026-11-01 01:30 EST (-0500)" in mailoutbox[0].body
+    # The locale's date with the zone named: "EST" also tells the repeated 1:30 apart from the EDT one.
+    assert "is due back Nov. 1, 2026, 1:30 a.m. EST." in mailoutbox[0].body
     row = ReminderSchedule.objects.get(makerspace=space)
     assert row.remind_at == due - timedelta(hours=24)
 
@@ -128,7 +129,9 @@ def test_renewal_creates_new_occurrence_without_replaying_old_steps(mailoutbox):
     renewed = workflow.renew_loan(member, loan)
     assert run_reminder_sweep(now=due)["dispatched"] == 0
     assert run_reminder_sweep(now=renewed.return_due_at)["dispatched"] == 1
-    assert len(mailoutbox) == 2
+    # Two reminders (old and new due date) and the one renewal notice (decision 221(f)).
+    assert len(mailoutbox) == 3
+    assert sum(message.subject.endswith(f"loan #{loan.pk} renewed") for message in mailoutbox) == 1
     assert ReminderSchedule.objects.filter(makerspace=space, state="completed").count() == 2
 
 
@@ -209,7 +212,7 @@ def test_custom_date_template_keeps_datetime_type_and_makerspace_zone(mailoutbox
                                 html_body='<p>{{ request.return_due_at|date:"H:i T" }}</p>')
     assert run_reminder_sweep(now=due)["dispatched"] == 1
     assert "Return at 2026-11-01 01:30 EST" in mailoutbox[0].body
-    assert "EST (-0500)" in mailoutbox[0].body
+    assert "is due back Nov. 1, 2026, 1:30 a.m. EST." in mailoutbox[0].body
 
 
 def test_hourly_entry_point_dispatches_policy_ladder_without_legacy_duplicate(mailoutbox):

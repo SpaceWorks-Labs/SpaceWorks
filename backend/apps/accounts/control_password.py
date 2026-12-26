@@ -56,6 +56,8 @@ def password_was_set(request, target):
     device_memory.restore(device)
     security_alerts.password_changed(target)
     if own:
+        # The revocation above deleted this browser's session row too; without a new one the answer is an error page.
+        request.session.cycle_key()
         request.session["credential_generation"] = target.credential_generation
 
 

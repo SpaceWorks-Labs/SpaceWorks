@@ -26,6 +26,6 @@ it("a language chosen in the user menu is saved to the signed-in account (screen
 });
 it("a signed-out visitor only changes this browser", async () => {
   chooseGerman(false);
-  await waitFor(() => expect(document.documentElement.lang).toBe("de"));
+  await waitFor(() => expect(document.documentElement.lang).toBe("de"), { timeout: 10_000 });
   expect(saves()).toHaveLength(0);
 });

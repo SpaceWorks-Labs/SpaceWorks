@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -25,7 +26,7 @@ vi.mock("./BookingUnavailableBlocks", () => ({ BookingUnavailableBlocks: () => n
 beforeEach(() => { update.error = null; action.error = null; action.mutate.mockReset(); action.reset.mockReset(); });
 
 function mount() {
-  return render(<MemoryRouter initialEntries={["/admin/bookings?space=4&booking=9"]}><BookingDrawer makerspaceId={7} spaceId={4} onClose={vi.fn()} /></MemoryRouter>);
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><MemoryRouter initialEntries={["/admin/bookings?space=4&booking=9"]}><BookingDrawer makerspaceId={7} spaceId={4} onClose={vi.fn()} /></MemoryRouter></QueryClientProvider>);
 }
 
 it("keeps the cancel dialog and its reason when the cancel is refused, with the refusal inside", () => {
@@ -38,7 +39,7 @@ it("keeps the cancel dialog and its reason when the cancel is refused, with the 
   expect(action.mutate).toHaveBeenCalledWith({ bookingId: 9, action: "cancel", reason: "Room flooded" }, expect.objectContaining({ onSuccess: expect.any(Function) }));
   expect(action.mutate.mock.calls[0][1]).not.toHaveProperty("onError");
   action.error = new Error("Cancelled bookings cannot change.");
-  view.rerender(<MemoryRouter initialEntries={["/admin/bookings?space=4&booking=9"]}><BookingDrawer makerspaceId={7} spaceId={4} onClose={vi.fn()} /></MemoryRouter>);
+  view.rerender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><MemoryRouter initialEntries={["/admin/bookings?space=4&booking=9"]}><BookingDrawer makerspaceId={7} spaceId={4} onClose={vi.fn()} /></MemoryRouter></QueryClientProvider>);
   const open = screen.getByRole("dialog", { name: "Cancel booking" });
   expect(within(open).getByText("Cancelled bookings cannot change.")).toBeInTheDocument();
   expect(screen.getAllByText("Cancelled bookings cannot change.")).toHaveLength(1);

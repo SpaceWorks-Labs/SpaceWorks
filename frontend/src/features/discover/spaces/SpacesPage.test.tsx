@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -25,9 +26,9 @@ const many = (n: number): Makerspace[] => Array.from({ length: n }, (_, i) => ({
 
 function renderPage(state: Partial<QueryState>) {
   query.value = { refetch: vi.fn(), ...state };
-  return render(<MemoryRouter initialEntries={["/spaces"]}><Routes>
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><MemoryRouter initialEntries={["/spaces"]}><Routes>
     <Route path="/spaces" element={<SpacesPage />} /><Route path="/m/:slug" element={<p>Makerspace home</p>} />
-  </Routes></MemoryRouter>);
+  </Routes></MemoryRouter></QueryClientProvider>);
 }
 const search = () => screen.getByRole("searchbox", { name: "Search spaces" });
 const cardLinks = () => screen.getAllByRole("link").filter(link => link.getAttribute("href")?.startsWith("/m/"));
@@ -184,7 +185,7 @@ vi.mock("../../hub/HubAccount", () => ({ HubAccount: () => <a href="/member">Sig
 
 it("restores the search from the address (screens-07 F18)", () => {
   query.value = { refetch: vi.fn(), data: spaces };
-  render(<MemoryRouter initialEntries={["/spaces?q=beta"]}><SpacesPage /></MemoryRouter>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><MemoryRouter initialEntries={["/spaces?q=beta"]}><SpacesPage /></MemoryRouter></QueryClientProvider>);
   expect(search()).toHaveValue("beta");
   expect(cardLinks().map(link => link.textContent)).toEqual([expect.stringContaining("Beta Woodshop")]);
 });

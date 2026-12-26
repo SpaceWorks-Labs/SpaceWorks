@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -16,7 +17,7 @@ vi.mock("../organizations/publicDirectoryApi", () => ({ useOrganizationDirectory
   usePublicOrganizationDirectory: () => ({ isSuccess: false, error: null }) }));
 
 function renderPage() {
-  return render(<MemoryRouter initialEntries={["/features"]}><FeaturesPage /></MemoryRouter>);
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><MemoryRouter initialEntries={["/features"]}><FeaturesPage /></MemoryRouter></QueryClientProvider>);
 }
 
 describe("FeaturesPage", () => {

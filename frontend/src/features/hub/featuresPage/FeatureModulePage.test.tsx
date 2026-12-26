@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -15,7 +16,7 @@ vi.mock("../../organizations/publicDirectoryApi", () => ({ useOrganizationDirect
   usePublicOrganizationDirectory: () => ({ isSuccess: false, error: null }) }));
 
 function renderAt(path: string) {
-  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/features/:module" element={<FeatureModulePage />} /></Routes></MemoryRouter>);
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><MemoryRouter initialEntries={[path]}><Routes><Route path="/features/:module" element={<FeatureModulePage />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
 
 describe("FeatureModulePage", () => {

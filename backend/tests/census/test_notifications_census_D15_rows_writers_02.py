@@ -121,7 +121,7 @@ WRITERS = (
     ('apps/card_designs/asset_library.py::delete_asset', '58bf633850025c9262b0b6fea74dcfa34224f182bdc341ecd8be88187a943059'),
     ('apps/card_designs/assets.py::finalize', '06abeb74911ae4f66a46e24e0b5c1c0992e7d1cd8d8a370d4270f99831297547'),
     ('apps/card_designs/brand_kit.py::update', '1cb2104cc030f45785edb242daf8f593a491f64d4954d10477d972641c1dea3f'),
-    ('apps/card_designs/csv_merge.py::render', 'f0bb62f442f1ff59e62c9277a0821e3afe3db4889cccae1132167999727ab47a'),
+    ('apps/card_designs/csv_merge.py::render', '055502f3c07dc0dd6071d0667af11da452f94f02fc4cd5ce4b3bb266faa7236e'),
     ('apps/card_designs/cutouts.py::_audit', '53fc7fd53c9b250d3ad8aa47fe3811ce8a549d30dccb852f2fef86f8a14ea65f'),
     ('apps/card_designs/cutouts.py::_claim', '874ede327cd58ac2a6c6531d9c6d9b957593fc668abaf7bf35f23abe9f7583e6'),
     ('apps/card_designs/cutouts.py::_fail', 'f74a3d652093bf1907e6cdee7ab1f3077a3382a0f31190c5ccd1e3c44879843c'),

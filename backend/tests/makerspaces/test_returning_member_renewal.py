@@ -11,6 +11,7 @@ from apps.makerspaces.membership_renewals import run_membership_renewals
 from apps.makerspaces.membership_revocation import revoke_membership
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.payments.models import Payment, PaymentCaptureFlag, RefundCase
+from apps.payments.online_settlement import flag_terminal_capture
 from apps.payments.services_refund_decisions import decline_case
 from apps.payments.terminal_settlement import handle_stripe_paid_after_terminal
 from tests.makerspaces.test_b05_r13_leave_then_decide import _member_who_owes
@@ -39,6 +40,9 @@ def _come_back(membership):
 def _pay_late(payment, intent="pi_late"):
     with transaction.atomic():
         locked = Payment.objects.select_for_update().get(pk=payment.pk)
+        # As the webhook does it: the capture is flagged (which opens the case) before the row is corrected.
+        flag_terminal_capture(locked, provider=Payment.Provider.STRIPE, capture_id=intent, event_id=f"evt_{intent}",
+                              minor=2000, currency="usd")
         handle_stripe_paid_after_terminal(locked, event_id=f"evt_{intent}", intent_id=intent)
 
 

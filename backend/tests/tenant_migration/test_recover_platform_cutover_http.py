@@ -140,11 +140,12 @@ def test_an_export_request_on_a_live_approval_is_accepted_and_audited(monkeypatc
     monkeypatch.setattr("apps.tenant_migration.views_admission_export.dispatch", lambda *a: dispatched.append(a))
     lab = space("rcp-export-live")
     owner = superadmin("rcp-export-owner")
+    # The window comes first: opening it is in the history that travels, so the list to approve names who opened it.
+    pii_access.open_grant(owner, lab, "Exporting the space for its move")
     closure = admission.compute_pending_closure(lab)
     approval = admission.approve_closure(
         actor=owner, makerspace=lab, digest=closure["digest"],
         decisions=[{"user_id": item["id"], "approved": True} for item in closure["identities"]])
-    pii_access.open_grant(owner, lab, "Exporting the space for its move")
     url = reverse("tenant-migration-exports", args=(lab.pk,))
     response = api(owner).post(url, {"approval_id": str(approval.pk), "target_age_recipient": recipient}, format="json")
     assert response.status_code == 202, response.json()

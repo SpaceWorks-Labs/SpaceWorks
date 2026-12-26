@@ -10,7 +10,7 @@ import logging
 from django.db import transaction
 
 from apps.payments.models import Payment
-from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES, PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,9 @@ def resume_admission_after_settlement(payment):
 
         after_settlement(payment)
         return
-    if payment.subject_type != Payment.SubjectType.MEMBERSHIP_REQUEST or payment.status not in set(PAID_OR_WAIVED_PAYMENT_STATUSES):
+    from apps.makerspaces.membership_charge_holds import MEMBERSHIP_SUBJECTS
+
+    if payment.subject_type not in MEMBERSHIP_SUBJECTS or payment.status not in set(PAID_OR_WAIVED_PAYMENT_STATUSES):
         return
     payment_id = payment.pk
 
@@ -44,7 +46,20 @@ def resume_admission_after_settlement(payment):
                 "payment_id": payment_id, "failure_type": type(exc).__name__,
             })
 
-    transaction.on_commit(resume)
+    def give_back():
+        try:  # the member left while this payment was being checked; the refund sweep retries it
+            from apps.makerspaces.membership_left_charges import open_case_for_late_money
+
+            open_case_for_late_money(payment_id)
+        except Exception as exc:
+            logger.warning("membership_late_money_failed", extra={
+                "payment_id": payment_id, "failure_type": type(exc).__name__,
+            })
+
+    if payment.subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST:
+        transaction.on_commit(resume)
+    if payment.status in PAID_PAYMENT_STATUSES:
+        transaction.on_commit(give_back)
 
 
 def _resume_event_order(payment):

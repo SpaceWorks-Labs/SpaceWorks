@@ -244,6 +244,11 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
         created_at__gt=timezone.now() - timedelta(hours=6),
     )
     rows = rows.filter(membership__makerspace_id__in=live_space_ids("membership")).exclude(Exists(backoff))
+    # Money recorded after the member left is owed back (B05-r13): it opens no term if they return.
+    owed_back = MembershipTerm.objects.filter(
+        status="expired", renewal_payment__refund_cases__kind="due",
+        renewal_payment__refund_cases__status__in=("open", "approval_failed", "approved", "void"))
+    rows = rows.exclude(pk__in=owed_back.values("pk"))
     wait_for_retry = Q(status="active", ends_at__gt=now, renewal_payment__isnull=True) & (
         Q(renewal_retry_at__gt=now) | Q(renewal_attempts__gt=F("plan__renewal_retries"))
     )

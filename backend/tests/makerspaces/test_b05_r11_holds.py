@@ -95,16 +95,17 @@ def test_leaving_closes_an_open_application_without_waiting(monkeypatch):
 
 
 def test_a_closed_application_charge_is_cancelled_once_nothing_is_coming(monkeypatch):
-    row, cancel, scope = SimpleNamespace(pk=5, makerspace="space", makerspace_id=1), Mock(), MagicMock()
-    rows = scope.scope_for_scheduled_work.return_value.filter.return_value
-    rows.select_related.return_value.order_by.return_value.__getitem__.return_value = [row]
-    monkeypatch.setattr(reminders, "rbac", scope)
+    subject, cancel = Payment.SubjectType.MEMBERSHIP_REQUEST, Mock()
+    row = SimpleNamespace(pk=3, makerspace="space", makerspace_id=1, subject_type=subject, subject_id=5)
+    monkeypatch.setattr(reminders, "rbac", MagicMock())
+    monkeypatch.setattr(reminders.rotation, "turn", lambda *_args: [row])
     monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda _module: [1])
     monkeypatch.setattr(gate_runtime, "fanout_tenant_write", lambda *_args, **_kwargs: nullcontext(True))
     monkeypatch.setattr(reconciliation, "cancel_pending", cancel)
     reminders.cancel_left_behind(limit=10, counts={})
-    cancel.assert_called_once_with(makerspace="space", subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST,
-                                   subject_id=5, actor=None)
+    called = dict(cancel.call_args.kwargs)
+    assert called.pop("may_cancel") and called == {
+        "makerspace": "space", "subject_type": subject, "subject_id": 5, "actor": None, "payment_id": 3}
 
 
 @pytest.mark.parametrize("state", ["checked", "bank"])
@@ -139,9 +140,8 @@ def test_an_undecided_claim_is_repeated_once_per_week(monkeypatch, age, week):
     now = timezone.now()
     claim = SimpleNamespace(created_at=now - age, payment=SimpleNamespace(makerspace_id=1))
     scope, remind = MagicMock(), Mock()
-    rows = scope.scope_for_scheduled_work.return_value.filter.return_value
-    ordered = rows.select_related.return_value.order_by.return_value
-    ordered.__getitem__.side_effect = [[claim], []]  # claims, then proposals
+    turns = iter([[claim], []])  # claims, then proposals
+    monkeypatch.setattr(reminders.rotation, "turn", lambda *_args: next(turns))
     monkeypatch.setattr(reminders, "rbac", scope)
     monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda _module: [1])
     monkeypatch.setattr(gate_runtime, "fanout_tenant_write", lambda *_args, **_kwargs: nullcontext(True))

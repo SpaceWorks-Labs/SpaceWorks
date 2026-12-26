@@ -346,12 +346,8 @@ def sweep_admissions(*, now=None, limit=200):
                 counts[failure_count] += 1
                 logger.warning("membership_admission_activation_failed", extra={"request_id": row.pk})
     _release_stranded(limit=limit, counts=counts, failure_count=failure_count)
-    try:
-        from apps.makerspaces.membership_claim_reminders import cancel_left_behind, remind_undecided
-        cancel_left_behind(limit=limit, counts=counts)
-        remind_undecided(now=now, limit=limit, counts=counts)
-    except Exception:  # noqa: BLE001 -- a reminder never hides the results above
-        logger.exception("membership_claim_reminder_failed")
+    from apps.makerspaces.membership_claim_reminders import after_the_sweep
+    after_the_sweep(now=now, limit=limit, counts=counts)
     try:
         from apps.makerspaces.membership_join_hold import sweep_join_order
         sweep_join_order(now=now, limit=limit, counts=counts)  # decision 975: hold expiry + form-due reminders

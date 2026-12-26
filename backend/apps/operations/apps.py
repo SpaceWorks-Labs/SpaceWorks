@@ -27,6 +27,8 @@ class OperationsConfig(AppConfig):
         register()
         from .notifications_p2_reports import register as register_report_notifications
         register_report_notifications()
+        from .report_delivery_mail import register as register_report_mail
+        register_report_mail()
         from .notice_wiring import register as register_wiring_notices  # decision 976
         register_wiring_notices()
         from .notice_wiring_signals import register as register_wiring_signals

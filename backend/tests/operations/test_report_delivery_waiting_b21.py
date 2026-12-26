@@ -7,6 +7,7 @@ import pytest
 from django.utils import timezone
 
 from apps.integrations.models_email import EmailLog
+from apps.integrations.delivery_sources import SOURCES
 from apps.operations import report_delivery_mail as mail
 from apps.operations import report_schedule_services as services
 from apps.operations.models import ReportDelivery, ReportSchedule
@@ -43,6 +44,12 @@ def test_a_late_answer_changes_the_row_and_is_audited_once(monkeypatch, before, 
 
 
 # --- PostgreSQL ---------------------------------------------------------------------------------------
+
+def test_the_outbox_knows_who_makes_the_link_and_records_the_answer():
+    """Without this registration no report mail leaves: the outbox drops mail of a source it does not know."""
+    source = SOURCES[mail.SOURCE]
+    assert (source.prepare, source.finished, source.digestible) == (mail.prepare, mail.finished, False)
+
 
 @pytest.fixture
 def world(db, monkeypatch):

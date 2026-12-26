@@ -6,6 +6,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.accounts import pii_access
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.events.services_station import STATION_COOKIE_NAME
@@ -30,6 +31,7 @@ def test_station_pin_fence_admission_conceals_the_lock_when_the_capability_is_of
     body = {}
     if kind == "event":
         event = make_event(space)
+        pii_access.open_grant(root, space, "D13 station admission proof")  # the new PIN opens every name
         created = staff.post(reverse("admin-event-check-in-station-rotate", args=[event.pk]), {}, format="json")
         assert answer(created) == (200, None), created.data
         route = "event-check-in-station-session"

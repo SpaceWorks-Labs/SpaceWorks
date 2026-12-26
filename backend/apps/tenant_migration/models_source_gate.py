@@ -49,7 +49,7 @@ class SourceMigrationGate(models.Model):
     reopened_at = models.DateTimeField(null=True, blank=True)
     # Archives a command-line export made under this closure, each with the owner and token it
     # was made with (a console export keeps the same facts in its job manifest).
-    archive_records = models.JSONField(default=list, blank=True)
+    archive_records = models.JSONField(db_default=[], default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

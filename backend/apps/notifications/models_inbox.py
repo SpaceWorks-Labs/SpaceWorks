@@ -19,10 +19,10 @@ class NotificationInboxRow(ScopedPiiModelMixin, models.Model):
     event = models.CharField(max_length=64)
     # One lifecycle fan-out has one identity, even when a user has several roles.
     event_key = models.UUIDField()
-    audience = models.CharField(max_length=8, choices=Audience.choices, default=Audience.STAFF)
+    audience = models.CharField(max_length=8, choices=Audience.choices, db_default=Audience.STAFF, default=Audience.STAFF)
     # Who the text was written for; blank on rows from before this column.
     written_for = models.CharField(max_length=9, choices=WRITTEN_FOR, blank=True, default="", db_default="")
-    scope = models.JSONField(default=dict, blank=True, validators=[validate_notification_scope])
+    scope = models.JSONField(db_default={}, default=dict, blank=True, validators=[validate_notification_scope])
     title = models.TextField()
     summary = models.TextField(blank=True)
     link = models.CharField(max_length=300, blank=True)

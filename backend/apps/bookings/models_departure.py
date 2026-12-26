@@ -28,7 +28,7 @@ class DepartureSource(models.TextChoices):
 
 class BookingDepartureFields(models.Model):
     departed_at = models.DateTimeField(null=True, blank=True, editable=False)
-    decision_reason = models.TextField(blank=True, default="")
+    decision_reason = models.TextField(blank=True, db_default="", default="")
 
     class Meta:
         abstract = True

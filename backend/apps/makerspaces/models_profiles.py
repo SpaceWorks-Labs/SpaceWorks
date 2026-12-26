@@ -30,18 +30,18 @@ class MemberProfile(models.Model):
         default=False,
         help_text=gettext_lazy("Whether other members of this makerspace can see this profile."),
     )
-    public_visible = models.BooleanField(default=False)
+    public_visible = models.BooleanField(db_default=False, default=False)
     public_consented_at = models.DateTimeField(null=True, blank=True, editable=False)
-    show_activity_graph = models.BooleanField(default=False)
-    show_events = models.BooleanField(default=False)
-    show_speaking = models.BooleanField(default=False)
-    show_projects = models.BooleanField(default=False)
-    show_machine_activity = models.BooleanField(default=False)
-    show_bookings = models.BooleanField(default=False)
-    show_loans = models.BooleanField(default=False)
-    domains = models.JSONField(default=list, blank=True)
-    skills = models.JSONField(default=list, blank=True)
-    links = models.JSONField(default=list, blank=True)
+    show_activity_graph = models.BooleanField(db_default=False, default=False)
+    show_events = models.BooleanField(db_default=False, default=False)
+    show_speaking = models.BooleanField(db_default=False, default=False)
+    show_projects = models.BooleanField(db_default=False, default=False)
+    show_machine_activity = models.BooleanField(db_default=False, default=False)
+    show_bookings = models.BooleanField(db_default=False, default=False)
+    show_loans = models.BooleanField(db_default=False, default=False)
+    domains = models.JSONField(db_default=[], default=list, blank=True)
+    skills = models.JSONField(db_default=[], default=list, blank=True)
+    links = models.JSONField(db_default=[], default=list, blank=True)
     # CONSENT, not configurability: profile visibility publishes fields the member typed
     # into the form, while attendance is separately derived information. Reusing
     # is_visible would disclose it on already-visible profiles without a new member act.
@@ -88,9 +88,9 @@ class MemberProject(models.Model):
         MemberProfile, on_delete=models.CASCADE, related_name="projects"
     )
     title = models.CharField(max_length=200)
-    subtitle = models.CharField(max_length=200, blank=True, default="")
-    tags = models.JSONField(default=list, blank=True)
-    public_visible = models.BooleanField(default=False)
+    subtitle = models.CharField(max_length=200, blank=True, db_default="", default="")
+    tags = models.JSONField(db_default=[], default=list, blank=True)
+    public_visible = models.BooleanField(db_default=False, default=False)
     description = models.TextField(blank=True, default="")
     image_key = models.CharField(max_length=500, blank=True, default="")
     # `[{"label": ..., "url": ...}]`. Arbitrary labelled links, because a project's

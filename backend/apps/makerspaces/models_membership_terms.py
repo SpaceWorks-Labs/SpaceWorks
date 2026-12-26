@@ -74,12 +74,12 @@ class MembershipTerm(models.Model):
     renewal_attempts = models.PositiveSmallIntegerField(default=0)
     renewal_retry_at = models.DateTimeField(null=True, blank=True)
     grace_until = models.DateTimeField(null=True, blank=True)
-    kind = models.CharField(max_length=16, choices=TermKind.choices, default=TermKind.NEW)
+    kind = models.CharField(max_length=16, choices=TermKind.choices, db_default=TermKind.NEW, default=TermKind.NEW)
     # Frozen at opening (X6). A null price is a term opened before release 2.
     price = MoneyDecimalField(max_digits=13, decimal_places=3, null=True, blank=True)
-    joining_fee = MoneyDecimalField(max_digits=13, decimal_places=3, default=0)
-    currency = models.CharField(max_length=3, blank=True, default="")
-    plan_type = models.CharField(max_length=16, choices=PlanType.choices, default=PlanType.ROLLING)
+    joining_fee = MoneyDecimalField(max_digits=13, decimal_places=3, db_default=0, default=0)
+    currency = models.CharField(max_length=3, blank=True, db_default="", default="")
+    plan_type = models.CharField(max_length=16, choices=PlanType.choices, db_default=PlanType.ROLLING, default=PlanType.ROLLING)
     # The join request whose admission charge paid for this (first) term, if any. The
     # refund policy reads it to assess that charge against the term it bought (#68).
     admission_request = models.ForeignKey(

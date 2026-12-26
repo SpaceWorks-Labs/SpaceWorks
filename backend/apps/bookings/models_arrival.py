@@ -5,11 +5,12 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.db import models
+from django.db.models.expressions import RawSQL
 
 
 class BookingArrivalFields(models.Model):
     # Separate from the public identity and from every calendar credential.
-    checkin_token = models.UUIDField(default=uuid4, editable=False, unique=True)
+    checkin_token = models.UUIDField(db_default=RawSQL("gen_random_uuid()", []), default=uuid4, editable=False, unique=True)
     arrived_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:

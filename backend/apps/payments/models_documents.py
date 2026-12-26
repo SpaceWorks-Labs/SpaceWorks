@@ -23,8 +23,8 @@ class PaymentDocument(models.Model):
     number = models.CharField(max_length=80)
     kind = models.CharField(max_length=16, choices=Kind.choices)
     issuer = models.JSONField(default=dict)
-    branding_logo_key = models.CharField(max_length=300, blank=True, default="")
-    branding_logo_sha256 = models.CharField(max_length=64, blank=True, default="")
+    branding_logo_key = models.CharField(max_length=300, blank=True, db_default="", default="")
+    branding_logo_sha256 = models.CharField(max_length=64, blank=True, db_default="", default="")
     # Label only, never contact details or embedded user IDs. Ownership is Payment.member.
     payer_label = models.CharField(max_length=150)
     payer_type = models.CharField(max_length=16)
@@ -40,7 +40,7 @@ class PaymentDocument(models.Model):
     # issued without a live tax policy, which is every release-1 document.
     tax_breakdown = models.JSONField(null=True, blank=True, default=None)
     # Per-financial-year series (Rule 46). Blank/NULL keeps the release-1 single series.
-    number_series = models.CharField(max_length=16, blank=True, default="")
+    number_series = models.CharField(max_length=16, blank=True, db_default="", default="")
     fy_start = models.DateField(null=True, blank=True)
 
     class Meta:

@@ -27,8 +27,8 @@ class PlatformSmsSettings(models.Model):
     account_sid = models.CharField(max_length=255, blank=True)
     auth_token = models.CharField(max_length=512, blank=True)
     from_number = models.CharField(max_length=32, blank=True)
-    notifications_enabled = models.BooleanField(default=False)
-    notifications_from_number = models.CharField(max_length=32, blank=True)
+    notifications_enabled = models.BooleanField(db_default=False, default=False)
+    notifications_from_number = models.CharField(max_length=32, blank=True, default="", db_default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

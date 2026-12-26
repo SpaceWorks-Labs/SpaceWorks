@@ -138,12 +138,12 @@ class Payment(models.Model):
     # the provider's display label for how it was paid ("Visa ••4242"). Neither is ever
     # rewritten: the snapshot is insert-only and the label fills once, from blank.
     tax_snapshot = models.JSONField(null=True, blank=True, default=None)
-    method_label = models.CharField(max_length=64, blank=True, default="")
+    method_label = models.CharField(max_length=64, blank=True, db_default="", default="")
     # Lane L15. The frozen quote (lines, discount, waiver, sources, digest) the amount was
     # computed from; `{}` for charges raised without the pricing kernel. Insert-only.
-    pricing_snapshot = models.JSONField(default=dict, blank=True)
+    pricing_snapshot = models.JSONField(db_default={}, default=dict, blank=True)
     event_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
-    programme_generation = models.PositiveIntegerField(default=0, editable=False)
+    programme_generation = models.PositiveIntegerField(db_default=0, default=0, editable=False)
     created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="created_payments")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

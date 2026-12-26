@@ -38,8 +38,8 @@ class StockTransfer(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.APPLIED)
     created_at = models.DateTimeField(auto_now_add=True)
     applied_at = models.DateTimeField(null=True, blank=True)
-    idempotency_key_hash = models.CharField(max_length=64, blank=True, default="", editable=False)
-    request_fingerprint = models.CharField(max_length=64, blank=True, default="", editable=False)
+    idempotency_key_hash = models.CharField(max_length=64, blank=True, db_default="", default="", editable=False)
+    request_fingerprint = models.CharField(max_length=64, blank=True, db_default="", default="", editable=False)
 
     class Meta:
         constraints = [

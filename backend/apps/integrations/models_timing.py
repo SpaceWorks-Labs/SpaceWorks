@@ -13,8 +13,8 @@ class NotificationTimingPolicy(models.Model):
     quiet_end = models.TimeField(default=time(8))
     channels = models.JSONField(default=list, blank=True)
     digest_at = models.TimeField(default=time(8))
-    daily_digest_default = models.BooleanField(default=False)
-    event_options = models.JSONField(default=dict, blank=True)
+    daily_digest_default = models.BooleanField(db_default=False, default=False)
+    event_options = models.JSONField(db_default={}, default=dict, blank=True)
     bounce_secret = models.TextField(blank=True)
 
     def set_bounce_secret(self, value):

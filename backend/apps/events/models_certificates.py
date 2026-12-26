@@ -27,14 +27,14 @@ class EventAttendanceCertificate(ScopedPiiModelMixin, models.Model):
                                         null=True, blank=True, related_name="event_certificates")
     role_assignment = models.ForeignKey("events.EventRoleAssignment", on_delete=models.PROTECT,
                                        null=True, blank=True, related_name="certificates")
-    kind = models.CharField(max_length=24, choices=Kind.choices, default=Kind.ATTENDANCE)
+    kind = models.CharField(max_length=24, choices=Kind.choices, db_default=Kind.ATTENDANCE, default=Kind.ATTENDANCE)
     award = models.ForeignKey("events.HackathonPrize", on_delete=models.PROTECT,
                              null=True, blank=True, related_name="certificates")
     result_revision = models.ForeignKey("events.EventResultRevision", on_delete=models.PROTECT,
                                        null=True, blank=True, related_name="certificates")
-    public_verification_enabled = models.BooleanField(default=False)
+    public_verification_enabled = models.BooleanField(db_default=False, default=False)
     # C9: the holder may show their name on the public verification page and share image.
-    holder_name_public = models.BooleanField(default=False)
+    holder_name_public = models.BooleanField(db_default=False, default=False)
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         RENDERING = "rendering", "Rendering"
@@ -65,12 +65,12 @@ class EventAttendanceCertificate(ScopedPiiModelMixin, models.Model):
         "events.EventCertificateTemplateRevision", on_delete=models.PROTECT,
         null=True, blank=True, related_name="certificates",
     )
-    layout_snapshot = models.JSONField(default=dict, blank=True)
+    layout_snapshot = models.JSONField(db_default={}, default=dict, blank=True)
     recipient_name = models.TextField()
     event_title = models.CharField(max_length=200)
     event_starts_at = models.DateTimeField()
     event_ends_at = models.DateTimeField()
-    event_timezone_name = models.CharField(max_length=64, default="UTC")
+    event_timezone_name = models.CharField(max_length=64, db_default="UTC", default="UTC")
     issuer_name = models.CharField(max_length=200)
     object_key = models.CharField(max_length=512, unique=True)
     content_type = models.CharField(max_length=64, default="application/pdf")
@@ -85,7 +85,7 @@ class EventAttendanceCertificate(ScopedPiiModelMixin, models.Model):
     rendered_at = models.DateTimeField(null=True, blank=True)
     render_token = models.UUIDField(null=True, blank=True, editable=False)
     render_started_at = models.DateTimeField(null=True, blank=True, editable=False)
-    render_attempts = models.PositiveIntegerField(default=0, editable=False)
+    render_attempts = models.PositiveIntegerField(db_default=0, default=0, editable=False)
     revoked_at = models.DateTimeField(null=True, blank=True)
     revoked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

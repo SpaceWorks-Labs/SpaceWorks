@@ -60,7 +60,7 @@ class NotificationDestination(models.Model):
     signing_secret = models.TextField(blank=True, default="")
     # Parity E-B8: the secret being replaced by a rotation keeps verifying until this moment, so a receiver can
     # deploy the new secret without dropping events. Fernet ciphertext; never echoed.
-    previous_signing_secret = models.TextField(blank=True, default="")
+    previous_signing_secret = models.TextField(blank=True, db_default="", default="")
     previous_secret_valid_until = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     payload_version = models.PositiveSmallIntegerField(default=1, choices=[(1, "Legacy"), (2, "Structured")])

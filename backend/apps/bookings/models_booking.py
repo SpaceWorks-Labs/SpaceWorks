@@ -54,12 +54,12 @@ class Booking(ScopedPiiModelMixin, BookingArrivalFields, BookingDepartureFields)
         default=Status.CONFIRMED,
     )
     cancelled_at = models.DateTimeField(null=True, blank=True)
-    status_before_cancel = models.CharField(max_length=16, blank=True, default="")
+    status_before_cancel = models.CharField(max_length=16, blank=True, db_default="", default="")
     note = models.TextField(blank=True)
     custom_answers = models.JSONField(null=True, blank=True, default=None)
     # Lane L15 (#159): the quote frozen when a booking awaiting approval was requested;
     # approval charges exactly this. `{}` for instant or legacy bookings. Insert-only.
-    pricing_snapshot = models.JSONField(default=dict, blank=True)
+    pricing_snapshot = models.JSONField(db_default={}, default=dict, blank=True)
     # Decision 216: an authorized replacement of a rejected or cancelled reservation names
     # the original, which keeps its own debt, receipts and history. One replacement each;
     # insert-only (save() below keeps the original value).
@@ -67,7 +67,7 @@ class Booking(ScopedPiiModelMixin, BookingArrivalFields, BookingDepartureFields)
                                     related_name="replaced_by", editable=False)
     # Decision 223 (h): a staff-only booking for a space-run event or the space itself: no member
     # booker, never charged, consumes no plan hours. Insert-only (save() keeps the original value).
-    is_house = models.BooleanField(default=False, editable=False)
+    is_house = models.BooleanField(db_default=False, default=False, editable=False)
     calendar_sequence = models.PositiveIntegerField(default=0)
     calendar_updated_at = models.DateTimeField(default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)

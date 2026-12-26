@@ -34,13 +34,13 @@ class Organization(models.Model):
         SUSPENDED = "suspended", "Suspended"
 
     review_status = models.CharField(
-        max_length=24, choices=ReviewStatus.choices, default=ReviewStatus.APPROVED, db_index=True,
+        max_length=24, choices=ReviewStatus.choices, db_default=ReviewStatus.APPROVED, default=ReviewStatus.APPROVED, db_index=True,
     )
     public_profile_enabled = models.BooleanField(default=False)
     # Opt-in listing in the staff-only organization directory that event organizers
     # search when choosing an event's audience. Off by default: an organization that
     # never asked to be findable must not appear in another tenant's picker.
-    is_discoverable = models.BooleanField(default=False)
+    is_discoverable = models.BooleanField(db_default=False, default=False)
     makerspaces = models.ManyToManyField(
         "makerspaces.Makerspace",
         through="OrganizationMakerspace",
@@ -187,7 +187,7 @@ class OrganizationInvitation(models.Model):
     )
     token_digest = models.CharField(max_length=64, unique=True, editable=False)
     # Decision #145: an optional invitee email is never stored, only its HMAC digest.
-    invitee_email_digest = models.CharField(max_length=64, blank=True, default="", editable=False)
+    invitee_email_digest = models.CharField(max_length=64, blank=True, db_default="", default="", editable=False)
     granted_actions = models.JSONField(default=list, blank=True)
     governance_actions = models.JSONField(default=list, blank=True)
     expires_at = models.DateTimeField()

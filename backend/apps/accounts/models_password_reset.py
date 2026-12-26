@@ -23,12 +23,12 @@ class PasswordResetEnvelope(models.Model):
     unavailable accounts receive the same public acknowledgement without a queue row.
     """
 
-    purpose = models.CharField(max_length=16, default="reset", choices=[("reset", "Reset"), ("restore", "Restore")])
+    purpose = models.CharField(max_length=16, db_default="reset", default="reset", choices=[("reset", "Reset"), ("restore", "Restore")])
     email_normalized = models.CharField(max_length=254)
-    context = models.CharField(max_length=8, choices=[(kind, kind.title()) for kind in ("member", "staff", "platform")], default="member")
+    context = models.CharField(max_length=8, choices=[(kind, kind.title()) for kind in ("member", "staff", "platform")], db_default="member", default="member")
     makerspace = models.ForeignKey("makerspaces.Makerspace", null=True, blank=True, on_delete=models.CASCADE)
-    request_origin = models.CharField(max_length=512, blank=True)
-    credential_generation = models.PositiveBigIntegerField(default=0)
+    request_origin = models.CharField(max_length=512, blank=True, default="", db_default="")
+    credential_generation = models.PositiveBigIntegerField(db_default=0, default=0)
     email_fingerprint = models.CharField(max_length=64)
     digest = models.CharField(max_length=64)
     digest_is_live = models.BooleanField(default=False)

@@ -59,7 +59,7 @@ class MakerspaceMembership(models.Model):
         related_name="memberships",
     )
     # Immutable once written (DB trigger): the membership-FK track triggers depend on it.
-    track = models.CharField(max_length=16, choices=Track.choices, default=Track.COMMUNITY)
+    track = models.CharField(max_length=16, choices=Track.choices, db_default=Track.COMMUNITY, default=Track.COMMUNITY)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -137,7 +137,7 @@ class MakerspaceMembership(models.Model):
     # optional prefix (`MakerspaceMembershipSettings.member_number_prefix`).
     member_number = models.PositiveIntegerField(null=True, blank=True)
     # How the person first became a member here (X13): join / manual / import.
-    source = models.CharField(max_length=16, blank=True, default="",
+    source = models.CharField(max_length=16, blank=True, db_default="", default="",
                               choices=[("join", "Joined"), ("manual", "Added by staff"), ("import", "Imported")])
 
     class Meta:

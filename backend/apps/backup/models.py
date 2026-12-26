@@ -29,8 +29,8 @@ class PlatformBackupSettings(models.Model):
     # "archive ready" operator notice (off by default, #128 C-24) and a pending
     # re-encryption of archives still encrypted to a retired key (cleared to cancel).
     restore_drill_interval_days = models.PositiveSmallIntegerField(
-        default=7, validators=(MaxValueValidator(365),))
-    archive_ready_notice_enabled = models.BooleanField(default=False)
+        db_default=7, default=7, validators=(MaxValueValidator(365),))
+    archive_ready_notice_enabled = models.BooleanField(db_default=False, default=False)
     reencrypt_requested_at = models.DateTimeField(null=True, blank=True)
     # Decision 2248: which public keys an operator confirmed copying off the server (key_copies.py).
     key_copy_confirmed_at = models.DateTimeField(null=True, blank=True)
@@ -70,8 +70,8 @@ class BackupArchive(models.Model):
     # What the payload is: "tenant_slice_v2" (both membership tracks; "tenant_slice_v1" still
     # converts on read) is the per-space raw slice a space restore reads; deployment
     # archives keep their manifest format and leave this blank.
-    format = models.CharField(max_length=32, blank=True, default="")
-    trigger = models.CharField(max_length=16, choices=Trigger.choices, default=Trigger.ON_DEMAND)
+    format = models.CharField(max_length=32, blank=True, db_default="", default="")
+    trigger = models.CharField(max_length=16, choices=Trigger.choices, db_default=Trigger.ON_DEMAND, default=Trigger.ON_DEMAND)
     makerspace = models.ForeignKey(
         "makerspaces.Makerspace", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="backup_archives",

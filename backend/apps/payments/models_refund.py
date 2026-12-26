@@ -50,12 +50,12 @@ class Refund(models.Model):
         "self", null=True, blank=True, on_delete=models.CASCADE, related_name="amended_by",
     )
     # Match attempts for one capture without storing a reusable provider handle.
-    capture_payment_key = models.CharField(max_length=64, blank=True, default="")
-    request_key_hash = models.CharField(max_length=64, blank=True, default="", editable=False)
+    capture_payment_key = models.CharField(max_length=64, blank=True, db_default="", default="")
+    request_key_hash = models.CharField(max_length=64, blank=True, db_default="", default="", editable=False)
     external_refund_id = models.CharField(max_length=255, null=True, blank=True)
     # Legacy approvals are marked as possibly attempted at creation; recovery
     # must look up the provider outcome before retrying within its key lifetime.
-    dispatch_requested = models.BooleanField(default=False, editable=False)
+    dispatch_requested = models.BooleanField(db_default=False, default=False, editable=False)
     dispatch_attempted_at = models.DateTimeField(null=True, editable=False)
     # When the request really went to the provider (`dispatch_attempted_at` also moves on a lookup),
     # and the first complete listing that did not know it.

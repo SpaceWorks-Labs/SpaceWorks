@@ -128,9 +128,9 @@ class MembershipRequest(ScopedPiiModelMixin, models.Model):
     auto_activate_on_claim = models.BooleanField(default=False)
     decision_note = models.TextField(blank=True)
     # Parity O-B2: the one "please change this" round -- why, when, and that it was used.
-    changes_note = models.TextField(blank=True, default="")
+    changes_note = models.TextField(blank=True, db_default="", default="")
     changes_requested_at = models.DateTimeField(null=True, blank=True)
-    changes_rounds = models.PositiveSmallIntegerField(default=0)
+    changes_rounds = models.PositiveSmallIntegerField(db_default=0, default=0)
     # Decision 975: request-first (accepted, form still owed) and the staff Hold state.
     form_due_at = models.DateTimeField(null=True, blank=True)
     form_completed_at = models.DateTimeField(null=True, blank=True)

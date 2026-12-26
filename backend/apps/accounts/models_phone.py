@@ -38,7 +38,7 @@ class PhoneVerificationChallenge(models.Model):
     # the user's number leaves this row unable to match, which is the intended lapse.
     phone_e164 = models.CharField(max_length=20)
     code_digest = models.CharField(max_length=128)
-    credential_fingerprint = models.CharField(max_length=64, blank=True, default="")
+    credential_fingerprint = models.CharField(max_length=64, blank=True, db_default="", default="")
     expires_at = models.DateTimeField()
     consumed_at = models.DateTimeField(null=True, blank=True)
     failed_attempts = models.PositiveSmallIntegerField(default=0)

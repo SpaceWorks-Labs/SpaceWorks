@@ -25,7 +25,7 @@ class User(AbstractUser):
         PLATFORM = "platform", "Platform"
 
     objects = UserManager()
-    account_kind = models.CharField(max_length=16, choices=AccountKind.choices, default=AccountKind.MEMBER)
+    account_kind = models.CharField(max_length=16, choices=AccountKind.choices, db_default=AccountKind.MEMBER, default=AccountKind.MEMBER)
     staff_makerspace = models.ForeignKey(
         "makerspaces.Makerspace", on_delete=models.PROTECT, null=True, blank=True,
         related_name="staff_accounts",
@@ -37,14 +37,14 @@ class User(AbstractUser):
         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="merged_shells",
     )
     merged_at = models.DateTimeField(null=True, blank=True)
-    credential_generation = models.PositiveIntegerField(default=0)
+    credential_generation = models.PositiveIntegerField(db_default=0, default=0)
     deletion_requested_at = models.DateTimeField(null=True, blank=True)
     deletion_purge_after = models.DateTimeField(null=True, blank=True)
     purge_started_at = models.DateTimeField(null=True, blank=True)
     account_restored_at = models.DateTimeField(null=True, blank=True)
     account_purged_at = models.DateTimeField(null=True, blank=True)
-    deletion_email_ciphertext = models.TextField(blank=True, default="")
-    deletion_username = models.CharField(max_length=150, blank=True, default="")
+    deletion_email_ciphertext = models.TextField(blank=True, db_default="", default="")
+    deletion_username = models.CharField(max_length=150, blank=True, db_default="", default="")
 
     class Role(models.TextChoices):
         SUPERADMIN = "superadmin", gettext_noop("Super Admin")

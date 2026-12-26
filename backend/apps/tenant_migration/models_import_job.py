@@ -37,10 +37,10 @@ class TenantImportJob(models.Model):
         related_name="tenant_import_jobs",
     )
     status = models.CharField(max_length=32, choices=Status.choices, default=Status.PENDING)
-    run_request = models.JSONField(default=dict, blank=True)
+    run_request = models.JSONField(db_default={}, default=dict, blank=True)
     run_attempt = models.UUIDField(null=True, blank=True)
     # Transient failures after the commit; finalization_retry gives up at its maximum.
-    finalization_attempts = models.PositiveSmallIntegerField(default=0)
+    finalization_attempts = models.PositiveSmallIntegerField(db_default=0, default=0)
     # SET_NULL is deliberate: PROTECT would make tenant purge impossible. CASCADE would
     # not solve the wider lifecycle either, because failed/abandoned pre-tenant jobs have
     # no makerspace FK and would still retain attacker-supplied identity data forever.
@@ -54,7 +54,7 @@ class TenantImportJob(models.Model):
     aggregate_outcome = models.JSONField(default=dict, blank=True)
     archive_path = models.CharField(max_length=1024, blank=True)
     upload_total_bytes = models.BigIntegerField(null=True, blank=True)
-    upload_received_bytes = models.BigIntegerField(default=0)
+    upload_received_bytes = models.BigIntegerField(db_default=0, default=0)
     materialization_report = models.JSONField(default=dict, blank=True)
     verification_report = models.JSONField(default=dict, blank=True)
     failure_code = models.CharField(max_length=64, blank=True)
@@ -112,7 +112,7 @@ class ImportIdentityDecision(models.Model):
     # to an existing target person they arrive REVOKED unless the superadmin grants them
     # here, explicitly (audited tenant_migration.staff_roles_granted). Created people keep
     # the source staff-track status. Account standing travels separately.
-    grant_staff_roles = models.BooleanField(default=False)
+    grant_staff_roles = models.BooleanField(db_default=False, default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

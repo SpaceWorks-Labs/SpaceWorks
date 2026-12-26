@@ -51,7 +51,7 @@ class ToBuyItem(models.Model):
         null=True,
         blank=True,
     )
-    estimated_currency = models.CharField(max_length=3, blank=True, default="")
+    estimated_currency = models.CharField(max_length=3, blank=True, db_default="", default="")
     vendor_name = models.CharField(max_length=200, blank=True)
     actual_unit_cost = MoneyDecimalField(
         max_digits=13,
@@ -59,7 +59,7 @@ class ToBuyItem(models.Model):
         null=True,
         blank=True,
     )
-    actual_currency = models.CharField(max_length=3, blank=True, default="")
+    actual_currency = models.CharField(max_length=3, blank=True, db_default="", default="")
     purchaser = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

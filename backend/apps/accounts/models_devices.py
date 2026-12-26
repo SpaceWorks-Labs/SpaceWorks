@@ -34,7 +34,7 @@ class NativeAppRegistration(models.Model):
     # Only legacy rows with an empty signer list resolve this label in the env map.
     # New approvals use public app identities stored here; credentials stay encrypted.
     verifier_config_key = models.CharField(max_length=255)
-    signing_identities = models.JSONField(default=list, blank=True)
+    signing_identities = models.JSONField(db_default=[], default=list, blank=True)
     min_supported_version = models.CharField(max_length=64, null=True, blank=True)
     status = models.CharField(
         max_length=16,
@@ -87,7 +87,7 @@ class DeviceAttestationChallenge(models.Model):
     platform = models.CharField(max_length=16, choices=DevicePlatform.choices)
     app_id = models.CharField(max_length=255)
     signing_identity = models.CharField(max_length=255)
-    signing_identities = models.JSONField(default=list, blank=True)
+    signing_identities = models.JSONField(db_default=[], default=list, blank=True)
     environment = models.CharField(max_length=16, choices=DeviceEnvironment.choices)
     challenge_digest = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
@@ -120,14 +120,14 @@ class DeviceGrant(models.Model):
         related_name='device_grants',
     )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
-    authority = models.CharField(max_length=16, choices=Authority.choices, default=Authority.MEMBER)
+    authority = models.CharField(max_length=16, choices=Authority.choices, db_default=Authority.MEMBER, default=Authority.MEMBER)
     # Immutable provenance, including after the tenant/account is retired. This is
     # an identifier snapshot rather than a FK that would block tenant purge.
     staff_makerspace_id = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
     # #173 (L21b): the one event an ``event`` grant may act in; a snapshot, like the staff tenant.
     event_id = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
-    credential_generation = models.PositiveIntegerField(default=0, editable=False)
-    login_method = models.CharField(max_length=16, blank=True, default="", choices=[
+    credential_generation = models.PositiveIntegerField(db_default=0, default=0, editable=False)
+    login_method = models.CharField(max_length=16, blank=True, db_default="", default="", choices=[
         ("password", "Password"), ("phone", "Phone"), ("social", "Social"), ("passkey", "Passkey"),
     ])
     platform = models.CharField(max_length=16, choices=DevicePlatform.choices)

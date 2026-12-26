@@ -34,13 +34,13 @@ class PlatformLoginMethods(models.Model):
         ),
     )
     google_enabled = models.BooleanField(
-        default=True, help_text=gettext_lazy("Chosen at install; change with manage.py set_login_methods."),
+        db_default=True, default=True, help_text=gettext_lazy("Chosen at install; change with manage.py set_login_methods."),
     )
     apple_enabled = models.BooleanField(
-        default=True, help_text=gettext_lazy("Chosen at install; change with manage.py set_login_methods."),
+        db_default=True, default=True, help_text=gettext_lazy("Chosen at install; change with manage.py set_login_methods."),
     )
     github_enabled = models.BooleanField(
-        default=True, help_text=gettext_lazy("Chosen at install; change with manage.py set_login_methods."),
+        db_default=True, default=True, help_text=gettext_lazy("Chosen at install; change with manage.py set_login_methods."),
     )
     clerk_enabled = models.BooleanField(
         default=False, db_default=False,
@@ -59,14 +59,14 @@ class PlatformLoginMethods(models.Model):
         ),
     )
     mfa_enabled = models.BooleanField(
-        default=True,
+        db_default=True, default=True,
         help_text=(
             gettext_lazy("Chosen at install; change with manage.py set_login_methods. Turning off overrides "
             "staff-MFA-required makerspaces; enrolled authenticators are retained.")
         ),
     )
     passkeys_enabled = models.BooleanField(
-        default=True,
+        db_default=True, default=True,
         help_text=(
             gettext_lazy("Whether people may add and use passkeys. Offered, never forced: switching it "
             "off never removes a passkey, and nobody is ever required to have one.")

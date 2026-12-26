@@ -20,9 +20,9 @@ class EventTicketType(models.Model):
     amount = MoneyDecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0)])
     audience = models.CharField(max_length=8, choices=Audience.choices, default=Audience.PUBLIC)
     capacity = models.PositiveIntegerField(default=0)
-    purpose = models.CharField(max_length=16, default="participant", choices=[
+    purpose = models.CharField(max_length=16, db_default="participant", default="participant", choices=[
         ("participant", "Participant"), ("contributor", "Contributor")])
-    contributor_capacity_policy = models.CharField(max_length=32, default="event_capacity", choices=[
+    contributor_capacity_policy = models.CharField(max_length=32, db_default="event_capacity", default="event_capacity", choices=[
         ("event_capacity", "Event capacity"), ("reserved_contributor_capacity", "Reserved contributor capacity")])
     sales_start_at = models.DateTimeField(null=True, blank=True)
     sales_end_at = models.DateTimeField(null=True, blank=True)
@@ -30,19 +30,19 @@ class EventTicketType(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # Release 2 L6 (G29), read only by orders. A tier group chains its tiers by rank: the
     # next one opens when the one before sells out or its sales end.
-    tier_group = models.CharField(max_length=64, blank=True, default="")
-    tier_rank = models.PositiveSmallIntegerField(default=0)
-    pricing_mode = models.CharField(max_length=8, default="fixed", choices=[
+    tier_group = models.CharField(max_length=64, blank=True, db_default="", default="")
+    tier_rank = models.PositiveSmallIntegerField(db_default=0, default=0)
+    pricing_mode = models.CharField(max_length=8, db_default="fixed", default="fixed", choices=[
         ("fixed", "Fixed price"), ("pwyw", "Pay what you want")])
     #: Pay-what-you-want only: the lowest amount accepted (`amount` is the suggestion).
-    min_amount = MoneyDecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0)])
+    min_amount = MoneyDecimalField(max_digits=13, decimal_places=3, db_default=0, default=0, validators=[MinValueValidator(0)])
     #: A group ticket admits this many people, each with their own registration.
-    seats_per_ticket = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1)])
+    seats_per_ticket = models.PositiveSmallIntegerField(db_default=1, default=1, validators=[MinValueValidator(1)])
     #: Hidden tickets are sold only to a buyer holding an access code for this type.
-    is_hidden = models.BooleanField(default=False)
-    min_quantity = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1)])
+    is_hidden = models.BooleanField(db_default=False, default=False)
+    min_quantity = models.PositiveSmallIntegerField(db_default=1, default=1, validators=[MinValueValidator(1)])
     #: 0 means no per-order limit beyond the event's own.
-    per_order_limit = models.PositiveSmallIntegerField(default=0)
+    per_order_limit = models.PositiveSmallIntegerField(db_default=0, default=0)
 
     def clean(self):
         super().clean()

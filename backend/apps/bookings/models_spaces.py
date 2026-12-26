@@ -65,7 +65,7 @@ class BookableSpace(models.Model):
         validators=[validate_form_schema],
     )
     # Fixed field bindings/geometry only; no PII, artwork or credentials.
-    pass_template = models.JSONField(blank=True, default=dict)
+    pass_template = models.JSONField(blank=True, db_default={}, default=dict)
     requester_notifications_enabled = models.BooleanField(
         null=True,
         blank=True,
@@ -131,8 +131,8 @@ class BookableSpace(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    clone_key_fingerprint = models.CharField(max_length=64, editable=False, blank=True)
-    clone_payload_fingerprint = models.CharField(max_length=64, editable=False, blank=True)
+    clone_key_fingerprint = models.CharField(max_length=64, editable=False, blank=True, default="", db_default="")
+    clone_payload_fingerprint = models.CharField(max_length=64, editable=False, blank=True, default="", db_default="")
 
     class Meta:
         ordering = ["name", "id"]

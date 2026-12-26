@@ -111,7 +111,7 @@ class BoxScan(models.Model):
         related_name="+",
     )
     context = models.CharField(max_length=20, choices=Context.choices)
-    capture_source = models.CharField(max_length=8, choices=ScanCaptureSource.choices, blank=True, default="")
+    capture_source = models.CharField(max_length=8, choices=ScanCaptureSource.choices, blank=True, db_default="", default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
@@ -149,8 +149,8 @@ class QrCode(models.Model):
         related_name="qr_codes",
     )
     payload = models.CharField(max_length=64, unique=True, default=generate_box_code)
-    source = models.CharField(max_length=20, choices=Source.choices, default=Source.SPACEWORKS)
-    external_value = models.CharField(max_length=64, blank=True, default="")
+    source = models.CharField(max_length=20, choices=Source.choices, db_default=Source.SPACEWORKS, default=Source.SPACEWORKS)
+    external_value = models.CharField(max_length=64, blank=True, db_default="", default="")
     target_type = models.CharField(max_length=20, choices=TargetType.choices)
     target_id = models.PositiveIntegerField()
     status = models.CharField(
@@ -230,7 +230,7 @@ class QrScanEvent(models.Model):
         related_name="+",
     )
     context = models.CharField(max_length=32, choices=Context.choices)
-    capture_source = models.CharField(max_length=8, choices=ScanCaptureSource.choices, blank=True, default="")
+    capture_source = models.CharField(max_length=8, choices=ScanCaptureSource.choices, blank=True, db_default="", default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

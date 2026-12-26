@@ -43,7 +43,7 @@ class MakerspaceLoanPolicy(models.Model):
     # Decision 2130: refuse new loans to a borrower holding a loan here overdue by at least N days; 0 = off.
     block_new_loans_after_overdue_days = models.PositiveIntegerField(default=0, db_default=0, validators=[MaxValueValidator(365)])
     # Decision 221(a): account-only borrowers (member accounts on, membership off) may self-renew.
-    account_self_renewal = models.BooleanField(default=False)
+    account_self_renewal = models.BooleanField(db_default=False, default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod

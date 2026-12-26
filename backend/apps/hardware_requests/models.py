@@ -39,8 +39,8 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
     requester_contact_email = models.TextField(blank=True)
     requester_contact_phone = models.TextField(blank=True)
     requester_contact_verified = models.BooleanField(default=True)
-    submission_key_fingerprint = models.CharField(max_length=64, blank=True, default="")
-    submission_payload_fingerprint = models.CharField(max_length=64, blank=True, default="")
+    submission_key_fingerprint = models.CharField(max_length=64, blank=True, db_default="", default="")
+    submission_payload_fingerprint = models.CharField(max_length=64, blank=True, db_default="", default="")
     anonymous_idempotency_key_fingerprint = models.CharField(
         max_length=64,
         blank=True,
@@ -189,7 +189,7 @@ class HardwareRequestItem(models.Model):
     # Units rejected as broken at handover (never issued; sent to the needs_fix bucket).
     needs_fix_quantity = models.PositiveIntegerField(default=0)
     # Returned units held for an unresolved self-checkout problem report.
-    quarantined_quantity = models.PositiveIntegerField(default=0)
+    quarantined_quantity = models.PositiveIntegerField(db_default=0, default=0)
 
     class Meta:
         constraints = [

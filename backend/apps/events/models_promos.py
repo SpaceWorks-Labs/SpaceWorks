@@ -22,9 +22,9 @@ class EventPromoCode(models.Model):
     # Release 2 L6 (G29). An access code discounts nothing: it unlocks one hidden ticket
     # type. A discount code may be limited to one ticket type and applies per ticket (one
     # use per discounted ticket) or once per order (one use).
-    kind = models.CharField(max_length=8, default="discount", choices=[
+    kind = models.CharField(max_length=8, db_default="discount", default="discount", choices=[
         ("discount", "Discount"), ("access", "Access code")])
-    applies_per = models.CharField(max_length=8, default="ticket", choices=[
+    applies_per = models.CharField(max_length=8, db_default="ticket", default="ticket", choices=[
         ("ticket", "Each ticket"), ("order", "Once per order")])
     ticket_type = models.ForeignKey("events.EventTicketType", null=True, blank=True, on_delete=models.CASCADE,
                                     related_name="promo_codes")

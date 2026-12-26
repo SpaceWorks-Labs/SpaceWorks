@@ -36,7 +36,7 @@ class PresenceSession(models.Model):
                                related_name="presence_sessions")
     makerspace = models.ForeignKey(Makerspace, on_delete=models.CASCADE)
     membership = models.ForeignKey(MakerspaceMembership, on_delete=models.PROTECT, null=True, blank=True)
-    status = models.CharField(max_length=24, choices=Status.choices, default=Status.VISITING)
+    status = models.CharField(max_length=24, choices=Status.choices, db_default=Status.VISITING, default=Status.VISITING)
     # Legacy per-space project (decision 304); kept for old rows, no longer written.
     project = models.ForeignKey("makerspaces.MemberProject", on_delete=models.SET_NULL, null=True, blank=True)
     # The account-level project the person is working on (decision 304: one global profile).
@@ -44,8 +44,8 @@ class PresenceSession(models.Model):
                                         blank=True, related_name="+")
     event_registration = models.OneToOneField("events.EventRegistration", on_delete=models.SET_NULL,
                                              null=True, blank=True, related_name="presence_session")
-    hide_on_display = models.BooleanField(default=False)
-    revision = models.PositiveIntegerField(default=1)
+    hide_on_display = models.BooleanField(db_default=False, default=False)
+    revision = models.PositiveIntegerField(db_default=1, default=1)
     expiry_reminded_at = models.DateTimeField(null=True, blank=True)
     created_via_claim_session = models.ForeignKey(
         "accounts.MemberClaimCode",

@@ -35,7 +35,7 @@ class EventFeedbackSurvey(models.Model):
     certificate_enabled = models.BooleanField(default=False)
     # Per-form switch (#71): answers keep no link to the person. Only while certificates
     # are off, because a certificate needs the attendee's identity.
-    anonymous = models.BooleanField(default=False)
+    anonymous = models.BooleanField(db_default=False, default=False)
     answered_question_ids = models.JSONField(default=list, blank=True)
     opened_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)

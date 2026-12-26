@@ -42,7 +42,7 @@ class MemberCard(ScopedPiiModelMixin, models.Model):
     # Printed on the card; per-makerspace sequence, never the QR payload.
     card_number = models.PositiveIntegerField()
     # O-B4: the number printed from the space's numbering scheme, frozen at issue (blank = legacy display).
-    number_text = models.CharField(max_length=32, blank=True, default="")
+    number_text = models.CharField(max_length=32, blank=True, db_default="", default="")
     printed_name = models.TextField(blank=True, default="")
     photo_object_key = models.CharField(max_length=300, blank=True, default="")
     photo_content_type = models.CharField(max_length=64, blank=True, default="")
@@ -70,14 +70,14 @@ class MemberCard(ScopedPiiModelMixin, models.Model):
     revoked_reason = models.CharField(max_length=32, blank=True, default="")
     # Release 2 L3: the staff reason for a revocation (scoped PII, never in audit meta),
     # the holder's public-check opt-ins, and the email cooldown stamp.
-    revoked_note = models.TextField(blank=True, default="")
+    revoked_note = models.TextField(blank=True, db_default="", default="")
     last_emailed_at = models.DateTimeField(null=True, blank=True)
-    verify_show_name = models.BooleanField(default=False)
-    verify_show_photo = models.BooleanField(default=False)
+    verify_show_name = models.BooleanField(db_default=False, default=False)
+    verify_show_photo = models.BooleanField(db_default=False, default=False)
     verify_consent_at = models.DateTimeField(null=True, blank=True)
-    verify_consent_version = models.CharField(max_length=16, blank=True, default="")
+    verify_consent_version = models.CharField(max_length=16, blank=True, db_default="", default="")
     # The holder's choice of attachment for "your card" email: the PDF, or PNG images of each side.
-    email_format = models.CharField(max_length=3, choices=(("pdf", "PDF"), ("png", "PNG")), default="pdf")
+    email_format = models.CharField(max_length=3, choices=(("pdf", "PDF"), ("png", "PNG")), db_default="pdf", default="pdf")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

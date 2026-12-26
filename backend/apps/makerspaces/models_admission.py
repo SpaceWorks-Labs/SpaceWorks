@@ -46,11 +46,11 @@ class MakerspaceMembershipSettings(models.Model):
     # How the fixed member number is printed (X12, decisions 71 and #128 C-29), e.g.
     # "TNK-{number:4}" -> TNK-0042. Tokens: {number} / {number:N} (zero-padded to N) and
     # {year} (the year the person first joined). Validated by `membership_number`.
-    member_number_pattern = models.CharField(max_length=40, blank=True, default="")
+    member_number_pattern = models.CharField(max_length=40, blank=True, db_default="", default="")
     # Consent ledger (X10): the published privacy-notice version and the purposes a member
     # may agree to, as [{"key", "label", "description"}]. Empty = no consent questions.
-    privacy_notice_version = models.CharField(max_length=64, blank=True, default="")
-    consent_purposes = models.JSONField(default=list, blank=True)
+    privacy_notice_version = models.CharField(max_length=64, blank=True, db_default="", default="")
+    consent_purposes = models.JSONField(db_default=[], default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

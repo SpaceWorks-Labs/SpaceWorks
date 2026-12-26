@@ -17,9 +17,9 @@ from apps.payments.money_model import MoneyDecimalField
 
 class Event(models.Model):
     ACCENT_CHOICES = ACCENT_CHOICES
-    version = models.PositiveIntegerField(default=1)
-    event_date_revision = models.PositiveIntegerField(default=1)
-    accent_preset = models.CharField(max_length=24, choices=ACCENT_CHOICES, blank=True, default="")
+    version = models.PositiveIntegerField(db_default=1, default=1)
+    event_date_revision = models.PositiveIntegerField(db_default=1, default=1)
+    accent_preset = models.CharField(max_length=24, choices=ACCENT_CHOICES, blank=True, db_default="", default="")
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         PUBLISHED = "published", "Published"
@@ -32,7 +32,7 @@ class Event(models.Model):
         INVITE = "invite", gettext_noop("Invited accounts")
         PARTICIPATING_ORGANIZATIONS = "participating_organizations", gettext_noop("Participating organizations")
 
-    organization_admission_blocked = models.BooleanField(default=False, editable=False)
+    organization_admission_blocked = models.BooleanField(db_default=False, default=False, editable=False)
     registration_audience = models.CharField(max_length=32, choices=RegistrationAudience.choices, default=RegistrationAudience.MEMBERS)
     category = models.ForeignKey("events.EventCategory", on_delete=models.SET_NULL, null=True, blank=True, related_name="events")
     tags = models.JSONField(default=list, blank=True)
@@ -86,8 +86,8 @@ class Event(models.Model):
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
     location = models.CharField(max_length=255, blank=True)
-    venue_address = models.CharField(max_length=500, blank=True, default="")
-    venue_map_url = models.CharField(max_length=500, blank=True, default="", validators=[validate_map_url])
+    venue_address = models.CharField(max_length=500, blank=True, db_default="", default="")
+    venue_map_url = models.CharField(max_length=500, blank=True, db_default="", default="", validators=[validate_map_url])
     location_kind = models.CharField(
         max_length=8,
         choices=LocationKind.choices,
@@ -118,11 +118,11 @@ class Event(models.Model):
     # "who can see it" (is_public); page_state takes a published page down without a
     # lifecycle change; join_url_encrypted is deployment-key ciphertext, released only to
     # confirmed registrants (events/online_delivery.py).
-    listing = models.CharField(max_length=10, choices=Listing.choices, default=Listing.LISTED)
-    page_state = models.CharField(max_length=8, choices=PageState.choices, default=PageState.LIVE)
-    delivery_mode = models.CharField(max_length=10, choices=DeliveryMode.choices, default=DeliveryMode.IN_PERSON)
-    join_url_encrypted = models.TextField(blank=True, default="")
-    show_registration_count = models.BooleanField(default=True)
+    listing = models.CharField(max_length=10, choices=Listing.choices, db_default=Listing.LISTED, default=Listing.LISTED)
+    page_state = models.CharField(max_length=8, choices=PageState.choices, db_default=PageState.LIVE, default=PageState.LIVE)
+    delivery_mode = models.CharField(max_length=10, choices=DeliveryMode.choices, db_default=DeliveryMode.IN_PERSON, default=DeliveryMode.IN_PERSON)
+    join_url_encrypted = models.TextField(blank=True, db_default="", default="")
+    show_registration_count = models.BooleanField(db_default=True, default=True)
     # Public-bucket object key for the event cover image. Managed only by the
     # dedicated image endpoints (never by the generic update path), so it is
     # deliberately absent from services.EVENT_FIELDS.

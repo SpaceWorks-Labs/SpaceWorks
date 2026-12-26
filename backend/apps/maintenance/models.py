@@ -33,7 +33,7 @@ class MaintenanceSchedule(models.Model):
     next_due = models.DateField()
     is_active = models.BooleanField(default=True)
     # Lockout (machines D6, MT5): overdue past the type's grace days blocks starting jobs.
-    blocks_use = models.BooleanField(default=False)
+    blocks_use = models.BooleanField(db_default=False, default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name="+",
@@ -81,7 +81,7 @@ class MaintenanceLog(models.Model):
     cost = MoneyDecimalField(
         max_digits=13, decimal_places=3, null=True, blank=True,
     )
-    cost_currency = models.CharField(max_length=3, blank=True, default="")
+    cost_currency = models.CharField(max_length=3, blank=True, db_default="", default="")
     parts_note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -123,8 +123,8 @@ class MaintenanceLogDocument(models.Model):
         related_name="documents",
     )
     object_key = models.CharField(max_length=500, unique=True)
-    original_filename = models.CharField(max_length=255, blank=True)
-    content_type = models.CharField(max_length=100, blank=True)
+    original_filename = models.CharField(max_length=255, blank=True, default="", db_default="")
+    content_type = models.CharField(max_length=100, blank=True, default="", db_default="")
     size_bytes = models.PositiveBigIntegerField()
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,

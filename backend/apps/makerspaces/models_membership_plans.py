@@ -38,8 +38,8 @@ class MembershipPlan(models.Model):
     loan_max_items = models.PositiveIntegerField(null=True, blank=True)
     # Decision 221(d): hours of room booking / machine-time booking each term includes,
     # used before the hourly price (`bookings.included_hours`). 0 = none.
-    included_booking_hours = models.PositiveIntegerField(default=0, validators=[MaxValueValidator(8784)])
-    included_machine_hours = models.PositiveIntegerField(default=0, validators=[MaxValueValidator(8784)])
+    included_booking_hours = models.PositiveIntegerField(db_default=0, default=0, validators=[MaxValueValidator(8784)])
+    included_machine_hours = models.PositiveIntegerField(db_default=0, default=0, validators=[MaxValueValidator(8784)])
     class Interval(models.TextChoices):
         MONTHLY = "monthly", "Monthly"
         YEARLY = "yearly", "Yearly"
@@ -66,7 +66,7 @@ class MembershipPlan(models.Model):
     renewal_retries = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(3)])
     reminder_days_before = models.JSONField(default=default_renewal_reminders, blank=True)
     reminder_days_after = models.JSONField(default=list, blank=True)
-    plan_type = models.CharField(max_length=16, choices=PlanType.choices, default=PlanType.ROLLING)
+    plan_type = models.CharField(max_length=16, choices=PlanType.choices, db_default=PlanType.ROLLING, default=PlanType.ROLLING)
     fixed_end_date = models.DateField(null=True, blank=True)
     # Null renewal price = renewals cost the same as a new term.
     renewal_amount = MoneyDecimalField(
@@ -82,16 +82,16 @@ class MembershipPlan(models.Model):
     join_mode = models.CharField(max_length=16, choices=JoinMode.choices, null=True, blank=True)
     join_order = models.CharField(max_length=16, choices=JoinOrder.choices, null=True, blank=True)  # decision 975
     application_schema = models.JSONField(null=True, blank=True, default=None, validators=[validate_application_schema])
-    late_renewal = models.CharField(max_length=16, choices=LateRenewal.choices, default=LateRenewal.BACKDATE)
+    late_renewal = models.CharField(max_length=16, choices=LateRenewal.choices, db_default=LateRenewal.BACKDATE, default=LateRenewal.BACKDATE)
     # FEAT-RENEWAL: how the plan is paid (see `PaymentMode`) and what a hand-only payer is told.
-    payment_mode = models.CharField(max_length=16, choices=PaymentMode.choices, default=PaymentMode.ONLINE_OR_HAND)
-    payment_instructions = models.TextField(blank=True, default="", max_length=1000)
+    payment_mode = models.CharField(max_length=16, choices=PaymentMode.choices, db_default=PaymentMode.ONLINE_OR_HAND, default=PaymentMode.ONLINE_OR_HAND)
+    payment_instructions = models.TextField(blank=True, db_default="", default="", max_length=1000)
     # FEAT-RENEWAL renewal conditions. The eligibility-by-smart-group seam is
     # `membership_renewal_conditions.renewal_group_eligible` (FEAT-GROUPINGS plugs in there).
-    renewal_requires_approval = models.BooleanField(default=False)
-    renewal_reask_answers = models.BooleanField(default=False)
-    renewal_reask_photo = models.BooleanField(default=False)
-    renewal_extra_grace_days = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(365)])
+    renewal_requires_approval = models.BooleanField(db_default=False, default=False)
+    renewal_reask_answers = models.BooleanField(db_default=False, default=False)
+    renewal_reask_photo = models.BooleanField(db_default=False, default=False)
+    renewal_extra_grace_days = models.PositiveSmallIntegerField(db_default=0, default=0, validators=[MaxValueValidator(365)])
     # {"target_plan_id": int, "age_at_least": int?, "after_years": int?} or null; every given condition must hold.
     renew_into = models.JSONField(null=True, blank=True, default=None)
     # FEAT-GROUPINGS seam: when set (and `membership.groupings` is on), only members matching this smart group renew
@@ -99,17 +99,17 @@ class MembershipPlan(models.Model):
     renewal_smart_group = models.ForeignKey("groupings.SmartGroup", null=True, blank=True, default=None,
                                             on_delete=models.SET_NULL, related_name="+")
     # Parity O-B3 (`billing.plan_sac`): blank = the space-wide SAC; else 4-8 digits, frozen on the GST charge.
-    sac_code = models.CharField(max_length=8, blank=True, default="")
+    sac_code = models.CharField(max_length=8, blank=True, db_default="", default="")
     # Parity O-B2 (`membership.join_photo`, `membership.join_contact_fields`): what the join form collects.
-    join_photo = models.CharField(max_length=8, choices=[("off", "Off"), ("optional", "Optional"), ("required", "Required")], default="off")
-    join_phone = models.CharField(max_length=8, choices=[("hidden", "Hidden"), ("optional", "Optional"), ("required", "Required")], default="hidden")
-    join_state = models.CharField(max_length=8, choices=[("hidden", "Hidden"), ("optional", "Optional"), ("required", "Required")], default="hidden")
+    join_photo = models.CharField(max_length=8, choices=[("off", "Off"), ("optional", "Optional"), ("required", "Required")], db_default="off", default="off")
+    join_phone = models.CharField(max_length=8, choices=[("hidden", "Hidden"), ("optional", "Optional"), ("required", "Required")], db_default="hidden", default="hidden")
+    join_state = models.CharField(max_length=8, choices=[("hidden", "Hidden"), ("optional", "Optional"), ("required", "Required")], db_default="hidden", default="hidden")
     # Public listing (X5). A plan appears on public surfaces only when `is_public`,
     # active and not archived; prices are shown with it.
-    slug = models.SlugField(max_length=80, blank=True, default="")
-    description = models.TextField(blank=True, default="")
-    sort_order = models.PositiveIntegerField(default=0)
-    is_public = models.BooleanField(default=False)
+    slug = models.SlugField(max_length=80, blank=True, db_default="", default="")
+    description = models.TextField(blank=True, db_default="", default="")
+    sort_order = models.PositiveIntegerField(db_default=0, default=0)
+    is_public = models.BooleanField(db_default=False, default=False)
     archived_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -42,8 +42,8 @@ class MakerspaceBillingSettings(models.Model):
     reminder_days_after = models.JSONField(default=reminder_after_default, blank=True)
     max_reminders = models.PositiveSmallIntegerField(default=2, validators=[MaxValueValidator(20)])
     number_prefix = models.CharField(max_length=32, blank=True, default="")
-    bill_prefix = models.CharField(max_length=32, default="BILL-")
-    payment_instructions = models.TextField(max_length=2000, blank=True, default="")
+    bill_prefix = models.CharField(max_length=32, db_default="BILL-", default="BILL-")
+    payment_instructions = models.TextField(max_length=2000, blank=True, db_default="", default="")
     legal_name = models.CharField(max_length=150, blank=True, default="")
     address = models.TextField(max_length=1000, blank=True, default="")
     tax_id = models.CharField(max_length=64, blank=True, default="")
@@ -51,11 +51,11 @@ class MakerspaceBillingSettings(models.Model):
     account_codes = models.JSONField(default=default_account_codes, validators=[validate_account_codes], blank=True)
     # Lane L5 offline collection (`billing.offline_claims`). The UPI QR is built from these
     # for the exact amount of one INR charge; a blank VPA means no QR.
-    upi_vpa = models.CharField(max_length=255, blank=True, default="")
-    upi_payee_name = models.CharField(max_length=50, blank=True, default="")
+    upi_vpa = models.CharField(max_length=255, blank=True, db_default="", default="")
+    upi_payee_name = models.CharField(max_length=50, blank=True, db_default="", default="")
     # Internal sequence, never exposed as an editable API field. Rolled back with issue.
     next_document_number = models.PositiveBigIntegerField(default=1)
-    next_bill_number = models.PositiveBigIntegerField(default=1)
+    next_bill_number = models.PositiveBigIntegerField(db_default=1, default=1)
 
     class Meta:
         constraints = [

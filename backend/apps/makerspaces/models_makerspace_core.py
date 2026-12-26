@@ -39,7 +39,7 @@ from apps.makerspaces.models import (
 
 
 from .models_public_site import PublicSiteSettings
-from .loan_context_generations import new_generations, validate_generations
+from .loan_context_generations import generations_db_default, new_generations, validate_generations
 from apps.payments.money_model import MoneyDecimalField
 from apps.makerspaces.constants import DEFAULT_FINANCIAL_YEAR_START_MONTH
 
@@ -74,7 +74,7 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
         EMAIL_UNVERIFIED = "email_unverified", gettext_noop("Email unverified")
 
     name = models.CharField(max_length=200)
-    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.MAKERSPACE)
+    kind = models.CharField(max_length=16, choices=Kind.choices, db_default=Kind.MAKERSPACE, default=Kind.MAKERSPACE)
     slug = models.SlugField(unique=True, db_index=True)
     public_code = models.CharField(
         max_length=4,
@@ -92,7 +92,7 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
     timezone = models.CharField(max_length=100, default=default_timezone, validators=[validate_timezone])
     # Phase 8 i18n: the language shared output (chat, the makerspace feed, batch PDFs) and
     # members without a preference of their own see. Codes come from the locale registry.
-    default_locale = models.CharField(max_length=16, default="en", validators=[validate_supported_locale])
+    default_locale = models.CharField(max_length=16, db_default="en", default="en", validators=[validate_supported_locale])
     country = models.CharField(max_length=2, blank=True, default="", validators=[validate_country])
     opening_hours = models.JSONField(default=dict, blank=True, validators=[validate_opening_hours])
     map_url = models.URLField(blank=True, default="", validators=[validate_google_maps_url])
@@ -120,7 +120,7 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
     # The month (1-12) the space's financial year starts; April by default (decision 71).
     # Read through `makerspaces.financial_year`, never directly.
     financial_year_start_month = models.PositiveSmallIntegerField(
-        default=DEFAULT_FINANCIAL_YEAR_START_MONTH, validators=[MinValueValidator(1), MaxValueValidator(12)],
+        db_default=DEFAULT_FINANCIAL_YEAR_START_MONTH, default=DEFAULT_FINANCIAL_YEAR_START_MONTH, validators=[MinValueValidator(1), MaxValueValidator(12)],
     )
     # Opt-in: a member whose membership terms have all expired or been cancelled is
     # refused a borrow request like a non-member. A member with no term at all is never
@@ -171,7 +171,7 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
         default=generate_publishable_key,
     )
     cors_allowed_origins = models.JSONField(default=list, blank=True)
-    loan_context_generations = models.JSONField(default=new_generations, editable=False, validators=[validate_generations])
+    loan_context_generations = models.JSONField(db_default=generations_db_default(), default=new_generations, editable=False, validators=[validate_generations])
     enabled_modules = models.JSONField(default=default_enabled_modules, blank=True)
     enabled_features = models.JSONField(default=default_enabled_features, blank=True)
     resource_limit_overrides = models.JSONField(default=dict, blank=True)
@@ -182,8 +182,8 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
     telegram_bot_token = models.CharField(max_length=1200, blank=True)
     email_provider = models.CharField(max_length=16, blank=True, choices=[
         (v, v) for v in ("", "inherit", "smtp", "resend", "postmark", "ses", "brevo", "mailgun", "sendgrid")
-    ])
-    email_provider_config = models.TextField(blank=True)
+    ], default="", db_default="")
+    email_provider_config = models.TextField(blank=True, default="", db_default="")
     smtp_host = models.CharField(max_length=200, blank=True)
     smtp_port = models.PositiveIntegerField(default=587)
     smtp_username = models.CharField(max_length=200, blank=True)
@@ -197,9 +197,9 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
     # Parity E-B8: the display name and Reply-To on every email this space sends, and proof that the space's own
     # SMTP account delivered a test message. `smtp_verified_fingerprint` is a hash of the settings that passed; any
     # edit changes the hash, so edited settings are unused until they pass again (never a stale "verified" flag).
-    email_from_name = models.CharField(max_length=120, blank=True)
-    email_reply_to = models.EmailField(blank=True)
-    smtp_verified_fingerprint = models.CharField(max_length=64, blank=True)
+    email_from_name = models.CharField(max_length=120, blank=True, default="", db_default="")
+    email_reply_to = models.EmailField(blank=True, default="", db_default="")
+    smtp_verified_fingerprint = models.CharField(max_length=64, blank=True, default="", db_default="")
     smtp_verified_at = models.DateTimeField(null=True, blank=True)
     # Per-makerspace chat webhooks (Slack, Slack-compatible Mattermost, and Discord).
     # Stored as Fernet ciphertext (or "") exactly like telegram_bot_token/smtp_password;

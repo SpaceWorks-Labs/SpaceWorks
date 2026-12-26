@@ -15,7 +15,7 @@ class EmailVerificationChallenge(models.Model):
     last_sent_at = models.DateTimeField(null=True, blank=True)
     # SECURITY-REVIEW M14: the username a NEW sign-up chose. It is claimed only when this email is
     # confirmed, so the availability check can never tell a new address from a registered one.
-    requested_handle = models.CharField(max_length=30, blank=True, default="")
+    requested_handle = models.CharField(max_length=30, blank=True, db_default="", default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

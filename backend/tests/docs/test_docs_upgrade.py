@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from tests.docs.test_people_docs import read, section
+from tests.docs.test_people_docs import ROOT, read, section
 
 GUIDE = "docs/upgrade-to-1.0.0.md"
 MENU = "1) Update to this release"
@@ -59,3 +59,42 @@ def test_the_copies_before_a_0_9_update_have_commands():
         assert command in steps, command
     assert steps.index("bundled stop backend") < steps.index("pg_dump -U") and "minio_data:/data" in read("docker-compose.prod.yml")
     assert "backup-now.sh" not in steps and steps.count("**You should see**") >= 2
+
+
+# Apps with no new migration since the 0.11.0 notes, and the last one they had. A newer file needs a row in the table.
+NO_NEW_MIGRATION = {"admin_api": "0001", "apiclients": "0010", "encryption": "0012", "printing": "0022",
+                    "roadmap": "0001", "tenant_rls": "0001", "warranty": "0005"}
+
+
+def table_faults(rows, files):
+    """What the "New migrations" table says wrongly about the migration files, one line per app."""
+    faults = []
+    for app, names in sorted(files.items()):
+        if app not in rows:
+            if NO_NEW_MIGRATION.get(app) != names[-1][:4]:
+                faults.append(f"{app}: no row, newest file is {names[-1]}")
+            continue
+        found = re.findall(r"`(\d{4}\w*)`", rows[app])
+        new = [name for name in names if name[:4] >= found[0][:4]]
+        right = f"`{new[0]}`" if len(new) == 1 else (
+            f"`{new[0][:4]}` to `{new[-1][:4]}` ({len(new)} migrations, from `{new[0]}`)") if new else "no row"
+        if rows[app] != right:
+            faults.append(f"{app}: the page says {rows[app]}, the files say {right}")
+    return faults + [f"{app}: no such app" for app in sorted(set(rows) - set(files))]
+
+
+def test_the_migrations_table_matches_the_files():
+    rows = dict(re.findall(r"^\| `(\w+)` \| (.+?) \|", section(GUIDE, "New migrations"), re.M))
+    files = {}
+    for path in sorted((ROOT / "backend/apps").glob("*/migrations/[0-9]*.py")):
+        files.setdefault(path.parts[-3], []).append(path.stem)
+    assert len(rows) > 30 and table_faults(rows, files) == []
+
+
+def test_a_table_that_fell_behind_is_found():
+    files = {"events": ["0084_a", "0085_b", "0086_c"], "shop": ["0003_d"], "warranty": ["0005_e"]}
+    good = {"events": "`0085` to `0086` (2 migrations, from `0085_b`)", "shop": "`0003_d`"}
+    assert table_faults(good, files) == []
+    for app, name in (("events", "0087_new"), ("shop", "0004_new"), ("warranty", "0006_new")):
+        assert len(table_faults(good, {**files, app: [*files[app], name]})) == 1
+    assert len(table_faults({**good, "gone": "`0001_x`"}, files)) == 1

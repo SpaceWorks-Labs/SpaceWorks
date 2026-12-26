@@ -15,15 +15,15 @@ class EventRegistration(PrivateDocumentMixin, models.Model):
     pii_document_fields = frozenset({"custom_answers"})
     pii_text_fields = frozenset({"name", "email", "phone"})
     pii_on_demand_keys = True
-    version = models.PositiveIntegerField(default=1)
-    attendance_revision = models.PositiveBigIntegerField(default=0)
+    version = models.PositiveIntegerField(db_default=1, default=1)
+    attendance_revision = models.PositiveBigIntegerField(db_default=0, default=0)
     answer_locked_at = models.DateTimeField(null=True, blank=True)
-    date_review_required = models.BooleanField(default=False)
-    credential_mode = models.CharField(max_length=8, default="legacy",
+    date_review_required = models.BooleanField(db_default=False, default=False)
+    credential_mode = models.CharField(max_length=8, db_default="legacy", default="legacy",
                                        choices=(("legacy", "Legacy"), ("v2", "Version 2"), ("inert", "Inert")))
     #: A free crew place (lane L21a, #128 C-36): never counted in capacity, never charged,
     #: never part of an order or a team. Only `contributions/crew_workflow` sets it.
-    is_crew = models.BooleanField(default=False, editable=False)
+    is_crew = models.BooleanField(db_default=False, default=False, editable=False)
     class Status(models.TextChoices):
         PENDING_APPROVAL = "pending_approval", gettext_noop("Pending approval")
         REGISTERED = "registered", "Registered"
@@ -45,7 +45,7 @@ class EventRegistration(PrivateDocumentMixin, models.Model):
     # Null preserves legacy flat-price behavior; new registrations freeze their quote.
     quoted_amount = MoneyDecimalField(max_digits=13, decimal_places=3, null=True, blank=True)
     #: The currency `quoted_amount` was quoted in (decision 2268); blank when nothing was quoted.
-    quoted_currency = models.CharField(max_length=3, blank=True, default="")
+    quoted_currency = models.CharField(max_length=3, blank=True, db_default="", default="")
     discount_amount = MoneyDecimalField(max_digits=13, decimal_places=3, default=0)
     # editable=False keeps this out of ModelForms and admin. Do not re-read it in
     # save(): register() uses save(update_fields=...) on a hot path, and no application
@@ -113,7 +113,7 @@ class EventRegistration(PrivateDocumentMixin, models.Model):
     calendar_sequence = models.PositiveIntegerField(default=0)
     calendar_updated_at = models.DateTimeField(default=timezone.now)
     cancelled_at = models.DateTimeField(null=True, blank=True)
-    status_before_cancel = models.CharField(max_length=20, blank=True, default="")
+    status_before_cancel = models.CharField(max_length=20, blank=True, db_default="", default="")
     # A tail restore must not rewrite the original registration creation time.
     waitlist_position_at = models.DateTimeField(null=True, blank=True)
     # Parity E-B5 (C22): the deadline for paying an approved/promoted/re-accepted paid place. Past it the

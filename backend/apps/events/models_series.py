@@ -27,13 +27,13 @@ class EventSeries(models.Model):
     makerspace = models.ForeignKey(
         "makerspaces.Makerspace", on_delete=models.CASCADE, related_name="event_series"
     )
-    organization_admission_blocked = models.BooleanField(default=False, editable=False)
+    organization_admission_blocked = models.BooleanField(db_default=False, default=False, editable=False)
     registration_audience = models.CharField(max_length=32, choices=(("members", "Members"), ("accounts", "Authenticated accounts"), ("invite", "Invited accounts"), ("participating_organizations", "Participating organizations")), default="members")
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     location = models.CharField(max_length=255, blank=True)
-    venue_address = models.CharField(max_length=500, blank=True, default="")
-    venue_map_url = models.CharField(max_length=500, blank=True, default="", validators=[validate_map_url])
+    venue_address = models.CharField(max_length=500, blank=True, db_default="", default="")
+    venue_map_url = models.CharField(max_length=500, blank=True, db_default="", default="", validators=[validate_map_url])
     location_kind = models.CharField(
         max_length=8, choices=(('indoor', 'Indoor'), ('outdoor', 'Outdoor'), ('other', 'Other')),
         default="other",
@@ -51,7 +51,7 @@ class EventSeries(models.Model):
     is_public = models.BooleanField(default=False)
     # Series-level "who can find" default, copied to occurrences when they are generated.
     listing = models.CharField(max_length=10, choices=(("listed", "Listed"), ("unlisted", "Unlisted")),
-                               default="listed")
+                               db_default="listed", default="listed")
     image_key = models.CharField(max_length=300, blank=True, default="")
 
     recurrence_timezone = models.CharField(max_length=64)

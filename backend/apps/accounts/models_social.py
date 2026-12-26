@@ -126,8 +126,8 @@ class PlatformSocialAuthSettings(models.Model):
     apple_team_id = models.CharField(max_length=64, blank=True, default="")
     apple_key_id = models.CharField(max_length=64, blank=True, default="")
     apple_private_key = models.TextField(blank=True, default="")
-    github_client_id = models.CharField(max_length=255, blank=True, default="")
-    github_client_secret = models.TextField(blank=True, default="")
+    github_client_id = models.CharField(max_length=255, blank=True, db_default="", default="")
+    github_client_secret = models.TextField(blank=True, db_default="", default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod

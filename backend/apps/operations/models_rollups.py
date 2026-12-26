@@ -77,7 +77,7 @@ class ReportRollupCursor(models.Model):
     # Decision 2082: the zone each run of day buckets used, oldest first, as
     # [{"from": <ISO instant or null>, "zone": <IANA name>}]. Empty: every bucket so far
     # used the deployment zone (the cursor predates local days). Append-only in effect.
-    bucket_zones = models.JSONField(default=list, blank=True)
+    bucket_zones = models.JSONField(db_default=[], default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

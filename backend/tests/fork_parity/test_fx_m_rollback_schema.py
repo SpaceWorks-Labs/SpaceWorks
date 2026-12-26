@@ -10,10 +10,19 @@ from django.db import connection, migrations
 from django.db.migrations.loader import MigrationLoader
 
 
-# The batches identified by the audit. The release-baseline check also covers
-# applications outside these batches.
+# Each application that added a column after 0.9.3, from its first migration after that release.
+# The rollback rehearsal below checks the real schema as well.
 AUDITED_BATCHES = {
-    "accounts": 65, "integrations": 61, "inventory": 15, "machines": 27, "makerspaces": 161, "shop": 7,
+    "accounts": 27, "backup": 27, "bookings": 12, "boxes": 12, "data_export": 2, "devices": 5,
+    "encryption": 8, "events": 26, "evidence": 8, "hardware_requests": 30, "integrations": 31,
+    "inventory": 15, "machines": 27, "maintenance": 4, "makerspaces": 88, "notifications": 4,
+    "operations": 14, "organizations": 4, "payments": 22, "presence": 3, "procurement": 9,
+    "shop": 7, "tenant_migration": 11, "warranty": 4,
+}
+# A default cannot express these; the named migration keeps an old insert working another way.
+FILLED_BY_TRIGGER = {
+    ("events", "eventattendancecertificate", "event"): "0115_rollback_defaults",
+    ("presence", "presencesession", "account"): "0009_rollback_defaults",
 }
 
 
@@ -21,21 +30,31 @@ def test_audited_nonnullable_added_fields_have_persistent_database_defaults():
     loader = MigrationLoader(None, load=False)
     loader.load_disk()
     # The last word on a column counts: a later migration may repair one that was released without a default.
-    final = {}
-    for (app, _name), migration in sorted(loader.disk_migrations.items()):
+    # A table made after the release has no old code that inserts into it.
+    final, new_tables = {}, set()
+    for (app, name), migration in sorted(loader.disk_migrations.items()):
         for operation in migration.operations:
             if isinstance(operation, (migrations.AddField, migrations.AlterField)):
                 final[app, operation.model_name.lower(), operation.name] = operation.field
+            elif isinstance(operation, migrations.CreateModel) and app in AUDITED_BATCHES:
+                if int(name.split("_", 1)[0]) >= AUDITED_BATCHES[app]:
+                    new_tables.add((app, operation.name.lower()))
     missing = []
     for (app, name), migration in loader.disk_migrations.items():
         if app not in AUDITED_BATCHES or int(name.split("_", 1)[0]) < AUDITED_BATCHES[app]:
             continue
         for operation in migration.operations:
-            if not isinstance(operation, migrations.AddField) or operation.field.null:
+            if not isinstance(operation, migrations.AddField):
+                continue
+            key = (app, operation.model_name.lower(), operation.name)
+            migrated = final[key]
+            if key[:2] in new_tables or migrated.many_to_many or migrated.null:
+                continue
+            if key in FILLED_BY_TRIGGER:
+                assert (app, FILLED_BY_TRIGGER[key]) in loader.disk_migrations
                 continue
             current = apps.get_model(app, operation.model_name)._meta.get_field(operation.name)
-            migrated = final[app, operation.model_name.lower(), operation.name]
-            if not migrated.has_db_default() or not current.has_db_default():
+            if not current.null and not (migrated.has_db_default() and current.has_db_default()):
                 missing.append(f"{app}.{name}: {operation.model_name}.{operation.name}")
     assert not missing, f"Add a database default for rollback compatibility: {sorted(missing)}"
 

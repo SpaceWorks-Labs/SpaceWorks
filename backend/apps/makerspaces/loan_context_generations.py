@@ -1,6 +1,7 @@
 """Internal concurrency generations for optional loan contexts."""
 from uuid import UUID, uuid4
 from django.core.exceptions import ValidationError
+from django.db.models.expressions import RawSQL
 from django.utils.translation import gettext
 
 DOMAINS = frozenset(("events", "bookings"))
@@ -8,6 +9,12 @@ DOMAINS = frozenset(("events", "bookings"))
 
 def new_generations():
     return {name: str(uuid4()) for name in sorted(DOMAINS)}
+
+
+def generations_db_default():
+    """The same shape for a row that code without this column inserts, with fresh tokens per row."""
+    pairs = ", ".join(f"'{name}', gen_random_uuid()::text" for name in sorted(DOMAINS))
+    return RawSQL(f"jsonb_build_object({pairs})", [])
 
 
 def validate_generations(value):

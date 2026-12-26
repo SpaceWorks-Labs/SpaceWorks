@@ -127,7 +127,7 @@ def test_flush_reaches_eligible_mail_beyond_contentless_rows_and_a_frozen_tenant
     assert stdout.getvalue().strip() == "retried 1, skipped 1"
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)  # the worker runs outside the producer's transaction
 def test_unimportable_fanout_job_finishes_as_dead():
     space = make_space("messages-fanout")
     intent = envelope(space, account(), key="missing-fanout-module")
@@ -135,7 +135,7 @@ def test_unimportable_fanout_job_finishes_as_dead():
                                  "state": "queued", "attempts": 0}}
     with tenant_write(space.pk):
         intent.save(update_fields=["context"])
-        assert fanout_jobs.run(intent) is False
+    assert fanout_jobs.run(intent) is False
     intent.refresh_from_db()
     assert intent.processed_at is not None
     assert (intent.context["fanout"]["state"], intent.context["fanout"]["error"]) == ("dead", "unknown_job")
@@ -161,7 +161,8 @@ def test_email_failure_history_stays_visible_after_health_recovers():
 def test_inactive_chat_with_large_failure_history_has_one_latest_error(monkeypatch):
     space = make_space("messages-chat-health")
     room = NotificationDestination.objects.create(makerspace=space, channel="telegram",
-                                                  label="Retired room", is_active=False)
+                                                  label="Retired room", is_active=False,
+                                                  telegram_chat_id="-1001")
     with tenant_write(space.pk):
         NotificationDeliveryLog.objects.bulk_create([
             NotificationDeliveryLog(makerspace=space, destination=room, channel="telegram", feature="hardware_requests",

@@ -11,6 +11,7 @@ from apps.accounts.models import StaffInvitation
 from apps.integrations.models import EmailLog
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_install import ModuleInstallError
+from apps.makerspaces.module_registry import default_enabled_module_keys
 from apps.space_controls import schedule_mail, tasks
 from apps.space_controls.held_mail import release_held_mail
 from apps.space_controls.models import PlatformAnnouncement, SpaceControlState
@@ -34,6 +35,10 @@ def test_announcement_with_past_end_and_default_start_returns_field_error():
 def test_hosting_approval_continues_when_email_install_is_refused(monkeypatch):
     from apps.makerspaces import module_install
 
+    # Test spaces start with every module; a hosted space starts with the real opt-in set, without Email.
+    modules = Makerspace._meta.get_field("enabled_modules")
+    monkeypatch.setattr(modules, "default", default_enabled_module_keys)
+    monkeypatch.delitem(modules.__dict__, "_get_default", raising=False)
     row, _ = public_row()
     install = module_install.install_module
 

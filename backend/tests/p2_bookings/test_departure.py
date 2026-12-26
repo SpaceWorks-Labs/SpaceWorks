@@ -86,7 +86,7 @@ def test_issue_list_and_resolve_scoped_to_reservation_authority():
     assert resolved.status_code == 200 and resolved.json()["resolved_at"]
     assert client_for(w.manager).get(url).json()["open_count"] == 0
     assert client_for(w.manager).get(url, {"status": "resolved"}).json()["count"] == 1
-    assert client_for(w.member).get(url).status_code == 403
+    assert client_for(w.member).get(url).status_code == 404  # no staff standing here (593(1))
     rows = client_for(w.manager).get(reverse("admin-space-booking-list", kwargs={"pk": w.space.pk})).json()["results"]
     assert rows[0]["departures"][0]["remark"] == "Door code wrong" and rows[0]["open_issue_id"] is None
     assert Booking.objects.get(pk=w.booking.pk).departed_at is not None

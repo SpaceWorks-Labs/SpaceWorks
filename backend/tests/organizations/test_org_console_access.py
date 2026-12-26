@@ -85,6 +85,10 @@ def test_org_staff_login_rejects_inactive_authority(blocked_by):
         makerspace.save(update_fields=["archived_at"])
 
     response = login(user, makerspace)
+    if blocked_by == "makerspace":
+        # An archived space's address is no longer one of our pages; the account still signs in elsewhere.
+        assert response.status_code == 403
+        response = login(user)
     assert response.status_code == 200
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")

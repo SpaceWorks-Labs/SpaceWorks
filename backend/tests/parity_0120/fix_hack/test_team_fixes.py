@@ -68,7 +68,7 @@ def test_decline_is_a_member_route_the_leader_gets_and_others_do_not(monkeypatch
                                finder_intro="", skills=[], eligibility_issue=False, roster_hash="", memberships=rows,
                                event=SimpleNamespace(makerspace=object()))
 
-    config = SimpleNamespace(team_mode="individual_then_team")
+    config = SimpleNamespace(team_mode="individual_then_team", team_lock_at=None)
     leader = team_projection.project_team(team(), actor=SimpleNamespace(pk=10), config=config)
     assert "decline" in leader["allowed_actions"] and "accept" in leader["allowed_actions"]
     member = team_projection.project_team(team(), actor=SimpleNamespace(pk=11), config=config)

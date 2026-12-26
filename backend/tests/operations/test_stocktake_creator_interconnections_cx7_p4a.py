@@ -5,13 +5,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.managed_hosting.extra_quotas import ExtraQuotaReached
 from apps.operations import reminder_sweeper
 from apps.operations.models import StocktakeSchedule, StocktakeSession
 from apps.operations.models_reminders import ReminderSchedule
 from apps.operations.services_stocktake_workflow import create_stocktake
 from tests.inventory.test_creator_limit_concurrency_cx7 import callers
 from tests.limits_0120.creator_races_cx7 import race_creators
-from tests.operations.test_scheduled_stocktake_quota_cx7 import dispatch, world
+from tests.operations.test_scheduled_stocktake_quota_cx7 import dispatch, skipped, world
 from tests.return_helpers import make_member
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_inventory, pytest.mark.area_stocktake]
@@ -24,14 +25,22 @@ def test_manual_and_scheduled_creators_race_for_one_monthly_slot(settings):
     settings.MANAGED_PLANS_ENABLED = False
     space, schedules = world()
     actor = make_member("p4a-count-manager", space)
-    assert race_creators(lambda index: create_stocktake(actor, space, {"notes": "Manual"})
-                         if index == 0 else dispatch(space, schedules[0])) == [
-                             (201, "created"), (409, "stocktake_sessions_monthly_quota_reached")]
+    def create(index):
+        if index == 0:
+            return create_stocktake(actor, space, {"notes": "Manual"})
+        # The worker does not raise at the limit: it skips the occurrence and says so in its result.
+        result = dispatch(space, schedules[0])
+        if result is not None and result.scheduled is False:
+            raise ExtraQuotaReached("stocktake_sessions_monthly", 1)
+
+    assert race_creators(create) == [(201, "created"), (409, "stocktake_sessions_monthly_quota_reached")]
     assert StocktakeSession.objects.filter(makerspace=space).count() == 1
     assert AuditLog.objects.filter(makerspace=space, action__in=["stocktake.created", "stocktake.scheduled"]).count() == 1
     schedules[0].refresh_from_db()
     scheduled_won = StocktakeSession.objects.filter(makerspace=space, notes=schedules[0].name).exists()
-    assert (schedules[0].next_due > schedules[1].next_due) is scheduled_won
+    # A skipped occurrence is over too, so the schedule moves on whichever creator won.
+    assert schedules[0].next_due > schedules[1].next_due
+    assert skipped(space) == ([] if scheduled_won else ["stocktake_sessions_monthly_quota_reached"])
 
 
 @pytest.mark.django_db(transaction=True)

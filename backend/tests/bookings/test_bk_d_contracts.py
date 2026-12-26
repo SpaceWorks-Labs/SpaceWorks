@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from drf_spectacular.generators import SchemaGenerator
 
+from apps.core.lock_order import lock_makerspaces
 from apps.data_export.classification import EXPORTED_MODEL_FIELDS
 from apps.data_export.datasets import DATASET_SPECS
 from apps.data_export.references import USER_EDGES
@@ -62,8 +63,14 @@ def test_bookings_purge_preserves_other_domain_sources(monkeypatch):
     tenant, manager, sender, resource, grant, user, booking = fixture(monkeypatch)
     campaign, delivery, log = queued(resource, sender)
     other = EmailLog.objects.create(makerspace=tenant, to_email=user.email, subject="Other domain", source_kind="event_broadcast")
-    from apps.makerspaces.module_purge_collectors_single_model import bookings_delete
+    from apps.makerspaces.module_purge_collectors_single_model import (
+        bookings_delete, lock_booking_parents, lock_booking_rows,
+    )
     with transaction.atomic(), connection.cursor() as cursor:
+        # The purge holds the space, its resources and its bookings before any collector runs.
+        lock_makerspaces((tenant.pk,), role="write")
+        lock_booking_parents(tenant)
+        lock_booking_rows(tenant)
         cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
         bookings_delete(tenant, cursor)
     assert not type(campaign).objects.filter(pk=campaign.pk).exists()

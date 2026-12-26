@@ -7,7 +7,7 @@ from apps.makerspaces.membership_admission_settings import AdmissionError
 from apps.makerspaces.membership_join_units import apply_request_unit, record_request_unit, resolve_join_unit
 from apps.makerspaces.models import ImportedMember, MembershipRequest, MembershipUnit
 from apps.makerspaces.models_member_units import ImportedMemberUnit, PlanUnit
-from tests.makerspaces.l4_helpers import features_off, plan
+from tests.makerspaces.l4_helpers import features_off, features_on, plan
 from tests.makerspaces.test_membership_j1 import user
 from tests.parity_0120.o_b1.helpers import community_member, tree, units_space
 
@@ -16,6 +16,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 def test_explicit_code_beats_the_invite_unit_which_beats_the_existing_unit():
     space, boss = units_space("ob1-join-precedence")
+    features_on(space, "admission_tools")  # invite links are an admission tool
     south, kochi, north = tree(boss, space)
     member = community_member(space, "ob1-join-member")
     assign.assign_member_unit(boss, member, north.pk)

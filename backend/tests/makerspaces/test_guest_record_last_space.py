@@ -84,3 +84,25 @@ def test_a_third_space_keeps_the_record_until_it_is_gone(probe, guest):  # noqa:
     assert account_purge.purge_deleted_accounts()["purged"] == 0
     last.delete()
     assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_refund_of_the_pass_the_approval_ends_keeps_the_record_until_it_is_settled(probe, guest):  # noqa: F811
+    from apps.payments.models import Payment, RefundCase
+    GuestPass.objects.filter(pk=guest.live.pk).update(kind=GuestPass.Kind.DAY)
+    Payment.objects.create(
+        makerspace=guest.space, member=guest.holder, subject_type=Payment.SubjectType.GUEST_PASS, subject_id=guest.live.pk,
+        amount="12.00", currency="usd", created_by=guest.staff)
+    Payment.objects.filter(subject_id=guest.live.pk).update(status=Payment.Status.PAID_ONLINE)
+    assert _erase_in(guest, guest.space).deletion_requested_at is None
+    assert RefundCase.objects.filter(status="open").count() == 1
+    assert account_purge.purge_deleted_accounts()["purged"] == 0
+    # Also when the purge was set first and the case opened afterwards.
+    User.objects.filter(pk=guest.holder.pk).update(
+        is_active=False, deletion_username="deleted_guest_x", deletion_requested_at=timezone.now(),
+        deletion_purge_after=timezone.now())
+    assert account_purge.purge_deleted_accounts()["purged"] == 0
+    guest.holder.refresh_from_db()
+    assert guest.holder.is_active and guest.holder.email
+    RefundCase.objects.update(status="declined")
+    assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}

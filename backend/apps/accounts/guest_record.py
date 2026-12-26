@@ -28,7 +28,8 @@ def only_known_to(user, makerspace_ids):
     """A walk-in contact without a sign-in that no space outside ``makerspace_ids`` and no organization still knows.
 
     A space that erased the person since and wrote nothing new about them does not know them any more. An organization
-    records no erasure, so its membership always counts."""
+    records no erasure, so its membership always counts. Open business in any space, ``makerspace_ids`` included, keeps the
+    record: ending a paid pass opens a refund, and the person must still be reached about it."""
     from apps.accounts.account_deletion_discovery import alias_tenant_ids, organization_ids
     from apps.accounts.guest_rows import knows_again
     from apps.events.profile_photos.purge_scope import purge_dependency_scope
@@ -41,11 +42,18 @@ def only_known_to(user, makerspace_ids):
         binding = current()
         if binding is not None and not binding.capability:
             return False  # only some spaces are visible: never read that as "nobody else"
-        if organization_ids(user):
+        if organization_ids(user) or _open_business(user):
             return False
         others = alias_tenant_ids(user) - makerspace_ids
         erased = _erased_at(user) if others else {}
         return all(space in erased and not knows_again(user, space, erased[space]) for space in sorted(others))
+
+
+def _open_business(user):
+    """A charge, refund, loan, booking or job of the person is open in some space."""
+    from apps.accounts.account_deletion_blockers import open_obligations
+    from apps.accounts.staff_identity import actor_ids_for
+    return any(open_obligations(sorted(actor_ids_for(user)), timezone.now()).values())
 
 
 def _approved():

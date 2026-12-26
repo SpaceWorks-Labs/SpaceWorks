@@ -40,14 +40,13 @@ def _since(model, path, when):
 
 
 def knows_again(user, makerspace_id, when):
-    """True when the space holds a live pass, an open obligation or any row about the person made after ``when``."""
-    from apps.accounts.account_deletion_blockers import obligations_in_space
+    """True when the space holds a live pass or any row about the person made after ``when``."""
     from apps.accounts.account_deletion_discovery import address_tenant_ids, aliases, owned_rows
     from apps.makerspaces.models import GuestPass
 
     accounts = aliases(user)
     passes = GuestPass.objects.filter(makerspace_id=makerspace_id, holder__in=accounts, status__in=GuestPass.LIVE_STATUSES)
-    if (passes.exists() or obligations_in_space([user], makerspace_id).get(user.pk)):
+    if passes.exists():
         return True
     for account in accounts:
         if makerspace_id in address_tenant_ids(account):

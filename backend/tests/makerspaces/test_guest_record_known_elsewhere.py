@@ -36,7 +36,7 @@ def _holder(**changes):
 @pytest.fixture
 def rows(monkeypatch):
     """Spaces 4 and 5 hold rows of the person. As with row security, a scope shows only its own rows."""
-    known = SimpleNamespace(spaces={4, 5}, approved={4}, decided=NOW, organizations=set(), erased={}, again=set(),
+    known = SimpleNamespace(spaces={4, 5}, approved={4}, decided=NOW, organizations=set(), erased={}, again=set(), owed=False,
                             restored=[], progress=[])
 
     def seen(_user):
@@ -49,6 +49,7 @@ def rows(monkeypatch):
         filter=lambda **_kw: SimpleNamespace(exists=lambda: False)))
     monkeypatch.setattr(guest_record, "_deciding_spaces", lambda user: (
         known.approved if user.deletion_requested_at == known.decided else set()))
+    monkeypatch.setattr(guest_record, "_open_business", lambda _user: known.owed)
     monkeypatch.setattr(guest_record, "_erased_at", lambda _user: known.erased)
     monkeypatch.setattr(guest_rows, "knows_again", lambda _user, space, _when: space in known.again)
     monkeypatch.setattr(guest_record.audit, "record", lambda *_a, **kw: known.restored.append(kw["meta"]))
@@ -87,7 +88,7 @@ def test_a_space_that_got_to_know_the_person_since_calls_the_purge_off(rows):
 
 @pytest.mark.parametrize("change, kept", [
     ({"spaces": {4}}, False), ({"spaces": set(), "approved": set()}, False),  # the approving space itself is gone
-    ({"spaces": {4}, "organizations": {2}}, True),
+    ({"spaces": {4}, "organizations": {2}}, True), ({"spaces": {4}, "owed": True}, True),  # a refund of the space itself
     ({"spaces": {4}, "approved": set()}, True)])
 def test_the_purge_goes_on_only_when_nobody_else_knows_the_person(rows, change, kept):
     vars(rows).update(change)

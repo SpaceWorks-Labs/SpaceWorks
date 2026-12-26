@@ -68,6 +68,7 @@ class MachineLeadTests(SimpleTestCase):
                 patch.object(views_public, "get_public_makerspace", return_value=space),
                 patch.object(views_public, "require_public_surface"),
                 patch.object(views_public, "require_module_for_servable"),
+                patch.object(views_public, "public_kinds", return_value=[]),
                 patch.object(views_public, "annotate_machine_usage", return_value=Mock()) as annotate,
                 patch.object(views_public, "apply_q") as apply,
             ):

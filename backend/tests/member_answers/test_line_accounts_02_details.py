@@ -68,6 +68,7 @@ def test_save_details_accepts_text_when_the_join_form_also_requires_a_file():
     assert store.durable_answers(member) == {"why": "I make things"}
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself revokes the membership inside the request.")
 def test_details_put_refuses_a_membership_revoked_after_the_initial_read(monkeypatch):
     space, _, user, member = make_world("details-revoked")
     save = services.save_details

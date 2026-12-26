@@ -220,6 +220,7 @@ def test_retry_endpoint_rejects_non_failed_and_redacted_logs():
     assert client.post(retry_url(redacted)).status_code == 400
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@pytest.mark.allow_unadmitted_write(reason="The stand-in for the mail delivery saves the row itself.")
 def test_deliver_email_task_releases_lock_before_smtp(monkeypatch):
     makerspace = make_space("email-async-lock-release")
     log = EmailLog.objects.create(

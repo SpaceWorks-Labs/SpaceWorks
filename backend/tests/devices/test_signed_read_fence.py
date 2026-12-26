@@ -219,6 +219,7 @@ DISCOVERY = ("adapter-bindings", "adapter-config", "adapter-time")
 
 @pytest.mark.parametrize("route", READ_ROUTES)
 @pytest.mark.parametrize("state", ("suspended", "archived"))
+@pytest.mark.allow_unadmitted_write(reason="The test itself closes the space inside the request.")
 def test_signed_get_refuses_when_the_tenant_stops_serving_after_signature(route, state, monkeypatch):
     case, args, query, _, _ = prepare_read(route)
 

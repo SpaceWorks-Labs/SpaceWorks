@@ -23,6 +23,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.mark.parametrize("owner_state", ["sent", "retrying", "reserved", "refused", "disabled"])
+@pytest.mark.allow_unadmitted_write(reason="The test itself switches the space's mail off during the send.")
 def test_matrix_change_cannot_replace_existing_envelope_email_owner(
         document, document_mail, lane, settings, monkeypatch, owner_state,
         django_capture_on_commit_callbacks, mailoutbox):

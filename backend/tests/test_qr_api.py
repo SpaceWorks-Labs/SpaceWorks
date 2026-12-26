@@ -129,6 +129,7 @@ def test_admin_can_create_scan_and_revoke_box_qr():
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.allow_unadmitted_write(reason="The test itself moves the label inside the request.")
 def test_revoke_rechecks_the_qr_makerspace_after_locking(monkeypatch):
     from apps.core import lock_order
 
@@ -155,6 +156,7 @@ def test_revoke_rechecks_the_qr_makerspace_after_locking(monkeypatch):
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.allow_unadmitted_write(reason="The test itself makes the space read-only inside the request.")
 def test_revoke_rechecks_read_only_after_makerspace_lock(monkeypatch):
     from django.utils import timezone
 

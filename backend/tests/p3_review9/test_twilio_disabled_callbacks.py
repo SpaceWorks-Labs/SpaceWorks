@@ -117,6 +117,7 @@ def test_disabled_callbacks_keep_signature_and_installation_binding(twilio_wa, k
     assert wa.endpoint.revoked_at is None and wa.delivery.state == "retrying"
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself rotates the channel inside the request.")
 def test_rotation_between_authentication_and_lock_rejects_callback(twilio_wa, monkeypatch):
     from apps.integrations.notification_wa_twilio import TwilioWhatsAppProvider
     wa = twilio_wa

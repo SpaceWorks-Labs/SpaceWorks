@@ -205,6 +205,7 @@ def test_p09_explicit_add_units_requires_a_valid_key():
     assert not product.assets.exists()
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself revokes the role inside the request.")
 def test_t06_conversion_rechecks_authority_after_the_view_admits_the_actor(monkeypatch):
     space, actor, client, product = world(False)
     original = tracking_conversion.require_module_locked

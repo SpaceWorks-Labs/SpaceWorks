@@ -13,6 +13,7 @@ from tests.return_helpers import authenticated_client, make_product, make_space
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.allow_unadmitted_write(reason="The test itself archives the product inside the request.")
 def test_edit_only_linked_use_ack_survives_immediate_archive(monkeypatch):
     maker = make_space("linked-use-edit-only")
     maker.enabled_features = sorted(set(maker.enabled_features or []) | {"inventory.consumables"})

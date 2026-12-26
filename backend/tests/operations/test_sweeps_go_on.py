@@ -191,3 +191,29 @@ def test_expired_exports_and_backups(worked):
     assert exports.purge_expired_exports_task.run()["deleted"] == 2
     assert backups.purge_expired_archives() == 1
     assert worked.seen == [1, 2, 1, 3, 1, 4]
+
+
+def test_a_move_notice_that_fails_leaves_the_other_notices_going(worked):
+    from unittest.mock import MagicMock
+
+    from apps.tenant_migration import selfhost_move_recovery as recovery
+    moves = [MagicMock(pk=pk) for pk in (1, 2)]
+
+    class Stuck(Rows):
+        def values_list(self, *args, **kwargs):
+            return Row(iterator=lambda **options: [(1, 1), (2, 2)])
+
+        def first(self):
+            return moves[len(marked)]
+    marked = []
+    worked.patch(recovery, "SelfHostMoveRequest", Row(objects=Stuck()))
+    worked.patch(recovery, "interrupted", lambda *args: None)
+    worked.patch(recovery, "transaction", Row(atomic=nullcontext, on_commit=lambda run: None))
+    worked.patch(recovery, "try_acquire_exclusive", lambda space_id: True)
+    worked.patch(recovery, "lock_makerspace_rows", lambda *args, **kwargs: Row(first=lambda: object()))
+    worked.patch(recovery, "export_output_path", lambda *args: None)
+    worked.patch(recovery.audit, "record", lambda *args, **kwargs: None)
+    worked.patch(recovery, "release_run_of", lambda space_id, attempt: marked.append(space_id))
+    worked.patch("apps.tenant_migration.selfhost_move_notifications.notify_status", worked.step)
+    assert recovery.fail_interrupted_selfhost_move_exports() == 2
+    assert worked.seen == [1, 2]

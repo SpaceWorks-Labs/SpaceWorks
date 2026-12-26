@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import { useState, type InputHTMLAttributes } from "react";
 import { boxText, typedNumberOrNaN } from "../../lib/typedNumber";
 
 /**
@@ -16,8 +16,18 @@ export const numberFromInput = (raw: string) => typedNumberOrNaN(raw, 6, "en-US"
 export function NumberInput({ value, onChange, className = "desk-input", ...rest }:
   Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & { value: number; onChange: (value: number) => void }) {
   const blank = Number.isNaN(value);
+  const [typed, setTyped] = useState("");
   return <input {...rest} className={className} type="number" required aria-invalid={blank || rest["aria-invalid"]} data-number-blank={blank ? "" : undefined}
-    value={blank ? "" : value} onChange={event => onChange(numberFromInput(boxText(event.target)))} />;
+    value={shownText(typed, value, blank ? "" : value)} onChange={event => { setTyped(event.target.value); onChange(numberFromInput(boxText(event.target))); }} />;
+}
+
+/**
+ * What the box shows: the person's own text while it still means the value the draft holds, so a refused "1e3" stays
+ * on screen to be corrected instead of the box emptying itself (line-web-04b r5 F5); otherwise the draft's value.
+ */
+function shownText(typed: string, value: number | null, otherwise: string | number) {
+  const meant = typed.trim() === "" ? (value === null ? null : Number.NaN) : numberFromInput(typed);
+  return Object.is(meant, value) ? typed : otherwise;
 }
 
 /**
@@ -28,8 +38,10 @@ export function NumberInput({ value, onChange, className = "desk-input", ...rest
 export function OptionalNumberInput({ value, onChange, className = "desk-input", ...rest }:
   Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & { value: number | null; onChange: (value: number | null) => void }) {
   const bad = typeof value === "number" && Number.isNaN(value);
+  const [typed, setTyped] = useState("");
   return <input {...rest} className={className} type="number" aria-invalid={bad || rest["aria-invalid"]} data-number-blank={bad ? "unreadable" : undefined}
-    value={value === null || bad ? "" : value} onChange={event => {
+    value={shownText(typed, value, value === null || bad ? "" : value)} onChange={event => {
+      setTyped(event.target.value);
       const text = boxText(event.target);
       onChange(text.trim() === "" ? null : numberFromInput(text));
     }} />;

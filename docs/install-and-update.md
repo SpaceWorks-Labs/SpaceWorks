@@ -86,7 +86,7 @@ sha256sum --check --ignore-missing SHA256SUMS      # on macOS: shasum -a 256 -c
 
 ### Step by step
 
-1. **Check the machine.** 64-bit (x86_64 or arm64) Linux with root or `sudo`; at least 2 GB RAM (4 GB recommended; the installer warns), and 3 GB more if you run
+1. **Check the machine.** 64-bit (x86_64 or arm64) Linux with root or `sudo`; at least 2 GB RAM with 2 GB of swap space (4 GB RAM recommended; the installer warns), and 3 GB more if you run
    [Events on a public domain](events/operations.md), because setup then adds a virus scanner; 10 GB free disk;
    `curl`, `tar`, `bash` and Python 3.10+ (the installer offers to install Python on
    Debian/Ubuntu/Fedora); outbound access to `github.com`, `api.github.com` and `ghcr.io`. Docker and
@@ -187,6 +187,7 @@ flowchart TD
 | `Release X predates this installer` | `--version` named a release older than 1.0.0; pin a newer one or omit `--version`. |
 | `Refusing ...: ... is installed and upgrades are forward-only` | Choose a newer release or run `scripts/update.sh --rollback`. |
 | `The settings or a server file changed since they were last applied` | `.env` or a server file was changed by hand. Run the command it prints. It names the whole path of `apply-settings.sh`, so it works in every folder. It also works while the app is stopped, and starts it. |
+| `The database setup was stopped, most likely because it ran out of memory` | Set a higher `SPACEWORKS_MIGRATION_MEM_LIMIT` in `.env`, as the message shows. With less than 4 GB of RAM, also add 2 GB of swap space. Then run the same command again. |
 | `An update did not finish` | Run the installer again and choose **1**. It goes on where the update stopped; see [An update that was interrupted](update-recovery.md#an-update-that-was-interrupted). |
 | `rollback_backup_unverified` | Check that the verified backup and matching host snapshot from the latest update are present and intact. |
 | `TCP port N is already in use` | Stop the program holding it (`sudo ss -ltnp 'sport = :N'`), or choose the own-reverse-proxy HTTPS option (port 8080). |

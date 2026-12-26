@@ -185,11 +185,11 @@ ensure_station_pepper; ensure_restore_key || die 'Could not make the restore key
 checkpoint_install environment; deployment_services
 if [[ "$BUILD_FROM_SOURCE" == 1 ]]; then
   say "Building and starting the app from source. The database is built on this first start; that can take up to 45 minutes and is not stuck. Progress: bash scripts/spaceworks-compose.sh bundled logs -f migrate"
-  ${COMPOSE[@]+"${COMPOSE[@]}"} up -d --build
+  ${COMPOSE[@]+"${COMPOSE[@]}"} up -d --build || { explain_migration_memory; die 'The app did not start; see the message above.'; }
 else
   say "Pulling release images. The database is built on this first start; that can take up to 45 minutes and is not stuck. Progress: bash scripts/spaceworks-compose.sh bundled logs -f migrate"
   ${COMPOSE[@]+"${COMPOSE[@]}"} pull
-  ${COMPOSE[@]+"${COMPOSE[@]}"} up -d
+  ${COMPOSE[@]+"${COMPOSE[@]}"} up -d || { explain_migration_memory; die 'The app did not start; see the message above.'; }
 fi
 
 # The deployment operation lock must be the same inode for backend, worker, beat and

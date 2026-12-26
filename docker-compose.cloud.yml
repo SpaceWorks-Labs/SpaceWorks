@@ -265,7 +265,7 @@ services:
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/host-state
   migrate:
     <<: *app-security
-    mem_limit: ${SPACEWORKS_MIGRATION_MEM_LIMIT:-768m}
+    mem_limit: ${SPACEWORKS_MIGRATION_MEM_LIMIT:-1536m}
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     environment:
       <<: *app-env

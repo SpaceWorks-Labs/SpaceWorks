@@ -81,7 +81,7 @@ The install log is `/opt/spaceworks/install.log`. Run the same command again to 
 
 ### What you need to run it
 
-- A **64-bit Linux server**; the installer can install Docker for you. A Mac cannot be the server. It needs at least 2 GB of RAM (4 GB recommended), and 3 GB more if you run [Events on a public domain](docs/events/operations.md), because setup then adds a virus scanner. See [Quick install](docs/hosting/quick-install.md#before-you-start).
+- A **64-bit Linux server**; the installer can install Docker for you. A Mac cannot be the server. It needs at least 2 GB of RAM with 2 GB of swap space (4 GB of RAM recommended), and 3 GB more if you run [Events on a public domain](docs/events/operations.md), because setup then adds a virus scanner. See [Quick install](docs/hosting/quick-install.md#before-you-start).
 - A **domain for HTTPS** on a public site; a local trial can use localhost. See [hosting](docs/choose-your-hosting.md).
 - An **email provider** for sign-in codes, invitations and mail, configured through SMTP or a supported provider. See [email setup](docs/install-and-update.md#hybrid-setup-outside-database-redis-storage-and-email).
 - **Optional external object storage**: use your S3-compatible provider, or keep the bundled Silo storage for uploads and evidence. See [storage choices](docs/self-hosting.md#api-only-and-external-storage).
@@ -354,7 +354,7 @@ It shows one summary and **changes nothing until you confirm**; then it installs
   `--version X.Y.Z` (or `SPACEWORKS_VERSION=X.Y.Z`) installs a specific release; `--uninstall` removes
   the services and keeps your data; `--help` lists every option.
 
-You need a 64-bit (x86_64 or arm64) machine with at least 2 GB of RAM (4 GB recommended, and 3 GB more for the Events virus scanner) and 10 GB of free disk, and internet access to `github.com`, `api.github.com` and `ghcr.io`. Run the same command again later to open the menu: **update** (it backs up the database first), **change areas**, **roll back** and more. An older version is never installed over a newer one. A GitHub Actions runner on your server can deploy each new release automatically.
+You need a 64-bit (x86_64 or arm64) machine with at least 2 GB of RAM with 2 GB of swap space (4 GB of RAM recommended, and 3 GB more for the Events virus scanner) and 10 GB of free disk, and internet access to `github.com`, `api.github.com` and `ghcr.io`. Run the same command again later to open the menu: **update** (it backs up the database first), **change areas**, **roll back** and more. An older version is never installed over a newer one. A GitHub Actions runner on your server can deploy each new release automatically.
 
 | Read this | When you want to |
 | --- | --- |

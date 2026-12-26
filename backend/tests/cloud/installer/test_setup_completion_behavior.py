@@ -125,3 +125,14 @@ compose() {{ [[ "$*" != pull ]] || {{ echo 'download failed' >&2; return 18; }};
         subprocess.run([sys.executable, str(ROOT / "scripts/installer/private_files.py"), "secure", str(tmp_path / ".env")], check=True)
     resumed = subprocess.run([*state, "validate", *identity], capture_output=True, text=True, timeout=30)
     assert resumed.returncode == 0, resumed.stderr
+
+
+@pytest.mark.parametrize("state, explained", [("137 true", True), ("1 false", False)])
+def test_setup_says_when_the_database_setup_ran_out_of_memory(tmp_path, state, explained):
+    fails = f"""compose() {{ case "$*" in pull) ;; 'ps -a -q migrate') echo container ;; *) return 1 ;; esac; }}
+docker() {{ echo '{state}'; }}
+"""
+    result = setup_completion(tmp_path, storage="bundled", overrides=fails)
+    assert result.returncode == 1, result.stderr
+    assert ("SPACEWORKS_MIGRATION_MEM_LIMIT=" in result.stderr) == explained
+    assert "The app did not start" in result.stderr

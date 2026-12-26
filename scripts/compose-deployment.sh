@@ -167,6 +167,24 @@ deployment_services() {
   [[ "$(deployment_value SPACEWORKS_STORAGE)" == external ]] || RUN_ONCE_SERVICES+=(createbuckets)
 }
 
+# Called after a failed start. Docker stops a container that needs more memory than it may use with code 137;
+# by itself Compose only shows that number.
+explain_migration_memory() {
+  local container state limit
+  container="$("${COMPOSE[@]}" ps -a -q migrate 2>/dev/null)" && [[ -n "$container" ]] || return 0
+  state="$(docker inspect --format '{{.State.ExitCode}} {{.State.OOMKilled}}' "$container" 2>/dev/null)" || return 0
+  [[ "$state" == '137 '* || "$state" == *' true' ]] || return 0
+  limit="$(deployment_value SPACEWORKS_MIGRATION_MEM_LIMIT)" || limit=''
+  cat >&2 <<EOF
+
+The database setup was stopped, most likely because it ran out of memory (exit code ${state%% *}).
+It may use ${limit:-1536m}. To give it more, set a higher value in $ROOT/.env, for example:
+  SPACEWORKS_MIGRATION_MEM_LIMIT=2560m
+On a server with less than 4 GB of memory, also add 2 GB of swap space.
+Then run the same command again.
+EOF
+}
+
 # Settings can be applied while the app is stopped: the installed release is then the recorded one.
 installed_release_tag() {
   local tag

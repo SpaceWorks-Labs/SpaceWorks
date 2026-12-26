@@ -64,7 +64,7 @@ To read the script before running it, download it first (`curl -fsSLo install.sh
 ## Before you start
 
 - 64-bit (x86_64 or arm64) Linux with root or `sudo`.
-- At least 2 GB RAM (4 GB recommended) and 10 GB free disk.
+- At least 2 GB RAM with 2 GB of swap space (4 GB RAM recommended) and 10 GB free disk.
 - **3 GB more RAM if you run Events on a public domain.** Setup then adds a virus scanner (ClamAV) for uploaded
   files. Quick setup adds it only when the server has at least 5 GiB of free memory; otherwise it leaves the scanner
   off and says so. To choose yourself, answer **n** to quick setup and pick `bundled`, `external` or `none` at the

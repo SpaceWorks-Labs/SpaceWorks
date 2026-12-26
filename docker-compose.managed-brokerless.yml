@@ -116,7 +116,7 @@ services:
     command: ["--role", "cron", "python", "-m", "scripts.run_cloud_role", "scheduler"]
   release:
     <<: *service
-    mem_limit: ${SPACEWORKS_MIGRATION_MEM_LIMIT:-768m}
+    mem_limit: ${SPACEWORKS_MIGRATION_MEM_LIMIT:-1536m}
     profiles: [release]
     restart: "no"
     command: ["--role", "migrate", "python", "-m", "scripts.run_cloud_role", "release"]

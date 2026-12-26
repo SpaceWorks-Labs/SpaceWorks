@@ -142,7 +142,7 @@ EOF
   MIN_FREE_KB="${SPACEWORKS_MIN_FREE_KB:-10485760}"
   [ "$free_kb" -ge "$MIN_FREE_KB" ] || fail "At least $((MIN_FREE_KB / 1048576)) GB of free disk is needed; $probe has $((free_kb / 1024)) MB."
   ram_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
-  [ "${ram_kb:-0}" -ge 2000000 ] || warn 'Less than 2 GB of RAM detected; SpaceWorks may run slowly or fail to start.'
+  [ "${ram_kb:-0}" -ge 2000000 ] || warn 'Less than 2 GB of RAM detected; SpaceWorks may run slowly or fail to start. Have at least 2 GB of swap space too.'
   if [ ! -f "$INSTALL_DIR/.spaceworks-version" ]; then
     for port in 80 443; do
       if { command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | awk '{print $4}' | grep -Eq "[:.]$port\$"; } \

@@ -170,12 +170,12 @@ prepare_update_runtime() {
   if (("${#infrastructure[@]}")); then
     "${COMPOSE[@]}" up -d --wait "${infrastructure[@]}" || return
   fi
-  "${COMPOSE[@]}" up -d "${jobs[@]}" || return
+  "${COMPOSE[@]}" up -d "${jobs[@]}" || { explain_migration_memory; return 1; }
   for service in "${jobs[@]}"; do
     container="$("${COMPOSE[@]}" ps -a -q "$service")" || return
     [[ "$container" =~ ^[0-9a-f]{64}$ ]] || return 1
     result="$(docker wait "$container")" || return
-    [[ "$result" == 0 ]] || return 1
+    [[ "$result" == 0 ]] || { explain_migration_memory; return 1; }
   done
   recompute_storage_once
   local handles="$ROOT/.spaceworks-handles-claimed-0.12.0"

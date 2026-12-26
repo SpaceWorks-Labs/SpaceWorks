@@ -19,6 +19,7 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.accounts.models import User
 from apps.admin_api.permissions import active_user
 from apps.audit.services import record
+from apps.core.closed_input import refuse_body
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations import governance
 from apps.organizations.services_governance import assert_governor_remains, live_governors
@@ -97,7 +98,7 @@ class LeaveInput(serializers.Serializer):
 
     def to_internal_value(self, data):
         if isinstance(data, dict) and set(data) - set(self.fields):
-            raise serializers.ValidationError(gettext("Unknown field."))
+            refuse_body(self, gettext("Unknown field."))
         return super().to_internal_value(data)
 
 

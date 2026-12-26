@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from rest_framework import serializers
 
+from apps.core.closed_input import refuse_body
 from apps.data_export.space_pack_configuration import HOURS_FIELDS, SECTIONS, SETTINGS_FIELDS
 from .capabilities import validate_capabilities
 from .module_registry import MODULE_KEYS, module_available
@@ -26,7 +27,7 @@ def require_canonical_values(original, validated):
 class StrictFieldsMixin:
     def to_internal_value(self, data):
         if not isinstance(data, dict) or set(data) - set(self.fields):
-            raise serializers.ValidationError(gettext("Unknown configuration fields."))
+            refuse_body(self, gettext("Unknown configuration fields."))
         return super().to_internal_value(data)
 
 

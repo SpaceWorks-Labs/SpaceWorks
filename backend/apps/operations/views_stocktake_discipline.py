@@ -13,6 +13,7 @@ from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.boxes.models import Box
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit.services import record
+from apps.core.closed_input import refuse_body
 from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
@@ -44,7 +45,7 @@ def _whole_space(actor, makerspace_id):
 class StrictModelSerializer(serializers.ModelSerializer):
     def to_internal_value(self, data):
         if not isinstance(data, Mapping):
-            raise serializers.ValidationError(gettext("Expected an object."))
+            refuse_body(self, gettext("Expected an object."))
         unknown = set(data) - {name for name, field in self.fields.items() if not field.read_only}
         if unknown:
             raise serializers.ValidationError({name: "Unexpected field." for name in sorted(unknown)})

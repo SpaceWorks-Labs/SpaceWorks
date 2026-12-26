@@ -5,13 +5,15 @@ import math
 from urllib.parse import urlsplit
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers as s
+
+from apps.core.closed_input import refuse_body
 from .public_page_markdown import public_url, validate_markdown
 
 
 class StrictSerializer(s.Serializer):
     def to_internal_value(self, data):
         if not isinstance(data, dict):
-            raise s.ValidationError(gettext("Expected an object."))
+            refuse_body(self, gettext("Expected an object."))
         unknown = set(data) - set(self.fields)
         if unknown:
             raise s.ValidationError({key: "Unknown field." for key in sorted(unknown)})

@@ -10,6 +10,7 @@ from rest_framework import status
 from apps.accounts import rbac
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
+from apps.admin_api.request_parsing import require_object
 from apps.admin_api.serializers_payments import (
     MakerspacePaymentSettingsSerializer,
     PaymentProviderConflictSerializer,
@@ -23,6 +24,7 @@ from apps.makerspaces.guards import module_off, require_module
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import servable_queryset
+from apps.payments import closed_sessions
 from apps.payments.connect import create_onboarding
 from apps.payments.credential_validation import MAKERSPACE_CREDENTIAL_FIELDS
 from apps.payments.models import MakerspacePaymentSettings
@@ -82,7 +84,8 @@ class MakerspacePaymentSettingsView(APIView):
         makerspace = self._makerspace(request, makerspace_id)
         # Decision 2242: prices, deposits, late fees and the currency belong to the whole space.
         require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
-        if any(field in request.data for field in ("provider", *MAKERSPACE_CREDENTIAL_FIELDS)):
+        data = require_object(request.data, "non_field_errors")
+        if any(field in data for field in ("provider", *MAKERSPACE_CREDENTIAL_FIELDS)):
             # The provider and its credentials are the online rail; loan rules and the
             # currency on this row stay editable while `payments` is off (#95).
             if not module_enabled(makerspace, "payments"):
@@ -93,6 +96,7 @@ class MakerspacePaymentSettingsView(APIView):
         with transaction.atomic():
             lock_makerspaces((makerspace.pk,), role="write", serialize=True)
             payment_settings, _ = MakerspacePaymentSettings.objects.get_or_create(makerspace=makerspace)
+        closed_sessions.release("raw", payment_settings, data, makerspace.pk)  # asks Stripe before any lock
         with transaction.atomic():
             serializer = MakerspacePaymentSettingsSerializer(
                 payment_settings, data=request.data, partial=True,

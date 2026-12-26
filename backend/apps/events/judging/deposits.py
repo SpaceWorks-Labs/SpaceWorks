@@ -95,11 +95,18 @@ def _came(event, require_submission):
 
 def _decisions():
     """The cases that say what happens to a deposit. A member's own request that was withdrawn or declined
-    decided nothing, nor did a cancellation that was taken back when the person was readmitted. A case for a
-    duplicate payment is about other money."""
+    decided nothing, unless our own decision had joined it or was stored as one (`_has_due_case`); nor did a
+    cancellation that was taken back when the person was readmitted. A case for a duplicate payment is about
+    other money."""
+    from django.db.models import Q
+    from apps.events.programme_charges import CLOSING_REASONS
     from apps.payments.models import RefundCase
     from apps.payments.refund_case_money import about
+    ours = Q()
+    for reason in CLOSING_REASONS:
+        ours |= about(reason)
     return RefundCase.objects.filter(separate_capture=False).exclude(
+        ~Q(pk__in=RefundCase.objects.filter(ours).values("pk")),
         kind=RefundCase.Kind.REQUEST, status__in=(RefundCase.Status.WITHDRAWN, RefundCase.Status.DECLINED),
     ).exclude(pk__in=RefundCase.objects.filter(
         about("registration_cancelled"), status=RefundCase.Status.VOID).values("pk"))

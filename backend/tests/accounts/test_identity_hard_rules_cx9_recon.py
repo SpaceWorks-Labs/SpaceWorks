@@ -31,9 +31,7 @@ LINKING = {  # email lookups that may tie an identity to an existing account -> 
     "services_registration.py": ("tests/accounts/test_merge_refusals.py::test_claim_sessions_never_reach_merge_routes",),
 }
 NON_LINKING = {  # lookups that read an account but never create, link or merge one
-    "account_deletion_discovery.py": "Deletion: is the address exclusive to this account.",
     "account_merge_eligibility.py": "Explicit merge candidate lookup; merge itself needs recent proof (auth cell 142).",
-    "account_purge_scrub.py": "Purge scrub of an address being erased.",
     "auth_backends.py": "Password login identifier.",
     "email_change.py": "A person's own new address (2263d): is it held by another account. The caller gets one answer, one "
                        "audit row and one mail with the same subject either way; only the address's own mailbox is told. "
@@ -42,6 +40,8 @@ NON_LINKING = {  # lookups that read an account but never create, link or merge 
     "password_reset_context.py": "Password reset target (mail goes to the stored address).",
     "recovery_locks.py": "Recovery attempt lock by address.",
     "services_device_login.py": "Device login identifier.",
+    "transition_services.py": "A walk-in becoming an account gives up an address another account already holds.",
+    "walk_in_account_link.py": "Refuses the link when another account holds the address; only its own mailbox is told.",
 }
 CONTACT_SEAMS = {  # caller of contact OTP consume/check -> what it hands over
     "hardware_requests.contact_identity::confirm_contact": "Every account-less checkout/return/request (one fresh code).",
@@ -73,6 +73,11 @@ CITED = (
      ("(free.status_code, free.data) == (taken.status_code, taken.data)",)),
     ("tests/accounts/test_email_change_2263.py::test_the_link_works_once_and_only_for_who_asked", ("stranger.status_code == 400",)),
     ("tests/accounts/test_email_change_2263.py::test_an_address_taken_meanwhile_changes_nothing", ("email_change_link_invalid",)),
+    # walk_in_account_link.py and transition_services.py: a taken address stops the step, it never joins two people.
+    ("tests/admin_api/test_walk_in_account_link_f7.py::test_an_address_that_became_an_account_is_told_only_to_its_mailbox",
+     ("account_link_address_taken", "assert walk_in.user.is_walk_in")),
+    ("tests/accounts/test_walk_in_account_link_unit.py::test_the_locked_row_is_checked_again",
+     ("account_link_address_taken", "not locked.saved")),
     # Encryption is dormant unless enabled (INVARIANTS "Scoped PII encryption"); once enabled every
     # registered value is stored as an envelope, never plaintext:
     ("tests/encryption/test_leak_sweep.py::test_every_mapped_value_is_an_envelope_and_not_a_raw_database_leak", ()),

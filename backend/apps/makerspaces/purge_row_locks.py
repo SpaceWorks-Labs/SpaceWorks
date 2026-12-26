@@ -6,9 +6,10 @@ from apps.core.lock_order import lock_domain_parent
 
 
 def lock_template_parents(makerspace):
-    """Level 3: machine message templates, before the acting account."""
-    templates = apps.get_model("integrations", "MachineTypeEmailTemplate").objects.all()
-    list(lock_domain_parent((makerspace.pk,), templates, role="lock_only", strength="update"))
+    """Level 3: message templates, before the acting account and the photos the purge deletes first."""
+    for model in ("EmailTemplate", "MachineTypeEmailTemplate"):
+        templates = apps.get_model("integrations", model).objects.all()
+        list(lock_domain_parent((makerspace.pk,), templates, role="lock_only", strength="update"))
 
 
 def lock_tenant_child_rows(makerspace):

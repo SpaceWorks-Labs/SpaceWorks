@@ -29,6 +29,8 @@ from apps.operations.serializers_reports import ReportErrorSerializer
 from apps.operations.views_report_helpers import _makerspace_for_catalog
 from apps.payments.payout_session import is_payout_report, require_full_session
 
+ROOM_RULE = ("Staff limited to one unit receive 403 unit_scope_forbids for a room (`destination`) they newly choose; "
+             "e-mail, role and action recipients stay open to them.")
 ERROR_RESPONSES = {
     400: OpenApiResponse(ReportErrorSerializer, description="Invalid schedule."),
     401: OpenApiResponse(ReportErrorSerializer, description="Authentication required."),
@@ -69,6 +71,7 @@ def _scoped_schedule(user, pk):
     ),
     post=extend_schema(
         tags=["Reports"], summary="Create report schedule", request=ReportScheduleSerializer,
+        description=ROOM_RULE,
         responses={201: ReportScheduleSerializer, **ERROR_RESPONSES},
     ),
 )
@@ -135,6 +138,7 @@ class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
 
     @extend_schema(
         tags=["Reports"], summary="Update report schedule", request=ReportScheduleSerializer,
+        description=ROOM_RULE,
         responses={200: ReportScheduleSerializer, **ERROR_RESPONSES},
     )
     def patch(self, request, pk, *args, **kwargs):
@@ -176,6 +180,7 @@ class ReportScheduleRunNowView(APIView):
 
     @extend_schema(
         tags=["Reports"], summary="Run a report schedule now", request=None,
+        description="Staff limited to one unit receive 403 unit_scope_forbids for a schedule that posts to a room.",
         responses={
             200: ReportDeliverySerializer,
             409: OpenApiResponse(ReportErrorSerializer, description="Schedule inactive or skipped."),
@@ -189,6 +194,8 @@ class ReportScheduleRunNowView(APIView):
             raise ValidationError({"report_key": [gettext("Report is unavailable on this deployment.")]})
         require_action(request.user, definition.required_action, schedule.makerspace_id)
         holders.require_holder(request.user, schedule.makerspace_id, definition)
+        if schedule.destination_id:  # the runner itself never asks: a planned run keeps posting
+            require_space_wide(request.user, schedule.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         from apps.makerspaces.guards import require_feature
         from .report_sources import require_source
         if definition.required_feature:

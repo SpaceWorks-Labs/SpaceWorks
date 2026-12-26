@@ -102,6 +102,7 @@ export function formToInput(form: ScheduleFormValues): ReportScheduleInput {
 export function ReportScheduleForm({
   reports,
   destinations,
+  roomLimit = "",
   initial,
   editing,
   pending,
@@ -110,6 +111,8 @@ export function ReportScheduleForm({
 }: {
   reports: ReportCatalogItem[];
   destinations: NotificationDestination[];
+  /** Why this person may not choose a room; empty when they may. A room already chosen can stay or be taken out. */
+  roomLimit?: string;
   initial: ScheduleFormValues;
   editing: boolean;
   pending: boolean;
@@ -178,11 +181,11 @@ export function ReportScheduleForm({
           {cadences().map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </Field>
-      <Field label={t`Chat destination`} hint={destinations.length ? undefined : t`No chat destinations configured; email only.`}>
+      <Field label={t`Chat destination`} hint={roomLimit ? roomLimit : destinations.length ? undefined : t`No chat destinations configured; email only.`}>
         <select className="desk-input max-w-full" value={form.destination} onChange={(event) => set("destination", event.target.value)}>
           <option value="">{t`Email only`}</option>
           {destinations.map((destination) => (
-            <option key={destination.id} value={destination.id}>{destination.label} ({destination.channel})</option>
+            <option key={destination.id} value={destination.id} disabled={Boolean(roomLimit) && String(destination.id) !== initial.destination}>{destination.label} ({destination.channel})</option>
           ))}
         </select>
       </Field>

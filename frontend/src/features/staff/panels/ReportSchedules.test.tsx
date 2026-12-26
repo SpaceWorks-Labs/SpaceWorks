@@ -70,6 +70,17 @@ beforeEach(() => {
 });
 
 describe("ReportSchedules", () => {
+  it("lets staff limited to one unit choose no room and run nothing into a room", async () => {
+    staffRequest.mockImplementation((path: string, options?: RequestInit) =>
+      path.includes("/member-units") ? Promise.resolve({ units: [], scoped: true }) : route(path, options));
+    renderPanel();
+    expect(await screen.findByText(/can't send reports to a chat room/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run now" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "New schedule" }));
+    expect(await screen.findByRole("option", { name: "Ops room (slack)" })).toBeDisabled();
+    expect(screen.getByRole("option", { name: "Email only" })).toBeEnabled();
+  });
+
   it("lists schedules with next and last run and runs one now, linking the file", async () => {
     const { container } = renderPanel();
 

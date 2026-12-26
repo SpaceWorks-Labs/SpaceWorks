@@ -20,7 +20,7 @@ ROWS = {
     "operations.views_report_schedules.ReportScheduleListCreateView": (
         "money,person | unit,window", "asks for the personal-data window: files with names are mailed out later"),
     "operations.views_report_schedules.ReportScheduleRunNowView.post": ("money,person,file | unit,window",
-        "Asks for the personal-data window, because it builds a file with names at once. A schedule whose file holds more than the reader's unit is missing (404)."),
+        "Asks for the personal-data window, because it builds a file with names at once. A schedule whose file holds more than the reader's unit is missing (404). One that posts to a room is refused to staff limited to one unit."),
     "operations.views_report_schedules.ReportScheduleTakeOverView.post": ("money,person | unit,window",
         'Only whole-space managers take a schedule over, and a report with names also needs the personal-data window.'),
     "operations.views_reports.ReportCatalogView.get": "money | unit",

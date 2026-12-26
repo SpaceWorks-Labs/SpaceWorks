@@ -13,6 +13,7 @@ from apps.operations.report_schedule_rules import ReportConditionField, validate
 from apps.evidence.storage import StorageUnavailable
 from apps.integrations.models_destinations import NotificationDestination
 from apps.integrations.notification_enums import ChatNotificationChannel
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.operations.models_report_schedules import (
     MAX_RECIPIENT_EMAILS,
     ReportDelivery,
@@ -191,6 +192,9 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
 
         if channel_module_blocks(makerspace, destination.channel):
             raise serializers.ValidationError(gettext('The {channel} module is not installed.').format(channel=destination.channel))
+        if destination.pk != getattr(self.instance, "destination_id", None):
+            # A room belongs to the whole space (decision 2297); e-mail, role and action recipients stay open.
+            require_space_wide(self.context["request"].user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE)
         return destination
 
     def validate_recipient_emails(self, emails):

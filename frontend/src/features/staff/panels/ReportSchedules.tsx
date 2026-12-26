@@ -26,6 +26,7 @@ import {
 import { reportFieldLabel } from "./reportFieldLabels";
 import { pausedReasonText, withheldText } from "./reportScheduleNotes";
 import { TakeOverDialog } from "./TakeOverDialog";
+import { useUnitLimited } from "../units/unitLimit";
 import { Panel } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -90,6 +91,9 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
   };
   const chatDestinations = (destinations.data ?? []).filter((destination) => destination.is_active);
 
+  const roomLimit = useUnitLimited(makerspaceId)
+    ? t`Your role is limited to one unit, so you can't send reports to a chat room of the whole space.` : "";
+
   return (
     <Panel title={t`Scheduled reports`}>
       <p className="mb-3 text-sm text-muted">
@@ -121,6 +125,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               ) : withheldText(schedule.last_delivery?.download_withheld) ? (
                 <p className="text-xs text-muted">{withheldText(schedule.last_delivery?.download_withheld)}</p>
               ) : null}
+              {roomLimit && schedule.destination ? <p className="text-xs text-muted">{roomLimit}</p> : null}
               {schedule.blocked_reason ? <p className="text-xs text-ink">{pausedReasonText(schedule.blocked_reason)}</p> : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -129,7 +134,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               {schedule.can_take_over ? (
                 <button className="desk-button" type="button" onClick={() => { takeOver.reset(); setTakingOver(schedule); }}>{t`Take over`}</button>
               ) : null}
-              <button className="desk-button" type="button" disabled={run.isPending && run.variables === schedule.id} onClick={() => run.mutate(schedule.id)}>{run.isPending && run.variables === schedule.id ? t`Running…` : t`Run now`}</button>
+              <button className="desk-button" type="button" disabled={(run.isPending && run.variables === schedule.id) || Boolean(roomLimit && schedule.destination)} onClick={() => run.mutate(schedule.id)}>{run.isPending && run.variables === schedule.id ? t`Running…` : t`Run now`}</button>
               <OverflowMenu label={t`Actions for ${ph({ title: title(schedule.report_key) })}`} actions={[
                 { label: t`Edit`, disabled: save.isPending, onClick: () => { save.reset(); setCreating(false); setEditing(schedule); } },
                 { label: schedule.is_active ? t`Pause` : t`Resume`, disabled: toggle.isPending && toggle.variables?.id === schedule.id,
@@ -152,6 +157,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
                 key={schedule.id}
                 reports={reports}
                 destinations={chatDestinations}
+                roomLimit={roomLimit}
                 initial={scheduleToForm(schedule)}
                 editing
                 pending={save.isPending}
@@ -168,6 +174,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
           <ReportScheduleForm
             reports={reports}
             destinations={chatDestinations}
+            roomLimit={roomLimit}
             initial={emptyScheduleForm(reports)}
             editing={false}
             pending={save.isPending}

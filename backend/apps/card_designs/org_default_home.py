@@ -5,6 +5,7 @@ another server or about to be purged. A space that is archived or gone is never 
 pictures stay there and the new home gets copies. With no owned space in use it stays until one is.
 """
 import json
+import time
 import uuid
 
 from django.db import transaction
@@ -23,6 +24,13 @@ from .asset_library import _documents_mentioning
 from .layout import asset_ids
 from .models import CardDesign, CardDesignAsset, CardDesignRevision
 from .storage import delete_quietly, get_bytes, put_bytes
+from .stored_photo import claim_new_key, keep_photo
+
+
+#: The pictures are copied while the space being closed, its organisation and the new home are locked: the callers
+#: (unlink, archive, move, purge) hold those rows already. So a slow storage may take this long, then all is undone
+#: with a 503. The check runs between pictures; one storage call ends after `apps.storage_clients.TRANSPORT`.
+MOVE_SECONDS = 20
 
 
 class DesignFilesUnavailable(APIException):
@@ -44,7 +52,9 @@ def _carry(asset, source, target, *, shared):
         return None
     asset_id = uuid.uuid4() if shared else asset.asset_id
     key = f"card-assets/{target.pk}/{uuid.uuid4().hex}"
+    claim_new_key(key)  # the callers can still undo everything after this: then the sweep deletes the copy
     put_bytes(key, data, asset.content_type)
+    keep_photo(key)
     _count(target, len(data))
     if shared:
         CardDesignAsset.objects.create(
@@ -115,10 +125,12 @@ def rehome(actor, organization_id, *, leaving=None):
         used = set().union(*(asset_ids(document) for document in documents if document))
         design.makerspace = target
         design.save(update_fields=["makerspace", "updated_at"])  # first: it no longer counts as the old space's use
-        renamed, pictures = {}, 0
+        renamed, pictures, ends = {}, 0, time.monotonic() + MOVE_SECONDS
         try:
             for asset in CardDesignAsset.objects.select_for_update().filter(
                     makerspace=source, asset_id__in=used, ready=True):
+                if time.monotonic() > ends:
+                    raise StorageUnavailable("The pictures take too long to move.")
                 old_id = str(asset.asset_id)
                 shared = not purging and (not writes_source or bool(_documents_mentioning(source, asset.asset_id)))
                 new_id = _carry(asset, source, target, shared=shared)

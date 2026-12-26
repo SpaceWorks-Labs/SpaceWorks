@@ -68,26 +68,29 @@ def export_file(space, row):
             "assets": files}
 
 
-def _prepare_asset(actor, space, kind, data):
-    """One imported image as a ready, private design asset ROW (re-encoded; same rules as an upload).
-
-    Nothing is written to storage here (M12): the bytes are returned and put only after the whole file
-    validated and the storage charge succeeded, so a refused import leaves no object behind.
-    """
+def _prepared(space, kind, data):
+    """One image re-encoded like an upload, with its new id and key. No row and no storage."""
     png, width, height, mean = normalise(data, max_edge=2400)
     asset_id = uuid.uuid4()
     key = f"card-assets/{space.pk}/{asset_id.hex}"
-    CardDesignAsset.objects.create(asset_id=asset_id, makerspace=space, kind=kind, object_key=key,
+    return {"asset_id": asset_id, "kind": kind, "key": key, "png": png, "size": (width, height), "mean": mean}
+
+
+def _prepare_asset(actor, space, image):
+    """The ready, private design asset ROW of a prepared image. Its bytes are the caller's to store."""
+    png, (width, height) = image["png"], image["size"]
+    CardDesignAsset.objects.create(asset_id=image["asset_id"], makerspace=space, kind=image["kind"], object_key=image["key"],
                                    content_type="image/png", size_bytes=len(png),
                                    sha256=hashlib.sha256(png).hexdigest(), width_px=width, height_px=height,
-                                   mean_colour=mean, ready=True, uploaded_by=actor)
-    return str(asset_id), key, png
+                                   mean_colour=image["mean"], ready=True, uploaded_by=actor)
+    return str(image["asset_id"])
 
 
-def _store(space, pending):
+def _store(space, pending, *, charge=True):
     """Charge, then write every prepared image; on any failure delete what was written and re-raise."""
     from apps.makerspaces.limits_usage import add_storage
-    add_storage(space, sum(len(png) for _key, png in pending))
+    if charge:
+        add_storage(space, sum(len(png) for _key, png in pending))
     written = []
     try:
         for key, png in pending:
@@ -101,8 +104,9 @@ def _store(space, pending):
 
 def _create_asset(actor, space, kind, data):
     """Prepare and store one image at once; for a single asset made outside an import."""
-    asset_id, key, png = _prepare_asset(actor, space, kind, data)
-    _store(space, [(key, png)])
+    image = _prepared(space, kind, data)
+    asset_id = _prepare_asset(actor, space, image)
+    _store(space, [(image["key"], image["png"])])
     return asset_id
 
 
@@ -122,16 +126,12 @@ def _check_file(value):
     return files
 
 
-@transaction.atomic
-def import_file(actor, space, value):
-    from apps.managed_hosting.extra_quotas import check_extra_quota_locked
-    check_extra_quota_locked(space, LIMIT_KEY)
-    lock_makerspaces((space.pk,), role="write", serialize=True)
-    files = _check_file(value)
-    mapping, pending, total = {}, [], 0
+def _images(space, files):
+    """The file's images by their `ref`, checked and re-encoded."""
+    images, total = {}, 0
     for item in files:
         if (not isinstance(item, dict) or set(item) - {"ref", "kind", "content_type", "data_base64"}
-                or not isinstance(item.get("ref"), str) or item["ref"] in mapping
+                or not isinstance(item.get("ref"), str) or item["ref"] in images
                 or not isinstance(item.get("content_type"), str) or item["content_type"] not in ALLOWED
                 or item.get("kind") not in ("background", "image", "watermark")):
             raise ValidationError({"file": gettext("An image in this template file is not valid.")})
@@ -142,11 +142,51 @@ def import_file(actor, space, value):
         total += len(data)
         if total > MAX_TOTAL_BYTES:
             raise ValidationError({"file": gettext("The images in this template file are too large (6 MB).")})
-        mapping[item["ref"]], key, png = _prepare_asset(actor, space, item["kind"], data)
-        pending.append((key, png))
-    document = value["document"]
+        images[item["ref"]] = _prepared(space, item["kind"], data)
+    return images
+
+
+def import_file(actor, space, value):
+    """The rows are written twice: first as a trial that is undone, so a refused file leaves nothing in storage
+    (M12); then for good, after the images are stored. No image is written while the space is locked, so a slow
+    storage does not hold up everybody else in it."""
+    from apps.makerspaces.limits_usage import add_storage
+    from apps.managed_hosting.extra_quotas import check_extra_quota_locked
+
+    from .stored_photo import claim_key, keep_photo
+    images = _images(space, _check_file(value))
+    pending = [(image["key"], image["png"]) for image in images.values()]
+
+    def write():
+        check_extra_quota_locked(space, LIMIT_KEY)
+        lock_makerspaces((space.pk,), role="write", serialize=True)
+        row = _import_rows(actor, space, value, images)
+        add_storage(space, sum(len(png) for _key, png in pending))
+        return row
+
+    with transaction.atomic():
+        write()
+        transaction.set_rollback(True)
+    for key, _png in pending:
+        claim_key(key)  # until a row names it, the released-file sweep owns the key
+    _store(space, pending, charge=False)
     try:
-        document = _map_ids(document, mapping)
+        with transaction.atomic():
+            row = write()
+            for key, _png in pending:
+                keep_photo(key)
+    except Exception:  # refused meanwhile, e.g. somebody took the last free template
+        for key, _png in pending:
+            delete_quietly(key)
+        raise
+    return row
+
+
+def _import_rows(actor, space, value, images):
+    """Caller's transaction, space locked: the image rows and the checked template."""
+    mapping = {ref: _prepare_asset(actor, space, image) for ref, image in images.items()}
+    try:
+        document = _map_ids(value["document"], mapping)
     except (KeyError, TypeError, AttributeError):
         raise ValidationError({"file": gettext("The design refers to an image the file does not carry.")}) from None
     clean = designs.validated(space.pk, document, check_contrast=False)
@@ -156,8 +196,4 @@ def import_file(actor, space, value):
     description = value.get("description") if isinstance(value.get("description"), str) else ""
     hint = value.get("domain_hint") if value.get("domain_hint") in ("", "member_cards", "id_programme", "event_card",
                                                                    "event_ticket", "staff_cards") else ""
-    row = _save(actor, space, name, description, clean, hint, None, "card_template.imported")
-    # Last, after every check passed (M12): charge storage, then write the bytes. A cap refusal or a failed
-    # put rolls back the rows above and leaves nothing in the bucket.
-    _store(space, pending)
-    return row
+    return _save(actor, space, name, description, clean, hint, None, "card_template.imported")

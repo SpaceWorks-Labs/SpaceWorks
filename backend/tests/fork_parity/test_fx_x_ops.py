@@ -209,7 +209,7 @@ def test_sf20_artwork_finalize_retries_storage_error_without_double_charge(monke
     with django_capture_on_commit_callbacks(execute=True):
         assert assets.finalize(actor, space, row.asset_id).ready
         assert assets.finalize(actor, space, row.asset_id).ready
-    assert charge.call_count == 2
+    assert charge.call_count == 1  # after the bytes are stored, so a failed write charges nothing
     remove.assert_called_once_with(f"staging/{row.object_key}")
     assert _audit(space, "card_design.image_uploaded").get().meta == {
         "kind": "image", "asset_id": str(row.asset_id), "size_bytes": 3,

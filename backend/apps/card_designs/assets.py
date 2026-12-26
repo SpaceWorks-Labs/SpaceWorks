@@ -37,12 +37,18 @@ def presign(actor, makerspace, kind, content_type, size=None):
 
 
 def finalize(actor, makerspace, asset_id):
-    from apps.tenant_migration.gate_runtime import assert_write_allowed
-    assert_write_allowed(makerspace.pk)
+    """Storage runs with no row lock: write under the per-key fence, then lock, check again and attach."""
+    from apps.makerspaces.storage_reservations import object_operation
+    from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
 
-    with transaction.atomic():
-        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
-        row = CardDesignAsset.objects.select_for_update().filter(makerspace=makerspace, asset_id=asset_id).first()
+    from .stored_photo import claim_key
+    rows = CardDesignAsset.objects.filter(makerspace_id=makerspace.pk, asset_id=asset_id)
+    row = rows.first()
+    if row is None:
+        raise NotFound()
+    with object_operation(row.object_key), boundary_tenant_write(makerspace.pk):
+        assert_write_allowed(makerspace.pk)
+        row = rows.first()  # a double submit waited for the fence: the first one may have finished it
         if row is None:
             raise NotFound()
         if row.ready:
@@ -51,9 +57,24 @@ def finalize(actor, makerspace, asset_id):
         if data is None:
             raise ValidationError({"asset_id": gettext("Upload not found; upload the image first.")})
         check_upload_size(makerspace, len(data))
-        png, width, height, mean = normalise(data, max_edge=EDGES[row.kind])
+        prepared = normalise(data, max_edge=EDGES[row.kind])
+        claim_key(row.object_key)  # until the row is ready the released-file sweep owns the key
+        put_bytes(row.object_key, prepared[0], "image/png")
+        return _attach(actor, makerspace, asset_id, prepared)
+
+
+def _attach(actor, makerspace, asset_id, prepared):
+    from .stored_photo import keep_photo
+    png, width, height, mean = prepared
+    with transaction.atomic():
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
+        row = CardDesignAsset.objects.select_for_update().filter(makerspace=makerspace, asset_id=asset_id).first()
+        if row is None:
+            raise NotFound()
+        if row.ready:
+            return row
         charge_upload(makerspace, len(png), object_key=row.object_key)
-        put_bytes(row.object_key, png, "image/png")
+        keep_photo(row.object_key)
         row.content_type, row.size_bytes, row.sha256 = "image/png", len(png), hashlib.sha256(png).hexdigest()
         row.width_px, row.height_px, row.mean_colour, row.ready = width, height, mean, True
         row.save(update_fields=["content_type", "size_bytes", "sha256", "width_px", "height_px", "mean_colour",

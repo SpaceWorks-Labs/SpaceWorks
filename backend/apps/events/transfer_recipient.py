@@ -55,7 +55,9 @@ def email_taken(event, member, *, exclude_pk=None):
         generation = active_generation()
         event_hash = event_email_hash(email, generation=generation.generation,
                                       makerspace_id=event.makerspace_id, event_id=event.pk)
-    other = _existing_registration(event, None, email, generation, event_hash)
+    # Only a question, and the event is locked already: a row lock here would come before the account's lock
+    # that `register` takes next (apps.core.lock_order).
+    other = _existing_registration(event, None, email, generation, event_hash, lock=False)
     return bool(other and other.pk != exclude_pk and other.status != "cancelled")
 
 

@@ -2,8 +2,8 @@
 
 An entry links to an account ONLY when the person opens their emailed invite while
 signed in with a VERIFIED email equal to the entry's email. There is no silent linking
-on sign-in and no account is ever created here. The invite secret is mailed once and
-only its digest is stored; the mail body is never persisted (it carries the secret).
+on sign-in and no account is ever created here. Only the digest of the invite secret is
+stored; the mail body is never persisted (it carries the secret), so a retry mails a new secret.
 """
 from django.utils.translation import gettext
 import hashlib
@@ -85,9 +85,8 @@ def _send_invite(makerspace_id, programme_id, card_id):
     return _deliver_invite(programme, card)
 
 
-def _deliver_invite(programme, card):
-    from apps.integrations.dispatch_outbox import dispatch_email
-    from apps.integrations.transient_mail import accepted
+def _invite_message(programme, card):
+    """The mail with a new secret; only the digest of that secret is ever stored."""
     from config.locale_resolution import override_for
 
     base = (getattr(settings, "PUBLIC_APP_BASE_URL", "") or "").rstrip("/")
@@ -102,10 +101,18 @@ def _deliver_invite(programme, card):
                 "Your card appears under My cards once you accept."
             ) % {"name": card.name, "org": programme.organization.name, "programme": programme.name, "link": link}
         subject = gettext('Your {name} card from {name2}').format(name=programme.name, name2=programme.organization.name)
-        log = dispatch_email(to_email=card.email, subject=subject, text_body=body, makerspace=space,
-                             stream="membership", event="programme_invite", audience="requester",
-                             persist_body=False, sync=True, source_kind=SOURCE_KIND, source_id=programme.pk,
-                             source_metadata={"card_id": card.pk})
+    return subject, body, token
+
+
+def _deliver_invite(programme, card):
+    from apps.integrations.dispatch_outbox import dispatch_email
+    from apps.integrations.transient_mail import accepted
+
+    subject, body, token = _invite_message(programme, card)
+    log = dispatch_email(to_email=card.email, subject=subject, text_body=body, makerspace=programme.makerspace,
+                         stream="membership", event="programme_invite", audience="requester",
+                         persist_body=False, sync=True, source_kind=SOURCE_KIND, source_id=programme.pk,
+                         source_metadata={"card_id": card.pk})
     if not accepted(log):
         return "failed"
     IdProgrammeCard.objects.filter(pk=card.pk).update(invite_digest=_digest(token))
@@ -119,16 +126,30 @@ def register():
 
 
 def _may_send(log):
-    """Only a copy still in memory or in its sealed task can go, and only while its card still waits for a holder."""
+    """Send only while the card still waits for a holder. A retry has no stored body, so it writes a new one."""
     from apps.card_designs.switches import programmes_on
+    from apps.integrations.delivery_content import render
     from apps.makerspaces.servability import is_servable
 
-    if not log.text_body:
-        return False
-    card = IdProgrammeCard.objects.select_related("programme__makerspace").filter(
+    card = IdProgrammeCard.objects.select_related("programme__makerspace", "programme__organization").filter(
         pk=log.source_metadata.get("card_id"), programme_id=log.source_id, makerspace_id=log.makerspace_id,
         user__isnull=True, status__in=("pending", "approved")).first()
-    return card is not None and is_servable(card.programme.makerspace) and programmes_on(card.programme.makerspace)
+    if card is None or not is_servable(card.programme.makerspace) or not programmes_on(card.programme.makerspace):
+        return False
+    if log.text_body:  # the first delivery: the copy is in memory or came from its sealed task
+        return True
+    if (card.email or "").strip().lower() != (log.to_email or "").strip().lower():
+        return False
+    subject, body, token = _invite_message(card.programme, card)
+    with transaction.atomic():
+        waiting = lock_audited_rows(IdProgrammeCard.objects.filter(
+            pk=card.pk, user__isnull=True, status__in=("pending", "approved")), role="write").first()
+        if waiting is None:
+            return False
+        waiting.invite_digest = _digest(token)
+        waiting.save(update_fields=["invite_digest", "updated_at"])
+    render(log, subject=subject, text_body=body)
+    return True
 
 
 @transaction.atomic

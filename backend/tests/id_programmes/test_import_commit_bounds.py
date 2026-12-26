@@ -106,7 +106,10 @@ def test_an_invite_leaves_through_the_real_mail_path_and_only_while_the_card_wai
     assert card.invite_digest and [message.to for message in mailoutbox] == [["one@example.test"]]
     log = EmailLog.objects.get(source_kind=invites.SOURCE_KIND, source_id=w.prog.pk)
     assert log.status == "sent" and log.text_body == ""
-    assert prepare(log) is False  # the stored row holds no link, so a retry has nothing to send
+    first = card.invite_digest
+    assert prepare(log) is True  # the stored row holds no link, so a retry writes a new one
+    card.refresh_from_db()
+    assert card.invite_digest and card.invite_digest != first
     log.text_body = "the link"
     assert prepare(log) is True
     w.prog.cards.update(status="revoked")

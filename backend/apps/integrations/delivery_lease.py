@@ -31,7 +31,7 @@ def lease_save(log, update_fields) -> None:
     with transaction.atomic():
         from .broadcasts_registry import ADAPTERS
 
-        if (log.source_kind in ADAPTERS and values.get("status") == "skipped"
+        if (getattr(log, "source_kind", "") in ADAPTERS and values.get("status") == "skipped"
                 and values.get("error") == "delivery_source_no_longer_eligible"):
             # A terminal refusal may retire a queued broadcast after archival.
             lock_makerspace_rows((log.makerspace_id,), role="write", no_key=True,

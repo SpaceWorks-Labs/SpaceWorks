@@ -16,7 +16,7 @@ from apps.hardware_requests.direct_loan_serializers import (
     DirectLoanReturnSerializer,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.hardware_requests.issue_blocks import ISSUE_BLOCKS
+from apps.hardware_requests.issue_block_reasons import ISSUE_BLOCK_REASONS
 from apps.hardware_requests.kiosk_command_policy import OPERATIONS
 from apps.inventory.kit_serializers import KitExpectationSerializer
 from apps.hardware_requests.serializers import (
@@ -115,7 +115,7 @@ class KioskWorkPackageSerializer(serializers.Serializer):
     person_display = serializers.CharField(allow_blank=True)
     box = serializers.CharField(allow_null=True)
     issue_blocked_reason = serializers.ChoiceField(
-        choices=ISSUE_BLOCKS, allow_blank=True,
+        choices=ISSUE_BLOCK_REASONS, allow_blank=True,
         help_text="Why this accepted request cannot be issued now, so that a kiosk does not record it offline; blank if it can.")
     lines = KioskWorkLineSerializer(many=True)
     kit_components = KioskKitExpectationSerializer(many=True)

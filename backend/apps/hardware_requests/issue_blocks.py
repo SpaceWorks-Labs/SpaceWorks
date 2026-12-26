@@ -10,25 +10,26 @@ only read.
 from rest_framework.exceptions import APIException
 
 from apps.hardware_requests import guest_lending, loan_payments
+from apps.hardware_requests.borrower_demands import require_issue_demands
 from apps.hardware_requests.loan_charges_issue import blocking_deposit_unpaid, deposit_unpaid
 from apps.hardware_requests.loan_eligibility import require_no_overdue_block
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import RequesterBlocked
 from apps.hardware_requests.workflow_utils import lock_active_borrower, require_active_borrower
 from apps.inventory import availability
-from apps.presence.guard import PresenceRequired, WaiverAcceptanceRequired
+from apps.presence.guard import MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired
 
 DEPOSIT_DUE = "deposit_due"
 GUEST_PASS = "guest_pass"
-WAIVER_MISSING = "waiver_missing"
+HANDOUT_DEMANDS = "handout_demands"  # names its own reason (`borrower_demands`)
 NOT_CHECKED_IN = "not_checked_in"
 BORROWER_BLOCKED = "borrower_blocked"
 OVERDUE = "overdue"
 BORROW_LIMIT = "borrow_limit"
 
 # The three moments of an issue: before the evidence is read, with the request locked, and with the quantities known.
-BEFORE_EVIDENCE = (DEPOSIT_DUE, GUEST_PASS, WAIVER_MISSING, NOT_CHECKED_IN)
-WITH_LOCKS = (BORROWER_BLOCKED, GUEST_PASS, WAIVER_MISSING, NOT_CHECKED_IN, OVERDUE)
+BEFORE_EVIDENCE = (DEPOSIT_DUE, GUEST_PASS, HANDOUT_DEMANDS, NOT_CHECKED_IN)
+WITH_LOCKS = (BORROWER_BLOCKED, GUEST_PASS, HANDOUT_DEMANDS, NOT_CHECKED_IN, OVERDUE)
 WITH_QUANTITIES = (BORROW_LIMIT,)
 ISSUE_BLOCKS = tuple(dict.fromkeys(BEFORE_EVIDENCE + WITH_LOCKS + WITH_QUANTITIES))
 
@@ -60,8 +61,8 @@ def _guest(request, actor, lines):
             raise IssueBlocked(DEPOSIT_DUE)
 
 
-def _waiver(request, actor, lines):
-    guest_lending.require_member_waiver(request)
+def _demands(request, actor, lines):
+    require_issue_demands(request)
 
 
 def _checked_in(request, actor, lines):
@@ -83,8 +84,8 @@ def _limit(request, actor, lines):
     availability.enforce_request_borrow_limits(request, lines=lines)
 
 
-_GATES = {DEPOSIT_DUE: _deposit, GUEST_PASS: _guest, WAIVER_MISSING: _waiver, NOT_CHECKED_IN: _checked_in, BORROWER_BLOCKED: _borrower,
-          OVERDUE: _overdue, BORROW_LIMIT: _limit}
+_GATES = {DEPOSIT_DUE: _deposit, GUEST_PASS: _guest, HANDOUT_DEMANDS: _demands, NOT_CHECKED_IN: _checked_in,
+          BORROWER_BLOCKED: _borrower, OVERDUE: _overdue, BORROW_LIMIT: _limit}
 
 
 def require_issue_gates(request, actor, reasons, *, lines=None):
@@ -102,6 +103,7 @@ def issue_blocked_reason(request):
             require_issue_gates(request, None, (reason,))
         except IssueBlocked as blocked:
             return blocked.reason
-        except (APIException, RequesterBlocked, PresenceRequired, WaiverAcceptanceRequired):
-            return reason
+        except (APIException, RequesterBlocked, PresenceRequired, WaiverAcceptanceRequired,
+                MemberPresenceRequired) as exc:
+            return getattr(exc, "block_reason", reason)
     return ""

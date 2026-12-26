@@ -48,8 +48,12 @@ def test_a_new_waiver_stops_the_issue_until_it_is_accepted():
     assert issue_blocked_reason(request) == ""
 
 
-def test_without_a_membership_there_is_no_waiver_to_ask_for():
-    space, borrower, request = _accepted("gone")
-    _publish(space, 1)
+def test_an_ended_membership_and_an_archived_item_stop_the_issue_too():
+    from apps.inventory.models import InventoryProduct
+
+    space, borrower, request = _accepted("demands")
+    InventoryProduct.objects.filter(makerspace=space).update(is_archived=True)
+    assert issue_blocked_reason(request) == "item_archived"
+    InventoryProduct.objects.filter(makerspace=space).update(is_archived=False)
     MakerspaceMembership.objects.filter(makerspace=space, user=borrower).update(status="revoked")
-    assert issue_blocked_reason(request) != "waiver_missing"
+    assert issue_blocked_reason(request) == "membership_required"

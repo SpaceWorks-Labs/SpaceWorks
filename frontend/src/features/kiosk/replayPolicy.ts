@@ -9,7 +9,7 @@ const WIPE = new Set(["station_revoked"]);
 const AUTHORITY = new Set(["lease_expired", "session_mismatch", "permission_revoked"]);
 // Borrower refusals fail only their own handover; it stays on the device for recovery.
 const DOMAIN_403 = new Set(["presence_expired", "membership_required", "waiver_required", "requester_blocked",
-  "overdue_block", "guest_pass_required", "guest_pass_no_borrow", "guest_pass_on_site_only", "guest_pass_deposit_required"]);
+  "overdue_block", "eligibility_refused", "minor_refused", "guest_pass_required", "guest_pass_no_borrow", "guest_pass_on_site_only", "guest_pass_deposit_required"]);
 // A module or feature turned off is kept pending by the server until it is back (decision 537), so it retries too
 // (persona-fx-lending-r3 F5); the queue deadline still ends it and the evidence is kept afterwards.
 const RETRY = new Set(["claim_in_progress", "predecessor_pending", "rate_limited", "storage_unavailable", "server_unavailable",

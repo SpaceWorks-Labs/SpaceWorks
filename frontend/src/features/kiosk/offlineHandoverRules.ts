@@ -19,8 +19,13 @@ function borrowerRefusal(reason: string) {
   if (reason === "guest_pass") return t`The borrower's guest pass does not allow this. Reconnect to check it again.`;
   if (reason === "not_checked_in") return t`The borrower is not checked in. After they check in, reconnect to check it again.`;
   if (reason === "waiver_missing") return t`The borrower has to accept the current waiver first: in the app, or on paper at the desk. Then reconnect to check it again.`;
+  if (reason === "membership_required") return t`The borrower has no active membership here. Someone who manages members can add or reactivate it. Then reconnect to check it again.`;
+  if (reason === "term_lapsed") return t`The borrower's membership term has ended. Someone who manages members can renew it. Then reconnect to check it again.`;
+  if (reason === "item_archived") return t`An item on this request was archived. Reconnect to check it again.`;
+  if (reason === "event_only") return t`An item on this request is lent only through an event. Reconnect to check it again.`;
   if (reason === "borrow_limit") return t`This would take the borrower over the loan limit. Reconnect to check it again.`;
-  // Also for `borrower_blocked`: people at the desk can read this screen, so a restriction is not named (screens-09-r4 F1).
+  // Also for a restricted, paused or ineligible borrower and the rules for minors: people at the desk can read this
+  // screen, so those are not named (screens-09-r4 F1).
   return t`This request can't be issued right now. Reconnect to check it again.`;
 }
 

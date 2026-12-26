@@ -35,7 +35,7 @@ from apps.inventory import availability
 from apps.inventory.availability_stock import stock_changes
 from apps.inventory.event_only import refuse_event_only
 from apps.hardware_requests import kit_checklists as kits
-from apps.hardware_requests.loan_eligibility import require_loan_eligible
+from apps.hardware_requests.borrower_demands import admit_handout_borrower, require_handout_items
 
 
 def issue_direct_loan(
@@ -54,7 +54,7 @@ def issue_direct_loan(
 ):
     # The lapsed-term rule is about the BORROWER, not about who hands the tool over.
     require_member_account(borrower)
-    require_loan_eligible(borrower, makerspace)  # decision 977: the borrower must satisfy "Who can use loans"
+    require_handout_items(borrower, makerspace)  # decision 977: the borrower must satisfy "Who can use loans"
     # A fresh upload on retry does not change what staff intended to hand out.
     submission_key = SubmissionKey.parse(
         idempotency_key, actor=actor, operation="direct_handout",
@@ -68,7 +68,7 @@ def issue_direct_loan(
             return prior.public_tool_loan
     # Decision 223: a member, or a non-member on a live guest pass whose borrowing mode allows it.
     # The desk is where presence and the waiver are enforced (planning is not).
-    guest_lending.admit_borrower(makerspace, borrower)
+    admit_handout_borrower(makerspace, borrower)
     evidence = EvidencePhoto.objects.filter(
         pk=evidence_id,
         makerspace=makerspace,
@@ -88,7 +88,7 @@ def issue_direct_loan(
             if prior is not None:
                 return prior.public_tool_loan
         borrower = lock_active_borrower(makerspace, borrower)
-        admitted = guest_lending.admit_borrower(makerspace, borrower)
+        admitted = admit_handout_borrower(makerspace, borrower)
         if not lock_evidence_for_attachment(evidence.pk):
             raise RequestValidationError(gettext("Evidence has expired under the retention policy."),
                                          replay_code="evidence_invalid")
@@ -177,7 +177,7 @@ def issue_direct_loan(
             product_quantities[product] += quantity
             labels.append(product.name)
 
-        require_loan_eligible(requester, makerspace, product_quantities)
+        require_handout_items(requester, makerspace, list(product_quantities))
         availability.enforce_product_borrow_limits(makerspace, requester, product_quantities)
         due_at = handout_due(makerspace, requester, product_quantities, due_at)
         request = _issued_request(

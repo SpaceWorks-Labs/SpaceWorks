@@ -262,6 +262,26 @@ def attach_context(domain, *, maker, result, target, actor, participant=None, pl
     return row
 
 
+def _event_links(request):
+    """The live event links of a request, or None while Events is off or uninstalled."""
+    if not apps.is_installed("apps.events") or not runtime_active("events"):
+        return None
+    from apps.makerspaces.platform import module_enabled
+    if not module_enabled(request.makerspace, "events"):
+        return None
+    from apps.events.models_loan_context import EventLoanContext
+    return EventLoanContext.objects.filter(
+        request_id=request.pk, makerspace_id=request.makerspace_id, active=True,
+        event__makerspace_id=request.makerspace_id,
+    ).exclude(event__status="cancelled")
+
+
+def has_event_context(request):
+    """Whether an event's own live link stands behind this request (event-only items are lent only so)."""
+    links = _event_links(request)
+    return links is not None and links.exists()
+
+
 def event_return_due(request, issued_at):
     """The linked event's end (plus its return window) as a reviewed loan's due-back, or None.
 
@@ -270,18 +290,9 @@ def event_return_due(request, issued_at):
     uninstalled, a cancelled event, or a due time already past at issue) leaves the core
     loan-days policy unchanged.
     """
-    if not apps.is_installed("apps.events") or not runtime_active("events"):
-        return None
-    from apps.makerspaces.platform import module_enabled
-    if not module_enabled(request.makerspace, "events"):
-        return None
     from datetime import timedelta
-    from apps.events.models_loan_context import EventLoanContext
-    row = EventLoanContext.objects.filter(
-        request_id=request.pk, makerspace_id=request.makerspace_id, active=True,
-        event__makerspace_id=request.makerspace_id,
-    ).exclude(event__status="cancelled").values_list(
-        "event__ends_at", "event__equipment_return_hours").first()
+    links = _event_links(request)
+    row = None if links is None else links.values_list("event__ends_at", "event__equipment_return_hours").first()
     if not row or not row[0]:
         return None
     due = row[0] + timedelta(hours=row[1] or 0)

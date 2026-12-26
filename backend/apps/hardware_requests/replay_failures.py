@@ -4,9 +4,13 @@ from django.http import Http404
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.evidence.storage import EvidenceObjectValidationError, StorageUnavailable
+from apps.groupings.eligibility import EligibilityRefused
 from apps.hardware_requests import workflow_errors as errors
+from apps.hardware_requests.borrower_demands import ItemArchived
 from apps.hardware_requests.loan_eligibility import OverdueLoanBlock
 from apps.inventory.availability import InsufficientStock
+from apps.inventory.event_only import EventOnlyProduct
+from apps.makerspaces.community_policy import CommunityError
 from apps.makerspaces.guards import SurfaceOff
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.presence.guard import MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired
@@ -47,6 +51,10 @@ CATALOG = {
     # queue the way the operator-authority codes above do (persona-fx-lending-r2 F1).
     "requester_blocked": (403, "The borrower is restricted or suspended."),
     "overdue_block": (403, "The borrower has an overdue loan; new loans are paused."),
+    "eligibility_refused": (403, "The borrower does not meet the lending rules for an item on this handover."),
+    "minor_refused": (403, "The rules for people under age do not allow this handover."),
+    "item_archived": (409, "An item on this handover was archived."),
+    "event_only_product": (409, "An item on this handover is lent only through an event."),
     "box_scan_required": (400, "A recorded box scan is required before issue."),
     "box_mismatch": (400, "The box does not match this loan or is unavailable."),
     "inventory_unavailable": (409, "The requested inventory is no longer available."),
@@ -76,7 +84,14 @@ def mapped_failure(exc, kind):
         return ReplayFailure("evidence_missing" if exc.code == "missing" else "evidence_invalid")
     if isinstance(exc, GuestPassError) and exc.error_code.startswith("guest_pass_") and exc.error_code in CATALOG:
         return ReplayFailure(exc.error_code)
+    if isinstance(exc, PermissionDenied) and getattr(exc.detail, "code", "") == "member_account_required":
+        return ReplayFailure("requester_blocked")
     class_codes = (
+        # The borrower's refusals come before `PermissionDenied`: that one is the operator's and stops the Station.
+        (EligibilityRefused, "eligibility_refused"),
+        (CommunityError, "minor_refused"),
+        (ItemArchived, "item_archived"),
+        (EventOnlyProduct, "event_only_product"),
         (errors.DepositRequired, "deposit_unsettled"),
         (errors.EvidenceNotUploaded, "evidence_missing"),
         (InsufficientStock, "inventory_unavailable"),

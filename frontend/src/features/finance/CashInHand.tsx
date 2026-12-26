@@ -106,6 +106,6 @@ export function CashInHand({ makerspaceId, canHandover, self, timeZone }: {
     {holder && (!failed || holder.collector_id === self?.id) ? <CashHandoverDialog makerspaceId={makerspaceId} timeZone={timeZone} holder={holder} onClose={() => setHolder(null)} onDone={() => {
       setMessage(t`Hand-over from ${ph({ collector: holder.collector })} recorded.`); setHolder(null);
       void client.invalidateQueries({ queryKey: ["operations-report"] }); invalidateFinance(client, makerspaceId);
-    }} /> : null}
+    }} onFailed={() => { void client.invalidateQueries({ queryKey: ["operations-report"] }); invalidateFinance(client, makerspaceId); }} /> : null}
   </section>;
 }

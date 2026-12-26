@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 
 import { StructuredApiError, staffRequest } from "../../lib/api";
+import { keyed } from "../staff/eventProgramme/useOperationId";
 
 /** Parity O-B3 routes (`payments/views_collection_sheet.py`); local until the generated client catches up. */
 export type CollectionRowInput = { payment_id: number; method: string; reference: string; received_at?: string };
@@ -21,8 +22,8 @@ const space = (id: number) => `/admin/makerspace/${id}/billing`;
 export const collectionApi = {
   recordSheet: (id: number, rows: CollectionRowInput[]) =>
     staffRequest<CollectionSheetResponse>(`${space(id)}/collection-sheet`, { method: "POST", body: JSON.stringify({ rows }) }),
-  handover: (id: number, input: CashHandoverInput) =>
-    staffRequest<CashHandoverResult>(`${space(id)}/cash-handovers`, { method: "POST", body: JSON.stringify(input) }),
+  handover: (id: number, input: CashHandoverInput, key: string) =>
+    staffRequest<CashHandoverResult>(`${space(id)}/cash-handovers`, { method: "POST", body: JSON.stringify(input), ...keyed(key) }),
 };
 
 /** Plain words for a failed row's typed code; the server's own detail is the fallback. */

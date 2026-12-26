@@ -10,6 +10,7 @@ import { collectionApi, type CashHandoverResult } from "./collectionApi";
 import { localToday } from "./collectionSheetRows";
 import { BoxArt } from "../../components/BoxSpinner";
 import { useUnsavedWork } from "../../lib/unsavedWork";
+import { sendOnce } from "../staff/eventProgramme/useOperationId";
 
 /** `cash_in_hand` is "" when the caller cannot read the totals (a cash desk recording its own hand-over, decision 1115). */
 export type Holder = { collector_id: number; collector: string; currency: string; cash_in_hand: string };
@@ -26,12 +27,14 @@ function handoverError(error: unknown) {
     if (error.status === 404) return t`Hand-overs need the collection sheet switched on for this space.`;
     return error.detail || error.message;
   }
-  return t`Something went wrong. Try again.`;
+  return error instanceof Error && error.message ? error.message : t`Something went wrong. Try again.`;
 }
 
 /** Parity O-B3: cash a collector passed to the treasurer or the bank. A ledger transfer, never spending. */
-export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone, timeZone }: {
+export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone, onFailed, timeZone }: {
   makerspaceId: number; holder: Holder; timeZone?: string; onClose: () => void; onDone: (result: CashHandoverResult) => void;
+  /** After a failed send: the answer may only be lost, so the figures are loaded again. */
+  onFailed?: () => void;
 }) {
   const today = localToday(undefined, timeZone);
   const held = Number(holder.cash_in_hand);
@@ -44,9 +47,13 @@ export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone, time
     ? t`Enter an amount above zero with at most ${ph({ currencyExponent: currencyExponent(holder.currency) })} decimals.` : undefined;
   const dateError = date > today ? t`A hand-over can't be dated in the future.` : undefined;
   const save = useMutation({
-    mutationFn: () => collectionApi.handover(makerspaceId, { collector_id: holder.collector_id, amount: minorToDecimal(minor, holder.currency),
-      currency: holder.currency, entry_date: date || undefined, note: note.trim() }),
+    mutationFn: () => {
+      const input = { collector_id: holder.collector_id, amount: minorToDecimal(minor, holder.currency),
+        currency: holder.currency, entry_date: date || undefined, note: note.trim() };
+      return sendOnce(`cash-handover:${makerspaceId}`, input, key => collectionApi.handover(makerspaceId, input, key)); // money-once
+    },
     onSuccess: onDone,
+    onError: onFailed,
   });
   const ready = Boolean(minor && minor > 0 && !dateError && date);
   return <Modal open busy={save.isPending} onClose={() => { if (!save.isPending) onClose(); }} title={t`Cash handed over by ${ph({ collector: holder.collector })}`}>

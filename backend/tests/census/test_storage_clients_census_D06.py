@@ -28,6 +28,17 @@ class StorageContractFailure(AssertionError):
     """Only a reached SDK boundary can produce this expected product failure."""
 
 
+# These boundaries answer a malformed provider reply with the typed storage error. The shared copy came with the
+# confirmed D06-28 callers, the others with the storage audit of 18 December.
+FIXED_MALFORMED = {
+    ("apps/inventory/public_image_storage.py", "copy_object"),
+    ("apps/inventory/public_image_storage.py", "object_exists"),
+    ("apps/inventory/public_image_storage.py", "put_bytes"),
+    ("apps/card_designs/storage.py", "get_bytes"),
+    ("apps/card_designs/storage.py", "put_bytes"),
+}
+
+
 def _parameters():
     for site in sites_for("storage_client"):
         for fault in FAULTS:
@@ -35,8 +46,7 @@ def _parameters():
             if fault == "malformed" and site.path not in {
                 "apps/backup/storage.py", "apps/data_export/storage.py",
                 "apps/tenant_migration/object_storage.py",
-            } and (site.path, site.owner) != ("apps/inventory/public_image_storage.py", "copy_object"):
-                # The shared copy boundary is fixed with the confirmed D06-28 callers.
+            } and (site.path, site.owner) not in FIXED_MALFORMED:
                 marks = pytest.mark.xfail(strict=True, raises=StorageContractFailure, reason=
                     "CENSUS-D06-6: storage boundary leaks malformed metadata or SDK parser errors")
             yield pytest.param(site, fault, id=f"{site.key}-{fault}", marks=marks)

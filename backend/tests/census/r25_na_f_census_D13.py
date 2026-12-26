@@ -4,15 +4,15 @@ Both lines sit inside `with write_boundary(target, ..., command=<literal>):`. `w
 (`COMMAND_CAPABILITIES[command]` through `admit_declared`) BEFORE it enters the body, and that table declares the very
 switch the line reads, unconditionally (a bare entry: no `?condition`, no `@` evaluator):
 
-* `booking_decision_service._create_once` line 127 `require_module_locked(maker, "bookings")` -- the command declares
+* `booking_decision_service._create_once` line 137 `require_module_locked(maker, "bookings")` -- the command declares
   `bookings`, `authorized_event` (first statement) also calls `require_module(makerspace, "bookings")`, and
   `admit_declared` evaluates a dotless key as `require_module(target.makerspace, key)` on the event's makerspace (the event
-  was resolved inside `maker`). Line 127 is the under-lock re-check of that read: with `bookings` off the body is never
-  entered, so there is no state in which line 127 is the read that decides.
-* `machine_booking_links.link_machine_booking` line 83 `require_feature(space, FEATURE)` -- the command declares
+  was resolved inside `maker`). Line 137 is the under-lock re-check of that read: with `bookings` off the body is never
+  entered, so there is no state in which line 137 is the read that decides.
+* `machine_booking_links.link_machine_booking` line 86 `require_feature(space, MACHINE_TIME_BOOKING_FEATURE)` -- the command declares
   `machines.time_booking` (evaluated as `feature_gates.require_feature(event, key)` on the event's makerspace) and
-  `admit_declared` calls the `revalidate` closure first, whose line 57 reads the same feature on the booking's space
-  (the booking was filtered into `maker`). Line 83 is the re-check under the lock; line 57 has its own behaviour case
+  `admit_declared` calls the `revalidate` closure first, whose line 58 reads the same feature on the booking's space
+  (the booking was filtered into `maker`). Line 86 is the re-check under the lock; line 58 has its own behaviour case
   (`r25f_link_revalidate`).
 
 `premise_holds()` re-derives every part of that from source on every run (the line, the literal command of the `with`
@@ -26,11 +26,11 @@ from tests.census.reader_keys_census_D13 import BACKEND
 EVENTS = 'apps/events/'
 ROWS = (
     # (path, function, line, key, text on the line, command, dependency, binding text that ties the target to `maker`)
-    (EVENTS + 'booking_decision_service.py', '_create_once', 127, 'bookings', 'require_module_locked(maker, "bookings")',
+    (EVENTS + 'booking_decision_service.py', '_create_once', 137, 'bookings', 'require_module_locked(maker, "bookings")',
      'booking_decision_service._create_once', 'bookings',
      ('    event = authorized_event(actor, maker, event_id)', '        maker = Makerspace.objects.get(pk=maker.pk)')),
-    (EVENTS + 'machine_booking_links.py', 'link_machine_booking', 83, 'feature:machines.time_booking',
-     'require_feature(space, FEATURE)', 'machine_booking_links.link_machine_booking', 'machines.time_booking',
+    (EVENTS + 'machine_booking_links.py', 'link_machine_booking', 86, 'feature:machines.time_booking',
+     'require_feature(space, MACHINE_TIME_BOOKING_FEATURE)', 'machine_booking_links.link_machine_booking', 'machines.time_booking',
      ('    event = authorized_workshop_event(actor, maker, event_id)',
       'pk=booking_id, space__makerspace_id=maker.pk).first()')),
 )
@@ -85,7 +85,9 @@ def premise_holds():
         if dependency not in COMMAND_CAPABILITIES.get(command, ()) or not all(binding in source for binding in bindings):
             return False
     links = _text(EVENTS + 'machine_booking_links.py')
-    return 'FEATURE = "machines.time_booking"' in links and '        require_feature(selected.space, FEATURE)' in links
+    from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
+    return (MACHINE_TIME_BOOKING_FEATURE == 'machines.time_booking'
+            and '        require_feature(selected.space, MACHINE_TIME_BOOKING_FEATURE)' in links)
 
 
 def na_proofs():

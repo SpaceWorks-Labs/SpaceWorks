@@ -1,15 +1,15 @@
 """Round 23 (lane C, `r25c`): reviewed N/A rows, each re-derived from source by `premise_holds()` on every run.
 
-1. `apps/organizations/public_catalog.py` (`linked_spaces_for` l16 / l18, `public_events_for` l34) test
+1. `apps/organizations/public_catalog.py` (`linked_spaces_for` l16 / l18, `public_events_for` l35) test
    `module_available(key)` (deployment availability of the owning app, which takes ONLY the key and answers
    `runtime_active`) next to `public_surface_available(key)` (edition). Neither takes a makerspace, so toggling a tenant's
    module can never change what these lines read; the tenant side of the same catalogue is the stored
    `enabled_modules__contains` query term, which is not a switch read site.
-2. `apps/warranty/access.py::enforce` line 79 reads `require_module(..., module)` where `module` comes from
+2. `apps/warranty/access.py::enforce` line 85 reads `require_module(..., module)` where `module` comes from
    `action_and_module_for_warranty`. That helper answers `machine_service` only for a warranty with no asset; `enforce`
    returns before it for every machine warranty, and the table's CheckConstraint `warranty_exactly_one_host` allows a row
    to carry exactly one of asset / machine. A warranty without an asset therefore always has a machine and never reaches
-   line 79, so the `machine_service` key can never be read there (the `staff_admin` key is proved by `r25c_warranty_enforce`).
+   line 85, so the `machine_service` key can never be read there (the `staff_admin` key is proved by `r25c_warranty_enforce`).
 """
 import ast
 
@@ -20,14 +20,14 @@ CATALOG = 'apps/organizations/public_catalog.py'
 ORG_ROWS = (
     (CATALOG, 'linked_spaces_for', 16, ('bookings', 'events', 'machines', 'membership')),
     (CATALOG, 'linked_spaces_for', 18, ('public_inventory',)),
-    (CATALOG, 'public_events_for', 34, ('events',)),
+    (CATALOG, 'public_events_for', 35, ('events',)),
 )
 WARRANTY = 'apps/warranty/access.py'
 MODEL = 'apps/warranty/models.py'
 ORG_REASON = ('NA: the line reads `module_available(key)` / `public_surface_available(key)`, deployment and edition '
               'availability that take no makerspace and are independent of the tenant switch (checked by premise_holds)')
 WARRANTY_REASON = ('NA: `machine_service` is answered only for a warranty with no asset; `enforce` returns first for every '
-                   'machine warranty and the model allows exactly one host, so line 79 never reads it (checked by premise_holds)')
+                   'machine warranty and the model allows exactly one host, so line 85 never reads it (checked by premise_holds)')
 
 
 def _function(path, name):

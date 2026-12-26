@@ -19,22 +19,22 @@ from tests.census.reader_keys_census_D13 import BACKEND
 EVENTS = 'apps/events/'
 MEMBER_ACCOUNTS = (
     # (path, function, line, text that must be on the line(s), text that must precede it)
-    (EVENTS + 'registration_access.py', 'require_registration_access', 45, 'and module_enabled(event.makerspace, "member_accounts")',
+    (EVENTS + 'registration_access.py', 'require_registration_access', 71, 'and module_enabled(event.makerspace, MEMBER_ACCOUNTS_MODULE)',
      'module_enabled(event.makerspace, "membership")'),
-    (EVENTS + 'services_preflight.py', 'preflight', 91, 'for key in ("membership", "member_accounts")', 'not all('),
-    (EVENTS + 'transfers.py', 'accept', 108, 'for key in ("membership", "member_accounts")', 'not all('),
+    (EVENTS + 'services_preflight.py', 'preflight', 94, 'for key in ("membership", "member_accounts")', 'not all('),
+    (EVENTS + 'transfers.py', 'accept', 170, 'for key in ("membership", "member_accounts")', 'not all('),
 )
 MASTER = (
-    ('apps/operations/requests_hub/sources_lending.py', '_loans_on', 18, 'request_workflow',
+    ('apps/operations/requests_hub/sources_lending.py', '_loans_on', 23, 'request_workflow',
      'return feature_enabled(space, "loans.enabled") and module_enabled(space, "request_workflow")'),
-    (EVENTS + 'views_event_loans_passes.py', 'EventLoansView.get', 81, 'request_workflow',
+    (EVENTS + 'views_event_loans_passes.py', 'EventLoansView.get', 85, 'request_workflow',
      'if not (feature_enabled(space, "loans.enabled") and module_enabled(space, "request_workflow")):'),
 )
 FEATURE_AFTER_MODULE = (
-    'apps/operations/requests_hub/sources_work.py', '', 144, 'feature:loans.enabled',
+    'apps/operations/requests_hub/sources_work.py', '', 142, 'feature:loans.enabled',
     'available=lambda actor, space: (module_enabled(space, "stocktake") and feature_enabled(space, "loans.enabled")')
 BUDGET = ('apps/payments/views_finance.py', 'EventBudgetView.put', 165, 'feature:finance.ledger')
-REASON_LOCKED = ('NA: the line is the under-lock re-check (fix839) of the same capability `finance_space(request, id)` already '
+REASON_LOCKED = ('NA: the line is the under-lock re-check (fix839) of the same capability `space_finance(request, id)` already '
                  'required one statement earlier with its default feature, so off is refused before this line (checked by premise_holds)')
 REASON_ACCOUNTS = ('NA: `membership` requires `member_accounts` and is read first in the same short-circuit chain, so with '
                    'member_accounts off the operand is never evaluated (checked by premise_holds)')
@@ -61,7 +61,11 @@ def premise_holds():
         if text not in _lines(path)[line - 1]:
             return False
     view, gates = '\n'.join(_lines(BUDGET[0])), '\n'.join(_lines('apps/payments/l5_gates.py'))
-    need = ('        space, view = finance_space(request, makerspace_id)\n        if not view.may_record("events"):',
+    # The view goes through `space_finance`, which hands its default feature on to `finance_space`.
+    if ('def space_finance(request, makerspace_id, feature="finance.ledger"):' not in gates
+            or 'space, view = finance_space(request, makerspace_id, feature)\n' not in gates):
+        return False
+    need = ('        space, view = space_finance(request, makerspace_id)',
             'require_capability_locked(space, "finance.ledger")')
     if any(text not in view for text in need):
         return False

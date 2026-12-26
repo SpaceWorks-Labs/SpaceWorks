@@ -25,12 +25,12 @@ import ast
 from tests.census.reader_keys_census_D13 import BACKEND
 
 CORE_ROWS = (
-    ('apps/procurement/views_move.py', 'ToBuyMoveToInventoryView.post', 64, 'require_module(item.makerspace, "staff_admin")'),
-    ('apps/inventory/equipment_use_service.py', 'linked_use', 80, 'require_module(maker, "staff_admin")'),
-    ('apps/inventory/equipment_use_service.py', '_linked_use', 119, 'require_module_locked(maker, "staff_admin")'),
-    ('apps/warranty/services.py', '_locked_host', 38, 'require_module(makerspace_id, "staff_admin")'),
-    ('apps/warranty/views.py', 'AssetWarrantyView._asset', 31, 'require_module(asset.makerspace_id, "staff_admin")'),
-    ('apps/boxes/api_views_external.py', 'ExternalQrAssignView.post', 63, 'require_module(makerspace, "staff_admin")'),
+    ('apps/procurement/views_move.py', 'ToBuyMoveToInventoryView.post', 69, 'require_module(item.makerspace, "staff_admin")'),
+    ('apps/inventory/equipment_use_service.py', 'linked_use', 81, 'require_module(maker, "staff_admin")'),
+    ('apps/inventory/equipment_use_service.py', '_linked_use', 120, 'require_module_locked(maker, "staff_admin")'),
+    ('apps/warranty/services.py', '_locked_host', 43, 'require_module(makerspace_id, "staff_admin")'),
+    ('apps/warranty/views.py', 'AssetWarrantyView._asset', 34, 'require_module(asset.makerspace_id, "staff_admin")'),
+    ('apps/boxes/api_views_external.py', 'ExternalQrAssignView.post', 64, 'require_module(makerspace, "staff_admin")'),
 )
 WARRANTY = 'apps/warranty/access.py'
 BRIDGE = 'apps/separability/equipment_context_bridge.py'

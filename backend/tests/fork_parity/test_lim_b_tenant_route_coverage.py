@@ -256,6 +256,8 @@ def test_tenant_writes_conceal_before_dispatch(operation, locked_tenant, setting
     monkeypatch.setattr(view_class, "permission_classes", [AllowAny])
     monkeypatch.setattr(view_class, "throttle_classes", [])
     monkeypatch.setattr(view_class, "initial", APIView.initial)
+    # Adapter views read the signed device here; this matrix signs in a person.
+    monkeypatch.setattr(view_class, "check_permissions", APIView.check_permissions)
     monkeypatch.setattr(view_class, "handle_exception", APIView.handle_exception)
     monkeypatch.setattr(view_class, "finalize_response", APIView.finalize_response)
     monkeypatch.setattr(locked_request, "refuse_missing_target", Mock(side_effect=NotFound()))

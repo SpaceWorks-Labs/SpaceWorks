@@ -38,6 +38,10 @@ export const memberRoutes: readonly Screen[] = [
   member("Archived payments entry", "/member/archived", { state: "utility" }),
   space("Account settings", "/member/account"),
   space("Your data", "/member/your-data"),
+  // One prepared file of a paused space (decision 2365): the page asks the server only after the button.
+  space("Prepared copy of your data", "/member/your-data/1/prepared-copy", {
+    patterns: variants("/member/your-data/:spaceId/:jobId"), ready: "Prepare download link", readyRole: "button",
+  }),
   member("Profile editor", "/member/profile"),
   member("Account profile link", "/profiles/by-account/:accountId"),
   space("Saved details", "/member/account/saved-details"),
@@ -134,9 +138,6 @@ export const memberRoutes: readonly Screen[] = [
   }),
 ];
 
-export const memberExclusions: readonly Exclusion[] = [
-  { reason: "One finished file in a paused space, by the link the operator sends; a centred card with one button (decision 2365).",
-    paths: ["/member/your-data/:spaceId/:jobId", "/m/:slug/member/your-data/:spaceId/:jobId"] },
-];
+export const memberExclusions: readonly Exclusion[] = [];
 
 export const programmeExclusions: readonly Exclusion[] = [];

@@ -13,6 +13,7 @@ import zipfile
 def export_worker():
     import csv
     from apps.accounts.models import User
+    from apps.accounts.pii_access import open_grant
     from apps.audit.models import AuditLog
     from apps.data_export import services, storage
     from apps.data_export.models import DataExportJob
@@ -30,6 +31,7 @@ def export_worker():
 
     storage.upload_archive = upload
     storage.delete_object = lambda key: None
+    open_grant(actor, space, 'Export of a space whose events app was removed.')  # the archive carries personal data
     job = services.create_export_job(actor, space)
     assert job.status == DataExportJob.Status.PENDING
     finished = services.run_export_job(job.pk)

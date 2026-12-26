@@ -136,9 +136,8 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.card_designs.erasure.erase_card": "The account scrub and the backfill hold the tenant's write locks and transaction around it.",
     "apps.card_designs.erasure._erase_job_files": "Runs only inside erase_card, under the tenant's write locks.",
     "apps.card_designs.erasure._erase_batch_files": "Runs only inside erase_card, under the tenant's write locks.",
-    "apps.card_designs.job_outputs.discard_parts": "lock_audited_rows(role=write) asserts the space's gate and holds it in the transaction that deletes.",
-    "apps.card_designs.photo_cleanup._delete_consumed_candidate": "lock_audited_rows(role=write) asserts the space's gate and holds it in the transaction that deletes.",
-    "apps.card_designs.photo_cleanup.discard": "lock_makerspaces(role=write) asserts the space's gate and holds it in the transaction that deletes.",
+    "apps.card_designs.job_outputs.discard_parts": "held_for_storage holds the space's gate across the delete; both transactions assert it. No row lock is held.",
+    "apps.card_designs.photo_cleanup._delete_consumed_candidate": "boundary_tenant_write checks the space's gate and holds it through the delete; no row lock is held.",
     "apps.events.certificates.print_storage.delete": "The certificate print wrapper of delete_keys: every caller needs the boundary around its own call, as delete_keys does, or is declared here.",
     "apps.events.certificates.clone_designs.CleanupStorage.delete_object": (
         "Undoes a failed event copy. clone_preparation.prepare calls it in its except, AFTER its boundaries have ended. "
@@ -176,6 +175,8 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.accounts.profile_photo_storage._delete_detached_photo": (
         "Account-global profile-photo deletion runs after commit and rechecks that the exact object is detached."
     ),
+    "apps.accounts.profile_photo_storage._attach": "Reached only through finalize of the account-global profile photo; drops its own staged upload after commit.",
+    "apps.makerspaces.claimed_copies.ClaimedCopies.claim": "Reached only through clone_space, inside boundary_tenant_write of the source space.",
     "apps.accounts.profile_photo_storage._write": "Reached only through finalize of the account-global profile photo.",
     "apps.makerspaces.showcase_images.vet_key": "Account project images live in the account namespace; called by the member's own project routes.",
     "apps.makerspaces.showcase_images._discard": "Releases an account project image after the member's own project route commits.",

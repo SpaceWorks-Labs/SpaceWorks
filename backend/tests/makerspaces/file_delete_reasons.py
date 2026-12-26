@@ -49,6 +49,7 @@ card_designs/asset_library.py::delete_asset
 card_designs/org_default_home.py::_carry
 data_export/signals.py::release_export_archive.release
 data_export/tasks.py::_purge_expired_job
+data_export/tasks.py::_purge_frozen_job
 devices/services_adapter_artifacts.py::_delete_bytes
 devices/services_adapter_recording.py::_purge_recording
 events/certificates/print_cleanup.py::cleanup_job
@@ -79,6 +80,8 @@ JUST_MADE = ("Removes what the same action or job uploaded or was refused a mome
              "whose key no row uses yet, a half-written result or a storage test file.")
 _JUST_MADE = """
 accounts/profile_photo_storage.py::finalize
+accounts/profile_photo_storage.py::_attach
+makerspaces/claimed_copies.py::ClaimedCopies.cleanup
 accounts/profile_photo_sweep.py::sweep_staged_profile_uploads
 admin_api/tasks.py::_delete_import_upload
 admin_api/views_inventory_images.py::InventoryProductImageView.put
@@ -93,7 +96,6 @@ card_designs/cutouts.py::run
 card_designs/job_outputs.py::assemble
 card_designs/job_outputs.py::discard_part
 card_designs/job_outputs.py::discard_parts
-card_designs/photo_cleanup.py::discard
 card_designs/photo_cleanup.py::_delete_consumed_candidate
 card_designs/photo_batch_files.py::consume_file
 card_designs/photos.py::finalize

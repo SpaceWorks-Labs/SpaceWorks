@@ -176,6 +176,8 @@ OBJECT_MUTATION_PARTICIPANTS = {
         "Account-global profile-photo deletion runs after commit and rechecks that the exact object is detached."
     ),
     "apps.accounts.profile_photo_storage._attach": "Reached only through finalize of the account-global profile photo; drops its own staged upload after commit.",
+    "apps.card_designs.wallet.prepare.prepare_pass": "Writes the job's own pass file inside boundary_tenant_write, before the issue transaction.",
+    "apps.card_designs.stored_photo.store_new_photo": "Reached only through the cleanup accept and card photo replacement, each inside boundary_tenant_write.",
     "apps.makerspaces.claimed_copies.ClaimedCopies.claim": "Reached only through clone_space, inside boundary_tenant_write of the source space.",
     "apps.accounts.profile_photo_storage._write": "Reached only through finalize of the account-global profile photo.",
     "apps.makerspaces.showcase_images.vet_key": "Account project images live in the account namespace; called by the member's own project routes.",

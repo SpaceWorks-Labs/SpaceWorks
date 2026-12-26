@@ -18,17 +18,27 @@ def apply_renewal_photo(membership_id, user):
         "membership", "makerspace").first() if membership else None
     if card is None:
         return False
+    def pending():
+        row = _admission_row(membership)
+        photo = join_fields.stored(row).get("photo") if row is not None else None
+        return row, photo if photo and not photo.get("applied") else None
+
     try:
         with transaction.atomic():
+            _found, peek = pending()
+        if peek is None:
+            return False
+        version = peek.get("consent_version", member_card_storage.PHOTO_CONSENT_VERSION)
+        # The storage work runs before any row lock.
+        with member_card_storage.photo_upload(card, object_key=peek["object_key"], consent=True,
+                                              consent_version=version) as png, transaction.atomic():
             lock_makerspace(membership.makerspace_id, role="write", no_key=True)
-            row = _admission_row(membership)
-            photo = join_fields.stored(row).get("photo") if row is not None else None
-            if not photo or photo.get("applied"):
+            row, photo = pending()
+            if photo is None or photo["object_key"] != peek["object_key"]:
                 return False
             member_card_storage.finalize_photo(
                 user, card, object_key=photo["object_key"], content_type=photo["content_type"], consent=True,
-                consent_version=photo.get("consent_version", member_card_storage.PHOTO_CONSENT_VERSION),
-                consent_locale=photo.get("consent_locale", ""))
+                consent_version=version, consent_locale=photo.get("consent_locale", ""), prepared=png)
             values = join_fields.stored(row)
             values["photo"] = {**photo, "applied": True}
             join_fields._save(row, values, actor=user)

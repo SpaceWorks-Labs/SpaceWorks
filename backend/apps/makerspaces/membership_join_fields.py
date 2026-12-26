@@ -204,31 +204,46 @@ def apply_join_photo(card):
     from apps.evidence import storage
     from apps.makerspaces import member_card_storage
     from apps.makerspaces.models import MemberCard, MembershipRequest
+    from contextlib import nullcontext
 
     card_id = card.pk
+
+    def pending(lock):
+        found = MemberCard.objects.filter(pk=card_id, makerspace_id=card.makerspace_id, revoked_at__isnull=True,
+                                          membership__isnull=False).select_related("membership").first()
+        if found is None:
+            return None, None, {}
+        rows = MembershipRequest.objects.filter(
+            makerspace_id=found.makerspace_id, user_id=found.membership.user_id, state="active",
+            admission_managed=True).order_by("-pk")
+        row = (rows.select_for_update() if lock else rows).first()
+        values = stored(row) if row is not None else {}
+        return found, row, values
+
     try:
-        with transaction.atomic():
+        found, _row, values = pending(lock=False)
+        peek = values.get("photo") or {}
+        upload = nullcontext(None)  # the storage work, before any row lock
+        if found is not None and peek and not peek.get("applied") and not found.photo_object_key:
+            upload = member_card_storage.photo_upload(
+                found, object_key=peek["object_key"], consent=True,
+                consent_version=peek.get("consent_version", member_card_storage.PHOTO_CONSENT_VERSION))
+        with upload as png, transaction.atomic():
             lock_makerspace(card.makerspace_id, role="write", no_key=True)
-            card = MemberCard.objects.filter(pk=card_id, makerspace_id=card.makerspace_id,
-                                             revoked_at__isnull=True, membership__isnull=False).select_related(
-                                                 "membership").first()
-            if card is None:
-                return False
-            row = MembershipRequest.objects.select_for_update().filter(
-                makerspace_id=card.makerspace_id, user_id=card.membership.user_id, state="active", admission_managed=True,
-            ).order_by("-pk").first()
-            values = stored(row) if row is not None else {}
+            card, row, values = pending(lock=True)
             photo = values.get("photo")
-            if not photo or photo.get("applied"):
+            if card is None or not photo or photo.get("applied"):
                 return False
             if card.photo_object_key:
-                if not storage.delete_object(storage.staging_key(photo["object_key"])):
-                    return False
+                staged = storage.staging_key(photo["object_key"])
+                transaction.on_commit(lambda: storage.delete_object(staged), robust=True)
+            elif png is None or photo["object_key"] != peek.get("object_key"):
+                return False  # changed meanwhile: the staged photo stays for the next try
             else:
                 member_card_storage.finalize_photo(
                     None, card, object_key=photo["object_key"], content_type=photo["content_type"], consent=True,
                     consent_version=photo.get("consent_version", member_card_storage.PHOTO_CONSENT_VERSION),
-                    consent_locale=photo.get("consent_locale", ""))
+                    consent_locale=photo.get("consent_locale", ""), prepared=png)
             values["photo"] = {**photo, "applied": True}
             _save(row, values)
     except Exception:  # noqa: BLE001 -- a card photo must never undo an activation or a card issue

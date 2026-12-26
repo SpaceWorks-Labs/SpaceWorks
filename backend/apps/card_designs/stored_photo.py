@@ -1,0 +1,34 @@
+"""A server-made card photo written with no row lock: claim the key, write, then settle it with the row."""
+from datetime import timedelta
+
+from django.conf import settings
+from django.utils import timezone
+
+from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
+from apps.makerspaces.purge_object_receipts import DONE, record_released_files
+
+from .images import normalise
+
+
+def claim_key(key):
+    """Before writing `key`: the released-file sweep owns it until a row does. An older claim of the same key is
+    pushed out first (this waits for a sweep that holds it), so it cannot delete the bytes written now."""
+    TenantPurgeObjectReceipt.objects.filter(bucket=settings.AWS_STORAGE_BUCKET_NAME, object_key=key).update(
+        next_reconcile_at=timezone.now() + timedelta(minutes=5))
+    record_released_files(key)
+
+
+def store_new_photo(data, key):
+    """-> (key, png). Call it outside every transaction: if no row names the key, the released-file sweep
+    deletes it (crash, refusal or a changed card)."""
+    from .storage import put_bytes
+    png = normalise(data, max_edge=1200, keep_alpha=False)[0]
+    claim_key(key)
+    put_bytes(key, png, "image/png")
+    return key, png
+
+
+def keep_photo(key):
+    """In the transaction that names the key on a row: the claim is settled, and the key is never taken again."""
+    TenantPurgeObjectReceipt.objects.filter(
+        bucket=settings.AWS_STORAGE_BUCKET_NAME, object_key=key).update(next_reconcile_at=DONE)

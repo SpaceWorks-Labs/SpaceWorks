@@ -63,19 +63,20 @@ def _check_consent_version(version):
 
 
 def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key=None, object_key=None,
-                 consent_version=CARD_PHOTO_CONSENT_VERSION, consent_locale=""):
+                 consent_version=CARD_PHOTO_CONSENT_VERSION, consent_locale="", prepared=None):
     """Store already-validated bytes as the card's photo; frees the old object. These cards keep no locale column:
     the append-only audit row is the record of the language the consent text was shown in (decision 2099)."""
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(card.makerspace_id)
     from apps.makerspaces.limits_usage import add_storage, free_storage
+    from .stored_photo import keep_photo
     if not consent:
         raise ValidationError({"consent": gettext("A photo needs the holder's consent to be stored.")})
     _check_consent_version(consent_version)
     if is_upload:
         check_upload_size(card.makerspace, len(data))
-    png, _w, _h, _mean = normalise(data, max_edge=1200, keep_alpha=False)
-    key = object_key or final_key(card)
+    png = prepared[1] if prepared else normalise(data, max_edge=1200, keep_alpha=False)[0]
+    key = prepared[0] if prepared else object_key or final_key(card)
     if upload_key:
         from apps.makerspaces.storage_reservations import record_final_key
         key = record_final_key(upload_key, key) or key
@@ -91,7 +92,10 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
             charge_upload(row.makerspace, len(png), object_key=upload_key, final_key=key)
         else:
             add_storage(row.makerspace, len(png))
-        put_bytes(key, png, "image/png")
+        if prepared:  # already written with no lock
+            keep_photo(key)
+        else:
+            put_bytes(key, png, "image/png")
         transaction.on_commit(lambda: _purge_stale_cutout(kind, row))
         row.photo_object_key, row.photo_content_type, row.photo_size_bytes = key, "image/png", len(png)
         row.photo_consent_at, row.photo_consent_version = timezone.now(), consent_version
@@ -106,7 +110,8 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
                          meta={"card_id": row.pk, "consent_version": consent_version, "consent_locale": consent_locale})
         if old_key:
             record_released_files(old_key)
-            transaction.on_commit(lambda: (delete_quietly(old_key), free_storage(row.makerspace, old_size)))
+            free_storage(row.makerspace, old_size)  # with the row; the receipt covers a failed delete
+            transaction.on_commit(lambda: delete_quietly(old_key))
     return row
 
 
@@ -116,13 +121,46 @@ def _purge_stale_cutout(kind, card):
     purge_if_stale(kind, card)
 
 
-@transaction.atomic
 def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None,
              consent_version=CARD_PHOTO_CONSENT_VERSION, consent_locale=""):
+    """Storage runs with no row lock: check, write under the per-key fence, then check again and attach."""
+    from apps.makerspaces.storage_reservations import object_operation
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from .stored_photo import store_new_photo
+
+    _valid_key(card, object_key, actor)
+
+    def admit():
+        return _admit(actor, kind, card, object_key, consent, consent_version, staff_card_for)
+
+    with object_operation(object_key), boundary_tenant_write(card.makerspace_id):
+        with transaction.atomic():
+            current, done = admit()
+        if done:
+            return current
+        data = take_staging(object_key, MAX_UPLOAD_BYTES)
+        if data is None:
+            raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
+        check_upload_size(current.makerspace, len(data))
+        prepared = store_new_photo(data, object_key)
+        with transaction.atomic():
+            current, done = admit()
+            if done:
+                return current
+            row = attach_bytes(actor, kind, current, data, consent=consent, upload_key=object_key,
+                               object_key=object_key, consent_version=consent_version,
+                               consent_locale=consent_locale, prepared=prepared)
+            discard_staging_on_commit(object_key)
+            if staff_card_for is not None:
+                record_staff_photo(actor, kind, row)
+    return row
+
+
+def _admit(actor, kind, card, object_key, consent, consent_version, staff_card_for):
+    """Caller's transaction: -> (the locked card, whether this upload is already on it)."""
     from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
     from .holder_access import own_card
 
-    _valid_key(card, object_key, actor)
     lock_makerspace(card.makerspace_id, role="write", no_key=True)
     if staff_card_for is None:
         _spec, card = own_card(actor, kind, card.pk, write=True)
@@ -133,20 +171,11 @@ def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None,
     if not consent:
         raise ValidationError({"consent": gettext("A photo needs the holder's consent to be stored.")})
     _check_consent_version(consent_version)
-    if card.photo_object_key:
-        if card.photo_object_key == object_key or StorageQuotaReservation.objects.filter(
-                makerspace_id=card.makerspace_id, object_key=object_key,
-                final_key=card.photo_object_key, converted=True).exists():
-            return card
-    data = take_staging(object_key, MAX_UPLOAD_BYTES)
-    if data is None:
-        raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
-    row = attach_bytes(actor, kind, card, data, consent=consent, upload_key=object_key, object_key=object_key,
-                       consent_version=consent_version, consent_locale=consent_locale)
-    discard_staging_on_commit(object_key)
-    if staff_card_for is not None:
-        record_staff_photo(actor, kind, row)
-    return row
+    done = bool(card.photo_object_key) and (
+        card.photo_object_key == object_key or StorageQuotaReservation.objects.filter(
+            makerspace_id=card.makerspace_id, object_key=object_key,
+            final_key=card.photo_object_key, converted=True).exists())
+    return card, done
 
 
 def record_staff_photo(actor, kind, card):

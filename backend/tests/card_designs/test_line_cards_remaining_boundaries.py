@@ -49,7 +49,7 @@ def test_photo_acceptance_checks_expiry_before_reading_storage(monkeypatch):
     read = Mock()
     monkeypatch.setattr(photo_cleanup, "get_bytes", read)
     with pytest.raises(ValidationError) as caught:
-        photo_cleanup.accept.__wrapped__(None, "member_card", card, job)
+        photo_cleanup._ready.__wrapped__("member_card", card, job)
     assert (caught.value.status_code, caught.value.get_codes()) == (400, {"detail": "invalid"})
     read.assert_not_called()
 

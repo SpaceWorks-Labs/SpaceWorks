@@ -7,6 +7,7 @@ never client-writable: the browser only ever receives a presign for `staging/<ke
 """
 from django.utils.translation import gettext
 import uuid
+from contextlib import contextmanager
 
 from django.conf import settings
 from django.db import transaction
@@ -20,6 +21,7 @@ from apps.makerspaces.limits_usage import add_storage, free_storage
 from apps.makerspaces import member_card_photo_review as photo_review
 from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_upload_size
 from apps.makerspaces.purge_object_receipts import record_released_files
+from apps.tenant_migration.gate_runtime import boundary_tenant_write
 
 # Decision 2099: the consent text version the web shows (`photoConsentVersion.ts`); an unknown version is refused,
 # an absent one (mobile, older clients) records this one. The earlier label `2026-09` names the same wording.
@@ -55,40 +57,72 @@ def _validate_key(card, object_key):
         raise ValidationError({"object_key": gettext("Unknown upload.")})
 
 
-@transaction.atomic
-def finalize_photo(actor, card, *, object_key, content_type, consent, source="upload",
-                   consent_version=PHOTO_CONSENT_VERSION, consent_locale=""):
+@contextmanager
+def photo_upload(card, *, object_key, consent, consent_version=PHOTO_CONSENT_VERSION):
+    """All the storage work of an upload, with no row lock: yields the re-encoded photo, already at its final key.
+    The per-key fence stays held until the caller has committed, so a second finalize never overwrites an accepted
+    photo; a photo that no row takes is deleted by the released-file sweep."""
+    from apps.card_designs.stored_photo import claim_key
+    from apps.makerspaces.storage_reservations import object_operation
     _validate_key(card, object_key)
     if not consent:
         raise ValidationError({"consent": gettext("A photo needs the member's consent to be stored.")})
     check_consent_version(consent_version)
-    staging = storage.staging_key(object_key)
-    size = storage.object_size(staging)
-    if not size:
+    with object_operation(object_key), boundary_tenant_write(card.makerspace_id):
+        if not card.is_active:
+            raise NotFound()
+        _require_unused(card, object_key)
+        staging = storage.staging_key(object_key)
+        size = storage.object_size(staging)
+        if not size:
+            raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
+        check_upload_size(card.makerspace, size)
+        if size > photo_max_bytes():
+            storage.delete_object(staging)
+            raise ValidationError({"object_key": gettext("Photo exceeds the size limit.")})
+        storage.validate_evidence_object(staging)
+        # Decision 345(a): re-encode like every other card photo. The camera's orientation is applied, then EXIF
+        # (GPS, device serials, timestamps) and every other metadata block are dropped; the long edge is capped at
+        # 1200 px and the stored type is what the server wrote, never the client's claim.
+        from apps.card_designs.images import normalise
+        data = _read_upload(staging)
+        if not data:
+            raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
+        png = normalise(data, max_edge=1200, keep_alpha=False)[0]
+        claim_key(object_key)
+        _write_photo(object_key, png)
+        yield png
+
+
+def _require_unused(card, object_key):
+    if type(card).objects.filter(makerspace_id=card.makerspace_id, photo_object_key=object_key).exists():
         raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
-    check_upload_size(card.makerspace, size)
-    if size > photo_max_bytes():
-        storage.delete_object(staging)
-        raise ValidationError({"object_key": gettext("Photo exceeds the size limit.")})
-    storage.validate_evidence_object(staging)
-    # Decision 345(a): re-encode like every other card photo. The camera's orientation is applied, then EXIF (GPS,
-    # device serials, timestamps) and every other metadata block are dropped; the long edge is capped at 1200 px and
-    # the stored type is what the server wrote, never the client's claim.
-    from apps.card_designs.images import normalise
-    data = _read_upload(staging)
-    if not data:
-        raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
-    png, _w, _h, _mean = normalise(data, max_edge=1200, keep_alpha=False)
+
+
+def finalize_photo(actor, card, *, object_key, content_type, consent, source="upload",
+                   consent_version=PHOTO_CONSENT_VERSION, consent_locale="", prepared=None):
+    """Attach an upload. A caller that holds row locks passes `prepared` from `photo_upload`, opened before them."""
+    if prepared is None:
+        with photo_upload(card, object_key=object_key, consent=consent, consent_version=consent_version) as png:
+            return finalize_photo(actor, card, object_key=object_key, content_type=content_type, consent=consent,
+                                  source=source, consent_version=consent_version, consent_locale=consent_locale,
+                                  prepared=png)
+    with transaction.atomic():
+        card = _attach_upload(actor, card, object_key, prepared, source, consent_version, consent_locale)
+    storage.delete_object(storage.staging_key(object_key))  # after the row; its reservation covers a lost delete
+    return card
+
+
+def _attach_upload(actor, card, object_key, png, source, consent_version, consent_locale):
+    from apps.card_designs.stored_photo import keep_photo
     lock_makerspace(card.makerspace_id, role="write", no_key=True)
     card = type(card).objects.select_for_update().get(pk=card.pk)
     if not card.is_active:
         raise NotFound()
-    if type(card).objects.filter(makerspace_id=card.makerspace_id, photo_object_key=object_key).exists():
-        raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
+    _require_unused(card, object_key)
     old_key, old_size = card.photo_object_key, card.photo_size_bytes or 0
     charge_upload(card.makerspace, len(png), object_key=object_key)
-    _write_photo(object_key, png)
-    storage.delete_object(staging)
+    keep_photo(object_key)
     transaction.on_commit(lambda: _purge_stale_cutout(card))
     card.photo_object_key = object_key
     card.photo_content_type = "image/png"
@@ -106,7 +140,7 @@ def finalize_photo(actor, card, *, object_key, content_type, consent, source="up
     )
     if old_key:
         record_released_files(old_key)
-        transaction.on_commit(lambda: _release(card.makerspace, old_key, old_size))
+        _release(card.makerspace, old_key, old_size)
     from apps.card_designs.photos import resolve_requests
     resolve_requests("member_card", card)
     audit.record(actor, "member_card.photo_updated", makerspace=card.makerspace, target=card, meta={
@@ -114,7 +148,7 @@ def finalize_photo(actor, card, *, object_key, content_type, consent, source="up
     return card
 
 
-def replace_photo_bytes(actor, card, data, *, upload_key=None):
+def replace_photo_bytes(actor, card, data, *, upload_key=None, prepared=None):
     """Release 2 L3: store a server-made photo (an accepted background clean-up).
 
     The holder consented to the original; the clean-up keeps that consent version. The
@@ -122,16 +156,16 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None):
     """
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(card.makerspace_id)
-    from apps.card_designs.images import normalise
-    from apps.card_designs.storage import put_bytes
-    png, _w, _h, _mean = normalise(data, max_edge=1200, keep_alpha=False)
-    key = _final_key(card.makerspace_id)
+    from apps.card_designs.stored_photo import keep_photo, store_new_photo
+    key = prepared[0] if prepared else _final_key(card.makerspace_id)
     if upload_key:
         check_upload_size(card.makerspace, len(data))
         from .storage_reservations import record_final_key
         key = record_final_key(upload_key, key) or key
         from apps.card_designs.photo_batch import consume_file
         consume_file(upload_key)
+    with boundary_tenant_write(card.makerspace_id):
+        png = prepared[1] if prepared else store_new_photo(data, key)[1]
     with transaction.atomic():
         lock_makerspace(card.makerspace_id, role="write", no_key=True)
         card = type(card).objects.select_for_update().get(pk=card.pk)
@@ -142,7 +176,7 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None):
             charge_upload(card.makerspace, len(png), object_key=upload_key, final_key=key)
         else:
             add_storage(card.makerspace, len(png))
-        put_bytes(key, png, "image/png")
+        keep_photo(key)
         transaction.on_commit(lambda: _purge_stale_cutout(card))
         card.photo_object_key, card.photo_content_type, card.photo_size_bytes = key, "image/png", len(png)
         card.photo_consent_at = card.photo_consent_at or timezone.now()
@@ -153,7 +187,7 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None):
                                  "photo_consent_at", "photo_consent_version", *review_fields, "updated_at"])
         if old_key:
             record_released_files(old_key)
-            transaction.on_commit(lambda: _release(card.makerspace, old_key, old_size))
+            _release(card.makerspace, old_key, old_size)
         audit.record(actor, "member_card.photo_updated", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
         return card
 
@@ -183,8 +217,11 @@ def _purge_stale_cutout(card):
 
 
 def _release(makerspace, object_key, size):
-    if storage.delete_object(object_key) and size:
+    """The row has dropped its reference: give the quota back in this transaction, delete after the commit.
+    The released-file receipt the caller wrote makes the sweep finish a failed or interrupted delete."""
+    if size:
         free_storage(makerspace, size)
+    transaction.on_commit(lambda: storage.delete_object(object_key), robust=True)
 
 
 @transaction.atomic
@@ -197,7 +234,7 @@ def delete_photo(card):
         # The receipt commits with the blanked row; bytes go after it, and the hourly sweep retries a failed delete.
         record_released_files(card.photo_object_key)
         space, key, size = card.makerspace, card.photo_object_key, card.photo_size_bytes or 0
-        transaction.on_commit(lambda: _release(space, key, size), robust=True)
+        _release(space, key, size)
 
 
 def photo_url(card, *, allow_pending=False):

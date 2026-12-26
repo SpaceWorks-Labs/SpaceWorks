@@ -170,6 +170,9 @@ def run_chunk(job_id):
     try:
         batch = _batch(job, kind)
         if batch:
+            if job.kind == "wallet_issue":
+                from .wallet.prepare import prepare_pass
+                job.prepared_pass = prepare_pass(job)  # the pass file is stored before the space lock
             process = _process_direct_chunk if job.kind in DIRECT_RESULT_TYPES else _process_chunk
             if not process(job, kind, batch, claimed_lease):
                 return False

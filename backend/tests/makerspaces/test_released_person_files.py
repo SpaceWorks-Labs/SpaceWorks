@@ -20,7 +20,7 @@ FORGETS_A_PICTURE = {
     "card_designs/cutouts.py": ("run", "release_deleted"),
     "card_designs/photos.py": ("attach_bytes", "remove"),
     "makerspaces/account_profile_purge.py": ("purge_account_profile", "release_unnamed"),
-    "makerspaces/member_card_storage.py": ("finalize_photo", "replace_photo_bytes", "delete_photo"),
+    "makerspaces/member_card_storage.py": ("_attach_upload", "replace_photo_bytes", "delete_photo"),
     "makerspaces/profile_images.py": ("_release",),
 }
 

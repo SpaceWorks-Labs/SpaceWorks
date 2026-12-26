@@ -21,8 +21,10 @@ from apps.operations.cloud_jobs import rotation
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 from ..models import CardJob, WalletPass
+from ..stored_photo import keep_photo
 from .content import closed_space_q, content_digest, pass_content, space_closed
 from .credentials import apple_for, auth_token, configured_platforms, digest
+from .prepare import pass_key
 
 logger = logging.getLogger(__name__)
 SCOPES = {"member_card": "member_cards", "programme_card": "id_programme", "event_card": "event",
@@ -106,16 +108,22 @@ def issue_from_job(job):
                 raise ValidationError({"platform": refusal, "code": "platform_wallet_limit_reached"},
                                       code="platform_wallet_limit_reached")
     content = pass_content(kind, card)
+    current = content_digest(content)
     if row.platform == "apple":
-        from .apple import build_pkpass
-        key = f"card-jobs/{job.makerspace_id}/{job.pk}/pass.pkpass"
-        put_bytes(key, build_pkpass(row, content), "application/vnd.apple.pkpass")
+        prepared = getattr(job, "prepared_pass", None)  # stored by the runner with no lock held
+        if prepared:
+            key, current = prepared  # what the file holds; a later change is picked up by the refresh sweep
+            keep_photo(key)
+        else:
+            from .apple import build_pkpass
+            key = pass_key(job)
+            put_bytes(key, build_pkpass(row, content), "application/vnd.apple.pkpass")
         job.parts = [key]
     else:
         from .google import save_link
         job.params = {**job.params, "save_url": save_link(row, content)}
         CardJob.objects.filter(pk=job.pk).update(params=job.params)
-    WalletPass.objects.filter(pk=row.pk).update(last_updated_at=timezone.now(), content_digest=content_digest(content))
+    WalletPass.objects.filter(pk=row.pk).update(last_updated_at=timezone.now(), content_digest=current)
     # `source` ("platform" when signed with the operator's certificates) is what `platform_wallet_monthly`
     # counts: only platform-signed passes, never a space's own certificates.
     audit.record(job.requested_by, "wallet_pass.issued", makerspace=job.makerspace, target=row,

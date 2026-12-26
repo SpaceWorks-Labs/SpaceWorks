@@ -15,6 +15,7 @@ from apps.tenant_migration.gate_runtime import boundary_tenant_write
 
 from .holders import spec_for
 from .models import CardJob
+from .stored_photo import store_new_photo
 from .storage import StorageUnavailable, delete, get_bytes, put_bytes
 
 
@@ -66,7 +67,8 @@ class CardPhotoChanged(APIException):
 
 
 @transaction.atomic
-def accept(actor, kind, card, job):
+def _ready(kind, card, job):
+    """Lock and check the card and the candidate; -> (card, job, candidate key)."""
     lock_makerspace(card.makerspace_id, role="write", no_key=True)
     card = type(card).objects.select_for_update().get(pk=card.pk, makerspace_id=card.makerspace_id)
     job = CardJob.objects.select_for_update().get(pk=job.pk, makerspace_id=card.makerspace_id)
@@ -75,20 +77,39 @@ def accept(actor, kind, card, job):
         raise ValidationError({"detail": gettext("No cleaned photo is waiting.")})
     if not card.photo_object_key or job.params.get("source_key") != card.photo_object_key:
         raise CardPhotoChanged()
-    data = get_bytes(key)
-    if data is None:
-        raise ValidationError({"detail": gettext("No cleaned photo is waiting.")})
-    if kind == "member_card":
-        from apps.makerspaces.member_card_storage import replace_photo_bytes
-        replace_photo_bytes(actor, card, data)
-    else:
-        from .photos import attach_bytes
-        attach_bytes(actor, kind, card, data, consent=True, is_upload=False)
-    audit.record(actor, "card.photo_cleanup_accepted", makerspace=card.makerspace, target=card,
-                 meta={"card_id": card.pk, "job_id": job.pk})
-    job.params = {**job.params, "candidate_consumed": True}
-    job.save(update_fields=["params"])
-    transaction.on_commit(lambda: _delete_consumed_candidate(job.pk, key), robust=True)
+    return card, job, key
+
+
+def accept(actor, kind, card, job):
+    """Storage runs with no row lock; the card and the candidate are checked again before the swap."""
+    with boundary_tenant_write(card.makerspace_id):
+        checked, _job, key = _ready(kind, card, job)
+        source = checked.photo_object_key
+        data = get_bytes(key)
+        if data is None:
+            raise ValidationError({"detail": gettext("No cleaned photo is waiting.")})
+        if kind == "member_card":
+            from apps.makerspaces.member_card_storage import _final_key
+            new_key = _final_key(checked.makerspace_id)
+        else:
+            from .photos import final_key
+            new_key = final_key(checked)
+        prepared = store_new_photo(data, new_key)
+        with transaction.atomic():
+            card, job, again = _ready(kind, card, job)
+            if again != key or card.photo_object_key != source:
+                raise CardPhotoChanged()
+            if kind == "member_card":
+                from apps.makerspaces.member_card_storage import replace_photo_bytes
+                replace_photo_bytes(actor, card, data, prepared=prepared)
+            else:
+                from .photos import attach_bytes
+                attach_bytes(actor, kind, card, data, consent=True, is_upload=False, prepared=prepared)
+            audit.record(actor, "card.photo_cleanup_accepted", makerspace=card.makerspace, target=card,
+                         meta={"card_id": card.pk, "job_id": job.pk})
+            job.params = {**job.params, "candidate_consumed": True}
+            job.save(update_fields=["params"])
+            transaction.on_commit(lambda: _delete_consumed_candidate(job.pk, key), robust=True)
 
 
 def _delete_consumed_candidate(job_id, key):

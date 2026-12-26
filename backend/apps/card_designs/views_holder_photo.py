@@ -91,9 +91,9 @@ class MyCardPhotoView(APIView):
 
     @extend_schema(tags=TAGS, summary="Attach the uploaded photo (needs consent; re-encoded, metadata stripped)",
                    request=PhotoFinalizeSerializer, responses={200: PhotoSetSerializer, **errors(401, 404, 503), **UPLOAD_ERRORS})
-    @transaction.atomic
     def put(self, request, kind, card_id):
-        card = self._card(request, kind, card_id)
+        with transaction.atomic():  # authority under lock, then released: `finalize` checks again
+            card = self._card(request, kind, card_id)
         data = PhotoFinalizeSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         try:
@@ -138,9 +138,10 @@ class MyCardPhotoDecisionView(APIView):
     @extend_schema(tags=TAGS, summary="Use the cleaned photo (the original is deleted)", request=JobRefSerializer,
                    responses={200: PhotoDecisionResultSerializer, **errors(400, 401, 404),
                               409: OpenApiResponse(ErrorSerializer, description="card_photo_changed.")})
-    @transaction.atomic
     def post(self, request, kind, card_id):
-        card = _locked_holder(request.user, kind, card_id)
+        # Authority under lock, then released: `accept` and `discard` check again and hold no lock over storage.
+        with transaction.atomic():
+            card = _locked_holder(request.user, kind, card_id)
         data = JobRefSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         job = jobs.get_any(request.user, data.validated_data["job_id"])

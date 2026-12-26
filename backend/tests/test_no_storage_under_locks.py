@@ -12,8 +12,9 @@ APPS = Path(__file__).resolve().parents[1] / "apps"
 SLOW = {
     "finalize_upload", "validate_log_document_object", "validate_machine_object", "validate_warranty_object",
     "validate_evidence_object", "object_size", "get_bytes", "put_bytes", "_scan", "_read", "_write", "_probe_image",
-    "_image_size", "delete_object", "delete", "cleanup_upload", "_release", "create_dek", "deauthorize_account",
-    "claim", "copy_object",
+    "_image_size", "delete_object", "delete", "cleanup_upload", "create_dek", "deauthorize_account",
+    "claim", "copy_object", "take_staging", "store_new_photo", "_write_photo", "_read_upload",
+    "photo_upload",
 }
 FUNCTIONS = {
     "makerspaces/application_files.py": ("complete",),
@@ -21,8 +22,11 @@ FUNCTIONS = {
     "maintenance/services_documents.py": ("finalize_log_document", "_attach_log_document"),
     "warranty/services.py": ("finalize_document", "_attach_document"),
     "accounts/profile_photo_storage.py": ("finalize", "_attach"),
-    "makerspaces/member_card_storage.py": ("delete_photo",),
-    "card_designs/photo_cleanup.py": ("discard", "_delete_consumed_candidate"),
+    "makerspaces/member_card_storage.py": ("delete_photo", "_attach_upload"),
+    "card_designs/photos.py": ("_admit", "finalize"),
+    "card_designs/wallet/prepare.py": ("prepare_pass",),
+    "card_designs/photo_cleanup.py": ("discard", "_delete_consumed_candidate", "_ready", "accept"),
+    "card_designs/views_holder_photo.py": ("post",),
     "encryption/services.py": ("get_or_create_active_dek", "_provision_dek", "rotate_dek", "_publish_rotation"),
     "payments_rail/views_connect.py": ("get",),
     "admin_api/bulk_import_apply.py": ("apply_import", "_apply_import_row", "_account_for_image"),
@@ -96,6 +100,12 @@ def test_a_failed_revoke_of_the_old_stripe_account_never_fails_the_onboarding(mo
 def test_large_archive_clients_keep_a_minute_per_read():
     assert '"read_timeout": 60' in (APPS / "backup/storage.py").read_text(encoding="utf-8")
     assert "read_timeout=60" in (APPS / "data_export/storage.py").read_text(encoding="utf-8")
+
+
+def test_a_replaced_card_photo_gives_its_quota_back_with_the_row():
+    text = (APPS / "makerspaces/member_card_storage.py").read_text(encoding="utf-8")
+    release = text[text.index("def _release("):text.index("def delete_photo(")]
+    assert release.index("free_storage(") < release.index("on_commit(")
 
 
 def test_the_claim_of_a_kept_profile_photo_is_retired():

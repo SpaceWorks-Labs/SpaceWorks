@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.core.lock_order import lock_makerspace_rows
 from apps.audit.services import record
 from .models_storage_reservations import StorageQuotaReservation as Reservation
+from .purge_object_references import held_objects
 
 # Owner decision O2 (line-spaces-03-r2): receipts re-check every 360 minutes; a failed or
 # skipped re-delete backs off for 720 minutes in `next_attempt_at`.
@@ -80,6 +81,10 @@ def _claim_upload(reservation_id, *, now, cancel):
         if photo is not None and photo.consumption_state == "consumed":
             return None  # Fail closed on inconsistent legacy/domain state.
         keys.update([(row.final_bucket, row.object_key), (row.final_bucket, row.final_key)])
+    if space is None:
+        # The space was purged. Its receipt still names files that somebody else may use: a person's picture, for example,
+        # keeps the key of the space it was uploaded through. Those stay; the next recheck asks again.
+        keys -= held_objects(keys)
     if photo is not None and not row.converted:
         # Committed before any byte is deleted. Same photo -> finalization -> retention lock order as
         # attachment; the retained sidecar fences a crashed promoter's late completion and every later

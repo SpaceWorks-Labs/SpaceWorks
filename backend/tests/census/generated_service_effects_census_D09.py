@@ -42,6 +42,7 @@ class Effect:
     missing: object = (404, "not_found")        # refusal for an addressed id that does not exist; tuple or {transport: tuple}
     foreign_refusal: object = (404, "not_found")  # refusal for an addressed row the actor does not own; tuple or {transport: tuple}
     json_rendered: bool = False       # compare the RENDERED body to its own JSON encoding (raw datetimes in response.data are fine)
+    body_code: str = ""              # the success body has its own `code` field (a desk code): its prefix
     address_body: bool = False        # body mounts: also prove missing/foreign object_keys, sending the valid body to the swapped URL
     public: bool = False              # AllowAny mount: the actor is anonymous (audit actor None, no outsider/anonymous denial)
     replay_status: int | None = None   # Additional documented success for replay of a previously admitted command.
@@ -149,7 +150,7 @@ register("apps.makerspaces.views_guest_passes.MyGuestPassWaiverView", "POST", Ef
     audit=("membership.guest_pass_waiver_stamped",), tables=("makerspaces.GuestPass",), rows={"makerspaces.GuestPass": {}},
     scope={"makerspaces.GuestPass": {"holder": "actor", "makerspace": "space"}},
     after={"makerspaces.GuestPass": {"waiver_version": "census-v1", "waiver_accepted_at": "set"}},
-    values={"accepted": True},
+    values={"accepted": True}, body_code="gp1.",
     sources=("apps.makerspaces.membership_features.membership_feature_on", "apps.makerspaces.guest_pass_lifecycle.stamp_waiver"),
     gates=("membership", "membership.guest_passes"), object_keys=("pass_id",), foreign=guest_pass_foreign,
     setup=guest_pass_ready, outsider=_PER_TRANSPORT,

@@ -74,7 +74,11 @@ def untouched(before, after):
 
 def assert_effect(plan, world, body, before, response, exact):
     effect = plan.effect
-    assert (response.status_code, response.data.get("code")) == (effect.status, None), response.data
+    code = response.data.get("code")
+    if effect.body_code:
+        assert str(code).startswith(effect.body_code), response.data
+        code = None
+    assert (response.status_code, code) == (effect.status, None), response.data
     (assert_json_rendered if effect.json_rendered else assert_json)(response)
     after = state(effect)
     if effect.repeat_noop and not exact and untouched(before, after):

@@ -152,7 +152,8 @@ def test_successful_refund_emits_once_and_pending_or_failed_do_not(monkeypatch, 
     failed = Refund.objects.create(payment=paid, amount="1.00", currency="usd", provider="stripe", created_by=manager)
     with django_capture_on_commit_callbacks(execute=True):
         settle_refund(failed, external_refund_id="re_failed", status="failed", actor=manager)
-    assert events == [("payments", "refund_issued")]
+    # A failed refund issues nothing; it goes back to staff as a case, with its own notice (63752c42d).
+    assert events == [("payments", "refund_issued"), ("payments", "refund_approval_failed")]
 
 
 def test_offline_refund_emits_after_receipt_transaction(monkeypatch, django_capture_on_commit_callbacks):

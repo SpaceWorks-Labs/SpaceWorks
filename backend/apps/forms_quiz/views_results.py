@@ -18,6 +18,7 @@ from apps.accounts import rbac
 from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.member_unit_scope import allowed_member_ids
 from apps.openapi_errors import errors
 from apps.operations.report_exports import _export_cell
@@ -148,6 +149,7 @@ class QuizAttemptExportView(APIView):
         try:
             with tenant_write(space.pk):
                 count = _write_csv(spool, rows)
+                lock_makerspaces((space.pk,), role="write", no_key=True)  # the audit row is a space write
                 record(request.user, "quiz.attempts_exported", makerspace=space, target=quiz,
                        meta={"row_count": count, "status": request.query_params.get("status", "")})
             spool.seek(0)

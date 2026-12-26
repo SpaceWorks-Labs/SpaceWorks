@@ -113,6 +113,7 @@ OPEN = {
         accounts.views_social_login.GoogleSocialLoginView.post
         accounts.views_social_login.OidcSocialLoginView.post
         accounts.views_staff_invitations.StaffInvitationAcceptView.post
+        accounts.views_walk_in_contact.WalkInContactConfirmView.post
         makerspaces.account_profile_views.AccountHandleView.delete
         makerspaces.account_profile_views.AccountHandleView.post
         makerspaces.profile_legacy_aliases.LegacyHandleView.delete

@@ -27,6 +27,7 @@ from apps.makerspaces.guards import require_feature
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.platform import module_enabled
+from apps.makerspaces.walk_in_matching import phone_contains, phone_q, search_digits
 
 
 class DirectLoanListCreateView(generics.ListAPIView):
@@ -114,6 +115,7 @@ class DirectLoanListCreateView(generics.ListAPIView):
             container_id=container_id,
             kit_checklist=serializer.validated_data["kit_checklist"],
             idempotency_key=request.headers.get("Idempotency-Key", ""),
+            due_at=serializer.validated_data.get("due_at"),
         )
         return Response(DirectLoanSerializer(loan).data, status=status.HTTP_201_CREATED)
 
@@ -198,11 +200,13 @@ class DirectLoanMemberListView(generics.ListAPIView):
 
         user_id, membership_id = number("user_id"), number("membership_id")
         walk_in = params.get("walk_in") == "true"
+        digits = search_digits(term) if can_name else ""
         members = base
         if term:
             match = Q(user__username__icontains=term)
             if can_name:
                 match |= Q(user__display_name__icontains=term) | Q(user__first_name__icontains=term) | Q(user__last_name__icontains=term)
+                match |= phone_q(digits, "user__") if digits else Q()  # decision 2135: walk-ins only
             members = members.filter(match | Q(user__email__icontains=term) if can_email else match)
         if user_id is not None:
             members = members.filter(user_id=user_id)
@@ -223,7 +227,7 @@ class DirectLoanMemberListView(generics.ListAPIView):
                 user = row.user
                 text = " ".join([user.username] + ([user.display_name, user.first_name, user.last_name] if can_name else [])
                                 + ([user.email] if can_email else []))
-                if (not needle or needle in text.casefold()) and (user_id is None or user.pk == user_id):
+                if (not needle or needle in text.casefold() or phone_contains(user, digits)) and (user_id is None or user.pk == user_id):
                     guests.append(row)
             if not can_name:
                 guests.sort(key=lambda row: (row.user.username, row.user.pk))
@@ -236,7 +240,8 @@ class DirectLoanMemberListView(generics.ListAPIView):
                     "the tenant-scoped list; a malformed id matches nothing (UX-PRO-FIX-2 R1).",
         parameters=[
             OpenApiParameter("q", str, required=False,
-                             description="Name, username or email contains this text. `search` is an alias."),
+                             description="Name, username or email contains this text; six or more digits also match a "
+                                         "walk-in's phone. `search` is an alias."),
             OpenApiParameter("search", str, required=False, description="Alias of `q`."),
             OpenApiParameter("user_id", int, required=False, description="Only this borrower's row."),
             OpenApiParameter("membership_id", int, required=False,

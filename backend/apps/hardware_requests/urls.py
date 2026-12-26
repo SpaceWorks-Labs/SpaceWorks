@@ -10,6 +10,7 @@ app_name = "hardware_requests"
 
 from apps.hardware_requests.renewal_views import MemberLoanRenewView, StaffLoanRenewView
 from apps.hardware_requests.lost_views import DeclareLostView
+from apps.hardware_requests.direct_loan_due_views import DirectLoanDueView
 from apps.hardware_requests.manual_reminder_views import SendRemindersView
 from apps.hardware_requests.kit_views import StaffKitPreviewView, MemberKitPreviewView
 from apps.hardware_requests import loan_depth_views as depth
@@ -105,6 +106,7 @@ urlpatterns = [
         views.DirectLoanListCreateView.as_view(),
         name="direct-loans",
     ),
+    path("admin/makerspace/<int:makerspace_id>/direct-loan-due", DirectLoanDueView.as_view(), name="direct-loan-due"),
     path(
         "admin/makerspace/<int:makerspace_id>/direct-loan-members",
         views.DirectLoanMemberListView.as_view(),

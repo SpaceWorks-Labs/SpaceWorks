@@ -49,7 +49,7 @@ admin-users-handover admin-users-inventory-managers admin-users-machine-managers
 admin-users-space-managers auth-claim-redeem auth-email-verification-confirm
 auth-email-verification-resend auth-forgot-password auth-login auth-member-sign-up
 auth-phone-link-confirm auth-phone-link-start auth-phone-login-confirm auth-phone-login-start
-auth-phone-unlink auth-reset-password device-attestation-challenge device-login device-refresh
+auth-phone-unlink auth-reset-password auth-walk-in-contact-confirm device-attestation-challenge device-login device-refresh
 device-passkey-options device-passkey-login social-github-device-start social-github-device
 machine-material-detail machine-materials machine-type-intake maintenance-feed
 maintenance-feed-calendar notifications-list notifications-read notifications-read-all
@@ -177,7 +177,7 @@ auth-organization-invitation-redeem auth-organizations-self-service
 booking-staff-invite-redeem broadcast-create container-contents container-detail container-history
 container-move containers contract-channel contract-channels contract-test data-export-detail
 data-export-download-url data-export-list-create delivery-log-list delivery-log-retry delivery-test
-direct-loan-members direct-loan-return direct-loans email-suppression-delete email-suppression-list
+direct-loan-due direct-loan-members direct-loan-return direct-loans email-suppression-delete email-suppression-list
 event-staff-invite-redeem evidence-detail evidence-retention-policy evidence-retention-preview
 evidence-upload-url guest-admin-active-loans guest-admin-request-return inventory-import-apply
 inventory-import-job-detail inventory-import-jobs inventory-import-preview

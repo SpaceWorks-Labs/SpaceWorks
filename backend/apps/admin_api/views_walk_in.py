@@ -11,7 +11,8 @@ is the identity path an accounts-off deployment runs on, while person records an
 RBAC remain core regardless of self-service enrolment settings.
 """
 
-from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
+from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -22,6 +23,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_roles import ERRORS as ROLE_ERRORS
 from apps.hardware_requests.direct_loan_serializers import DirectLoanMemberSerializer
 from apps.hardware_requests.direct_loan_views import _makerspace_for_action, _require
+from apps.makerspaces.walk_in_matching import PossibleDuplicate
 from apps.makerspaces.walk_in_services import create_walk_in_member
 from apps.makerspaces.serializers_admission import AdmissionRequestSerializer, PublicAdmissionSerializer
 from apps.makerspaces.views_admission import public_admission_payload
@@ -40,6 +42,24 @@ class WalkInMemberCreateSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True, default="", max_length=254)
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="", validators=[refuse_reserved_text])
     application_answers = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(200)])
+
+
+    existing_user_id = serializers.IntegerField(
+        required=False, allow_null=True, min_value=1, max_value=9223372036854775807,
+        help_text="Use this walk-in from the 409 `candidates` instead of making a new record.")
+    another_person = serializers.BooleanField(
+        required=False, default=False, help_text="Make a new record although the phone number is already known here.")
+
+
+class WalkInCandidateSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField()
+    display_name = serializers.CharField(help_text="The username when the caller may not read names.")
+
+
+class PossibleDuplicateSerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=["possible_duplicate"])
+    detail = serializers.CharField()
+    candidates = WalkInCandidateSerializer(many=True)
 
 
 class WalkInGuestPassOutcomeSerializer(serializers.Serializer):
@@ -89,7 +109,9 @@ class WalkInMemberCreateView(APIView):
         tags=["Admin memberships"],
         summary="Create a walk-in member record",
         request=WalkInMemberCreateSerializer,
-        responses={201: PolymorphicProxySerializer(component_name="WalkInAdmissionResult", serializers=[DirectLoanMemberSerializer, WalkInAdmissionOutcomeSerializer, WalkInGuestPassOutcomeSerializer], resource_type_field_name=None), **ERRORS},
+        responses={201: PolymorphicProxySerializer(component_name="WalkInAdmissionResult", serializers=[DirectLoanMemberSerializer, WalkInAdmissionOutcomeSerializer, WalkInGuestPassOutcomeSerializer], resource_type_field_name=None), **ERRORS,
+                   409: OpenApiResponse(PossibleDuplicateSerializer, description="`possible_duplicate`: this space already "
+                                        "has a walk-in with this phone number. Only this space's names are listed.")},
     )
     def post(self, request, makerspace_id):
         makerspace = _makerspace_for_action(
@@ -99,14 +121,20 @@ class WalkInMemberCreateView(APIView):
         serializer = WalkInMemberCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        membership = create_walk_in_member(
-            request.user,
-            makerspace,
-            display_name=data["display_name"],
-            email=data.get("email", ""),
-            phone=data.get("phone", ""),
-            application_answers=data.get("application_answers"),
-        )
+        try:
+            membership = create_walk_in_member(
+                request.user,
+                makerspace,
+                display_name=data["display_name"],
+                email=data.get("email", ""),
+                phone=data.get("phone", ""),
+                application_answers=data.get("application_answers"),
+                existing_user_id=data.get("existing_user_id"),
+                another_person=data["another_person"],
+            )
+        except PossibleDuplicate as known:
+            return Response({"code": "possible_duplicate", "candidates": known.candidates, "detail": gettext(
+                "Someone with this phone number is already recorded here.")}, status=status.HTTP_409_CONFLICT)
         from apps.makerspaces.models import GuestPass
         if isinstance(membership, GuestPass):
             return Response(WalkInGuestPassOutcomeSerializer(membership).data, status=status.HTTP_201_CREATED)

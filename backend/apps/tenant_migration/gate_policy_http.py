@@ -94,6 +94,7 @@ HTTP_EXEMPTIONS = {
         "auth-security-alerts-sign-in",
         "auth-email-change", "auth-email-change-confirm",
     ), "Global sign-in risk state and account-wide revocation are excluded from tenant quiescence."),
+    "auth-walk-in-contact-confirm": "The space comes from the signed link and is locked and admitted in the service.",
     "control-mfa": "Global MFA credential and control-session state is excluded from tenant quiescence.",
     "auth-refresh": "Global user session state is excluded from tenant quiescence.",
     "auth-logout": "Global user session state is excluded from tenant quiescence.",
@@ -171,6 +172,9 @@ HTTP_ANONYMOUS_EXEMPTIONS = {
         "Global account-wide revocation; no tenant row or authority."
     ),
     "apps.accounts.views_security_alerts.SecurityAlertSignInView.post": "Global sign-in link and session state.",
+    "apps.accounts.views_walk_in_contact.WalkInContactConfirmView.post": (
+        "The signed link names the space; `walk_in_contact.confirm` locks and admits it."
+    ),
     "apps.payments_rail.views_connect.StripeConnectWebhookView.post": "Platform Connect routing state.",
     **{
         f"apps.hosting_requests.views_public.{view}.post": (

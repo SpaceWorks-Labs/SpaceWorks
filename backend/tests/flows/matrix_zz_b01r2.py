@@ -166,6 +166,10 @@ EDIT_FLOW_MATRIX = {
         _F + "test_a_security_sign_in_link_starts_one_session_only",
         _F + "test_a_security_sign_in_link_starts_one_session_only",
         na={"roles": _PUBLIC, "tenancy": _PUBLIC}),
+    ("auth-walk-in-contact-confirm", "POST"): _g(
+        "tests/accounts/test_walk_in_contact_f1.py::test_a_walk_in_confirms_once_and_loan_mail_then_reaches_that_address_only",
+        "tests/accounts/test_walk_in_contact_f1.py::test_a_walk_in_confirms_once_and_loan_mail_then_reaches_that_address_only",
+        na={"roles": _PUBLIC, "tenancy": _PUBLIC}),
     ("command", "audit_action_reference"): _cmd(
         "tests/test_audit_action_reference_doc.py::test_the_committed_reference_is_exactly_what_the_catalogue_renders",
         _CMD + "test_the_audit_action_reference_renders_the_same_twice"),

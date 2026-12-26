@@ -30,6 +30,10 @@ class DirectLoanIssueSerializer(serializers.Serializer):
         max_length=50,
     )
     items = DirectLoanItemSerializer(many=True, required=False, allow_empty=True, max_length=20)
+    due_at = serializers.DateTimeField(
+        required=False, allow_null=True,
+        help_text="A due time staff chose; omitted or null uses the space's loan period. 400 `due_in_past` or "
+                  "`due_too_late` (more than 365 days); 403 `guest_pass_on_site_only` after an on-site pass ends.")
 
     def validate(self, attrs):
         if (

@@ -5,6 +5,7 @@ from django.urls import path
 from apps.accounts.views_devices import KnownDeviceDetailView, KnownDeviceListView
 from apps.accounts.views_email_change import EmailChangeConfirmView, EmailChangeView
 from apps.accounts.views_login_codes import LoginCodeResendView
+from apps.accounts.views_walk_in_contact import WalkInContactConfirmView
 from apps.accounts.views_security_alerts import SecurityAlertNotMeView, SecurityAlertSignInView
 
 urlpatterns = [
@@ -15,4 +16,5 @@ urlpatterns = [
     path("email-change/confirm", EmailChangeConfirmView.as_view(), name="auth-email-change-confirm"),
     path("security-alerts/not-me", SecurityAlertNotMeView.as_view(), name="auth-security-alerts-not-me"),
     path("security-alerts/sign-in", SecurityAlertSignInView.as_view(), name="auth-security-alerts-sign-in"),
+    path("walk-in-contact/confirm", WalkInContactConfirmView.as_view(), name="auth-walk-in-contact-confirm"),
 ]

@@ -72,6 +72,8 @@ ENTRIES = (
     P("member.walk_in_created", gettext_noop("Member walk in created"), ("has_email", "has_phone")),
     P("member.walk_in_transitioned", gettext_noop("Member walk in transitioned")),
     P("member.walk_in_account_link_sent", gettext_noop("Account link sent to a walk-in")),
+    P("member.walk_in_contact_link_sent", gettext_noop("Loan reminder link sent to a walk-in")),
+    P("member.walk_in_contact_confirmed", gettext_noop("Walk-in confirmed their address for loan reminders")),
     P("native_app.revoked", gettext_noop("Native app revoked"), ("grants_revoked",)),
     P("staff.created", gettext_noop("Staff created"), ("role_ids", "role_slugs")),
     P("staff.roles_changed", gettext_noop("Staff roles changed"),

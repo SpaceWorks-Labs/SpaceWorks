@@ -19,7 +19,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.core.lock_order import lock_makerspace
-from apps.accounts import rbac
+from apps.accounts import rbac, walk_in_contact
 from apps.accounts.staff_identity import PERSON_KIND
 from apps.accounts.models import User
 from apps.accounts.username_allocation import allocate_username
@@ -27,8 +27,14 @@ from apps.audit import services as audit
 from apps.makerspaces.membership_activation import _activate_membership
 from apps.makerspaces.membership_services import _member_role, normalized_email
 
-def create_walk_in_member(actor, makerspace, *, display_name, email="", phone="", application_answers=None):
-    """Name a person, then complete admission or leave the application pending."""
+
+def create_walk_in_member(actor, makerspace, *, display_name, email="", phone="", application_answers=None,
+                          existing_user_id=None, another_person=False):
+    """Name a person, then complete admission or leave the application pending.
+
+    A phone number this space already holds for a walk-in raises ``PossibleDuplicate``, so a returning visitor keeps
+    one record. Staff then answer with ``existing_user_id``, or ``another_person`` when two people share a phone.
+    """
     display_name = (display_name or "").strip()
     if not display_name:
         raise ValidationError({"display_name": gettext("A name is required.")})
@@ -43,6 +49,12 @@ def create_walk_in_member(actor, makerspace, *, display_name, email="", phone=""
         from apps.makerspaces.member_unit_scope import require_space_wide
         from apps.makerspaces.membership_join_units import place_added_member, unit_for_added_member
         unit = unit_for_added_member(actor, makerspace, rbac.Action.ISSUE_DIRECT_LOAN)
+        from apps.makerspaces.walk_in_matching import PossibleDuplicate, matching_walk_ins, use_existing
+        if existing_user_id is not None:
+            return use_existing(actor, makerspace, existing_user_id, phone)
+        known = [] if another_person else matching_walk_ins(actor, makerspace, phone)
+        if known:
+            raise PossibleDuplicate(actor, makerspace, known)
         if walk_in_creates_guest_pass(makerspace):
             # A guest belongs to no unit, so staff limited to one could never find the pass again.
             require_space_wide(actor, makerspace.pk, rbac.Action.ISSUE_DIRECT_LOAN)
@@ -77,6 +89,7 @@ def create_walk_in_member(actor, makerspace, *, display_name, email="", phone=""
             target=membership,
             meta={"has_email": bool(email), "has_phone": bool(phone)},
         )
+        walk_in_contact.offer(actor, makerspace, user)
         return membership
 
 
@@ -94,6 +107,7 @@ def _create_walk_in_guest(actor, makerspace, display_name, email, phone):
     guest_pass, _created = issue_staff_pass(actor, makerspace, user)
     audit.record(actor, "member.walk_in_guest_pass_created", makerspace=makerspace, target=guest_pass,
                  meta={"has_email": bool(email), "has_phone": bool(phone)})
+    walk_in_contact.offer(actor, makerspace, user)
     return guest_pass
 
 

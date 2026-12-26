@@ -2,7 +2,7 @@
 
 Chat keeps the credential-free body persisted on the personal envelope.
 """
-from apps.accounts import rbac
+from apps.accounts import rbac, walk_in_contact
 from apps.integrations.notification_rules import is_requester_muted
 from apps.notifications.preferences import mandatory_email
 from .models import HardwareRequest
@@ -31,10 +31,18 @@ def allowed(envelope):
         row = rbac.scope_notification_policy(HardwareRequest.objects.all(),
             makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id,
             requester_id=envelope.recipient_id).first()
-        return bool(row and row.requester_contact_email and row.requester_contact_verified)
+        if row is None or not row.requester_contact_email:
+            return False
+        return bool(row.requester_contact_verified or _confirmed_walk_in(row, envelope.recipient))
     if envelope.source_kind == "machines.service":
         return not is_requester_muted(envelope.makerspace, "printing", envelope.event)
     return None
+
+
+def _confirmed_walk_in(row, recipient):
+    """Decision 2133: this walk-in confirmed this very address, and the loan still carries it."""
+    return bool(recipient.is_walk_in and row.requester_contact_email == recipient.email
+                and walk_in_contact.confirmed(recipient))
 
 
 def proven_address(envelope):
@@ -42,8 +50,12 @@ def proven_address(envelope):
     if envelope.source_kind not in {"hardware.request", "hardware.loan_reminder"} or envelope.audience != "requester":
         return False
     rows = rbac.scope_notification_policy(HardwareRequest.objects.all(),
-        makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id,
-        requester_id=envelope.recipient_id, requester_contact_verified=True)
+        makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id, requester_id=envelope.recipient_id)
+    if envelope.recipient.is_walk_in:
+        own = rows.first()
+        if own and _confirmed_walk_in(own, envelope.recipient):
+            return True
+    rows = rows.filter(requester_contact_verified=True)
     if not envelope.recipient.email_verified_at:
         # Direct and QR issues copy the account address. The snapshot alone cannot prove it.
         rows = rows.filter(public_tool_loan__isnull=True)

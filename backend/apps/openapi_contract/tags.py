@@ -19,7 +19,7 @@ _FALLBACK = tuple((re.compile(pattern), tag) for pattern, tag in (
     (r"^/api/v1/admin/makerspaces/\{[^}]+\}/(machine-materials|machine-types)", "Admin machines"),
     (r"^/api/v1/admin/makerspaces/\{[^}]+\}/maintenance/", "Admin maintenance"),
     (r"^/api/v1/admin/makerspace/\{[^}]+\}/stocktake-", "Stocktake"),
-    (r"^/api/v1/admin/makerspace/\{[^}]+\}/direct-loan-members", "Admin requests"),
+    (r"^/api/v1/admin/makerspace/\{[^}]+\}/direct-loan-(?:members|due)", "Admin requests"),
     (r"^/api/v1/admin/makerspace/\{[^}]+\}/(?:equipment-requests/contextual|(?:requests|direct-loans)/\{[^}]+\}/(?:booking|event)-context)/?$", "Admin requests"),
     (r"^/api/v1/admin/makerspace/\{[^}]+\}/(?:equipment-kits(?:/\{[^}]+\}(?:/(?:archive|publication|versions))?)?|consumables/\{[^}]+\}/equipment-sources)/?$", "Admin inventory"),
     (r"^/api/v1/admin/makerspace/\{[^}]+\}/events/\{[^}]+\}/equipment-(?:kits|request-products)/?$", "Admin events"),

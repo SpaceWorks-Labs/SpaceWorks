@@ -1,11 +1,10 @@
 from apps.core.lock_order import lock_makerspace
+from apps.accounts import walk_in_contact
 from apps.accounts.account_kind_guards import require_member_account
 
 from collections import Counter
-from apps.makerspaces.local_time import add_local_days
 
 from django.db import IntegrityError, transaction
-from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
@@ -19,11 +18,10 @@ from apps.evidence.finalization import charge_storage_once, lock_evidence_for_at
 from apps.hardware_requests import guest_lending
 from apps.hardware_requests.box_checkout import container_subtree_ids
 from apps.hardware_requests.handover_boxes import active_public_container_loan_exists, require_reviewed_box_free
-from apps.hardware_requests.due_policy import effective_due
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
-from apps.makerspaces.loan_policy import loan_days
 from apps.hardware_requests.submission_idempotency import SubmissionKey
 from apps.hardware_requests.direct_loan_audit import record_item_logs
+from apps.hardware_requests.direct_loan_due import handout_due
 from apps.hardware_requests.direct_loan_returns import return_direct_loan, validate_evidence_upload
 from apps.hardware_requests.self_checkout_workflow import (
     _checkout_target,
@@ -52,6 +50,7 @@ def issue_direct_loan(
     container_id=None,
     kit_checklist=None,
     idempotency_key="",
+    due_at=None,
 ):
     # The lapsed-term rule is about the BORROWER, not about who hands the tool over.
     require_member_account(borrower)
@@ -60,7 +59,8 @@ def issue_direct_loan(
     submission_key = SubmissionKey.parse(
         idempotency_key, actor=actor, operation="direct_handout",
         payload={"borrower_id": borrower.pk, "remark": remark, "qr_payloads": qr_payloads,
-                 "items": items, "container_id": container_id, "kit_checklist": kit_checklist},
+                 "items": items, "container_id": container_id, "kit_checklist": kit_checklist,
+                 **({"due_at": due_at.isoformat()} if due_at else {})},
     )
     if submission_key is not None:
         prior = submission_key.replay(makerspace)
@@ -179,8 +179,7 @@ def issue_direct_loan(
 
         require_loan_eligible(requester, makerspace, product_quantities)
         availability.enforce_product_borrow_limits(makerspace, requester, product_quantities)
-        due_at = effective_due(makerspace, add_local_days(makerspace, timezone.now(), loan_days(makerspace, product_quantities)))
-        due_at = guest_lending.cap_due(makerspace, requester, due_at)  # an on-site guest pass ends the loan
+        due_at = handout_due(makerspace, requester, product_quantities, due_at)
         request = _issued_request(
             makerspace,
             requester,
@@ -248,6 +247,7 @@ def issue_direct_loan(
         transaction.on_commit(lambda: loan_payments.on_request_issued(request.pk, actor))
         from .notification_loan_lifecycle import notify
         notify(loan, "issued", actor=actor)
+        walk_in_contact.offer(actor, makerspace, requester)  # decision 2133: once per address
         return loan
 
 

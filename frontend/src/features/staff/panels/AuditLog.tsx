@@ -2,7 +2,7 @@ import { formatDate, formatDateTime } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ListLayout } from "../../../components/layouts";
-import { DataTable, RelativeTime } from "../../../components/ui";
+import { DataTable, ErrorText, RelativeTime } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { useUrlListState } from "../../../lib/useUrlListState";
 import { ListViewControls } from "../ListViewControls";
@@ -50,7 +50,7 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
     .map(([key, value]) => ({ key, label: key === "area" ? t`Area: ${ph({ auditAreaLabel: auditAreaLabel(value) })}` : `${auditFilterLabel(key)}: ${key === "start" || key === "end" ? formatDate(value) : value}`, onRemove: () => list.update({ [key]: "" }) }))
     .concat(platform && list.values.platform_only ? [{ key: "platform_only", label: t`Platform-level only`, onRemove: () => list.update({ platform_only: "" }) }] : []);
 
-  return <ListLayout width="wide"
+  return <>{checks.error && isRetryable(checks.error) ? <ErrorText resource={t`the audit checks`} onRetry={() => void checks.refetch()} /> : null}<ListLayout width="wide"
     header={{ title: platform ? t`Platform audit log` : t`Audit log`, subtitle: platform ? t`Every space's trail and the platform's own actions, append-only. Filter by makerspace ID, or show platform-level rows only.` : areas ? t`State changes in the areas you work in, append-only. The Space Manager sees the whole trail.` : t`Every state change in this makerspace, append-only.`, meta: canVerify ? <AuditVerificationStatus key={new URLSearchParams(verifyParams).toString()} makerspaceId={filters.makerspace} params={verifyParams} /> : undefined }}
     state={{ status: logs.isLoading ? "loading" : logs.error ? "error" : "ready", error: isRetryable(logs.error) ? (t`Couldn't load audit entries${ph({ errorMessage: logs.error?.message ? ` (${logs.error.message})` : "" })}. Try again.`) : (logs.error instanceof Error ? logs.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(logs.error) ? () => void logs.refetch() : undefined }}
     isEmpty={Boolean(logs.data && !logs.data.results.length)} filtered={chips.length > 0}
@@ -69,5 +69,5 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
         { key: "created_at", header: t`When`, sortable: true, render: log => <div><p className="tabular-nums">{formatDateTime(log.created_at)}</p><p className="text-muted"><RelativeTime date={log.created_at} /></p></div> },
         { key: "details", header: t`Details`, render: log => <AuditLogDetails action={log.action} actionLabel={log.action_label} meta={log.meta} redacted={log.meta_redacted} /> },
       ]} /> }}
-    pagination={{ page: list.page, pageSize: 24, count: logs.data?.count ?? 0, onChange: page => list.setPage(page), query: logs, onGone: list.replacePage }} />;
+    pagination={{ page: list.page, pageSize: 24, count: logs.data?.count ?? 0, onChange: page => list.setPage(page), query: logs, onGone: list.replacePage }} /></>;
 }

@@ -10,6 +10,7 @@ import pytest
 from django.urls import reverse
 
 from apps.hardware_requests.models import HardwareRequest
+from apps.managed_hosting import throttle_rates
 from apps.makerspaces.models import MakerspaceMembership
 from apps.operations.models import StockTransfer
 from tests.return_helpers import (
@@ -37,6 +38,13 @@ ACTIVE_LOANS_BUDGET = BUDGET + 4
 # The pending and accepted queue traces include one fixed tenant suspension lookup.
 ACCEPTED_QUEUE_BUDGET = ACTIVE_LOANS_BUDGET + 1
 PENDING_QUEUE_BUDGET = ACCEPTED_QUEUE_BUDGET + 3
+
+
+@pytest.fixture(autouse=True)
+def warm_throttle_rates(db):
+    """The superadmin's throttle overrides are one map for the whole deployment, read once per five minutes by
+    whichever request comes first (managed_hosting/throttle_rates.py). Load it here, so that no list is charged it."""
+    throttle_rates.overrides()
 
 
 @pytest.fixture

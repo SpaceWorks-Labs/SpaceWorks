@@ -16,6 +16,7 @@ from tests.perf.test_list_query_budgets import (
     BUDGET,
     PENDING_QUEUE_BUDGET,
     _products,
+    warm_throttle_rates,  # noqa: F401 -- autouse fixture
 )
 from tests.return_helpers import (
     authenticated_client,

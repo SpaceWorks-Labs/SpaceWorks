@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { MembershipAdmissionReview, type ReviewMembershipRequest } from "./MembershipAdmissionReview";
 
 const row: ReviewMembershipRequest = {
-  id: 21, state: "awaiting_payment", kind: "request", invite_email: "", user: { id: 2, username: "applicant", email: "applicant@example.test" }, assigned_role: null, created_at: "2026-10-10T12:00:00Z",
+  id: 21, state: "awaiting_payment", kind: "request", invite_email: "", user: { id: 2, username: "applicant", email: "applicant@example.test" }, assigned_role: null, created_at: "2026-10-10T12:00:00Z", private_answers: "none",
   application_answers: { version: 1, answers: [{ id: "why", label: "Why join?", type: "paragraph", value: "Build a chair" }] },
   vouches: [{ voucher_id: 4, voucher_name: "Sam", created_at: "2026-10-10T12:00:00Z", expires_at: "2026-11-10T12:00:00Z" }],
-  admission_payment: { id: 8, status: "pending", amount: "25.00", currency: "usd" },
+  admission_payment: { id: 8, status: "pending", amount: "25.00", currency: "usd", online_payment_available: false },
 };
 function show(canViewFinance = false, canRecordPayment = false) {
   render(<QueryClientProvider client={new QueryClient()}><MembershipAdmissionReview row={row} makerspaceId={7} manageable canViewFinance={canViewFinance} canRecordPayment={canRecordPayment} canWaive={false} approvePending={false} declinePending={false} selectedRole={1} onApprove={vi.fn()} onDecline={vi.fn()} /></QueryClientProvider>);

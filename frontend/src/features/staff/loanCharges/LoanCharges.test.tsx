@@ -33,7 +33,7 @@ const waiver = { id: 5, request: 9, components: ["late"], covered: ["late"], rea
   revoked: false, created_by: 2, created_by_name: "Dana Desk", created_at: "2026-10-26T09:30:00Z" };
 
 function payload(patch: Partial<LoanCharges> = {}): LoanCharges {
-  return { request_id: 9, currency: "usd", pricing_enabled: true, charges_enabled: true, waivers_enabled: true, can_waive: true, charges,
+  return { request_id: 9, currency: "usd", pricing_enabled: true, charges_enabled: true, waivers_enabled: true, can_waive: true, borrower_outside_unit: false, charges,
     waivers: [waiver], accountability: [damaged, lost], ...patch };
 }
 

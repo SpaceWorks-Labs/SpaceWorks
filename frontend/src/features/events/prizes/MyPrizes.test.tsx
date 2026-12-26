@@ -19,8 +19,8 @@ vi.mock('./api', async original => ({
 const template = { country: 'IN', method: 'upi', template_key: 'in_upi', template_version: 1, routing_document_required: false,
   fields: [{ key: 'holder_name', required: true, label: 'Account holder name', help: '' }, { key: 'upi_id', required: true, label: 'UPI ID', help: '' }] };
 const prize = (patch: Partial<MyPrize> = {}): MyPrize => ({
-  award_id: 5, event_id: 42, event_title: 'Build Weekend', prize_name: 'Best build', rank: 1, kind: 'cash', value_text: '', currency: 'INR',
-  status: 'owed', my_share: null, my_payout: null, claim: null, claim_deadline: null, is_leader: true,
+  award_id: 5, event_id: 42, event_title: 'Build Weekend', timezone_name: 'Asia/Kolkata', prize_name: 'Best build', rank: 1, kind: 'cash', value_text: '', currency: 'INR',
+  status: 'owed', my_share: null, my_payout: null, claim: null, claim_deadline: null, paid_before: false, kept_payee: null, is_leader: true,
   allowed_actions: ['propose_split', 'claim'], tax_id_requested: false, payee_templates: [template], ...patch,
 });
 const scope = { makerspaceId: 9, actorId: 17 };

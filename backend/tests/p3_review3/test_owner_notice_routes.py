@@ -16,7 +16,7 @@ def test_event_booking_and_certificate_emitters_use_route_mode(routes, monkeypat
 
     calls = []
     message = {"subject": "Update", "text_body": "Body", "html_body": ""}
-    monkeypatch.setattr("apps.integrations.notification_outbox.emit", lambda **kwargs: calls.append(kwargs) or Bag())
+    monkeypatch.setattr("apps.integrations.notification_outbox.emit", lambda **kwargs: calls.append(kwargs) or Bag(pk=0))
     monkeypatch.setattr("apps.integrations.models_contract.NotificationDelivery.objects.get_or_create", lambda **_: None)
     monkeypatch.setattr("apps.events.broadcasts.render_recipient", lambda *_: message)
     monkeypatch.setattr(certificates, "emit", lambda **kwargs: calls.append(kwargs) or Bag())
@@ -40,7 +40,7 @@ def test_event_booking_and_certificate_emitters_use_route_mode(routes, monkeypat
     # test_notice_workers_admission_evn). This test is about the rendered links, so the admission is a pass-through here.
     monkeypatch.setattr("apps.events.notice_admission.run_admitted", lambda _event, function: function())
     broadcast_channels.emit_channels(
-        Bag(pk=4, makerspace=home, event=event, event_id=1, render_schema_version=1), routes.owner)
+        Bag(pk=4, makerspace=home, makerspace_id=home.pk, event=event, event_id=1, render_schema_version=1), routes.owner)
     assert len(calls) == 3
     assert_links(routes, [("event reminder", calls[0]["rendered"], "member/events/4/ticket"),
                           ("certificate", calls[1]["rendered"], "member"),
@@ -80,7 +80,7 @@ def test_equipment_owner_emitters_use_local_routes(routes, lane, monkeypatch):
         monkeypatch.setattr(module, "fanout", lambda **kwargs: calls.append(kwargs) or Bag(scheduled=True))
         monkeypatch.setattr(module, "render", lambda *_args, **_kwargs: dict(message))
     monkeypatch.setattr(hardware, "hardware_context", lambda *_args, **_kwargs: {})
-    monkeypatch.setattr("apps.hardware_requests.notifications_p2_contact.notify", lambda *_: None)
+    monkeypatch.setattr("apps.hardware_requests.notifications_p2_contact.notify", lambda *_, **__: None)
     loan = HardwareRequest.objects.create(makerspace=routes.home, requester=routes.owner, status="issued",
                                            return_due_at=timezone.now())
     hardware.notify_request(loan, "return_reminder")

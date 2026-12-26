@@ -48,7 +48,7 @@ def assert_links(routes, bodies):
     for index, (name, body, tail) in enumerate(bodies):
         assert body["link"] == f"{routes.prefix}/{tail}", name
         envelope = Bag(makerspace=routes.home, makerspace_id=routes.home.pk, audience="staff", scope={},
-                       recipient_id=routes.owner.pk, feature="events",
+                       recipient_id=routes.owner.pk, feature="events", source_kind="",
                        event="updated", dedup_key=f"review3:routes:{index}")
         result = send_builtin(Bag(channel="in_app", envelope=envelope), body)
         assert result.accepted, name

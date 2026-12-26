@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ConfirmDialog, ErrorBlock, SearchField } from "../../../components/ui";
 import { formatMoney } from "../../../lib/money";
+import { sendOnce } from "../eventProgramme/useOperationId";
 import { eventKeys, type StaffEvent } from "../eventsApiTypes";
 import { eventOptions } from "../eventTicketingApi";
 import { SettlementDialog } from "../SettlementDialog";
@@ -73,7 +74,12 @@ function SponsorChargeList({ makerspaceId, sponsorId, canRecord, moneyOn = true 
       if (pastA !== pastB) return pastA ? 1 : -1;
       return pastA ? second - first : first - second;
     });
-  const raise = useMutation({ mutationFn: () => sponsorApi.raiseCharge(makerspaceId, sponsorId, chargeBody(amount, description, eventId, prizePool)),
+  const raise = useMutation({
+    mutationFn: () => {
+      const body = chargeBody(amount, description, eventId, prizePool);
+      return sendOnce(`sponsor-charge:${makerspaceId}:${sponsorId}`, body, key => sponsorApi.raiseCharge(makerspaceId, sponsorId, body, key)); // money-once
+    },
+    onError: () => refresh(), // a lost answer may have been saved
     onSuccess: charge => { setAmount(""); setDescription(""); setEventId(""); setPrizePool(false); refresh(charge.event ?? Number(eventId)); } });
   const back = useMutation({ mutationFn: (charge: number) => sponsorApi.returnCharge(makerspaceId, charge),
     onSuccess: (_data, id) => refresh(charges.data?.find(charge => charge.id === id)?.event) });

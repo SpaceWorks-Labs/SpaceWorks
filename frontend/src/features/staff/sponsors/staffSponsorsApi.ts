@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { staffRequest } from "../../../lib/api";
+import { keyed } from "../eventProgramme/useOperationId";
 import { StructuredApiError, isSurfaceOff } from "../../../lib/api/errors";
 import { financeError } from "../../finance/financeApi";
 
@@ -64,8 +65,8 @@ export const sponsorApi = {
   fulfil: (id: number, perk: number, fulfilled: boolean) =>
     staffRequest<Perk>(`${base(id)}/perks/${perk}/fulfil`, json("POST", { fulfilled })),
   charges: (id: number, sponsor: number) => staffRequest<Charge[]>(`${base(id)}/${sponsor}/charges`),
-  raiseCharge: (id: number, sponsor: number, body: ChargeInput) =>
-    staffRequest<Charge>(`${base(id)}/${sponsor}/charges`, json("POST", body)),
+  raiseCharge: (id: number, sponsor: number, body: ChargeInput, key: string) =>
+    staffRequest<Charge>(`${base(id)}/${sponsor}/charges`, { ...json("POST", body), ...keyed(key) }),
   returnCharge: (id: number, charge: number) => staffRequest<Charge>(`${base(id)}/charges/${charge}/return`, json("POST", {})),
   links: (id: number, sponsor: number) => staffRequest<EventLink[]>(`${base(id)}/${sponsor}/event-links`),
   eventSponsors: (id: number) => staffRequest<EventSponsorChoice[]>(`${base(id)}/event-sponsors`),

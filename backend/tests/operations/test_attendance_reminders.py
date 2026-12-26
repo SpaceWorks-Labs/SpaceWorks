@@ -235,8 +235,10 @@ def test_due_instants_and_rendering_use_makerspace_zone_across_dst(attendance, m
     start = datetime(2027, 3, 14, 13, tzinfo=dt_timezone.utc)  # 09:00 after DST starts
     now = start - timedelta(hours=24)
     if domain == "events":
+        # An event's times show in the event's own zone (decision of lane pack-I L6), here the same one.
+        row.event.timezone_name = space.timezone
         row.event.starts_at, row.event.ends_at = start, start + timedelta(hours=1)
-        row.event.save(update_fields=["starts_at", "ends_at"])
+        row.event.save(update_fields=["timezone_name", "starts_at", "ends_at"])
     else:
         row.starts_at, row.ends_at = start, start + timedelta(hours=1)
         row.save(update_fields=["starts_at", "ends_at"])

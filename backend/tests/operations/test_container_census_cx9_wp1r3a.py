@@ -57,7 +57,7 @@ def test_every_container_operation_restores_real_rows_and_exact_audit(native, ke
             body = {"label": "Shelf 工具", "parent_id" if name == "container-move" else "parent": parent.pk}
             if method == "GET":
                 body = {}
-            action = "container.created" if method == "POST" and name == "containers" else "container.moved"
+            action = "container.created" if method == "POST" and name == "containers" else "container.updated"
 
             def check(response):
                 stored = Box.objects.get(pk=response.data["id"]) if method != "GET" else Box.objects.get(pk=row.pk)
@@ -107,7 +107,7 @@ def test_every_kit_writer_refuses_nonempty_definition_off_and_restores(native):
 
             cycle(space, "loans.kit_checklist", lambda: send(client, method, url, body), check,
                   on=(201 if name == "containers" else 200, None), off=(404, "feature_disabled"),
-                  audit=("container.created" if name == "containers" else "container.moved",))
+                  audit=("container.created" if name == "containers" else "container.updated",))
 
 
 def test_kit_definition_field_census_rejects_each_registered_bound_and_duplicate():

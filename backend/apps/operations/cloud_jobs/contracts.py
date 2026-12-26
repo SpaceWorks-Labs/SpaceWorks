@@ -30,6 +30,7 @@ class ChunkResult:
     checkpoint: dict = field(default_factory=dict)
     processed: int = 0
     failed: bool = False
+    error: str = ""  # a safe summary of what failed, never an exception's text
 
     def __post_init__(self):
         if (type(self.complete) is not bool or type(self.failed) is not bool

@@ -6427,6 +6427,9 @@ msgstr "Connect für Zahlungen eingerichtet"
 msgid "Payments connect onboarding started"
 msgstr "Einrichtung von Connect für Zahlungen gestartet"
 
+msgid "Payments connect previous account could not be revoked"
+msgstr "Vorheriges Connect-Konto für Zahlungen konnte nicht widerrufen werden"
+
 msgid "Payments connect previous authorization revoked"
 msgstr "Vorherige Connect-Autorisierung für Zahlungen widerrufen"
 
@@ -31258,6 +31261,10 @@ msgstr "{name}: Keine Ausführung innerhalb des Dreifachen des Takts."
 #, python-brace-format
 msgid "{name}: latest execution failed."
 msgstr "{name}: Die letzte Ausführung ist fehlgeschlagen."
+
+#, python-brace-format
+msgid "{name}: the last run finished, but not everything worked. Failed entries: {count} ({job}, {error}). The next run tries them again."
+msgstr "{name}: Der letzte Lauf ist fertig, aber nicht alles hat geklappt. Fehlgeschlagene Einträge: {count} ({job}, {error}). Der nächste Lauf versucht sie erneut."
 
 #, python-format, python-brace-format
 msgid "The disk of the server has {percent} % free space."

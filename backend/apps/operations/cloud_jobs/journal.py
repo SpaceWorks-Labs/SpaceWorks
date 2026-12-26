@@ -68,7 +68,8 @@ def save_checkpoint(row, checkpoint, guard):
 
 
 @transaction.atomic
-def finish(row, task, *, status, checkpoint=None, code="", guard=None):
+def finish(row, task, *, status, checkpoint=None, code="", guard=None, error="", soon=True):
+    """``soon=False``: the run went through all its rows, so the next one keeps to the timetable."""
     if guard is not None:
         guard.check()
     locked = model("CloudTaskState").objects.select_for_update().get(pk=row.pk)
@@ -82,7 +83,7 @@ def finish(row, task, *, status, checkpoint=None, code="", guard=None):
         locked.last_completed_at = now
         locked.next_due_at = now + timedelta(minutes=task.minutes)
     if status == "failed":
-        locked.next_due_at = now + timedelta(seconds=30)
+        locked.next_due_at = now + (timedelta(seconds=30) if soon else timedelta(minutes=task.minutes))
     # Deferred work remains due; incomplete pages are never sweep success.
     locked.save(update_fields=["status", "failure_code", "checkpoint", "last_completed_at", "next_due_at"])
     if status == "completed":
@@ -93,6 +94,11 @@ def finish(row, task, *, status, checkpoint=None, code="", guard=None):
             values["last_run_at"] = now
         PeriodicTaskRun.objects.update_or_create(name=task.key, defaults=values,
             create_defaults={"last_run_at": now, "last_error": ""})
+    if status == "failed":
+        from apps.operations.models_scheduling import PeriodicTaskRun
+        values = {"last_error": error or "TaskFailure"}
+        PeriodicTaskRun.objects.update_or_create(name=task.key, defaults=values,
+            create_defaults={**values, "last_run_at": now})
     record(None, "cloud.task_finished", meta={
         "task_key": task.key, "generation": row.generation, "status": status, "code": code,
     })

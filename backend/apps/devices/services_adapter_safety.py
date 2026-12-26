@@ -5,7 +5,6 @@ The adapter only REPORTS (``status`` and ``safety.area_cleared``); the rules liv
 by a periodic sweep (``sweep_safety``) that powers an idle machine off through the ordinary control command queue.
 A sweep problem in one binding never stops the others.
 """
-import logging
 import math
 from datetime import datetime, timedelta, timezone as dt_timezone
 
@@ -17,8 +16,8 @@ from apps.devices.adapters.caps.safety import CONFIG, PROFILE
 from apps.devices.adapters.schema import errors
 from apps.devices.models import AdapterBinding, AdapterCommand, AdapterStatus, Device
 from apps.devices.services_locks import lock_tenant
+from apps.operations.sweep_isolation import keep_going, must_stop
 
-logger = logging.getLogger(__name__)
 ENDING_SOON_SECONDS = 300
 OFF_COOLDOWN_SECONDS = 600
 FRESH_SECONDS = 300
@@ -222,14 +221,16 @@ def enforce_session_limits(binding, now):
 
 
 def _safety_step(binding, step, operation, *args, **kwargs):
-    try:
-        with transaction.atomic():
-            return operation(*args, **kwargs)
-    except Exception:
-        logger.exception("adapter_safety_step_failed", extra={"binding_id": str(binding.pk), "step": step})
-        audit.record(None, "devices.adapter_safety_failed", makerspace=binding.makerspace, target=binding.device,
-                     meta={"binding_id": str(binding.pk), "step": step})
-        return None
+    with keep_going("devices.adapter_safety", binding_id=str(binding.pk), step=step):
+        try:
+            with transaction.atomic():
+                return operation(*args, **kwargs)
+        except Exception as exc:
+            if not must_stop(exc):
+                audit.record(None, "devices.adapter_safety_failed", makerspace=binding.makerspace, target=binding.device,
+                             meta={"binding_id": str(binding.pk), "step": step})
+            raise
+    return None
 
 
 def _may_be_in_use(binding, now):
@@ -275,16 +276,14 @@ def sweep_safety(*, now=None):
     for space_id in space_ids:
         if not adapters_enabled(space_id):
             continue
-        try:
-            with stops_context(), fanout_tenant_write(
-                    space_id, operation="devices.adapter_safety", counts=counts) as should_process:
-                if not should_process:
-                    continue
-                closed = only_stops(space_id)
-                bindings = AdapterBinding.objects.select_related("device", "status", "machine", "makerspace").filter(
-                    makerspace_id=space_id, enabled=True, status__isnull=False, device__status="active")
-                for binding in bindings:
-                    _sweep_binding(binding, now, counts, closed=closed)
-        except Exception:  # one space never keeps the machines of the others running
-            logger.exception("adapter_safety_space_failed", extra={"makerspace_id": space_id})
+        # One space never keeps the machines of the others running.
+        with keep_going("devices.adapter_safety", makerspace_id=space_id), stops_context(), fanout_tenant_write(
+                space_id, operation="devices.adapter_safety", counts=counts) as should_process:
+            if not should_process:
+                continue
+            closed = only_stops(space_id)
+            bindings = AdapterBinding.objects.select_related("device", "status", "machine", "makerspace").filter(
+                makerspace_id=space_id, enabled=True, status__isnull=False, device__status="active")
+            for binding in bindings:
+                _sweep_binding(binding, now, counts, closed=closed)
     return counts

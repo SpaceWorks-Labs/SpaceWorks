@@ -8,6 +8,7 @@ from django.utils.translation import gettext_noop
 
 from apps.operations.management.commands.run_scheduled_tasks import SCHEDULED_TASKS
 from apps.operations.models_scheduling import PeriodicTaskRun
+from apps.operations.sweep_isolation import read_summary
 
 
 def scheduler_progress_stale(last_run, now, cadence_seconds):
@@ -29,6 +30,7 @@ def scheduler_snapshot(now=None):
         results.append({
             "name": name, "task": path, "cadence_minutes": cadence,
             "last_run_at": last_run, "status": state,
+            "failure": read_summary(row.last_error) if row else None,
         })
     return results
 

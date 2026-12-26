@@ -24,14 +24,19 @@ def abandoned_evidence(context):
 
 def evidence_chunk(context, callback):
     from apps.storage_capabilities.budget import storage_budget
+    from .cloud_jobs.bounded import with_failures
+    from .sweep_isolation import collect
     context.check()
-    with storage_budget(deadline=context.deadline, check_active=context.check):
-        result = callback(batch_size=min(context.limit, 5), cursor=context.checkpoint or None)
+    checkpoint = dict(context.checkpoint)
+    earlier = checkpoint.pop("failed", "")
+    with collect() as failures, storage_budget(deadline=context.deadline, check_active=context.check):
+        failures.resume(earlier)
+        result = callback(batch_size=min(context.limit, 5), cursor=checkpoint or None)
     context.check()
     complete = not result.get("next_cursor") and not result.get("continuation_required", False)
     if result.get("failed", 0):
         raise RuntimeError("Evidence sweep reported an unresolved failure.")
-    return ChunkResult(complete, result.get("next_cursor") or {}, result.get("deleted", 0))
+    return with_failures(ChunkResult(complete, result.get("next_cursor") or {}, result.get("deleted", 0)), failures)
 
 
 def install():

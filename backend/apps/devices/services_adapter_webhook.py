@@ -19,8 +19,7 @@ import logging
 import uuid
 from datetime import timedelta
 
-from celery.exceptions import SoftTimeLimitExceeded
-from django.db import DatabaseError, transaction
+from django.db import transaction
 from django.utils import timezone
 
 from apps.core.lock_order import lock_audited_rows, lock_makerspace_rows
@@ -32,6 +31,7 @@ from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_locks import lock_tenant
 from apps.devices.shared_authority import adapter_to_change, lock_adapter_to_change
 from apps.makerspaces.servability import is_servable
+from apps.operations.sweep_isolation import keep_going
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 6
@@ -267,34 +267,28 @@ def sweep(now=None):
                      for space_id in rows.values_list("makerspace_id", flat=True).distinct().order_by()})
     counts, results, pruned, budget = {"skipped": 0}, [], 0, SWEEP_BATCH
     for space_id in spaces:
-        try:
-            with fanout_tenant_write(space_id, operation="devices.adapter_webhook", counts=counts) as should_process:
-                if not should_process:
-                    continue
-                pruned += old.filter(makerspace_id=space_id).delete()[0]
-                enabled = adapters_enabled(space_id)
-                expired = stale_pending.filter(makerspace_id=space_id)
-                if enabled:
-                    expired = expired.filter(device__status="revoked")
-                removed = expired.delete()[0]
-                if removed:
-                    from apps.makerspaces.models import Makerspace
-                    audit.record(None, "devices.adapter_webhook_expired",
-                                 makerspace=Makerspace.objects.get(pk=space_id), meta={"count": removed})
-                pruned += removed
-                if budget <= 0 or not enabled:
-                    continue
-                due = list(pending.filter(makerspace_id=space_id, device__status="active")
-                           .order_by("next_attempt_at", "pk").values_list("pk", flat=True)[:budget])
-                budget -= len(due)
-                for pk in due:
-                    try:
-                        results.append(deliver(pk, now=now))
-                    except DatabaseError:  # the row stays due; the other deliveries go on
-                        logger.warning("adapter_webhook_delivery_failed", extra={"delivery_id": pk}, exc_info=True)
-        except SoftTimeLimitExceeded:
-            raise
-        except Exception:  # noqa: BLE001 - one space never stops the others
-            logger.warning("adapter_webhook_sweep_failed", extra={"makerspace_id": space_id}, exc_info=True)
+        with (keep_going("devices.adapter_webhook", makerspace_id=space_id),
+              fanout_tenant_write(space_id, operation="devices.adapter_webhook", counts=counts) as should_process):
+            if not should_process:
+                continue
+            pruned += old.filter(makerspace_id=space_id).delete()[0]
+            enabled = adapters_enabled(space_id)
+            expired = stale_pending.filter(makerspace_id=space_id)
+            if enabled:
+                expired = expired.filter(device__status="revoked")
+            removed = expired.delete()[0]
+            if removed:
+                from apps.makerspaces.models import Makerspace
+                audit.record(None, "devices.adapter_webhook_expired",
+                             makerspace=Makerspace.objects.get(pk=space_id), meta={"count": removed})
+            pruned += removed
+            if budget <= 0 or not enabled:
+                continue
+            due = list(pending.filter(makerspace_id=space_id, device__status="active")
+                       .order_by("next_attempt_at", "pk").values_list("pk", flat=True)[:budget])
+            budget -= len(due)
+            for pk in due:
+                with keep_going("devices.adapter_webhook", delivery_id=pk):  # the row stays due
+                    results.append(deliver(pk, now=now))
     return {"attempted": len(results), "delivered": results.count("delivered"), "pruned": pruned,
             "skipped_spaces": counts["skipped"]}

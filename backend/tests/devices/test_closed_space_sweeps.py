@@ -12,6 +12,8 @@ from apps.devices import services_adapter_history as history
 from apps.devices import services_adapter_recording as recording
 from apps.devices import services_adapter_retention as retention
 from apps.devices import services_adapter_webhook as push
+from apps.operations.cloud_jobs.contracts import GuardLost
+from apps.operations.sweep_isolation import collect
 
 
 @pytest.fixture(autouse=True)
@@ -36,16 +38,20 @@ def test_media_retention_goes_on_after_a_failing_space_and_step(monkeypatch):
     monkeypatch.setattr(retention, "_spaces", lambda *querysets: [1, 2])
     monkeypatch.setattr(history, "sweep", _fails_for_the_first(points))
     monkeypatch.setattr(artifacts, "purge_expired", lambda now, *, space_id: files.append(space_id) or 1)
-    counts = retention.sweep_media(timezone.now())
+    with collect() as failures:
+        counts = retention.sweep_media(timezone.now())
     assert (points, files) == ([2], [1, 2])
-    assert counts == {"telemetry": 1, "artifacts": 2, "skipped": 0, "failed": 1}
+    assert counts == {"telemetry": 1, "artifacts": 2, "skipped": 0}
+    assert failures.summary == "failed=1 job=devices.adapter_retention first_error=NotFound"
 
 
 def test_recording_retention_goes_on_after_a_failing_space(monkeypatch):
     done = []
     monkeypatch.setattr(retention, "_spaces", lambda *querysets: [1, 2])
     monkeypatch.setattr("apps.devices.services_adapter_media.purge_recordings", _fails_for_the_first(done))
-    assert retention.sweep_recordings(timezone.now()) == {"purged": 1, "skipped": 0, "failed": 1}
+    with collect() as failures:
+        assert retention.sweep_recordings(timezone.now()) == {"purged": 1, "skipped": 0}
+    assert failures.count == 1
     assert done == [2]
 
 
@@ -69,6 +75,37 @@ def test_the_push_sweep_goes_on_after_a_failing_space(monkeypatch):
     monkeypatch.setattr("apps.makerspaces.models.Makerspace.objects", MagicMock())
     push.sweep(timezone.now())
     assert seen == [1, 2]
+
+
+@pytest.mark.parametrize("sweep", ["sweep_media", "sweep_recordings"])
+def test_retention_stops_when_its_guard_is_lost(monkeypatch, sweep):
+    def lost(now, *, space_id):
+        raise GuardLost()
+    monkeypatch.setattr(retention, "_spaces", lambda *querysets: [1, 2])
+    monkeypatch.setattr(history, "sweep", lost)
+    monkeypatch.setattr("apps.devices.services_adapter_media.purge_recordings", lost)
+    with pytest.raises(GuardLost):
+        getattr(retention, sweep)(timezone.now())
+
+
+def test_a_safety_step_stops_at_its_time_limit_without_a_failure_record(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from apps.devices import services_adapter_safety as safety
+    notes = []
+    monkeypatch.setattr(safety, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(safety.audit, "record", lambda *args, **kwargs: notes.append(args[1]))
+    binding = SimpleNamespace(pk=1, makerspace=None, device=None)
+
+    def step(exc):
+        raise exc
+    with pytest.raises(SoftTimeLimitExceeded):
+        safety._safety_step(binding, "idle", step, SoftTimeLimitExceeded())
+    assert notes == []
+    with collect() as failures:
+        assert safety._safety_step(binding, "idle", step, ValueError()) is None
+    assert (notes, failures.count) == (["devices.adapter_safety_failed"], 1)
 
 
 def test_the_push_sweep_still_stops_at_its_time_limit(monkeypatch):

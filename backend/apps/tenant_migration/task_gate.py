@@ -12,6 +12,7 @@ from apps.tenant_migration.gate_policy import (
 )
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from apps.backup.capture_managers import every_row
+from apps.operations.sweep_isolation import SweepRunFailed
 
 
 class DeploymentRecoveryTaskBlocked(RuntimeError):
@@ -33,6 +34,8 @@ class TenantGateTask(Task):
     """Default Celery boundary: drain before closure and refuse after closure."""
 
     abstract = True
+    # Its own report (`sweep_isolation.report`) goes to error tracking once a day, not on every run.
+    throws = (SweepRunFailed,)
 
     def __call__(self, *args, **kwargs):
         _require_normal_recovery_mode()
@@ -52,9 +55,16 @@ class TenantGateTask(Task):
         if managed():
             with writer("worker"):
                 from apps.operations.cloud_jobs.full_progress import invoke
-                return invoke(self.name, lambda: self._call_scoped(*args, **kwargs))
+                return invoke(self.name, lambda: self._run_once(*args, **kwargs))
         check()
-        return self._call_scoped(*args, **kwargs)
+        return self._run_once(*args, **kwargs)
+
+    def _run_once(self, *args, **kwargs):
+        from apps.operations.sweep_isolation import fails_once
+        # Outside the tenant boundaries: what the other rows wrote is kept. A job run inside the request that
+        # queued it (no broker) never fails that request.
+        with fails_once(raising=not self.request.is_eager):
+            return self._call_scoped(*args, **kwargs)
 
     def _call_scoped(self, *args, **kwargs):
         if self.name == "apps.operations.cloud_jobs.diagnostics.installer_roundtrip":

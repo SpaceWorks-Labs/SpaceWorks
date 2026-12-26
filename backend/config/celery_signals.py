@@ -77,4 +77,4 @@ def record_scheduled_completion(task=None, state=None, retval=None, **_kwargs):
     # failed, so passing SUCCESS here would clear that mark.
     if state == "SUCCESS" and isinstance(retval, dict) and retval.get("failed"):
         state = "FAILURE"
-    record_periodic_completion(getattr(task, "name", None), state)
+    record_periodic_completion(getattr(task, "name", None), state, error=retval)

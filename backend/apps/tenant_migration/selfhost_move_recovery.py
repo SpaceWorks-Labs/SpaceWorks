@@ -52,5 +52,6 @@ def fail_interrupted_selfhost_move_exports(*, now=None):
             failed.append(move)
     from .selfhost_move_notifications import notify_status
     for move in failed:
-        notify_status(move)
+        with keep_going("selfhost_move_notice", move_id=move.pk):
+            notify_status(move)
     return len(failed)

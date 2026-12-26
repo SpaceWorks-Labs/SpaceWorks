@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.ip_rules import parse_address
 from apps.hardware_requests.services_return_reminders import run_return_reminders
+from apps.operations.sweep_isolation import fails_once
 
 
 ReturnReminderCronResponseSerializer = inline_serializer(
@@ -63,5 +64,7 @@ class ReturnReminderCronView(APIView):
         # raises on any character outside ASCII.
         if not _secret_is_safe_in_transit(request) or not constant_time_compare(provided, secret):
             return Response(status=403)
-        result = run_return_reminders()
+        # The caller gets its counts. What failed is logged and told; the claims keep a second call from mailing twice.
+        with fails_once(raising=False):
+            result = run_return_reminders()
         return Response(result, status=200)

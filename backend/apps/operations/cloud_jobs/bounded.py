@@ -6,7 +6,7 @@ effect returns. Exceptions leave that row for its domain's existing lease/CAS.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .contracts import BudgetExpired, ChunkResult, GuardLost
 from .outcomes import require_success
@@ -28,6 +28,7 @@ class Progress:
     processed: int = 0
     incomplete: bool = False
     partial: set = field(default_factory=set)
+    failures: object = None  # what failed in this pass, with the chunks before this one
 
     def check(self):
         try:
@@ -40,8 +41,11 @@ class Progress:
 
     def result(self):
         complete = not self.incomplete
-        return ChunkResult(complete, {} if complete else {
-            "cursors": self.cursors, "done": sorted(self.done)}, self.processed)
+        error = self.failures.summary if self.failures else ""
+        # The cursors go on past a row that failed; the last chunk ends the whole pass as failed, once.
+        checkpoint = {"cursors": self.cursors, "done": sorted(self.done), **({"failed": error} if error else {})}
+        return ChunkResult(complete, {} if complete else checkpoint, self.processed,
+                           failed=complete and bool(error), error=error if complete else "")
 
 
 @contextmanager
@@ -187,8 +191,22 @@ def items(values):
                 progress.incomplete = True
 
 
+def with_failures(result, failures):
+    """The result of a job that keeps its own checkpoint. Its last chunk is the one that failed."""
+    from apps.operations.sweep_isolation import report
+    if not failures.count:
+        return result
+    if not result.complete:
+        return replace(result, checkpoint={**result.checkpoint, "failed": failures.summary})
+    report(failures)
+    return replace(result, failed=True, error=failures.summary)
+
+
 def invoke(context, callback):
-    with scope(context) as progress:
+    from apps.operations.sweep_isolation import collect, report
+    with scope(context) as progress, collect() as failures:
+        progress.failures = failures
+        failures.resume(context.checkpoint.get("failed", ""))
         try:
             context.check()
             from apps.storage_capabilities.budget import storage_budget
@@ -196,7 +214,7 @@ def invoke(context, callback):
                 result = callback()
             context.check()
             if isinstance(result, ChunkResult):
-                return result
+                return with_failures(result, failures)
             require_success(result)
         except BudgetExpired:
             progress.incomplete = True
@@ -204,4 +222,7 @@ def invoke(context, callback):
             if isinstance(stop.cause, GuardLost):
                 raise stop.cause
             progress.incomplete = True
-        return progress.result()
+        result = progress.result()
+        if result.failed:
+            report(failures)
+        return result

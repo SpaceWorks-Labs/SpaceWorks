@@ -35,6 +35,7 @@ from apps.operations.cloud_jobs.catalog import legacy_schedule, periodic_catalog
 from apps.operations.cloud_jobs.full_scheduler import leader
 from apps.operations.cloud_jobs import full_progress
 from apps.operations.cloud_jobs.outcomes import require_success
+from apps.operations.sweep_isolation import stored_error
 
 logger = logging.getLogger(__name__)
 
@@ -192,10 +193,11 @@ class Command(BaseCommand):
                     "trace": "".join(traceback.format_tb(exc.__traceback__)),
                 })
                 scheduler_completed(failed=True)
-                full_progress.end(attempt, task, lock, failed=True, guard_lost=bool(lock and lock.lost))
+                full_progress.end(attempt, task, lock, failed=True, guard_lost=bool(lock and lock.lost),
+                                  error=exc)
                 with transaction.atomic():
                     row = PeriodicTaskRun.objects.select_for_update().get(name=name)
-                    row.last_error = type(exc).__name__
+                    row.last_error = stored_error(exc, type(exc).__name__)
                     row.save(update_fields=["last_error"])
                 self.stderr.write(self.style.ERROR(f"failed {name}: {type(exc).__name__}"))
                 failed.append(name)

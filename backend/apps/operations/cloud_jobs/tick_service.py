@@ -82,7 +82,8 @@ def _attempt(task, deadline):
         if result.failed:
             status = "failed" if task.idempotent else "uncertain"
             code = "domain_job_failed" if task.idempotent else "chunk_failed_reconciliation_required"
-            journal.finish(row, task, status=status, code=code, checkpoint=result.checkpoint, guard=guard)
+            journal.finish(row, task, status=status, code=code, checkpoint=result.checkpoint, guard=guard,
+                           error=result.error, soon=not result.complete)
             return "failed", code
         status = "completed" if result.complete else "deferred"
         journal.finish(row, task, status=status, checkpoint=result.checkpoint, guard=guard)

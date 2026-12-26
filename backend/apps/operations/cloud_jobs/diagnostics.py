@@ -16,13 +16,13 @@ def scheduler_heartbeat(mode):
     cache.set(KEY + ":heartbeat", {"mode": mode, "at": timezone.now().isoformat()}, timeout=600)
 
 
-def scheduler_completed(*, failed=False, task_key=None):
+def scheduler_completed(*, failed=False, task_key=None, error="TaskFailure"):
     cache.set(KEY + ":failed", bool(failed), timeout=600)
     if not failed:
         cache.set(KEY + ":success", timezone.now().isoformat(), timeout=600)
     if task_key is not None:
         from apps.operations.models_scheduling import PeriodicTaskRun
-        values = {"last_error": "TaskFailure" if failed else ""}
+        values = {"last_error": error if failed else ""}
         PeriodicTaskRun.objects.update_or_create(name=task_key, defaults=values,
             create_defaults={**values, "last_run_at": timezone.now()})
 
@@ -59,7 +59,8 @@ def periodic_success(sender=None, result=None, **kwargs):
 
 
 @task_failure.connect(weak=False)
-def periodic_failure(sender=None, **kwargs):
+def periodic_failure(sender=None, exception=None, **kwargs):
     task = _periodic(sender)
     if task:
-        scheduler_completed(failed=True, task_key=task.key)
+        from apps.operations.sweep_isolation import stored_error
+        scheduler_completed(failed=True, task_key=task.key, error=stored_error(exception))

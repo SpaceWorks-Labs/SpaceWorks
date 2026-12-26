@@ -23,14 +23,16 @@ def begin(task, guard):
     return row
 
 
-def end(row, task, guard, *, failed=False, guard_lost=False):
+def end(row, task, guard, *, failed=False, guard_lost=False, error=None):
     if row is None:
         return
+    from apps.operations.sweep_isolation import SweepRunFailed, stored_error
     try:
         if failed:
             uncertain = guard_lost or not task.idempotent
             code = "full_task_failed_reconciliation_required" if uncertain else "domain_job_failed"
-            journal.finish(row, task, status="uncertain" if uncertain else "failed", code=code)
+            journal.finish(row, task, status="uncertain" if uncertain else "failed", code=code,
+                           error=stored_error(error), soon=not isinstance(error, SweepRunFailed))
         else:
             journal.finish(row, task, status="completed", guard=guard)
     finally:
@@ -56,7 +58,7 @@ def invoke(task_name, callback):
         result = require_success(callback())
         guard.check()
     except BaseException as exc:
-        end(row, task, guard, failed=True, guard_lost=isinstance(exc, GuardLost))
+        end(row, task, guard, failed=True, guard_lost=isinstance(exc, GuardLost), error=exc)
         raise
     end(row, task, guard)
     return result

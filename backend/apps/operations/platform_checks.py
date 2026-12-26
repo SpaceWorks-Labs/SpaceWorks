@@ -69,7 +69,11 @@ def scheduler_check(data, now):
         "warn": gettext("{name}: no execution within three times its cadence."),
         "error": gettext("{name}: latest execution failed."),
     }
-    return [result("scheduler", row["status"], messages[row["status"]].format(name=row["name"]),
+    # Some rows of a run failed: say how many, in which job, and what went wrong first.
+    partly = gettext("{name}: the last run finished, but not everything worked. Failed entries: {count} ({job}, {error}). "
+                     "The next run tries them again.")
+    return [result("scheduler", row["status"], (partly if row.get("failure") else messages[row["status"]]).format(
+        name=row["name"], **(row.get("failure") or {})),
                    "/admin/platform-dashboard#scheduler") for row in data]
 
 

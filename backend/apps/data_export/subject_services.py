@@ -132,14 +132,19 @@ def run_subject_export(job_id):
             elif isinstance(exc, services.ExportDeadlineExceeded):
                 code = DataExportJob.FailureCode.DEADLINE_EXCEEDED
             if services._fail_job(job, code, "The personal export could not be completed.", queryset=jobs):
-                audit.record(job.requested_by, "subject_export.failed",
-                             makerspace=job.makerspace, target=job, meta={"failure_code": code})
+                record_failure(job, code)
         finally:
             if tempdir is not None:
                 tempdir.cleanup()
     return rbac.scope_for_scheduled_work(
         DataExportJob.objects.all(), makerspace_id=candidate.makerspace_id,
     ).get(pk=job_id)
+
+
+def record_failure(job, code):
+    """The person is named as the actor only for an export they asked for themselves (persona-fx-setup-r3 F5)."""
+    audit.record(None if job.prepared_by_staff else job.requested_by, "subject_export.failed",
+                 makerspace=job.makerspace, target=job, meta={"failure_code": code})
 
 
 def _tell_subject(job):

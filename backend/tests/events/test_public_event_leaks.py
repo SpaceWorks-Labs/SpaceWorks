@@ -271,11 +271,15 @@ def test_openapi_has_exact_public_contracts_and_documented_errors():
     assert register_operation['responses']['409']['content'][
         'application/json'
     ]['schema']['$ref'].endswith('/HardwareRequestError')
-    for code in ('400', '404', '429'):
+    for code in ('400', '429'):
         error_schema = register_operation['responses'][code]['content'][
             'application/json'
         ]['schema']
         assert error_schema == {'type': 'object', 'additionalProperties': {}}
+    # The 404 is typed: it carries the one code for a promo or invitation code that cannot be used.
+    assert register_operation['responses']['404']['content'][
+        'application/json'
+    ]['schema']['$ref'].endswith('/HardwareRequestError')
     assert '409' not in list_operation['responses']
 
     detail_operation = schema['paths'][

@@ -47,9 +47,10 @@ def test_revoking_an_out_of_scope_grant_answers_like_a_missing_grant_orb():
     member = _member(space, "orb-grantee")
     out, mine = (MachineAccessGrant.objects.create(makerspace=space, member=member, machine=m) for m in (printer, laser))
     url = lambda pk: reverse("admin-machine-access-revoke", args=[pk])  # noqa: E731
-    same(client.post(url(out.pk), {}, format="json"), client.post(url(MISSING), {}, format="json"))
+    why = {"reason": "Left the team"}  # decision 2137: a revoke is explained
+    same(client.post(url(out.pk), why, format="json"), client.post(url(MISSING), why, format="json"))
     assert MachineAccessGrant.objects.get(pk=out.pk).revoked_at is None
-    assert client.post(url(mine.pk), {}, format="json").status_code == 200
+    assert client.post(url(mine.pk), why, format="json").status_code == 200
 
 
 def test_type_session_settings_of_an_out_of_scope_type_answer_like_a_missing_type_orb():
@@ -122,8 +123,9 @@ def test_the_stock_lookup_is_the_stubbed_twin_that_tells_an_out_of_reach_row_fro
     space, printer_type, _lt, printer, _l, client, _user = lab(f"orb-twin-{call}")
     if call == "revoke":
         grant = MachineAccessGrant.objects.create(makerspace=space, member=_member(space, "orb-twin-grantee"), machine=printer)
-        real = client.post(reverse("admin-machine-access-revoke", args=[grant.pk]), {}, format="json")
-        gone = client.post(reverse("admin-machine-access-revoke", args=[MISSING]), {}, format="json")
+        why = {"reason": "Left the team"}
+        real = client.post(reverse("admin-machine-access-revoke", args=[grant.pk]), why, format="json")
+        gone = client.post(reverse("admin-machine-access-revoke", args=[MISSING]), why, format="json")
     elif call == "settings":
         real = client.get(reverse("admin-machine-type-session-settings", args=[space.pk, printer_type.pk]))
         gone = client.get(reverse("admin-machine-type-session-settings", args=[space.pk, MISSING]))

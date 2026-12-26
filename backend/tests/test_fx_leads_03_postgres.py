@@ -54,7 +54,7 @@ def test_erasure_queue_omits_members_outside_staff_scope():
     MembershipErasureRequest.objects.create(makerspace=space, membership=outside)
     response = authenticated_client(staff).get(reverse("admin-membership-erasure-requests", args=[space.pk]))
     assert response.status_code == 200
-    assert [row["id"] for row in response.json()] == [mine.pk]
+    assert [row["id"] for row in response.json()["results"]] == [mine.pk]  # the queue is paginated
 
 
 def test_member_record_writer_enforces_the_member_scope_after_admission():

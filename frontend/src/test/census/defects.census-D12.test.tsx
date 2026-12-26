@@ -12,16 +12,15 @@ import { operationFor } from "./schema.census-D12";
 
 afterEach(() => vi.unstubAllGlobals());
 
-// Backend implementations paginate these reads. The first three annotations are now repaired and regenerated in
-// the OpenAPI snapshot, so they stay as ordinary regressions; the member-card list still advertises an array
-// (fix the annotation to a page schema and regenerate OpenAPI), which keeps its strict expected failure.
+// Backend implementations paginate these reads. All four annotations are repaired and regenerated in the OpenAPI
+// snapshot (the member-card list last, as MemberCardPage), so they stay as ordinary regressions.
 const PAGE_ANNOTATIONS = [
-  ["/public/makerspaces", "backend/apps/inventory/views.py:47", false],
-  ["/public/lab/inventory/categories", "backend/apps/inventory/views.py:165", false],
-  ["/public/lab/spaces", "backend/apps/bookings/views_public.py:47", false],
-  ["/admin/makerspaces/1/member-cards", "backend/apps/makerspaces/member_card_admin_views.py:74", true],
+  ["/public/makerspaces", "backend/apps/inventory/views.py:47"],
+  ["/public/lab/inventory/categories", "backend/apps/inventory/views.py:165"],
+  ["/public/lab/spaces", "backend/apps/bookings/views_public.py:47"],
+  ["/admin/makerspaces/1/member-cards", "backend/apps/makerspaces/member_card_admin_views.py:74"],
 ] as const;
-for (const [path, location, open] of PAGE_ANNOTATIONS) (open ? it.fails : it)(`CENSUS-D12-57: ${location} documents the actual page for ${path}`, () => {
+for (const [path, location] of PAGE_ANNOTATIONS) it(`CENSUS-D12-57: ${location} documents the actual page for ${path}`, () => {
   const response = operationFor(path).operation.responses?.["200"]?.content?.["application/json"]?.schema;
   const spec = JSON.parse(ts.sys.readFile(resolve(ROOT, "openapi-schema.json"))!);
   const schema = response?.$ref ? spec.components.schemas[response.$ref.split("/").pop()!] : response;

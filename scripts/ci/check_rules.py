@@ -144,6 +144,8 @@ def check_twin_docs(root: str) -> list[str]:
 HELP_CONTENT = ("frontend", "src", "help-content")
 NOTE_SUFFIXES = {".md", ".markdown", ".txt", ".rst"}
 PLANNING_ROOT_DIRS = {"plans", "handover", "briefs", "prompts"}
+# Written at the top level by design tools; the product purpose is in docs/decisions/product.md, the rules in docs/ux-rules.md.
+TOOL_NOTES = {"PRODUCT.md", "DESIGN.md"}
 PLANNING_NAMES = (
     (re.compile(r"handoff", re.I), "a hand-off note"),
     (re.compile(r"HANDOVER"), "a hand-over note"),
@@ -164,6 +166,8 @@ def planning_reason(path: str) -> str | None:
     parts = PurePosixPath(path).parts
     if parts[0] in PLANNING_ROOT_DIRS:
         return f"the top-level {parts[0]}/ folder"
+    if path in TOOL_NOTES:
+        return "a design tool's own notes"
     if parts[:2] in PLANNING_DIRS:
         return f"the {'/'.join(parts[:2])}/ folder"
     if any(part.lower() == "research" for part in parts[:-1]):

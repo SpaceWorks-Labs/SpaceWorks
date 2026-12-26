@@ -23,7 +23,7 @@
 | [Test and release gates](#test-and-release-gates) | Keep and watch | Static checks, service tests and browser journeys catch different failures. | A release escapes a known gate or a change cannot get timely feedback. |
 | [Esim-style app layout](#esim-style-app-layout) | Keep and watch | Organizing by subject makes ownership clearer if compatibility survives the move. | Before the bulk move and again before release from the reorganized tree. |
 
-**Evidence.** This review uses the working tree as of 18 December 2026. The schema counts and frontend versions come from local files. The dependency check used the installed package metadata and a local JSON serialization check. Cited test cases describe what they assert. Historical results apply to their own runs. The review found no current production measurements of desk speed, provider reliability or recovery time. The product test is whether members can finish their task at a busy desk while the space can account for custody, authority and money. [Product purpose](../PRODUCT.md#product-purpose) · [Architecture](../ARCHITECTURE.md)
+**Evidence.** This review uses the working tree as of 18 December 2026. The schema counts and frontend versions come from local files. The dependency check used the installed package metadata and a local JSON serialization check. Cited test cases describe what they assert. Historical results apply to their own runs. The review found no current production measurements of desk speed, provider reliability or recovery time. The product test is whether members can finish their task at a busy desk while the space can account for custody, authority and money. [Product purpose](decisions/product.md#product-purpose) · [Architecture](../ARCHITECTURE.md)
 
 ## Django and DRF
 

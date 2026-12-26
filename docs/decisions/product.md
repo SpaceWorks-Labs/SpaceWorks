@@ -2,6 +2,19 @@
 
 Part of the [decisions index](../decisions.md). Newest first. Each entry keeps its reason.
 
+## Product purpose
+
+Space Works serves three groups: community members who ask for access, staff who run loans and services at a busy
+desk, and superadmins who set up a deployment with several spaces. It succeeds when each of them finishes the task
+quickly while every physical handover, permission decision and payment can still be traced to a person.
+
+The product is practical, welcoming and accountable, like a well-run workshop: clear for an occasional member, fast
+for daily staff use, and serious about evidence without extra ceremony in routine work. Avoid generic enterprise
+dashboards, marketing decoration inside the product, hidden security state, and new kinds of controls where a
+standard form or navigation pattern is clearer. How screens must behave is in the [UX rules](../ux-rules.md).
+
+## Decisions
+
 ### D-344 — Card Studio 2: photo path and editor features
 - **Area:** product
 - **Date:** 12 November

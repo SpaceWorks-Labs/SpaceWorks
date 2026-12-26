@@ -147,7 +147,7 @@ and hosting other makerspaces are covered in [Quick install](hosting/quick-insta
 - [Project history](PROJECT-HISTORY.md) — the condensed changelog, newest first.
 - [Changelog](../CHANGELOG.md) — release notes.
 - [Brand v1](brand/README.md) — logo masters, colour, type and spacing.
-- [Product](../PRODUCT.md) — users, purpose, brand personality and design principles.
+- [Product purpose](decisions/product.md#product-purpose) — who the product is for and what guides it.
 - [Mobile apps PRD](mobile/MOBILE-APP-PRD.md) — the Android and iOS app requirements.
 
 ## Reference

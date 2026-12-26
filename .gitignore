@@ -39,7 +39,7 @@ frontend/vite.config.js
 frontend/vite.config.d.ts
 *.tsbuildinfo
 
-# Codex / agent scratch prompts + orchestration artifacts
+# Scratch prompts and orchestration artifacts of coding tools
 .codex-prompt-*.txt
 .cbrand*.txt
 .cplan.md
@@ -125,6 +125,8 @@ LANE-*
 /handover/
 /briefs/
 /prompts/
+/PRODUCT.md
+/DESIGN.md
 research/
 docs/design-revamp/
 !frontend/src/help-content/**/*.md

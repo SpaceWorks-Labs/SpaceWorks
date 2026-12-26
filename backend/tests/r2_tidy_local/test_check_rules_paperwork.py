@@ -49,6 +49,8 @@ PAPERWORK = [
     "stage1-p7b.md",
     ".codex-prompt-lane.txt",
     "docs/review-prompt.md",
+    "PRODUCT.md",
+    "DESIGN.md",
 ]
 
 # Real product files whose names come close: none may be refused.
@@ -58,6 +60,8 @@ PRODUCT = [
     "docs/member-account-renewals.md",
     "docs/report-infrastructure.md",
     "docs/KIOSK-RECOVERY.md",
+    "docs/decisions/product.md",
+    "docs/brand/DESIGN.md",
     "frontend/src/help-content/en/handover/job-handover.md",
     "frontend/src/help-content/en/handover/direct-handout.md",
     "frontend/src/help-content/en/space-manager/membership-plans-and-admissions.md",

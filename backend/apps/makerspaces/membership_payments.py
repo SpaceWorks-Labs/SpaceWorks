@@ -53,6 +53,10 @@ def _get_or_create(membership, actor):
     if existing is not None:
         return existing
     # A legacy revocation may have left an older pending charge behind.
+    from apps.makerspaces.membership_charge_holds import money_under_way
+    older = charges.filter(status=Payment.Status.PENDING).first()
+    if older is not None and money_under_way(older):
+        return older  # money is on its way for it: it stays the charge to settle (decision 2356)
     cancel_pending(**lookup, actor=actor)
     currency = MakerspacePaymentSettings.for_makerspace(
         makerspace

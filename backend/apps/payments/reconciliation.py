@@ -131,6 +131,9 @@ def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=
         if payment is not None and payment.status == Payment.Status.CANCELED:
             _restore_membership_credit(payment, actor)
         return payment
+    from apps.makerspaces.membership_charge_holds import MEMBERSHIP_SUBJECTS, money_under_way  # decision 2367
+    if payment.subject_type in MEMBERSHIP_SUBJECTS and money_under_way(payment):
+        return payment
     if rail is not None:
         if not rail.covers(payment):
             return None

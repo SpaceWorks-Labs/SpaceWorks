@@ -82,6 +82,18 @@ def notify_claim(claim, event):
 
 
 @safe_notification
+def remind_claim(claim, week):
+    """The same notice again for a claim still undecided, once per week."""
+    return _notify(claim.payment, claim, "paid_claim_received", f"week:{week}")
+
+
+@safe_notification
+def remind_confirmation(confirmation, week):
+    return _notify(confirmation.payment, confirmation, "settlement_awaiting_confirmation", f"week:{week}",
+                   exclude_staff_ids=(confirmation.proposed_by_id,))
+
+
+@safe_notification
 def notify_confirmation(confirmation):
     return _notify(confirmation.payment, confirmation, "settlement_awaiting_confirmation", confirmation.created_at,
                    exclude_staff_ids=(confirmation.proposed_by_id,))

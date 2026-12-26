@@ -7,13 +7,13 @@ import pytest
 
 from apps.makerspaces import membership_admission, membership_admission_payments as admission
 from apps.makerspaces.membership_admission_settings import AdmissionError
-from apps.payments import checkout_coordination, checkout_subject, reconciliation, reminders
+from apps.payments import checkout_coordination, checkout_subject, debits, reconciliation, reminders
 from apps.payments.models import Payment
 
 
 def _row(status=Payment.Status.PENDING):
     return SimpleNamespace(state="awaiting_payment", user_id=9, admission_payment_id=3, pk=5, makerspace=None,
-                           admission_payment=SimpleNamespace(pk=3, status=status))
+                           admission_payment=SimpleNamespace(pk=3, status=status, member_id=9))
 
 
 @pytest.fixture
@@ -22,6 +22,7 @@ def writes(monkeypatch):
     monkeypatch.setattr(membership_admission, "transition", move)
     monkeypatch.setattr(reconciliation, "cancel_pending", cancel)
     monkeypatch.setattr(checkout_coordination, "settlement_in_progress", lambda _payment: True)
+    monkeypatch.setattr(debits, "pending", lambda _payment: False)
     return move, cancel
 
 
@@ -32,16 +33,6 @@ def test_an_application_is_not_ended_while_its_payment_is_checked(writes, actor,
         admission.close_admission(SimpleNamespace(pk=actor), _row(), "revoked")
     assert words in str(refusal.value.detail)
     assert not writes[0].called and not writes[1].called
-
-
-def test_removing_a_member_does_not_cancel_a_charge_being_checked(monkeypatch, writes):
-    rows = MagicMock()
-    rows.objects.filter.return_value.order_by.return_value = [_row()]
-    monkeypatch.setattr(admission, "MembershipRequest", rows)
-    membership = SimpleNamespace(makerspace=None, user=None)
-    with pytest.raises(AdmissionError):
-        admission.cancel_for_admitted_member(SimpleNamespace(pk=2), membership)
-    assert not writes[1].called
 
 
 def test_a_settled_charge_never_blocks_the_close(writes):

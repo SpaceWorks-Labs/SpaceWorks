@@ -34,6 +34,12 @@ def keeping(*, claim_id=None, confirmation_id=None):
         _KEEP.reset(token)
 
 
+def confirming():
+    """True while staff confirm a claim or proposal that was recorded earlier."""
+    claims, confirmations = _KEEP.get()
+    return bool(claims or confirmations)
+
+
 def supersede_open_settlements(payment, *, actor=None):
     """Reject every open claim and awaiting proposal of `payment` except the ones being confirmed."""
     keep_claims, keep_confirmations = _KEEP.get()

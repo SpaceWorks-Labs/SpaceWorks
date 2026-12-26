@@ -97,7 +97,11 @@ def require_recordable_subject(payment, received_at=None):
 
     if debits.pending(payment):  # a second payment, and a later receipt date over the debit's own
         raise PaymentDebitPending()
-    if lapsed_for(payment, received_at or timezone.now()):
+    from apps.payments.settlement_supersede import confirming
+
+    # Only a new desk entry can be refused as late: refusing to confirm what the member already said
+    # they sent would leave the space holding money with no record and no refund case.
+    if not confirming() and lapsed_for(payment, received_at or timezone.now()):
         raise PaymentPlanClosed()
 
 

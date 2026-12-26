@@ -77,7 +77,7 @@ def _revoke_locked(actor, membership, makerspace, reason, *, self_leave=False, f
                "accepted_awaiting_form", "held"],
     ):
         from apps.makerspaces.membership_admission_payments import close_admission
-        close_admission(actor, row, "revoked")
+        close_admission(actor, row, "revoked", leaving=True)
     return membership
 
 

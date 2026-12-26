@@ -246,26 +246,23 @@ def _release_stranded(*, limit, counts, failure_count):
 
 
 def refuse_while_payment_checked(actor, row):
-    """Cancelling a charge while staff decide a recorded payment of it would keep the money and give
-    nothing back (decision 2356). Every way of ending an application or a membership passes here."""
-    from apps.payments.checkout_coordination import settlement_in_progress
+    """Ending an application waits until its payment is decided (decision 2356)."""
+    from apps.makerspaces.membership_charge_holds import refuse_while_money_under_way
 
-    payment = row.admission_payment if row.admission_payment_id else None
-    if payment is None or payment.status != Payment.Status.PENDING or not settlement_in_progress(payment):
-        return
-    if actor is not None and actor.pk == row.user_id:
-        raise AdmissionError("membership_payment_being_checked",
-                             gettext("The space is checking your payment. Do not pay again."))
-    raise AdmissionError("membership_payment_being_checked", gettext("Confirm or reject the recorded payment first."))
+    if row.admission_payment_id:
+        refuse_while_money_under_way(actor, row.admission_payment)
 
 
-def close_admission(actor, row, state="canceled"):
+def close_admission(actor, row, state="canceled", *, leaving=False):
     """Caller holds makerspace/request locks; a settled charge is never altered."""
     from apps.makerspaces.membership_admission import OPEN_STATES, transition
     from apps.payments.reconciliation import cancel_pending
     if row.state not in OPEN_STATES:
         raise AdmissionError("membership_request_terminal", gettext("This application is no longer open."))
-    refuse_while_payment_checked(actor, row)
+    # Leaving never waits (decision 2367): the application closes, a charge with money on its way stays
+    # pending, and a payment confirmed afterwards gets the refund case of a closed application.
+    if not leaving:
+        refuse_while_payment_checked(actor, row)
     transition(actor, row, state)
     if row.admission_payment_id:
         payment = cancel_pending(makerspace=row.makerspace, subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST,
@@ -286,7 +283,6 @@ def cancel_for_admitted_member(actor, membership):
     # Revocation and all its charge cancellations commit together. This is not
     # scheduled discovery and must not inherit another member's sweep cursor.
     for row in rows:
-        refuse_while_payment_checked(actor, row)
         cancel_pending(makerspace=membership.makerspace,
                        subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST,
                        subject_id=row.pk, actor=actor)
@@ -350,6 +346,12 @@ def sweep_admissions(*, now=None, limit=200):
                 counts[failure_count] += 1
                 logger.warning("membership_admission_activation_failed", extra={"request_id": row.pk})
     _release_stranded(limit=limit, counts=counts, failure_count=failure_count)
+    try:
+        from apps.makerspaces.membership_claim_reminders import cancel_left_behind, remind_undecided
+        cancel_left_behind(limit=limit, counts=counts)
+        remind_undecided(now=now, limit=limit, counts=counts)
+    except Exception:  # noqa: BLE001 -- a reminder never hides the results above
+        logger.exception("membership_claim_reminder_failed")
     try:
         from apps.makerspaces.membership_join_hold import sweep_join_order
         sweep_join_order(now=now, limit=limit, counts=counts)  # decision 975: hold expiry + form-due reminders

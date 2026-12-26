@@ -214,6 +214,7 @@ def test_a_password_set_on_the_control_user_page_ends_every_session(client):
     from django.urls import reverse
 
     from apps.accounts.models import User
+    from apps.accounts.models_mfa import UserMFA
     from apps.audit.models import AuditLog
     from tests.accounts.mfa_helpers import force_mfa_login
     from tests.accounts.test_reauthentication_control_links import PASSWORD, verify_control
@@ -237,7 +238,14 @@ def test_a_password_set_on_the_control_user_page_ends_every_session(client):
     assert intruder.post("/api/v1/auth/refresh", {}, format="json", HTTP_X_REFRESH_CSRF="1").status_code == 401
     row = AuditLog.objects.get(action="user.password_changed", target_id=str(target.pk))
     assert (row.actor_id, row.meta) == (root.pk, {"via": "control"})
-    # The superadmin's own page: their other sessions end, this browser stays signed in.
+    # The superadmin's own page: their other sessions end, this browser stays signed in. The first save gave this
+    # browser a new session key, so the fresh proof is asked for again.
+    asked = client.post(reverse("admin:auth_user_password_change", args=[root.pk]), form)
+    assert asked.status_code == 302 and "/mfa/reauth/" in asked.url
+    root.refresh_from_db()
+    assert not root.check_password(new)
+    UserMFA.objects.filter(user=root).update(last_step=-1)  # the same 30 seconds: a code counts once
+    verify_control(client, root)
     assert client.post(reverse("admin:auth_user_password_change", args=[root.pk]), form).status_code == 302
     root.refresh_from_db()
     assert root.check_password(new)

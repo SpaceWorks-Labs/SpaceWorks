@@ -306,6 +306,9 @@ def test_platform_settings_api_keeps_apple_key_write_only():
     )
     client = APIClient()
     client.force_authenticate(superuser)
+    unproven = client.patch("/api/v1/admin/platform/social-auth-settings", {"apple_team_id": "X"}, format="json")
+    assert unproven.status_code == 403  # these keys are a sign-in door: a fresh proof is asked first
+    force_recent_authenticate(client, superuser)
 
     updated = client.patch(
         "/api/v1/admin/platform/social-auth-settings",

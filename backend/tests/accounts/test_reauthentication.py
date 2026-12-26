@@ -249,7 +249,7 @@ def test_social_wrong_nonce_consumes_attempt_and_expired_intent_is_refused(user)
 def test_email_failure_invalidates_intent_and_does_not_grant_enrollment(user, monkeypatch):
     user.set_unusable_password(); user.save(update_fields=["password"])
     req = request(user)
-    monkeypatch.setattr(intents, "_trusted_origin", lambda request: None)
+    monkeypatch.setattr(intents, "_trusted_origin", lambda request, **kwargs: "https://app.example.test")
     monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", lambda **kwargs: SimpleNamespace(status="failed"))
     with pytest.raises(intents.ProviderUnavailable): intents.start_email(req)
     assert MFAChallenge.objects.filter(user=user, consumed_at__isnull=False).count() == 1

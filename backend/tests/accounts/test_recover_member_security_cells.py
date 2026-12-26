@@ -165,6 +165,7 @@ def test_phone_link_confirm_still_attaches_a_code_issued_before_sms_was_switched
 def test_an_unverified_number_is_relinked_by_link_start_and_confirm_and_a_wrong_code_changes_nothing(sms_on):  # noqa: F811
     user = make_user("rm-phone-relink", password="pw-strong-123")
     User.objects.filter(pk=user.pk).update(phone_e164=NUMBER, phone_verified_at=None)
+    user.refresh_from_db()  # the sign-in proof belongs to the account as it is now, with this number
     api = authenticated_client(user)
     started = api.post(PHONE_LINK_START, {"phone": NUMBER}, format="json")
     assert started.status_code == 200 and started.json() == {"detail": "Verification code sent."}

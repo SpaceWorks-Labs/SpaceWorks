@@ -144,6 +144,10 @@ def satisfy_constraints(row, world, lineage):
 def semantic_values(model, world):
     """Only formats not represented by ORM fields/constraints need recipes."""
     label = model._meta.label
+    if label == "operations.StocktakeLine":  # a count line names exactly one of product or asset
+        from apps.inventory.models import InventoryProduct
+        from tests.census.adapters.d07_models import local_row
+        return {"product": local_row(InventoryProduct, world), "asset": None}
     if label == "makerspaces.MakerspaceMembership":
         role = world.space.roles.get(slug="member")
         return {"track": "community", "role": role.legacy_role or "custom",

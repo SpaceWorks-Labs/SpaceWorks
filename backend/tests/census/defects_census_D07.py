@@ -43,7 +43,7 @@ DEFECTS = {
 
 
 def object_marks(op, selector):
-    if (op.bare_name, selector) == ("admin-machine-operator-detail", "user_pk") and op.method in {"DELETE", "PATCH"}:
+    if (op.bare_name, selector) == ("admin-machine-operator-detail", "user_pk") and op.method == "DELETE":  # PATCH is fixed
         return [pytest.mark.xfail(strict=True, raises=OperatorConcealmentDefect,
                 reason="CENSUS-D07-6: operator detail globally resolves a foreign user (481/494)")]
     if selector == "cid" and (op.bare_name, op.method) in CONSUMABLE_ROUTES:

@@ -11,6 +11,7 @@ from tests.census.adapters.d07_models import local_row, selector_models
 from tests.census.guard_census_D07 import domain_audit_count, no_domain_writes
 from tests.census.inventory_census_D07 import MISSING, PARAM, answer, operations, send, staff
 from tests.census.test_objects_census_D07 import OBJECT_HTTP_CASES, object_world
+from tests.census.adapters import d07_generated_state as generated_state
 from tests.census.defects_census_D07 import consumable_refusals, object_marks, operator_refusals
 from tests.census.test_role_matrix_census_D07 import matrix_external_doubles, role_matrix_world  # noqa: F401  (storage/provider doubles and the role roster)
 
@@ -92,9 +93,15 @@ def test_generated_object_selector_has_real_foreign_and_missing_probes(
     try:
         local = local_row(model, worlds[0])
         assert local.pk != foreign.pk
-        explicit = {"pk": local.pk} if op.bare_name in EXPLICIT_SLOTS else None
-        prepared = prepare(op, worlds[0], transport=transport, bindings=explicit)
-        if gated:
+        explicit = {"pk": local.pk} if op.bare_name in EXPLICIT_SLOTS else {}
+        state = generated_state.seed(op, worlds[0])
+        prepared = prepare(op, worlds[0], transport=transport, bindings={**explicit, **state.bindings} or None,
+                           values=state.values or None)
+        if state.finish:
+            state.finish(prepared)
+        if gated and generated_state.session_refused(op, transport):
+            _session_refused_home(op, object_world.clients[transport], prepared)
+        elif gated:
             # Review R1 finding 3: the identical local request is admitted first (rolled back).
             home_control(object_world.clients[transport], op, transport, body=prepared.body,
                          bindings=prepared.bindings)
@@ -124,6 +131,13 @@ def test_generated_object_selector_has_real_foreign_and_missing_probes(
         raise exc from failure
     finally:
         restore_home()
+
+
+def _session_refused_home(op, client, prepared):
+    """A native grant is refused this read outright (decision 226g): exactly that refusal, and nothing written."""
+    with no_domain_writes(route_name=op.bare_name):
+        response = send(client, op, body=prepared.body, bindings=prepared.bindings)
+    assert answer(response) == (403, "full_session_required"), (op.key, response.data)
 
 
 def _restore_world(world):
@@ -248,6 +262,8 @@ def _probe_foreign_and_missing(op, selector, primary, transport, foreign, missin
     # A foreign CHILD beneath the native grant's valid local parent reaches the
     # scoped get_object_or_404, rather than the outer native target-pin refusal.
     expected = foreign_answer(op, transport) if primary else (404, "not_found")
+    if not primary and generated_state.session_refused(op, transport):
+        expected = (403, "full_session_required")  # refused before any child lookup
     with operator_refusals(op, selector, responses), consumable_refusals(op, selector, responses):
         for response in responses:
             assert answer(response) == expected, (op.key, selector, transport, response.data)

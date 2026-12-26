@@ -5,6 +5,7 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -129,7 +130,9 @@ def test_requester_authority_loss_is_terminal_and_not_retried(
         # deleting its requester. Construct the dangling JSON provenance directly
         # to cover a historical/deleted requester without rewriting audit history.
         if authority_loss == "deleted":
-            requester.delete()
+            with transaction.atomic():  # the account row first, as the repository lock order asks
+                User.objects.select_for_update().get(pk=requester_id)
+                requester.delete()
         TenantImportJob.objects.filter(pk=ready_job.pk).update(
             status="materializing", run_request={
                 "actor_id": requester_id if authority_loss == "deleted" else None,

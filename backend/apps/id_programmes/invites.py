@@ -16,7 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.core.lock_order import lock_audited_rows, lock_makerspaces
+from apps.core.lock_order import enter_pii_fence, lock_audited_rows, lock_makerspaces
 from apps.audit import services as audit
 
 from .models import IdProgramme, IdProgrammeCard
@@ -67,7 +67,9 @@ def _send_invite(makerspace_id, programme_id, card_id):
     assert_write_allowed(makerspace_id)
 
     # Serialize quota admission and delivery for one programme. Only the worker can hold this lock during SMTP.
-    lock_makerspaces((makerspace_id,), role="write")
+    # The mail's quota needs the space at full strength, and a weaker lock cannot be upgraded afterwards.
+    enter_pii_fence((makerspace_id,))
+    lock_makerspaces((makerspace_id,), role="write", serialize=True, for_pii=True)
     programme = IdProgramme.objects.select_for_update(of=("self",), no_key=True).select_related(
         "makerspace", "organization").filter(pk=programme_id, makerspace_id=makerspace_id).first()
     if programme is None or not is_servable(programme.makerspace) or not programmes_on(programme.makerspace):

@@ -61,12 +61,7 @@ class PhotoBatchView(APIView):
                    responses={200: BatchSerializer, **_ERR})
     def delete(self, request, makerspace_id, batch_id):
         batch, space, event = service.get_batch(request.user, makerspace_id, batch_id)
-        from django.db import transaction
-        from apps.core.lock_order import lock_makerspaces
-
-        with transaction.atomic():
-            lock_makerspaces((space.pk,), role="write", for_pii=True)
-            service.cancel(request.user, batch, space)
+        service.cancel(request.user, batch, space)
         return _detail(batch, space, event, request.user)
 
 

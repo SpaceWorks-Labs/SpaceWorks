@@ -256,14 +256,17 @@ def apply(actor, batch, space, remove_backgrounds=None):
 def cancel(actor, batch, space):
     # Conditional claim first (as purge_expired_batches does): a batch that went APPLYING after the caller read it
     # keeps its photos and is not overwritten to CANCELLED; only the winner of the claim drops the objects and audits.
-    claimed = CardPhotoBatch.objects.filter(pk=batch.pk, state=CardPhotoBatch.State.DRAFT).update(
-        state=CardPhotoBatch.State.CANCELLED)
-    if not claimed:
-        raise ValidationError({"detail": gettext("This batch is no longer open.")})
+    with transaction.atomic():
+        lock_makerspaces((space.pk,), role="write", for_pii=True)
+        claimed = CardPhotoBatch.objects.filter(pk=batch.pk, state=CardPhotoBatch.State.DRAFT).update(
+            state=CardPhotoBatch.State.CANCELLED)
+        if not claimed:
+            raise ValidationError({"detail": gettext("This batch is no longer open.")})
+        audit.record(actor, "card_photo_batch.cancelled", makerspace=space, target=batch,
+                     meta={"batch_id": batch.pk, "holder_kind": batch.kind})
     batch.state = CardPhotoBatch.State.CANCELLED
+    # Storage is called with no lock held; a photo that stays behind goes with `purge_expired_batches`.
     _drop_objects(batch)
-    audit.record(actor, "card_photo_batch.cancelled", makerspace=space, target=batch,
-                 meta={"batch_id": batch.pk, "holder_kind": batch.kind})
 
 
 def release_item_file(instance, **_kwargs):

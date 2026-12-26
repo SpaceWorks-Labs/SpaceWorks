@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 
 from tests.census.route_inventory_census_D11 import routes
-from tests.census.route_register_census_D11 import registered
 from tests.census.completion_contracts_census_D11 import covered_mounts, route_identity
 from tests.census.completion_inventory_census_D11 import inventory
 from tests.census.completion_worlds_census_D11 import completion_seed, completion_world  # noqa: F401
@@ -38,8 +37,7 @@ def test_every_resolved_write_has_a_success_and_refusal_case(record_property, co
     live = routes()
     FACTORY = factory_keys()
     assert live, "The root resolver yielded no unsafe operations"
-    ordinary = set(registered())
-    cases = set(QR) | set(EVIDENCE) | set(OBJECTS) | set(FACTORY) | {(op.name, op.method) for op in WRITES} | ordinary
+    cases = set(QR) | set(EVIDENCE) | set(OBJECTS) | set(FACTORY) | {(op.name, op.method) for op in WRITES}
     record_property("D11_resolved_write_mounts", len(live))
     completion = covered_mounts()
     # Decision 621: the generated control-plane admin family credits its derived mounts as added
@@ -58,7 +56,7 @@ def test_every_resolved_write_has_a_success_and_refusal_case(record_property, co
     completion = completion | ({route_identity(route) for route in live
                                 if (route.name, route.method) in named and route.key not in cases} - completion)
     record_property("D11_route_exemptions", len(EXEMPTIONS))
-    assert len(cases) == len(QR) + len(EVIDENCE) + len(OBJECTS) + len(WRITES) + len(FACTORY) + len(ordinary), "Duplicate case ownership"
+    assert len(cases) == len(QR) + len(EVIDENCE) + len(OBJECTS) + len(WRITES) + len(FACTORY), "Duplicate case ownership"
     assert len(EXEMPTIONS) == len(EVIDENCE_EXEMPTIONS) + len(SEEDED_EXEMPTIONS) + len(OBJECT_EXEMPTIONS)
     keys = {route.key for route in live}
     assert cases <= keys, {"retired_cases": sorted(cases - keys)}

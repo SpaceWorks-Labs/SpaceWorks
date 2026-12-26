@@ -122,6 +122,7 @@ MIDDLEWARE = [
     # X-SpaceWorks-Locale choice is re-applied right after it.
     "django.middleware.locale.LocaleMiddleware",
     "config.locale_context.ExplicitLocaleMiddleware",
+    "apps.operations.download_slots.ArchiveDownloadSlotMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "apps.inventory.middleware.FrontendHMACMiddleware",
     "django.middleware.common.CommonMiddleware",

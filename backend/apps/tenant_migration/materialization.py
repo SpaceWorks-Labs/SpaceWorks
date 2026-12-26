@@ -6,7 +6,7 @@ from django.db import connection, transaction
 from apps.audit.keys import advance_attestation_cutover
 from apps.encryption.write_fence import fence_operation
 
-from . import soft_references
+from . import organization_links, soft_references
 from .archive_row_counts import require_every_counted_row
 from .archive_stream import PortableArchive
 from .blind_indexes import rebuild_blind_indexes
@@ -22,6 +22,7 @@ from .import_keys import install_carried_deks
 from .import_finalization import finalize_import_job
 from .insertion_errors import MaterializationAlreadyCommitted, MaterializationSuperseded
 from .materialization_failure import handle_materialization_failure
+from .missing_pictures import left_out_count
 from .models_import_job import TenantImportJob
 from .object_import import (
     prepare_import_objects,
@@ -188,6 +189,9 @@ def materialize_tenant(
             locked_job.materialization_report["unresolved_audit_meta_ids"] = references.unresolved_audit_meta_ids
             locked_job.materialization_report["deleted_record_references"] = soft_references.report(references)
             locked_job.materialization_report["staff_roles_left_out"] = staff_left_out
+            locked_job.materialization_report["pictures_left_out"] = left_out_count(archive.root)
+            locked_job.materialization_report["organization_links"] = organization_links.report(
+                archive, references.left_out)
             locked_job.materialization_report["accounts"] = {
                 "shells_created": identities.shells_created, "shells_remapped": identities.shells_remapped,
                 "credentials_installed": identities.credentials_installed,

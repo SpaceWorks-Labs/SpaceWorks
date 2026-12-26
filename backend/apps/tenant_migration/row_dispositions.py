@@ -53,6 +53,9 @@ def source_pk(model_or_label, row):
 
 
 def row_disposition(model_label, row, references):
+    gone = getattr(references, "left_out", {}).get(model_label)  # decision 2374, organization_links
+    if gone and str(source_pk(model_label, row)) in gone:
+        return "drop"
     policy = ROW_POLICIES.get(model_label)
     if policy is not None and condition_matches(policy.condition, row):
         if policy.disposition is RowDisposition.PRESERVE_LIVE:

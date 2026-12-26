@@ -11,6 +11,17 @@ def report_lines(report):
     for person in report.get("staff_roles_left_out") or ():
         yield (f"Entry {person['source_user_id']} arrived as account {person['target_user_id']} without the staff role "
                f"{person['role']}. Give it again when that person has an account.")
+    pictures = report.get("pictures_left_out") or 0
+    if pictures:
+        yield (f"{pictures} profile picture{'s' if pictures > 1 else ''} changed during the move "
+               f"and {'were' if pictures > 1 else 'was'} left out.")
+    links = report.get("organization_links") or {}
+    for row in links.get("cleared", ()):
+        called = f" ({row['name']})" if row["name"] else ""
+        yield (f"{row['record']} {row['id']}{called} pointed to an organization on the old server; "
+               "choose one here.")
+    for row in links.get("left_out", ()):
+        yield f"Left out because they belong to an organization: {row['count']} of {row['record']}."
     if missing:
         yield (f"{missing} reference{'s' if missing > 1 else ''} named records that were not in the archive, "
                f"so {'they lead' if missing > 1 else 'it leads'} nowhere here.")

@@ -4,6 +4,7 @@ from django.apps import apps
 
 from apps.encryption.registry import fields_for
 
+from . import organization_links
 from .archive_stream import database_value
 from .event_hashes import event_registration_hash_columns
 from .identity_resolution import decision_for_source_user
@@ -60,6 +61,7 @@ def final_row(
                 value = _reconstructed_value(label, field, fresh_values)
         row[field.column] = value
 
+    organization_links.clear(model, row)
     _apply_target_fields(label, source, row)
     from .page_pointer_fixups import deferred_pointer
     for field in model._meta.local_concrete_fields:

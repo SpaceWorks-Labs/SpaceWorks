@@ -30,6 +30,12 @@ def space_pictures(makerspace_id):
     return {key for column, rows in _filled(makerspace_id) for key in rows.values_list(column, flat=True)}
 
 
+def left_out_count(root):
+    """How many pictures the export of this archive left out, for the import report."""
+    path = root / MEMBER
+    return len(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else 0
+
+
 def leave_out(root, facts):
     """Name the pictures that went and empty them in the exported rows; a database image has no such files."""
     gone = {fact["key"] for fact in facts}

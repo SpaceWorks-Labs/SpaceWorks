@@ -4,6 +4,7 @@ import json
 
 from django.apps import apps
 
+from . import organization_links
 from .archive_stream import PORTABLE_DATASETS
 from .transaction_state import require_import_transaction
 
@@ -37,6 +38,7 @@ class ReferenceState:
                 """
             )
         self._load(archive)
+        self.left_out = organization_links.left_out(archive)
 
     def archived(self, label, source_pk):
         """Whether the archive holds this record; read only once a reference has no mapping."""
@@ -44,7 +46,8 @@ class ReferenceState:
             pk = apps.get_model(label)._meta.pk.attname
             rows = self.archive.raw_rows(label) if label in PORTABLE_DATASETS else ()  # never travels
             self._archived[label] = frozenset(row[pk] for row in rows)
-        return str(source_pk) in self._archived[label]
+        # A row left out for its organization counts as one that is not there.
+        return str(source_pk) in self._archived[label] and str(source_pk) not in self.left_out.get(label, ())
 
     def _load(self, archive):
         batch = []

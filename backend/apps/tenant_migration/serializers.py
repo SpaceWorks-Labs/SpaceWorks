@@ -204,12 +204,32 @@ class StaffRoleLeftOutSerializer(serializers.Serializer):
     role = serializers.CharField()
 
 
+class OrganizationClearedSerializer(serializers.Serializer):
+    record = serializers.CharField()
+    id = serializers.CharField()
+    name = serializers.CharField(allow_blank=True)
+
+
+class OrganizationLeftOutSerializer(serializers.Serializer):
+    record = serializers.CharField()
+    count = serializers.IntegerField(min_value=1)
+
+
+class OrganizationLinksSerializer(serializers.Serializer):
+    """Links to organizations of the old server (decision 2374): cleared, or the row left out."""
+
+    cleared = OrganizationClearedSerializer(many=True)
+    left_out = OrganizationLeftOutSerializer(many=True)
+
+
 class VerificationReportSerializer(serializers.Serializer):
     format_version = serializers.IntegerField()
     target_makerspace_id = serializers.IntegerField()
     unresolved_audit_meta_ids = serializers.IntegerField(required=False, min_value=0)
     deleted_record_references = DeletedRecordReferenceSerializer(many=True, required=False)
     staff_roles_left_out = StaffRoleLeftOutSerializer(many=True, required=False)
+    pictures_left_out = serializers.IntegerField(required=False, min_value=0)
+    organization_links = OrganizationLinksSerializer(required=False)
     imported = serializers.DictField()
     resolved = serializers.DictField()
     dropped = serializers.DictField()

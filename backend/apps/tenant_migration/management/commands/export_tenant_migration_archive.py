@@ -21,6 +21,7 @@ from apps.tenant_migration.cutover_authority import record_command_archive
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from apps.tenant_migration.gate_locks import acquire_exclusive
 from apps.tenant_migration.object_export import SourceMigrationObjectError
+from apps.tenant_migration.organization_links import export_notice
 from apps.tenant_migration.preflight import SourcePreflightError
 from apps.tenant_migration.source_gate_release import release_failed_run
 
@@ -53,6 +54,9 @@ class Command(BaseCommand):
         try:
             owner_id = options.get("owner_id") or uuid.uuid4()
             self.stdout.write(f"Gate owner: {owner_id}")
+            notice = export_notice(makerspace.pk)
+            if notice:
+                self.stdout.write(self.style.WARNING(notice))
             path, manifest, digest = build_tenant_migration_archive(
                 makerspace,
                 options["output"],

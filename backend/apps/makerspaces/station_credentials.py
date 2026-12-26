@@ -68,7 +68,8 @@ def reveal(station, *, actor, current_password):
     ).first()
     if credential is None:
         raise PasswordStepUpUnavailable(gettext("Rotate a station PIN before revealing it."))
-    principal = User.objects.select_for_update().get(pk=actor.pk)
+    # The authority lock already holds this row FOR NO KEY UPDATE; a stronger lock here could deadlock.
+    principal = User.objects.select_for_update(no_key=True).get(pk=actor.pk)
     if not principal.has_usable_password():
         raise PasswordStepUpUnavailable()
     if not principal.check_password(current_password):

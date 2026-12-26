@@ -49,6 +49,8 @@ def triage_problem_report(report, actor, *, outcome, resolutions, note, evidence
                 return locked
             raise InvalidTransition(gettext("Problem report has already been triaged."))
 
+        # The request lock takes the borrower's account, which comes before evidence rows.
+        locked.request = locked_request(locked.request)
         if finalized is not None:
             if not lock_evidence_for_attachment(evidence.pk):
                 raise RequestValidationError(
@@ -56,7 +58,6 @@ def triage_problem_report(report, actor, *, outcome, resolutions, note, evidence
                 )
             charge_storage_once(evidence, finalized.size)
             mark_consumed(evidence)
-        locked.request = locked_request(locked.request)
         items = list(locked.request.items.select_for_update(of=("self",))
                      .select_related("product").order_by("product_id", "pk"))
         quantities = _validated_resolutions(items, resolutions) if outcome != PublicProblemReport.Outcome.NO_ISSUE else {}

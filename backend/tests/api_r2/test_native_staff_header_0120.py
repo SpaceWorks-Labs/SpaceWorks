@@ -96,7 +96,10 @@ def test_event_programme_route_checks_the_events_space_against_the_header(phone,
             "waitlist", "reviewing", "thanks", "missed_you", "feedback", "next_steps",
         ]
     else:
-        assert admitted.data == {"count": 0, "next": None, "previous": None, "results": []}
+        empty = {"count": 0, "next": None, "previous": None, "results": []}
+        if template.endswith("judging-rounds/"):  # also names the event's judges, none here
+            empty["judges"] = []
+        assert admitted.data == empty
     # Decision 625: an event id in the path is an object lookup, so a foreign event and a missing one
     # answer byte-identically (the fixed-tenant wording would reveal that the other tenant's id exists).
     mismatch = call(client, own, "get", template.format(pk=theirs.pk))

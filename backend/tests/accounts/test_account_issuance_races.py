@@ -173,7 +173,8 @@ def test_phone_login_waits_for_user_without_holding_departures_challenge(deliver
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
-            locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
+            # Departure's own order: the privacy fence, then the account.
+            locked = lock_access_user(user.pk)
             future = waiting_worker(pool, confirm)
             bounded_lock_wait()
             # Must not wait for a challenge held by the blocked confirmation.

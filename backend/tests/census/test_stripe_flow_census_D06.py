@@ -2,7 +2,6 @@
 import logging
 
 import pytest
-from django.db import transaction
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
@@ -16,16 +15,15 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_payments, pytest.mark.area
 
 
 @pytest.fixture(scope="module")
-def native_context(django_db_setup, django_db_blocker):
-    with django_db_blocker.unblock(), transaction.atomic():
-        context = seed(True)
-        rail = context.rail
-        rail.provider, rail.stripe_publishable_key = "stripe", "pk_census"
-        rail.set_stripe_secret_key("sk_census")
-        rail.set_stripe_webhook_secret("whsec_census")
-        rail.save()
-        yield context
-        transaction.set_rollback(True)
+def native_context(db):
+    # Inside the test's own transaction, so the request's locks are not judged with the seed's.
+    context = seed(True)
+    rail = context.rail
+    rail.provider, rail.stripe_publishable_key = "stripe", "pk_census"
+    rail.set_stripe_secret_key("sk_census")
+    rail.set_stripe_webhook_secret("whsec_census")
+    rail.save()
+    return context
 
 
 def _snapshot():

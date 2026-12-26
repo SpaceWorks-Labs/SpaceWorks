@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.account_obligations import AccountDeletionPending
 from apps.accounts.models import User
+from apps.core.lock_order import enter_pii_fence
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.hardware_requests.request_workflow import RequesterSnapshot, submit_request
 from apps.hardware_requests.direct_loan_workflow import issue_direct_loan
@@ -87,6 +88,7 @@ def test_writer_waits_for_departure_and_refuses_stale_user(kind, monkeypatch):
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
+            enter_pii_fence(())  # Departure's own order: the privacy fence, then the account.
             locked = User.objects.select_for_update().get(pk=owner.pk)
             future = pool.submit(run)
             assert ready.wait(timeout=5)

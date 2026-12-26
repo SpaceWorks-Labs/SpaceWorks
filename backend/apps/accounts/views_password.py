@@ -133,7 +133,8 @@ class ChangePasswordView(APIView):
         current_device = device_memory.lookup(request, user)  # S-B: the device that made the change stays
         with transaction.atomic():
             revoke_sessions_only(user, reason="account.password_changed", actor=user)
-            locked = User.objects.select_for_update().get(pk=user.pk)
+            # The strength the revocation above already holds: a second, stronger lock could deadlock.
+            locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
             if (
                 locked.is_walk_in
                 or is_anonymous_requester(locked)

@@ -115,9 +115,11 @@ def test_account_revocation_preserves_other_kinds_sharing_the_same_contact():
 
 def test_native_password_resolution_honors_explicit_kind_and_fixed_tenant():
     from apps.accounts.services_device_login import authenticate_native
+    from apps.core.lock_order import enter_pii_fence
     member, staff = principal("member"), principal("staff")
     request = APIRequestFactory().post("/api/v1/auth/device/login")
     with transaction.atomic():
+        enter_pii_fence(())  # as `password_login` does before it locks the account
         assert authenticate_native(request, member.email, PASSWORD).pk == member.pk
         assert authenticate_native(request, staff.email, PASSWORD).pk == staff.pk  # one account per person
         assert authenticate_native(request, staff.username, PASSWORD).pk == staff.pk

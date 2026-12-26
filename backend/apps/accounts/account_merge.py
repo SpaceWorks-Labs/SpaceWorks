@@ -185,6 +185,7 @@ def _walk(source_id, survivor, now, *, withheld=False):
     reads it as the person's; only UNIQUE_RESOLVE losers and ``withheld`` authority are revoked."""
     counts = {"repointed": 0, "kept_on_shell": 0, "unique_moved": 0, "unique_kept": 0, "revoked": 0}
     survivor_id = survivor.pk
+    from apps.makerspaces.models import Makerspace
 
     for model, column, disposition in walk.references():
         found = walk.rows(model, column, source_id)
@@ -196,6 +197,8 @@ def _walk(source_id, survivor, now, *, withheld=False):
             counts["kept_on_shell"] += len(kept)
             if disposition == walk.UNIQUE_RESOLVE:  # the person's own grant, not a mention of them as its author
                 counts["revoked"] += sum(bool(_revoke(model, row, now, survivor)) for row in kept)
+        if model is Makerspace:  # name the spaces `_lock_spaces` holds: no other row may be locked after the accounts
+            found = found.filter(pk__in=list(found.values_list("pk", flat=True)))
         if disposition == walk.REPOINT:
             updated = _savepoint(lambda: found.update(**{column: survivor_id}))
             if updated is not None:

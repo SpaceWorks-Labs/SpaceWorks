@@ -7,6 +7,7 @@ from unfold.admin import ModelAdmin, TabularInline
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.guards import SurfaceOff
 from apps.operations import services
 from apps.operations.models import QrPrintBatch, QrPrintBatchItem
@@ -64,8 +65,14 @@ class QrPrintBatchAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             except (TypeError, ValueError):
                 return super()._changeform_view(request, object_id, form_url, extra_context)
             queryset = rbac.scope_by_action(request.user, rbac.Action.MANAGE_QR, self.get_queryset(request))
+            batch = get_object_or_404(queryset, pk=batch_id)
+            lock_makerspaces((batch.makerspace_id,), role="write")
             get_object_or_404(queryset.select_for_update(), pk=batch_id)
         return super()._changeform_view(request, object_id, form_url, extra_context)
+
+    def save_model(self, request, obj, form, change):
+        lock_makerspaces((obj.makerspace_id,), role="write")
+        super().save_model(request, obj, form, change)
 
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)

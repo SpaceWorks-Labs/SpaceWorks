@@ -74,6 +74,7 @@ class MachineTypeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 @admin.register(Machine)
 class MachineAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     quota_key = "machines"
+    capacity_lock_role = "write"
     list_display = (
         'name', 'makerspace', 'machine_type', 'status', 'is_public', 'is_active'
     )

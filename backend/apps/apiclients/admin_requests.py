@@ -8,6 +8,7 @@ from unfold.admin import ModelAdmin
 from apps.apiclients import key_request_decisions
 from apps.apiclients.models import ApiKeyRequest
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from config.admin_access import SuperuserOnlyModelAdmin
 
 
@@ -48,6 +49,7 @@ class ApiKeyRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAdm
     @transaction.atomic
     def save_model(self, request, obj, form, change):
         if "resolution_note" in form.changed_data:
+            lock_makerspaces((obj.makerspace_id,), role="write")
             updated = self.get_queryset(request).filter(pk=obj.pk, status=ApiKeyRequest.Status.PENDING).update(
                 resolution_note=obj.resolution_note, updated_at=timezone.now(),
             )

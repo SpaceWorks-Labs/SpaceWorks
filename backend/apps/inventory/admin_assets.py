@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy
 @admin.register(InventoryAsset)
 class InventoryAssetAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     quota_key = "assets"
+    capacity_lock_role = "write"
     list_display = ("asset_tag", "product", "makerspace", "box", "status", "updated_at")
     list_filter = ("makerspace", "status")
     search_fields = ("asset_tag", "serial_number", "product__name")

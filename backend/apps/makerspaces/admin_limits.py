@@ -16,6 +16,8 @@ from apps.managed_hosting.extra_quotas import check_extra_quota
 def form_limit_error(exc):
     """Keep the API's translated message and stable code on a non-field error."""
     detail = exc.detail
+    if not isinstance(detail, dict):  # the space is closed: a refusal without its own code
+        return forms.ValidationError(str(detail), code=getattr(detail, "code", None))
     message = detail.get("detail", detail.get("limit"))
     return forms.ValidationError(str(message), code=str(detail["code"]))
 

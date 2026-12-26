@@ -15,7 +15,7 @@ from django.utils.translation import gettext
 
 from .models import BackupArchive, DeploymentRecoveryState, MakerspaceRestoreOperation as Op
 from .space_restore_plan import SpaceRestoreError
-from .space_restore_sealing import ensure_write_key
+from .space_restore_sealing import spare_key
 from apps.core.lock_order import lock_makerspace
 from apps.encryption.crypto import PiiError
 from apps.audit import services as audit
@@ -63,7 +63,6 @@ def run_apply(op_id):
         if op.report.get("objects_pending"):
             report = _retry_object_copy(op)
         else:
-            ensure_write_key(op.makerspace_id)
             safety = _safety_backup(op)
             _progress(op_id, "restoring", 50, safety_archive=safety)
             report = _apply_and_restore_objects(op)
@@ -117,6 +116,7 @@ def _apply_and_restore_objects(op):
     owner_id = op.pk  # so the resume sweep can tell this restore's gate if the worker dies
     leases = []
     with opened_space_archive(op.archive, space) as archive:
+        spare = spare_key(space.pk)  # the key service is asked before the space is closed
         try:
             with quiesced_snapshot(space, op.confirmed_by, owner_id=owner_id, on_claim=leases.append):
                 state = DeploymentRecoveryState.load()
@@ -129,7 +129,7 @@ def _apply_and_restore_objects(op):
                 wanted, resting = named_files(space.pk)
                 files_before = wanted | resting
                 payment_account = account_before(locked)
-                report = apply_space_restore(locked, archive)
+                report = apply_space_restore(locked, archive, spare=spare)
                 from apps.data_export.loan_context_integrity import validate_loan_context_import
                 validate_loan_context_import(locked.pk)
                 from apps.makerspaces.loan_context_generations import rotate

@@ -5,13 +5,18 @@ from types import SimpleNamespace
 
 import pytest
 from django.apps import apps
+from django.core.exceptions import ImproperlyConfigured
+from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.backup import space_restore_apply, space_restore_keys, space_restore_runner, space_restore_sealing
 from apps.backup.space_restore_plan import SpaceArchive, SpaceRestoreError, file_name
+from apps.core.makerspace_admission import require_servable
 from apps.encryption import key_reopen, look_alikes
 from apps.encryption.crypto import PiiKeyUnavailable, decrypt, encrypt, is_envelope
 from apps.encryption.look_alikes import KeyHistory
 from apps.encryption.registry import fields_for_label
+from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import blind_indexes, event_hashes, materialization, services_import_staging as staging
 from apps.tenant_migration import tenant_dump_target_readiness as dump_target
 from apps.tenant_migration.target_encryption import TargetEncryptionOff
@@ -63,11 +68,12 @@ def keys(monkeypatch):
     monkeypatch.setattr(space_restore_keys, "returning_rows", lambda model, archive: archive.rows(model._meta.label))
     monkeypatch.setattr(space_restore_sealing.services, "get_or_create_active_dek",
                         lambda space: made.append(space) or SimpleNamespace(key=row, dek=DEK))
+    monkeypatch.setattr(space_restore_sealing, "_has_key", lambda _space: True)
     monkeypatch.setattr(look_alikes, "key_history", lambda _space: KeyHistory(True, frozenset({1, 2})))
     return made
 
 
-def _restored(monkeypatch, archive, label):
+def _restored(monkeypatch, archive, label, spare=None):
     """What the restore would insert: the key check, then the real insert loop up to the SQL."""
     space_restore_keys.required_versions(SPACE, archive)
     written = []
@@ -86,7 +92,7 @@ def _restored(monkeypatch, archive, label):
     passing = SimpleNamespace(remap=lambda _model, record: record, admit=lambda _model, record: record,
                               strip=lambda _model, record: record)
     space_restore_apply._insert(apps.get_model(label), archive, passing, passing, passing,
-                                space_restore_sealing.RowSealer(5, archive))
+                                space_restore_sealing.RowSealer(5, archive, spare))
     return [row["fields"] for row in written]
 
 
@@ -95,6 +101,65 @@ def test_plain_backup_on_a_server_that_encrypts_is_sealed(settings, monkeypatch,
     [fields] = _restored(monkeypatch, archive({REQUEST: [PLAIN]}), REQUEST)
     assert _opened(REQUEST, 1, "requester_name", fields["requester_name"]) == "Ada Lovelace"
     assert fields["requester_contact_email"] == "" and keys == [5]
+
+
+def _closed_space(monkeypatch, *, archived, paused):
+    """Space 5 has no key; the real admission rule answers a "write" lock. Returns the keys that were stored."""
+    space = Makerspace(pk=5, archived_at=timezone.now() if archived else None,
+                       lifecycle_state="suspended" if paused else "active")
+    stored = []
+
+    def lock(space_id, *, role, **_options):
+        if role == "write":
+            require_servable({5: space}, [space_id])
+        return space
+
+    monkeypatch.setattr(space_restore_sealing, "_has_key", lambda _space: bool(stored))
+    monkeypatch.setattr(space_restore_sealing, "lock_makerspace", lock)
+    monkeypatch.setattr(space_restore_sealing, "next_version", lambda _space, latest: latest + 1)
+    monkeypatch.setattr(space_restore_sealing.services, "_latest_version", lambda _space: len(stored))
+    monkeypatch.setattr(space_restore_sealing.services, "_audit", lambda *_args: None)
+    monkeypatch.setattr(space_restore_sealing.services, "configured_broker", lambda: SimpleNamespace(
+        backend="local", create_dek=lambda _space, _version: SimpleNamespace(
+            dek=DEK, wrapped_dek=b"wrapped", broker_key_id="k")))
+    monkeypatch.setattr(space_restore_sealing.MakerspaceEncryptionKey, "objects", SimpleNamespace(
+        create=lambda **facts: stored.append(facts) or SimpleNamespace(version=facts["version"])))
+    return lock, stored
+
+
+@pytest.mark.parametrize("plain", [True, False], ids=["plain", "nothing-plain"])
+@pytest.mark.parametrize("enabled", [True, False], ids=["on", "off"])
+@pytest.mark.parametrize(("archived", "paused"), [(True, False), (False, True), (True, True)],
+                         ids=["archived", "paused", "both"])
+def test_an_archived_or_paused_space_gets_a_key_only_when_a_value_is_sealed(
+        settings, monkeypatch, archive, archived, paused, enabled, plain):
+    settings.PII_ENCRYPTION_ENABLED = enabled
+    lock, stored = _closed_space(monkeypatch, archived=archived, paused=paused)
+    with pytest.raises(NotFound):
+        lock(5, role="write")
+    spare = space_restore_sealing.spare_key(5)
+    assert (spare is not None) is enabled and stored == []
+    row = PLAIN if plain else {"pk": 1, "fields": {"requester_name": ""}}
+    [fields] = _restored(monkeypatch, archive({REQUEST: [row]}), REQUEST, spare)
+    assert [key["version"] for key in stored] == ([1] if enabled and plain else [])
+    assert (fields == row["fields"]) is not (enabled and plain)
+
+
+def test_a_key_service_that_does_not_answer_stops_only_a_restore_that_seals(settings, monkeypatch, archive):
+    settings.PII_ENCRYPTION_ENABLED = True
+    _lock, stored = _closed_space(monkeypatch, archived=True, paused=False)
+
+    def silent():
+        raise ImproperlyConfigured("no answer")
+
+    monkeypatch.setattr(space_restore_sealing.services, "configured_broker", silent)
+    assert space_restore_sealing.spare_key(5) is None
+    model, sealer = apps.get_model(REQUEST), space_restore_sealing.RowSealer(5, archive({}))
+    empty = {"pk": 1, "fields": {"requester_name": ""}}
+    assert sealer.seal(model, empty, empty["fields"]) is empty
+    with pytest.raises(PiiKeyUnavailable):
+        sealer.seal(model, PLAIN, PLAIN["fields"])
+    assert stored == []
 
 
 def test_plain_backup_on_a_server_that_does_not_encrypt_stays_as_it_is(settings, monkeypatch, archive, keys):

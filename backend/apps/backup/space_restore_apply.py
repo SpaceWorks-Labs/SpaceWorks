@@ -35,8 +35,11 @@ from .space_restore_users import UserRemap, rescrub_deleted_accounts
 from .space_restore_withdrawals import erase_again
 
 
-def apply_space_restore(makerspace, archive):
-    """Replace ``makerspace``'s rows with ``archive``'s; return the restore report."""
+def apply_space_restore(makerspace, archive, *, spare=None):
+    """Replace ``makerspace``'s rows with ``archive``'s; return the restore report.
+
+    ``spare`` is the key a space without one gets if a plain value has to be sealed (``space_restore_sealing``).
+    """
     if archive.makerspace_id != makerspace.pk:
         raise SpaceRestoreError("wrong_space", "The archive belongs to a different makerspace.")
     with connection.cursor() as cursor:
@@ -79,7 +82,7 @@ def apply_space_restore(makerspace, archive):
         raw_delete(apps.get_model(label), live[label])
         report["replaced"][label] = len(live[label])
     skips, pointers = ArchiveSkips(planned.missing, stale=planned.stale), PointerDeferral()
-    sealer = RowSealer(makerspace.pk, archive)
+    sealer = RowSealer(makerspace.pk, archive, spare)
     with restoring_space(makerspace.pk):
         for model in models:
             report["restored"][model._meta.label] = _insert(model, archive, users, skips, pointers, sealer)

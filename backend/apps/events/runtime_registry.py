@@ -21,7 +21,9 @@ from apps.encryption.events_admission import is_strict_entry, strict_entry, stri
 ENTRIES = {}
 #: Publish into their CALLER's admission (scope or request holder); a fresh
 #: wrapper around them would discard what they publish. Registered, never rebound.
-PUBLISHERS = frozenset({"services_capabilities.admit_capabilities", "services_capabilities.authority_read"})
+#: `organizer_notice` only guards the send around it: as an entry it would start a scope without an admission.
+PUBLISHERS = frozenset({"services_capabilities.admit_capabilities", "services_capabilities.authority_read",
+                        "notice_admission.organizer_notice"})
 _ROOT = Path(__file__).parent
 _task_scopes = ContextVar("events_worker_strict_scopes", default=())
 

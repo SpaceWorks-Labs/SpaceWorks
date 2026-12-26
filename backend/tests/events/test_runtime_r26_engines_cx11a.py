@@ -153,3 +153,17 @@ def test_non_events_callers_keep_the_shared_passthrough():
     # Decision 584: outside the events strict scope the shared check is a no-op.
     assert strict_active() is False
     assert require_grant(tenant_id=7, event_id=11, account_id=23) is None
+
+
+def test_a_notice_guard_runs_in_its_callers_scope_and_starts_none(monkeypatch):
+    """`organizer_notice` wraps a send; as an entry it opened a scope without an admission and the notice was lost."""
+    from contextlib import nullcontext
+
+    from apps.encryption.events_admission import is_strict_entry, strict_active
+    from apps.events import notice_admission
+    monkeypatch.setattr(notice_admission.transaction, "atomic", nullcontext)
+    assert not is_strict_entry(notice_admission.organizer_notice)
+    with notice_admission.organizer_notice(1, 2):
+        assert not strict_active()
+    with strict_scope(), notice_admission.organizer_notice(1, 2):
+        assert strict_active()

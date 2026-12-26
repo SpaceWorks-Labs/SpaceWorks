@@ -85,3 +85,25 @@ it("offers retry for a tracking outage without saying the job was lost", async (
   expect(screen.queryByText(/We couldn't find that job/)).toBeNull();
   expect(screen.getAllByRole("button", { name: /retry|try again/i }).length).toBeGreaterThan(0);
 }, 10_000);
+
+it("tells the signed-in owner that their options could not be loaded", async () => {
+  Object.values(api).forEach(fn => fn.mockReset());
+  session.token = "member-jwt";
+  api.fetchServiceStatus.mockResolvedValue(job());
+  api.fetchOwnerControls.mockRejectedValueOnce(new StructuredApiError(503, { detail: "Service unavailable" })).mockResolvedValue({ request_id: 41, can_cancel: true });
+  show();
+  expect(await screen.findByText(/Couldn't load your options for this job/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("button", { name: "Cancel job" })).toBeVisible();
+});
+
+it("shows no error to a signed-in visitor who is not the owner", async () => {
+  Object.values(api).forEach(fn => fn.mockReset());
+  session.token = "member-jwt";
+  api.fetchServiceStatus.mockResolvedValue(job());
+  api.fetchOwnerControls.mockRejectedValue(new StructuredApiError(404, { detail: "Not found." }));
+  show();
+  expect((await screen.findAllByText("Laser panel")).length).toBeGreaterThan(0);
+  await waitFor(() => expect(api.fetchOwnerControls).toHaveBeenCalled());
+  expect(screen.queryByText(/Couldn't load/)).toBeNull();
+});

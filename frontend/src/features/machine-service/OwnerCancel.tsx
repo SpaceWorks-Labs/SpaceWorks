@@ -2,7 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useQuery, type QueryKey } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
+import { ErrorText } from "../../components/ui";
 import { getAccessToken } from "../../lib/api";
+import { isRetryable } from "../../lib/api/errors";
 import { cancelOwnServiceRequest, fetchOwnerControls, serviceKeys } from "./api";
 import { ServiceCancelButton } from "./ServiceCancelButton";
 
@@ -15,6 +17,9 @@ export function OwnerCancel({ token, title, makerspaceSlug, extraKeys = [] }: {
   token: string; title: string; makerspaceSlug: string; extraKeys?: QueryKey[];
 }) {
   const owner = useOwner(token);
+  // Also stands in for the member-area link below, which reads the same answer. A refusal (not the owner) stays silent.
+  if (!owner.data && owner.error && isRetryable(owner.error))
+    return <ErrorText resource={t`your options for this job`} onRetry={() => void owner.refetch()} />;
   if (!owner.data?.can_cancel) return null;
   const requestId = owner.data.request_id;
   return <ServiceCancelButton title={title} onCancel={() => cancelOwnServiceRequest(requestId)}

@@ -23,8 +23,8 @@ NAME_PARTS = ("api-client", "api-key", "api-settings", "access-token", "oauth", 
 STAFF_NAME_PARTS = ("credential", "rotate", "adapter-webhook", "reset-password", "staff-invite",
                     "claim-code", "invite-link", "analytics-login",
                     "messaging-settings",
-                    # The offline roster copies every attendee's pass token.
-                    "check-in-offline")
+                    # The offline roster and the badge desk's rows copy every attendee's pass token.
+                    "check-in-offline", "badge-desk")
 # Staff routes, writes only: reading them shows no secret, writing them makes or replaces one.
 STAFF_WRITE_NAME_PARTS = ("notification-destination", "device-enrollment", "device-list", "kiosk-station",
                           "check-in-station", "maintenance-feed", "presence-display", "opt-in-link",

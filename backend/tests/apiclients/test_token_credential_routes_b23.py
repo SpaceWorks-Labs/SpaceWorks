@@ -36,7 +36,8 @@ MEMBER_LINKS = ["member-card-rotate-link", "member-booking-rotate-checkin", "mem
                 "events-programme-member-teams-invite", "kiosk-station-operator-lease"]
 
 
-@pytest.mark.parametrize("name", ["contract-channels", "contract-channel", "admin-event-check-in-offline-roster"])
+@pytest.mark.parametrize("name", ["contract-channels", "contract-channel", "admin-event-check-in-offline-roster",
+                                  "admin-event-badge-desk"])
 def test_a_staff_token_cannot_read_signed_callbacks_or_every_pass_token(name):
     with pytest.raises(PermissionDenied, match="sign-in, security or credential"):
         _admit("/api/v1/admin/makerspace/1/thing", name, "get")

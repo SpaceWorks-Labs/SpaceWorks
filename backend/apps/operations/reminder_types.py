@@ -42,6 +42,8 @@ class ReminderSource:
     # legacy callbacks returning None count attempts because they have no receipt.
     dispatch: Callable[[Makerspace, ReminderSchedule, ReminderMessage, datetime, tzinfo], NotificationResult | None] | None = None
     requires_notifications: bool = True
+    # Member mail waits out the space's quiet hours unscheduled: a held mail could be dropped unsent.
+    waits_for_quiet_hours: bool = False
     # Upgrade a locked pending candidate before committing its permanent claim.
     # Return the canonical schedule; the claim service locks/rechecks it again.
     normalize_claim: Callable[[Makerspace, ReminderSchedule], ReminderSchedule] | None = None

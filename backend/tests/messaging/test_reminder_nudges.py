@@ -102,7 +102,7 @@ def test_grace_ending_only_inside_the_last_day_of_a_multi_day_grace():
     # A term that was already over when it was stored (an import) is never reminded, so this one is older.
     MembershipTerm.objects.filter(pk=term.pk).update(created_at=now - timedelta(days=40))
     subjects = list(discover_grace(space, now, 50, None))
-    assert [s.subject for s in subjects] == [str(term.pk)]
+    assert [s.subject.partition(":")[0] for s in subjects] == [str(term.pk)]
     row = reminder_row(space, "membership.grace_ending", str(term.pk), "grace_ending", subjects[0].due_at)
     assert build_grace(space, row, now, None).event == "grace_started"
     MembershipTerm.objects.filter(pk=term.pk).update(grace_until=now + timedelta(days=2))  # not yet the last day

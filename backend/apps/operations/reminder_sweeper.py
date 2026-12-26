@@ -114,6 +114,11 @@ def _current_tenant(makerspace):
 
 
 def _run_source(makerspace, source, now, local_tz, limit, counts):
+    if source.waits_for_quiet_hours:
+        from apps.integrations.quiet_hours import quiet_until
+        if quiet_until(makerspace, "email", now):
+            counts["skipped"] += 1
+            return
     for subject in bounded.items(islice(source.discover(makerspace, now, limit, local_tz), limit)):
         try:
             schedule_reminders(

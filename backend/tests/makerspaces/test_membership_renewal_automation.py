@@ -172,13 +172,12 @@ def test_membership_module_off_makes_automation_inert(renewal_setup):
 def test_local_reminders_are_deduplicated_and_stop_after_cancellation(renewal_setup):
     space, _, membership, _, term = renewal_setup
     now = datetime(2026, 11, 19, 18, 30, tzinfo=UTC)  # expiry local day at midnight
-    steps = list(discover(space, now, 100, None))
-    midnight = next(step for step in steps if step.kind == "day:0")
-    assert midnight.due_at == now
-    for step in steps:
+    for instant, kind in ((now, "day:0"), (term.ends_at, "grace_started")):
+        step, = discover(space, instant, 100, None)  # only the step due now is planned
+        assert (step.kind, step.due_at) == (kind, instant)
         schedule_reminders(makerspace=space, source="membership.renewal", subject=step.subject,
                            kind=step.kind, due_at=step.due_at, offsets=step.offsets)
-    assert list(discover(space, now, 100, None)) == []
+        assert list(discover(space, instant, 100, None)) == []
     from apps.operations.models_reminders import ReminderSchedule
     reminder = ReminderSchedule.objects.get(makerspace=space, source="membership.renewal", kind="day:0")
     assert build(space, reminder, now, None).event == "renewal_due"
@@ -267,8 +266,8 @@ def test_discovery_skips_fully_scheduled_history_with_a_small_budget(renewal_set
         schedule_reminders(makerspace=space, source="membership.renewal", subject=step.subject,
                            kind=step.kind, due_at=step.due_at, offsets=step.offsets)
     other = member("reminder-next-person", space)
-    due = _stored_at_its_start(create_term(manager, other, plan, starts_at=term.starts_at + timedelta(days=1)))
-    assert {step.subject for step in discover(space, now, 1, None)} == {str(due.pk)}
+    due = _stored_at_its_start(create_term(manager, other, plan, starts_at=term.starts_at))
+    assert [step.subject.partition(":")[0] for step in discover(space, now, 1, None)] == [str(due.pk)]
 
 
 def test_worker_loss_recovers_initial_checkout_and_duplicate_callbacks_are_inert(renewal_setup, monkeypatch):

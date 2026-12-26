@@ -25,6 +25,7 @@ def _production_sources():
                MEMBERSHIP_PAYMENT_SOURCE, MEMBERSHIP_RENEWAL_SOURCE, ReminderSource(
         key="payments.due", module="request_workflow", feature="billing.reminders",
         discover=discover_payments, build=build_payment_message, dispatch=dispatch_payment_message,
+        waits_for_quiet_hours=True,
     ), *LOAN_REMINDER_SOURCES]
     # FEAT-MESSAGING: grace ending, payment pending and application waiting nudges.
     from apps.integrations.reminder_nudges import reminder_sources as nudge_sources

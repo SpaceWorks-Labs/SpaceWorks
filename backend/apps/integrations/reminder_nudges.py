@@ -55,12 +55,33 @@ def _grace_window(term):
     return (end - DAY, end) if end - term.ends_at > DAY else None
 
 
+def _grace_key(space, term):
+    from apps.makerspaces.membership_renewal_reminders import _key
+    return _key(space, term)
+
+
+def _grace_term(space, subject):
+    from apps.makerspaces.membership_renewal_reminders import _term_pk
+    pk = _term_pk(subject)
+    return _grace_terms(space).filter(pk=pk).first() if pk else None
+
+
+def _grace_covers(space, term, subject, due_at, start):
+    """This end's nudge: by key, or a row from before the date was in the key (planned after the end)."""
+    return subject == _grace_key(space, term) if ":" in subject else due_at == start or due_at > term.ends_at
+
+
 def _grace_current(space, reminder, now):
-    if not (_lifecycle_mail(space) and setting(space, "grace_ending_enabled") and reminder.subject.isdecimal()):
+    if not (_lifecycle_mail(space) and setting(space, "grace_ending_enabled")):
         return None
-    term = _grace_terms(space).filter(pk=int(reminder.subject)).first()
+    term = _grace_term(space, reminder.subject)
     window = _grace_window(term) if term else None
-    if window is None or reminder.due_at != window[0] or not window[0] <= now < window[1]:
+    if window is None or not window[0] <= now < window[1]:
+        return None
+    if ":" in reminder.subject:
+        if reminder.subject != _grace_key(space, term):
+            return None
+    elif reminder.due_at != window[0]:
         return None
     return term if _owner_live(term.membership.user) else None
 
@@ -68,18 +89,32 @@ def _grace_current(space, reminder, now):
 def discover_grace(space, now, limit, local_tz):
     if not (_lifecycle_mail(space) and setting(space, "grace_ending_enabled")):
         return
+    from django.db.models import Q
     from apps.operations.models_reminders import ReminderSchedule
-    done = [int(subject) for subject in _scoped(ReminderSchedule, space, source="membership.grace_ending",
-            kind="grace_ending").exclude(state="pending").values_list("subject", flat=True) if subject.isdecimal()]
-    terms = _grace_terms(space).filter(ends_at__lte=now, ends_at__gte=now - LOOKBACK).exclude(pk__in=done)
-    for term in terms.order_by("ends_at", "pk")[:limit]:
+    terms = _grace_terms(space).filter(ends_at__lte=now, ends_at__gte=now - LOOKBACK)
+    taken = 0
+    for term in terms.order_by("ends_at", "pk").iterator(chunk_size=100):
+        if taken >= limit:
+            break
         window = _grace_window(term)
-        if window and window[0] <= now < window[1]:
-            yield ReminderSubject(str(term.pk), "grace_ending", window[0])
+        if not window or not window[0] <= now < window[1]:
+            continue
+        rows = _scoped(ReminderSchedule, space, source="membership.grace_ending", kind="grace_ending").filter(
+            Q(subject=str(term.pk)) | Q(subject=_grace_key(space, term))).values_list("subject", "due_at")
+        if any(_grace_covers(space, term, subject, due_at, window[0]) for subject, due_at in rows):
+            continue
+        taken += 1
+        yield ReminderSubject(_grace_key(space, term), "grace_ending", window[0])
 
 
 def build_grace(space, reminder, now, local_tz):
     if _grace_current(space, reminder, now) is None:
+        # More grace since it was claimed: the nudge waits for the new last day.
+        term = _grace_term(space, reminder.subject)
+        window = _grace_window(term) if term else None
+        if window and now < window[0]:
+            from apps.operations.reminder_services import release_claim
+            release_claim(makerspace=space, reminder=reminder, retry_at=window[0])
         return None
     return ReminderMessage(title=gettext("Membership grace period ending"), event="grace_started")
 
@@ -245,7 +280,7 @@ def reminder_sources():
     gate = {"module": "membership", "feature": "membership.lifecycle_mail"}
     return (
         ReminderSource(key="membership.grace_ending", discover=discover_grace, build=build_grace,
-                       dispatch=dispatch_grace, **gate),
+                       dispatch=dispatch_grace, waits_for_quiet_hours=True, **gate),
         ReminderSource(key="membership.payment_pending", discover=discover_payments, build=build_payment,
                        dispatch=dispatch_payment, **gate),
         ReminderSource(key="membership.application_waiting", discover=discover_applications,

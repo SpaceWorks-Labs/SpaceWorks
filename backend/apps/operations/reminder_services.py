@@ -153,3 +153,14 @@ def complete_reminder(*, makerspace, reminder_id, claim_token, now=None, failed=
         ):
             return True
         return queryset.filter(state=state).exists()
+
+
+def release_claim(*, makerspace, reminder, retry_at):
+    """Give back a claim that handed nothing to the sender: the step is not done and is asked again."""
+    if reminder.claim_token is None:
+        return
+    with _reminder_write(makerspace.pk):
+        _reminders(makerspace).filter(
+            pk=reminder.pk, makerspace=makerspace, claim_token=reminder.claim_token,
+            state=ReminderSchedule.State.CLAIMED,
+        ).update(state=ReminderSchedule.State.PENDING, claim_token=None, claimed_at=None, remind_at=retry_at)

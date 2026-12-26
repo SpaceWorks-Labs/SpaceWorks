@@ -4,13 +4,14 @@ from django.utils.translation import gettext
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import CharField, Exists, OuterRef, Q
+from django.db.models import CharField, Exists, OuterRef
 from django.db.models.functions import Cast
 
 from apps.accounts import rbac
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.makerspaces.platform import feature_enabled
 from apps.operations.models_reminders import ReminderSchedule
+from apps.operations.reminder_services import release_claim
 from apps.operations.reminder_types import ReminderMessage, ReminderSubject
 from apps.payments.models import MakerspaceBillingSettings, Payment
 
@@ -47,45 +48,52 @@ def _payments(makerspace):
         subject_type=Payment.SubjectType.DONATION)
 
 
+def _due_now(makerspace, payment, now):
+    """The one step due at `now` as (day, due, offset): the latest elapsed. An advance or due-day step
+    lasts its own local day; the last step of the ladder does not expire (decision 2398)."""
+    due, offsets = _steps(makerspace, payment)
+    elapsed = [(offset, day) for day, offset in zip(_days(makerspace), offsets)
+               if due + timedelta(seconds=offset) <= now]
+    if not elapsed:
+        return None
+    offset, day = max(elapsed)
+    if offset <= 0 and offset != max(offsets) and (
+        to_local(makerspace, now).date() != to_local(makerspace, due + timedelta(seconds=offset)).date()
+    ):
+        return None
+    return day, due, offset
+
+
 def discover_payments(makerspace, now, limit, local_tz):
     if not _eligible(makerspace):
         return
     days = _days(makerspace)
     if not days:
         return
-    queryset = _payments(makerspace)
-    outstanding = Q()
-    for index, day in enumerate(days):
-        finished = rbac.scope_for_scheduled_work(
-            ReminderSchedule.objects.all(), makerspace_id=makerspace.pk,
-        ).filter(source="payments.due", subject=Cast(OuterRef("pk"), CharField()),
-                 kind=f"day:{day}")
-        name = f"step_done_{index}"
-        queryset = queryset.annotate(**{name: Exists(finished)})
-        outstanding |= Q(**{name: False})
-    # Remove fully scheduled subjects BEFORE the limit so later debts cannot starve.
+    rows = rbac.scope_for_scheduled_work(ReminderSchedule.objects.all(), makerspace_id=makerspace.pk)
+    # Remove finished ladders BEFORE the limit so later debts cannot starve.
+    finished = rows.filter(source="payments.due", subject=Cast(OuterRef("pk"), CharField()),
+                           kind=f"day:{days[-1]}")
     horizon = to_local(makerspace, now).date() + timedelta(days=max(0, -min(days)) + 1)
-    queryset = queryset.filter(outstanding, due_at__lt=local_day_bounds(makerspace, horizon)[0])
+    queryset = _payments(makerspace).annotate(ladder_done=Exists(finished)).filter(
+        ladder_done=False, due_at__lt=local_day_bounds(makerspace, horizon)[0])
     # A charge on hold gets no rows until the hold ends, and takes no place in the batch.
     from apps.payments.checkout_coordination import settlement_pending_ids
     from apps.payments.checkout_subject import subject_is_cancelled
     queryset = queryset.exclude(pk__in=settlement_pending_ids(makerspace.pk))
-    # F1's limit counts reminder identities, not payments. Each yield fits one step;
-    # Existing steps are omitted so a small batch can advance through the ladder.
+    # The limit counts reminders: each payment asks for at most the one step due now.
     taken = 0
     for payment in queryset.order_by("due_at", "pk").iterator(chunk_size=100):
         if taken >= limit:
             break
-        if subject_is_cancelled(payment):
+        step = _due_now(makerspace, payment, now)
+        if step is None or subject_is_cancelled(payment):
+            continue
+        day, due, offset = step
+        if rows.filter(source="payments.due", subject=str(payment.pk), kind=f"day:{day}").exists():
             continue
         taken += 1
-        due, offsets = _steps(makerspace, payment)
-        finished = set(rbac.scope_for_scheduled_work(
-            ReminderSchedule.objects.all(), makerspace_id=makerspace.pk,
-        ).filter(source="payments.due", subject=str(payment.pk)).values_list("kind", flat=True))
-        for day, offset in zip(days, offsets):
-            if f"day:{day}" not in finished:
-                yield ReminderSubject(str(payment.pk), f"day:{day}", due, (offset,))
+        yield ReminderSubject(str(payment.pk), f"day:{day}", due, (offset,))
 
 
 def _current_payment(makerspace, reminder, now):
@@ -98,29 +106,15 @@ def _current_payment(makerspace, reminder, now):
     # time, a recorded payment staff have not decided yet).
     if payment is None or subject_is_cancelled(payment) or settlement_in_progress(payment):
         return None
-    due, offsets = _steps(makerspace, payment)
-    if reminder.due_at != due or reminder.offset_seconds not in offsets:
-        return None
-    day = (to_local(makerspace, reminder.remind_at).date() - to_local(makerspace, due).date()).days
-    if reminder.kind != f"day:{day}":
-        return None
-    # A missed due-day message must not say "due today" several days later.
-    # Overdue steps can catch up; advance notices expire with their scheduled day. The last step
-    # of the ladder does not expire, so no debt goes unreminded (decision 2398).
-    if reminder.offset_seconds <= 0 and reminder.offset_seconds != max(offsets) and (
-        to_local(makerspace, now).date() != to_local(makerspace, reminder.remind_at).date()
-    ):
-        return None
-    # After downtime send only the latest eligible step, avoiding a catch-up storm.
-    elapsed = [offset for offset in offsets if due + timedelta(seconds=offset) <= now]
-    if not elapsed or reminder.offset_seconds != max(elapsed):
+    step = _due_now(makerspace, payment, now)
+    if step is None or (reminder.kind, reminder.due_at, reminder.offset_seconds) != (f"day:{step[0]}", *step[1:]):
         return None
     return payment
 
 
-def _release_if_waiting(makerspace, reminder):
-    """A step that cannot go out for now is forgotten, not spent: discovery plans it again, so the
-    debt is reminded once the claim is rejected, the transfer fails or the charge is open again."""
+def _release_if_waiting(makerspace, reminder, now):
+    """A step that cannot go out for now is not spent: the claim is given back, so the debt is
+    reminded once the claim is rejected, the transfer fails or the charge is open again."""
     from apps.payments.checkout_coordination import settlement_in_progress
     from apps.payments.checkout_subject import subject_is_cancelled
     from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
@@ -133,13 +127,12 @@ def _release_if_waiting(makerspace, reminder):
     else:
         waiting = subject_is_cancelled(payment) or settlement_in_progress(payment)
     if waiting:
-        rbac.scope_for_scheduled_work(ReminderSchedule.objects.all(), makerspace_id=makerspace.pk).filter(
-            pk=reminder.pk).delete()
+        release_claim(makerspace=makerspace, reminder=reminder, retry_at=now + timedelta(minutes=15))
 
 
 def build_payment_message(makerspace, reminder, now, local_tz):
     if _current_payment(makerspace, reminder, now) is None:
-        _release_if_waiting(makerspace, reminder)
+        _release_if_waiting(makerspace, reminder, now)
         return None
     today, due_day = to_local(makerspace, now).date(), to_local(makerspace, reminder.due_at).date()
     event = ("payment_overdue" if today > due_day else

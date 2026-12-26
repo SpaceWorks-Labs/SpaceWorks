@@ -13,6 +13,11 @@ from apps.audit.models import AuditLog
 from apps.payments.models import Payment, Refund, RefundCase
 
 
+#: The entry `events.programme_charges.close_charge` leaves on a charge it closed.
+PROGRAMME_CLOSED = {"submission_fee": "event.submission.fee_closed", "team_registration": "event.team.payment_closed",
+                    "event_deposit": "event.deposit.closed"}
+
+
 def record_late_failure(refund, cases, *, actor):
     """Caller holds the tenant, Payment, approved-case and Refund locks. Replays are no-ops."""
     if Refund.objects.filter(amends=refund).exists():
@@ -83,7 +88,8 @@ def return_direct_refund(refund, cases, *, actor):
 
 
 def _ended_since(payment, when):
-    """A booking or a place of an order ended after `when`. The sweep finds registrations and terms itself."""
+    """What the charge paid for ended after `when`: a booking, a place of an order, or an entry fee, team charge
+    or deposit that was closed. The sweep finds registrations and terms itself."""
     from apps.separability.tombstones import app_is_tombstoned
 
     if payment.subject_type == Payment.SubjectType.BOOKING and not app_is_tombstoned("bookings"):
@@ -92,6 +98,10 @@ def _ended_since(payment, when):
     if payment.subject_type == Payment.SubjectType.EVENT_ORDER and not app_is_tombstoned("events"):
         from apps.events.models import EventOrderSeat
         return EventOrderSeat.objects.filter(order_id=payment.subject_id, voided_at__gte=when).exists()
+    if payment.subject_type in PROGRAMME_CLOSED:
+        return AuditLog.objects.filter(
+            makerspace_id=payment.makerspace_id, action=PROGRAMME_CLOSED[payment.subject_type],
+            target_type="payments.payment", target_id=str(payment.pk), created_at__gte=when).exists()
     return False
 
 

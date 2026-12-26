@@ -194,6 +194,36 @@ def test_a_refusal_on_the_spot_needs_no_case(monkeypatch, external, looked_for, 
         assert (opened.reason_code, opened.refund, opened.status) == ("provider_refund_failed", refund, "approval_failed")
 
 
+@pytest.mark.parametrize("closed", [True, False])
+@pytest.mark.parametrize("subject_type", ["submission_fee", "team_registration", "event_deposit"])
+def test_a_closed_programme_charge_counts_as_ended(monkeypatch, subject_type, closed):
+    from apps.events.programme_charges import CLOSE_ACTIONS
+
+    def rows(**wanted):
+        assert wanted == {"makerspace_id": 1, "action": CLOSE_ACTIONS[subject_type], "target_type": "payments.payment",
+                          "target_id": "4", "created_at__gte": START}
+        return NS(exists=lambda: closed)
+
+    monkeypatch.setattr(refund_reversal.AuditLog, "objects", NS(filter=rows))
+    payment = NS(pk=4, makerspace_id=1, subject_type=subject_type, subject_id=9)
+    assert refund_reversal._ended_since(payment, START) is closed
+
+
+def test_closing_a_charge_with_nothing_left_leaves_its_entry(monkeypatch):
+    from apps.events import programme_charges
+
+    entries, payment = [], NS(pk=4, status="paid_online", amount=D(100))
+    monkeypatch.setattr("apps.payments.reconciliation.cancel_pending", lambda **_: payment)
+    monkeypatch.setattr(services_refund_partial, "add_due_share", lambda *_a, **_k: None)
+    monkeypatch.setattr(programme_charges, "_has_due_case", lambda _payment: False)
+    monkeypatch.setattr(programme_charges, "record", lambda _actor, action, *, meta, **_: entries.append((action, meta)))
+    assert programme_charges.close_charge.__wrapped__(
+        event=NS(pk=3, makerspace=NS(pk=1)), subject_type="event_deposit", subject_id=9, actor=None,
+        reason_code="registration_cancelled", audit_action="event.deposit.closed") is None
+    assert entries == [("event.deposit.closed", {
+        "event_id": 3, "payment_id": 4, "status": "paid_online", "refund_case_id": None})]
+
+
 def test_a_refund_of_a_case_or_of_another_capture_opens_nothing_more(monkeypatch):
     money = Money(monkeypatch, "booking", 50)
     refund_reversal.return_direct_refund(money.refund(10), ["its own case"], actor=None)

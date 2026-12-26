@@ -5,13 +5,15 @@ import pytest
 from django.utils import timezone
 
 from apps.bookings.models import Booking
+from apps.events.programme_charges import close_charge
 from apps.payments.models import Payment, Refund, RefundCase
 from apps.payments.refund_policy import refundable_balance
 from apps.payments.services_refund_cases import open_due_case
 from apps.payments.services_refund_decisions import approve_case
 from apps.payments.services_refund_webhooks import apply_stripe_refund_event
-from apps.payments.services_refunds import refund_payment
-from tests.payments.refund_case_helpers import booking, member, policy
+from apps.payments.services_refunds import refund_payment, settle_refund
+from tests.events.orders_helpers import ticketed_event
+from tests.payments.refund_case_helpers import booking, charge, member, policy
 from tests.payments.test_b14_refund_reversal import _event
 from tests.payments.test_refunds import stripe_space
 
@@ -51,6 +53,21 @@ def test_a_full_refund_that_fails_after_the_cancellation_comes_back_to_staff(sen
         approve_case(case, actor=staff)
     assert refundable_balance(payment) == 0
     assert Refund.objects.filter(payment=payment, status="succeeded").count() == 1
+
+
+def test_a_refund_refused_at_once_beside_a_closed_deposit_comes_back_to_staff():
+    """T3: the deposit was closed in the same seconds, when nothing seemed left on it."""
+    space, event, staff, _ticket = ticketed_event(amount=0)
+    payment = charge(space, member("deposit-payer", space), subject_type=Payment.SubjectType.EVENT_DEPOSIT, subject_id=7)
+    refund = Refund.objects.create(payment=payment, amount=payment.amount, currency="usd", created_by=staff,
+                                   provider=Payment.Provider.STRIPE)
+    assert close_charge(event=event, subject_type="event_deposit", subject_id=7, actor=staff, payment_id=payment.pk,
+                        reason_code="registration_cancelled", audit_action="event.deposit.closed") is None
+
+    settle_refund(refund, external_refund_id=None, status=Refund.Status.FAILED, actor=staff)
+
+    case = RefundCase.objects.get(payment=payment)
+    assert (case.reason_code, case.status, case.due_amount) == ("provider_refund_failed", "approval_failed", payment.amount)
 
 
 def test_a_partial_refund_that_fails_joins_the_waiting_case(sent):

@@ -157,8 +157,8 @@ def close_charge(*, event, subject_type, subject_id, actor, reason_code, audit_a
     if payment.status in PAID_PAYMENT_STATUSES:
         case = add_due_share(payment, amount=payment.amount, reason_code=reason_code, actor=actor,
                              snapshot={"event_id": event.pk}, take_over=True)
-        if case is None:
-            return None  # Nothing is left on the charge.
+        # No case: nothing is left on the charge now. The entry below still says it was closed, because a refund
+        # on its way may yet fail (`refund_reversal._ended_since`).
     record(actor, audit_action, makerspace=event.makerspace, target=payment,
            meta={"event_id": event.pk, "payment_id": payment.pk, "status": payment.status,
                  "refund_case_id": case.pk if case else None})

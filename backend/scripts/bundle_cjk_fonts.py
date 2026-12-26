@@ -6,8 +6,11 @@ https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/README.md
 
 import hashlib
 import json
+import time
+from http.client import HTTPException
 from io import BytesIO
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from fontTools import subset
@@ -31,6 +34,9 @@ CJK_RANGES = ((0x1100, 0x11FF), (0x2E80, 0xA4CF), (0xA960, 0xA97F), (0xAC00, 0xD
               (0xFE10, 0xFE6F), (0xFF00, 0xFFEF), (0x16FE0, 0x18DFF), (0x1AFF0, 0x1B2FF),
               (0x1F200, 0x1F2FF), (0x20000, 0x323AF))
 SUBSET_SIZE = 512
+# A busy font server must not fail a whole build: seconds to wait before each further try.
+RETRY_WAITS = (5, 15, 30, 60)
+BUSY = {408, 425, 429, 500, 502, 503, 504}
 
 
 def canvas_subsets(bold):
@@ -69,6 +75,23 @@ def bundle_canvas_fonts():
             (folder / f"{package}-copyright.txt").write_bytes(licence.read_bytes())
 
 
+def _download(url, *, limit, timeout):
+    """The bytes of `url`. A busy or unreachable server is asked again; a clear refusal such as 404 is not."""
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urlopen(url, timeout=timeout) as response:
+                data = response.read(limit + 1)
+            break
+        except (OSError, HTTPException) as error:
+            if wait is None or (isinstance(error, HTTPError) and error.code not in BUSY):
+                raise
+            print(f"{url}: {error}. Trying again in {wait} seconds.", flush=True)
+            time.sleep(wait)
+    if len(data) > limit:
+        raise RuntimeError("CJK font download exceeds its bound.")
+    return data
+
+
 def _verified(data, name):
     if hashlib.sha256(data).hexdigest() != SHA256[name]:
         raise RuntimeError(f"{name} font download does not match its pinned digest.")
@@ -79,11 +102,7 @@ def bundle():
     BUNDLED_FONT_ROOT.mkdir(parents=True, exist_ok=True)
     for region in ("SC", "TC", "JP", "KR"):
         url = f"{BASE}/Sans/Variable/TTF/Subset/NotoSans{region}-VF.ttf"
-        with urlopen(url, timeout=60) as response:
-            data = response.read(40 * 1024 * 1024 + 1)
-        if len(data) > 40 * 1024 * 1024:
-            raise RuntimeError("CJK font download exceeds its bound.")
-        _verified(data, region)
+        data = _verified(_download(url, limit=40 * 1024 * 1024, timeout=60), region)
         for weight, value in (("Regular", 400), ("Bold", 700)):
             with TTFont(BytesIO(data)) as font:
                 if "glyf" not in font:
@@ -95,8 +114,8 @@ def bundle():
                     if record.nameID in names:
                         record.string = names[record.nameID]
                 static.save(BUNDLED_FONT_ROOT / f"NotoSans{region}-{weight}.ttf")
-    with urlopen(f"{BASE}/LICENSE", timeout=30) as response:
-        (BUNDLED_FONT_ROOT / "OFL-Noto-CJK.txt").write_bytes(_verified(response.read(65536), "LICENSE"))
+    licence = _verified(_download(f"{BASE}/LICENSE", limit=65536, timeout=30), "LICENSE")
+    (BUNDLED_FONT_ROOT / "OFL-Noto-CJK.txt").write_bytes(licence)
 
 
 if __name__ == "__main__":

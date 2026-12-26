@@ -157,19 +157,19 @@ EOF
   # Only a published, final release counts, as in the updater (select-main-release.py). Text inside a
   # JSON string has its quotes escaped, so release notes cannot imitate these two fields.
   final_release() {
-    facts=$(curl -fsSL --proto '=https' "$API/repos/$REPO/releases/tags/$1") \
+    facts=$(curl -fsSL --proto '=https' --retry 3 --connect-timeout 15 "$API/repos/$REPO/releases/tags/$1") \
       || fail "Release $1 is not published in $REPO, or $API could not be reached (GitHub may be rate limiting requests)."
     printf '%s\n' "$facts" | grep -Eq '"draft": *false' && printf '%s\n' "$facts" | grep -Eq '"prerelease": *false'
   }
   if [ -z "$VERSION_ARG" ]; then
-    where=$(curl -fsS --proto '=https' -o /dev/null -w '%{redirect_url}' "$BASE/$REPO/releases/latest") \
+    where=$(curl -fsS --proto '=https' --retry 3 --connect-timeout 15 -o /dev/null -w '%{redirect_url}' "$BASE/$REPO/releases/latest") \
       || fail "Could not reach $BASE. Check the network connection."
     TAG=${where##*/tag/}
   else
     case $VERSION_ARG in
       *-main.*) TAG=v$VERSION_ARG
          final_release "$TAG" || fail "$TAG is a draft or a prerelease, which the updater would never move on from. Choose a published release." ;;
-      *) releases=$(curl -fsSL --proto '=https' "$API/repos/$REPO/releases?per_page=100") \
+      *) releases=$(curl -fsSL --proto '=https' --retry 3 --connect-timeout 15 "$API/repos/$REPO/releases?per_page=100") \
            || fail "Could not reach $API. Check your connection or try again if GitHub is rate limiting requests. You can also pass the full X.Y.Z-main.N.sha version."
          version_pattern=$(printf '%s' "$VERSION_ARG" | sed 's/\./\\./g')
          TAG=''

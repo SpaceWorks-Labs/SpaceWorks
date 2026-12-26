@@ -87,13 +87,13 @@ case "$(uname -m)" in
 esac
 temporary="$(mktemp -d)"
 trap 'unset runner_token; rm -f -- "$temporary/release.json" "$temporary/runner.tar.gz"; rmdir -- "$temporary"' EXIT
-curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 600 \
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 600 \
   https://api.github.com/repos/actions/runner/releases/latest -o "$temporary/release.json"
 selection="$(python3 "$ROOT/scripts/runner-release.py" "$architecture" < "$temporary/release.json")" \
   || die 'Could not verify official runner release metadata.'
 IFS=$'\n' read -r url <<< "$selection"
 checksum="${selection##*$'\n'}"
-curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 600 "$url" -o "$temporary/runner.tar.gz"
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 600 "$url" -o "$temporary/runner.tar.gz"
 printf '%s  %s\n' "$checksum" "$temporary/runner.tar.gz" | sha256sum --check --status \
   || die 'Runner SHA-256 mismatch; nothing was unpacked or registered.'
 if [[ ! -d "$RUNNER_DIR" ]]; then

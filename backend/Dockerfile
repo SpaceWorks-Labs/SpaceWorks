@@ -22,7 +22,7 @@ FROM python:3.12-slim AS pgdg-key
 ARG PGDG_KEY_FINGERPRINT=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
-    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /pgdg.asc \
+    && curl -fsSL --retry 5 --retry-all-errors --connect-timeout 30 https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /pgdg.asc \
     && test "$(gpg --batch --with-colons --show-keys /pgdg.asc | grep -c '^pub:')" = 1 \
     && test "$(gpg --batch --with-colons --show-keys /pgdg.asc | awk -F: '/^pub:/ {getline; print $10; exit}')" = "$PGDG_KEY_FINGERPRINT"
 
@@ -41,7 +41,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential ca-certificates curl xz-utils \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
-RUN curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" -o ffmpeg.tar.xz \
+RUN curl -fsSL --retry 5 --retry-all-errors --connect-timeout 30 "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" -o ffmpeg.tar.xz \
     && echo "${FFMPEG_SHA256}  ffmpeg.tar.xz" | sha256sum -c - \
     && tar -xJf ffmpeg.tar.xz --strip-components=1 \
     && ./configure \

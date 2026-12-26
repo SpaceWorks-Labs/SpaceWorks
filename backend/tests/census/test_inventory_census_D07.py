@@ -44,7 +44,8 @@ def test_all_resolver_methods_are_inspected_and_exemptions_have_reasons():
     assert set(AUTH_WRITE_EXEMPTIONS) == {"accounts_devicegrant", "accounts_deviceactivityday",
                                           "accounts_websessionactivityday", "accounts_channelusageday"}
     assert set(AUDIT_WRITE_EXEMPTIONS) == {"rls.capability_used"}
-    assert set(RESTRICTED_PROBE_EXEMPTIONS) == {"auth-claim-redeem", "payment-document-download"}
+    assert set(RESTRICTED_PROBE_EXEMPTIONS) == {
+        "auth-claim-redeem", "auth-walk-in-contact-confirm", "payment-document-download"}
     for mapping in (SOURCE_EXEMPTIONS, AUTH_WRITE_EXEMPTIONS, AUDIT_WRITE_EXEMPTIONS,
                     OPERATION_EXEMPTIONS, SOURCE_INPUT_EXEMPTIONS, RESTRICTED_PROBE_EXEMPTIONS,
                     SHADOWED_MOUNTS, RECURSIVE_OUTPUT_EXEMPTIONS):

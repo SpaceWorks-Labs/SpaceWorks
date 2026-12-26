@@ -5,6 +5,7 @@
 # Claim redemption has no bearer authentication; it must get its own code fixture.
 RESTRICTED_PROBE_EXEMPTIONS = {
     "auth-claim-redeem": "views_claim.ClaimRedemptionView authenticates a claim code, not a bearer account.",
+    "auth-walk-in-contact-confirm": "views_walk_in_contact authenticates the mailed link alone (authentication_classes=[]).",
     "payment-document-download": "Decision 260/restricted_admission admits own signed receipts; needs a signed owner grant.",
 }
 

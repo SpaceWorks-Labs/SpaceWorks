@@ -28,4 +28,5 @@ EVENTS = (
     ('operator', 'platform.event_offer_expiry_failed'),
     ('operator', 'platform.space_backup_failed'),
     ('payments', 'checkout_unverifiable'),
+    ('payments', 'refund_needs_check'),
 )

@@ -991,6 +991,12 @@
     "once_or_absence": false
    }
   ],
+  "refund_needs_check": [
+   {
+    "citation": "tests/payments/test_b14_r4_sweep_units.py::test_each_report_is_a_notice_of_its_own",
+    "once_or_absence": false
+   }
+  ],
   "refund_request_approved": [
    {
     "citation": "tests/payments/test_notice_proofs_d15_refunds.py::test_refund_request_approved_tells_only_the_payer_once_and_a_second_decision_none",
@@ -1058,6 +1064,12 @@
   "registration_promoted": [
    {
     "citation": "tests/events/test_notifications.py::test_each_event_service_lifecycle_reaches_fanout_once",
+    "once_or_absence": false
+   }
+  ],
+  "registration_rejected": [
+   {
+    "citation": "tests/events/test_notifications.py::test_approval_lifecycle_uses_catalogued_notification_events",
     "once_or_absence": false
    }
   ],

@@ -28,4 +28,5 @@ PRODUCERS = (
     (('operator', 'platform.event_offer_expiry_failed'), ('apps/integrations/operation_failure_notifications.py::queue',)),
     (('operator', 'platform.space_backup_failed'), ('apps/integrations/operation_failure_notifications.py::queue',)),
     (('payments', 'checkout_unverifiable'), ('apps/payments/notifications_l5.py::notify_checkout_unverifiable',)),
+    (('payments', 'refund_needs_check'), ('apps/payments/notifications_l5.py::notify_refund_needs_check',)),
 )

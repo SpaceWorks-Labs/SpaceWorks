@@ -21,7 +21,7 @@ RULES = (
     rule("control-panel-edits", r"^apps/(inventory/(admin_assets|admin_forms)|machines/admin|procurement/admin)\.py::\w+\.save_model$", M1),
     rule("staff-switches", r"^apps/(machines/service_public_queue\.py::enable_public_queue|operations/report_schedule_holders\.py::take_over"
          r"|operations/report_delivery_retention\.py::delete_schedule|payments/currency_change\.py::confirm_currency_change"
-         r"|space_controls/(services_access\.py::_move_shared_design|views_lifecycle\.py::UnarchiveView\.run)"
+         r"|space_controls/(services_access\.py::_move_shared_design|views_lifecycle\.py::(UnarchiveView\.run|_record_unarchive_cancel))"
          r"|events/(contributions/sponsor_workflow\.py::save_sponsor\.mutate|website_revisions\.py::prune_history_locked))$", M1),
     rule("stock-count-steps", r"^apps/(operations/(services_stocktake_cancel|views_qr_batch_bulk)\.py::|machines/consumable_usage\.py::record_claims$)", M6),
     rule("money-record-steps", r"^apps/(payments/price_drop/open_items\.py::settle|event_reimbursements/programme_workflow\.py::module_clock_changed)$", M6),

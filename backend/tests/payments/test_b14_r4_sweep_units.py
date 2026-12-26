@@ -80,6 +80,8 @@ def test_each_report_is_a_notice_of_its_own(monkeypatch):
         notifications_l5.notify_checkout_unverifiable.__wrapped__(payment, report)
     assert keys[0] != keys[1] and keys[1] == keys[2]
     assert events == ["checkout_unverifiable"] * 3
+    notifications_l5.notify_refund_needs_check.__wrapped__(payment, 13)
+    assert events[3:] == ["refund_needs_check"] and keys[3] not in keys[:3]
 
 
 class Sliced(list):

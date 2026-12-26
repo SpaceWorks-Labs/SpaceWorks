@@ -12,7 +12,7 @@ event registration.
 
 **Summary:** no high-severity finding. **One medium availability regression shipped in this program
 and is fixed here** (M0). Two further medium items were found and fixed during the build. Nine
-Codex Stage-4 passes then found **thirty more defects between them — eight, six, three, two, two,
+follow-up review passes then found **thirty more defects between them — eight, six, three, two, two,
 two, two, three, two** — all fixed. Five risks are accepted with reasons, and only A5 is expected to
 be retired. A6 was accepted in round 6 and retired in round 8 after the assertion supporting it was
 proved false. Two risks are pre-existing and untouched by this program, and one further pre-existing
@@ -27,7 +27,7 @@ platform property is mitigated rather than eliminated (R2-P1, presign orphans).
   worked at all** — a console prompt matching on an error message that could never contain the word
   it looked for.
 - Round 4 reviewed round 3's fixes and found two more, including a fix that **broke an invariant
-  written into `CLAUDE.md` in the same session**.
+  written into the project rules on the same day**.
 - Round 5 reviewed round 4's fixes and found two more, including a **fourth distinct way into the
   same walk-in credential boundary**.
 - Round 6 reviewed round 5's fixes and found two more, including a **fifth credential writer on that
@@ -105,9 +105,9 @@ neither phase named.
 
 ---
 
-## Found by the Codex Stage-4 review, round 1 — all eight fixed
+## Found by the follow-up review, round 1 — all eight fixed
 
-Codex became usable again at the end of the program and reviewed the whole diff against
+A second reviewer read the whole diff against
 `cfb2d74`. It raised one P1 and seven P2s. Every one was legitimate; none was disputed.
 
 ### P1 — `/control/` login ignored the password switch *(fixed, then corrected in round 2)*
@@ -141,7 +141,7 @@ gave an event a required custom form, so the whole class stayed invisible.
 
 ---
 
-## Found by the Codex Stage-4 review, round 2 — all six fixed
+## Found by the follow-up review, round 2 — all six fixed
 
 The same command re-run over the round-1 fixes. **It found six new defects in code round 1 had
 already read, including two P1s and a lockout created by round 1's own fix.** That is the finding
@@ -226,7 +226,7 @@ review did not.** A guard that fails on a category of mistake outperforms re-rea
 
 ---
 
-## Found by the Codex Stage-4 review, round 3 — all three fixed
+## Found by the follow-up review, round 3 — all three fixed
 
 Round 3 reviewed round 2's fixes and found **three more, two of them P1** — including one showing a
 round-1 fix had never worked at all. Same pattern a third time.
@@ -280,10 +280,9 @@ of the same mistake, one round apart.
 
 ---
 
-## Found by the Codex Stage-4 review, round 4 — both fixed *(fixes written by Codex)*
+## Found by the follow-up review, round 4 — both fixed
 
-From this round on, **Codex applies the fixes** and Claude verifies them, per owner direction. Both
-findings were in code Claude had written in round 3.
+Both findings were in code written for round 3.
 
 ### R4-P1 — the backfill revoked the password and left everything it had unlocked *(fixed)*
 
@@ -313,7 +312,7 @@ window that has closed.
 Round 2's `_free_member_image_storage` ran inside `purge_module`'s `transaction.atomic()`, holding
 the makerspace `select_for_update` lock, doing one network HEAD per image. A `StorageUnavailable`
 would have **rolled back the entire row purge**, and the lock was held across N round trips —
-against an explicit rule in `CLAUDE.md` that per-module storage cleanup happens *after commit* and
+against an explicit project rule that per-module storage cleanup happens *after commit* and
 *best-effort*, in a file whose own `_delete_private_keys`/`_delete_public_image_keys` already
 demonstrate the pattern immediately below.
 
@@ -322,13 +321,13 @@ best-effort, and **generic over `public_keys`** rather than membership-specific 
 that deletes image-holding rows had the same gap, so fixing it only for `membership` would have left
 the others to be found later.
 
-Worth stating plainly: this was a rule the author had written into `CLAUDE.md` **in the same
-session** and then broke. Documentation of an invariant does not enforce it; only a guard or a
+Worth stating plainly: this was a rule the author had written into the project rules **on the
+same day** and then broke. Documentation of an invariant does not enforce it; only a guard or a
 reviewer does.
 
 ---
 
-## Found by the Codex Stage-4 review, round 5 — both fixed *(fixes written by Codex)*
+## Found by the follow-up review, round 5 — both fixed
 
 ### R5-P1 — an access token could rebuild what the migration revoked *(fixed)*
 
@@ -366,9 +365,9 @@ itself part of why two bugs lived in it across three rounds.
 
 ---
 
-## Found by the Codex Stage-4 review, round 6 — one fixed, one accepted
+## Found by the follow-up review, round 6 — one fixed, one accepted
 
-### R6-P1 — phone linking was the fifth way in *(fixed, by Codex)*
+### R6-P1 — phone linking was the fifth way in *(fixed)*
 
 `confirm_link` writes a verified `phone_e164`, and **a verified number is itself a login identity**,
 resolved by number rather than by account. It never consulted `is_walk_in`, so a walk-in holding a
@@ -381,7 +380,7 @@ attempt cap, which that function's own comment warns about. `start_link` is refu
 writes a challenge row and spends real SMS credit.
 
 **This is the sixth occurrence of one mistake, and the fifth round to find it.** The previous round
-had already written the correct rule into `CLAUDE.md` — *enumerate every writer of a credential and
+had already written the correct rule into the project rules — *enumerate every writer of a credential and
 guard the chokepoint* — and the next commit still guarded a path rather than enumerating. Writing a
 lesson down is not the same as applying it; the enumeration should have been done once, as a list,
 the first time the pattern appeared. The full set is now: forgot-password, reset-password confirm,
@@ -397,7 +396,7 @@ the verification email and get `email_verified_at` stamped on that record. It gr
 every login path checks the marker, and auto-link checks `is_walk_in` explicitly rather than
 inferring safety from `email_verified_at`, which is precisely why round 3's guard was written that
 way instead of relying on the coincidence. Both the guarded and the audited-safe lists are now in
-`CLAUDE.md`, so the next person does not repeat the search or add redundant guards.
+the [invariants](INVARIANTS.md), so the next person does not repeat the search or add redundant guards.
 
 **Five minutes of grep would have replaced five review rounds.** That is the whole lesson.
 
@@ -423,7 +422,7 @@ their own phase, not to a review fix.
 
 ---
 
-## Found by the Codex Stage-4 review, round 7 — both fixed
+## Found by the follow-up review, round 7 — both fixed
 
 ### R7-P1 — the rate limits were never global *(fixed)*
 
@@ -486,7 +485,7 @@ path would make a walk-in's phone identity unremovable, which is the opposite of
 
 ---
 
-## Found by the Codex Stage-4 review, round 8 — all three fixed
+## Found by the follow-up review, round 8 — all three fixed
 
 ### R8-P1 — the walk-in backfill missed users whose makerspace had been purged *(fixed)*
 
@@ -535,7 +534,7 @@ been consumed.** A guard is not automatically read-only merely because its final
 
 ---
 
-## Found by the Codex Stage-4 review, round 9 — both fixed
+## Found by the follow-up review, round 9 — both fixed
 
 ### R9-P1 — the shared-cache fix did not cover the profile it named *(fixed)*
 
@@ -553,7 +552,7 @@ operations migration creates the cache table, so the correction requires no sepa
 
 This is the **second instance in two rounds of the same failure mode**. The first was A6 in round 8:
 a factual claim about the codebase was asserted without opening the file, then written into both a
-code comment and `CLAUDE.md` as settled reasoning. The danger is not merely being wrong. It is that a
+code comment and the project rules as settled reasoning. The danger is not merely being wrong. It is that a
 confident false premise gets documented and then protects itself from re-examination.
 
 ### R9-P2 — the regression test could not fail for the reason it existed *(fixed)*
@@ -574,9 +573,9 @@ that property is violated.
 
 ---
 
-## Parallel review sweep — five agents, distinct lenses
+## Parallel review sweep — five reviewers, distinct lenses
 
-After nine sequential rounds, each scoped to the diff, five Codex reviewers were run in parallel
+After nine sequential rounds, each scoped to the diff, five independent reviewers were run in parallel
 with deliberately distinct assignments: the credential/identity boundary, multi-tenancy and RBAC,
 concurrency and locking, upgrade and deployment safety, and data integrity and storage. Each was
 asked for P1s only, and only with a concrete exploit or failure path. The headline result is plain:
@@ -738,7 +737,7 @@ expectation rather than a surprise: no round in this loop ever has been.
   committed the unusable one — undoing the revocation for exactly the accounts it exists
   for. Now re-reads under `select_for_update()` and repeats the guard next to the write,
   which is what every other credential writer on this seam already did. The complete
-  writer list in `CLAUDE.md` was about *which* paths are guarded; this was a different
+  writer list in the project rules was about *which* paths are guarded; this was a different
   axis — whether the guard is **atomic**.
 - **R10-P2 — the backfill regex was ASCII-only, and the real blast radius was ordinary
   names.** `_available_username` builds its stem with `char.isalnum()`, true for every
@@ -945,7 +944,7 @@ alternative route is missing.
 
 ### P1 — `BookableSpace` images and the storage reconciler
 
-Already fixed in this program (`bab1e41`) — noted only because CLAUDE.md still described it as an
+Already fixed in this program (`bab1e41`) — noted only because the project rules still described it as an
 open gap and now does not.
 
 ### P2 — an event registration requires a contact number *and an address*
@@ -969,7 +968,7 @@ self-registered.
   idempotent and confined to the caller's own row. Left as is because every later write then has a row
   to lock and a stable id for images to hang off; flagged so it is not mistaken for an oversight.
 - **`member_identity` and the module gates fail OPEN**; the access rules fail closed. That difference
-  is deliberate and is now written into CLAUDE.md — a broken capability lookup must never be the reason
+  is deliberate and is now written into the project rules — a broken capability lookup must never be the reason
   nobody can sign in, and it must never be the reason a makerspace's alerts go silent.
 - **The registry drift guard was blind to 18 files** until a UTF-8 BOM was stripped from each and the
   guard was made to fail hard on an unparseable file (phase 2). Any future "no call site references

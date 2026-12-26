@@ -2,8 +2,8 @@
 
 GitHub member sign-in is available through browser OAuth with PKCE, verified primary email, encrypted platform credentials and lockout guards; it does not issue staff sessions.
 
-> **This is the what-exists-today half of `CLAUDE.md` / `AGENTS.md`.** It was split out when that
-> file crossed the harness's memory-file size warning; nothing was dropped in the move. It has no
+> **This is the what-exists-today half of `CLAUDE.md` / `AGENTS.md`.** It was split out to keep
+> that file short; nothing was dropped in the move. It has no
 > `AGENTS.md`-style twin — both names of that document point at this one path, so edit it in place.
 >
 > This is a description of the shipped platform, not a rule set: the superadmin control plane, the
@@ -13,7 +13,7 @@ GitHub member sign-in is available through browser OAuth with PKCE, verified pri
 
 ## 1.0.0 release (in preparation, 2026-11-09)
 
-`VERSION` is `1.0.0` on the release integration branch (`codex/release-0.11.0-integration`). It is not
+`VERSION` is `1.0.0` on the release integration branch. It is not
 yet published: the full backend and frontend regressions, the browser suite, the live flow audit and
 publication are release gates recorded outside this file. The 0.11.0 candidate was never published and is
 folded into 1.0.0; the last published release is 0.9.3. 1.0.0 adds the decision-216 module

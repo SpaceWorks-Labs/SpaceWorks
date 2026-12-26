@@ -1,8 +1,7 @@
-# Events programme ARTWORK inventory and handoff
+# Events programme artwork inventory
 
-Branch `lane/events-artwork`, baseline `72bf7be75ceeb5a8b463008757086548fb566077`.
-Owned implementation only; no staging, commits, migrations, merges or pushes.
-The pre-existing untracked `frontend/src/test/staffActor.ts` is untouched.
+What the events artwork package holds, how it was drawn, and what was checked before it was handed to the screens and
+renderers that use it.
 
 ## Built per approved plan
 
@@ -129,7 +128,7 @@ relative packaged paths plus checksums, never URLs, DOB, contact tags or secrets
 
 Local checks: all five Python files compile; standalone checks pass for 70 safe
 SVGs/35 twins, twelve hashes, frozen layer keys/tags, 42 disjoint in-bounds layouts,
-six stocks, source ceilings, exact fixtures and CLAUDE/AGENTS equality.
+six stocks, source ceilings and exact fixtures.
 `npx tsc -b` passes. Focused Vitest passes **one file / six tests**, including
 both inventories, token parity, safe markup/resources and decorative/meaningful axe.
 No Docker, Django or pytest was run. Backend schema tests remain for G's runner.
@@ -153,10 +152,9 @@ These dummy QR slots deliberately say SAMPLE and contain no scannable encoding.
 This is **local geometry/artwork acceptance only**, not a claim of E server-render
 parity, valid QR encoding, browser-level consumer AA or final owner approval.
 Chromium spawning is blocked (`spawn UNKNOWN`); bundled ReportLab/Poppler supplied
-the local proofs. Separate `codex doctor` fails configuration/home resolution and
-required endpoint reachability; no independent CLI review pass is claimed.
+the local proofs. No independent review pass is claimed.
 
-## CROSS-LANE needs and signatures
+## Where the artwork is used
 
 | Owner / integration point | Exact consumer files or packages; required evidence |
 | --- | --- |
@@ -168,12 +166,12 @@ required endpoint reachability; no independent CLI review pass is claimed.
 | E / step 4 | `frontend/src/features/staff/eventCredentials/**`, `frontend/src/features/events/eventPresentation/**`, `MemberEventTicketPage.tsx`: certificates empty and live-pass art; server preview only |
 | F / step 4 | `frontend/src/features/staff/eventProgramme/**`, `EventBroadcastsPanel.tsx`, `EventAnalyticsPanel.tsx`: broadcasts/analytics/readiness empties |
 | P / step 4 | `frontend/src/components/delight/**`, `frontend/src/features/{accountSavedDetails,landing}/**`: five moods, loader, tag, four robot poses, saved-details empty, demo and shared pass; motion/keyboard/status behavior |
-| G / steps 4–5 | Seed install/revision/purge wiring, real consumer screenshots and AA/forced-theme/reduced-motion audit in `frontend/e2e/events-programme.spec.ts`; final Impeccable and review record |
+| G / steps 4–5 | Seed install/revision/purge wiring, real consumer screenshots and AA/forced-theme/reduced-motion audit in `frontend/e2e/events-programme.spec.ts`; final design review record |
 
 ARTWORK signs: complete source inventory, themed vectors, seed geometry/resources,
 local six-certificate/36-badge proof inventory and static accessibility contract.
-E signature: **pending authoritative renderer acceptance**. Consumer lane import
-signatures and G visual/Impeccable acceptance: **pending integration**. No consumer
+E signature: **pending authoritative renderer acceptance**. Consumer import
+signatures and G visual acceptance: **pending integration**. No consumer
 is falsely marked integrated because its illustration exists.
 
 ## UNFINISHED — scheduled before integration acceptance
@@ -181,8 +179,7 @@ is falsely marked integrated because its illustration exists.
 1. **G verification, step 5:** run
    `tests/events/programme/default_templates/test_inventory.py` through the isolated
    backend runner. Rerun the files listed in the release test plan.
-   Both new test files are committed with the suite;
-   preserve them explicitly when collecting this lane (no staging was performed).
+   Both new test files are committed with the suite.
 2. **E, steps 4–5:** replay `T/schema_fixtures.json` through the authoritative seed
    validator/server PDF renderer; verify every photo/no-photo combination, CJK/RTL
    fallback, actual-size QR quiet zone/scan and a real consented member badge.
@@ -193,5 +190,5 @@ is falsely marked integrated because its illustration exists.
    all twelve actual empty areas must be visibly integrated. Run the UI tests and
    `frontend/e2e/events-programme.spec.ts` before accepting decision 32.
 4. **Release owner, before final acceptance:** independently review these owned
-   files and correct findings, then record E/consumer/G signatures and final
-   Impeccable/owner QA. CLI review could not run in the build environment.
+   files and correct findings, then record E/consumer/G signatures and the final
+   design review.

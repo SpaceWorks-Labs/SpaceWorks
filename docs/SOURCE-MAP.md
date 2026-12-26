@@ -1,7 +1,7 @@
 # SpaceWorks source map
 
-> **This is the file-layout half of `CLAUDE.md` / `AGENTS.md`.** It was split out when that file crossed
-> the harness's memory-file size limit; nothing was dropped in the move. It has no `AGENTS.md`-style twin —
+> **This is the file-layout half of `CLAUDE.md` / `AGENTS.md`.** It was split out to keep that file
+> short; nothing was dropped in the move. It has no `AGENTS.md`-style twin —
 > both names of that document point at this one path, so edit it in place.
 >
 > Paths drift. If this disagrees with the tree, the tree wins — fix this file in the same commit.

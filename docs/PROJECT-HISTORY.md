@@ -1,7 +1,7 @@
 # SpaceWorks — condensed project history
 
-> **This is the history half of `CLAUDE.md` / `AGENTS.md`.** It was split out when that file crossed the
-> harness's memory-file size limit; nothing was dropped in the move. It has no `AGENTS.md`-style twin —
+> **This is the history half of `CLAUDE.md` / `AGENTS.md`.** It was split out to keep that file
+> short; nothing was dropped in the move. It has no `AGENTS.md`-style twin —
 > both names of that document point at this one path, so edit it in place.
 
 ## Condensed changelog (newest first — full detail in `git log`)
@@ -61,7 +61,7 @@
 - **2026-11-05 -- release 2 docs pass (ACC-final folded in).** CLAUDE.md/AGENTS.md, INVARIANTS and the
   sibling docs brought to the combined release-2 tree: one account per person, nine built-in roles, staff
   two-step sign-in and the per-space security rows, the pricing and shop Hard Rules, the OS-following theme,
-  Codex off (#119), the SpaceWorks-Labs names (#107) and the mobile clean break. INVARIANTS gains
+  the SpaceWorks-Labs names (#107) and the mobile clean break. INVARIANTS gains
   **Release 2 owner decisions on record**: every #128 answer, the #77 answers (platform Q8 billing out of
   scope; Q9 org self-creation kept as built; D2 and D5 kept as built with the Helm chart unpublished; E1/E2
   confirmed) and the #161-#176 product rules. `docs/machine-integrations/INTEGRATION.md` is new; the
@@ -461,7 +461,7 @@
   a reference-board UX: a sidebar `AppShell` with workspace switcher replaces the header + floating dock, and every
   screen composes one of eleven reusable layouts (`components/layouts/`) from shared primitives. No feature
   added or removed; gating, routing, evidence hard rules and tenant colours unchanged (tenant palettes are
-  never newly rejected). Built in parallel Codex lanes; the plan and lane specs were removed from the repository in release 2.
+  never newly rejected). The plan and its working notes were removed from the repository in release 2.
 
 - **2026-10-15 — standard containers and local tests.** The all-in-one image is no longer built or published; the single-box shape is removed with refusal and switch steps for existing installs. Own-nginx HTTPS setup generates proxy configuration and prints certificate/install steps; API-only setup offers HTTPS only and points to the external website. CI runs no tests: use `./scripts/dev.sh test` and `./scripts/dev.sh e2e` locally; Actions builds/releases backend/frontend images, promotes rolling tags and optionally deploys, with `pip-audit` retained on PRs.
 

@@ -6,6 +6,7 @@ import { actionFieldErrors } from "../../platformSpaces/ActionDialog";
 import { useSaveDestination, type Addressing, type Destination, type DestinationBody } from "./offsiteApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { parseIntegerDraft } from "../../../../lib/integerDraft";
+import { useUnsavedForm } from "../../../../lib/unsavedWork";
 
 const blank = { name: "", endpoint_url: "", bucket: "", region: "", prefix: "", addressing_style: "auto" as Addressing,
   retention_days: "90", enabled: true, access_key_id: "", secret_access_key: "" };
@@ -22,6 +23,7 @@ export function OffsiteDestinationForm({ destination, onDone }: { destination?: 
   const set = <K extends keyof typeof blank>(key: K, value: (typeof blank)[K]) => setForm(current => ({ ...current, [key]: value }));
   const days = parseIntegerDraft(form.retention_days, 1, 3650).value;
   const daysOk = days !== null;
+  const sent = useUnsavedForm(form);
   const credentialsOk = destination ? Boolean(form.access_key_id) === Boolean(form.secret_access_key) : Boolean(form.access_key_id && form.secret_access_key);
   const valid = form.name.trim() && form.bucket.trim() && daysOk && credentialsOk;
   // UX-D (decision 1100): every field the form shows takes its own 400; the rest (and non-400s) stay in the alert.
@@ -33,7 +35,7 @@ export function OffsiteDestinationForm({ destination, onDone }: { destination?: 
     const body: DestinationBody = { name: form.name.trim(), endpoint_url: form.endpoint_url.trim(), bucket: form.bucket.trim(),
       region: form.region.trim(), prefix: form.prefix.trim(), addressing_style: form.addressing_style, retention_days: days, enabled: form.enabled };
     if (form.access_key_id) Object.assign(body, { access_key_id: form.access_key_id, secret_access_key: form.secret_access_key });
-    save.mutate(body, { onSuccess: () => { toast(destination ? t`Destination saved.` : t`Destination added.`); onDone(); } });
+    save.mutate(body, { onSuccess: () => { sent(); toast(destination ? t`Destination saved.` : t`Destination added.`); onDone(); } });
   };
   const other = errors.general;
   return <form className="grid gap-4 p-3" aria-label={destination ? t`Edit ${ph({ destinationName: destination.name })}` : t`New offsite destination`} onSubmit={submit} noValidate>

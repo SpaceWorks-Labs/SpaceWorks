@@ -10,6 +10,7 @@ import { useBulkSpaceLimits, useSpaceLimits } from "./limitsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 const LIMIT = 50;
 type Space = { id: number; name: string };
@@ -32,6 +33,7 @@ export function BulkLimitsApply({ spaces }: { spaces: Space[] }) {
   const rows = useMemo(() => catalogue.data ? unifyLimits(catalogue.data).filter(row => row.editable) : [], [catalogue.data]);
   const groups = useMemo(() => groupLimits(rows, catalogue.data?.areas), [rows, catalogue.data?.areas]);
   const apply = useBulkSpaceLimits();
+  useUnsavedForm(changes);
   if (!offered.length) return null;
   const selected = picked.filter(id => offered.some(space => space.id === id));
   const chosen = changes.filter(change => change.key);

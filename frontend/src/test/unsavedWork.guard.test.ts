@@ -9,7 +9,7 @@ const SRC = join(__dirname, "..");
 const BASELINE = join(__dirname, "unsavedWork.baseline.json");
 const LIST = JSON.parse(readFileSync(BASELINE, "utf8")) as Record<string, string>;
 /** Forms still to be fixed. Lower it when forms are fixed; never raise it. */
-const OPEN = 2;
+const OPEN = 0;
 /** Two reasons this test can check. Any other reason is a sentence about that one form. */
 const DRAWN = "Draws a draft its parent keeps; every parent tells the guard.";
 const ONE_DIALOG = "One dialog from top to bottom, which watches its own fields.";

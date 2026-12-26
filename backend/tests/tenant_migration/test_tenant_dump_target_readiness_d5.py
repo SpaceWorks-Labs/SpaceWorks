@@ -1,5 +1,6 @@
 from cryptography.fernet import Fernet
 import pytest
+from django.db.models import QuerySet  # restored rows arrive raw, past the manager's guard
 from django.test import override_settings
 from django.utils import timezone
 
@@ -61,7 +62,7 @@ def _restored_encrypted_request(space, *, master_key):
             pk=request.pk,
             field="requester_contact_email",
         )
-        HardwareRequest.objects.filter(pk=request.pk).update(
+        QuerySet(HardwareRequest).filter(pk=request.pk).update(
             requester_name=name_envelope,
             requester_contact_email=email_envelope,
         )
@@ -86,7 +87,7 @@ def _restored_encrypted_request(space, *, master_key):
             pk=registration.pk,
             field="email",
         )
-        EventRegistration.objects.filter(pk=registration.pk).update(
+        QuerySet(EventRegistration).filter(pk=registration.pk).update(
             email=event_email_envelope,
             email_exact_hash=None,
             email_hash_generation=None,

@@ -7,6 +7,7 @@ from apps.operations.models import QrPrintBatch, QrPrintBatchItem
 from apps.operations.serializers import (
     AssetGenerateSerializer, EmptySerializer, QrPrintBatchCreateSerializer, QrPrintBatchItemCreateSerializer,
 )
+from apps.operations.views_qr_batch_bulk import MAX_BULK_ITEMS, QrPrintBatchBulkItemsSerializer
 from tests.inventory.qr_census_support_cx9_wp1r3c import operations, rows
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
 from tests.modules.switch_matrix_object_helpers import response_pair
@@ -28,7 +29,8 @@ BOUNDS = tuple((name, field_name, kind, value) for name, cls in INPUTS.items()
 
 
 def test_every_batch_writer_and_bounded_field_is_in_the_input_census():
-    assert {name for name, method in operations("batch") if method == "POST"} == set(INPUTS)
+    # The bulk route takes a list, so its bounds are read off the serializer below.
+    assert {name for name, method in operations("batch") if method == "POST"} == {*INPUTS, "qr-print-batch-items-bulk"}
     assert set(BOUNDS) == {
         ("asset-generate", "count", "min_value", 1),
         ("asset-generate", "count", "max_value", 200),
@@ -45,6 +47,14 @@ def test_every_batch_writer_and_bounded_field_is_in_the_input_census():
     }
     assert QrPrintBatch._meta.get_field("title").max_length == 200
     assert QrPrintBatchItem._meta.get_field("label_text").max_length == 255
+
+
+@pytest.mark.parametrize(("ids", "accepted"), [
+    ([1], True), ([9223372036854775807], True), (list(range(1, MAX_BULK_ITEMS + 1)), True),
+    ([], False), ([0], False), ([9223372036854775808], False), (list(range(1, MAX_BULK_ITEMS + 2)), False),
+])
+def test_the_bulk_item_list_is_bounded(ids, accepted):
+    assert QrPrintBatchBulkItemsSerializer(data={"product_ids": ids}).is_valid() is accepted
 
 
 @pytest.mark.parametrize("native", [False, True])

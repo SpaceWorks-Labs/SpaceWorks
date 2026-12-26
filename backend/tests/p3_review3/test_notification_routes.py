@@ -59,7 +59,7 @@ def assert_links(routes, bodies):
 
 def test_every_staff_destination_and_owner_content_has_a_local_route(routes, monkeypatch):
     home = routes.home
-    row = Bag(pk=17, makerspace=home, space=Bag(makerspace=home), space_id=8, status="pending",
+    row = Bag(pk=17, member_id=None, makerspace=home, space=Bag(makerspace=home), space_id=8, status="pending",
         state="revoked", decision_reason="", request_id=9, requested_label="custom", note="",
         label="Integration", resolution_note="", amount="10", currency="USD", due_at=None)
     term = Bag(membership=Bag(makerspace=home), membership_id=1, status="active")

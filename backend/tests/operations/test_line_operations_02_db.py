@@ -76,19 +76,21 @@ def test_top_borrowers_limits_output_and_uses_latest_saved_name():
 
 
 def test_machine_schedule_applies_window_before_limit():
-    from apps.machines.models import MachineServiceRequest
+    from apps.machines.models import MachineServiceRequest, MachineType, ServiceQueue
     from apps.operations.schedule import _machine_jobs
 
     space = make_space("operations-02-jobs")
     manager = make_member("operations-02-job-manager", space)
     now = timezone.now()
     old = now - timedelta(days=365)
+    machine_type = MachineType.objects.create(makerspace=space, name="Laser", slug="operations-02-laser")
+    queue = ServiceQueue.objects.create(makerspace=space, machine_type=machine_type, name="Queue")
     MachineServiceRequest.objects.bulk_create([
-        MachineServiceRequest(makerspace=space, requester=manager, title="Historical job",
+        MachineServiceRequest(makerspace=space, queue=queue, requester=manager, title="Historical job",
                               started_at=old, completed_at=old + timedelta(hours=1))
         for _ in range(501)
     ])
-    current = MachineServiceRequest.objects.create(makerspace=space, requester=manager, title="Current job",
+    current = MachineServiceRequest.objects.create(makerspace=space, queue=queue, requester=manager, title="Current job",
                                                    started_at=now)
     rows = _machine_jobs(manager, space, now - timedelta(hours=1), now + timedelta(hours=1))
     assert [row["id"] for row in rows] == [current.pk]
@@ -188,7 +190,7 @@ def test_api_client_create_rolls_back_if_the_audit_write_fails():
     with patch("apps.admin_api.api_client_views.audit.record", side_effect=RuntimeError("audit unavailable")):
         with pytest.raises(RuntimeError, match="audit unavailable"):
             client.post(reverse("admin-api-clients", args=[space.pk]), {
-                "label": "Example", "client_type": "server", "scopes": ["public:read"], "allowed_origins": [],
+                "label": "Example", "client_type": "server", "scopes": ["public:read"], "allowed_origins": ["https://example.test"],
             }, format="json")
     assert not ApiClient.objects.filter(makerspace=space).exists()
 
@@ -282,10 +284,11 @@ def test_scanner_activity_counts_only_scans_in_the_window():
     space.enabled_modules = sorted({*(space.enabled_modules or []), "scanner"})
     space.save(update_fields=["enabled_modules"])
     now = timezone.now()
+    actor = make_member("operations-02-scanner-manager", space)
     qr = QrCode.objects.create(makerspace=space, target_type="product", target_id=make_product(space).pk)
     for at in (now - timedelta(days=8), now, now + timedelta(days=8)):
         with patch("django.utils.timezone.now", return_value=at):
-            QrScanEvent.objects.create(makerspace=space, qr_code=qr, context="scanner_lookup")
+            QrScanEvent.objects.create(makerspace=space, qr_code=qr, actor=actor, context="scanner_lookup")
     scanner, = [row for row in build_module_operational_health(
         space.pk, date_range=(now - timedelta(days=1), now + timedelta(days=1)),
     ).records if row["module_key"] == "scanner"]
@@ -367,7 +370,7 @@ def test_archived_api_client_create_is_hidden_and_does_not_issue_a_secret():
     space.archived_at = timezone.now()
     space.save(update_fields=["archived_at"])
     response = authenticated_client(actor).post(reverse("admin-api-clients", args=[space.pk]), {
-        "label": "Hidden", "client_type": "server", "scopes": ["public:read"], "allowed_origins": [],
+        "label": "Hidden", "client_type": "server", "scopes": ["public:read"], "allowed_origins": ["https://example.test"],
     }, format="json")
     assert (response.status_code, response.data["code"]) == (404, "not_found")
     assert "client_secret" not in response.data
@@ -378,7 +381,8 @@ def test_archived_api_client_create_is_hidden_and_does_not_issue_a_secret():
 def test_space_manager_cannot_reactivate_a_client_with_privileged_scopes():
     space = make_space("operations-02-privileged-client")
     actor = make_member("operations-02-privileged-manager", space)
-    row, _ = ApiClient.issue(makerspace=space, label="Privileged", scopes=["legacy:v1"], client_type="server")
+    row, _ = ApiClient.issue(makerspace=space, label="Privileged", scopes=["legacy:v1"], client_type="server",
+                             allowed_origins=["https://example.test"])
     row.is_active = False
     row.save(update_fields=["is_active"])
     response = authenticated_client(actor).patch(reverse("admin-api-client", args=[row.pk]),

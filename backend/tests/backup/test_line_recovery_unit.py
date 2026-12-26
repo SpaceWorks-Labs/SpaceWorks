@@ -173,6 +173,8 @@ PLATFORM_KEY_READS = {
         "comparison only: refuses a tenant key that is the platform key",
     ("tenant_migration/tenant_dump_recipients.py", "_platform_recipient"):
         "canonicalises it for recipient_sets, which calls assert_not_retired before using it",
+    ("makerspaces/management/commands/setup_instance.py", "switch_backups_on"):
+        "presence only: a first install switches the nightly backup on when a key is set",
 }
 
 

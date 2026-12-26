@@ -91,6 +91,8 @@ def test_ending_a_use_locks_the_session_before_the_use():
 
 def test_tagging_a_machine_out_ends_its_supervised_uses():
     w, _, session, use = _session("b18r2-tag")
+    w.space.enabled_features = sorted({*w.space.enabled_features, "safety.tagout"})
+    w.space.save(update_fields=["enabled_features"])
     tagout.tag_out(w.machine, w.manager, "Guard is loose")
     session.refresh_from_db()
     use.refresh_from_db()
@@ -116,8 +118,9 @@ def test_a_member_reads_the_job_intake_while_the_public_site_is_off():
     from rest_framework.test import APIClient
     w, row, _ = build("b18r2-intake", "none", "accepted")
     from apps.makerspaces.models import MakerspaceMembership
+    from apps.accounts.models import User
     from tests.return_helpers import make_member
-    member = make_member("b18r2-intake-reader", w.space)
+    member = make_member("b18r2-intake-reader", w.space, membership_role="member", role=User.Role.REQUESTER)
     MakerspaceMembership.objects.filter(user=member, makerspace=w.space).update(status="active")
     w.space.public_site_enabled = False
     w.space.save(update_fields=["public_site_enabled"])

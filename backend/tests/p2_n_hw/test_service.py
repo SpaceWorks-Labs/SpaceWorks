@@ -1,5 +1,7 @@
 import pytest
 
+from apps.core.lock_order import lock_makerspaces
+
 from apps.machines.models import MachineType, ServiceQueue, MachineServiceRequest
 from apps.machines.notifications_p2_service import notify_service
 from apps.integrations.models_contract import NotificationEnvelope
@@ -31,6 +33,7 @@ def test_all_machine_service_coverage(equipment, printer, event, status):
         row.reprint_of = MachineServiceRequest.objects.create(makerspace=equipment.space, queue=row.queue,
             requester=equipment.owner, member=equipment.owner, title="Original", status="failed")
         row.save(update_fields=["reprint_of", "updated_at"])
+    lock_makerspaces((equipment.space.pk,), role="write")  # the workflow holds it before any row lock
     assert notify_service(row, event).scheduled
     envelopes = NotificationEnvelope.objects.filter(source_kind="machines.service")
     assert set(envelopes.values_list("audience", flat=True)) == {"requester", "staff"}

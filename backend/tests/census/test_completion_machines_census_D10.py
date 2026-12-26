@@ -5,6 +5,7 @@ import pytest
 from django.db import transaction
 
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspaces
 from apps.machines.models import Machine, MachineDowntime
 from apps.machines.models_tracking import MachineStatusEvent
 from apps.machines.status_tracking import change_status
@@ -33,6 +34,7 @@ def test_measured_status_command_from_every_live_pair(source, target, enabled):
     audits = AuditLog.objects.count()
     facts = MachineStatusEvent.objects.count()
     with transaction.atomic():
+        lock_makerspaces((w.space.pk,), role="write")  # the order every caller takes
         locked = Machine.objects.select_for_update().get(pk=machine.pk)
         assert change_status(locked, target, source="census", actor=w.actor, reason="D10 measured move") == []  # no booking to cancel here
     machine.refresh_from_db()
@@ -63,6 +65,7 @@ def test_measured_status_command_from_every_live_pair(source, target, enabled):
     # must nevertheless append no measured event, downtime period or audit.
     after = (MachineStatusEvent.objects.count(), list(periods.order_by("pk").values()), AuditLog.objects.count())
     with transaction.atomic():
+        lock_makerspaces((w.space.pk,), role="write")  # the order every caller takes
         locked = Machine.objects.select_for_update().get(pk=machine.pk)
         assert change_status(locked, target, source="census", actor=w.actor) == []
     assert (MachineStatusEvent.objects.count(), list(periods.order_by("pk").values()), AuditLog.objects.count()) == after

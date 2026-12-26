@@ -36,4 +36,6 @@ def test_only_the_bearer_locations_of_the_api_only_proxy_stay_silent():
     text = (ROOT / "deploy/nginx.api-only.conf").read_text(encoding="utf-8")
     silent = [line for line in re.findall(r"^    location [^\n]*\{\n.*?^    \}\n", text, re.M | re.S)
               if "access_log off;" in line]
-    assert len(silent) == 1 and r"\.ics" in silent[0]
+    # The calendar feeds and the one-use archive downloads: both carry the secret in the address.
+    assert len(silent) == 2 and r"\.ics" in silent[0]
+    assert silent[1].startswith("    location ~ ^/api/v1/(?:backups/(?:download|selfhost-moves)|data-exports/download)/ {")

@@ -60,13 +60,16 @@ def test_the_daily_auth_purge_runs_it():
     assert deleted["accounts.KnownNetwork"] == 1
 
 
-def test_account_deletion_removes_every_login_security_row(monkeypatch):
+def test_account_deletion_keeps_only_an_alert_that_can_still_undo_a_change():
     from apps.accounts import account_deletion_credentials
     user = person("retention-delete")
     now = timezone.now()
     KnownDevice.objects.create(user=user, device_hmac="6" * 64, last_verified_at=now)
     KnownNetwork.objects.create(user=user, granularity="ipv4_24", prefix_hmac="7" * 64, last_seen=now)
-    _alert(user, sent_days_ago=0, digest="e")
+    _alert(user, sent_days_ago=20, digest="e")
+    live = _alert(user, sent_days_ago=0, digest="f")
     account_deletion_credentials.revoke(user, now)
-    for model in (KnownDevice, KnownNetwork, SecurityAlert):
+    for model in (KnownDevice, KnownNetwork):
         assert not model.objects.filter(user=user).exists()
+    # Whoever asked for the deletion may not be the owner: the owner's link lives on until it expires.
+    assert list(SecurityAlert.objects.filter(user=user)) == [live]

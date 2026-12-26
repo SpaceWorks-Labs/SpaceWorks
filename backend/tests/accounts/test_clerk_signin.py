@@ -10,6 +10,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.accounts import social_jwt
 from apps.accounts.models import OidcBrowserAttempt, User
 from apps.accounts.models_login_methods import PlatformLoginMethods
 from apps.accounts.models_oidc import enabled_providers, redirect_provider_for_slug
@@ -117,6 +118,7 @@ def test_unknown_key_is_refused_and_jwks_rotation_is_picked_up(monkeypatch):
     started = begin()
     idp.token = id_token(row, started.data["nonce"], kid="rotated-key")
     assert finish(started).status_code == 401  # kid not in the key set
+    monkeypatch.setattr(social_jwt, "_may_refetch", lambda cache_key: True)  # the 30 s between two fetches are over
     idp.keys = [jwk("rotated-key")]  # Clerk rotated: the refresh fetch finds the new key
     started = begin()
     idp.token = id_token(row, started.data["nonce"], kid="rotated-key")

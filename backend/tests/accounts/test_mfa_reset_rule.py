@@ -209,6 +209,6 @@ def test_an_organization_seat_still_protects_the_account_while_paused(spaces, se
     root = User.objects.create_superuser("reset-org-root", password=PASSWORD)
     assert mfa_reset.rule_for(root, person, a) == mfa_reset.RULE_SUPERADMIN
     if seat == "granted":
-        MakerspaceMembership.staff_tracks.filter(user=person).delete()
+        MakerspaceMembership.staff_tracks.filter(user=person).update(status="revoked")
         assert staff_identity.has_elevated_authority(person)  # two-step sign-in stays required
         assert rbac.can(person, rbac.Action.MANAGE_EVENTS, b.pk) is (standing == "approved")  # nothing is granted

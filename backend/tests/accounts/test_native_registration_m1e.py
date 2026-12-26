@@ -134,8 +134,8 @@ def test_every_kind_of_registration_edit_emits_a_control_audit(client, edit):
     if edit == "revoked":
         assert row.revoked_at is not None
         assert AuditLog.objects.filter(actor=actor, action="native_app.revoked", target_id=str(row.pk)).exists()
-    elif edit == "revoked_at":
-        assert row.revoked_at is not None
+    elif edit == "revoked_at":  # an approved app never carries a revocation stamp; only revoking sets one
+        assert row.status == "approved" and row.revoked_at is None
     elif edit == "makerspace":
         assert str(row.makerspace_id) == data[edit]
     elif edit == "approved_by":

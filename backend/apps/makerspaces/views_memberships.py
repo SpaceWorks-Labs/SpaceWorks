@@ -154,16 +154,22 @@ class MemberWaiverView(APIView):
                          **({"accepted_at": membership.waiver_accepted_at} if accepted and membership.waiver_accepted_at else {})})
 
 
+class WaiverAcceptRequestSerializer(serializers.Serializer):
+    # The version the member was shown; a newer published one is refused with 409.
+    version = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+
+
 class MemberWaiverAcceptView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
         summary="Accept the current member waiver",
-        request=None, tags=["Memberships"], responses={200: inline_serializer("WaiverAcceptResponse", {"accepted": serializers.BooleanField(), "version": serializers.CharField(allow_null=True)}), **ERRORS})
+        request=WaiverAcceptRequestSerializer, tags=["Memberships"], responses={200: inline_serializer("WaiverAcceptResponse", {"accepted": serializers.BooleanField(), "version": serializers.CharField(allow_null=True)}), **ERRORS})
     def post(self, request, makerspace_id):
         if not active_user(request.user):
             raise PermissionDenied()
         membership = _membership(request.user, makerspace_id)
-        version = request.data.get("version")
-        membership, waiver = accept_waiver(membership, version=None if version is None else str(version))
+        body = WaiverAcceptRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        membership, waiver = accept_waiver(membership, version=body.validated_data.get("version"))
         return Response({"accepted": waiver is not None, "version": waiver.version if waiver else None})

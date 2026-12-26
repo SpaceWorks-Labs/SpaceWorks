@@ -42185,6 +42185,10 @@ export type WaiverAcceptance = {
   "accepted_at": string;
 };
 
+export type WaiverAcceptRequest = {
+  "version"?: string | null;
+};
+
 export type WaiverAcceptResponse = {
   "accepted": boolean;
   "version": string | null;

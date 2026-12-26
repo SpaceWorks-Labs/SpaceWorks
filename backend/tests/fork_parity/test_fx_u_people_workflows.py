@@ -188,6 +188,8 @@ def test_new_whatsapp_delivery_replaces_an_expired_probe():
     from apps.integrations.messaging.correlation import claim_canonical_probe
     from apps.integrations.messaging.locks import lock_whatsapp_sender
     from apps.integrations.models import MessagingRecipientCorrelation
+    from apps.integrations.models_contract import NotificationDelivery
+    from apps.integrations.reminder_routing import lock_delivery_envelopes
     from django.db import transaction
     from tests.integrations.reconciliation_helpers import delivery
 
@@ -204,6 +206,7 @@ def test_new_whatsapp_delivery_replaces_an_expired_probe():
     )
     with transaction.atomic():
         lock_whatsapp_sender(sender_key)
+        lock_delivery_envelopes(NotificationDelivery.objects.filter(pk=new.pk))  # as both callers do
         assert claim_canonical_probe(new) == "probe"
     probe.refresh_from_db()
     assert probe.probe_notification_delivery_id == new.pk
@@ -489,6 +492,7 @@ def test_passkey_remove_audit_identifies_one_of_two_credentials(origins):
 def test_merging_a_duplicate_community_membership_cancels_its_term_and_debt(renewal_setup):
     from django.db import transaction
     from apps.accounts import account_merge_walk
+    from apps.core.lock_order import lock_makerspace
     from apps.makerspaces.membership_renewal_charges import raise_renewal
     from apps.payments.models import Payment
 
@@ -500,6 +504,7 @@ def test_merging_a_duplicate_community_membership_cancels_its_term_and_debt(rene
     planned = plan[("makerspaces.MakerspaceMembership", "user_id")]["pending_charge_cancellations"]
     assert [item["id"] for item in planned] == [str(charge.pk)]
     with transaction.atomic():
+        lock_makerspace(space.pk, role="write")  # as the merge does before it walks the rows
         assert account_merge_walk.revoke_loser(MakerspaceMembership, loser, actor=survivor)
     term.refresh_from_db()
     charge.refresh_from_db()

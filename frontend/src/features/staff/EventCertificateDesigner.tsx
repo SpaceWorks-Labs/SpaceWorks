@@ -110,7 +110,7 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
     <ConfirmDialog open={switchTo !== null} tone="danger" title={t`Discard unsaved changes to this design?`}
       message={t`Your edits to this design are lost if you switch to another certificate kind now.`} confirmLabel={t`Discard and switch`}
       cancelLabel={t`Keep editing`} onCancel={() => setSwitchTo(null)} onConfirm={() => { if (switchTo !== null) setKind(switchTo); setSwitchTo(null); }} />
-    <SignatoriesPanel eventId={eventId} />
+    <SignatoriesPanel makerspaceId={makerspaceId} eventId={eventId} />
     <BulkCertificates eventId={eventId} />
   </section>;
 }

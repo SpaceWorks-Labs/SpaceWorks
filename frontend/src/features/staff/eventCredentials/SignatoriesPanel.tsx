@@ -7,6 +7,7 @@ import { useSignatories, useSignatoryCandidates, useUploadSignature, type Signat
 import { ActionControl, ErrorBlock } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
+import { UnitLimitNote, useUnitLimited } from "../units/unitLimit";
 
 function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove, busy }: { eventId: number; slot: number;
   row?: Signatory; approvalRequired: boolean; onSave: (input: SignatoryInput) => void; onRemove: () => void; busy: boolean }) {
@@ -52,7 +53,8 @@ function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove,
 }
 
 /** Up to three signatories, and the optional rule that each must approve a design before it is issued. */
-export function SignatoriesPanel({ eventId }: { eventId: number }) {
+export function SignatoriesPanel({ makerspaceId, eventId }: { makerspaceId: number; eventId: number }) {
+  const unitLimited = useUnitLimited(makerspaceId); // the approval rule covers the whole event
   const { query, save, remove, policy } = useSignatories(eventId);
   const busy = save.isPending || remove.isPending || policy.isPending;
   const error = save.error || remove.error || policy.error;
@@ -63,8 +65,9 @@ export function SignatoriesPanel({ eventId }: { eventId: number }) {
     <div className="mt-3 grid gap-4">
       <p className="text-sm text-muted">{t`Add up to three people whose signature prints on certificates, then place a signature layer in the design. Their name, title and signature are fixed into each certificate when it is issued.`}</p>
       {state ? <label className="flex min-h-11 items-start gap-3 text-sm">
-        <input type="checkbox" className="mt-1 h-5 w-5" checked={state.approval_required} disabled={busy} onChange={(event) => policy.mutate(event.target.checked)} />
+        <input type="checkbox" className="mt-1 h-5 w-5" checked={state.approval_required} disabled={busy || unitLimited} onChange={(event) => policy.mutate(event.target.checked)} />
         <span><span className="font-semibold text-ink">{t`Signatories must approve the design.`}</span> {t` Certificates that print a signature wait until that signatory approves the design they appear on. Each signatory gets a notice and approves from their member area.`}</span></label> : null}
+      {state && unitLimited ? <UnitLimitNote /> : null}
       {!state ? query.error ? <ErrorBlock error={query.error} onRetry={() => void query.refetch()} /> : <LogoLoader label={t`Loading signatories…`} size={48} className="min-h-24 py-3" />
         : [1, 2, 3].map((slot) => <SignatoryForm key={slot} eventId={eventId} slot={slot} row={state.signatories.find((row) => row.slot === slot)}
         approvalRequired={state.approval_required} busy={busy} onSave={(input) => save.mutate(input)} onRemove={() => remove.mutate(slot)} />)}

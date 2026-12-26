@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignatoriesPanel } from './SignatoriesPanel';
 import { staffRequest } from '../../../lib/api';
 import type { SignatoryState } from './signatoryApi';
+import { useUnitLimited } from '../units/unitLimit';
+
+vi.mock('../units/unitLimit', async original => ({ ...await original<typeof import('../units/unitLimit')>(), useUnitLimited: vi.fn(() => false) }));
 
 vi.mock('../../../lib/api', async original => ({ ...await original<typeof import('../../../lib/api')>(), staffRequest: vi.fn() }));
 
@@ -20,7 +23,7 @@ function mount(initial: SignatoryState | Error) {
     }
     return { ...state({ approval_required: true }) } as never;
   });
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SignatoriesPanel eventId={42} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SignatoriesPanel makerspaceId={3} eventId={42} /></QueryClientProvider>);
 }
 const open = () => { const d = document.querySelector('details')!; d.open = true; };
 
@@ -87,5 +90,16 @@ describe('SignatoriesPanel (EP-46)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Signatories are unavailable.');
     // Decision 2194: blank forms would save over people who are there but did not load.
     expect(screen.queryByRole('button', { name: /^Save signatory/ })).toBeNull();
+  });
+});
+
+describe('SignatoriesPanel for staff limited to one unit (decision 2237)', () => {
+  it('keeps the event-wide approval switch off limits and says why', async () => {
+    vi.mocked(useUnitLimited).mockReturnValue(true);
+    mount(state());
+    open();
+    const box = await screen.findByRole('checkbox', { name: /Signatories must approve/ });
+    expect(box).toBeDisabled();
+    expect(screen.getByRole('note').textContent).toContain('limited to one unit');
   });
 });

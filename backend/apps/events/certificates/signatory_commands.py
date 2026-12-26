@@ -9,6 +9,7 @@ from apps.events import unit_scope
 from apps.audit.services import record
 from apps.events.credentials.errors import ProgrammeConflict
 
+from apps.makerspaces.member_unit_scope import require_space_wide
 from .signatories import approval_required, current_designs, design_status, printed_slots
 
 logger = logging.getLogger(__name__)
@@ -94,6 +95,8 @@ def set_approval_required(event, *, actor, required):
     from .models import EventCertificatePublicationPolicy
     from .signatory_models import EventCertificateSignatory
     event = _locked(event, actor)
+    if EventCertificatePublicationPolicy.objects.filter(event=event, signatory_approval_required=True).exists() != required:
+        require_space_wide(actor, event.makerspace_id, unit_scope.ACTION)  # the event-wide switch (2237)
     if required and EventCertificateSignatory.objects.filter(event=event, member__isnull=True).exists():
         raise ValidationError({"required": gettext("Choose an account for every signatory before requiring approval.")})
     policy, created = EventCertificatePublicationPolicy.objects.select_for_update().get_or_create(event=event)

@@ -11,6 +11,7 @@ import { StaffBookingAvailability } from "./StaffBookingAvailability";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { machineAccessText } from "./eventEquipment/machineLinkErrors";
 import { PagePager } from "../../components/ui";
+import { instantOrText, unreadableDate } from "../../lib/format";
 import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Request = <Result>(url: string, init: RequestInit) => Promise<Result>;
@@ -65,7 +66,7 @@ function ReplacementForm({ room, makerspaceId, eventId, expectedBookingId, curre
   const ticket = useRef(0);
   const machine = workshopLinkId !== undefined;
   const unconfirm = () => { ticket.current += 1; setConfirmation(null); setMessage(""); };
-  const slot = () => ({ member_id: Number(memberId), starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString() });
+  const slot = () => ({ member_id: Number(memberId), starts_at: instantOrText(start), ends_at: instantOrText(end) });
   async function act() {
     const mine = ++ticket.current;
     setPending(true); setMessage("");
@@ -98,7 +99,7 @@ function ReplacementForm({ room, makerspaceId, eventId, expectedBookingId, curre
     <StaffBookingAvailability spaceId={room.id} start={start} end={end} />
     {confirmation ? <StaffPriceConfirmation confirmation={confirmation} approval={room.approval_mode === "approve"} machine={machine} /> : null}
     {message ? <p className="text-sm text-danger" role="alert">{message}</p> : null}
-    <button type="button" className="desk-button w-fit" disabled={pending || !memberId || !start || !end} onClick={() => { void act(); }}>
+    <button type="button" className="desk-button w-fit" disabled={pending || !memberId || !start || !end || unreadableDate(start) || unreadableDate(end)} onClick={() => { void act(); }}>
       {confirmation ? t`Confirm price and replace booking` : t`Review price`}</button>
   </div>;
 }

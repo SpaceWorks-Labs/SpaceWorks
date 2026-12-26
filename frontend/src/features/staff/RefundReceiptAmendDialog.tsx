@@ -3,6 +3,8 @@ import { useState } from "react";
 import { FlowLayout } from "../../components/layouts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../components/ui";
+import { DateBox } from "../../components/ui/DateBox";
+import { instantOrText } from "../../lib/format";
 import { amendRefund, invalidatePaymentViews, SETTLEMENT_METHODS, type RefundRow } from "./paymentsApi";
 
 export function RefundReceiptAmendDialog({ makerspaceId, paymentId, refund, onClose }: {
@@ -18,7 +20,7 @@ export function RefundReceiptAmendDialog({ makerspaceId, paymentId, refund, onCl
   });
   const mutation = useMutation({
     mutationFn: () => amendRefund(makerspaceId, paymentId, refund.id, {
-      method, reference, refunded_at: new Date(date).toISOString(),
+      method, reference, refunded_at: instantOrText(date),
     }),
     onSuccess: () => { invalidatePaymentViews(client, makerspaceId); onClose(); },
   });
@@ -33,7 +35,7 @@ export function RefundReceiptAmendDialog({ makerspaceId, paymentId, refund, onCl
         {SETTLEMENT_METHODS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></Field>
       <Field label={t`Refund reference`}><input className="desk-input" maxLength={64} value={reference} onChange={(event) => setReference(event.target.value)} /></Field>
-      <Field label={t`Returned at`}><input className="desk-input" type="datetime-local" required value={date} onChange={(event) => setDate(event.target.value)} /></Field>
+      <Field label={t`Returned at`}><DateBox className="desk-input" type="datetime-local" required value={date} onChange={(event) => setDate(event.target.value)} /></Field>
       {mutation.error ? <p role="alert" className="text-danger">{mutation.error.message}</p> : null}
     </form>
   </>} />;

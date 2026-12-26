@@ -26,6 +26,8 @@ SAME_OWNER_SUFFIXES = ("_scope_guard", "_rg_guard", "_tenant_guard", "_owner_gua
 # The tenant's PII fence must be open or owned by this operation, exactly as for any write.
 PII_FENCE_SUFFIXES = ("_pii_fence_guard", "_document_fence", "_phone_fence", "_pii_fence")
 FACTS_IN_THE_ROW = {
+    "events_certificate_fill_event": "fills a missing event from the registration; an archived row names it",
+    "presence_session_fill_account": "fills a missing account from the member; an archived row names it",
     "booking_website_integrity": "a section or picture belongs to its page's resource",
     "event_payout_parent_lock": "locks the parent obligation; refuses nothing",
     "event_search_vector_trg_fn": "computes a search column",

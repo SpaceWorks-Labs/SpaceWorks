@@ -76,7 +76,7 @@ def test_walk_no_insert_guard_reads_a_table_restored_after_its_own():
 
 def test_a_closed_judging_round_comes_back(settings, monkeypatch, tmp_path):
     world = pairwise_world(settings, monkeypatch, projects=3, judges=1)
-    pairwise = pairwise_round(world, min_reviews=1)
+    pairwise = pairwise_round(world, min_reviews=3)
     judge_command(world, 0, "next", pairwise)
     judge_command(world, 0, "next", pairwise)
     judge_command(world, 0, "compare", pairwise, outcome="current")
@@ -123,7 +123,7 @@ def test_an_expired_project_file_comes_back_with_its_reservation(settings, monke
         original_filename="rover.png", extension="png", subtype="png", declared_mime="image/png", declared_bytes=1,
         effective_cap=1, actual_bytes=1, canonical_mime="image/png", uploaded_by=world.manager, sha256="a" * 64,
         staging_key=f"b16/{token}/s", verification_key=f"b16/{token}/v", object_key=f"b16/{token}/o",
-        state="ready", ready_at=now, scan_status="skipped", expires_at=now + timedelta(hours=1))
+        state="ready", ready_at=now, scan_status="skipped", expires_at=now + timedelta(hours=1), reserved_bytes=0)
     _model("SnapshotAsset").objects.create(snapshot=snapshot, asset=asset)
     _model("EventAssetObligation").objects.create(
         asset_uuid=asset.public_id, asset_label="events.SubmissionAsset", asset_id_snapshot=asset.pk,
@@ -159,6 +159,7 @@ def test_a_correction_followed_by_another_check_in_comes_back(tmp_path):
     person = register(event, email="corrected@example.test")
     scan = EventCheckInEvent.objects.create(event=event, makerspace=space, registration=person, source="legacy")
     manager = make_staff(space)
+    EventRegistration.objects.filter(pk=person.pk).update(attendance_revision=1)  # as the correction saves it
     correction = EventAttendanceCorrection.objects.create(
         event=event, registration=person, attendance_revision=1, invalidated_through_checkin_id=scan.pk, actor=manager)
     EventRegistration.objects.filter(pk=person.pk).update(status="attended", attendance_revision=2)

@@ -191,6 +191,12 @@ PRODUCTION_ALLOWLIST = {
              "A backup refused because its space is closed still records that it failed."),
             ("backup/services_archive_failures.py", "_commit_archive_failed", "INSERT", AUDIT_TABLE,
              "The failure is recorded for a space that is closed, paused or moving."),
+            ("backup/views_drills.py", "post", "INSERT", AUDIT_TABLE,
+             "A drill only reads the space's backup, so its request is recorded for a paused or archived space too; "
+             "the view's gate refuses a frozen one."),
+            *(("makerspaces/storage_reservation_uploads.py", step, "UPDATE", "makerspaces_storagequotareservation",
+               "A purged space has no row left to admit and only its receipt goes on; `_lock_space` admits a living one.")
+              for step in ("_claim_upload", "_finish_upload")),
             ("backup/services_access.py", "_claim_download", "UPDATE", "backup_backuparchive",
              "Spending a download link changes the archive row only, never the space."),
             ("backup/services_access.py", "_claim_download", "INSERT", AUDIT_TABLE,

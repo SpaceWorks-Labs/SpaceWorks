@@ -164,7 +164,7 @@ def reissue_card(actor, card, *, reason):
 
 def reissue_locked(actor, card, *, reason):
     """Rotate the QR and verify token of a live card, keeping its number. `reason` is audit meta only."""
-    lock_makerspaces((card.makerspace_id,), role="write")
+    lock_makerspaces((card.makerspace_id,), role="write", serialize=True)  # the strength revoke_qr_code needs
     card = MemberCard.objects.select_for_update().get(pk=card.pk)
     if not card.is_active:
         raise PermissionDenied(gettext("A revoked card cannot be reissued; issue a new one."))
@@ -268,6 +268,7 @@ def record_print(actor, cards, *, desk_print_operation=None):
 def resolve(actor, makerspace, payload):
     """Audit identified scans, including scans of inactive and revoked cards."""
     _require(actor, rbac.Action.SCAN_MEMBER_CARDS, makerspace.pk)
+    lock_makerspaces((makerspace.pk,), role="write")
     from apps.card_designs.scan import desk_payload_for
     payload = desk_payload_for(makerspace, payload)
     qr = QrCode.objects.filter(
@@ -278,9 +279,7 @@ def resolve(actor, makerspace, payload):
     card = MemberCard.objects.select_related("membership__user").filter(pk=qr.target_id, makerspace=makerspace).first()
     require_user_in_scope(actor, makerspace.pk, getattr(card.membership if card else None, "user_id", None),
                           rbac.Action.SCAN_MEMBER_CARDS)
-    QrScanEvent.objects.create(
-        makerspace=makerspace, qr_code=qr, actor=actor, context=QrScanEvent.Context.MEMBER_LOOKUP
-    )
+    QrScanEvent.objects.create(makerspace=makerspace, qr_code=qr, actor=actor, context=QrScanEvent.Context.MEMBER_LOOKUP)
     outcome = "ok"
     if qr.status != QrCode.Status.ACTIVE:
         outcome = "revoked"

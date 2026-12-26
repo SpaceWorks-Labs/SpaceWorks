@@ -82,7 +82,8 @@ describe("Help links on staff sub-screens", () => {
 
 describe("Help links mounted in real staff screens", () => {
   it("the price-drop dialog links the price-drop refunds article", () => {
-    inStaff(<PriceDropDialog report={{ count: 1, truncated: false, items: [], totals: [{ currency: "INR", difference: "50.00" }] }}
+    inStaff(<PriceDropDialog report={{ count: 1, truncated: false, items: [], totals: [{ currency: "INR", difference: "50.00" }],
+      other_currency: { count: 0, currencies: [], items: [] }, not_covered: { count: 0, items: [] } }}
       onConfirm={() => {}} onClose={() => {}} />);
     expect(screen.getByRole("link", { name: /Help with lowering a price/ })).toHaveAttribute("href", "/m/tinkerspace/help/finance/price-drop-refunds");
   });
@@ -93,7 +94,8 @@ describe("Help links mounted in real staff screens", () => {
   });
 
   it("the same dialog outside the staff workspace shows no Help link", () => {
-    render(<PriceDropDialog report={{ count: 0, truncated: false, items: [], totals: [] }} onConfirm={() => {}} onClose={() => {}} />);
+    render(<PriceDropDialog report={{ count: 0, truncated: false, items: [], totals: [],
+      other_currency: { count: 0, currencies: [], items: [] }, not_covered: { count: 0, items: [] } }} onConfirm={() => {}} onClose={() => {}} />);
     expect(screen.queryByRole("link")).toBeNull();
   });
 });

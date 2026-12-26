@@ -2,44 +2,21 @@ import { t } from "@lingui/core/macro";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useContext } from "react";
 
+import type { PriceDropItem as PriceDropItemWire, PriceDropLeftOut, PriceDropPreview,
+  PriceDropReport as PriceDropReportWire } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 import { capabilityOn } from "../../../lib/features";
+import type { Refine } from "../../../lib/wireTypes";
 
 /** Lane L24 (#163A): lowering a price after people paid opens a staff-approved refund case per paid item. */
 export const PRICE_DROP_FEATURE = "charges.price_drop_refunds";
 
-export type PriceDropItem = {
-  area: "bookings" | "events" | "machines" | "membership";
-  item_type: string;
-  item_id: number;
-  label: string;
-  starts_at: string | null;
-  /** The clock `starts_at` is read on: the event's own, else the space's. */
-  timezone?: string;
-  payment_id: number;
-  currency: string;
-  paid: string;
-  before: string;
-  after: string;
-  difference: string;
-  case_id: number | null;
-};
+export type PriceDropItem = Refine<PriceDropItemWire, { area: "bookings" | "events" | "machines" | "membership" }>;
+
+export type PriceDropReport = Refine<PriceDropReportWire, { items: PriceDropItem[] }>;
 
 /** A paid item no refund case opens for: what it is, and the payment to look at. */
-export type PriceDropLeftOut = {
-  item_type: string; item_id: number; label: string; payment_id: number; currency: string; amount: string;
-};
-
-export type PriceDropReport = {
-  count: number;
-  truncated: boolean;
-  items: PriceDropItem[];
-  totals: { currency: string; difference: string }[];
-  /** Paid items in another currency than today's price: never compared, no case opens by itself. */
-  other_currency?: { count: number; currencies: string[]; items: PriceDropLeftOut[] };
-  /** Money above the new price that sits on a ticket change's own charge: no case covers it. */
-  not_covered?: { count: number; items: PriceDropLeftOut[] };
-};
+export type { PriceDropLeftOut };
 
 type SpaceFlags = { id: number; enabled_modules?: string[]; enabled_features?: string[] };
 
@@ -67,7 +44,7 @@ export function usePriceDropOn(makerspaceId?: number): boolean {
 export async function previewPriceDrop(path: string, method: string, body: unknown): Promise<PriceDropReport | null> {
   const url = `${path}${path.includes("?") ? "&" : "?"}price_drop_preview=1`;
   try {
-    const result = await staffRequest<{ price_drop: PriceDropReport }>(url, { method, body: JSON.stringify(body) });
+    const result = await staffRequest<Refine<PriceDropPreview, { price_drop: PriceDropReport }>>(url, { method, body: JSON.stringify(body) });
     return result.price_drop;
   } catch {
     // 404 switched off, 400 invalid, 409 frozen, or offline: nothing to preview. The real save

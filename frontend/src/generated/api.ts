@@ -29599,6 +29599,60 @@ export type PriceDiscount = {
 
 export type PriceDiscountAudienceEnum = "all_members" | "plan" | "member";
 
+export type PriceDropItem = {
+  "area": string;
+  "item_type": string;
+  "item_id": number;
+  "label": string;
+  "starts_at": string | null;
+  "timezone": string;
+  "payment_id": number;
+  "currency": string;
+  "paid": string;
+  "before": string;
+  "after": string;
+  "difference": string;
+  "case_id": number | null;
+};
+
+export type PriceDropLeftOut = {
+  "item_type": string;
+  "item_id": number;
+  "label": string;
+  "payment_id": number;
+  "currency": string;
+  "amount": string;
+};
+
+export type PriceDropNotCovered = {
+  "count": number;
+  "items": Array<PriceDropLeftOut>;
+};
+
+export type PriceDropOtherCurrency = {
+  "count": number;
+  "currencies": Array<string>;
+  "items": Array<PriceDropLeftOut>;
+};
+
+export type PriceDropPreview = {
+  "price_drop": PriceDropReport;
+};
+
+export type PriceDropReport = {
+  "count": number;
+  "truncated": boolean;
+  "items": Array<PriceDropItem>;
+  "totals": Array<PriceDropTotal>;
+  "other_currency": PriceDropOtherCurrency;
+  "not_covered": PriceDropNotCovered;
+};
+
+export type PriceDropTotal = {
+  "currency": string;
+  "difference": string;
+};
+
 export type PriceLeftStanding = {
   "old_price": string;
   "new_price": string;
@@ -38528,7 +38582,7 @@ export type StaffCardReason = {
   "reason"?: StaffCardReasonReasonEnum;
 };
 
-export type StaffCardReasonReasonEnum = "left" | "lost" | "stolen" | "damaged" | "revoked" | "other" | "staff_access_ended" | "roles_changed" | "access_revocation_retry";
+export type StaffCardReasonReasonEnum = "left" | "lost" | "stolen" | "damaged" | "revoked" | "other" | "staff_access_ended" | "roles_changed" | "access_revocation_retry" | "account_restricted";
 
 export type StaffCardRole = {
   "slug": string;

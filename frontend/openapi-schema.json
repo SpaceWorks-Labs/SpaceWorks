@@ -26626,7 +26626,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: {items, count, truncated, totals}}` -- the paid, not-yet-used items whose price would drop and the difference a refund case would open for. 404 while the switch is off."
+                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: ...}` instead of the saved row: the paid, not-yet-used items whose price would drop, the difference a refund case would open for, and what no case covers. 404 while the switch is off."
                     }
                 ],
                 "tags": [
@@ -26667,7 +26667,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Ticket"
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/Ticket"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PriceDropPreview"
+                                        }
+                                    ]
                                 }
                             }
                         },
@@ -27075,7 +27082,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: {items, count, truncated, totals}}` -- the paid, not-yet-used items whose price would drop and the difference a refund case would open for. 404 while the switch is off."
+                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: ...}` instead of the saved row: the paid, not-yet-used items whose price would drop, the difference a refund case would open for, and what no case covers. 404 while the switch is off."
                     }
                 ],
                 "tags": [
@@ -27116,7 +27123,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/EventAdminWithOffers"
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/EventAdminWithOffers"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PriceDropPreview"
+                                        }
+                                    ]
                                 }
                             }
                         },
@@ -138986,7 +139000,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: {items, count, truncated, totals}}` -- the paid, not-yet-used items whose price would drop and the difference a refund case would open for. 404 while the switch is off."
+                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: ...}` instead of the saved row: the paid, not-yet-used items whose price would drop, the difference a refund case would open for, and what no case covers. 404 while the switch is off."
                     }
                 ],
                 "tags": [
@@ -139028,7 +139042,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MachineTypePricing"
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/MachineTypePricing"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PriceDropPreview"
+                                        }
+                                    ]
                                 }
                             }
                         },
@@ -149130,7 +149151,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: {items, count, truncated, totals}}` -- the paid, not-yet-used items whose price would drop and the difference a refund case would open for. 404 while the switch is off."
+                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: ...}` instead of the saved row: the paid, not-yet-used items whose price would drop, the difference a refund case would open for, and what no case covers. 404 while the switch is off."
                     }
                 ],
                 "tags": [
@@ -149171,7 +149192,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PricingDefault"
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/PricingDefault"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PriceDropPreview"
+                                        }
+                                    ]
                                 }
                             }
                         },
@@ -150040,7 +150068,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: {items, count, truncated, totals}}` -- the paid, not-yet-used items whose price would drop and the difference a refund case would open for. 404 while the switch is off."
+                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: ...}` instead of the saved row: the paid, not-yet-used items whose price would drop, the difference a refund case would open for, and what no case covers. 404 while the switch is off."
                     },
                     {
                         "in": "path",
@@ -150104,7 +150132,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PriceOverrideCard"
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/PriceOverrideCard"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PriceDropPreview"
+                                        }
+                                    ]
                                 }
                             }
                         },
@@ -213864,7 +213899,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: {items, count, truncated, totals}}` -- the paid, not-yet-used items whose price would drop and the difference a refund case would open for. 404 while the switch is off."
+                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: ...}` instead of the saved row: the paid, not-yet-used items whose price would drop, the difference a refund case would open for, and what no case covers. 404 while the switch is off."
                     }
                 ],
                 "tags": [
@@ -213905,7 +213940,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MembershipPlan"
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/MembershipPlan"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PriceDropPreview"
+                                        }
+                                    ]
                                 }
                             }
                         },
@@ -243750,7 +243792,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: {items, count, truncated, totals}}` -- the paid, not-yet-used items whose price would drop and the difference a refund case would open for. 404 while the switch is off."
+                        "description": "Preview only (needs `charges.price_drop_refunds`): run the save, roll it back, and return `{price_drop: ...}` instead of the saved row: the paid, not-yet-used items whose price would drop, the difference a refund case would open for, and what no case covers. 404 while the switch is off."
                     }
                 ],
                 "tags": [
@@ -243791,7 +243833,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/BookableSpaceAdmin"
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/BookableSpaceAdmin"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PriceDropPreview"
+                                        }
+                                    ]
                                 }
                             }
                         },
@@ -282783,7 +282832,7 @@
         "/api/v1/member/archived-payments": {
             "get": {
                 "operationId": "api_v1_member_archived_payments_list",
-                "description": "Lists archived makerspaces where the caller retains an active membership and has payment history available to read or settle.",
+                "description": "Lists archived makerspaces where the caller is or was a member and has payment history available to read or settle.",
                 "summary": "Discover the caller's archived makerspace payments",
                 "tags": [
                     "Payments"
@@ -327438,7 +327487,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/my-usage": {
             "get": {
                 "operationId": "api_v1_member_makerspaces_my_usage_retrieve",
-                "description": "Non-payment usage requires an active membership and the membership module, like member activity. Otherwise eligible callers receive payments only. Payment totals follow member_may_see_own_charges and remain visible with membership and payment rail modules disabled. Revoked memberships are refused. All data is filtered by the authenticated user; no member id is accepted. Loan counts represent handovers, deduplicating direct loans' linked workflow requests; monthly returns count ReturnEvents by event time, including partial returns. Legacy direct returns without events use returned_at; quantities are not inferred. Machine hours are attributed MachineUsageEntry hours only; unknown historical attribution is excluded. Booking counts exclude cancelled reservations.",
+                "description": "Non-payment usage requires an active membership and the membership module, like member activity. Otherwise eligible callers receive payments only. Payment totals follow member_may_see_own_charges and remain visible with membership and payment rail modules disabled. A former member gets the payment totals of their own charges and nothing else. All data is filtered by the authenticated user; no member id is accepted. Loan counts represent handovers, deduplicating direct loans' linked workflow requests; monthly returns count ReturnEvents by event time, including partial returns. Legacy direct returns without events use returned_at; quantities are not inferred. Machine hours are attributed MachineUsageEntry hours only; unknown historical attribution is excluded. Booking counts exclude cancelled reservations.",
                 "summary": "Retrieve only the caller's personal usage charts",
                 "parameters": [
                     {
@@ -328815,7 +328864,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/payments": {
             "get": {
                 "operationId": "api_v1_member_makerspaces_payments_retrieve",
-                "description": "Active memberships and account-only charge owners may read their own history. A revoked member reapplying through an approved admission may read only that application's pending admission charge; previous membership debt stays refused. Supply page=1 for a 24-row page. Omitting page returns the legacy array.",
+                "description": "Active members, former members (also removed ones) and account-only charge owners may read their own history. A former member gets their own charges only. The pending charge of a new application is listed while that application is approved and open. Supply page=1 for a 24-row page. Omitting page returns the legacy array.",
                 "summary": "List the caller's payment history",
                 "parameters": [
                     {
@@ -328899,7 +328948,7 @@
                                 }
                             }
                         },
-                        "description": "No active membership and no charge here."
+                        "description": "No active membership and no own charge here."
                     },
                     "404": {
                         "content": {
@@ -329281,7 +329330,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/payments/{payment_id}/refund-request": {
             "post": {
                 "operationId": "api_v1_member_makerspaces_payments_refund_request_create",
-                "description": "Same access as your payment history. Opens a refund case for staff to decide; no money moves until staff approve it. If the space already owes you something on this charge under its cancellation policy, your reason is added to that case. Loan deposits are released by staff when the loan closes and cannot be requested here.",
+                "description": "For active members and account-only charge owners; a former member asks the space. Opens a refund case for staff to decide; no money moves until staff approve it. If the space already owes you something on this charge under its cancellation policy, your reason is added to that case. Loan deposits are released by staff when the loan closes and cannot be requested here.",
                 "summary": "Ask for a refund on one of your paid charges",
                 "parameters": [
                     {
@@ -329374,7 +329423,7 @@
                                 }
                             }
                         },
-                        "description": "No active membership and no charge here."
+                        "description": "No active membership and no charge here, or (asking) a former member."
                     },
                     "404": {
                         "content": {
@@ -332450,7 +332499,7 @@
                                 }
                             }
                         },
-                        "description": "No active membership and no charge here."
+                        "description": "No active membership and no charge here, or (asking) a former member."
                     },
                     "404": {
                         "content": {
@@ -485925,6 +485974,218 @@
                 ],
                 "type": "string",
                 "description": "* `all_members` - All members\n* `plan` - Members on a plan\n* `member` - One member"
+            },
+            "PriceDropItem": {
+                "type": "object",
+                "properties": {
+                    "area": {
+                        "type": "string",
+                        "description": "bookings, events, machines or membership."
+                    },
+                    "item_type": {
+                        "type": "string"
+                    },
+                    "item_id": {
+                        "type": "integer"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "starts_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "timezone": {
+                        "type": "string",
+                        "description": "The clock `starts_at` is read on; may be empty."
+                    },
+                    "payment_id": {
+                        "type": "integer"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "paid": {
+                        "type": "string"
+                    },
+                    "before": {
+                        "type": "string"
+                    },
+                    "after": {
+                        "type": "string"
+                    },
+                    "difference": {
+                        "type": "string"
+                    },
+                    "case_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Always null in a preview."
+                    }
+                },
+                "required": [
+                    "after",
+                    "area",
+                    "before",
+                    "case_id",
+                    "currency",
+                    "difference",
+                    "item_id",
+                    "item_type",
+                    "label",
+                    "paid",
+                    "payment_id",
+                    "starts_at",
+                    "timezone"
+                ]
+            },
+            "PriceDropLeftOut": {
+                "type": "object",
+                "properties": {
+                    "item_type": {
+                        "type": "string"
+                    },
+                    "item_id": {
+                        "type": "integer"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "payment_id": {
+                        "type": "integer"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "amount",
+                    "currency",
+                    "item_id",
+                    "item_type",
+                    "label",
+                    "payment_id"
+                ]
+            },
+            "PriceDropNotCovered": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PriceDropLeftOut"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "items"
+                ]
+            },
+            "PriceDropOtherCurrency": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "currencies": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PriceDropLeftOut"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "currencies",
+                    "items"
+                ]
+            },
+            "PriceDropPreview": {
+                "type": "object",
+                "properties": {
+                    "price_drop": {
+                        "$ref": "#/components/schemas/PriceDropReport"
+                    }
+                },
+                "required": [
+                    "price_drop"
+                ]
+            },
+            "PriceDropReport": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "truncated": {
+                        "type": "boolean"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PriceDropItem"
+                        }
+                    },
+                    "totals": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PriceDropTotal"
+                        }
+                    },
+                    "other_currency": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/PriceDropOtherCurrency"
+                            }
+                        ],
+                        "description": "Paid items in another currency: never compared."
+                    },
+                    "not_covered": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/PriceDropNotCovered"
+                            }
+                        ],
+                        "description": "Money above the new price that no refund case reaches."
+                    }
+                },
+                "required": [
+                    "count",
+                    "items",
+                    "not_covered",
+                    "other_currency",
+                    "totals",
+                    "truncated"
+                ]
+            },
+            "PriceDropTotal": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "type": "string"
+                    },
+                    "difference": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "currency",
+                    "difference"
+                ]
             },
             "PriceLeftStanding": {
                 "type": "object",

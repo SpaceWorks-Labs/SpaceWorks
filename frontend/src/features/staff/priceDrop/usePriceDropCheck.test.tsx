@@ -14,7 +14,8 @@ const OFF = [{ id: 3, enabled_modules: [], enabled_features: [] }];
 
 const report = (count = 1): PriceDropReport => ({
   count, truncated: false, totals: [{ currency: "usd", difference: "10.00" }],
-  items: count ? [{ area: "bookings", item_type: "booking", item_id: 12, label: "Laser room", starts_at: null,
+  other_currency: { count: 0, currencies: [], items: [] }, not_covered: { count: 0, items: [] },
+  items: count ? [{ area: "bookings", item_type: "booking", item_id: 12, label: "Laser room", starts_at: null, timezone: "",
     payment_id: 40, currency: "usd", paid: "30.00", before: "30.00", after: "20.00", difference: "10.00", case_id: null }] : [],
 });
 

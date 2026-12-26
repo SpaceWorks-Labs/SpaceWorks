@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../lib/api/errors";
 import { CrewPanel, crewLinkReach } from "./CrewPanel";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
@@ -25,4 +26,15 @@ it.each([
   expect(await screen.findByText("https://space.example/crew")).toBeVisible();
   if (sentence) expect(screen.getByText(sentence)).toBeVisible();
   else expect(screen.queryByText(/can use this link/)).toBeNull();
+});
+
+it("says that the sign-up settings and the catering numbers could not be loaded", async () => {
+  request.mockReset().mockImplementation(async (path: string) => {
+    if (path.includes("participation-settings") || path.includes("catering")) throw new StructuredApiError(503, { detail: "Service unavailable" });
+    return [];
+  });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>
+    <CrewPanel eventId={9} signupUrl="https://space.example/crew" /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText(/Couldn't load the crew sign-up settings/)).toBeVisible();
+  expect(await screen.findByText(/Couldn't load the catering numbers/)).toBeVisible();
 });

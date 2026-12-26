@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Card, ErrorBlock, ErrorText } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { useStaffCommand, useStaffQuery, type Catering, type CrewKind, type CrewRow, type Switches } from "./api";
 import { CREW_KINDS, CrewRowCard, crewKindLabel } from "./CrewRowCard";
 import type { PickerOption } from "../AsyncSearchPicker";
@@ -60,6 +61,8 @@ export function CrewPanel({ eventId, signupUrl, kinds = false, reach = "public" 
     </header>
     <ErrorBlock error={roster.error} resource={t`Crew`} onRetry={() => void roster.refetch()} />
     {error ? <ErrorText message={error.message} /> : null}
+    {!switches.data && switches.error && isRetryable(switches.error)
+      ? <ErrorText resource={t`the crew sign-up settings`} onRetry={() => void switches.refetch()} /> : null}
     {switches.data ? <Card><fieldset className="grid gap-1">
       <legend className="text-sm font-semibold text-ink">{t`Sign-up link`}</legend>
       {([["crew_signup_open", t`Open the crew sign-up link`], ["crew_approval_required", t`Review each sign-up before approving`],
@@ -88,6 +91,8 @@ export function CrewPanel({ eventId, signupUrl, kinds = false, reach = "public" 
         <option value="">{t`No kind`}</option>{CREW_KINDS.map(value => <option key={value} value={value}>{crewKindLabel(value)}</option>)}</select></label> : null}
       <button type="submit" className="desk-button" disabled={!member || command.isPending}>{t`Add to crew`}</button>
     </form></Card>
+    {!catering.data && catering.error && isRetryable(catering.error)
+      ? <ErrorText resource={t`the catering numbers`} onRetry={() => void catering.refetch()} /> : null}
     {catering.data ? <Card><div className="grid gap-1">
       <p className="font-semibold text-ink">{t`Catering`}</p>
       <p className="text-sm text-muted">{t`${ph({ approved: catering.data.approved })} crew, ${ph({ withNeeds: catering.data.with_needs })} with dietary needs.`}</p>

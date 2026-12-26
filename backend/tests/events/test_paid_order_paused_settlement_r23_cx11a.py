@@ -32,9 +32,24 @@ from tests.events.orders_helpers import l6_space, make_staff, settle_offline, ti
 from tests.events.test_series_passes import _series
 from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.modules.test_switch_matrix_objects_ev_support import no_writes
-from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot
+from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot as every_row
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events, pytest.mark.usefixtures("events_rail")]
+
+
+def probe(limit):
+    """Which orders the settle pass would take now, without moving its turn-taking position."""
+    with transaction.atomic():
+        ids = missed_settlements(limit)
+        transaction.set_rollback(True)
+    return ids
+
+
+def domain_snapshot():
+    """Every domain row but the sweeps' own position, which moves on every run."""
+    rows = every_row()
+    rows.pop("events.EventProgrammeSweepCursor")
+    return rows
 
 
 def paid_order(kind, *, full=False):
@@ -135,7 +150,7 @@ def assert_terminal(world, *, full=False, paused=True):
 def test_real_paid_order_settles_suspended_without_inherited_permit(kind, consumer, full, monkeypatch):
     world = paid_order(kind, full=full)
     suspend(world)
-    assert missed_settlements(1) == [world.order.pk]
+    assert probe(1) == [world.order.pk]
     # Observe a real commit callback, when queued outbound work also resumes.
     from apps.events import services_preflight
     verify = services_preflight.require_paid_settlement
@@ -157,7 +172,7 @@ def test_real_paid_order_settles_suspended_without_inherited_permit(kind, consum
     assert world.direct(world.target, actor=world.buyer, order_id=world.order.pk).pk == world.order.pk
     assert settle_paid_order(world.order.pk) is None
     assert sweep_order_checkouts_task(limit=1) == 0
-    assert missed_settlements(1) == []
+    assert probe(1) == []
     assert domain_snapshot() == before
     assert_terminal(world, full=full)
     # The settlement context cannot escape to the buyer's next interactive command.
@@ -172,18 +187,18 @@ def test_one_item_recovery_page_drains_older_suspended_paid_order_then_active_wo
     older, later = paid_order(kind), paid_order(kind)
     assert older.order.pk < later.order.pk
     suspend(older)
-    assert missed_settlements(1) == [older.order.pk]
+    assert probe(1) == [older.order.pk]
     assert sweep_order_checkouts_task(limit=1) == 1
     assert_terminal(older)
     later.order.refresh_from_db()
     assert later.order.status == "pending"
-    assert missed_settlements(1) == [later.order.pk]
+    assert probe(1) == [later.order.pk]
     assert sweep_order_checkouts_task(limit=1) == 1
     assert_terminal(older)
     assert_terminal(later, paused=False)
     before = domain_snapshot()
     assert sweep_order_checkouts_task(limit=1) == 0
-    assert missed_settlements(1) == []
+    assert probe(1) == []
     assert domain_snapshot() == before
 
 

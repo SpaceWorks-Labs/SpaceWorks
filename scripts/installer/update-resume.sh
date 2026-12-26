@@ -56,12 +56,24 @@ resume_interrupted_update() {
   previous_version=''
 }
 
-# What an update itself may do to the settings: give the renamed organisation and the release their names,
-# and add what is missing. SETTINGS is the file from before it.
+# What an update itself may do to the settings: give the renamed organisation its name, save the repository,
+# drop the release tag and the retired "updates" tombstone, and add what is missing. SETTINGS is the file
+# from before it.
 update_wrote_setting() {
-  local name="$1" before="$2" value names
+  local name="$1" before="$2" value expected names
   case "$name" in
-    SPACEWORKS_REPOSITORY|MAKERSPACE_BACKEND_IMAGE|MAKERSPACE_FRONTEND_IMAGE) return 0 ;;
+    SPACEWORKS_REPOSITORY|MAKERSPACE_BACKEND_IMAGE|MAKERSPACE_FRONTEND_IMAGE)
+      value="$(env_file_value "$name" "$before")" || return 1
+      expected="$(renamed_release_value "$name" "$value")"
+      expected="${expected:-$value}"
+      [[ -n "$expected" || "$name" != SPACEWORKS_REPOSITORY ]] || expected=SpaceWorks-Labs/SpaceWorks
+      env_file_has "$name" "$ROOT/.env" && [[ "$(env_file_value "$name" "$ROOT/.env")" == "$expected" ]]
+      return ;;
+    TOMBSTONED_APPS)
+      source "$UPDATE_SCRIPT_DIR/retire-update-tombstone.sh"
+      value="$(env_file_value "$name" "$before")" && env_file_has "$name" "$ROOT/.env" \
+        && [[ "$(env_file_value "$name" "$ROOT/.env")" == "$(without_update_tombstone "$value")" ]]
+      return ;;
     MAKERSPACE_IMAGE_TAG) [[ -z "$(env_file_value "$name" "$ROOT/.env")" ]]; return ;;
   esac
   value="$(env_file_value "$name" "$before" 2>/dev/null)" && [[ -z "$value" ]] || return 1
@@ -88,13 +100,51 @@ accept_foreign_changes() {
       printf 'Finish the update with these changes? [y/N]: ' >&2
       IFS= read -r answer || answer=''
     fi
-    [[ "$answer" =~ ^[Yy] ]] \
+    [[ "$answer" =~ ^([Yy]|[Yy][Ee][Ss])$ ]] \
       || die 'The update did not go on. Undo these changes and run the same command again, or keep them: write SPACEWORKS_ACCEPT_CHANGES=1 right before the word sh or bash in that command.'
   fi
   say 'Going on with these changes.'
 }
 
-# Before the old server files come back. They replace a changed file, so only settings can be kept by mistake.
+# What the update is about to write, so that a later run can tell it from a change by hand.
+record_incoming_files() (
+  cd "$1" && host_bundle_files && sha256sum -- "${HOST_BUNDLE_FILES[@]}" > "$HOST_CONFIG_BACKUP_DIR/incoming.sha256"
+)
+
+# Server files that hold neither what was there before the update nor what it was writing.
+changed_server_files() {
+  local state file hash name
+  local -A incoming=()
+  if [[ -f "$HOST_CONFIG_BACKUP_DIR/incoming.sha256" ]]; then
+    while read -r hash name; do incoming["${name#\*}"]="$hash"; done < "$HOST_CONFIG_BACKUP_DIR/incoming.sha256"
+  fi
+  while read -r state file; do
+    case "$file" in .env|.spaceworks-*) continue ;; esac
+    if [[ -f "$ROOT/$file" ]]; then
+      [[ "$state" != present ]] || ! cmp -s -- "$HOST_CONFIG_BACKUP_DIR/$file" "$ROOT/$file" || continue
+      hash="$(sha256sum < "$ROOT/$file")"
+      [[ "${hash%% *}" != "${incoming[$file]:-}" ]] || continue
+    else
+      # The update itself only removes files that the new release no longer has.
+      [[ "$state" != absent && -n "${incoming[$file]:-}" ]] || continue
+    fi
+    printf '%s\n' "$file"
+  done < "$HOST_CONFIG_BACKUP_DIR/files"
+}
+
+# Set REPLACED to those files and say what is about to happen to them.
+name_replaced_files() {
+  local file list
+  REPLACED=()
+  list="$(changed_server_files)" || die 'Could not compare the server files.'
+  while IFS= read -r file; do
+    [[ -z "$file" ]] || REPLACED+=("$file")
+  done <<< "$list"
+  ((${#REPLACED[@]} == 0)) \
+    || warn "The server files from before the update will replace these, so copy your change elsewhere first: ${REPLACED[*]}"
+}
+
+# Before the old server files come back: name what was changed by hand, in the settings and in the files.
 check_settings_since_update() {
   local before="$HOST_CONFIG_BACKUP_DIR/.env" name changed=()
   if [[ "$UPDATE_STEP" != files ]]; then before="$HOST_CONFIG_BACKUP_DIR/applied.env"; fi
@@ -104,6 +154,8 @@ check_settings_since_update() {
   if [[ -f "$HOST_CONFIG_BACKUP_DIR/.spaceworks-layer" ]]; then
     cmp -s -- "$HOST_CONFIG_BACKUP_DIR/.spaceworks-layer" "$ROOT/.spaceworks-layer" || changed+=(.spaceworks-layer)
   fi
+  name_replaced_files
+  changed+=(${REPLACED[@]+"${REPLACED[@]}"})
   accept_foreign_changes ${changed[@]+"${changed[@]}"}
 }
 
@@ -139,6 +191,9 @@ restore_previous_host_files() {
   local sealed=("$HOST_CONFIG_BACKUP_DIR")
   if [[ "$UPDATE_STEP" == reverted ]]; then
     require_applied_settings
+    # The record covers the settings and Compose files only, not the scripts that are replaced next.
+    name_replaced_files
+    accept_foreign_changes ${REPLACED[@]+"${REPLACED[@]}"}
     keep_applied_settings
     write_update_journal restoring
   else

@@ -721,6 +721,7 @@ class InstallerShellTests(unittest.TestCase):
         self.stub("scripts/installer/update-rollback-state.sh", ":")
         self.stub("scripts/installer/update-resume.sh", """
             resume_interrupted_update() { :; }
+            record_incoming_files() { :; }
             write_update_journal() { :; }
             keep_applied_settings() { :; }
             clear_update_journal() { :; }

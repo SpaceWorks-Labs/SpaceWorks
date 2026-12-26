@@ -53,10 +53,10 @@ It finds where the update stopped:
 - **After the app was stopped.** It finishes the update with the release, the backup and the copy of the old server files
   that were recorded. It does not need the app to run.
 
-Did somebody change a setting or a Compose file in between? The installer names it and asks before it goes on. Nobody
+Did somebody change a setting or a server file in between? The installer names it and asks before it goes on. Nobody
 there to answer? It stops. Undo the change, or keep it with the same command and `SPACEWORKS_ACCEPT_CHANGES=1` right
 before `sh`: `curl -fsSL ... | SPACEWORKS_ACCEPT_CHANGES=1 sh`. A changed server file is only kept if the app was already
-stopped; otherwise the old file comes back. Your settings are never put back to an older state. Until the update is complete,
+stopped; otherwise the old file comes back, so copy your change somewhere else before you say yes. Your settings are never put back to an older state. Until the update is complete,
 `apply-settings.sh` refuses, so that new settings do not mix with half-changed files. If you started the app by hand
 after the migrations began, `--rollback` is not offered later, because the backup does not hold what was written since.
 

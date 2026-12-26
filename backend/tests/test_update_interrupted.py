@@ -125,3 +125,17 @@ def test_a_damaged_journal_changes_nothing(server):
     result = server.update()
     assert result.returncode != 0 and "record of the interrupted update is damaged" in result.stderr
     assert server.settings.read_bytes() == before and server.compose_log() == ""
+
+
+def test_the_retired_tombstone_asks_nothing_and_a_hand_changed_server_file_is_named(host):  # noqa: F811
+    server = Server(host, "TOMBSTONED_APPS=updates\n")
+    kill(server, "after-install_staged_host_bundle")
+    assert "TOMBSTONED_APPS=\n" in server.settings.read_text(encoding="utf-8")
+    with (server.root / "docker-compose.prod.yml").open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write("# by hand\n")
+    stopped = server.update(SPACEWORKS_ACCEPT_CHANGES="0")
+    assert stopped.returncode != 0 and "not by the update: docker-compose.prod.yml\n" in stopped.stderr, stopped.stderr
+    assert "will replace these" in stopped.stderr
+    assert "# by hand" in (server.root / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    finished(server, server.update(SPACEWORKS_ACCEPT_CHANGES="1"))
+    assert "# by hand" not in (server.root / "docker-compose.prod.yml").read_text(encoding="utf-8")

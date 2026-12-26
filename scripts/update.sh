@@ -198,6 +198,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   prepare_host_bundle_snapshot
   # From here to the new record below, only this program changes the files that the record covers.
   require_applied_settings
+  record_incoming_files "$(cd "$UPDATE_SCRIPT_DIR/.." && pwd)" || die 'Could not record the progress of the update.'
   write_update_journal files || die 'Could not record the progress of the update.'
   source "$UPDATE_SCRIPT_DIR/retire-update-tombstone.sh"
   retire_update_tombstone

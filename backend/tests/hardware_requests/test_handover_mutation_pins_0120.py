@@ -20,7 +20,7 @@ from apps.inventory.models import InventoryProduct
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from tests.hardware_requests.test_new_states import space_with, submit
 from tests.return_helpers import (
-    make_accepted_request, make_box, make_issue_evidence, make_member, make_product, make_space, make_user,
+    check_in_borrower, make_accepted_request, make_box, make_issue_evidence, make_member, make_product, make_space, make_user,
 )
 
 pytestmark = pytest.mark.django_db
@@ -62,6 +62,7 @@ def issuable(slug, quantity=2, **product_fields):
     box = make_box(space)
     workflow.assign_box(staff, request, box.code)
     evidence = make_issue_evidence(space, staff)
+    check_in_borrower(space, request.requester)  # the borrower stands at the desk (decision 2132)
     return space, staff, product, box, request, evidence
 
 

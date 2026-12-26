@@ -33,6 +33,7 @@ def restore(tmp_path, monkeypatch):
             json.dumps([{"pk": pk, "fields": fields} for pk, fields in archived.items()]))
         (tmp_path / "tenant" / file_name("events.EventOrderSeat")).write_text(json.dumps(list(seats)))
         monkeypatch.setattr(stale, "ended_since", lambda *_args: None)  # test_space_restore_refunds.py
+        monkeypatch.setattr(stale, "keep_departures", lambda *_args: None)  # tests/test_space_restore_departures_unit.py
         monkeypatch.setattr(apps.get_model(manager or label)._meta, "base_manager", Rows(live))
         found = stale.stale_rows(SPACE, SpaceArchive(tmp_path))
         walk = skips.ArchiveSkips(stale=found)

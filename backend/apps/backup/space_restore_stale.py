@@ -16,6 +16,9 @@ from dataclasses import dataclass, field
 from django.apps import apps
 from django.utils import timezone
 
+from .space_restore_answers import keep_answers
+from .space_restore_departures import keep_departures
+from .space_restore_managers import nobody_manages
 from .space_restore_refunds import ended_since
 from .space_restore_withdrawals import keep_withdrawals, report as withdrawals_report
 
@@ -31,15 +34,17 @@ class StaleRows:
     promo_uses_kept: list = field(default_factory=list)
     broadcasts_cancelled: list = field(default_factory=list)
     left_out: dict = field(default_factory=dict)  # label -> pks that do not come back at all
-    explained: set = field(default_factory=set)  # payments whose record is in tickets_cancelled
+    explained: set = field(default_factory=set)  # payments whose record comes back ended, and is listed or counted
     withdrawals: dict = field(default_factory=dict)  # label -> pks of what somebody withdrew since, and that stays so
     released: dict = field(default_factory=dict)  # label -> how many archived rows somebody gave up since
     erased_memberships: set = field(default_factory=set)  # memberships this space erased since
+    no_manager_left: bool = False  # nobody could change the settings of the whole space after the restore
 
     def report(self):
         return {"tickets_cancelled": self.tickets_cancelled, "promo_uses_kept": self.promo_uses_kept,
                 "broadcasts_cancelled": self.broadcasts_cancelled,
-                "withdrawals_kept": withdrawals_report(self.withdrawals, self.released)}
+                "withdrawals_kept": withdrawals_report(self.withdrawals, self.released),
+                "no_manager_left": self.no_manager_left}
 
 
 def stale_rows(makerspace, archive):
@@ -49,6 +54,9 @@ def stale_rows(makerspace, archive):
     _spent_codes(makerspace, archive, found)
     _sent_broadcasts(makerspace, archive, found)
     keep_withdrawals(makerspace, archive, found)  # last: it adds to the changes above
+    keep_answers(makerspace, archive, found)
+    keep_departures(makerspace, archive, found)
+    found.no_manager_left = nobody_manages(archive, found.changes)
     return found
 
 

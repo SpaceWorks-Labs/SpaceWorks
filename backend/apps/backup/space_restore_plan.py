@@ -89,6 +89,9 @@ class SpaceArchive:
         """Live rows the restore puts back beside the backup's own: somebody's withdrawal made since (decision 2348)."""
         self._kept_live[label] = list(records)
 
+    def kept_live(self, label):
+        return self._kept_live.get(label, [])
+
     def written_rows(self, label):
         if label not in self._rows:
             rows = self.file_rows(label)

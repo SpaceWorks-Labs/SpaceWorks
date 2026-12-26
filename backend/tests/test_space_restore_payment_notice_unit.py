@@ -77,3 +77,15 @@ def test_the_apply_step_reads_before_the_rows_change_and_tells_after_the_gate_op
     order = [name for name, *_ in steps.mock_calls if name in ("before", "apply", "reopen", "tell")]
     assert order == ["before", "apply", "reopen", "tell"]
     steps.tell.assert_called_once_with(steps.before.return_value, op.makerspace, "actor")
+
+
+def test_the_admin_page_names_the_providers():
+    from django.template import Context, Template
+    from django.template.loader import get_template
+
+    source = get_template("admin/backup/space_restore.html").template.source
+    start = source.index("{% if preview.payment_accounts_changed %}")
+    block = Template("{% load i18n %}" + source[start:source.index("{% if preview.no_manager_left %}")])
+    page = block.render(Context({"preview": {"payment_accounts_changed": ["razorpay", "connect"]}}))
+    assert "where online payments go" in page and "<li>Razorpay</li><li>Stripe Connect</li>" in page
+    assert not block.render(Context({"preview": {"payment_accounts_changed": []}})).strip()

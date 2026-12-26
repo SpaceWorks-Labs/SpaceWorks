@@ -78,3 +78,33 @@ def test_a_membership_erased_since_the_backup_stays_erased(restore_keys):  # noq
         assert MembershipErasureRequest.objects.get(pk=request.pk).status == "approved"
         assert not MemberProfile.objects.filter(membership=membership).exists()
         assert not MembershipRecord.objects.filter(membership=membership).exclude(staff_notes="").exists()
+
+
+def test_a_renewal_stopped_since_the_backup_is_not_charged_again(restore_keys):  # noqa: F811
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from apps.makerspaces.membership_plan_services import create_term
+    from apps.makerspaces.membership_renewals import automatic
+    from apps.makerspaces.models import MembershipPlan, MembershipTerm
+    from tests.makerspaces.l4_helpers import features_on
+
+    with enabled_encryption():
+        root = _superadmin()
+        space, _request = seed_space("restore-renewal", make_user("renewal-first"))
+        features_on(space, "auto_renew")
+        plan = MembershipPlan.objects.create(makerspace=space, name="Monthly", interval="custom_days", custom_days=30,
+                                             amount=Decimal("10.00"), currency="usd", auto_renew=True)
+        terms = {}
+        for name in ("dora-stops", "eli-stays"):
+            row = MakerspaceMembership.objects.get(makerspace=space, user=_join(space, name))
+            terms[name] = create_term(root, row, plan, starts_at=timezone.now() - timedelta(days=5), price=plan.amount).pk
+        archive = _backup(space, root)
+        MakerspaceMembership.objects.filter(terms__pk=terms["dora-stops"]).update(renewal_cancelled_at=timezone.now())
+        done = _restore(root, space, archive)
+
+        renews = {name: automatic(MembershipTerm.objects.select_related("plan", "membership__makerspace").get(pk=pk))
+                  for name, pk in terms.items()}
+        assert renews == {"dora-stops": False, "eli-stays": True}
+        label = "makerspaces.MakerspaceMembership"
+        assert (_count(done.preview, label), _count(done.report, label)) == (1, 1)

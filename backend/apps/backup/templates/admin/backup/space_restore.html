@@ -55,10 +55,18 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <p>{% translate "Promo codes that keep their present number of uses. Raise the limit if uses by registrations this restore removes should be free again:" %}</p>
 <ul>{% for row in preview.promo_uses_kept %}<li>{{ row.name }}: {{ row.uses }} / {{ row.limit }}</li>{% endfor %}</ul>
 {% endif %}
+{% if preview.payment_accounts_changed %}
+<p><strong>{% translate "This restore changes where online payments go." %}</strong> {% translate "The payment account or keys go back to those in the backup for the providers below. The people who manage payments are told." %}</p>
+<ul>{% for key in preview.payment_accounts_changed %}<li>{% if key == "connect" %}Stripe Connect{% else %}{{ key|title }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% if preview.no_manager_left %}
+<p><strong>{% translate "After this restore nobody can manage the whole space." %}</strong> {% translate "The managers in the backup have left since, have no working account any more, or are limited to a part of the space. Name a Space Manager right after the restore, with Transfer ownership in the space's platform controls." %}</p>
+{% endif %}
 {% if preview.withdrawals_kept %}
-<p>{% translate "Removed, switched off or withdrawn by people after the backup. It stays so:" %}</p>
+<p>{% translate "Removed, switched off or withdrawn by people after the backup. It stays so. Memberships that people left and event places that they gave up by themselves count here too:" %}</p>
 <ul>{% for row in preview.withdrawals_kept %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>
 {% endif %}
+<p>{% translate "Answers that people changed themselves after the backup stay as they are now. For hackathon projects, event feedback and quizzes nothing shows who changed an answer, so those come back as in the backup." %}</p>
 {% if preview.broadcasts_cancelled %}
 <p>{% translate "Messages that may already have been sent come back as cancelled. Write a new one if somebody still has to get it:" %}</p>
 <ul>{% for row in preview.broadcasts_cancelled %}<li>{{ row.name }} (#{{ row.pk }}, {{ row.written_at }})</li>{% endfor %}</ul>
@@ -91,6 +99,11 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 
 {% if report %}
 <h2>{% translate "Result" %}</h2>
+{% if report.no_manager_left %}<p><strong>{% translate "Nobody can manage the whole space now." %}</strong> {% translate "Name a Space Manager with Transfer ownership in the space's platform controls." %}</p>{% endif %}
+{% if report.withdrawals_kept %}
+<p>{% translate "Kept as people left it after the backup:" %}</p>
+<ul>{% for row in report.withdrawals_kept %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>
+{% endif %}
 <p>{% blocktranslate trimmed with safety_archive_id=op.safety_archive_id objects_restored=report.objects_restored objects_verified=report.objects_verified %}Safety backup: {{ safety_archive_id }}. Files restored: {{ objects_restored }}, verified in place: {{ objects_verified }}.{% endblocktranslate %}</p>
 {% for row in report.shared_card_designs_kept %}
 <p>{% blocktranslate trimmed with organization=row.organization name=row.name %}The member card design {{ name }} is shared by {{ organization }}. It was not rolled back, and the member cards of its spaces keep using it.{% endblocktranslate %}</p>

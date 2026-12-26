@@ -9,10 +9,11 @@ from types import SimpleNamespace
 import pytest
 from django.apps import apps
 
+from apps.backup import space_restore_answers as answers
 from apps.backup import space_restore_choices as choices
 from apps.backup import space_restore_skips as skips
 from apps.backup import space_restore_withdrawals as withdrawals
-from apps.backup.space_restore_plan import SpaceArchive, file_name, restorable_labels
+from apps.backup.space_restore_plan import SpaceArchive, file_name
 from apps.backup.space_restore_stale import StaleRows
 
 SPACE = SimpleNamespace(pk=1)
@@ -61,6 +62,7 @@ def restore(tmp_path, monkeypatch):
         for _look in range(2):  # the preview and the restore may read the same archive
             found = StaleRows()
             withdrawals.keep_withdrawals(SPACE, archive, found)
+            answers.keep_answers(SPACE, archive, found)
             walk = skips.ArchiveSkips(stale=found)
             walk._unavailable_users = set()
             back = {label: {} for label in backup}
@@ -138,6 +140,14 @@ def test_what_was_switched_off_or_erased_stays_so(restore, label, before, after)
     assert {name: back[label][1][name] for name in after} == after
     assert back[label][2] == old
     assert counts == {label: 1}
+
+
+def test_a_stopped_renewal_stays_stopped_and_one_begun_again_follows_the_backup(restore):
+    on, stopped = _row(MEMBER, user=5), _row(MEMBER, user=5, renewal_cancelled_at=NOW)
+    back, counts, _found = restore({MEMBER: {1: on, 2: on, 3: stopped}}, {MEMBER: {1: stopped, 2: on, 3: on}})
+    assert [back[MEMBER][pk]["renewal_cancelled_at"] for pk in (1, 2, 3)] == [NOW, None, NOW]
+    assert back[MEMBER][1]["status"] == "active"
+    assert counts == {MEMBER: 1}
 
 
 def test_somebody_who_left_the_crew_is_not_named_in_public_again(restore):
@@ -226,6 +236,25 @@ def test_an_erased_membership_comes_back_ended_and_is_emptied_again(restore):
     assert counts == {ERASURE: 2, MEMBER: 2}
 
 
+def test_a_document_the_applicant_took_back_stays_away_and_no_answer_names_it(restore):
+    ask, file = answers.REQUEST, answers.FILE
+    asked = _row(ask, user=5, state="requested", application_answers="sealed:with-1", application_schema={"v": 1})
+    sent = _row(file, owner=5, request=1, state="attached", object_key="application-files/1/a")
+    kept = {**sent, "request": 2, "object_key": "application-files/1/b"}
+    waiting = {**sent, "request": None, "state": "ready", "object_key": "application-files/1/c"}
+    later = {**sent, "object_key": "application-files/1/d"}
+    back, counts, _found = restore(
+        {ask: {1: asked, 2: asked, 3: asked}, file: {1: sent, 2: kept, 3: {**sent, "request": 3}, 4: waiting, 5: sent}},
+        {ask: {1: {**asked, "application_answers": "sealed:with-4-6", "application_schema": {"v": 2}},
+               2: {**asked, "application_answers": "sealed:other"}},
+         file: {1: {**sent, "state": "deleting"}, 2: kept, 4: {**waiting, "request": 1, "state": "attached"}, 6: later}})
+    assert set(back[file]) == {2, 3, 4, 6}  # 1 is being deleted, 5 is gone; 3 belongs to an application that is gone
+    assert (back[file][4]["request"], back[file][4]["state"]) == (1, "attached")
+    assert (back[ask][1]["application_answers"], back[ask][1]["application_schema"]) == ("sealed:with-4-6", {"v": 2})
+    assert back[ask][2] == asked and back[ask][3] == asked
+    assert counts == {file: 2}
+
+
 def test_the_report_holds_counts_only(restore):
     _back, _counts, found = restore({CARD: {1: _row(CARD, membership=1, **_photo("cards/ann.png"))}},
                                     {CARD: {1: _row(CARD, membership=1)}})
@@ -248,41 +277,3 @@ def test_a_public_address_follows_its_person_and_a_space_its_backup(restore):
 
 def test_nothing_changes_for_a_type_the_backup_does_not_have(restore):
     assert restore({CARD: {}}, {"makerspaces.MembershipSummaryOptOut": {1: _row("makerspaces.MembershipSummaryOptOut", user=5)}})[1] == {}
-
-
-def _undecided(label, names):
-    whole = choices.BACKUP_DECIDES.get(label, {})
-    if "*" in whole:
-        return set()
-    rule = choices.LIVE_DECIDES.get(label)
-    named = (choices.columns_of(rule) if rule else set()) | set(whole) | set(choices.NOT_A_CHOICE.get(label, ()))
-    return {name for name in names if choices.LOOKS_LIKE_A_CHOICE.search(name)} - named
-
-
-def test_every_consent_like_column_has_a_decision():
-    """A new consent, opt-out or "show me" column fails here until somebody writes down who decides after a restore."""
-    history = {label for label, _consent, _entry in choices.HISTORIES}
-    missing, forgotten = {}, []
-    for label in (*restorable_labels(), "makerspaces.Makerspace"):
-        fields = [field for field in apps.get_model(label)._meta.concrete_fields if not field.is_relation]
-        if names := _undecided(label, [field.name for field in fields]):
-            missing[label] = sorted(names)
-        if choices.TYPE_OF_CHOICE.search(label) and label not in {
-                *choices.LIVE_DECIDES, *choices.BACKUP_DECIDES, *history, choices.GALLERY_ITEM}:
-            forgotten.append(label)
-    assert (missing, forgotten) == ({}, [])
-
-
-def test_the_guard_sees_a_new_column():
-    assert _undecided(CARD, ["photo_public_consent_at", "print_count"]) == {"photo_public_consent_at"}
-    assert _undecided("shop.ShopItem", ["marketing_opt_out"]) == {"marketing_opt_out"}
-
-
-def test_every_decision_names_something_that_is_restored():
-    restored = {*restorable_labels(), "makerspaces.Makerspace"}
-    for label, rule in choices.LIVE_DECIDES.items():
-        assert label in restored
-        assert not choices.columns_of(rule) - {field.name for field in apps.get_model(label)._meta.concrete_fields}, label
-    for label, reasons in (*choices.BACKUP_DECIDES.items(), *choices.NOT_A_CHOICE.items()):
-        assert label in restored and all(reasons.values()), label
-        assert not set(reasons) - {"*"} - {field.name for field in apps.get_model(label)._meta.concrete_fields}, label

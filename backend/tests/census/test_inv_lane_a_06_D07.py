@@ -59,6 +59,7 @@ def export_world(monkeypatch):
     from types import SimpleNamespace
     from apps.data_export import services, storage
     from apps.data_export.models import DataExportJob
+    from apps.makerspaces.models import MakerspaceMembership
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
     from tests.return_helpers import make_space, make_user
     monkeypatch.setattr(storage, "open_archive", lambda key: io.BytesIO(b"PK d07 lane A archive"))
@@ -66,6 +67,8 @@ def export_world(monkeypatch):
     for tag in ("home", "away"):
         space, actor = make_space("d07a-exp-" + tag + "-" + uuid4().hex[:6]), make_user("d07a-exp-" + tag + uuid4().hex[:6])
         with boundary_tenant_write(space.pk):
+            # The link is checked again when it is used: its issuer must still run the whole space.
+            MakerspaceMembership.objects.create(makerspace=space, user=actor, role=MakerspaceMembership.Role.SPACE_MANAGER)
             job = services.create_export_job(actor, space)
             DataExportJob.objects.filter(pk=job.pk).update(status=DataExportJob.Status.AVAILABLE)  # the finished export (as the sweep census)
             job = DataExportJob.objects.get(pk=job.pk)

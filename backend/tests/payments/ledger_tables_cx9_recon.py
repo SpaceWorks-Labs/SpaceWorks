@@ -118,7 +118,9 @@ def migration_bodies():
              ("0034_l15_pricing_guards", "GUARD_SQL"),
              ("0053_capture_refund_balances", "GUARD"),
              ("0055_event_money_snapshots", "IMMUTABLE"),
-             ("0057_programme_charge_generation", "GUARD"))
+             ("0057_programme_charge_generation", "GUARD"),
+             # 0066 leaves returned second captures out of the counted sum; every RAISE rule is the same.
+             ("0066_manual_refund_guard_captures", "GUARD_SQL"))
     texts = []
     for module, attr in specs:
         sql = getattr(import_module(prefix + module), attr)

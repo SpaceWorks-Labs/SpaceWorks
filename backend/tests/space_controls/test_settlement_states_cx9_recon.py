@@ -13,8 +13,10 @@ its own separate unit proof; no test-added write boundary may hide a missing joi
   settlement and the controls"); the live superadmin's audited bypass is the recording path (cited).
 Managed-hosting operator billing (free / recorded / online) is cited.
 """
+import sys
 from datetime import timedelta
 from decimal import Decimal
+from importlib import import_module
 
 import pytest
 from django.utils import timezone
@@ -157,11 +159,22 @@ def _creator(domain, slug):
 # Raised after the work itself is saved, so their failure never undoes it: the refusal is logged, not passed on.
 # A finished job leaves one audit row, or nobody would know that its charge is missing.
 SWALLOWED = {"loans": [], "machines": ["machine_service_request.charge_failed"]}
+# Where each of them logs what it swallowed: any other error would leave no charge too, so the refusal is read there.
+LOGGED = {"loans": ("apps.hardware_requests.loan_charges_issue", "loan_charge_failed"),
+          "machines": ("apps.machines.service_payments", "machine_service_charge_not_recorded")}
+
+
+def _record_swallowed(monkeypatch, domain):
+    module, message = LOGGED[domain]
+    seen = []
+    monkeypatch.setattr(import_module(module).logger, "exception",
+                        lambda text, *args, **kwargs: seen.append((text, sys.exc_info()[1])))
+    return seen, message
 
 
 @pytest.mark.parametrize("state", sorted(STATES))
 @pytest.mark.parametrize("domain", CHARGE_DOMAINS)
-def test_a_new_charge_in_every_domain_is_refused_with_the_typed_code_and_no_row(domain, state):
+def test_a_new_charge_in_every_domain_is_refused_with_the_typed_code_and_no_row(domain, state, monkeypatch):
     from django.db import transaction
     error_type, code = STATES[state]
     space, create = _creator(domain, f"recon-new-{domain}-{state}".replace("_", "-"))
@@ -177,7 +190,10 @@ def test_a_new_charge_in_every_domain_is_refused_with_the_typed_code_and_no_row(
     prior_payments, prior_audits = Payment.objects.count(), set(AuditLog.objects.values_list("pk", flat=True))
     with enforcing_read_only():
         if domain in SWALLOWED:
+            seen, message = _record_swallowed(monkeypatch, domain)
             assert create() is None
+            assert [(text, type(error), getattr(error, "code", None)) for text, error in seen] == [
+                (message, error_type, code)]
         else:
             with pytest.raises(error_type) as refused:
                 create()

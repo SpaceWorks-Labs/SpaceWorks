@@ -64,7 +64,7 @@ class EventCardSettingsView(APIView):
             raise ValidationError({"design_approval_required": gettext("Use true, false or null (follow the space).")})
         if extras is None and not has_approval_setting:
             return self.get(request, pk)
-        with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+        with makerspace_write_boundary((event.makerspace_id,), role="write"):
             event = organiser_event(request.user, pk)
             if has_approval_setting:
                 assert_setting_write(request.user, event.makerspace, "events", "card_designs.approval")

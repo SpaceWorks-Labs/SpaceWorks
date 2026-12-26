@@ -19,7 +19,8 @@ def _charge(amount, captured=None, resolution=""):
     flags = [] if captured is None else [Flag(kind=Flag.Kind.MISMATCH, captured_amount=Decimal(captured),
                                               resolution=resolution)]
     return SimpleNamespace(amount=Decimal(amount), currency="usd", capture_flags=SimpleNamespace(all=lambda: flags),
-                           disputes=SimpleNamespace(all=lambda: []))
+                           disputes=SimpleNamespace(all=lambda: []),
+                           refund_cases=SimpleNamespace(all=lambda: []))
 
 
 @pytest.mark.parametrize("captured, refunded, balance", [

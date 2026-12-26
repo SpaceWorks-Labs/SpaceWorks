@@ -1,13 +1,10 @@
-import { formatLocale } from "../../../lib/format";
+import { formatZonedDateTime } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { Modal } from "../../../components/ui";
 import { ScreenHelp } from "../../help/HelpLink";
 import { formatMoney } from "../paymentsApi";
 import { AREA_LABELS, type PriceDropLeftOut, type PriceDropReport } from "./priceDropApi";
-
-const when = (value: string | null) => value
-  ? new Date(value).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" }) : null;
 
 const ITEM_KINDS: Record<string, () => string> = {
   registration: () => t({ id: "finance.priceDrop.registration", message: "Registration" }),
@@ -64,7 +61,7 @@ export function PriceDropDialog({ report, onConfirm, onClose }: {
           className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-line px-3 py-2">
           <span className="min-w-0 break-words">
             <span className="font-semibold text-ink">{AREA_LABELS[item.area] ?? t`Item`} · {item.label}</span>
-            {when(item.starts_at) ? <span className="text-muted"> · {when(item.starts_at)}</span> : null}
+            {item.starts_at ? <span className="text-muted"> · {formatZonedDateTime(item.starts_at, item.timezone)}</span> : null}
           </span>
           <span className="tabular-nums text-ink">
             {t`${ph({ before: formatMoney(item.before, item.currency) })} to ${ph({ after: formatMoney(item.after, item.currency) })}`}

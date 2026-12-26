@@ -58,7 +58,8 @@ def drop(monkeypatch, *, listed, paid, now, held=HELD, charged="", refundable=""
     monkeypatch.setattr(quote_currency, "space_currency", lambda makerspace: "usd")
     monkeypatch.setattr(shares, "refundable_balance", lambda row: Decimal(refundable) if refundable and row.pk == 4 else row.amount)
     found = find_tickets.find_tickets(SimpleNamespace(
-        starts_at=timezone.now() + timedelta(days=2), payment_amount=Decimal(now), makerspace=1, title="Class"))
+        starts_at=timezone.now() + timedelta(days=2), payment_amount=Decimal(now), makerspace=1, title="Class",
+        timezone_name="UTC"))
     return [row.difference for row in found if not row.uncovered]
 
 

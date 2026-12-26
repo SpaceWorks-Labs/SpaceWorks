@@ -68,7 +68,7 @@ def _affected(plan, payment, before, after, starts_at, term_id):
     baseline, owed = result
     return Affected(area="membership", item_type="membership_charge", item_id=payment.pk, label=plan.name,
                     payment=payment, before=baseline, after=Decimal(after), difference=owed, starts_at=starts_at,
-                    facts={"plan_id": plan.pk, "term_id": term_id})
+                    timezone=plan.makerspace.timezone, facts={"plan_id": plan.pk, "term_id": term_id})
 
 
 def find_membership(plan):

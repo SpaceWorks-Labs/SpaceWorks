@@ -55,7 +55,8 @@ def drop(monkeypatch, *, first, changes=(), downgraded=0, now, hand=None, kept=N
     monkeypatch.setattr(shares, "refundable_balance",
                         lambda payment: Decimal(balance.get(payment.pk, payment.amount)))
     return find_tickets.find_tickets(SimpleNamespace(
-        starts_at=timezone.now() + timedelta(days=2), payment_amount=Decimal(now), makerspace=1, title="Class"))
+        starts_at=timezone.now() + timedelta(days=2), payment_amount=Decimal(now), makerspace=1, title="Class",
+        timezone_name="UTC"))
 
 
 def split(found):

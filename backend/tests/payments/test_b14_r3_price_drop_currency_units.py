@@ -37,7 +37,8 @@ def find(monkeypatch, *, paid_in, space, paid, now):
     token = preview._ACTIVE.set(collector)
     try:
         found = find_tickets.find_tickets(SimpleNamespace(
-            starts_at=timezone.now() + timedelta(days=2), payment_amount=Decimal(now), makerspace=1, title="Class"))
+            starts_at=timezone.now() + timedelta(days=2), payment_amount=Decimal(now), makerspace=1, title="Class",
+            timezone_name="UTC"))
     finally:
         preview._ACTIVE.reset(token)
     return found, collector.report()["other_currency"]

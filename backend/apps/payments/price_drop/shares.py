@@ -35,6 +35,8 @@ class Affected:
     #: Owed back on the charge: rounded down and capped at the refundable balance.
     difference: Decimal
     starts_at: datetime | None = None
+    #: The clock `starts_at` is read on: the event's own, else the space's.
+    timezone: str = ""
     #: No refund case can carry it: kept as an open item instead (tickets).
     uncovered: bool = False
     facts: dict = field(default_factory=dict)
@@ -46,6 +48,7 @@ class Affected:
     def as_json(self, case_id=None):
         return {"area": self.area, "item_type": self.item_type, "item_id": self.item_id, "label": self.label,
                 "starts_at": self.starts_at.isoformat() if self.starts_at else None,
+                "timezone": self.timezone,
                 "payment_id": self.payment.pk, "currency": self.payment.currency,
                 "paid": str(self.payment.amount), "before": str(self.before), "after": str(self.after),
                 "difference": str(self.difference), "case_id": case_id}

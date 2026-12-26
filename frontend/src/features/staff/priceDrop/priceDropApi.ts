@@ -14,6 +14,8 @@ export type PriceDropItem = {
   item_id: number;
   label: string;
   starts_at: string | null;
+  /** The clock `starts_at` is read on: the event's own, else the space's. */
+  timezone?: string;
   payment_id: number;
   currency: string;
   paid: string;

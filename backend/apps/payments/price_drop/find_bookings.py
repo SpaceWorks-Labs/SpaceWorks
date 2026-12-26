@@ -40,5 +40,6 @@ def find_bookings(makerspace, *, space_ids=None):
         baseline, owed = result
         found.append(Affected(area="bookings", item_type="booking", item_id=booking.pk, label=booking.space.name,
                               payment=payment, before=baseline, after=after, difference=owed,
-                              starts_at=booking.starts_at, facts={"booking_id": booking.pk}))
+                              starts_at=booking.starts_at, timezone=booking.space.makerspace.timezone,
+                              facts={"booking_id": booking.pk}))
     return found

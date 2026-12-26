@@ -1,3 +1,4 @@
+process.env.TZ = "Europe/Lisbon";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,6 +58,15 @@ describe("usePriceDropCheck", () => {
     expect(screen.queryByText(/not used yet would cost less/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save price" }));
     await expect(result).resolves.toBe(true);
+  });
+
+  it("shows the start on the clock of the event or space, and names it (screens-01a L1)", async () => {
+    const shown = report();
+    shown.items[0] = { ...shown.items[0], starts_at: "2027-07-15T12:00:00Z", timezone: "Asia/Kolkata" };
+    vi.mocked(staffRequest).mockResolvedValue({ price_drop: shown });
+    show(ON);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Jul 15, 2027, 5:30\sPM GMT\+5:30/)).toBeTruthy();
   });
 
   it("previews the same request and lets the save go ahead when nothing paid gets cheaper", async () => {

@@ -43,7 +43,7 @@ function WebsiteForm({ space, saved, onReload }: { space: BookableSpace; saved: 
   const edit = manager || space.staff_permissions?.includes("edit_details");
   const publish = manager || space.staff_permissions?.includes("publish_page");
   const dirty = JSON.stringify(page.sections) !== JSON.stringify(baseline.sections);
-  useUnsavedWork(dirty);
+  useUnsavedWork(dirty || Boolean(file || alt));
   const reload = async () => {
     setReloading(true);
     try {

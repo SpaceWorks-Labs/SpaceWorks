@@ -205,7 +205,7 @@ function MaintenanceLogForm({ makerspaceId, machineId }: {
   const [cost, setCost] = useState<CostValue>(EMPTY_COST);
   const currency = useSpaceCurrency(makerspaceId, Boolean(cost.cost)).currency;
   const [partsNote, setPartsNote] = useState("");
-  useUnsavedWork([summary, performedAt, partsNote].some(Boolean));
+  useUnsavedWork([summary, performedAt, partsNote, cost.cost].some(Boolean));
   const [setIdle, setSetIdle] = useState(false);
   const log = useLogMaintenance(makerspaceId, machineId);
 

@@ -27,10 +27,11 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
     refetchIntervalInBackground: false })
   useStepBackPage(comments, page, setPage)
   const [body, setBody] = useState('')
-  useUnsavedWork(body !== '')
   const [notes, setNotes] = useState({ resolve: '', reopen: '' })
   const command = useProgrammeCommand(scope, surface)
   const row = query.data
+  // A note counts while its field is on screen: another state of the request takes the field away.
+  useUnsavedWork(body !== '' || (['resolve', 'reopen'] as const).some(action => notes[action] !== '' && Boolean(row?.allowed_actions.includes(action))))
   const perform = (action: string) => {
     if (!row) return
     const fields = action === 'resolve' ? { resolution_note: notes.resolve.trim() } : action === 'reopen' ? { reason: notes.reopen.trim() }

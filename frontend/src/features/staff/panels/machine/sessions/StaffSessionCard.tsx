@@ -31,7 +31,7 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
   const [minutes, setMinutes] = useState(String(session.minutes));
   const corrected = parseIntegerDraft(minutes, 0, 1440);
   const [reason, setReason] = useState("");
-  useUnsavedWork(mode !== "idle" && reason !== "");
+  useUnsavedWork(mode !== "idle" && reason !== "" || mode === "correct" && minutes !== String(session.minutes));
   const [member, setMember] = useState("");
   // UX-B: stopping someone's live, billed session is confirmed; the machine's own status refreshes with it.
   const [confirmStop, setConfirmStop] = useState(false);

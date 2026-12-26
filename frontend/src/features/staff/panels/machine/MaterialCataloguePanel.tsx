@@ -6,7 +6,7 @@ import { Pagination } from "../../../../components/ui/Pagination";
 import { usePaginatedQuery } from "../../../../lib/usePaginatedQuery";
 import { IntakeFieldsEditor } from "./typeWizard/IntakeFieldsEditor";
 import { UnitLimitNote, useUnitLimited } from "../../units/unitLimit";
-import { useUnsavedWork } from "../../../../lib/unsavedWork";
+import { useUnsavedForm, useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type Material = { id: number; name: string; colours: string[]; is_active: boolean };
 
@@ -19,6 +19,7 @@ export function MaterialCataloguePanel({ makerspaceId, typeId, custom, materials
   const [name, setName] = useState("");
   useUnsavedWork(name !== "");
   const [colours, setColours] = useState("");
+  const coloursSent = useUnsavedForm(colours); // they stay after a save, for the next material
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const add = useMutation({ mutationFn: () => staffRequest(path, { method: "POST", body: JSON.stringify({ machine_type: typeId, name, colours: colours.split(",").map(v => v.trim()).filter(Boolean) }) }), onSuccess: () => { setName(""); refresh(); } });
   const toggle = useMutation({ mutationFn: (row: Material) => staffRequest(`${path}/${row.id}`, { method: "PATCH", body: JSON.stringify({ is_active: !row.is_active }) }), onSuccess: refresh });
@@ -29,7 +30,7 @@ export function MaterialCataloguePanel({ makerspaceId, typeId, custom, materials
     {rows.data?.results.map(row => <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="min-w-0 break-words">{row.name}: {row.colours.join(", ")}</span><button type="button" className="desk-button-ghost" disabled={limited || toggle.isPending} onClick={() => toggle.mutate(row)}>{row.is_active ? t`Disable` : t`Enable`}</button></div>)}
     {materialsEnabled ? <Pagination page={rows.page} totalPages={rows.totalPages} count={rows.count} pageSize={rows.pageSize} onChange={rows.setPage} /> : null}
     {materialsEnabled && limited ? <UnitLimitNote /> : null}
-    {materialsEnabled && !limited ? <form className="grid gap-2" onSubmit={event => { event.preventDefault(); add.mutate(); }}>
+    {materialsEnabled && !limited ? <form className="grid gap-2" onSubmit={event => { event.preventDefault(); add.mutate(undefined, { onSuccess: coloursSent }); }}>
       <label className="grid gap-1 text-sm">{t`Material name`}<input className="desk-input" required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
       <label className="grid gap-1 text-sm">{t`Colours, separated by commas`}<input className="desk-input" required value={colours} onChange={event => setColours(event.target.value)} /></label>
       <button className="desk-button" disabled={add.isPending}>{t`Add material`}</button>

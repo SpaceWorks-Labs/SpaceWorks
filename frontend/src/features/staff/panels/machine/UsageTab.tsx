@@ -30,9 +30,9 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
   const queryClient = useQueryClient();
   const [hours, setHours] = useState("");
   const [note, setNote] = useState("");
-  useUnsavedWork([hours, note].some(Boolean));
   const [member, setMember] = useState("");
   const [startedAt, setStartedAt] = useState("");
+  useUnsavedWork([hours, note, startedAt].some(Boolean));
   const [page, setPage] = useState(1);
   // The usage log is paged (24 a page, newest first, decision 2096); the page is part of the key.
   const usage = useQuery({

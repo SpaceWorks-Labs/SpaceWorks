@@ -61,7 +61,7 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
   const terminal = status === "cancelled" || status === "completed";
   const pending = save.isPending || release.isPending || asset.isPending || coverPending;
   const dirty = Boolean(local && JSON.stringify(local.draft) !== JSON.stringify(local.base));
-  useUnsavedWork(dirty);
+  useUnsavedWork(dirty || Boolean(file || alt));
   const conflict = dirty && JSON.stringify(local?.base) !== JSON.stringify(query.data);
   const replacementUnavailable = replaceId !== undefined && !draft?.assets?.some(image => image.id === replaceId);
   const error = query.error || save.error || release.error || asset.error;

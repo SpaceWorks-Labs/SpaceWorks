@@ -168,7 +168,6 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("");
-  useUnsavedWork([slug, name, icon].some(Boolean));
   const [config, setConfig] = useState(defaultConfig);
   const machineTypes = useQuery({ queryKey: machineKeys.types(makerspaceId), queryFn: () => getMachineTypes(makerspaceId) });
   const pricing = useQuery({ queryKey: machineKeys.pricing(makerspaceId), queryFn: () => getMachineTypePricing(makerspaceId), enabled: canConfigureMachineTypes });
@@ -177,6 +176,10 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
     onSuccess: async () => { setSlug(""); setName(""); setIcon(""); setConfig(defaultConfig); await queryClient.invalidateQueries({ queryKey: machineKeys.types(makerspaceId) }); },
   });
   const types = collectionResults(machineTypes.data);
+  const storedType = (type: MachineType): TypeDraft => ({ name: type.name, icon: type.icon, config: configFor(type) });
+  // The rows below the new type hold typed text too: a type's name, icon and lists, and its prices.
+  useUnsavedWork([slug, name, icon].some(Boolean) || types.some(type => [priceDrafts[type.id]?.rate, priceDrafts[type.id]?.flatFee].some(text => text != null)
+    || type.id in typeDrafts && JSON.stringify(typeDrafts[type.id]) !== JSON.stringify(storedType(type))));
   const currency = pricing.data?.currency ?? t`Currency`;
   const chargesOn = useStaffChargesOn("machines", makerspaceId);
   // UX-B: a create 400 sits on the field it names; anything else (the capability config, a refusal) stays in the alert.
@@ -204,7 +207,7 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
       </form> : <p className="text-sm text-muted">{t`You have read-only access to machine types and pricing.`}</p>}
       {machineTypes.isLoading ? <LogoLoader size={48} className="min-h-20 py-3" /> : null}
       {machineTypes.error instanceof Error ? <p className="text-sm text-danger">{machineTypes.error.message}</p> : null}
-      {types.length ? <div className="overflow-hidden rounded-xl border border-line">{types.map((machineType) => machineType.is_builtin || machineType.makerspace === null ? <div key={machineType.id} className="grid gap-2 border-t border-line p-3 first:border-t-0"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong className="block text-sm text-ink">{machineType.name}</strong><span className="text-xs text-muted">{machineType.icon || t`No icon`} · {machineType.slug} · {configFor(machineType).metering_unit} · {configFor(machineType).requires_booking ? t`requires booking` : t`no booking needed`}</span></span><Badge tone="neutral">{t`Built-in · structural config read-only`}</Badge></div><PricingEditor makerspaceId={makerspaceId} machineType={machineType} currency={currency} canConfigure={canConfigureMachineTypes} draft={priceFor(machineType.id)} onDraftChange={value => changePrice(machineType.id, value)} /></div> : <CustomTypeRow key={machineType.id} makerspaceId={makerspaceId} machineType={machineType} canConfigure={canConfigureMachineTypes} canEdit={canConfigureMachineTypes && !limited} currency={currency} draft={typeDrafts[machineType.id] ?? { name: machineType.name, icon: machineType.icon, config: configFor(machineType) }} onDraftChange={value => setTypeDrafts(current => ({ ...current, [machineType.id]: value }))} pricingDraft={priceFor(machineType.id)} onPricingChange={value => changePrice(machineType.id, value)} />)}</div> : null}
+      {types.length ? <div className="overflow-hidden rounded-xl border border-line">{types.map((machineType) => machineType.is_builtin || machineType.makerspace === null ? <div key={machineType.id} className="grid gap-2 border-t border-line p-3 first:border-t-0"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong className="block text-sm text-ink">{machineType.name}</strong><span className="text-xs text-muted">{machineType.icon || t`No icon`} · {machineType.slug} · {configFor(machineType).metering_unit} · {configFor(machineType).requires_booking ? t`requires booking` : t`no booking needed`}</span></span><Badge tone="neutral">{t`Built-in · structural config read-only`}</Badge></div><PricingEditor makerspaceId={makerspaceId} machineType={machineType} currency={currency} canConfigure={canConfigureMachineTypes} draft={priceFor(machineType.id)} onDraftChange={value => changePrice(machineType.id, value)} /></div> : <CustomTypeRow key={machineType.id} makerspaceId={makerspaceId} machineType={machineType} canConfigure={canConfigureMachineTypes} canEdit={canConfigureMachineTypes && !limited} currency={currency} draft={typeDrafts[machineType.id] ?? storedType(machineType)} onDraftChange={value => setTypeDrafts(current => ({ ...current, [machineType.id]: value }))} pricingDraft={priceFor(machineType.id)} onPricingChange={value => changePrice(machineType.id, value)} />)}</div> : null}
     </div>
   </details>;
 }

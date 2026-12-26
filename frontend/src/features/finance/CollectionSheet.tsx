@@ -28,7 +28,7 @@ export function CollectionSheet({ makerspaceId, makerChecker, timeZone }: { make
   const [defaults, setDefaults] = useState({ method: "cash", date: today });
   const [rows, setRows] = useState<SheetRow[]>(() => [{ key: nextKey(), payment: "", method: "cash", reference: "", date: today }]);
   const [pasted, setPasted] = useState("");
-  useUnsavedWork(pasted !== "");
+  useUnsavedWork(pasted !== "" || rows.some(row => open(row) && Boolean(row.payment.trim() || row.reference.trim())));
   const [notice, setNotice] = useState("");
   const problems = useMemo(() => sheetProblems(rows, today), [rows, today]);
   const pending = rows.filter(open);

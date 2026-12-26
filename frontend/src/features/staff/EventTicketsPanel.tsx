@@ -12,7 +12,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
 import { useStepBackPage } from "../../lib/useStepBackPage";
-import { useUnsavedForm } from "../../lib/unsavedWork";
+import { useUnsavedForm, useUnsavedWork } from "../../lib/unsavedWork";
 
 
 export function EventTicketsPanel({ visible = true,  eventId, disabled = false, readOnly = false, currency }: { visible?: boolean;  eventId: number; disabled?: boolean;
@@ -29,7 +29,9 @@ export function EventTicketsPanel({ visible = true,  eventId, disabled = false, 
   const [capacity, setCapacity] = useState(0);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  useUnsavedForm(name);
+  // The name is emptied after a save; the other fields stay for the next ticket, so they count until they are sent.
+  useUnsavedWork(name !== "");
+  const sent = useUnsavedForm([amount, capacity, start, end]);
   const error = rows.error || create.error;
   const chargesOn = useStaffChargesOn("events"); // #184: free events take no ticket price
   if (!visible) return null;
@@ -37,7 +39,7 @@ export function EventTicketsPanel({ visible = true,  eventId, disabled = false, 
     <div><h3 className="title-section">{t`Ticket types`}</h3>
       <p className="mt-1 text-sm text-muted">{t`Member tickets are available only while membership is enabled and the attendee is an active member.`}{chargesOn ? t` Quotes are fixed at registration.` : ""}</p>
       {chargesOn ? null : <p className="mt-1 text-sm text-muted">{t`Event charges are off in this space, so events are free.`}</p>}</div>
-    {readOnly ? <p className="text-sm text-muted">{t`You can see the ticket types. Ask an event manager to add or change them.`}</p> : <Card><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); create.mutate({ name, amount, audience, capacity, sales_start_at: start || null, sales_end_at: end || null }, { onSuccess: () => setName("") }); }}>
+    {readOnly ? <p className="text-sm text-muted">{t`You can see the ticket types. Ask an event manager to add or change them.`}</p> : <Card><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); create.mutate({ name, amount, audience, capacity, sales_start_at: start || null, sales_end_at: end || null }, { onSuccess: () => { sent(); setName(""); } }); }}>
       <label className={panelField}>{t`Ticket name`}<input className={panelInput} required maxLength={100} value={name} disabled={disabled} onChange={(e) => setName(e.target.value)} /></label>
       {chargesOn ? <label className={panelField}>{t`Price`}<NumberTextInput money currency={currency} className={panelInput} min="0" step="any" required value={amount} disabled={disabled} onChange={text => setAmount(text)} /></label> : null}
       <label className={panelField}>{t`Ticket audience`}<select className={panelInput} value={audience} disabled={disabled} onChange={(e) => setAudience(e.target.value)}><option value="public">{t`All accounts`}</option><option value="member">{t`Active members`}</option></select></label>

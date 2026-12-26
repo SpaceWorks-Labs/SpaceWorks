@@ -10,7 +10,7 @@ import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
 import { foundText } from "./foundText";
 import { lostFoundKeys, lostFoundStaffApi, type LostFoundStatus, type StaffItem } from "./api";
-import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { anyFilled, useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Who asked, with their note inside the same message (line-web-02-r2 F7, P1-F12). */
 function claimText({ claim_requested_by_name: name, claim_note: note }: StaffItem) {
@@ -36,7 +36,7 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
   const [form, setForm] = useState({ description: "", found_location: "", details: "" });
   const [confirming, setConfirming] = useState<Resolution | null>(null);
   const [disposalNote, setDisposalNote] = useState("");
-  useUnsavedWork(Boolean(confirming) && disposalNote !== "");
+  useUnsavedWork(anyFilled(form) || Boolean(confirming) && disposalNote !== "");
   const [visitor, setVisitor] = useState<{ id: number; name: string } | null>(null);
   const list = useQuery({ queryKey: lostFoundKeys.staff(makerspaceId, status, page), queryFn: () => lostFoundStaffApi.list(makerspaceId, status, page) });
   const leaving = useStepBackPage(list, page, setPage);

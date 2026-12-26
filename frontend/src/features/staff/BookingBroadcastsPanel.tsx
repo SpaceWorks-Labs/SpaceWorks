@@ -10,7 +10,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { DateBox } from "../../components/ui/DateBox";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useUnitLimited } from "./units/unitLimit";
-import { useUnsavedWork } from "../../lib/unsavedWork";
+import { useUnsavedForm, useUnsavedWork } from "../../lib/unsavedWork";
 import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const fieldLabel = "grid gap-1 text-sm font-semibold text-ink";
@@ -47,6 +47,7 @@ export function BookingBroadcastsPanel({ makerspaceId, spaceId }: { makerspaceId
   useUnsavedWork([subject, body].some(Boolean));
   const [start, setStart] = useState("");
   const [end, setEnd] = useState(() => localInput(new Date(Date.now() + 7 * 86400000), zone));
+  const windowSent = useUnsavedForm([start, end]);
   const [statuses, setStatuses] = useState<BookingCampaign["statuses"]>(["confirmed"]);
   const [preview, setPreview] = useState<number | null>(null);
   const [confirming, setConfirming] = useState<Pending | null>(null);
@@ -63,7 +64,7 @@ export function BookingBroadcastsPanel({ makerspaceId, spaceId }: { makerspaceId
     <Card><form className="grid gap-4" onSubmit={(event) => {
       event.preventDefault();
       compose.mutate({ subject, body, statuses, window_start: typedInstant(start, zone) ?? new Date().toISOString(), window_end: typedInstant(end, zone) ?? "" },
-        { onSuccess: () => { setSubject(""); setBody(""); setPage(1); } });
+        { onSuccess: () => { windowSent(); setSubject(""); setBody(""); setPage(1); } });
     }}>
       <label className={fieldLabel}>{t`Subject`}<input required maxLength={200} className="desk-input w-full min-w-0 font-normal" value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
       <label className={fieldLabel}>{t`Message`}<textarea required maxLength={10000} className="desk-input min-h-28 w-full min-w-0 font-normal" value={body} onChange={(event) => setBody(event.target.value)} /></label>

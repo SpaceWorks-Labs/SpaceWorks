@@ -17,7 +17,7 @@ import { useMemberUnits } from "../units/unitsApi";
 import { DateBox } from "../../../components/ui/DateBox";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useCopyText } from "../../../lib/useCopyText";
-import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { useUnsavedForm, useUnsavedWork } from "../../../lib/unsavedWork";
 
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
 
@@ -35,6 +35,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
   // A link stops at a time of the space, typed and shown on its clock (decision 2306, space-clock-r3 F2).
   const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   useUnsavedWork([label, expiresAt].some(Boolean));
+  const usesSent = useUnsavedForm(maxUses);
   const clip = useCopyText(t`Couldn't copy. Select the link above and copy it yourself.`);
   const [unitId, setUnitId] = useState<number | null>(null);
   const [presets, setPresets] = useState<Record<string, number>>({});
@@ -70,7 +71,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
         <StatusPill tone={link.live ? "success" : "neutral"} label={link.live ? t`Live` : link.revoked_at ? t`Revoked` : t`Used up or expired`} />
         {link.live ? <button className="desk-button" type="button" disabled={revoke.isPending} onClick={() => setRevoking(link)}>{t`Revoke…`}</button> : null}
       </div>} />)}
-    <form className={`mt-4 grid gap-2 ${unitsOn ? "sm:grid-cols-3 lg:grid-cols-6" : "sm:grid-cols-3 lg:grid-cols-5"}`} aria-label={t`New invite link`} onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
+    <form className={`mt-4 grid gap-2 ${unitsOn ? "sm:grid-cols-3 lg:grid-cols-6" : "sm:grid-cols-3 lg:grid-cols-5"}`} aria-label={t`New invite link`} onSubmit={(event) => { event.preventDefault(); create.mutate(undefined, { onSuccess: usesSent }); }}>
       <Field label={t`Label`} error={placed.on("label")}><input className="desk-input" maxLength={120} value={label} onChange={(event) => setLabel(event.target.value)} /></Field>
       <Field label={t`Plan`} error={placed.on("plan_id")}><select className="desk-input max-w-full" value={planId} onChange={(event) => setPlanId(event.target.value)}>
         <option value="">{t`Space default`}</option>

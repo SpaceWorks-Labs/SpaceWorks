@@ -52,7 +52,7 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
   const [codes, setCodes] = useState("");
   const [promo, setPromo] = useState("");
   const [others, setOthers] = useState("");
-  useUnsavedWork(others !== "" || Object.values(basket.tickets).some(Boolean));
+  useUnsavedWork([others, codes, promo].some(Boolean) || Object.values(basket.tickets).some(Boolean));
   const [buyerAttends, setBuyerAttends] = useState(true);
   const [quote, setQuote] = useState<OrderQuote | null>(null);
   const [checkOptions, setCheckOptions] = useState(false);

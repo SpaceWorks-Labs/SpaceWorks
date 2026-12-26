@@ -18,7 +18,7 @@ import {
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
-import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { useUnsavedForm, useUnsavedWork } from "../../../lib/unsavedWork";
 import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { boxText, readTypedNumber } from "../../../lib/typedNumber";
 
@@ -32,6 +32,7 @@ export function PersonalApiAccessPage() {
   const [scopes, setScopes] = useState<string[]>([]);
   const [space, setSpace] = useState<string>("");
   const [days, setDays] = useState("90");
+  const daysSent = useUnsavedForm(days);
   // line-web-04b-r5: an emptied or unreadable expiry is named at the box and blocks the token; it never becomes 90 days.
   const typedDays = parseIntegerDraft(days, 1, 365);
   const expiresInDays = typedDays.value;
@@ -90,7 +91,7 @@ export function PersonalApiAccessPage() {
   const submit = () => {
     if (creating.current || expiresInDays === null || !name.trim() || !scopes.length || (needsSpace && !space)) return;
     creating.current = true;
-    create.mutate(expiresInDays);
+    create.mutate(expiresInDays, { onSuccess: daysSent });
   };
   const closeConfirmation = () => { revoke.reset(); setConfirm(null); };
   const toggle = (value: string) => setScopes((current) => current.includes(value)

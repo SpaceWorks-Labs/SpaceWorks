@@ -31,9 +31,9 @@ type Questions = { rows: SmartQuestion[]; loading: boolean; error: unknown; retr
 function Builder({ makerspaceId, dimensions, questions: { rows: questions, loading, error, retry } }: { makerspaceId: number; dimensions: GroupingDimension[]; questions: Questions }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
-  useUnsavedWork(name !== "");
   const [mode, setMode] = useState<"all" | "any">("all");
   const [rows, setRows] = useState<Row[]>([EMPTY_ROW]);
+  useUnsavedWork(name !== "" || JSON.stringify(rows) !== JSON.stringify([EMPTY_ROW]));
   const items = rows.map(rowToCondition);
   const complete = items.every(item => item !== null);
   const create = useMutation({

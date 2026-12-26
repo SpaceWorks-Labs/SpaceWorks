@@ -1,5 +1,7 @@
 """Credential designs retain private bytes and portable issuance identities."""
 
+from apps.core.lock_order import lock_makerspace_rows
+from apps.makerspaces.purge_events_programme import lock_event_parents
 from apps.accounts.models import User
 from copy import deepcopy
 from types import SimpleNamespace
@@ -131,6 +133,9 @@ def test_module_purge_deletes_certificates_before_protected_designs_and_keeps_ot
     revision, certificate = issued(artwork.event, artwork)
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
+        # The collector's caller holds the space and the event parents, as purge_module does.
+        lock_makerspace_rows((space.pk,), role="write").get()
+        lock_event_parents(space)
         counts = events_delete(space, cursor)
     assert not EventAttendanceCertificate.objects.filter(pk=certificate.pk).exists()
     assert not EventCertificateTemplateRevision.objects.filter(pk=revision.pk).exists()

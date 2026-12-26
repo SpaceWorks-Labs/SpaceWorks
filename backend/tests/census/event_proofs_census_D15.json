@@ -47,6 +47,12 @@
     "once_or_absence": false
    }
   ],
+  "adapter_job_review": [
+   {
+    "citation": "tests/modules/test_nca_audit_0120_notifications.py::test_an_adapter_job_report_held_for_review_tells_staff_once",
+    "once_or_absence": true
+   }
+  ],
   "adapter_session_ending": [
    {
     "citation": "tests/devices/test_device_notifications.py::test_devices_catalog_keeps_external_channels_off_and_personal_inbox_on",
@@ -263,6 +269,12 @@
     "once_or_absence": true
    }
   ],
+  "checkout_unverifiable": [
+   {
+    "citation": "tests/payments/test_b14_r4_sweep_units.py::test_each_report_is_a_notice_of_its_own",
+    "once_or_absence": false
+   }
+  ],
   "closed_with_issue": [
    {
     "citation": "tests/hardware_requests/test_issue_return_notification_surface_parity.py::test_direct_issue_closes_with_exact_problem_outcome_once",
@@ -417,6 +429,12 @@
     "once_or_absence": true
    }
   ],
+  "erasure_recorded": [
+   {
+    "citation": "tests/integrations/test_own_data_notices.py::test_a_recorded_request_tells_the_member_once_and_can_be_withdrawn",
+    "once_or_absence": true
+   }
+  ],
   "erasure_rejected": [
    {
     "citation": "tests/makerspaces/test_notice_proofs_d15_erasure.py::test_erasure_rejected_tells_only_the_requesting_member_once_and_a_refused_or_withdrawn_request_adds_none",
@@ -481,6 +499,12 @@
     "once_or_absence": false
    }
   ],
+  "fanout_dead": [
+   {
+    "citation": "tests/integrations/test_fanout_failure_alert.py::test_a_dead_notice_job_alerts_once_and_a_waiting_one_does_not",
+    "once_or_absence": true
+   }
+  ],
   "fees_waived": [
    {
     "citation": "tests/hardware_requests/test_notice_proofs_d15_loans.py::test_fees_waived_reaches_exactly_the_loan_staff_once_and_a_refused_or_repeated_waiver_adds_none",
@@ -513,6 +537,12 @@
    {
     "citation": "tests/test_notification_family_edges_f3.py::test_each_family_module_off_suppresses_delivery",
     "once_or_absence": false
+   }
+  ],
+  "guardian_consent_requested": [
+   {
+    "citation": "tests/makerspaces/test_guardian_link_http_screens07.py::test_a_connected_guardian_is_asked_again_after_the_consent_ended",
+    "once_or_absence": true
    }
   ],
   "guest_pass_expiring": [
@@ -823,6 +853,18 @@
     "once_or_absence": false
    }
   ],
+  "plan_closed": [
+   {
+    "citation": "tests/makerspaces/test_b05_plan_promise.py::test_staff_see_who_has_not_paid_and_may_cancel_those_charges",
+    "once_or_absence": false
+   }
+  ],
+  "plan_pay_by": [
+   {
+    "citation": "tests/makerspaces/test_b05_plan_promise.py::test_closing_a_plan_tells_who_can_still_pay_once",
+    "once_or_absence": true
+   }
+  ],
   "pledge_due": [
    {
     "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
@@ -927,6 +969,12 @@
     "once_or_absence": true
    }
   ],
+  "refund_due": [
+   {
+    "citation": "tests/makerspaces/test_b05_refund_notice.py::test_a_payment_that_buys_no_membership_tells_the_applicant_it_will_be_refunded",
+    "once_or_absence": false
+   }
+  ],
   "refund_due_opened": [
    {
     "citation": "tests/payments/test_notice_proofs_d15_refunds.py::test_refund_due_opened_reaches_exact_staff_once_and_a_repeated_assessment_none",
@@ -1011,6 +1059,12 @@
    {
     "citation": "tests/events/test_notifications.py::test_each_event_service_lifecycle_reaches_fanout_once",
     "once_or_absence": false
+   }
+  ],
+  "registration_removed": [
+   {
+    "citation": "tests/l2_local/test_member_notices.py::test_staff_removal_is_announced_only_after_the_undo_window",
+    "once_or_absence": true
    }
   ],
   "registration_restored": [
@@ -1403,6 +1457,12 @@
    {
     "citation": "tests/shop/test_notice_proofs_d15_shop.py::test_shop_order_unfulfilled_tells_shop_staff_once_and_a_filled_or_replayed_order_adds_none",
     "once_or_absence": true
+   }
+  ],
+  "space_backup_failed": [
+   {
+    "citation": "tests/backup/test_archive_last_good_kept.py::test_the_failed_backup_of_one_space_is_named",
+    "once_or_absence": false
    }
   ],
   "space_suspended": [

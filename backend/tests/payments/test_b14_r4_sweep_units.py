@@ -70,14 +70,16 @@ def test_a_page_without_credentials_is_reported_once(monkeypatch):
 
 def test_each_report_is_a_notice_of_its_own(monkeypatch):
     """B14 r6 F7: the same payment reported twice must not look like one notice sent twice."""
-    keys = []
-    monkeypatch.setattr(notifications_l5, "fanout", lambda **kwargs: keys.append(kwargs["revision"]))
+    keys, events = [], []
+    monkeypatch.setattr(notifications_l5, "fanout",
+                        lambda **kwargs: (keys.append(kwargs["revision"]), events.append(kwargs["event"])))
     monkeypatch.setattr(notifications_l5, "_rendered", lambda *a: "")
     monkeypatch.setattr(notifications_l5, "bag", lambda **_: {})
     payment = SimpleNamespace(pk=4, makerspace=SimpleNamespace(name="Lab"), member=None)
     for report in (11, 12, 12):
         notifications_l5.notify_checkout_unverifiable.__wrapped__(payment, report)
     assert keys[0] != keys[1] and keys[1] == keys[2]
+    assert events == ["checkout_unverifiable"] * 3
 
 
 class Sliced(list):

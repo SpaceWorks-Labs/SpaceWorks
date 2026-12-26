@@ -34,6 +34,7 @@ def test_staff_removal_is_announced_only_after_the_undo_window():
     _space, staff, member, _event, row = registered()
     cancel_registration(row, actor=staff)
     envelope = NotificationEnvelope.objects.get(source_kind="events.removal", recipient=member)
+    assert envelope.event == "registration_removed"
     row.refresh_from_db()
     assert envelope.available_at >= row.cancelled_at + timedelta(minutes=5)
     assert envelope.timing_policy == "deferred" and removal_eligible(envelope)

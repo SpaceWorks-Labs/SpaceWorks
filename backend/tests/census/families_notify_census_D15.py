@@ -10,6 +10,8 @@ ORG = "tests/organizations/test_authority_notice_completion.py::test_invitation_
 HOSTING = "tests/hosting_requests/test_notifications.py::test_each_event_goes_to_the_right_recipient_as_platform_mail"
 
 PASSKEY = "tests/accounts/test_passkey_new_device_notifications.py::test_browser_and_native_passkey_new_device_alert_once"
+CONTROL_PASSWORD = "tests/accounts/test_control_password_change_aud_security.py::test_the_change_revokes_audits_alerts_and_keeps_this_session"
+CONTROL_PASSWORD_SET = "tests/accounts/test_sign_in_doors_aud_security.py::test_a_password_set_by_the_superadmin_revokes_audits_and_alerts"
 PASSWORD = "tests/accounts/test_security_alerts.py::test_password_change_alerts_and_keeps_the_changing_device"
 SUBMIT = "tests/test_notification_fanout.py::test_hardware_submitted_adapter_calls_one_fanout_and_carries_no_buttons"
 CONTROLS = "tests/managed_hosting/test_limit_notice_routing.py::test_platform_control_transition_uses_custom_mail_to_its_exact_managers"
@@ -21,7 +23,7 @@ SESSION_CHARGE = "tests/machines/test_notice_proofs_d15_money.py::test_machine_s
 ANNOUNCE = "tests/r2_superadmin_local/test_announcements.py::test_email_goes_once_to_the_targeted_space_managers"
 
 RULES = (
-    ("access-status-signal", r"^apps/(accounts/admin\.py::UserAdmin\.(restrict|restore)_access|admin_api/views_user_access\.py|accounts/staff_account_lifecycle\.py::enable_account)",
+    ("access-status-signal", r"^apps/(accounts/admin\.py::UserAdmin\.(restrict|restore)_access|admin_api/views_user_access\.py|accounts/staff_account_lifecycle\.py::(enable_account|restore_standing|record_in_spaces))",
      "605(a) access_status restricted/restored: the pre/post_save signal in accounts/authority_notice_signals.py queues the receipt-backed security mail",
      ("access_restricted", "access_restored"), (ACCESS, '"access_restricted"', "count() == 1", "pytest.raises(RuntimeError)")),
     ("mfa-changed-signal", r"^apps/accounts/(passkeys/services\.py::(finish_registration|remove)|mfa_reset\.py::reset)",
@@ -42,6 +44,12 @@ RULES = (
     ("password-change-alert", r"^apps/accounts/views_password\.py::ChangePasswordView\.post",
      "605(a) password change: the password_changed security alert fires and the changing device is kept",
      ("security_password_changed",), (PASSWORD, 'kind="password_changed"', "revoked_at is not None")),
+    ("control-password-alert", r"^apps/accounts/control_password\.py::ControlPasswordChangeView\.form_valid$",
+     "a password changed under /control/ ends the sessions and alerts its owner through security_alerts.password_changed",
+     ("security_password_changed",), (CONTROL_PASSWORD, 'kind="password_changed").count() == 1', '"user.password_changed"')),
+    ("control-password-set-alert", r"^apps/accounts/control_password\.py::password_was_set$",
+     "a superadmin who sets a password under /control/ ends that person's sessions and alerts them through security_alerts.password_changed",
+     ("security_password_changed",), (CONTROL_PASSWORD_SET, "password_was_set", "steps ==")),
     ("request-submission-entrypoints", r"^apps/hardware_requests/contextual_equipment_views\.py::Contextual(Self|Staff)View\.post",
      "contextual self/staff submission enters request_submission_locked, whose submitted producer fans out once",
      ("submitted",), (SUBMIT, "len(calls) == 1", '"submitted"')),
@@ -51,7 +59,7 @@ RULES = (
     ("organization-review-decision", r"^apps/organizations/services_review\.py::decide",
      "an organization review decision mails the creator through notifications_review.notify_decision",
      ("organization_review_approved",), (REVIEW, 'event="organization_review_approved"', "prepare(decision) is True")),
-    ("platform-announcement-mail", r"^apps/space_controls/announcements\.py::send_due_emails",
+    ("platform-announcement-mail", r"^apps/space_controls/announcements\.py::_claim_sends$",
      "a due platform announcement mails the targeted spaces' managers once as fixed-stream platform mail (event platform_announcement)",
      ("platform_announcement",), (ANNOUNCE, '{"announcements": 1}', '{"announcements": 0}')),
     ("machines-session-charge-notice", r"^apps/machines/(sessions_billing\.py::raise_charge|sessions_service\.py::confirm)$",

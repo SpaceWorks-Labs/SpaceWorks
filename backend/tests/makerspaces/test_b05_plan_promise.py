@@ -134,3 +134,19 @@ def test_staff_see_who_has_not_paid_and_may_cancel_those_charges(monkeypatch):
     assert row.state == "canceled"
     assert Payment.objects.get(pk=row.admission_payment_id).status == Payment.Status.CANCELED
     assert (row.pk, "plan_closed") in sent
+
+
+def test_closing_a_plan_tells_who_can_still_pay_once(monkeypatch):
+    """Decision 2314: the applicant hears the date when the plan closes, not on a later edit of the closed plan."""
+    _, _, row = _charged_then_closed()
+    MembershipPlan.objects.filter(pk=row.selected_plan_id).update(join_mode="")
+    sent = []
+    monkeypatch.setattr("apps.makerspaces.membership_admission_notifications.notify_admission",
+                        lambda target, event: sent.append((target.pk, event)))
+    manager = MakerspaceMembership.staff_tracks.get(makerspace=row.makerspace, user__username="manager").user
+    client = APIClient()
+    client.force_authenticate(manager)
+    url = f"/api/v1/admin/membership-plans/{row.selected_plan_id}"
+    assert client.patch(url, {"join_mode": "closed"}, format="json").status_code == 200
+    assert client.patch(url, {"name": "Still closed"}, format="json").status_code == 200
+    assert sent == [(row.pk, "plan_pay_by")]

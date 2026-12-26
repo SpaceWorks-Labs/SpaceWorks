@@ -137,20 +137,31 @@ def get_or_create_active_dek(makerspace_id):
             lock_makerspace(makerspace_id, role="pii_write", no_key=True)
             if (active := active_rows.select_for_update().first()) is not None:
                 return ActiveDek(key=active, dek=unwrap_dek(active))
+    # The broker call (KMS) runs before the space lock; the version is checked again under it.
+    broker = configured_broker()
+    for _ in range(3):
+        if (created := _provision_dek(makerspace_id, broker, active_rows)) is not None:
+            return created
+    raise PiiKeyUnavailable()
+
+
+def _latest_version(makerspace_id):
+    row = MakerspaceEncryptionKey.objects.filter(makerspace_id=makerspace_id).order_by("-version").first()
+    return 0 if row is None else row.version
+
+
+def _provision_dek(makerspace_id, broker, active_rows):
+    """One attempt; None means another writer moved the version and the caller tries again."""
+    seen = _latest_version(makerspace_id)
+    version = next_version(makerspace_id, seen)
+    wrapped = broker.create_dek(makerspace_id, version)
     with transaction.atomic():
         makerspace = lock_makerspace(makerspace_id, role="write", no_key=True)
         key_row = active_rows.select_for_update().first()
         if key_row is not None:
             return ActiveDek(key=key_row, dek=unwrap_dek(key_row))
-        latest = (
-            MakerspaceEncryptionKey.objects.select_for_update()
-            .filter(makerspace=makerspace)
-            .order_by("-version")
-            .first()
-        )
-        version = next_version(makerspace.id, 0 if latest is None else latest.version)
-        broker = configured_broker()
-        wrapped = broker.create_dek(makerspace.id, version)
+        if _latest_version(makerspace_id) != seen:
+            return None
         key_row = MakerspaceEncryptionKey.objects.create(
             makerspace=makerspace,
             version=version,
@@ -167,14 +178,24 @@ def get_or_create_active_dek(makerspace_id):
 def rotate_dek(makerspace_id):
     _require_enabled(allow_mandatory=True)
 
-    with _lock_for(makerspace_id), transaction.atomic():
+    with _lock_for(makerspace_id):
+        # The broker call runs before the space lock; rotations are serialised by `_lock_for`.
+        seen = MakerspaceEncryptionKey.objects.get(
+            makerspace_id=makerspace_id, status=MakerspaceEncryptionKey.Status.ACTIVE).version
+        new_version = next_version(makerspace_id, seen)
+        broker = configured_broker()
+        wrapped = broker.create_dek(makerspace_id, new_version)
+        return _publish_rotation(makerspace_id, seen, new_version, broker, wrapped)
+
+
+def _publish_rotation(makerspace_id, seen, new_version, broker, wrapped):
+    with transaction.atomic():
         makerspace = lock_makerspace(makerspace_id, role="pii_write")  # also in a closed space (rotation_gate)
         current = MakerspaceEncryptionKey.objects.select_for_update().get(
             makerspace=makerspace, status=MakerspaceEncryptionKey.Status.ACTIVE
         )
-        new_version = next_version(makerspace.id, current.version)
-        broker = configured_broker()
-        wrapped = broker.create_dek(makerspace.id, new_version)
+        if current.version != seen:
+            raise PiiKeyUnavailable()
         current.status = MakerspaceEncryptionKey.Status.ROTATED
         current.rotated_at = timezone.now()
         current.save(update_fields=["status", "rotated_at"])

@@ -19,6 +19,7 @@ from apps.audit.models import AuditLog
 from apps.inventory.models import Category
 from apps.makerspaces.models import MakerspaceMembership, SubdomainRequest
 from apps.payments.models import PlatformStripeConnectSettings
+from apps.separability import registry
 from tests.admin_api.test_machine_files_cells_mf2 import PAYLOAD, _manager_world, _override, _type_url
 from tests.admin_api.test_flow_staff_desk_1_0_0 import _walk_in, setup
 from tests.return_helpers import authenticated_client, make_member, make_space, make_user
@@ -56,10 +57,12 @@ def test_category_write_rolls_back_when_audit_fails(monkeypatch, method):
     else:
         action = "category.updated" if method == "patch" else "category.deleted"
         url, payload = reverse("admin-category-detail", args=[category.pk]), {"name": "New"}
+    before = list(Category.objects.order_by("pk").values())  # a new space brings its default categories
+    assert "Old" in {row["name"] for row in before}
     _fail_audit(monkeypatch, action)
     with pytest.raises(AuditWriteFailed, match=action):
         getattr(client, method)(url, payload, format="json")
-    assert list(Category.objects.filter(makerspace=space).values_list("pk", "name")) == [(category.pk, "Old")]
+    assert list(Category.objects.order_by("pk").values()) == before
 
 
 @pytest.mark.parametrize("method", ("patch", "post"))
@@ -171,8 +174,9 @@ def test_webhook_signing_secret_issue_and_rotation_are_private(settings):
         assert response["Cache-Control"] == "private, no-store"
 
 
-def test_module_defaults_count_aliases_and_exclude_unavailable_modules(settings):
-    settings.TOMBSTONED_APPS = frozenset({"payments_rail"})
+def test_module_defaults_count_aliases_and_exclude_unavailable_modules(monkeypatch):
+    # An app is on or off from the moment the server starts, so the started state is what changes here.
+    monkeypatch.setitem(registry._runtime_apps._entries, "payments_rail", False)
     space = make_space("ops03-module-defaults")
     space.enabled_modules = sorted((set(space.enabled_modules) - {"machine_service"}) | {"printing", "payments"})
     space.save(update_fields=["enabled_modules"])

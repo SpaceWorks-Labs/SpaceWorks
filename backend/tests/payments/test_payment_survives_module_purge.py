@@ -68,9 +68,16 @@ def charge(space, member, registration, label="Laser 101", status=None):
 
 
 def purge_events(space):
-    from apps.makerspaces.module_purge_collectors import events_delete
+    from django.db import transaction
 
-    return events_delete(space, None)
+    from apps.core.lock_order import lock_makerspace_rows
+    from apps.makerspaces.module_purge_collectors import events_delete
+    from apps.makerspaces.purge_events_programme import lock_event_parents
+
+    with transaction.atomic():  # the collector's caller holds the space and the event parents, as purge_module does
+        lock_makerspace_rows((space.pk,), role="write").get()
+        lock_event_parents(space)
+        return events_delete(space, None)
 
 
 # --- the purge no longer deletes payments -------------------------------------------

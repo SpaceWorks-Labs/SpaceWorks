@@ -9,9 +9,11 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.events.models import EventSeries
 from apps.events.models_website import EventPage, EventPageAsset, EventPageSection, EventSession
 from apps.events.website_projection import window, project
+from apps.makerspaces.purge_events_programme import lock_event_parents
 from apps.makerspaces.website_origins import validate_origins
 from apps.makerspaces import website_assets
 from tests.events.website_helpers import website_fixture, grantee
@@ -106,6 +108,9 @@ def test_typed_retention_object_collection_and_events_purge(monkeypatch):
     survivor = make_page(makerspace=other_space, event=other)
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
+        # The collector's caller holds the space and the event parents, as purge_module does.
+        lock_makerspace_rows((space.pk,), role="write").get()
+        lock_event_parents(space)
         events_delete(space, cursor)
     assert not EventPageAsset.objects.filter(pk=asset.pk).exists()
     assert EventPage.objects.filter(pk=survivor.pk).exists()

@@ -258,6 +258,13 @@ cancels their own place still opens no case without a policy.
 **Evidence photos of an archived space do not expire.** An archived space does not stop the photo clean-up of the other
 spaces.
 
+**Do you use waivers?** An accepted request is now checked against your current waiver when staff hand the item over. After
+you publish a new waiver, ask members with an open request to accept it, in the app or on paper at the desk.
+
+**Do you plan to move a space to another server?** Turn on encryption of personal data on both servers first; [the
+steps](scoped-pii-encryption.md#turn-it-on-for-a-server-that-already-runs) take time. The [known
+limits](release-1.0.0.md#known-limits) say what does not work during a move.
+
 **Known limits.**
 
 - A prepaid machine job that finished below its quote should open a refund case for the difference. If that step fails it

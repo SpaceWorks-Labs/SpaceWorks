@@ -214,7 +214,13 @@ A separate Inventory page and makerspace overview, light mode by default, delega
   it, older events take registrations without the age question.
 - **Archived spaces.** Their evidence photos do not expire, and they do not stop the photo clean-up of other spaces.
 - **Former members** can see and pay their own old charges online. Nothing else opens for them, and paying does not bring
-  the membership back.
+  the membership back. For a refund they ask your staff; they cannot request one online.
+- **A new waiver counts at the handover.** A member who asked for an item before you published a new waiver accepts it, in
+  the app or on paper at the desk, before staff can issue the item.
+- **Reminders after a pause or an update.** A loan, a charge, a membership that ends or a finished machine job gets one
+  reminder, the latest that is due, not every one that was missed. Overdue loans and unpaid charges are still reminded.
+- **A machine that could not be switched off.** When an automatic power off fails or gets no answer, staff get one notice
+  that the machine may still be running. Go and check it.
 - **Walk-ins.** The desk can send a walk-in a link to make their own account. Their loans stay with them.
 - **Profile pictures.** Changing or removing one is refused for as long as one of the person's spaces is being copied for a
   backup or a move. Try again when the copy is done.
@@ -233,6 +239,13 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Moving a space needs encryption of personal data on both servers.** It is off by default, and a move file never holds
   readable personal data. A server without it refuses the move before anything is paused. [Turn it
   on](scoped-pii-encryption.md#turn-it-on-for-a-server-that-already-runs) first.
+- **While the platform operator has paused a space,** it sends no mail and no staff notices. Mail that was already waiting
+  goes out when the pause ends.
+- **While a space is being moved,** people can look but not change anything. Most downloads that are written to the audit
+  log (reports, accounting, cards, tickets, quiz results, donations) are refused too, so download what you need before.
+  Members who try to change something mostly read "Not found" instead of the reason. Tell them beforehand.
+- The notice about a machine that could not be switched off is dropped when sending it fails six times. Do not rely on it
+  alone for a machine that must not run unattended.
 - If opening the refund case for a prepaid machine job that finished below its quote fails, it is not tried again.
 - A payment sheet already open in the phone app stays payable after a rejection, and money that arrives more than seven
   days after the rejection is recorded without a refund case. The [upgrade

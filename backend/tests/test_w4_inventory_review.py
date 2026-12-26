@@ -197,6 +197,8 @@ def test_box_kit_can_issue_its_asset_when_another_unit_is_available_outside():
                                             asset_tag="inside", public_self_checkout_enabled=True)
     outside = InventoryAsset.objects.create(makerspace=data.space, product=product,
                                              asset_tag="outside", public_self_checkout_enabled=True)
+    # A tracked unit leaves in a box only with its own active label (fork PT-22).
+    QrCode.objects.create(makerspace=data.space, target_type=QrCode.TargetType.ASSET, target_id=inside.pk)
     qr = QrCode.objects.create(makerspace=data.space, target_type=QrCode.TargetType.BOX, target_id=data.box.pk)
     borrower = eligible_member(data.space, "box-kit-borrower")
     response = authenticated_client(borrower).post(f"/api/v1/public/{data.space.slug}/tools/checkout", {

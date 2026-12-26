@@ -88,10 +88,11 @@ def test_recipient_email_logs_include_owning_tenant_and_ignore_platform_null():
     assert discovery.tenant_ids(user) == {tenant.pk}
 
 
-def test_staff_authorship_is_not_member_ownership():
+def test_the_requester_of_a_machine_job_owns_their_part_of_it():
+    """Decision 2256: the job names two people, and each one's own columns are looked for in the space."""
     user, other, tenant = make.identity(), make.identity(), make.space()
     make.service_job(other, tenant, requester=user)
-    assert discovery.tenant_ids(user) == set()
+    assert discovery.tenant_ids(user) == {tenant.pk}
     assert discovery.tenant_ids(other) == {tenant.pk}
 
 

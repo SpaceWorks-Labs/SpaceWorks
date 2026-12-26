@@ -7,16 +7,27 @@ def _name(operation):
     return operation.bare_name.split(":")[-1]
 
 
+def _issue_code(world, email):
+    """A REAL email challenge from `contact_verification.issue_code`; only the random code is fixed while it is generated."""
+    from unittest.mock import patch
+    from apps.hardware_requests import contact_verification as verification
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    with boundary_tenant_write(world.space.pk), patch.object(verification, "_generate_otp", return_value="482913"):
+        verification.issue_code(world.space, email)
+
+
 def issue_report_facts(operation, world):
     """`public-issue-report` proves the address first: a guest booking of that address (the report's subject) and a REAL email
     challenge issued by `contact_verification.issue_code` (its random code replaced by a fixed one only while it is generated)."""
+    if _name(operation) == "public-issue-photo-upload":  # the address is proven before a photo reserves storage
+        email = "d07b-guest@example.test"
+        _issue_code(world, email)
+        return {"contact_email": email, "email_code": "482913"}
     if _name(operation) != "public-issue-report":
         return {}
     from datetime import timedelta
-    from unittest.mock import patch
     from django.utils import timezone
     from apps.bookings.models import BookableSpace, Booking
-    from apps.hardware_requests import contact_verification as verification
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
     from tests.census.adapters.d07_models import local_row
     room = local_row(BookableSpace, world)
@@ -25,8 +36,7 @@ def issue_report_facts(operation, world):
         booking = Booking.objects.filter(space=room, email=email).first() or Booking.objects.create(
             space=room, member=None, name="D07 guest", email=email, starts_at=start, ends_at=start + timedelta(hours=1),
             status="confirmed")
-        with patch.object(verification, "_generate_otp", return_value="482913"):
-            verification.issue_code(world.space, email)
+    _issue_code(world, email)
     return {"contact_name": "D07 guest", "contact_email": email, "email_code": "482913", "booking_id": booking.pk,
             "title": "D07 lane B report", "description": "D07 lane B report body"}
 

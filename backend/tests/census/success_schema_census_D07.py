@@ -125,6 +125,8 @@ SETTINGS_FIELDS = {
 
 
 PROJECTED_FIELDS = {
+    # list-or-page union without ?page: the plain list of the caller's own certificates; apps/events/certificates/output_views.py MINE
+    ("events-programme-member-certificates", "GET"): ("__nonempty_list__",),
     ("admin-event-certificate-template", "GET"): ("parameters", "event_version", "own_designs"),
     ("admin-event-series-detail", "PATCH"): ("series", "created_occurrence_ids", "removed_occurrence_ids",
                                              "affected_count"),

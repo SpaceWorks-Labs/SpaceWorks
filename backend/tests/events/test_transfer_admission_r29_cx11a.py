@@ -7,6 +7,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
+from apps.core.lock_order import makerspace_write_boundary
 from apps.encryption.crypto import is_envelope
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.events import services_write_boundary as boundary
@@ -46,7 +47,9 @@ def test_recipient_prerequisite_changed_at_command_entry_precedes_transfer_gate_
 
     @contextmanager
     def switched(target, **kwargs):
-        saved.append(remove_only(space, key))
+        # The switch changes while the command is already running, so it is admitted like any other write.
+        with makerspace_write_boundary((space.pk,), role="write", pii_tenants=()):
+            saved.append(remove_only(space, key))
         snapshots.append(retained(space))
         with monkeypatch.context() as blocked:
             calls.append(block_all_preparation(blocked))
@@ -89,8 +92,6 @@ def test_unknown_transfer_bearer_keeps_its_exact_refusal_in_every_switch_state(
     field, original = disable(space, key)
     for enabled in (False, True):
         if enabled:
-            from apps.core.lock_order import makerspace_write_boundary
-
             with makerspace_write_boundary((space.pk,), role="write", pii_tenants=()):
                 setattr(space, field, original)
                 space.save(update_fields=[field])

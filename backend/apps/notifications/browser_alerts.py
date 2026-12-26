@@ -33,6 +33,7 @@ PUSH_HOSTS = ("fcm.googleapis.com", "android.googleapis.com", "updates.push.serv
               "web.push.apple.com")
 PUSH_SUFFIXES = (".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com")
 MAX_FAILURES = 5
+MAX_PUSHES = 10  # browsers one notice is sent to
 SENT_SECONDS = 24 * 60 * 60
 
 
@@ -115,16 +116,22 @@ def _deliver(row):
 
     from .models_browser_alerts import BrowserAlertSubscription
     with tenant_write(row.makerspace_id):  # a closed space is refused before the first push
-        subscriptions = list(BrowserAlertSubscription.objects.filter(
-            makerspace=row.makerspace, user_id=row.user_id, revoked_at__isnull=True).order_by("pk")[:10])
-    sent = 0
+        live = BrowserAlertSubscription.objects.filter(
+            makerspace=row.makerspace, user_id=row.user_id, revoked_at__isnull=True)
+        ids = list(live.order_by("pk").values_list("pk", flat=True))
+    sent, pushed, unsaved = 0, 0, []
     payload = _payload(row)
-    for subscription in subscriptions:
-        if is_dead(subscription):
+    for pk in ids:
+        if pushed == MAX_PUSHES:
+            break
+        # Read again right before each push: the person may have switched this browser off during the ones before.
+        subscription = live.filter(pk=pk).first()
+        if subscription is None or is_dead(subscription):
             continue
         # A task that runs again (a worker died, a result was refused) must not push the same notice twice.
         if not cache.add(f"browser-alert:{row.pk}:{subscription.pk}", 1, SENT_SECONDS):
             continue
+        pushed += 1
         try:
             status = _post(subscription, payload)
         except Exception:
@@ -138,11 +145,10 @@ def _deliver(row):
         sent += delivered
         try:
             _record(row, subscription, status, delivered)
-        except Exception:
-            # The space closed during the push. The result stays in the log, and nothing more is sent.
-            logger.warning("browser_alert_not_recorded", extra={
-                "row_id": row.pk, "subscription_id": subscription.pk, "status": status})
-            break
+        except Exception:  # the space closed during the push: the other browsers still get this notice
+            unsaved.append({"subscription_id": subscription.pk, "status": status})
+    if unsaved:
+        logger.warning("browser_alert_not_recorded", extra={"row_id": row.pk, "unsaved": unsaved})
     return sent
 
 

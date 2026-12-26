@@ -7,11 +7,19 @@ from django.utils import timezone
 from apps.accounts import rbac
 from apps.boxes.models import QrCode
 from apps.hardware_requests.models import PublicToolLoan
-from tests.audit_explorer_helpers import custom_role_member
+from apps.organizations.models import OrganizationMembership
+from tests.audit_explorer_helpers import org_auditor
 from tests.return_helpers import authenticated_client, make_issued_request, make_member, make_product, make_space
 
 pytestmark = pytest.mark.django_db
 RESOLVE = "/api/v1/admin/qr/resolve"
+
+
+def _organization_member(space, username, actions):
+    """Exactly these actions: every built-in space role that reads inventory may also take returns."""
+    actor = org_auditor(space, username)
+    OrganizationMembership.objects.filter(user=actor).update(granted_actions=actions)
+    return actor
 
 
 def _loan_box_qr(space, staff):
@@ -38,7 +46,7 @@ def test_staff_who_cannot_take_returns_get_no_loan():
     space = make_space("scan-loan-viewer")
     staff = make_member("scan-loan-viewer-manager", space)
     _, qr = _loan_box_qr(space, staff)
-    viewer = custom_role_member(space, "scan-loan-viewer-only", [rbac.Action.VIEW_INVENTORY])
+    viewer = _organization_member(space, "scan-loan-viewer-only", [rbac.Action.VIEW_INVENTORY])
     response = authenticated_client(viewer).post(RESOLVE, {"payload": qr.payload}, format="json")
     assert response.status_code == 200, response.data
     assert response.data["active_loan"] is None
@@ -75,7 +83,8 @@ def test_a_direct_handout_of_a_secondary_qr_names_its_loan():
     space = make_space("scan-direct")
     staff = make_member("scan-direct-manager", space)
     loan, first = _tool_loan(space, staff, PublicToolLoan.Source.ADMIN_DIRECT, "direct")
-    second = QrCode.objects.create(makerspace=space, target_type=QrCode.TargetType.PRODUCT, target_id=first.target_id)
+    other = make_product(space, name="Drill bits")  # one bundle holds several tools; a tool has one active label
+    second = QrCode.objects.create(makerspace=space, target_type=QrCode.TargetType.PRODUCT, target_id=other.pk)
     PublicToolLoan.objects.filter(pk=loan.pk).update(qr_ids=[first.pk, second.pk])
     response = authenticated_client(staff).post(RESOLVE, {"payload": second.payload}, format="json")
     assert response.status_code == 200, response.data
@@ -88,7 +97,7 @@ def test_a_returner_without_the_loan_source_action_gets_no_tool_loan():
     staff = make_member("scan-self-narrow-manager", space)
     _loan, qr = _tool_loan(space, staff, PublicToolLoan.Source.PUBLIC_SELF_CHECKOUT, "narrow")
     # May take returns, but holds neither issue_request (self-checkout source) nor issue_direct_loan.
-    returner = custom_role_member(space, "scan-self-returner", [rbac.Action.VIEW_INVENTORY, rbac.Action.RETURN_REQUEST])
+    returner = _organization_member(space, "scan-self-returner", [rbac.Action.VIEW_INVENTORY, rbac.Action.RETURN_REQUEST])
     response = authenticated_client(returner).post(RESOLVE, {"payload": qr.payload}, format="json")
     assert response.status_code == 200, response.data
     assert response.data["active_loan"] is None

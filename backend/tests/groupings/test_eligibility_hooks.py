@@ -85,7 +85,8 @@ def test_event_registration(world):
 def test_loan_request_http(world, monkeypatch):
     space, member = world
     # presence is its own gate; stub it so the request reaches the policy hook
-    monkeypatch.setattr("apps.hardware_requests.public_request_views.admit_borrower", lambda ms, user: None)
+    monkeypatch.setattr("apps.hardware_requests.public_request_views.admit_borrower",
+                        lambda ms, user, planning: None)
     client = APIClient()
     client.force_authenticate(member)
     path = f"/api/v1/public/{space.slug}/requests"

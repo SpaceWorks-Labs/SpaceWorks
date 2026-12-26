@@ -40,6 +40,7 @@ def test_any_other_photo_answers_like_an_unknown_one(monkeypatch, whose):
     else:
         other = make_space("return-uploader-other")
         photo = make_return_evidence(other, make_member("return-uploader-there", other))
+    before = photo.consumption_state
     refused = client.post(url, return_body(photo, loan=loan), format="json")
     unknown = client.post(url, {**return_body(photo, loan=loan), "evidence_id": 99999999}, format="json")
     assert refused.status_code == 400
@@ -47,6 +48,6 @@ def test_any_other_photo_answers_like_an_unknown_one(monkeypatch, whose):
     loan.refresh_from_db()
     assert loan.status == PublicToolLoan.Status.CHECKED_OUT
     photo.refresh_from_db()
-    assert photo.consumption_state == "unconsumed"
+    assert photo.consumption_state == before != "consumed"
     mine = client.post(url, return_body(make_return_evidence(space, admin), loan=loan), format="json")
     assert mine.status_code == 200, mine.data

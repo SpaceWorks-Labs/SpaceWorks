@@ -256,4 +256,5 @@ class MachineLeadTests(SimpleTestCase):
             output = views._required_tests(object(), object(), {6}, set())
         visible.assert_called_once_with(quiz_id__in={8})
         visible.return_value.values_list.return_value.distinct.assert_called_once()
-        self.assertEqual(output, [{"machine_id": 6, "machine_name": "Lathe", "quiz_title": "Lathe exam", "passed": True}])
+        self.assertEqual(output, [{"machine_id": 6, "machine_name": "Lathe", "quiz_id": 8,
+                                   "quiz_title": "Lathe exam", "passed": True}])

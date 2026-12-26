@@ -82,7 +82,7 @@ def _fake_storage(monkeypatch, size=2048):
     monkeypatch.setattr("apps.machines.storage.validate_machine_object",
                         lambda key: MachineObjectValidationResult(size=size, content_type="application/pdf"))
     monkeypatch.setattr("apps.machines.storage.presigned_upload", lambda key, content_type: {"url": "https://u"})
-    monkeypatch.setattr("apps.machines.storage.presigned_get_url", lambda key: f"https://get/{key}")
+    monkeypatch.setattr("apps.machines.storage.presigned_get_url", lambda key, *, filename: f"https://get/{key}")
     monkeypatch.setattr("apps.machines.storage.delete_object", lambda key: deleted.append(key))
     return deleted
 

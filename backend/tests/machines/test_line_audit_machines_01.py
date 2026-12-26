@@ -959,7 +959,7 @@ def test_consumable_profile_create_fails_if_the_live_machine_module_is_off():
     w = world()
     Makerspace.objects.filter(pk=w.space.pk).update(enabled_modules=[])
     with pytest.raises(NotFound) as error:
-        consumable_profile_services.create(w.boss, w.space, w.kind, {"key": "sheet", "name": "Sheet", "unit": "count"})
+        consumable_profile_services.create(w.boss, w.space, w.kind, {"key": "sheet", "name": "Sheet", "unit": "sheet"})
     assert (error.value.status_code, error.value.detail["code"]) == (404, "module_disabled")
     assert not MachineTypeConsumable.objects.filter(makerspace=w.space, key="sheet").exists()
 

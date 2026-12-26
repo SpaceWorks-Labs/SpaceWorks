@@ -467,7 +467,7 @@ def test_warranty_audit_can_reconstruct_expiry_and_document_changes(monkeypatch)
     services.upsert_warranty(w.actor, machine=w.machine, data={"warranty_expires_on": date(2028, 12, 14)})
     changed = AuditLog.objects.get(action="warranty.updated", target_id=str(row.pk))
     assert changed.meta["changed"] == {"warranty_expires_on": ["2027-12-14", "2028-12-14"]}
-    monkeypatch.setattr(storage, "finalize_upload", Mock())
+    monkeypatch.setattr(storage, "finalize_upload", Mock(return_value=21))
     monkeypatch.setattr(storage, "validate_warranty_object",
                         Mock(return_value=storage.WarrantyObjectValidationResult(size=21, content_type="application/pdf")))
     monkeypatch.setattr(storage, "delete_object", Mock(return_value=True))

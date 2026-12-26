@@ -7,7 +7,7 @@ from django.db import transaction
 from django.http import Http404
 from django.template.response import TemplateResponse
 from django.urls import path
-from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.exceptions import NotFound, ValidationError as DRFValidationError
 from unfold.admin import ModelAdmin
 from unfold.contrib.filters.admin import (
     BooleanRadioFilter,
@@ -18,6 +18,7 @@ from unfold.contrib.filters.admin import (
 )
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.inventory import availability
 from apps.makerspaces.guards import SurfaceOff
 from apps.inventory import admin_assets  # noqa: F401
@@ -278,6 +279,7 @@ class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, Pub
         quantity = form.cleaned_data["quantity"]
         try:
             with transaction.atomic():
+                lock_makerspaces((product.makerspace_id,), role="write", serialize=True)
                 locked = service(product, quantity)
                 audit.record(
                     request.user,
@@ -286,7 +288,7 @@ class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, Pub
                     target=locked,
                     meta={"quantity": quantity},
                 )
-        except availability.InsufficientStock as exc:
+        except (availability.InsufficientStock, NotFound) as exc:
             self.message_user(request, str(exc), level=messages.ERROR)
         else:
             self.message_user(

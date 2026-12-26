@@ -83,7 +83,7 @@ def _cancel_binding_jobs(makerspace, device, actor):
     commands = DeviceCommand.objects.filter(
         device=device, makerspace=makerspace, printer_job__state__in=live,
     ).select_for_update(of=("self",)).order_by("id")
-    for command in commands.iterator():
+    for command in list(commands):  # all rows locked before the first write
         job = PrinterJob.objects.select_for_update().filter(command=command, state__in=live).first()
         if job is not None:
             cancel_command(makerspace, device, command, job=job, code="binding_disabled", actor=actor)

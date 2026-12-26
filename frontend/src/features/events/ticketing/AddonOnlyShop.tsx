@@ -6,6 +6,7 @@ import { ShoppingBag } from "lucide-react";
 
 import { ErrorText } from "../../../components/ui";
 import { StructuredApiError, tenantPublicRequest } from "../../../lib/api";
+import { isRetryable } from "../../../lib/api/errors";
 import type { PublicEventDetail } from "../eventTicketTypes";
 import { shopError } from "./EventTicketShop";
 import { OrderSummary } from "./OrderSummary";
@@ -56,6 +57,9 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
   });
   const reviewBasket = () => { setCheckOptions(true); if (shop && !basketNeedsOption(basket, shop.addons)) review.mutate(); };
   function clearQuote() { key.current = null; setQuote(null); }
+  // The event allows add-ons, so a failed read is said; a refusal (404: no shop here) stays silent.
+  const failed = [event, shopQuery].find(query => !query.data && query.error && isRetryable(query.error));
+  if (failed) return <ErrorText resource={t`the add-ons for your place`} onRetry={() => void failed.refetch()} />;
   // Events without review sell add-ons with a ticket in the ordinary shop; nothing to add here.
   if (!approval || !shop || !shop.addons.length) return null;
   const placing = pay.isPending || leaving;

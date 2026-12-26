@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
+import { StructuredApiError, tenantPublicRequest } from '../../../lib/api';
 import { AddonOnlyShop } from './AddonOnlyShop';
+import { fetchShop } from './ticketingApi';
 
 const { quoteOrder, placeOrder, publicEvent } = vi.hoisted(() => ({
   quoteOrder: vi.fn(), placeOrder: vi.fn(), publicEvent: { approval: true },
@@ -71,4 +73,21 @@ describe('add-ons for a confirmed place (G9)', () => {
     expect(keys[2]).not.toBe(keys[0]);
     Object.defineProperty(window, 'location', { value: original, writable: true, configurable: true });
   });
+});
+
+it.each([['event', tenantPublicRequest], ['shop', fetchShop]])('says that the add-ons could not be loaded, and tries the %s again', async (_name, read) => {
+  publicEvent.approval = true;
+  vi.mocked(read).mockRejectedValueOnce(new StructuredApiError(503, { detail: 'Service unavailable' }));
+  renderShop();
+  expect(await screen.findByText(/Couldn't load the add-ons for your place/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('heading', { name: /Add-ons for your place/ })).toBeVisible();
+});
+
+it('stays silent where the server has no shop for this event', async () => {
+  publicEvent.approval = true;
+  vi.mocked(fetchShop).mockRejectedValueOnce(new StructuredApiError(404, { detail: 'Not found.' }));
+  const { container } = renderShop();
+  await waitFor(() => expect(fetchShop).toHaveBeenCalled());
+  await waitFor(() => expect(container).toBeEmptyDOMElement());
 });

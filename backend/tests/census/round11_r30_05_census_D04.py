@@ -8,13 +8,20 @@ Two reviewed shapes, both re-checked from the current source every run (a body e
   the clock never read, ``free`` profile and out-of-range limits refused).
 """
 
+from contextlib import nullcontext
+from types import SimpleNamespace as NS
+
 import pytest
+
+from tests.census.adapters.d04_callables import callable_case
+from tests.census.round11_r5_world_census_D04 import freeze
+from tests.census.scenarios_census_D04 import EDGE, key
 
 
 _E = "apps.events."
 
 
-def credited(task, targets=(), nontime=(), proved=(), today=False):
+def credited(task, targets=(), nontime=(), proved=(), today=False, helpers=()):
     """``proved``: (module, attr) callees the row's own case proves (not census operations, so no registry key); ``today``: the donation tasks' local-date variable."""
     module, name = task.rsplit(".", 1)
     function_key = module.replace(".", "/") + ".py::" + name
@@ -30,8 +37,13 @@ def credited(task, targets=(), nontime=(), proved=(), today=False):
         assert delegation.is_task(function), function_key
         reads = guard.clock_reads(function, allow={"today"} if today else frozenset())
         assert not reads, (function_key, reads)
-        names = _body_names(function_key)
+        names = set(_body_names(function_key))
         operations = {operation.key for operation in registry.census()[0]}
+        for helper in helpers:  # a same-module function the task body calls; its callees are held to the same rules
+            assert helper in names, (task, helper)
+            found = delegation.top_level_function(delegation.tree_of(path), helper)
+            assert not guard.clock_reads(found, allow=frozenset()), (task, helper)
+            names |= set(_body_names(path + "::" + helper))
         target_keys = set()
         for target in targets:
             module_path, attr = target.split(":")
@@ -43,6 +55,8 @@ def credited(task, targets=(), nontime=(), proved=(), today=False):
         for callee_module, attr in proved:
             assert attr in names, (task, attr)
         unlisted = guard.unlisted_callees(function_key, operations, target_keys)
+        for helper in helpers:
+            unlisted |= guard.unlisted_callees(path + "::" + helper, operations, target_keys)
         assert not unlisted, (task, "census-operation callees the targets do not cover", unlisted)
         if today:
             problem = guard.today_source_problem(function, {t.split(":")[1].split(".")[-1] for t in targets} | {a for _, a in nontime})
@@ -76,9 +90,30 @@ def forwarder(task_name, attr, extra=None):
     return run
 
 
+def order_reminder(invoke, scenario, patch):
+    """``reminders_payments.remind``: the clock only stamps ``reminded_at``; eligibility by age is ``due_reminders``' (proven)."""
+    from apps.events import reminders_payments as module
+
+    stamped, filters = [], []
+    order = NS(pk=1, makerspace_id=1, makerspace=NS(refresh_from_db=lambda: None), event=NS(), series=None, series_id=None)
+    rows = NS(filter=lambda **given: filters.append(given) or NS(update=lambda **values: stamped.append(values["reminded_at"]) or 1))
+    patch.setattr(module, "EventOrder", NS(Status=module.EventOrder.Status, objects=NS(
+        select_related=lambda *names: NS(filter=lambda **given: NS(first=lambda: order)), filter=rows.filter)))
+    patch.setattr(module, "transaction", NS(atomic=nullcontext))
+    patch.setattr("apps.core.lock_order.lock_makerspaces", lambda ids, **kwargs: None)
+    patch.setattr("apps.makerspaces.platform.feature_enabled", lambda space, key: True)
+    patch.setattr("apps.events.notice_admission.run_admitted", lambda target, action: action())
+    end = scenario.bounds[1]
+    for at in (end - EDGE, end, end + EDGE):
+        freeze(patch, at)
+        assert invoke(1) is True and stamped[-1] == at, (scenario.name, at)
+    assert all(given["reminded_at__isnull"] is True for given in filters), "an order is reminded once"
+
+
 _R = "events.reminders_payments:"
 _ASSET = "events.submissions."
 CASES = {
+    key("events.reminders_payments", "remind"): callable_case(key("events.reminders_payments", "remind"), order_reminder),
     "beat::" + _E + "approval_digest.send_approval_digests_task": credited(_E + "approval_digest.send_approval_digests_task", ("events.approval_digest:send_for_space",)),
     "beat::" + _E + "certificates.tasks.resume_batches": credited(_E + "certificates.tasks.resume_batches", (), ((_E + "certificates.tasks", "process_batch"), (_E + "certificates.tasks", "dispatch_batch"))),
     "beat::" + _E + "reminders_payments.sweep_order_checkouts_task": credited(
@@ -92,7 +127,7 @@ CASES = {
     "beat::" + _E + "tasks_assets.reconcile_asset_obligations_task": credited(_E + "tasks_assets.reconcile_asset_obligations_task", (_ASSET + "obligations:sweep",)),
     "beat::" + _E + "tasks_cloud.cleanup_print_jobs_task": credited(_E + "tasks_cloud.cleanup_print_jobs_task", ("events.certificates.print_cleanup:cleanup_expired",)),
     "beat::" + _E + "tasks_cloud.cleanup_programme_receipts_task": forwarder("cleanup_programme_receipts_task", "programme_receipts", {"retention_days": 30}),
-    "beat::" + _E + "tasks_cloud.process_asset_work_task": credited(_E + "tasks_cloud.process_asset_work_task", (_ASSET + "cleanup_schedule:due_work_ids", _ASSET + "asset_jobs:AssetJob.run")),
+    "beat::" + _E + "tasks_cloud.process_asset_work_task": credited(_E + "tasks_cloud.process_asset_work_task", (_ASSET + "cleanup_schedule:due_work_ids", _ASSET + "asset_jobs:AssetJob.run", _ASSET + "retention_jobs:cleanup_asset")),
     "beat::" + _E + "tasks_cloud.sweep_asset_lifecycle_task": forwarder("sweep_asset_lifecycle_task", "asset_lifecycle"),
     "beat::" + _E + "tasks_cloud.sweep_stage_file_retention_task": forwarder("sweep_stage_file_retention_task", "stage_file_retention"),
     "beat::" + _E + "tasks_contributions.sweep_contributor_maintenance_task": credited(_E + "tasks_contributions.sweep_contributor_maintenance_task", ("events.tasks_contributions:maintain_tenant",)),

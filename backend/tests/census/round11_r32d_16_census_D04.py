@@ -55,7 +55,7 @@ CASES = {
         "apps.makerspaces.tasks_membership.run_membership_renewals_task",
         ("makerspaces.guest_pass_sweeps:run_guest_pass_sweeps", "makerspaces.application_files_erase:run_sweep", "events.join_followup:send_join_followups",
          "makerspaces.membership_renewals:run_membership_renewals", "makerspaces.membership_freeze_sweeps:run_freeze_resumes",
-         "member_answers.reminders:send_details_reminders", "operations.notice_wiring_sweeps:run_warranty_notices", "notifications.notice_sweeps:run_notice_announcements")),
+         "member_answers.reminders:send_details_reminders", "operations.notice_wiring_sweeps:run_warranty_notices", "notifications.notice_sweeps:run_notice_announcements"), helpers=("_run_related_sweeps",)),
     "beat::apps.payments.donations.tasks.raise_pledges_task": credited(
         "apps.payments.donations.tasks.raise_pledges_task", ("payments.donations.tasks:_local_candidates", "payments.donations.pledges:due_pledge_ids"),
         (("apps.payments.donations.pledges", "raise_one"),), today=True),

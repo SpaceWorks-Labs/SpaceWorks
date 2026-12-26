@@ -21,8 +21,9 @@ CASES = {
     "apps/operations/tasks_reminders.py::run_reminder_sweep_task": composite(
         "apps/operations/tasks_reminders.py::run_reminder_sweep_task",
         (("apps.integrations.broadcasts_worker", "resume_broadcasts", None),
+         ("apps.maintenance.repairs.dispatch_sweep", "fail_unsent_messages", None),  # 8ef37304f; its own clock
          ("apps.operations.tasks_reminders", "run_reminder_sweep", "apps/operations/reminder_sweeper.py::run_reminder_sweep")),
-        expect=lambda result: result == 2),
+        expect=lambda result: result == 3),
     _T: composite(
         _T,
         (("apps.tenant_migration.tasks", "resume_expired_finalizing_import_jobs", _JC + "::resume_expired_finalizing_import_jobs"),

@@ -59,7 +59,15 @@ BUILDERS = {
 def _hours_link(world):
     """The ledger route needs the organization linked to the home space (a link row, as the staff allowance route requires)."""
     from apps.organizations.models import OrganizationMakerspace
-    OrganizationMakerspace.objects.get_or_create(organization=world.orgs["main"], makerspace=world.home)
+    from django.db import transaction
+    from apps.bookings.models_organization_hours import OrganizationHoursAllowance
+    from apps.core.lock_order import lock_makerspaces
+    with transaction.atomic():
+        lock_makerspaces((world.home.pk,), role="write")
+        OrganizationMakerspace.objects.get_or_create(organization=world.orgs["main"], makerspace=world.home)
+        # An organization with no bank at the space reads as not found, so the admitted actors need one.
+        OrganizationHoursAllowance.objects.get_or_create(organization=world.orgs["main"], makerspace=world.home,
+                                                         defaults={"allowance_minutes": 60})
     return {"makerspace_id": world.home.pk}
 
 

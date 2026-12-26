@@ -4,6 +4,7 @@ import type {
 } from "../../../generated/api";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { currencyExponent } from "../../../lib/money";
+import { readTypedAmount } from "../../../lib/typedNumber";
 import { keyed } from "../eventProgramme/useOperationId";
 
 /** Release 2 L22: the staff catalogue, stock and shop settings. Orders, desk and cash live in staffShopOrdersApi. */
@@ -78,7 +79,8 @@ export const saveSettings = (ms: number, body: Partial<ShopSettings>) =>
 export function validShopAmount(value: string, currency?: string) {
   const exponent = currency ? currencyExponent(currency) : 3;
   const fraction = exponent ? `(?:\\.\\d{1,${exponent}})?` : "";
-  return new RegExp(`^\\d+${fraction}$`).test(value.trim());
+  // The shared reader also refuses "1.000" while the currency is not known: it may be a thousand (line-web-04b r6).
+  return new RegExp(`^\\d+${fraction}$`).test(value.trim()) && readTypedAmount(value, currency, null, "en-US").state === "number";
 }
 
 // Built when an error is shown (not at import), so the copy follows the active language.

@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Field } from "../../../components/ui";
+import { NumberTextInput, numberTextProblem } from "../../../components/ui/NumberTextInput";
 import type { NotificationDestination } from "../notificationDestinationTypes";
 import { reportFormats, type ReportCatalogItem } from "./operationsReportsConfig";
 import {
@@ -73,7 +74,7 @@ export function validateScheduleForm(form: ScheduleFormValues): string | null {
   if (emails.length > MAX_RECIPIENT_EMAILS) return t`At most ${MAX_RECIPIENT_EMAILS} recipient emails are allowed.`;
   if (emails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return t`One of the recipient emails is not valid.`;
   if (!form.period && form.window_days.trim() && !/^\d+$/.test(form.window_days.trim())) return t`Window days must be a whole number.`;
-  if (form.metric && (!form.threshold?.trim() || !Number.isFinite(Number(form.threshold)))) return t`Enter a numeric threshold.`;
+  if (form.metric && (!form.threshold?.trim() || numberTextProblem(form.threshold, { decimals: 6 }))) return t`Enter a numeric threshold.`;
   if (form.currency && !/^[a-z]{3}$/.test(form.currency)) return t`Currency must be three lowercase letters.`;
   return null;
 }
@@ -216,7 +217,7 @@ export function ReportScheduleForm({
       <Field label={t`Comparison`}><select className="desk-input max-w-full" value={form.comparison ?? "gt"} onChange={(event) => set("comparison", event.target.value)}>
         {comparisonOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></Field>
-      <Field label={t`Threshold`}><input className="desk-input" inputMode="decimal" value={form.threshold ?? "0"} onChange={(event) => set("threshold", event.target.value)} /></Field>
+      <Field label={t`Threshold`}><NumberTextInput decimals={6} value={form.threshold ?? "0"} onChange={(text) => set("threshold", text)} /></Field>
       <Field label={t`Threshold currency`} hint={t`Choose one currency for a money report with several currencies.`}><input className="desk-input" maxLength={3} value={form.currency ?? ""} onChange={(event) => set("currency", event.target.value.toLowerCase())} /></Field>
       <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
         <button className="desk-button-primary" type="submit" disabled={pending || !reports.length}>

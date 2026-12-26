@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { useState } from "react";
 
 import { ConfirmDialog, StatusPill } from "../../components/ui";
@@ -59,7 +60,7 @@ export function EventTicketRow({ row, eventId, disabled, currency }: { row: Staf
     </div>
     {editing ? <form className="grid gap-4 sm:grid-cols-2" aria-label={t`Edit ${name}`} onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <label className={panelField}>{t`Ticket name`}<input className={panelInput} required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-      {chargesOn ? <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" required value={draft.amount} disabled={used && !lowerable} max={lowerable ? row.amount : undefined} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label> : null}
+      {chargesOn ? <label className={panelField}>{t`Price`}<NumberTextInput money currency={currency} className={panelInput} min="0" step="any" required value={draft.amount} disabled={used && !lowerable} max={lowerable ? row.amount : undefined} onChange={text => setDraft({ ...draft, amount: text })} /></label> : null}
       <label className={panelField}>{t`Ticket audience`}<select className={panelInput} value={draft.audience} disabled={used} onChange={(e) => setDraft({ ...draft, audience: e.target.value as StaffTicket["audience"] })}><option value="public">{t`All accounts`}</option><option value="member">{t`Active members`}</option></select></label>
       <label className={panelField}>{t`Ticket capacity (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={draft.capacity} onChange={next => setDraft({ ...draft, capacity: next })} /></label>
       <EventTimeInput label={t`Sales start`} value={draft.start} onChange={start => setDraft({ ...draft, start })} />

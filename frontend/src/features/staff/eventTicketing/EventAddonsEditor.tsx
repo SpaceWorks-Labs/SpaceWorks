@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { ticketPrice } from "../eventTicketingApi";
 import { useRef, useState } from "react";
 import { ActionControl, Card, ErrorBlock } from "../../../components/ui";
@@ -46,7 +47,7 @@ export function EventAddonsEditor({ eventId, disabled = false, currency }: { eve
       <label className={panelField}>{t`Kind`}<select className={panelInput} value={kind} disabled={disabled} onChange={event => setKind(event.target.value)}>
         <option value="kit">{t`Kit`}</option><option value="meal">{t`Meal`}</option><option value="merch">{t`Merchandise`}</option>
         <option value="session">{t`Session seat`}</option><option value="other">{t`Other`}</option></select></label>
-      <label className={panelField}>{currency ? t`Price (${ph({ currency })})` : t`Price`}<input className={panelInput} type="number" min="0" step="any" value={amount} disabled={disabled || Boolean(editing?.sold)} onChange={event => setAmount(event.target.value)} /></label>
+      <label className={panelField}>{currency ? t`Price (${ph({ currency })})` : t`Price`}<NumberTextInput money required currency={currency} className={panelInput} min="0" step="any" value={amount} disabled={disabled || Boolean(editing?.sold)} onChange={text => setAmount(text)} /></label>
       <label className={panelField}>{t`Stock (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={stock} disabled={disabled} onChange={next => setStock(next)} /></label>
       <label className={panelField}>{t`Sizes or options, comma separated (optional)`}<input className={panelInput} value={sizes} disabled={disabled} onChange={event => setSizes(event.target.value)} /></label>
       {labels.map(size => <label key={size} className={panelField}>{t`Stock of ${ph({ size })} (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={sizeStock[size] ?? 0} disabled={disabled}

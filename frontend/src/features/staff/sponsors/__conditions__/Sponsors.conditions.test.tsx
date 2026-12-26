@@ -196,7 +196,7 @@ describe("sponsor money: charges versus the online rail", () => {
     fireEvent.change(await screen.findByLabelText("Amount"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Record as owed" }));
     expect(await screen.findByText(/not recording donation or sponsor money right now/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Amount")).toHaveValue("10");
+    expect(screen.getByLabelText("Amount")).toHaveValue(10);
   });
 });
 

@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { useId, type ReactNode } from "react";
 import { SettingsRow, SettingsSection } from "../../components/ui";
 import type { BookableSpacePayload } from "./bookingsApi";
@@ -50,8 +51,8 @@ export function BookableSpaceFields({ values, set, machineTypes, typesError, pag
         value={values.description} onChange={event => set("description", event.target.value)} /></SettingsRow>
     </SettingsSection>
     <SettingsSection title={t`Booking and visibility`} description={t`Space Managers set approval mode, duration limits, buffers and cancellation policy in makerspace booking rules.`}>
-      {chargesOn ? <SettingsRow label={t`Booking price`} htmlFor={id + "-price"} helper={priceLocked ? t({ id: "bookings.price.unitLimited", message: "Only staff of the whole space set the price." }) : t`Use 0 for no charge.`}><input disabled={priceLocked} id={id + "-price"} className="desk-input w-full" type="number" min="0" step="any"
-        value={values.payment_amount} onChange={event => set("payment_amount", event.target.value)} /></SettingsRow>
+      {chargesOn ? <SettingsRow label={t`Booking price`} htmlFor={id + "-price"} helper={priceLocked ? t({ id: "bookings.price.unitLimited", message: "Only staff of the whole space set the price." }) : t`Use 0 for no charge.`}><NumberTextInput money required disabled={priceLocked} id={id + "-price"} className="desk-input w-full" min="0" step="any"
+        value={values.payment_amount} onChange={text => set("payment_amount", text)} /></SettingsRow>
         : <p className="text-sm text-muted">{t`Booking charges are off in this space, so bookings are free.`}</p>}
       <SettingsRow label={t`Requester email`} htmlFor={id + "-email"}><select id={id + "-email"} className="desk-input w-full" value={notificationsValue}
         onChange={event => set("requester_notifications_enabled", event.target.value === "inherit" ? null : event.target.value === "on")}>

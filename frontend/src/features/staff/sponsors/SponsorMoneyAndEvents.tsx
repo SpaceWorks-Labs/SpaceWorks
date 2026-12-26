@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -114,8 +115,8 @@ function SponsorChargeList({ makerspaceId, sponsorId, canRecord, moneyOn = true 
     {canRecord && !moneyOn ? <p className="rounded-lg border border-line bg-panel p-3 text-sm text-muted">
       {t`This space is not recording donation or sponsor money right now, so no new amount can be added. A Space Manager turns on charges for donations under Features.`}</p> : null}
     {canRecord && moneyOn ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); raise.mutate(); }}>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Amount`}<input className="desk-input tabular-nums" inputMode="decimal"
-        required pattern="[0-9]+(\.[0-9]{1,2})?" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Amount`}<NumberTextInput money className="desk-input tabular-nums"
+        required value={amount} onChange={text => setAmount(text)} /></label>
       <label className="grid flex-1 gap-1 text-sm font-semibold text-ink">{t`For`}<input className="desk-input" maxLength={200}
         value={description} onChange={event => setDescription(event.target.value)} /></label>
       <div className="grid gap-1 text-sm font-semibold text-ink">

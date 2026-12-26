@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../../../components/ui/NumberTextInput";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -36,8 +37,8 @@ function PricingForm({ ctx, pricing }: StepProps & { pricing: Pricing }) {
   const currency = pricing.currency ?? "";
   return <>
     <form className="grid gap-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <label className="grid gap-1 text-sm">{t`Rate per unit (${currency})`}<input className="desk-input tabular-nums" type="number" min="0" step="any" value={draft.rate ?? row?.rate_per_unit ?? "0.00"} onChange={event => edit({ rate: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm">{t`Flat fee (${currency})`}<input className="desk-input tabular-nums" type="number" min="0" step="any" value={draft.flat ?? row?.flat_fee ?? "0.00"} onChange={event => edit({ flat: event.target.value })} /></label>
+      <label className="grid gap-1 text-sm">{t`Rate per unit (${currency})`}<NumberTextInput money required currency={currency} className="desk-input tabular-nums" min="0" step="any" value={draft.rate ?? row?.rate_per_unit ?? "0.00"} onChange={text => edit({ rate: text })} /></label>
+      <label className="grid gap-1 text-sm">{t`Flat fee (${currency})`}<NumberTextInput money required currency={currency} className="desk-input tabular-nums" min="0" step="any" value={draft.flat ?? row?.flat_fee ?? "0.00"} onChange={text => edit({ flat: text })} /></label>
       <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={draft.enabled ?? row?.payment_enabled ?? false} onChange={event => edit({ enabled: event.target.checked })} />{t`Enable payment`}</label>
       <div><button type="submit" className="desk-button-primary min-h-11" disabled={save.isPending || drop.checking}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save pricing`}</button></div>
     </form>

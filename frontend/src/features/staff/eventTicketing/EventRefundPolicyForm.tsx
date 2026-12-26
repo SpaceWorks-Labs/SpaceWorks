@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { BadgePercent } from "lucide-react";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { Card, ErrorBlock } from "../../../components/ui";
@@ -45,8 +46,8 @@ function RefundPolicyForm({ saved, save, reload, disabled }: { saved: SavedPolic
           onChange={next => set("partial_before_minutes", Math.round(next * 60))} /></label>
       <label className={panelField}>{t`Partial refund, percent`}<NumberInput className={panelInput} min="0" max="100" value={values.partial_percent} disabled={disabled}
           onChange={next => set("partial_percent", next)} /></label>
-      <label className={panelField}>{t`Cancellation fee kept`}<input className={panelInput} type="number" min="0" step="any" value={values.cancellation_fee} disabled={disabled}
-          onChange={event => set("cancellation_fee", event.target.value)} /></label>
+      <label className={panelField}>{t`Cancellation fee kept`}<NumberTextInput money className={panelInput} min="0" step="any" value={values.cancellation_fee} disabled={disabled}
+          onChange={text => set("cancellation_fee", text)} /></label>
     </> : null}
     <label className={panelField}>{t`Words buyers see before paying`}<textarea className={panelInput} rows={3} maxLength={2000} value={values.policy_text} disabled={disabled}
         onChange={event => set("policy_text", event.target.value)} /></label>

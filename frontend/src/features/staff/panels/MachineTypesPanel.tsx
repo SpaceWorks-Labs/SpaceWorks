@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput, numberTextProblem } from "../../../components/ui/NumberTextInput";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -111,18 +112,20 @@ function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draf
   const shownEnabled = paymentEnabled ?? row?.payment_enabled ?? false;
   // #184: with machine charges off the rate card is not edited here (stored rates stay).
   const chargesOn = useStaffChargesOn("machines", makerspaceId);
+  // Only what was typed is checked: a stored price is always one the server accepted (line-web-04b r6).
+  const priceBad = [rate, flatFee].some(text => text != null && (!text.trim() || numberTextProblem(text, { money: true, currency })));
 
   if (!canConfigure || !chargesOn) return null;
   // UX-B: until the stored rate card has loaded, the inputs would show 0.00 and Save would overwrite the real prices.
   if (pricing.isLoading) return <LogoLoader label={t`Loading pricing...`} size={48} className="min-h-16 py-3" />;
   if (!pricing.isSuccess) return <ErrorBlock error={pricing.error} resource={t`pricing`} onRetry={() => { void pricing.refetch(); }} />;
   return <WholeSpaceFieldset makerspaceId={makerspaceId}><div className="grid gap-2 rounded-lg bg-bg p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">
-    <label className="eyebrow grid gap-1">{t`Rate per unit (${currency})`}<input className="desk-input" type="number" min="0" step="any" value={shownRate} onChange={(event) => setRate(event.target.value)} />
+    <label className="eyebrow grid gap-1">{t`Rate per unit (${currency})`}<NumberTextInput money currency={currency} className="desk-input" min="0" step="any" value={shownRate} onChange={text => setRate(text)} />
     </label>
-    <label className="eyebrow grid gap-1">{t`Flat fee (${currency})`}<input className="desk-input" type="number" min="0" step="any" value={shownFlatFee} onChange={(event) => setFlatFee(event.target.value)} />
+    <label className="eyebrow grid gap-1">{t`Flat fee (${currency})`}<NumberTextInput money currency={currency} className="desk-input" min="0" step="any" value={shownFlatFee} onChange={text => setFlatFee(text)} />
     </label>
     <label className="eyebrow flex items-center gap-2"><input type="checkbox" checked={shownEnabled} onChange={(event) => setPaymentEnabled(event.target.checked)} /> {t` Enable payment`}</label>
-    <button className="desk-button-primary" type="button" onClick={() => { void save(); }} disabled={mutation.isPending || drop.checking || shownRate === "" || shownFlatFee === ""}>{mutation.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save pricing`}</button>
+    <button className="desk-button-primary" type="button" onClick={() => { void save(); }} disabled={mutation.isPending || drop.checking || priceBad}>{mutation.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save pricing`}</button>
     {mutation.isSuccess ? <p className="text-xs text-success-ink md:col-span-4">{t`Pricing saved.`}</p> : null}
     {mutation.error instanceof Error ? <div className="md:col-span-4"><ErrorText message={mutation.error.message} /></div> : null}
     {drop.dialog}

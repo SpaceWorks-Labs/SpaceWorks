@@ -5,6 +5,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorText } from "../../../components/ui";
 import { FlowLayout } from "../../../components/layouts";
 import { staffRequest } from "../../../lib/api";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { readTypedNumber } from "../../../lib/typedNumber";
 import { invalidateInventoryViews, invalidatePrintingViews } from "../queryInvalidation";
 import type { Machine } from "../machinesApi";
 import {
@@ -115,11 +117,15 @@ function printingDefaults(): PrintingForm {
   };
 }
 
+/** line-web-04b r6: an emptied or unreadable count or weight stops the move; it never becomes 1 or 0. */
+const receivedCount = (form: HardwareForm) => parseIntegerDraft(form.quantity, 1).value;
+const weightEntered = (text: string) => { const read = readTypedNumber(text, 2, "en-US"); return read.state === "number" && read.value >= 0; };
+
 function hardwarePayload(form: HardwareForm) {
-  if (form.mode === "topup") return { mode: "topup", product_id: Number(form.productId), quantity: Number(form.quantity) || 1 };
+  if (form.mode === "topup") return { mode: "topup", product_id: Number(form.productId), quantity: receivedCount(form) };
   return {
     mode: "create",
-    quantity: Number(form.quantity) || 1,
+    quantity: receivedCount(form),
     name: form.name.trim(),
     description: form.description,
     category: form.category ? Number(form.category) : null,
@@ -149,12 +155,12 @@ function printingPayload(form: PrintingForm) {
 }
 
 function canSubmitHardware(form: HardwareForm) {
-  if (Number(form.quantity) < 1) return false;
+  if (receivedCount(form) === null) return false;
   if (form.mode === "topup") return Boolean(form.productId);
   return Boolean(form.name.trim());
 }
 
 function canSubmitPrinting(form: PrintingForm) {
   if (form.target === "printer") return Boolean(form.printerName.trim());
-  return Boolean(form.material.trim()) && Number(form.initialWeight) >= 0 && Number(form.remainingWeight) >= 0;
+  return Boolean(form.material.trim()) && weightEntered(form.initialWeight) && weightEntered(form.remainingWeight);
 }

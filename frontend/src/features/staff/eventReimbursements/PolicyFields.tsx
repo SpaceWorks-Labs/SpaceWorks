@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { travelCategoryLabel } from "../../events/reimbursements/labels";
 import { Field } from "../../../components/ui/Field";
 import { CATEGORIES } from "../../events/reimbursements/types";
@@ -11,6 +12,7 @@ import type { PolicySettings } from "./types";
 import { CommaListField } from "../../events/stagedForms/CommaListField";
 import { RequiredSubmissionField } from "./RequiredSubmissionField";
 import { MinorAmountInput } from "../../forms/MinorAmountInput";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 export function PolicyFields({ value, currency, onChange }: { value: PolicySettings; currency: string; onChange: (value: PolicySettings) => void }) {
   const change = <K extends keyof PolicySettings>(key: K, next: PolicySettings[K]) => onChange({ ...value, [key]: next });
@@ -29,8 +31,8 @@ export function PolicyFields({ value, currency, onChange }: { value: PolicySetti
       <Field label={t`${ph({ travelCategoryLabel: travelCategoryLabel(category) })} cap`}><MinorAmountInput currency={currency} value={value.category_limits[category]} onChange={minor => {
         const limits = { ...value.category_limits }; if (minor !== null) limits[category] = minor; else delete limits[category]; change("category_limits", limits);
       }} /></Field></div>)}</fieldset>
-    <Field label={t`Minimum self-reported travel distance (km)`}><input className="desk-input" inputMode="decimal" pattern="(?:0|[1-9][0-9]{0,4})(?:\.[0-9]{1,3})?" value={value.min_distance_km ?? ""} onChange={event => change("min_distance_km", event.target.value || null)} /></Field>
-    <Field label={t`Award acceptance window (days)`}><input className="desk-input" type="number" min={1} max={365} required value={value.award_accept_days} onChange={event => change("award_accept_days", event.target.valueAsNumber)} /></Field>
+    <Field label={t`Minimum self-reported travel distance (km)`}><NumberTextInput decimals={3} min={0} max={40075} className="desk-input" value={value.min_distance_km ?? ""} onChange={text => change("min_distance_km", text || null)} /></Field>
+    <Field label={t`Award acceptance window (days)`}><NumberInput min={1} max={365} value={value.award_accept_days} onChange={next => change("award_accept_days", next)} /></Field>
     {tokens("eligible_countries", t`Eligible country codes`)}{tokens("eligible_cohorts", t`Eligible cohort keys`)}{tokens("exclusions", t`Excluded expenses`)}{tokens("permitted_venue_sources", t`Permitted venue attendance sources`)}
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={value.attendance_required} onChange={event => change("attendance_required", event.target.checked)} />{t`Require venue attendance evidence`}</label>
     <RequiredSubmissionField value={value} onChange={onChange} />
@@ -40,7 +42,7 @@ function RuleFields({ value, currency, onChange }: { value: PolicySettings; curr
   if (value.award_mode === "need_based") return null;
   if (value.award_mode === "percentage") {
     const rules = value.tier_rules as { basis_points: number; cap_minor: number };
-    return <div className="grid gap-4 md:grid-cols-2"><Field label={t`Percentage of the estimate`}><input className="desk-input" type="number" min={0.01} max={100} step={0.01} required defaultValue={rules.basis_points / 100} onChange={event => onChange({ ...value, tier_rules: { ...rules, basis_points: Math.round(event.target.valueAsNumber * 100) } })} /></Field>
+    return <div className="grid gap-4 md:grid-cols-2"><Field label={t`Percentage of the estimate`}><NumberInput min={0.01} max={100} step={0.01} value={rules.basis_points / 100} onChange={next => onChange({ ...value, tier_rules: { ...rules, basis_points: Math.round(next * 100) } })} /></Field>
       <Field label={t`Percentage award cap (${currency})`}><MinorAmountInput required currency={currency} value={rules.cap_minor} onChange={minor => onChange({ ...value, tier_rules: { ...rules, cap_minor: minor ?? Number.NaN } })} /></Field></div>;
   }
   return <TierRules value={value} currency={currency} onChange={onChange} />;

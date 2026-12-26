@@ -1,4 +1,6 @@
 import { ph, plural, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -33,9 +35,11 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
   const unitLimited = useUnitLimited(makerspaceId);
   const operationId = useOperationId();
   const adding = useRef(false);
+  const member = parseIntegerDraft(log.member, 1).value;
+  const minutes = parseIntegerDraft(log.minutes, 1, 1440).value;
   const add = useMutation({
     mutationFn: () => {
-      const input = { member_id: Number(log.member), minutes: Number(log.minutes), worked_on: log.day, description: log.description.trim() };
+      const input = { member_id: member ?? 0, minutes: minutes ?? 0, worked_on: log.day, description: log.description.trim() };
       return communityStaffApi.logHours(makerspaceId, input, operationId({ makerspaceId, input }));
     },
     onSettled: () => { adding.current = false; },
@@ -44,9 +48,9 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
   const rows = hours.isError ? [] : hours.data?.results ?? [];
   const errors = placeFieldErrors(add.error, ["member_id", "minutes", "worked_on", "description"], add.error ? guestErrorText(add.error) : "");
   // Decision 2187: nobody approves their own hours; the server answers 403, this says so up front.
-  const ownLog = currentUserId !== undefined && Number(log.member) === currentUserId;
+  const ownLog = currentUserId !== undefined && member === currentUserId;
   const ownReason = t({ id: "community.volunteer.ownHours", message: "Someone else must approve your volunteer hours." });
-  const ready = Boolean(log.member && Number(log.minutes) && log.day && !add.isPending && !ownLog);
+  const ready = Boolean(member !== null && minutes !== null && log.day && !add.isPending && !ownLog);
   const invalidPage = useStepBackPage(hours, page, setPage);
   const submit = () => {
     if (!ready || adding.current) return;
@@ -94,8 +98,8 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
       <h3 className="title-section">{t`Log hours for a member`}</h3>
       <p className="text-sm text-muted">{t`Hours you log are approved at once and may convert into a credit.`}</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={t`Member's account number`} error={errors.on("member_id")}><input className="desk-input" inputMode="numeric" value={log.member} onChange={(event) => setLog({ ...log, member: event.target.value.replace(/\D/g, "") })} /></Field>
-        <Field label={t`Minutes`} error={errors.on("minutes")}><input className="desk-input" type="number" min={1} max={1440} value={log.minutes} onChange={(event) => setLog({ ...log, minutes: event.target.value })} /></Field>
+        <Field label={t`Member's account number`} error={errors.on("member_id")}><NumberTextInput min={1} value={log.member} onChange={(text) => setLog({ ...log, member: text })} /></Field>
+        <Field label={t`Minutes`} error={errors.on("minutes")}><NumberTextInput min={1} max={1440} value={log.minutes} onChange={(text) => setLog({ ...log, minutes: text })} /></Field>
         <Field label={t`Day`} error={errors.on("worked_on")}><input className="desk-input" type="date" value={log.day} onChange={(event) => setLog({ ...log, day: event.target.value })} /></Field>
       </div>
       <Field label={t`What they did (optional)`} error={errors.on("description")}><input className="desk-input" maxLength={200} value={log.description} onChange={(event) => setLog({ ...log, description: event.target.value })} /></Field>

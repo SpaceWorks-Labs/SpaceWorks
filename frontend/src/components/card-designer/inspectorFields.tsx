@@ -5,6 +5,7 @@ import { DocumentColourRow, EyedropperButton } from "./EyedropperButton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { HEX } from "./documentColours";
+import { numberFromInput } from "../ui/NumberInput";
 
 export function NumberInput({ label, value, min, max, step = 0.5, unit, onChange, disabled }: {
   label: string; value: number; min: number; max: number; step?: number; unit?: string;
@@ -16,8 +17,8 @@ export function NumberInput({ label, value, min, max, step = 0.5, unit, onChange
   useEffect(() => { typed.current = null; setDraft(String(value)); }, [value]);
   function commit(text: string) {
     typed.current = null;
-    const parsed = Number(text);
-    if (text.trim() === "" || !Number.isFinite(parsed)) { setDraft(String(value)); return; }
+    const parsed = numberFromInput(text);
+    if (Number.isNaN(parsed)) { setDraft(String(value)); return; }
     const clamped = Math.min(max, Math.max(min, parsed));
     setDraft(String(clamped));
     if (clamped !== value) onChange(clamped);

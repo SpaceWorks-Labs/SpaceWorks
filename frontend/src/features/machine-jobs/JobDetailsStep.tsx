@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { Field } from "../../components/ui";
 import { EntryFields } from "../machine-consumables/EntryFields";
 import { IntakeFields, type IntakeValues, type TypeIntake } from "../inventory/MachineIntakeForm";
@@ -37,7 +38,7 @@ function PrinterMaterial({ draft, update, intake, pools, poolsError }: Omit<Prop
       </select></Field> : null}
     {poolsError ? <p className="text-sm text-danger" role="alert">{t`Couldn't load the filament list. You can still send the job; staff will confirm the material.`}</p> : null}
     <Field label={t`Estimated filament in grams (optional)`} hint={t`From your slicer, if you know it. Staff can adjust it.`}>
-      <input className="desk-input w-full tabular-nums" type="number" min={0} step="0.01" value={draft.grams} onChange={event => update({ grams: event.target.value })} />
+      <NumberTextInput decimals={2} className="desk-input w-full tabular-nums" min={0} step="0.01" value={draft.grams} onChange={text => update({ grams: text })} />
     </Field>
   </div>;
 }
@@ -52,8 +53,8 @@ export function JobDetailsStep({ draft, update, type, intake, pools, poolsError,
       <textarea className="desk-input min-h-24 w-full" maxLength={4000} value={draft.description} onChange={event => update({ description: event.target.value })} />
     </Field>
     <div className="grid gap-4 md:grid-cols-2">
-      <Field label={t`Copies`}><input className="desk-input w-full tabular-nums" type="number" min={1} max={999} value={draft.copies}
-        onChange={event => update({ copies: event.target.value })} /></Field>
+      <Field label={t`Copies`}><NumberTextInput className="desk-input w-full tabular-nums" min={1} max={999} value={String(draft.copies)}
+        onChange={text => update({ copies: text })} /></Field>
       <Field label={t`Needed by (optional)`} hint={t`Staff try to plan around it; it isn't a promise.`}>
         <input className="desk-input w-full" type="date" min={todayIso(new Date(), timeZone)} value={draft.neededBy} onChange={event => update({ neededBy: event.target.value })} />
       </Field>

@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { readTypedNumber } from "../../lib/typedNumber";
 
 /** What the member and staff forms need of one profile row (decision 341). A subset of the staff `ConsumableDefinition`. */
 export type EntryRow = {
@@ -20,9 +21,9 @@ const quantityOf = (values: EntryValues, key: string) => (values[key]?.quantity 
 export function quantityProblem(row: EntryRow, quantity: string): string {
   const text = quantity.trim();
   if (!text) return "";
-  const value = Number(text);
-  if (!Number.isFinite(value) || value <= 0) return t`Enter an amount above zero for ${ph({ name: row.name })}.`;
-  if (isWhole(row.unit) && !Number.isInteger(value)) return t`${ph({ name: row.name })} is counted in whole numbers.`;
+  const read = readTypedNumber(text, 3, "en-US");
+  if (read.state !== "number" || read.value <= 0) return t`Enter an amount above zero for ${ph({ name: row.name })}.`;
+  if (isWhole(row.unit) && !Number.isInteger(read.value)) return t`${ph({ name: row.name })} is counted in whole numbers.`;
   return "";
 }
 

@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../../components/ui/NumberTextInput";
 import { machineRefusalText } from "../../machineRefusals";
 import { isRetryable } from "../../../../lib/api/errors";
 import { ConfirmDialog, ErrorText, ListRow, StatusPill, OverflowMenu } from "../../../../components/ui";
@@ -183,9 +184,9 @@ function ConsumableRow({ item, machineId, canOperate, canEdit, removing, onRemov
         right={<div className="flex flex-wrap gap-2">{unavailable ? <StatusPill label={t`Unavailable`} tone="warn" /> : isLow ? <StatusPill label={t`Low`} tone="warn" /> : null}{canEdit ? <OverflowMenu actions={[{ label: t`Unlink`, tone: "danger", confirms: true, disabled: removing, disabledReason: t`Wait for the current change to finish.`, onClick: onRemove }]} /> : null}</div>} />
       {canOperate && !unavailable ? (
         <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); log.mutate(quantity); }}>
-          <label className="eyebrow grid gap-1">{item.measurement === "count" ? t`Use (pieces)` : t`Use (grams)`}<input className="desk-input w-32" type="number" min={item.measurement === "count" ? "1" : "0.01"}
+          <label className="eyebrow grid gap-1">{item.measurement === "count" ? t`Use (pieces)` : t`Use (grams)`}<NumberTextInput decimals={2} className="desk-input w-32" min={item.measurement === "count" ? "1" : "0.01"}
               step={item.measurement === "count" ? "1" : "0.01"} value={quantity}
-              onChange={(event) => setQuantity(event.target.value)} required />
+              onChange={text => setQuantity(text)} required />
           </label>
           <button className="desk-button-primary" type="submit" disabled={log.isPending || !quantity}>
             {log.isPending ? <><BoxArt size={16} mono />{t`Logging...`}</> : t`Log consumption`}

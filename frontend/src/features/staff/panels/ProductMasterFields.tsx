@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { Field } from "../../../components/ui";
 import type { ItemForm } from "./InventoryPanelShared";
 
@@ -15,10 +16,10 @@ export function ProductMasterFields({ form, setForm, errors = {} }: {
     </Field>)}</div>
     <p className="text-xs text-muted">{t`Use a supplier company name. Keep personal contact details in the existing private procurement records.`}</p>
     <div className="grid gap-2 sm:grid-cols-2">
-      <Field label={t`Reorder point`} error={errors.reorder_point}><input className="desk-input" type="number" min="0" step="1" value={form.reorder_point}
-        onChange={(event) => setForm((current) => ({ ...current, reorder_point: event.target.value }))} /></Field>
-      <Field label={t`Reorder quantity`} error={errors.reorder_quantity}><input className="desk-input" type="number" min="0" step="1" value={form.reorder_quantity}
-        onChange={(event) => setForm((current) => ({ ...current, reorder_quantity: event.target.value }))} /></Field>
+      <Field label={t`Reorder point`} error={errors.reorder_point}><NumberTextInput className="desk-input" min="0" step="1" value={form.reorder_point}
+        onChange={text => setForm((current) => ({ ...current, reorder_point: text }))} /></Field>
+      <Field label={t`Reorder quantity`} error={errors.reorder_quantity}><NumberTextInput className="desk-input" min="0" step="1" value={form.reorder_quantity}
+        onChange={text => setForm((current) => ({ ...current, reorder_quantity: text }))} /></Field>
     </div>
     <p className="text-xs text-muted">{t`A reorder point of 0 disables alerts and suggestions. Set a reorder quantity to create procurement drafts.`}</p>
   </fieldset>;

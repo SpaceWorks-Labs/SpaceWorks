@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Field, Modal } from "../../components/ui";
 import { localDateIn } from "../../lib/format";
-import { currencyExponent } from "../../lib/money";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import {
   DOMAIN_LABELS, EXPENSE_CATEGORIES, METHODS, RECEIPT_CATEGORIES, financeApi, financeError, invalidateFinance,
   uploadReceipt, words, type FinanceAccess,
@@ -29,8 +29,6 @@ export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone, forEv
     currency: access.default_currency ?? "usd", entry_date: localDateIn(timeZone), description: "", counterparty: "", reference: "" });
   const [file, setFile] = useState<File | null>(null);
   const categories = kind === "expense" ? EXPENSE_CATEGORIES : RECEIPT_CATEGORIES;
-  const exponent = currencyExponent(form.currency);
-  const amountPattern = exponent ? `[0-9]+(\\.[0-9]{1,${exponent}})?` : "[0-9]+";
   const save = useMutation({
     // money-once: the same entry after a lost answer keeps its key and its uploaded receipt, so it is booked once.
     mutationFn: () => {
@@ -59,7 +57,8 @@ export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone, forEv
       <Field label={t`Category`}><select className="desk-input" value={form.category} onChange={set("category")}>
         {categories.map(category => <option key={category} value={category}>{words(category)}</option>)}</select></Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t`Amount`}><input className="desk-input" inputMode="decimal" required pattern={amountPattern} value={form.amount} onChange={set("amount")} /></Field>
+        <Field label={t`Amount`}><NumberTextInput money currency={form.currency.length === 3 ? form.currency : undefined} required value={form.amount}
+          onChange={amount => setForm({ ...form, amount })} /></Field>
         <Field label={t`Currency`}><input className="desk-input" required maxLength={3} value={form.currency} onChange={set("currency")} /></Field>
         <Field label={t`Method`}><select className="desk-input" value={form.method} onChange={set("method")}>
           {METHODS.map(method => <option key={method} value={method}>{words(method)}</option>)}</select></Field>

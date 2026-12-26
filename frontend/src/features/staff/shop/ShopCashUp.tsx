@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { FlowLayout, type FlowStep } from "../../../components/layouts";
 import { Field } from "../../../components/ui";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { shopMoney } from "../../shop/shopApi";
 import { fetchSettings, staffShopError, staffShopKeys, validShopAmount } from "./staffShopApi";
 import { closeCash, confirmCash, listCashSessions, openCash, type ShopCashSession } from "./staffShopOrdersApi";
@@ -67,8 +68,7 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
       {t({ id: "shop.cashUp.waitingCount", message: "A count is waiting for a second person" })}</button> : null;
   const work = step === "open" ? <div className="grid gap-4">
     <p>{t`Count the notes and coins you start the day with and enter the total.`}</p>
-    <Field label={t`Opening float`}><input className="desk-input min-h-11 tabular-nums" inputMode="decimal" value={float}
-      onChange={event => setFloat(event.target.value)} /></Field>
+    <Field label={t`Opening float`}><NumberTextInput money currency={settings.data?.currency} className="desk-input min-h-11 tabular-nums" value={float} onChange={setFloat} /></Field>
     {other}
   </div> : current ? <div className="grid gap-4">
     <dl className="grid gap-2 sm:grid-cols-2">
@@ -83,8 +83,8 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
       </> : null}
     </dl>
     {current.status === "open" ? <>
-      <Field label={t`Counted cash`} hint={t`Everything in the drawer, float included.`}><input className="desk-input min-h-11 tabular-nums"
-        inputMode="decimal" value={counted} onChange={event => setCounted(event.target.value)} /></Field>
+      <Field label={t`Counted cash`} hint={t`Everything in the drawer, float included.`}><NumberTextInput money currency={current.currency}
+        className="desk-input min-h-11 tabular-nums" value={counted} onChange={setCounted} /></Field>
       <Field label={t`Note (optional)`} hint={t`Explain any difference.`}><textarea className="desk-input" rows={2} value={note}
         onChange={event => setNote(event.target.value)} /></Field>
     </> : <p>{current.note ? <>{t`Note: ${ph({ note: current.note })}.`}{" "}</> : null}{t`A different staff member checks the count and confirms it.`}{canManage ? null : <>{" "}{t`You cannot confirm your own count.`}</>}</p>}

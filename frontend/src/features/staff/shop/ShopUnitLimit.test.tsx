@@ -74,7 +74,7 @@ describe("a shop manager limited to one unit", () => {
     wrap(<><ShopProductFields form={form} onChange={vi.fn()} access={access} />
       <ShopVariantsEditor rows={form.variants} onChange={vi.fn()} onArchive={vi.fn()} linkConsumables={false} showReorder={false} pricesLocked /></>);
     expect(screen.getByLabelText("Price")).toBeDisabled();
-    expect(screen.getByRole("textbox", { name: /Tax rate/ })).toBeDisabled();
+    expect(screen.getByRole("spinbutton", { name: /Tax rate/ })).toBeDisabled();
     expect(screen.getByLabelText("SKU or barcode")).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Add a variant" })).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent("Prices and tax are set by staff of the whole space.");

@@ -1,4 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
+import { typedNumberOrNaN } from "../../lib/typedNumber";
 import { useState } from "react";
 
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
@@ -72,17 +74,17 @@ function ReminderTimes({ hours, days, saving, onSave }: { hours: number; days: n
   const [draft, setDraft] = useState<{ hours?: string; days?: string }>({});
   // A blank box is "no change": it goes back to the saved number when the person leaves it.
   const restoreBlank = (key: "hours" | "days") => { if (!draft[key]?.trim()) setDraft(current => ({ ...current, [key]: undefined })); };
-  const next = { hours: draft.hours?.trim() ? Number(draft.hours) : hours, days: draft.days?.trim() ? Number(draft.days) : days };
+  const next = { hours: draft.hours?.trim() ? typedNumberOrNaN(draft.hours, 0, "en-US") : hours, days: draft.days?.trim() ? typedNumberOrNaN(draft.days, 0, "en-US") : days };
   const changed = next.hours !== hours || next.days !== days;
   useUnsavedWork(changed);
-  return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (changed && !saving) onSave({
+  return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (changed && !saving && !Number.isNaN(next.hours + next.days)) onSave({
     ...(next.hours !== hours ? { payment_pending_after_hours: next.hours } : {}), ...(next.days !== days ? { application_waiting_after_days: next.days } : {}) }); }}>
     <label className="grid gap-1 text-sm">{t`Remind about a pending payment after (hours, 0 = never)`}
-      <input className="desk-input" type="number" min={0} max={720} value={draft.hours ?? hours}
-        onChange={event => setDraft({ ...draft, hours: event.target.value })} onBlur={() => restoreBlank("hours")} /></label>
+      <NumberTextInput className="desk-input" min={0} max={720} value={draft.hours ?? String(hours)}
+        onChange={text => setDraft({ ...draft, hours: text })} onBlur={() => restoreBlank("hours")} /></label>
     <label className="grid gap-1 text-sm">{t`Remind applicants their application is waiting after (days, 0 = never)`}
-      <input className="desk-input" type="number" min={0} max={60} value={draft.days ?? days}
-        onChange={event => setDraft({ ...draft, days: event.target.value })} onBlur={() => restoreBlank("days")} /></label>
+      <NumberTextInput className="desk-input" min={0} max={60} value={draft.days ?? String(days)}
+        onChange={text => setDraft({ ...draft, days: text })} onBlur={() => restoreBlank("days")} /></label>
     <div><button type="submit" className="desk-button" disabled={!changed || saving}>{t`Save reminder times`}</button></div>
   </form>;
 }

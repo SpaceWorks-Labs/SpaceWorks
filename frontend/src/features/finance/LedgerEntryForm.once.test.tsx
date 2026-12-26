@@ -30,7 +30,7 @@ it("money-once: the same entry after a lost answer keeps its key and its receipt
   expect(refresh).toHaveBeenCalled();
   record();
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/already saved on .* Nothing was booked now/));
-  expect(screen.getByLabelText("Amount")).toHaveValue("120");
+  expect(screen.getByLabelText("Amount")).toHaveValue(120);
   expect(sent.keys()[1]).toBe(sent.keys()[0]);
   expect(sent.bodies()[1]).toEqual(sent.bodies()[0]);
   expect(uploadToStorage).toHaveBeenCalledTimes(1);

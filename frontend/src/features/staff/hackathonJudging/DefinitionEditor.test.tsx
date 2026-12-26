@@ -92,9 +92,9 @@ describe("DefinitionEditor starting a new record (F23)", () => {
     fireEvent.change(kindSelect(), { target: { value: "prizes" } });
     await screen.findByRole("option", { name: "Best build" });
     pick("Create or edit", "21");
-    expect(screen.getByLabelText("Prize amount per winner (optional)")).toHaveValue("100.00");
+    expect(screen.getByLabelText("Prize amount per winner (optional)")).toHaveValue(100);
     pick("Create or edit", "0");
-    expect(screen.getByLabelText("Prize amount per winner (optional)")).toHaveValue("");
+    expect(screen.getByLabelText("Prize amount per winner (optional)")).toHaveValue(null);
     expect(screen.getByLabelText("Track")).toHaveValue("");
     expect(screen.getByLabelText("Award slots")).toHaveValue(1);
   });
@@ -177,13 +177,13 @@ describe("DefinitionEditor prizes", () => {
     pick("Create or edit", "21");
     expect(screen.getByLabelText("Award slots")).toHaveValue(2);
     expect(screen.getByLabelText("Track")).toHaveValue("11");
-    expect(screen.getByLabelText("Prize amount per winner (optional)")).toHaveValue("100.00");
+    expect(screen.getByLabelText("Prize amount per winner (optional)")).toHaveValue(100);
     pick("Create or edit", "0");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Judges pick" } });
     fireEvent.change(screen.getByLabelText("Award slots"), { target: { value: "3" } });
     fireEvent.change(await screen.findByLabelText("Sponsor (optional)"), { target: { value: "6" } });
     fireEvent.click(screen.getByLabelText("Allow the assigned sponsor to propose a winner"));
-    fireEvent.change(screen.getByLabelText("Prize amount per winner (optional)"), { target: { value: " 50 " } });
+    fireEvent.change(screen.getByLabelText("Prize amount per winner (optional)"), { target: { value: "50" } });
     fireEvent.click(screen.getByRole("button", { name: "Save definition" }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({ path: "/admin/events/2/prizes/", method: "POST" });

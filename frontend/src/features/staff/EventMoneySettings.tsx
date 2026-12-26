@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Field, SettingsRow } from "../../components/ui";
@@ -56,11 +57,11 @@ export function EventMoneySettings({ makerspaceId }: { makerspaceId: number }) {
             <span>{t`Record prize tax (TDS). SpaceWorks proposes the deduction on each prize payout; you deduct and file it yourself. No certificates or filing reports are produced.`}</span>
           </label>
           <Field label={t`Rate (%)`} hint={t`Default 30%.`}>
-            <input className="desk-input min-h-11" inputMode="decimal" disabled={!draft.prize_tds_enabled} value={draft.prize_tds_rate}
-              onChange={event => setDraft({ ...draft, prize_tds_rate: event.target.value })} /></Field>
+            <NumberTextInput decimals={3} className="desk-input min-h-11" disabled={!draft.prize_tds_enabled} value={draft.prize_tds_rate}
+              onChange={text => setDraft({ ...draft, prize_tds_rate: text })} /></Field>
           <Field label={t`Threshold (${ph({ currency: data.currency.toUpperCase() })})`} hint={t`A payout above this amount gets a proposed deduction. Default 10,000.`}>
-            <input className="desk-input min-h-11" inputMode="decimal" disabled={!draft.prize_tds_enabled} value={draft.prize_tds_threshold}
-              onChange={event => setDraft({ ...draft, prize_tds_threshold: event.target.value })} /></Field>
+            <NumberTextInput money className="desk-input min-h-11" disabled={!draft.prize_tds_enabled} value={draft.prize_tds_threshold}
+              onChange={text => setDraft({ ...draft, prize_tds_threshold: text })} /></Field>
         </fieldset>
         <fieldset className="grid gap-2"><legend className="font-semibold">{t`Accepted payee options`}</legend>
           <p className="text-sm text-muted">{t`Choose where this space pays winners and reimbursed people. Leave every box empty to keep the deployment operator's setting.`}</p>

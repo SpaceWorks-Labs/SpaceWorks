@@ -70,8 +70,13 @@ export function countProblems(form: ItemForm, includeQuantities: boolean): Parti
   }));
 }
 
+/** A blank box is "no change"; one that is not a clear whole number stops the adjustment (line-web-04b r6). */
+export const adjustUnreadable = (form: AdjustmentForm) =>
+  [form.delta_available, form.delta_damaged, form.delta_lost].some(text => readTypedNumber(text, 0, "en-US").state === "unreadable");
+
 export function adjustPayload(form: AdjustmentForm) {
-  return { delta_available: Number(form.delta_available || 0), delta_damaged: Number(form.delta_damaged || 0), delta_lost: Number(form.delta_lost || 0), reason: form.reason.trim() };
+  const change = (text: string) => text.trim() ? typedNumberOrNaN(text, 0, "en-US") : 0;
+  return { delta_available: change(form.delta_available), delta_damaged: change(form.delta_damaged), delta_lost: change(form.delta_lost), reason: form.reason.trim() };
 }
 
 export function itemChanges(form: ItemForm, original: ItemForm) {

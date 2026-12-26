@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { useId, useState } from "react";
 import { Field, SegmentedControl } from "../../../components/ui";
 import { ProductSearchPicker } from "../handover/LoanPickers";
@@ -54,7 +55,7 @@ export function HardwareMoveForm({ form, setForm, makerspaceId, categories }: {
   return (
     <div className="grid gap-3">
       <SegmentedControl label={t`Inventory destination`} value={form.mode} options={[{ value: "create", label: t`Create item` }, { value: "topup", label: t`Top up` }]} onChange={mode => setForm({ ...form, mode: mode as HardwareMode })} />
-      <Field label={t`Quantity`}><input className="desk-input" type="number" min="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></Field>
+      <Field label={t`Quantity`}><NumberTextInput className="desk-input" min="1" value={form.quantity} onChange={text => setForm({ ...form, quantity: text })} /></Field>
       {form.mode === "topup" ? (
         <ProductSearchPicker makerspaceId={makerspaceId} label={t`Existing product`} value={product && String(product.id) === form.productId ? product : null}
           onChange={(next) => { setProduct(next); setForm({ ...form, productId: next ? String(next.id) : "" }); }} />
@@ -94,8 +95,8 @@ export function PrintingMoveForm({ form, setForm, printers }: { form: PrintingFo
           <div className="grid gap-2 sm:grid-cols-2"><Field label={t`Material`}><input className="desk-input" value={form.material} onChange={(e) => setForm({ ...form, material: e.target.value })} /></Field><Field label={t`Brand`}><input className="desk-input" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} /></Field></div>
           <Field label={t`Color`}><input className="desk-input" value={form.color} onChange={(event) => setForm({ ...form, color: event.target.value })} /></Field>
           <div className="grid gap-2 sm:grid-cols-2">
-            <Field label={t`Initial weight (g)`}><input className="desk-input" type="number" min="0" step="0.01" value={form.initialWeight} onChange={(e) => setForm({ ...form, initialWeight: e.target.value, remainingWeight: form.remainingWeight || e.target.value })} /></Field>
-            <Field label={t`Remaining weight (g)`}><input className="desk-input" type="number" min="0" step="0.01" value={form.remainingWeight} onChange={(e) => setForm({ ...form, remainingWeight: e.target.value })} /></Field>
+            <Field label={t`Initial weight (g)`}><NumberTextInput decimals={2} className="desk-input" min="0" step="0.01" value={form.initialWeight} onChange={text => setForm({ ...form, initialWeight: text, remainingWeight: form.remainingWeight || text })} /></Field>
+            <Field label={t`Remaining weight (g)`}><NumberTextInput decimals={2} className="desk-input" min="0" step="0.01" value={form.remainingWeight} onChange={text => setForm({ ...form, remainingWeight: text })} /></Field>
           </div>
         </>
       ) : (

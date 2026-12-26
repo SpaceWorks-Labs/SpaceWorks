@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { useRef, useState } from "react";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ErrorBlock, PagePager } from "../../../components/ui";
@@ -32,7 +33,7 @@ function OptionsRow({ ticket, eventId, disabled }: { ticket: OrderTicket; eventI
       <label className={panelField}>{t`Tier order`}<NumberInput className={panelInput} min="0" value={values.tier_rank} disabled={disabled} onChange={next => set("tier_rank", next)} /></label>
       <label className={panelField}>{t`Pricing`}<select className={panelInput} value={values.pricing_mode} disabled={disabled}
         onChange={event => set("pricing_mode", event.target.value as OrderFields["pricing_mode"])}><option value="fixed">{t`Fixed price`}</option><option value="pwyw">{t`Pay what you want`}</option></select></label>
-      {values.pricing_mode === "pwyw" ? <label className={panelField}>{t`Lowest amount`}<input className={panelInput} type="number" min="0" step="any" value={values.min_amount} disabled={disabled} onChange={event => set("min_amount", event.target.value)} /></label> : null}
+      {values.pricing_mode === "pwyw" ? <label className={panelField}>{t`Lowest amount`}<NumberTextInput money required className={panelInput} min="0" step="any" value={values.min_amount} disabled={disabled} onChange={text => set("min_amount", text)} /></label> : null}
       <label className={panelField}>{t`People per ticket`}<NumberInput className={panelInput} min="1" value={values.seats_per_ticket} disabled={disabled} onChange={next => set("seats_per_ticket", next)} /></label>
       <label className={panelField}>{t`Fewest per order`}<NumberInput className={panelInput} min="1" value={values.min_quantity} disabled={disabled} onChange={next => set("min_quantity", next)} /></label>
       <label className={panelField}>{t`Most per order (0 = no limit)`}<NumberInput className={panelInput} min="0" value={values.per_order_limit} disabled={disabled} onChange={next => set("per_order_limit", next)} /></label>

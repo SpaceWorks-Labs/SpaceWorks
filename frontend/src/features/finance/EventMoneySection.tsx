@@ -1,10 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Field } from "../../components/ui";
 import { downloadStaffFile } from "../../lib/api";
-import { currencyExponent } from "../../lib/money";
 import { formatMoney } from "../staff/paymentsApi";
 import { financeApi, financeError, type FinanceAccess } from "./financeApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -36,8 +36,6 @@ export function EventMoneySection({ makerspaceId, access, timeZone }: {
   const money = useQuery({ queryKey: ["finance-event", makerspaceId, id], queryFn: () => financeApi.eventMoney(makerspaceId, id),
     enabled: Number.isInteger(id) && id > 0 });
   const currency = budget.currency ?? access.default_currency ?? money.data?.[0]?.currency ?? "usd";
-  const exponent = currencyExponent(currency);
-  const amountPattern = exponent ? `[0-9]+(\\.[0-9]{1,${exponent}})?` : "[0-9]+";
   const save = useMutation({
     mutationFn: () => financeApi.setBudget(makerspaceId, id, currency, budget.amount),
     onSuccess: () => { void client.invalidateQueries({ queryKey: ["finance-event", makerspaceId, id] }); setBudget({ ...budget, amount: "" }); },
@@ -69,8 +67,8 @@ export function EventMoneySection({ makerspaceId, access, timeZone }: {
     {money.data && canBudget && !unitLimited ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <Field label={t`Budget currency`}><input className="desk-input w-24" maxLength={3} required pattern="[a-z]{3}" value={currency}
         onChange={event => setBudget({ ...budget, currency: event.target.value.toLowerCase() })} /></Field>
-      <Field label={t`Budget amount`}><input className="desk-input" inputMode="decimal" required pattern={amountPattern} value={budget.amount}
-        onChange={event => setBudget({ ...budget, amount: event.target.value })} /></Field>
+      <Field label={t`Budget amount`}><NumberTextInput money currency={currency} className="desk-input" required value={budget.amount}
+        onChange={text => setBudget({ ...budget, amount: text })} /></Field>
       <button type="submit" className="desk-button" disabled={save.isPending}>{t`Set budget`}</button>
       {save.error ? <p role="alert" className="text-sm text-danger">{financeError(save.error)}</p> : null}
     </form> : null}

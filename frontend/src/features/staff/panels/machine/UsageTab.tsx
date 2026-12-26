@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../../components/ui/NumberTextInput";
 import { machineRefusalText } from "../../machineRefusals";
 import { UsageAttributionFields } from "./UsageAttributionFields";
 import { ListRow, PagePager, RelativeTime } from "../../../../components/ui";
@@ -73,8 +74,8 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
       {canOperate ? (
         <form className="mt-3 grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-end"
           onSubmit={(event) => { event.preventDefault(); add.mutate(); }}>
-          <label className="eyebrow grid gap-1">{t`Hours`}<input className="desk-input" type="number" min="0.01" step="0.01" value={hours}
-              onChange={(event) => setHours(event.target.value)} required />
+          <label className="eyebrow grid gap-1">{t`Hours`}<NumberTextInput decimals={2} className="desk-input" min="0.01" step="0.01" value={hours}
+              onChange={text => setHours(text)} required />
           </label>
           <label className="eyebrow grid gap-1">{t`Note`}<input className="desk-input" maxLength={255} value={note}
               onChange={(event) => setNote(event.target.value)} />

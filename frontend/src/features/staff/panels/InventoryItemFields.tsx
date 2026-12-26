@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import type { ReactNode } from "react";
 import { Field, SegmentedControl, SettingsRow, StatusPill } from "../../../components/ui";
 import { ProductMasterFields } from "./ProductMasterFields";
@@ -41,10 +42,10 @@ export function InventoryItemFields({ form, setForm, categories, includeQuantiti
    <SettingsRow label={t`Borrowing terms`}><Field label={t`Public borrowing terms`}><textarea className="desk-input min-h-24" maxLength={2000} placeholder={t`For example: return clean; bring required accessories.`} value={form.borrowing_terms} onChange={e => setForm(c => ({ ...c, borrowing_terms: e.target.value }))} /></Field></SettingsRow>
    {includeQuantities && form.tracking_mode === "individual" ? <SettingsRow label={t`Starting stock`} helper={t`One unit record is created per item, all in stock. You can add QR labels afterwards.`}>
      {/* INV-FLOWS: an individual item's starting stock is its units, so total and available are one number. */}
-     <Field label={t`Units to create`} error={fieldErrors.total_quantity ?? fieldErrors.available_quantity}><input className="desk-input" type="number" min="0" value={form.total_quantity} onChange={e => { const units = e.target.value; setForm(c => ({ ...c, total_quantity: units, available_quantity: units })); }} /></Field>
+     <Field label={t`Units to create`} error={fieldErrors.total_quantity ?? fieldErrors.available_quantity}><NumberTextInput className="desk-input" min="0" value={form.total_quantity} onChange={text => { const units = text; setForm(c => ({ ...c, total_quantity: units, available_quantity: units })); }} /></Field>
    </SettingsRow> : includeQuantities ? <SettingsRow label={t`Starting stock`}><div className="grid gap-4">
-     <Field label={t`Total quantity`} error={fieldErrors.total_quantity}><input className="desk-input" type="number" min="0" value={form.total_quantity} onChange={e => setForm(c => ({ ...c, total_quantity: e.target.value }))} /></Field>
-     <Field label={t`Available quantity`} error={fieldErrors.available_quantity}><input className="desk-input" type="number" min="0" value={form.available_quantity} onChange={e => setForm(c => ({ ...c, available_quantity: e.target.value }))} /></Field>
+     <Field label={t`Total quantity`} error={fieldErrors.total_quantity}><NumberTextInput className="desk-input" min="0" value={form.total_quantity} onChange={text => setForm(c => ({ ...c, total_quantity: text }))} /></Field>
+     <Field label={t`Available quantity`} error={fieldErrors.available_quantity}><NumberTextInput className="desk-input" min="0" value={form.available_quantity} onChange={text => setForm(c => ({ ...c, available_quantity: text }))} /></Field>
    </div></SettingsRow> : null}
    <SettingsRow label={t`Public visibility`} helper={t`Exact counts appear only when Show count is enabled.`}><div className="grid gap-4">
      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" checked={form.is_public} onChange={e => setForm(c => ({ ...c, is_public: e.target.checked }))} />{t`Public`}</label>

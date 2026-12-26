@@ -25,9 +25,9 @@ it("money-once: the same amount after a lost answer keeps its key; a repeat book
   await waitFor(() => expect(reads()).toBeGreaterThan(before));
   send();
   expect(await screen.findByText(/already saved on .* Nothing was booked now/)).toBeInTheDocument();
-  expect(amount).toHaveValue("500");
+  expect(amount).toHaveValue(500);
   send();
-  await waitFor(() => expect(amount).toHaveValue(""));
+  await waitFor(() => expect(amount).toHaveValue(null));
   const [first, second, third] = sent.keys();
   expect(second).toBe(first);
   expect(third).not.toBe(first);

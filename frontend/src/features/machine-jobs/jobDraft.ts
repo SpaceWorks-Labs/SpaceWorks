@@ -2,6 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { intakePayload, type IntakeValues, type TypeIntake } from "../inventory/MachineIntakeForm";
 import { entriesPayload, entriesProblem, type EntryValues } from "../machine-consumables/entries";
 import type { PublicFilamentPool } from "../printing/publicApi";
+import { parseIntegerDraft } from "../../lib/integerDraft";
+import { readTypedNumber } from "../../lib/typedNumber";
 import type { JobSubmitBody, JobType } from "./types";
 import { knownZone, localDateIn } from "../../lib/format";
 
@@ -26,8 +28,7 @@ export function todayIso(now = new Date(), timeZone?: string) {
 /** What still blocks the details step, in words; empty when it is complete. */
 export function detailsProblem(draft: JobDraft, type: JobType | undefined, intake: TypeIntake | undefined, now = new Date(), timeZone?: string) {
   if (!draft.title.trim()) return t`Give your job a title.`;
-  const copies = Number(draft.copies);
-  if (!Number.isInteger(copies) || copies < 1 || copies > 999) return t`Copies must be between 1 and 999.`;
+  if (parseIntegerDraft(String(draft.copies), 1, 999).error) return t`Copies must be between 1 and 999.`;
   if (draft.neededBy && draft.neededBy < todayIso(now, timeZone)) return t`The needed-by date can't be in the past.`;
   if (draft.sourceLink.trim() && !/^https?:\/\/\S+$/i.test(draft.sourceLink.trim())) return t`The source link must start with http:// or https://.`;
   if (type && !type.is_printer) {
@@ -37,6 +38,8 @@ export function detailsProblem(draft: JobDraft, type: JobType | undefined, intak
   }
   const consumable = entriesProblem(type?.consumables ?? [], draft.consumables);
   if (consumable) return consumable;
+  const grams = readTypedNumber(draft.grams, 2, "en-US");
+  if (type?.is_printer && (grams.state === "unreadable" || grams.state === "number" && grams.value < 0)) return t`Enter the filament weight as a number of grams, or leave it empty.`;
   if (type?.is_printer && draft.material && !draft.ownMaterial && !draft.poolId && !draft.color) return t`Choose a colour for that material.`;
   return "";
 }

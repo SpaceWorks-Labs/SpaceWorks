@@ -1,4 +1,5 @@
 import { formatDate } from "../../lib/format";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { t } from "@lingui/core/macro";
 import { formatMoney } from "../../lib/money";
 import { useState } from "react";
@@ -40,8 +41,7 @@ export function PledgeCard({ pledge, onAction, pending, error }: {
     <p className="text-sm text-muted">{pledgeTargetText(pledge)}{pledge.status === "active" ? <>{" "}{nextReminderText(pledge.next_due_on)}</> : null}</p>
     {live ? <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label={t`Change this pledge`}
       onSubmit={event => { event.preventDefault(); onAction({ action: "update", amount, interval }); }}>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Amount`}<input className="desk-input tabular-nums"
-        inputMode="decimal" required pattern="[0-9]+(\.[0-9]{1,3})?" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Amount`}<NumberTextInput money currency={pledge.currency} className="desk-input tabular-nums" required value={amount} onChange={text => setAmount(text)} /></label>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`How often`}<select className="desk-input" value={interval}
         onChange={event => setPeriod(event.target.value as Interval)}>
         {(Object.keys(INTERVAL_LABELS) as Interval[]).map(value => <option key={value} value={value}>{INTERVAL_LABELS[value]}</option>)}

@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { useState } from "react";
 import { ActionControl, Card } from "../../../components/ui";
 import { ScreenHelp } from "../../help/HelpLink";
@@ -79,8 +80,8 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
       onChange={change => set("mode", change.target.value as VenueFeeInput["mode"])}>
       <option value="inherit">{t`Room or space price`}</option><option value="free">{t`Free`}</option><option value="custom">{t`Custom`}</option></select></label>
     {values.mode === "custom" ? <>
-      <label className={panelField}>{fee.data ? t`Amount (${ph({ currency: fee.data.currency })})` : t`Amount`}<input className={panelInput} type="number" min="0" step="0.01" value={values.amount ?? ""}
-        disabled={locked} onChange={change => set("amount", change.target.value)} /></label>
+      <label className={panelField}>{fee.data ? t`Amount (${ph({ currency: fee.data.currency })})` : t`Amount`}<NumberTextInput money required currency={fee.data?.currency} className={panelInput} min="0" step="0.01" value={values.amount ?? ""}
+        disabled={locked} onChange={text => set("amount", text)} /></label>
       <label className={panelField}>{t`Charged`}<select className={panelInput} value={values.basis} disabled={locked}
         onChange={change => set("basis", change.target.value as VenueFeeInput["basis"])}>
         <option value="flat">{t`Once`}</option><option value="per_hour">{t`Per hour of the event`}</option></select></label>

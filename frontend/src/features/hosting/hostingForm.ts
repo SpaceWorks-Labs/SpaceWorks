@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { StructuredApiError } from "../../lib/api/errors";
 import type * as Api from "../../generated/api";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 import type { HostingKind, HostingRequestBody } from "./hostingApi";
 
 /** Every field as the text the input holds; `expected_members` is converted to a number on submit. */
@@ -37,8 +38,8 @@ export function hostingRequestBody(form: HostingFormValue, { includeOrganization
     const value = form[key].trim();
     if (value) body[key as Exclude<HostingFormKey, "website" | "expected_members" | "requested_kind">] = value;
   }
-  const members = Number(form.expected_members.trim());
-  if (form.expected_members.trim() && Number.isInteger(members) && members > 0) body.expected_members = members;
+  const members = parseIntegerDraft(form.expected_members, 1).value;
+  if (members !== null) body.expected_members = members;
   return body;
 }
 

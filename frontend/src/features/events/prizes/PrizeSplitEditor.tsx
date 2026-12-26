@@ -1,4 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
+import { NumberTextInput, numberTextProblem } from "../../../components/ui/NumberTextInput";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { ConfirmDialog, ErrorBlock, Field } from '../../../components/ui';
@@ -27,7 +28,7 @@ export function PrizeSplitEditor({ makerspaceId, eventId, actorId, pending, curr
   const total = rows.reduce((sum, row) => sum + (moneyToMilli(row.amount) ?? 0n), 0n);
   const maximum = moneyToMilli(awardTotal ?? '');
   const remaining = maximum === null ? null : maximum - total;
-  const invalid = !rows.length || Object.values(amounts).some(amount => amount.trim() && !/^\d+(\.\d{1,3})?$/.test(amount.trim()))
+  const invalid = !rows.length || Object.values(amounts).some(amount => numberTextProblem(amount, { money: true, currency }) !== null)
     || (remaining !== null && remaining < 0n);
   const formatted = (amount: bigint) => formatMoney(milliToMoney(amount), currency);
   return <form className="grid gap-3 rounded-xl border border-line p-4" aria-label={t`Prize split`}
@@ -43,8 +44,8 @@ export function PrizeSplitEditor({ makerspaceId, eventId, actorId, pending, curr
       <p className="text-sm text-muted">{t`Enter each member's share. Leave a member empty to give them none. Your own share is confirmed now; the others confirm theirs.`}</p>
       {members.map((member, index) => <Field key={member.member_id}
         label={member.profile?.display_name || (member.member_id === actorId ? t`You` : t`Teammate ${ph({ ordinal: index + 1 })}`)}>
-        <input className="desk-input min-h-11" inputMode="decimal" value={amounts[member.member_id] ?? ''}
-          onChange={event => setAmounts(value => ({ ...value, [member.member_id]: event.target.value }))} />
+        <NumberTextInput money currency={currency} className="desk-input min-h-11" value={amounts[member.member_id] ?? ''}
+          onChange={text => setAmounts(value => ({ ...value, [member.member_id]: text }))} />
       </Field>)}
       <p className="text-sm" role="status">{maximum === null ? t`Total ${ph({ total: formatted(total) })}`
         : t`Total ${ph({ total: formatted(total) })} of ${ph({ maximum: formatted(maximum) })}`}</p>

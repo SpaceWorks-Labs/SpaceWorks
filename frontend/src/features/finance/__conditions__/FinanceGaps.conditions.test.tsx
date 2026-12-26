@@ -96,7 +96,7 @@ describe("one event's budget (EventMoneySection)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Set budget" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(JSON.parse(String(writes()[0][1].body))).toEqual({ currency: "inr", amount: "500" });
-    await waitFor(() => expect(screen.getByLabelText("Budget amount")).toHaveValue(""));
+    await waitFor(() => expect(screen.getByLabelText("Budget amount")).toHaveValue(null));
     expect(staffRequest.mock.calls.filter(([path, init]) => String(path).includes("/finance/events/5") && !init?.method).length).toBeGreaterThan(1);
   });
   it("a refused budget shows the server's sentence and keeps the typed amount", async () => {
@@ -105,7 +105,7 @@ describe("one event's budget (EventMoneySection)", () => {
     fireEvent.change(screen.getByLabelText("Budget amount"), { target: { value: "500" } });
     fireEvent.click(screen.getByRole("button", { name: "Set budget" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The event is closed; its budget can't change.");
-    expect(screen.getByLabelText("Budget amount")).toHaveValue("500");
+    expect(screen.getByLabelText("Budget amount")).toHaveValue(500);
   });
   it("a viewer who may not record sees the figures and no budget form", async () => {
     route();

@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../../components/ui/NumberTextInput";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -72,8 +73,8 @@ function CancelJobDialog({ request, unitLabel, onDone, onClose }: {
       <div className="grid gap-3 sm:grid-cols-2">
         <CancelNotice />
         {values.cancel_hold ? <label className="eyebrow grid gap-1">{t`Material used so far (${unitLabel}, 0 to ${ph({ cancelHold: values.cancel_hold })})`}
-          <input className="desk-input" inputMode="decimal" value={values.consumed_quantity}
-            onChange={event => setValues(current => ({ ...current, consumed_quantity: event.target.value }))} /></label> : null}
+          <NumberTextInput decimals={3} className="desk-input" value={values.consumed_quantity}
+            onChange={text => setValues(current => ({ ...current, consumed_quantity: text }))} /></label> : null}
         <label className="eyebrow grid gap-1">{t`Reason (optional)`}
           <input className="desk-input" value={values.reason} onChange={event => setValues(current => ({ ...current, reason: event.target.value }))} /></label>
       </div>

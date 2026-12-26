@@ -97,7 +97,7 @@ describe("event ticket shop", () => {
     mocks.member.mockRejectedValue(new StructuredApiError(409, { detail: "x", code: "sold_out" }));
     show();
     fireEvent.click(await screen.findByRole("button", { name: "More Supporter" }));
-    expect(screen.getByLabelText(/Amount per ticket/)).toHaveValue("20.00");
+    expect(screen.getByLabelText(/Amount per ticket/)).toHaveValue(20);
     fireEvent.click(screen.getByRole("button", { name: "Review order" }));
     expect(await screen.findByText("Not enough places are left for that choice.")).toBeVisible();
   });

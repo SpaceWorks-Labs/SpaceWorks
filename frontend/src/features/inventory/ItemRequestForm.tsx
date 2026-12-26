@@ -6,6 +6,8 @@ import { PublicRequestPanel } from "./PublicRequestPanel";
 import { clearStashedCart, readStashedCart } from "./publicInventory/cartHandoff";
 import { useRequestDraft } from "./useRequestDraft";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 
 export function useItemRequestDraft(id: string | null) {
   const [quantity, setQuantity] = useState<string | null>(() => String(id ? readStashedCart()[Number(id)]?.quantity ?? 1 : 1));
@@ -19,14 +21,13 @@ export function ItemRequestForm({ product, bootstrap, state }: {
   product: Product; bootstrap: TenantBootstrap; state: ReturnType<typeof useItemRequestDraft>;
 }) {
   const maximum = Math.min(99, product.availability?.mode === "exact_count" ? product.availability.count ?? 99 : 99);
-  const typed = Number(state.quantity);
-  const quantity = Number.isInteger(typed) && typed >= 1 ? Math.min(typed, maximum) : 0;
+  const quantity = Math.min(parseIntegerDraft(state.quantity ?? "", 1).value ?? 0, maximum);
   const unavailable = product.availability?.label === "Unavailable" || maximum < 1;
   if (unavailable) return <LiveStatus>{t`Not available to borrow right now`}</LiveStatus>;
   return <div className="grid gap-4">
     <label className="grid gap-2 text-sm font-semibold">{t`Quantity`}
-      <input className="desk-input w-full" type="number" min={1} max={maximum} value={state.quantity ?? "1"}
-        onChange={event => state.setQuantity(event.target.value)}
+      <NumberTextInput className="desk-input w-full" min={1} max={maximum} value={state.quantity ?? "1"}
+        onChange={state.setQuantity}
         onBlur={() => { if (state.quantity !== null) state.setQuantity(String(quantity || 1)); }} />
     </label>
     <PublicRequestPanel items={quantity > 0 ? [{ productId: product.id, name: product.name, quantity }] : []}

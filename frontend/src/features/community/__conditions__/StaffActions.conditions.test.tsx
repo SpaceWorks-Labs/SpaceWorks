@@ -220,7 +220,7 @@ it("validates a staff volunteer entry at the field and keeps the member number a
   expect(writes()).toEqual([[hours, { method: "POST", body: JSON.stringify({
     member_id: 9, minutes: 30, worked_on: "2099-12-03", description: "",
   }), headers: { "Idempotency-Key": expect.stringMatching(/\S/) } }]]);
-  expect(screen.getByLabelText("Member's account number")).toHaveValue("9");
+  expect(screen.getByLabelText("Member's account number")).toHaveValue(9);
   expect(screen.getByLabelText("Minutes")).toHaveValue(30);
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(invalidate).not.toHaveBeenCalled();

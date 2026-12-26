@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 
 import { ATTRIBUTE_LABELS } from "./attributeLabels";
 import { isWhole, quantityProblem, unitText, type EntryRow, type EntryValues } from "./entries";
@@ -14,8 +15,8 @@ export function EntryFields({ rows, values, onChange, disabled }: { rows: EntryR
     return <fieldset key={row.key} disabled={disabled} className="grid gap-2 rounded-lg border border-line p-3 sm:grid-cols-2">
       <legend className="px-1 text-sm font-semibold text-ink">{row.name}{row.required ? <span className="text-muted"> · {t`required`}</span> : null}</legend>
       <label className="grid gap-1 text-sm">{t`Amount (${unit})`}
-        <input className="desk-input w-full tabular-nums" inputMode={isWhole(row.unit) ? "numeric" : "decimal"} type="number" min={isWhole(row.unit) ? 1 : 0} step={isWhole(row.unit) ? 1 : "any"}
-          value={quantity} aria-invalid={problem ? true : undefined} onChange={event => set(row.key, { quantity: event.target.value })} />
+        <NumberTextInput decimals={3} className="desk-input w-full tabular-nums" inputMode={isWhole(row.unit) ? "numeric" : "decimal"} min={isWhole(row.unit) ? 1 : 0} step={isWhole(row.unit) ? 1 : "any"}
+          value={quantity} aria-invalid={problem ? true : undefined} onChange={text => set(row.key, { quantity: text })} />
         {problem ? <span role="alert" className="text-xs text-danger">{problem}</span> : null}</label>
       {attributes.map(([attribute, choices]) => {
         const label = ATTRIBUTE_LABELS[attribute]();

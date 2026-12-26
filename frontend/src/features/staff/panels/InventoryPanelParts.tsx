@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { InventoryPublicPreview } from "./InventoryPublicPreview";
 import type { ReactNode } from "react";
@@ -14,6 +15,7 @@ import { InventoryItemFields } from "./InventoryItemFields";
 import type { LendingFlagSpace } from "./InventoryLendingFlags";
 import { type Category, useStaffGet } from "./shared";
 import {
+  adjustUnreadable,
   assetStatusLabel,
   formatActor,
   scanContextLabel,
@@ -49,10 +51,11 @@ export function QuantityAdjust({ product, form, setForm, pending, error, onSubmi
     <div className="@container grid gap-3 border-t border-line pt-3">
       <h3 className="title-section">{t`Adjust quantities`}</h3>
       <div className="grid gap-2 @lg:grid-cols-3"><InventoryMetric label={t`Available`} value={product.available_quantity} /><InventoryMetric label={t`Damaged`} value={product.damaged_quantity} /><InventoryMetric label={t`Lost`} value={product.lost_quantity} /></div>
-      <div className="grid gap-2 @lg:grid-cols-3"><Field label={t`± Available`}><input className="desk-input" type="number" value={form.delta_available} onChange={(e) => setForm((c) => ({ ...c, delta_available: e.target.value }))} /></Field><Field label={t`± Damaged`}><input className="desk-input" type="number" value={form.delta_damaged} onChange={(e) => setForm((c) => ({ ...c, delta_damaged: e.target.value }))} /></Field><Field label={t`± Lost`}><input className="desk-input" type="number" value={form.delta_lost} onChange={(e) => setForm((c) => ({ ...c, delta_lost: e.target.value }))} /></Field></div>
+      <div className="grid gap-2 @lg:grid-cols-3"><Field label={t`± Available`}><NumberTextInput className="desk-input" value={form.delta_available} onChange={text => setForm((c) => ({ ...c, delta_available: text }))} /></Field><Field label={t`± Damaged`}><NumberTextInput className="desk-input" value={form.delta_damaged} onChange={text => setForm((c) => ({ ...c, delta_damaged: text }))} /></Field><Field label={t`± Lost`}><NumberTextInput className="desk-input" value={form.delta_lost} onChange={text => setForm((c) => ({ ...c, delta_lost: text }))} /></Field></div>
+      {adjustUnreadable(form) ? <p className="text-sm text-danger">{t`Enter a whole number.`}</p> : null}
       <Field label={t`Adjustment reason`}><input className="desk-input" value={form.reason} onChange={(e) => setForm((c) => ({ ...c, reason: e.target.value }))} /></Field>
       {!form.reason.trim() ? <p className="text-sm text-muted">{t`Add an adjustment reason to continue.`}</p> : null}
-      <div className="desk-actions flex justify-end"><button className="desk-button-primary w-full @md:w-auto" type="button" disabled={pending || !form.reason.trim()} onClick={onSubmit}>{pending ? t`Applying…` : t`Apply adjustment`}</button></div>
+      <div className="desk-actions flex justify-end"><button className="desk-button-primary w-full @md:w-auto" type="button" disabled={pending || !form.reason.trim() || adjustUnreadable(form)} onClick={onSubmit}>{pending ? t`Applying…` : t`Apply adjustment`}</button></div>
       <ErrorText message={error} />
     </div>
   );

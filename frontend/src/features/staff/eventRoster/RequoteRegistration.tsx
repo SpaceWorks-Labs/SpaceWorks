@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -25,9 +26,9 @@ export function RequoteRegistration({ row, makerspaceId, eventId }: { row: Quote
     <p className="text-xs text-warn-ink">{t({ id: "events.requote.notice",
       message: `The price was quoted in ${ph({ currency })}. Nothing is charged until you enter it again.` })}</p>
     <div className="flex flex-wrap items-center gap-2">
-      <input className="desk-input w-32" type="number" min="0" step="any" required value={amount}
+      <NumberTextInput money className="desk-input w-32" min="0" step="any" required value={amount}
         aria-label={t({ id: "events.requote.amount", message: `New price for ${ph({ name: row.name })}` })}
-        onChange={event => setAmount(event.target.value)} />
+        onChange={text => setAmount(text)} />
       <button className="desk-button" type="submit" disabled={requote.isPending}>{t({ id: "events.requote.action", message: "Quote again" })}</button>
     </div>
     {requote.error ? <p className="text-xs text-danger" role="alert">{eventErrorText(requote.error)}</p> : null}

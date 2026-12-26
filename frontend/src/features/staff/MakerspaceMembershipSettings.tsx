@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { toast, invalidateToastUndo } from "../../components/ui/toastStore";
 import { ActionControl } from "../../components/ui";
 import { SettingsRow } from "../../components/ui";
@@ -118,7 +119,7 @@ export function MakerspaceMembershipSettings({ makerspace, settings, loading }: 
           {updateDues.error ? <p className="text-sm text-danger" role="alert">{updateDues.error.message}</p> : null}
         </div>
         <form ref={duesForm} className="grid gap-2" onSubmit={(event) => { event.preventDefault(); updateDues.mutate(); }}>
-          <label className="grid gap-1 text-sm font-semibold text-ink">{t`Dues amount`}<input className="desk-input" type="number" min="0" step="any" value={duesAmount} disabled={loading || updateDues.isPending} onChange={(event) => setDuesAmount(event.target.value)} />
+          <label className="grid gap-1 text-sm font-semibold text-ink">{t`Dues amount`}<NumberTextInput money required className="desk-input" min="0" step="any" value={duesAmount} disabled={loading || updateDues.isPending} onChange={text => setDuesAmount(text)} />
           </label>
           {duesAmount !== (settings?.membership_dues_amount ?? makerspace.membership_dues_amount ?? "0.00") || updateDues.isPending ? <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <ActionControl action={{ label: t`Discard`, disabled: updateDues.isPending, disabledReason: updateDues.isPending ? t`Wait for the dues update.` : undefined,

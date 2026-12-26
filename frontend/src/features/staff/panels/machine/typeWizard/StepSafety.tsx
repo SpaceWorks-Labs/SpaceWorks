@@ -7,13 +7,14 @@ import { LoadedForm } from "../../../LoadedForm";
 import { adapterErrorMessage } from "../adapters/adapterCopy";
 import { adapterKeys, adaptersApi, type TypeProfile } from "../adapters/adaptersApi";
 import { useSaveTypeProfile } from "../adapters/useSaveTypeProfile";
+import { parseIntegerDraft } from "../../../../../lib/integerDraft";
 import { draftAfterSave } from "../../../../../lib/keepTyped";
 import { ReadOnlyStep, yesNo } from "./ReadOnlyStep";
 import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
-const minutes = (value: string) => { const n = Number(value); return value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 1440 ? n : undefined; };
+const minutes = (value: string) => parseIntegerDraft(value, 1, 1440).value ?? undefined;
 
 type Form = { idle: string; longest: string; clear: boolean; filter: boolean };
 type Profile = { config: TypeProfile; updated_at: string | null };

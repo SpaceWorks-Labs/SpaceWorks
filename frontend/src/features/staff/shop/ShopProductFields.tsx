@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { Field } from "../../../components/ui";
 import { KIND_LABELS, type ProductForm } from "./productDraft";
 import { numberDraft, numberDraftText } from "./numberDraft";
@@ -29,11 +30,11 @@ export function ShopProductFields({ form, onChange, access }: { form: ProductFor
       {features.memberPrices ? check("members_only", t`Members only`, t`Only signed-in members of this space can buy it.`) : null}
       {features.publicStock ? check("show_exact_stock", t`Show the exact count on the shop page`, t`Otherwise buyers see In stock, Low or Sold out.`) : null}
     </div>
-    {features.orderLimits ? <Field label={t`Most per order`} hint={t`Leave empty for no limit.`}><input className="desk-input min-h-11 w-32" type="number" min={1}
-      value={form.max_per_order} onChange={event => onChange({ max_per_order: event.target.value })} /></Field> : null}
+    {features.orderLimits ? <Field label={t`Most per order`} hint={t`Leave empty for no limit.`}><NumberTextInput className="desk-input min-h-11 w-32" min={1}
+      value={form.max_per_order} onChange={text => onChange({ max_per_order: text })} /></Field> : null}
     {features.tax ? <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t`Tax rate (%)`} hint={t`Prices include this tax. Leave empty to use no tax class.`}><input className="desk-input min-h-11" inputMode="decimal"
-        disabled={access.limited} value={form.tax_percent} onChange={event => onChange({ tax_percent: event.target.value })} /></Field>
+      <Field label={t`Tax rate (%)`} hint={t`Prices include this tax. Leave empty to use no tax class.`}><NumberTextInput decimals={2} className="desk-input min-h-11"
+        disabled={access.limited} value={form.tax_percent} onChange={text => onChange({ tax_percent: text })} /></Field>
       <Field label={t`HSN code`}><input className="desk-input min-h-11" value={form.hsn_code} onChange={event => onChange({ hsn_code: event.target.value })} /></Field>
     </div> : null}
   </div>;

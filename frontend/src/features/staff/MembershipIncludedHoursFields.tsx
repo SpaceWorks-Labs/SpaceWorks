@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 
 import { Field } from "../../components/ui";
 import type { MembershipPlan } from "./membershipPlansApi";
@@ -29,8 +30,8 @@ export function MembershipIncludedHoursFields({ value, onChange, pools }: {
   value: IncludedHours; onChange: (value: IncludedHours) => void; pools: { booking: boolean; machine: boolean };
 }) {
   if (!pools.booking && !pools.machine) return null;
-  const input = (key: keyof IncludedHours) => <input className="desk-input" type="number" inputMode="numeric" min={0} max={MAX_INCLUDED_HOURS} step={1}
-    value={value[key]} onChange={(event) => onChange({ ...value, [key]: event.target.value })} />;
+  const input = (key: keyof IncludedHours) => <NumberTextInput className="desk-input" min={0} max={MAX_INCLUDED_HOURS} step={1}
+    value={value[key]} onChange={text => onChange({ ...value, [key]: text })} />;
   return <fieldset className="grid gap-3 border-t border-line pt-3 sm:col-span-3 sm:grid-cols-3">
     <legend className="font-semibold">{t`Included hours`}</legend>
     <p className="text-sm text-muted sm:col-span-3">{t`Hours each term that the member's bookings use before any hourly price applies. 0 means none.`}</p>

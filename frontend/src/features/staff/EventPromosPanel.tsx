@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActionControl, Card, ErrorBlock, StatusPill } from "../../components/ui";
@@ -70,8 +71,8 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
           </select></label> : null}
           {mode === "percent" ? <label className={panelField}>{t`Percent discount`}<NumberInput className={panelInput} required min="1" max="100"
             value={percent} onChange={next => setPercent(next)} /></label>
-            : <label className={panelField}>{t`Amount discount`}<input className={panelInput} type="number" required min={step} step={step}
-              value={amount} onChange={e => setAmount(e.target.value)} /></label>}
+            : <label className={panelField}>{t`Amount discount`}<NumberTextInput money currency={currency} className={panelInput} required min={step} step={step}
+              value={amount} onChange={text => setAmount(text)} /></label>}
         </> : null}
         {typesOn ? <label className={panelField}>{t`Ticket type`}<select className={panelInput} required={access} value={selectedType?.id ?? ""}
           disabled={types.isPending || Boolean(types.error)} onChange={e => setTicketType(e.target.value)}>

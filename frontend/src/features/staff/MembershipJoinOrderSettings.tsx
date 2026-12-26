@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { NumberInput } from "../../components/ui/NumberInput";
+import { NumberInput, OptionalNumberInput } from "../../components/ui/NumberInput";
 import type { AdmissionSettings, AutoApprovalCondition, JoinOrder } from "../members/membershipAdmissionApi";
 import { AutoApprovalTargetConditions } from "./AutoApprovalTargetConditions";
 
@@ -31,9 +31,9 @@ export function MembershipJoinOrderSettings({ value, features, onChange, makersp
 }) {
   const conditions = value.auto_approval_conditions ?? [];
   const age = conditions.find((item) => item.type === "age_range");
-  const setAge = (min: string, max: string) => {
-    const next: AutoApprovalCondition = { type: "age_range", ...(min ? { min: Number(min) } : {}), ...(max ? { max: Number(max) } : {}) };
-    onChange({ ...value, auto_approval_conditions: setCondition(conditions, next, Boolean(min || max)) });
+  const setAge = (min: number | null, max: number | null) => {
+    const next: AutoApprovalCondition = { type: "age_range", ...(min === null ? {} : { min }), ...(max === null ? {} : { max }) };
+    onChange({ ...value, auto_approval_conditions: setCondition(conditions, next, min !== null || max !== null) });
   };
   const order = value.join_order ?? "form_first";
   // r3 F2: an emptied due-days box that another order hides is left out of the save, so the saved number stays.
@@ -62,10 +62,10 @@ export function MembershipJoinOrderSettings({ value, features, onChange, makersp
           <input type="checkbox" checked={conditions.some((entry) => entry.type === item.type)}
             onChange={(event) => onChange({ ...value, auto_approval_conditions: setCondition(conditions, { type: item.type }, event.target.checked) })} />{item.label()}</label>)}
         <div className="grid gap-3 @md:grid-cols-2">
-          <label className="grid gap-1 text-sm text-ink">{t`Minimum age (years)`}<input className="desk-input" type="number" min={0} max={120} value={age?.min ?? ""}
-            onChange={(event) => setAge(event.target.value, String(age?.max ?? ""))} /></label>
-          <label className="grid gap-1 text-sm text-ink">{t`Maximum age (years)`}<input className="desk-input" type="number" min={0} max={120} value={age?.max ?? ""}
-            onChange={(event) => setAge(String(age?.min ?? ""), event.target.value)} /></label>
+          <label className="grid gap-1 text-sm text-ink">{t`Minimum age (years)`}<OptionalNumberInput decimals={0} min={0} max={120} value={age?.min ?? null}
+            onChange={(min) => setAge(min, age?.max ?? null)} /></label>
+          <label className="grid gap-1 text-sm text-ink">{t`Maximum age (years)`}<OptionalNumberInput decimals={0} min={0} max={120} value={age?.max ?? null}
+            onChange={(max) => setAge(age?.min ?? null, max)} /></label>
         </div>
         {makerspaceId ? <AutoApprovalTargetConditions makerspaceId={makerspaceId} features={features} conditions={conditions}
           onChange={(next) => onChange({ ...value, auto_approval_conditions: next })} /> : null}

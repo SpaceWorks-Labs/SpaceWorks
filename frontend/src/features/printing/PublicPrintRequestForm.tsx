@@ -4,6 +4,7 @@ import type { Dispatch, FormEvent, SetStateAction } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 import { Card, EmptyState, Field } from "../../components/ui";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { placeFieldErrors } from "../../lib/api/errors";
 import { parseIntegerDraft } from "../../lib/integerDraft";
 import { boxText } from "../../lib/typedNumber";
@@ -188,16 +189,8 @@ export function PrintDetailsForm({
             </Field>
             <Field label={t`Estimated filament (g) — optional`} error={errors.on("estimated_filament_grams")}
               hint={t`If you know it from your slicer — staff can adjust this.`}>
-              <input
-                className="desk-input w-full tabular-nums"
-                min={0}
-                step="0.01"
-                type="number"
-                value={form.estimatedFilamentGrams}
-                onChange={(event) =>
-                  updateField("estimatedFilamentGrams", event.target.value)
-                }
-              />
+              <NumberTextInput decimals={2} className="desk-input w-full tabular-nums" min={0} step="0.01"
+                value={form.estimatedFilamentGrams} onChange={(text) => updateField("estimatedFilamentGrams", text)} />
             </Field>
             <Field label={t`Source link (optional)`} error={errors.on("source_link")}>
               <input className="desk-input w-full" value={form.sourceLink} onChange={event => updateField("sourceLink", event.target.value)} />

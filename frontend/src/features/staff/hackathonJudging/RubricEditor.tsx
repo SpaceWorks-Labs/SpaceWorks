@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { Plus, Trash2 } from 'lucide-react';
 import { Field } from '../../../components/ui';
 import { firstFreeKey } from '../../../lib/firstFreeKey';
@@ -18,7 +19,7 @@ export function RubricEditor({ value, onChange, disabled }: { value: Criterion[]
       <legend className="px-1 text-sm font-semibold">{t`Criterion ${ph({ number: index + 1 })}`}</legend>
       <Field label={t`Criterion key`}><input className="desk-input min-h-11" required pattern="[a-z][a-z0-9_-]{0,63}" value={row.key} onChange={e => update(index, { key: e.target.value })} /></Field>
       <Field label={t`Criterion label`}><input className="desk-input min-h-11" required maxLength={160} value={row.label} onChange={e => update(index, { label: e.target.value })} /></Field>
-      <Field label={t`Weight`}><input className="desk-input min-h-11" type="number" min="0.0001" max="999999" step="0.0001" required value={row.weight} onChange={e => update(index, { weight: e.target.value })} /></Field>
+      <Field label={t`Weight`}><NumberTextInput decimals={4} className="desk-input min-h-11" min="0.0001" max="999999" step="0.0001" required value={row.weight} onChange={text => update(index, { weight: text })} /></Field>
       {[1, 2, 3, 4, 5].map(score => <Field key={score} label={t`Score ${score} description`}>
         <input className="desk-input min-h-11" required maxLength={500} value={row.anchors[String(score)] ?? ''}
           onChange={e => update(index, { anchors: { ...row.anchors, [score]: e.target.value } })} />

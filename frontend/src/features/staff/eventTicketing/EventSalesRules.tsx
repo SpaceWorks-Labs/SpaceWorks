@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { Repeat } from "lucide-react";
 import { useId } from "react";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -29,8 +30,8 @@ function SalesRulesForm({ saved, save, reload, transfers, approval, disabled }: 
   const set = <K extends keyof SalesSettings>(key: K, value: SalesSettings[K]) => setValues(current => ({ ...current, [key]: value }));
   return <Card><form className="grid gap-4" aria-label={t`Sales rules`} onSubmit={event => { event.preventDefault(); save.mutate(() => groupedChanges(values, loaded, FEE, reload), { onSuccess: () => { keepLater(values); toast(t`Sales rules saved.`); } }); }}>
     <h3 className="title-section">{t`Sales rules`}</h3>
-    <label className={panelField}>{t`Booking fee, fixed per order`}<input className={panelInput} type="number" min="0" step="any" value={values.booking_fee_fixed} disabled={disabled}
-        onChange={event => set("booking_fee_fixed", event.target.value)} /></label>
+    <label className={panelField}>{t`Booking fee, fixed per order`}<NumberTextInput money required className={panelInput} min="0" step="any" value={values.booking_fee_fixed} disabled={disabled}
+        onChange={text => set("booking_fee_fixed", text)} /></label>
     <label className={panelField}>{t`Booking fee, percent of tickets`}<NumberInput className={panelInput} min="0" max="100" step="0.01" value={values.booking_fee_bps / 100} disabled={disabled}
         onChange={next => set("booking_fee_bps", Math.round(next * 100))} /></label>
     <label className={panelField}>{t`Most tickets in one order`}<NumberInput className={panelInput} min="1" value={values.max_tickets_per_order} disabled={disabled}

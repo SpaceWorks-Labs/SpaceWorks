@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { useState } from "react";
 import { Card, StatusPill } from "../../components/ui";
 import { ticketPrice, useEventTicketing, type StaffTicket } from "./eventTicketingApi";
@@ -38,7 +39,7 @@ export function EventTicketsPanel({ visible = true,  eventId, disabled = false, 
       {chargesOn ? null : <p className="mt-1 text-sm text-muted">{t`Event charges are off in this space, so events are free.`}</p>}</div>
     {readOnly ? <p className="text-sm text-muted">{t`You can see the ticket types. Ask an event manager to add or change them.`}</p> : <Card><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); create.mutate({ name, amount, audience, capacity, sales_start_at: start || null, sales_end_at: end || null }, { onSuccess: () => setName("") }); }}>
       <label className={panelField}>{t`Ticket name`}<input className={panelInput} required maxLength={100} value={name} disabled={disabled} onChange={(e) => setName(e.target.value)} /></label>
-      {chargesOn ? <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" required value={amount} disabled={disabled} onChange={(e) => setAmount(e.target.value)} /></label> : null}
+      {chargesOn ? <label className={panelField}>{t`Price`}<NumberTextInput money currency={currency} className={panelInput} min="0" step="any" required value={amount} disabled={disabled} onChange={text => setAmount(text)} /></label> : null}
       <label className={panelField}>{t`Ticket audience`}<select className={panelInput} value={audience} disabled={disabled} onChange={(e) => setAudience(e.target.value)}><option value="public">{t`All accounts`}</option><option value="member">{t`Active members`}</option></select></label>
       <label className={panelField}>{t`Ticket capacity (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={capacity} disabled={disabled} onChange={next => setCapacity(next)} /></label>
       <EventTimeInput label={t`Sales start`} value={start} disabled={disabled} onChange={iso => setStart(iso ?? "")} />

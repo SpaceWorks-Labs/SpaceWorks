@@ -1,4 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { useContext, useId, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { EventTicketTemplates } from "./EventTicketTemplates";
@@ -10,7 +11,7 @@ import { fieldErrors } from "../../lib/api/errors";
 import { WEEKDAYS, timeZoneChoices, toggleWeekday, untilLocalDate, untilValue, weekdayLabels } from "./eventSeriesRecurrence";
 import { ConfirmDialog } from "../../components/ui";
 import { instantOrText, isoToWallTime, wallTimeToIso } from "../../lib/format";
-import { NumberInput } from "../../components/ui/NumberInput";
+import { NumberInput, OptionalNumberInput } from "../../components/ui/NumberInput";
 
 export type SeriesFormValues = EventSeriesPayload & {
   frequency: string;
@@ -149,10 +150,10 @@ export function EventSeriesFields({ values, setValues, disabled = false, canEdit
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Capacity per occurrence`}<NumberInput className="desk-input" min="0" disabled={disabled || !canEditDetails} value={values.capacity} onChange={next => set("capacity", next)} /></label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Registration audience`}<select className="desk-input" value={values.registration_audience ?? "members"} disabled={disabled || !canEditDetails} onChange={(e) => set("registration_audience", e.target.value as SeriesFormValues["registration_audience"])}><AudienceOptions value={values.registration_audience} organizationAudienceEnabled={organizationAudienceEnabled} /></select></label>
     {values.ticket_types ? <div className="sm:col-span-2"><EventTicketTemplates value={values.ticket_types} timeZone={zone} onChange={(tickets) => set("ticket_types", tickets)} disabled={disabled || !canEditDetails} /></div> : null}
-    {chargesOn ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Price per occurrence`}<input className="desk-input" type="number" min="0" step="any" disabled={disabled || !canEditPrice} value={values.payment_amount} onChange={(e) => set("payment_amount", e.target.value)} /></label>
+    {chargesOn ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Price per occurrence`}<NumberTextInput money required className="desk-input" min="0" step="any" disabled={disabled || !canEditPrice} value={values.payment_amount} onChange={text => set("payment_amount", text)} /></label>
       : <p className="text-sm text-muted sm:col-span-2">{t`Event charges are off in this space, so events are free.`}</p>}
-    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Registration closes minutes before`}<input className="desk-input" type="number" min="0" disabled={disabled || !canEditDetails} value={values.registration_cutoff_lead_minutes ?? ""} onChange={(e) => set("registration_cutoff_lead_minutes", e.target.value === "" ? null : Number(e.target.value))} /></label>
-    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Member cancellation closes hours before`}<input className="desk-input" type="number" min="0" disabled={disabled || !canEditDetails} value={values.cancellation_cutoff_hours ?? ""} onChange={(e) => set("cancellation_cutoff_hours", e.target.value === "" ? null : Number(e.target.value))} /><span className="text-xs font-normal text-muted">{t`Blank allows cancellation until each occurrence starts.`}</span></label>
+    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Registration closes minutes before`}<OptionalNumberInput min="0" disabled={disabled || !canEditDetails} value={values.registration_cutoff_lead_minutes ?? null} onChange={next => set("registration_cutoff_lead_minutes", next)} /></label>
+    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Member cancellation closes hours before`}<OptionalNumberInput min="0" disabled={disabled || !canEditDetails} value={values.cancellation_cutoff_hours ?? null} onChange={next => set("cancellation_cutoff_hours", next)} /><span className="text-xs font-normal text-muted">{t`Blank allows cancellation until each occurrence starts.`}</span></label>
     <label className="grid gap-1 text-sm font-semibold text-ink sm:col-span-2">{t`Description`}<textarea className="desk-input min-h-24" disabled={disabled || !canEditDetails} value={values.description} onChange={(e) => set("description", e.target.value)} /></label>
     <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={disabled || !canEditDetails} checked={values.registration_requires_approval} onChange={(e) => set("registration_requires_approval", e.target.checked)} />{t`Require approval`}</label>
     <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={disabled || !canEditDetails} checked={values.is_public} onChange={(e) => set("is_public", e.target.checked)} />{t`Public occurrences`}</label>

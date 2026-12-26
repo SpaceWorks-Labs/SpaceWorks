@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { ticketPrice } from "../eventTicketingApi";
 import { formatMoney } from "../../../lib/money";
 import { useContext, useRef, useState } from "react";
@@ -48,9 +49,9 @@ export function SeriesPassTypes({ seriesId, disabled = false, seriesPublic = tru
     <Card><form className="grid gap-4" aria-label={draft.id ? t`Edit pass` : t`New pass`} onSubmit={event => { event.preventDefault(); save.mutate(draft, { onSuccess: () => open(blank) }); }}>
       {draft.id && draft.sold ? <p className="text-sm text-muted">{t`The price is fixed because passes were sold. Add a new pass for another price.`}</p> : null}
       <label className={panelField}>{t`Name`}<input ref={nameBox} className={panelInput} required maxLength={100} value={draft.name} disabled={disabled} onChange={event => set("name", event.target.value)} /></label>
-      <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" value={draft.amount} disabled={disabled || Boolean(draft.id && draft.sold)} onChange={event => set("amount", event.target.value)} /></label>
+      <label className={panelField}>{t`Price`}<NumberTextInput money required className={panelInput} min="0" step="any" value={draft.amount} disabled={disabled || Boolean(draft.id && draft.sold)} onChange={text => set("amount", text)} /></label>
       <label className={panelField}>{t`Passes available (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={draft.capacity} disabled={disabled} onChange={next => set("capacity", next)} /></label>
-      <label className={panelField}>{t`Owed back per cancelled occurrence`}<input className={panelInput} type="number" min="0" step="any" value={draft.occurrence_refund_amount} disabled={disabled} onChange={event => set("occurrence_refund_amount", event.target.value)} /></label>
+      <label className={panelField}>{t`Owed back per cancelled occurrence`}<NumberTextInput money required className={panelInput} min="0" step="any" value={draft.occurrence_refund_amount} disabled={disabled} onChange={text => set("occurrence_refund_amount", text)} /></label>
       {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
       <div className="flex flex-wrap gap-2"><button className="desk-button-primary" type="submit" disabled={disabled || save.isPending}>{draft.id ? t`Save pass` : t`Add pass`}</button>
         {draft.id ? <button className="desk-button" type="button" onClick={() => { open(blank); save.reset(); }}>{t`Cancel`}</button> : null}</div>

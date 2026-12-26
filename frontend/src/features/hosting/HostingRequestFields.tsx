@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { Field } from "../../components/ui";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import type { HostingFormKey, HostingFormValue } from "./hostingForm";
 
 type Props = {
@@ -48,7 +49,7 @@ export function HostingRequestFields({ value, onChange, errors, showOrganization
         <input {...input("space_website_url")} type="url" maxLength={200} placeholder="https://" autoComplete="url" />
       </Field>
       {showExpectedMembers ? <Field label={t`Expected members (optional)`} hint={organization ? t`Roughly how many members you have.` : t`Roughly how many people will use the space.`} error={errors.expected_members}>
-        <input {...input("expected_members")} type="number" min={1} max={100000} step={1} inputMode="numeric" />
+        <NumberTextInput value={value.expected_members} onChange={text => onChange("expected_members", text)} min={1} max={100000} step={1} inputMode="numeric" />
       </Field> : null}
     </div>
     <Field label={organization ? t`About your organization` : t`About your space`} error={errors.description}

@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
@@ -18,7 +19,7 @@ export function EventTicketTemplates({ value, onChange, disabled = false, timeZo
       const update = (changes: Partial<TicketTemplate>) => onChange(value.map((row, i) => i === index ? { ...row, ...changes } : row));
       return <div className="grid gap-2 rounded border border-line p-3" key={index}>
         <label className="grid gap-1 text-sm">{t`Ticket name`}<input className="desk-input" required maxLength={100} value={ticket.name} disabled={disabled} onChange={(e) => update({ name: e.target.value })} /></label>
-        {chargesOn ? <label className="grid gap-1 text-sm">{t`Ticket price`}<input className="desk-input" type="number" min="0" step="any" value={ticket.amount} disabled={disabled} onChange={(e) => update({ amount: e.target.value })} /></label> : null}
+        {chargesOn ? <label className="grid gap-1 text-sm">{t`Ticket price`}<NumberTextInput money required className="desk-input" min="0" step="any" value={ticket.amount} disabled={disabled} onChange={text => update({ amount: text })} /></label> : null}
         <label className="grid gap-1 text-sm">{t`Ticket audience`}<select className="desk-input" value={ticket.audience} disabled={disabled} onChange={(e) => update({ audience: e.target.value as TicketTemplate["audience"] })}><option value="public">{t`All accounts`}</option><option value="member">{t`Active members`}</option></select></label>
         <label className="grid gap-1 text-sm">{t`Ticket capacity`}<NumberInput className="desk-input" min="0" value={ticket.capacity} disabled={disabled} onChange={next => update({ capacity: next })} /></label>
         <EventTimeInput label={t`Ticket sales start`} timeZone={timeZone} value={ticket.sales_start_at} disabled={disabled} onChange={iso => update({ sales_start_at: iso })} />

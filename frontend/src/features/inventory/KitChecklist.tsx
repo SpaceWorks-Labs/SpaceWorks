@@ -6,6 +6,11 @@ import { accountStatusRefusal } from "../../lib/api/errors";
 import { Field } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { CommitNumberBox } from "../../components/ui/CommitNumber";
+import { NumberTextInput } from "../../components/ui/NumberTextInput";
+import { parseIntegerDraft } from "../../lib/integerDraft";
+
+/** The counted pieces, or null while the box is empty, unreadable or out of range (line-web-04b r6). */
+const counted = (text: string | undefined, most: number) => parseIntegerDraft(text ?? "", 0, most).value;
 
 export type KitComponent = { key: string; label: string; quantity: number };
 /** `per_unit` and `item_id` (null for the box) come only with a kiosk return, to recount the kit for a part return. */
@@ -26,11 +31,9 @@ export function useKitChecklist(path: string, body: object, enabled = true,
   });
   const components = enabled ? query.data?.components ?? [] : [];
   const values = capture.token === token ? capture.values : {};
-  const valid = components.every((row) => values[row.key]?.trim() !== "" &&
-    values[row.key] !== undefined && Number.isInteger(Number(values[row.key])) &&
-    Number(values[row.key]) >= 0 && Number(values[row.key]) <= row.quantity);
+  const valid = components.every((row) => counted(values[row.key], row.quantity) !== null);
   return {
-    components, values, counts: components.map((row) => ({ key: row.key, present: Number(values[row.key]) })),
+    components, values, counts: components.map((row) => ({ key: row.key, present: counted(values[row.key], row.quantity) ?? Number.NaN })),
     ready: !enabled || (query.isSuccess && !query.isFetching && valid),
     loading: enabled && query.isFetching, error: enabled ? query.error?.message : undefined,
     update: (key: string, value: string) => setCapture((current) => ({
@@ -59,9 +62,8 @@ export function useSuppliedKitChecklist(components: KitExpectation[], token: str
   useEffect(() => { setCapture({ token, values: {} }); }, [token]);
   const values = capture.token === token ? capture.values : {};
   return { components, values, loading: false, error: undefined,
-    ready: components.every((row) => values[row.key] !== undefined && values[row.key].trim() !== "" &&
-      Number.isInteger(Number(values[row.key])) && Number(values[row.key]) >= 0 && Number(values[row.key]) <= row.quantity),
-    counts: components.map((row) => ({ key: row.key, present: Number(values[row.key]) })),
+    ready: components.every((row) => counted(values[row.key], row.quantity) !== null),
+    counts: components.map((row) => ({ key: row.key, present: counted(values[row.key], row.quantity) ?? Number.NaN })),
     update: (key: string, value: string) => setCapture((current) => ({
       token, values: { ...(current.token === token ? current.values : {}), [key]: value },
     })),
@@ -79,8 +81,8 @@ export function KitChecklistCapture({ checklist }: { checklist: Pick<ReturnType<
         label={row.issue_present !== undefined
           ? t`${ph({ ownerLabel: row.owner_label })}: ${ph({ label: row.label })} (${ph({ quantity: row.quantity })} expected, ${ph({ issuePresent: row.issue_present })} at issue)`
           : t`${ph({ ownerLabel: row.owner_label })}: ${ph({ label: row.label })} (${ph({ quantity: row.quantity })} expected)`}>
-        <input className="desk-input" type="number" required min="0" max={row.quantity} step="1"
-          value={checklist.values[row.key] ?? ""} onChange={(event) => checklist.update(row.key, event.target.value)} />
+        <NumberTextInput required min="0" max={row.quantity} step="1"
+          value={checklist.values[row.key] ?? ""} onChange={(text) => checklist.update(row.key, text)} />
       </Field>)}
     </fieldset> : null}
   </div>;

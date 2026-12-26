@@ -9,6 +9,7 @@ import { useApplyBookingDefaults, useSaveTypeSetup, useTypeSetup, type ApprovalM
 import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../../../lib/integerDraft";
 import { draftAfterSave } from "../../../../../lib/keepTyped";
 
 type Form = { slot: string; before: string; after: string; mode: ApprovalMode };
@@ -16,8 +17,7 @@ type Form = { slot: string; before: string; after: string; mode: ApprovalMode };
 /** A whole number in range as text, or "" when blank; `null` for a value the server would refuse. */
 const whole = (text: string, min: number): number | null | "" => {
   if (text.trim() === "") return "";
-  const value = Number(text);
-  return Number.isInteger(value) && value >= min && value <= 1440 ? value : null;
+  return parseIntegerDraft(text, min, 1440).value;
 };
 const num = (value: number | null | undefined) => value === null || value === undefined ? "" : String(value);
 const noDefaults = (setup: TypeSetup) => setup.booking_slot_minutes === null && setup.booking_buffer_before_minutes === null

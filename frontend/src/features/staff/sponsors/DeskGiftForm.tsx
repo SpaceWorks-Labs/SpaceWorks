@@ -1,4 +1,7 @@
 import { t } from "@lingui/core/macro";
+import { DateBox } from "../../../components/ui/DateBox";
+import { instantOrText } from "../../../lib/format";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -28,7 +31,7 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
       const typed = form.settlement.received_at === openedAt ? "" : form.settlement.received_at;
       return sendOnce(`desk-gift:${makerspaceId}`, { ...form, settlement: { ...form.settlement, received_at: typed } },
         (key, body) => donationStaffApi.recordDesk(makerspaceId, body, key),
-        async () => ({ ...form, settlement: { ...form.settlement, received_at: new Date(form.settlement.received_at).toISOString() } }));
+        async () => ({ ...form, settlement: { ...form.settlement, received_at: instantOrText(form.settlement.received_at) } }));
     },
     onError: () => invalidateFundraising(client, makerspaceId), // a lost answer may have been saved
     onSuccess: gift => {
@@ -52,8 +55,7 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
   return <Modal open onClose={onClose} title={t`Record a gift received in person`}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t`Amount`} error={problems.amount}><input className="desk-input tabular-nums" inputMode="decimal" required
-          pattern="[0-9]+(\.[0-9]{1,2})?" value={form.amount} onChange={event => set({ amount: event.target.value })} /></Field>
+        <Field label={t`Amount`} error={problems.amount}><NumberTextInput money className="desk-input tabular-nums" required value={form.amount} onChange={text => set({ amount: text })} /></Field>
         <Field label={t`Goes to`}><select className="desk-input" value={form.campaign ?? ""}
           onChange={event => set({ campaign: event.target.value ? Number(event.target.value) : null })}>
           <option value="">{t`General donation`}</option>
@@ -65,7 +67,7 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
         <Field label={t`Method`}><select className="desk-input" value={form.settlement.method}
           onChange={event => settle({ method: event.target.value })}>
           {SETTLEMENT_METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-        <Field label={t`Received`}><input className="desk-input" type="datetime-local" required value={form.settlement.received_at}
+        <Field label={t`Received`}><DateBox className="desk-input" type="datetime-local" required value={form.settlement.received_at}
           onChange={event => settle({ received_at: event.target.value })} /></Field>
       </div>
       <Field label={t`Reference (optional)`}><input className="desk-input" maxLength={64} value={form.settlement.reference}

@@ -11,7 +11,7 @@ import { OrderSummary } from "./OrderSummary";
 import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { AccountNotice, AccountPanelSection, type AuthMode } from "../../members/AccountNotice";
 import { useMemberSession } from "../../shop/useShopSpace";
-import { basketNeedsOption, basketRequest, emptyBasket, TicketShopPicker, type Basket } from "./TicketShopPicker";
+import { basketAmountUnclear, basketNeedsOption, basketRequest, emptyBasket, TicketShopPicker, type Basket } from "./TicketShopPicker";
 import {
   fetchShop, placeOrder, policyLine, quoteOrder, ticketingKeys, unlockShop, type OrderQuote, type OrderRequest, type TicketShop,
 } from "./ticketingApi";
@@ -100,6 +100,7 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
   // UIUX-AUDIT-1.0.0 (UX-A): a signed-out buyer signs in here instead of reading "Sign in to buy tickets." with no way to.
   const needsSignIn = [review.error, pay.error].some(error => error instanceof StructuredApiError && error.status === 401);
   const chosen = basketRequest(basket, shop.ticket_types).tickets.length > 0;
+  const amountUnclear = basketAmountUnclear(basket, shop.ticket_types, shop.currency);
   const placing = pay.isPending || leaving;
   const change = (next: Basket) => { setBasket(next); clearQuote(); };
   return <fieldset className="grid min-w-0 gap-4" disabled={placing || review.isPending}>
@@ -126,7 +127,7 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
       : session === "unknown" ? <ErrorText message={sessionUnknownMessage()} onRetry={() => setSession("restoring")} /> : null}
     {quote ? <button type="button" className="desk-button-brand w-full" disabled={placing} onClick={submit}>
       {placing ? <><BoxArt size={16} mono />{t`Placing order…`}</> : Number(quote.quote.total) > 0 ? t`Continue to payment` : t`Confirm order`}</button>
-      : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={reviewBasket}>
+      : <button type="button" className="desk-button-brand w-full" disabled={!chosen || amountUnclear || review.isPending} onClick={reviewBasket}>
         {review.isPending ? <><BoxArt size={16} mono />{t`Pricing…`}</> : t`Review order`}</button>}
   </fieldset>;
 }

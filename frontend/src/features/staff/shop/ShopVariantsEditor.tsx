@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { Plus } from "lucide-react";
 
 import { numberDraft, numberDraftText } from "./numberDraft";
@@ -29,8 +30,8 @@ export function ShopVariantsEditor({ rows, onChange, onArchive, linkConsumables,
             placeholder={t`Standard`} onChange={event => set(row.key, { name: event.target.value })} /></label>
           <label className="grid gap-1 text-sm font-semibold">{t`SKU or barcode`}<input className="desk-input min-h-11 font-normal" value={row.sku}
             onChange={event => set(row.key, { sku: event.target.value })} /></label>
-          <label className="grid gap-1 text-sm font-semibold">{t`Price`}<input className="desk-input min-h-11 font-normal tabular-nums" inputMode="decimal"
-            required disabled={pricesLocked} value={row.price} onChange={event => set(row.key, { price: event.target.value })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">{t`Price`}<NumberTextInput money className="desk-input min-h-11 font-normal tabular-nums"
+            required disabled={pricesLocked} value={row.price} onChange={text => set(row.key, { price: text })} /></label>
           <label className="grid gap-1 text-sm font-semibold">{t`Display order for ${name}`}<input className="desk-input min-h-11 font-normal" type="number" step={1}
             value={numberDraftText(row.sort_order ?? 0)} onChange={event => set(row.key, { sort_order: numberDraft(event.target.value) })} /></label>
           {showReorder ? <label className="grid gap-1 text-sm font-semibold">{t`Reorder at`}<input className="desk-input min-h-11 font-normal" type="number" min={0}

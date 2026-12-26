@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { downloadStaffFile, staffRequest } from "../../../lib/api";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { type Makerspace, type Product, useStaffGet } from "./shared";
 import { invalidateInventoryViews, invalidateQrViews } from "../queryInvalidation";
 
@@ -148,7 +149,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
       if (!selectedProduct) return Promise.reject(new Error(t`Choose an inventory item.`));
       const url = `/admin/products/${selectedProduct.id}/assets/generate`;
       const body = JSON.stringify({
-        count: Number(assetCount),
+        count: parseIntegerDraft(assetCount, 1, 200).value,
         name_prefix: assetPrefix.trim() || selectedProduct.name,
         print_batch_id: activeBatchId,
         ...(labelMode === "add-units" ? { add_units: true } : {}),
@@ -182,9 +183,9 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const hasBatch = Boolean(activeBatchId);
   const batchItems = batch.data?.items ?? [];
   const printableCount = batchItems.filter(item => item.qr_code).length;
-  const count = Number(assetCount);
+  const count = parseIntegerDraft(assetCount, 1, 200).value;
   const assetOptions = assets.data?.results?.filter((asset) => asset.status !== "retired") ?? [];
-  const canGenerateAssets = hasBatch && Boolean(selectedProduct) && selectedIsIndividual && Number.isInteger(count) && count > 0 && count <= 200;
+  const canGenerateAssets = hasBatch && Boolean(selectedProduct) && selectedIsIndividual && count !== null;
   const canReprintAsset = hasBatch && selectedIsIndividual && Boolean(assetId);
   const canAddItemQr = hasBatch && Boolean(selectedProduct) && !selectedIsIndividual;
   const selectProduct = (nextId: string) => {

@@ -1,4 +1,5 @@
 import { t, ph } from "@lingui/core/macro";
+import { NumberTextInput, numberTextProblem } from "../../../components/ui/NumberTextInput";
 import { useId } from "react";
 import { Minus, Plus, Ticket } from "lucide-react";
 import { money, type ShopAddon, type ShopTicket } from "./ticketingApi";
@@ -61,8 +62,8 @@ export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, 
               onChange={next => setTicket(ticket.id, next)} />}
         </div>
         {!free && ticket.pricing_mode === "pwyw" && (basket.tickets[ticket.id] ?? 0) > 0 ? <label className="grid gap-1 text-sm font-semibold">
-          {t`Amount per ticket (${ph({ currency: currency.toUpperCase() })})`}<input className="desk-input" inputMode="decimal" value={basket.amounts[ticket.id] ?? ticket.amount}
-            onChange={event => onChange({ ...basket, amounts: { ...basket.amounts, [ticket.id]: event.target.value } })} />
+          {t`Amount per ticket (${ph({ currency: currency.toUpperCase() })})`}<NumberTextInput money required currency={currency} className="desk-input" value={basket.amounts[ticket.id] ?? ticket.amount}
+            onChange={text => onChange({ ...basket, amounts: { ...basket.amounts, [ticket.id]: text } })} />
         </label> : null}
       </li>)}
     </ul>
@@ -88,6 +89,13 @@ export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, 
     </fieldset> : null}
   </div>;
 }
+
+/** A chosen pay-what-you-want ticket whose amount is empty or not one clear amount is never sent (line-web-04b r6). */
+export const basketAmountUnclear = (basket: Basket, tickets: ShopTicket[], currency: string) => tickets.some(ticket => {
+  const typed = basket.amounts[ticket.id];
+  return ticket.pricing_mode === "pwyw" && (basket.tickets[ticket.id] ?? 0) > 0 && typed !== undefined && typed !== ticket.amount
+    && (!typed.trim() || numberTextProblem(typed, { money: true, currency }) !== null);
+});
 
 const needsOption = (addon: ShopAddon, item?: { quantity: number; variantId: number | null }) =>
   Boolean(addon.variants.length && item && item.quantity > 0 && item.variantId === null);

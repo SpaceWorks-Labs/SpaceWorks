@@ -33,7 +33,7 @@ it("keeps what is typed while a save runs, and never adds the new variant twice 
   await screen.findByDisplayValue("Mug");
   fireEvent.click(screen.getByRole("button", { name: /Add (a )?variant/ }));
   fireEvent.change(names().at(-1)!, { target: { value: "Large" } });
-  fireEvent.change(screen.getAllByRole("textbox", { name: "Price" }).at(-1)!, { target: { value: "8" } });
+  fireEvent.change(screen.getAllByRole("spinbutton", { name: "Price" }).at(-1)!, { target: { value: "8" } });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(sent).toHaveLength(1));
   fireEvent.change(screen.getByRole("textbox", { name: "Description" }), { target: { value: "Dishwasher safe" } });

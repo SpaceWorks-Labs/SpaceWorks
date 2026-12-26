@@ -18,7 +18,7 @@ it("records an expense against the event whose money is open (EV-F12)", async ()
     <EventMoneySection makerspaceId={1} access={access} /></QueryClientProvider>);
   fireEvent.change(await screen.findByRole("combobox", { name: "Event" }), { target: { value: "5" } });
   fireEvent.click(await screen.findByRole("button", { name: "Add an expense for this event" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Amount" }), { target: { value: "120" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Amount" }), { target: { value: "120" } });
   fireEvent.change(screen.getByRole("textbox", { name: "What it was for" }), { target: { value: "Snacks" } });
   fireEvent.click(screen.getByRole("button", { name: "Record" }));
   await waitFor(() => expect(staffRequest.mock.calls.some(call => String(call[0]).includes("/finance/entries"))).toBe(true));

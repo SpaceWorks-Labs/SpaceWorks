@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../../components/ui/NumberTextInput";
 import { useId, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -129,11 +130,11 @@ export function ConsumablePoolCreateForm({ makerspaceId, machineType, existingPo
           </label>
         )}
         <label className="eyebrow grid gap-1">
-          {t`Initial quantity`}<input className="desk-input" type="number" min="0" step="any" value={pool.quantity} onChange={(event) => setPool({ ...pool, quantity: event.target.value })} required {...wire("quantity").control} />{wire("quantity").message}
+          {t`Initial quantity`}<NumberTextInput decimals={3} className="desk-input" min="0" step="any" value={pool.quantity} onChange={text => setPool({ ...pool, quantity: text })} required {...wire("quantity").control} />{wire("quantity").message}
         </label>
         {pool.unit === "grams" ? (
           <label className="eyebrow grid gap-1">
-            {t`Low threshold (grams)`}<input className="desk-input" type="number" min="0" step="any" value={pool.lowThreshold} onChange={(event) => setPool({ ...pool, lowThreshold: event.target.value })} {...wire("low_threshold_grams").control} />{wire("low_threshold_grams").message}
+            {t`Low threshold (grams)`}<NumberTextInput decimals={3} className="desk-input" min="0" step="any" value={pool.lowThreshold} onChange={text => setPool({ ...pool, lowThreshold: text })} {...wire("low_threshold_grams").control} />{wire("low_threshold_grams").message}
           </label>
         ) : null}
       </div>

@@ -10,6 +10,8 @@ import { blankPool, ConsumablePoolCreateForm } from "./ConsumablePoolCreateForm"
 import { poolLabel, poolQueryKey } from "./servicePools";
 import { PriceOverrideCard } from "../../pricing/PriceOverrideCard";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { NumberTextInput } from "../../../../components/ui/NumberTextInput";
+import { readTypedNumber } from "../../../../lib/typedNumber";
 import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type Props = {
@@ -112,7 +114,8 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, canEdi
           const isPublic = pool.is_public !== false;
           const editable = pool.machine_type_id == null || canEditTypePools;
           const isAdjusting = adjustingId === pool.id;
-          const validAdjustment = quantityDelta.trim() !== "" && Number.isFinite(Number(quantityDelta)) && Number(quantityDelta) !== 0;
+          const delta = readTypedNumber(quantityDelta, 3, "en-US"); // "1e3" is refused, never booked as 1000 (line-web-04b r6)
+          const validAdjustment = delta.state === "number" && delta.value !== 0;
           return (
             <article className="overflow-hidden rounded-xl border border-line bg-bg" key={pool.id}>
               <div className={`flex items-center justify-between gap-2 px-3 py-1.5 tabular-nums text-xs font-semibold ${state.band}`}>
@@ -168,16 +171,13 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, canEdi
                   </p>
                 </div>
                 {editable && (isAdjusting ? (
-                  <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (validAdjustment) adjustPool.mutate({ id: pool.id, quantity_delta: quantityDelta }); }}>
+                  <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (delta.state === "number" && validAdjustment) adjustPool.mutate({ id: pool.id, quantity_delta: delta.exact }); }}>
                     <label className="eyebrow grid min-w-48 flex-1 gap-1">
-                      {t`Adjustment (${unit}, + or −)`}<input
+                      {t`Adjustment (${unit}, + or −)`}<NumberTextInput
                         autoFocus
-                        className="desk-input"
-                        inputMode="decimal"
-                        step="any"
-                        type="number"
+                        decimals={3}
                         value={quantityDelta}
-                        onChange={(event) => setQuantityDelta(event.target.value)}
+                        onChange={setQuantityDelta}
                         required
                       />
                     </label>

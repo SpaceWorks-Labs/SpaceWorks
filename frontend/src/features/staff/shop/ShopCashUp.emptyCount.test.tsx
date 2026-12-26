@@ -36,7 +36,7 @@ it("starts the next drawer with an empty count and note", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Open a new drawer meanwhile" }));
   fireEvent.change(await screen.findByLabelText("Opening float"), { target: { value: "100" } });
   fireEvent.click(screen.getByRole("button", { name: "Open the drawer" }));
-  expect(await screen.findByLabelText("Counted cash")).toHaveValue("");
+  expect(await screen.findByLabelText("Counted cash")).toHaveValue(null);
   expect(screen.getByLabelText("Note (optional)")).toHaveValue("");
 });
 

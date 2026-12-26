@@ -2,6 +2,8 @@ import { t } from "@lingui/core/macro";
 import { currencyExponent, minorToDecimal } from "../../../lib/money";
 import { fromPairs, toPairs } from "./ShopOptionsEditor";
 import { keepTyped } from "../../../lib/keepTyped";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { readTypedNumber, typedNumberOrNaN } from "../../../lib/typedNumber";
 import type { ShopAccess } from "./shopAccess";
 import { validShopAmount, type ProductDraft, type ShopProduct } from "./staffShopApi";
 import { blankVariant, type VariantRow } from "./ShopVariantsEditor";
@@ -72,10 +74,10 @@ export function draftFromForm(form: ProductForm, access: ShopAccess): Partial<Pr
   return {
     name: form.name.trim(), kind: form.kind, category: form.category.trim(), unit: form.unit.trim(), description: form.description,
     is_public: form.is_public, is_active: form.is_active, sort_order: form.sort_order,
-    ...(features.orderLimits ? { max_per_order: form.max_per_order ? Number(form.max_per_order) : null } : {}),
+    ...(features.orderLimits ? { max_per_order: form.max_per_order.trim() ? parseIntegerDraft(form.max_per_order, 1).value : null } : {}),
     ...(features.memberPrices ? { members_only: form.members_only } : {}),
     ...(features.publicStock ? { show_exact_stock: form.show_exact_stock } : {}),
-    ...(features.tax ? { tax_rate_bps: form.tax_percent.trim() ? Math.round(Number(form.tax_percent) * 100) : null, hsn_code: form.hsn_code.trim() } : {}),
+    ...(features.tax ? { tax_rate_bps: form.tax_percent.trim() ? Math.round(typedNumberOrNaN(form.tax_percent, 2, "en-US") * 100) : null, hsn_code: form.hsn_code.trim() } : {}),
     ...(features.bundles ? { bundle_mode: form.bundle_mode, component_input: form.bundle_mode ? form.parts.filter(part => part.variant_id) : [] } : {}),
     variants: form.variants.map(row => ({ ...(row.id !== undefined ? { id: row.id } : {}), name: row.name.trim() || "Standard",
       options: fromPairs(row.options), sku: row.sku.trim(), price: row.price.trim(), reorder_point: row.reorder_point, sort_order: row.sort_order ?? 0, is_active: row.is_active,
@@ -92,6 +94,9 @@ export function formProblem(form: ProductForm, currency = "usd") {
     const example = minorToDecimal(9950, currency);
     return t`Every variant needs a price, like 250 or ${example}.`;
   }
-  if (form.tax_percent.trim() && !(Number(form.tax_percent) >= 0 && Number(form.tax_percent) <= 100)) return t`The tax rate is a percent between 0 and 100.`;
+  if (form.bundle_mode && form.parts.some(part => part.variant_id && !(Number.isInteger(part.quantity) && part.quantity >= 1))) return t`Every kit part needs a whole quantity of 1 or more.`;
+  if (form.max_per_order.trim() && parseIntegerDraft(form.max_per_order, 1).error) return t`"Most per order" must be a whole number, 1 or more. Leave it empty for no limit.`;
+  const tax = readTypedNumber(form.tax_percent, 2, "en-US");
+  if (tax.state === "unreadable" || tax.state === "number" && !(tax.value >= 0 && tax.value <= 100)) return t`The tax rate is a percent between 0 and 100.`;
   return "";
 }

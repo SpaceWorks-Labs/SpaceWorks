@@ -165,10 +165,10 @@ describe("a guest's own pledge link (GuestPledgePage)", () => {
   it("a refused change shows the plain sentence under the pledge and keeps the typed amount", async () => {
     fetchMock.mockImplementation((_url: string, init?: RequestInit) => init?.method === "POST" ? reply(400, { code: "amount_below_minimum" }) : reply(200, pledge()));
     wrap(<GuestPledgePage />);
-    fireEvent.change(await screen.findByRole("textbox", { name: "Amount" }), { target: { value: "1" } });
+    fireEvent.change(await screen.findByRole("spinbutton", { name: "Amount" }), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That amount is below the smallest gift here.");
-    expect(screen.getByRole("textbox", { name: "Amount" })).toHaveValue("1");
+    expect(screen.getByRole("spinbutton", { name: "Amount" })).toHaveValue(1);
   });
   it("a link that no longer exists says so", async () => {
     fetchMock.mockImplementation(() => reply(404, { detail: "no" }));

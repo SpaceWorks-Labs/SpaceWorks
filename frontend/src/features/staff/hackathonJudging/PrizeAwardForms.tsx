@@ -3,6 +3,7 @@ import { useContext, useState } from 'react';
 import { knownZone } from '../../../lib/format';
 import { StaffListContext } from '../StaffListContext';
 import { ActionControl, Field } from '../../../components/ui';
+import { NumberTextInput, numberTextProblem } from '../../../components/ui/NumberTextInput';
 import { personName, type NamedShare, type PayableAward, type TeamPerson } from './people';
 import { proposedTds, today, type FulfilInput, type ShareInput } from './hackmoneyApi';
 import { formatMoney, moneyToMilli, paymentMethodLabel } from '../../../lib/money';
@@ -24,6 +25,8 @@ export function PayoutForm({ award, recipients, busy, currency, onSubmit }: { aw
   const tax = tds ?? proposedTds(gross, award.tax_proposal, currency);
   const money = (value: string) => formatMoney(value, currency);
   const needsRecipient = award.shares.length > 0;
+  // Unreadable text is never paid out as something else (line-web-04b r6).
+  const amountError = numberTextProblem(amount, { money: true, currency }), taxError = numberTextProblem(tax, { money: true, currency });
   const submit = () => onSubmit({ method, reference: reference.trim(), paid_on: paidOn, ...(needsRecipient ? { recipient_id: recipient } : {}),
     ...(amount.trim() ? { amount: amount.trim() } : {}), ...(tax.trim() ? { tds_amount: tax.trim() } : {}) });
   return <fieldset className="grid gap-3 rounded-xl border border-line p-3" disabled={busy}>
@@ -31,17 +34,17 @@ export function PayoutForm({ award, recipients, busy, currency, onSubmit }: { aw
     {needsRecipient ? <Field label={t`Winner`} hint={recipients.length ? undefined : t`No confirmed share is waiting to be paid.`}>
       <select className="desk-input min-h-11" value={recipient} onChange={e => { setChosen(Number(e.target.value)); setTds(null); }}>
         {recipients.map(row => <option key={row.id} value={row.member_id ?? 0}>{personName(row.member_name, row.member_id)} · {money(row.amount)}</option>)}</select></Field> : null}
-    <Field label={t`Gross amount paid`} hint={share ? (gross ? t`Leave empty to use the share (${ph({ gross: money(gross) })}).` : t`Leave empty to use the share.`) : (gross ? t`Leave empty to use the prize amount (${ph({ gross: money(gross) })}).` : t`Leave empty to use the prize amount.`)}>
-      <input className="desk-input min-h-11" inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); setTds(null); }} /></Field>
+    <Field label={t`Gross amount paid`} hint={share ? (gross ? t`Leave empty to use the share (${ph({ gross: money(gross) })}).` : t`Leave empty to use the share.`) : (gross ? t`Leave empty to use the prize amount (${ph({ gross: money(gross) })}).` : t`Leave empty to use the prize amount.`)} error={amountError ?? undefined}>
+      <NumberTextInput money currency={currency} className="desk-input min-h-11" value={amount} onChange={text => { setAmount(text); setTds(null); }} /></Field>
     <Field label={t`Tax deducted (TDS)`} hint={award.tax_proposal.enabled
       ? t`Proposed at ${ph({ rate: award.tax_proposal.rate })}% above ${ph({ threshold: money(award.tax_proposal.threshold) })}. You deduct and file it outside SpaceWorks; enter 0 for none.`
-      : t`Leave empty unless you deducted tax.`}>
-      <input className="desk-input min-h-11" inputMode="decimal" value={tax} onChange={e => setTds(e.target.value)} /></Field>
+      : t`Leave empty unless you deducted tax.`} error={taxError ?? undefined}>
+      <NumberTextInput money currency={currency} className="desk-input min-h-11" value={tax} onChange={setTds} /></Field>
     <Field label={t`Method`}><select className="desk-input min-h-11" value={method} onChange={e => setMethod(e.target.value)}>
       {METHODS.map(value => <option key={value} value={value}>{paymentMethodLabel(value)}</option>)}</select></Field>
     <Field label={t`Reference`} hint={t`The transfer, UPI or cheque reference. Required.`}><input className="desk-input min-h-11" required maxLength={64} value={reference} onChange={e => setReference(e.target.value)} /></Field>
     <Field label={t`Paid on`}><input className="desk-input min-h-11" type="date" value={paidOn} onChange={e => setPaidOn(e.target.value)} /></Field>
-    <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={!paidOn || !reference.trim() || (needsRecipient && !recipient)} onClick={submit}>{t`Record payout`}</button>
+    <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={!paidOn || !reference.trim() || (needsRecipient && !recipient) || Boolean(amountError || taxError)} onClick={submit}>{t`Record payout`}</button>
   </fieldset>;
 }
 
@@ -88,7 +91,7 @@ export function SplitEditor({ total, members, busy, currency, onSubmit }: { tota
   const shares = rows.map(row => ({ member_id: Number(row.member), amount: row.amount.trim() }));
   // Exact thousandths (BigInt): a share below 0.01 is valid where the currency allows it, and no float drift.
   const milli = shares.map(row => moneyToMilli(row.amount));
-  const valid = shares.every((row, at) => Number.isInteger(row.member_id) && row.member_id > 0 && (milli[at] ?? 0n) > 0n);
+  const valid = shares.every((row, at) => Number.isInteger(row.member_id) && row.member_id > 0 && (milli[at] ?? 0n) > 0n && !numberTextProblem(row.amount, { money: true, currency }));
   const sum = milli.reduce<bigint>((acc, value) => acc + (value ?? 0n), 0n);
   const ceiling = total === null ? null : moneyToMilli(total);
   const over = ceiling !== null && sum > ceiling;
@@ -98,7 +101,7 @@ export function SplitEditor({ total, members, busy, currency, onSubmit }: { tota
         <Field label={t`Team member ${ph({ number: index + 1 })}`}><select className="desk-input min-h-11" value={row.member} onChange={e => set(index, { member: e.target.value })}>
           <option value="">{t`Choose a person`}</option>{members.filter(person => String(person.member_id) === row.member || !rows.some(other => other.member === String(person.member_id)))
             .map(person => <option key={person.member_id} value={person.member_id}>{personName(person.member_name, person.member_id)}</option>)}</select></Field>
-        <Field label={t`Amount ${ph({ number: index + 1 })}`}><input className="desk-input min-h-11" inputMode="decimal" value={row.amount} onChange={e => set(index, { amount: e.target.value })} /></Field>
+        <Field label={t`Amount ${ph({ number: index + 1 })}`} error={numberTextProblem(row.amount, { money: true, currency }) ?? undefined}><NumberTextInput money currency={currency} className="desk-input min-h-11" value={row.amount} onChange={text => set(index, { amount: text })} /></Field>
         {rows.length > 1 ? <button type="button" className="desk-button min-h-11" onClick={() => setRows(value => value.filter((_, at) => at !== index))}>{t`Remove`}</button> : null}
       </div>)}
       {over ? <p className="text-sm text-danger" role="alert">{t`The shares add up to more than the prize (${ph({ total: formatMoney(total ?? '0', currency) })}).`}</p> : null}

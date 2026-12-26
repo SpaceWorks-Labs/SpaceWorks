@@ -108,14 +108,8 @@ const RAW_IN_HANDLER = /\b(?:Number|parseInt|parseFloat)\(\s*[\w.]*(?:target|cur
 const shownValue = (bound: string) => bound.replace(/^shownBoxText\((.*)\)$/s, "$1").replace(/\.replace\("\\u0000", ""\)$/, "").replace(/\s*\?\?\s*(?:""|'')$/, "").trim();
 const DEFAULT_IN_HANDLER = /(?:\|\||\?\?)\s*(?:0|"0"|'0')(?![\w.])/;
 
-/**
- * Every number box (type="number", inputMode numeric or decimal, or a QuantityStepper) whose typed text is turned
- * into a number other than by the shared reader in lib/typedNumber.ts: Number, parseInt, parseFloat, unary plus or
- * valueAsNumber on the text, or a `|| 0`, `|| "0"` or `?? 0` default, in its handler or anywhere on its bound value.
- */
-export function unreadNumberBoxes(source: string): { line: number; key: string }[] {
-  const found: { line: number; key: string }[] = [];
-  for (const match of source.matchAll(/<(input|QuantityStepper)\b/g)) {
+function numberTags(source: string): { name: string; tag: string; line: number }[] {
+  return [...source.matchAll(/<(input|QuantityStepper)\b/g)].flatMap(match => {
     let depth = 0;
     let end = source.length;
     for (let at = match.index; at < source.length; at++) {
@@ -124,7 +118,19 @@ export function unreadNumberBoxes(source: string): { line: number; key: string }
       else if (source[at] === ">" && depth === 0) { end = at; break; }
     }
     const tag = source.slice(match.index, end);
-    if (match[1] === "input" && !/type="number"|inputMode="(?:numeric|decimal)"/.test(tag)) continue;
+    if (match[1] === "input" && !/type="number"|inputMode="(?:numeric|decimal)"/.test(tag)) return [];
+    return [{ name: match[1], tag, line: source.slice(0, match.index).split("\n").length }];
+  });
+}
+
+/**
+ * Every number box (type="number", inputMode numeric or decimal, or a QuantityStepper) whose typed text is turned
+ * into a number other than by the shared reader in lib/typedNumber.ts: Number, parseInt, parseFloat, unary plus or
+ * valueAsNumber on the text, or a `|| 0`, `|| "0"` or `?? 0` default, in its handler or anywhere on its bound value.
+ */
+export function unreadNumberBoxes(source: string): { line: number; key: string }[] {
+  const found: { line: number; key: string }[] = [];
+  for (const { tag, line } of numberTags(source)) {
     const handler = attribute(tag, "onChange") ?? attribute(tag, "onValueChange") ?? "";
     const bound = (attribute(tag, "value") ?? "").trim();
     let converted = RAW_IN_HANDLER.test(handler) || DEFAULT_IN_HANDLER.test(handler);
@@ -133,7 +139,7 @@ export function unreadNumberBoxes(source: string): { line: number; key: string }
       const x = escape(plain);
       converted = new RegExp(`\\b(?:Number|parseInt|parseFloat)\\(\\s*${x}(?![\\w.[])|(?:^|[^\\w)\\].])\\+${x}(?![\\w.[])|(?<![\\w.])${x}(?:\\.trim\\(\\))?\\)?\\s*(?:\\|\\||\\?\\?)\\s*(?:0|"0"|'0')(?![\\w.])`, "m").test(source);
     }
-    if (converted) found.push({ line: source.slice(0, match.index).split("\n").length, key: bound });
+    if (converted) found.push({ line, key: bound });
   }
   return found;
 }
@@ -142,16 +148,7 @@ export function unreadNumberBoxes(source: string): { line: number; key: string }
  * Boxes found when the r4 guard was written and not yet moved to the reader or reviewed one by one. They are OPEN
  * work (line-web-04b r5), not accepted: no reason is claimed for them. The list may only shrink; a new box fails.
  */
-const OPEN_FOR_REVIEW: Record<string, string> = {
-  "features/community/staff/VolunteerQueue.tsx#log.member": "value converted elsewhere",
-  "features/community/staff/VolunteerQueue.tsx#log.minutes": "value converted elsewhere",
-  "features/staff/EventFieldGroups.tsx#values.cancellation_cutoff_hours ?? \"\"": "handler converts",
-  "features/staff/eventReimbursements/PolicyFields.tsx#value.award_accept_days": "handler converts",
-  "features/staff/eventReimbursements/PolicyFields.tsx#": "handler converts",
-  "features/staff/EventSeriesForm.tsx#values.registration_cutoff_lead_minutes ?? \"\"": "handler converts",
-  "features/staff/EventSeriesForm.tsx#values.cancellation_cutoff_hours ?? \"\"": "handler converts",
-  "features/staff/panels/machine/SharedConsumablesSection.tsx#quantityDelta": "value converted elsewhere",
-};
+const OPEN_FOR_REVIEW: Record<string, string> = {};
 
 it("r4: the guard flags the old day pass, filament, opening balance and refund fee boxes, and passes the reader", () => {
   expect(unreadNumberBoxes(`<input inputMode="decimal" value={draft.amount} onChange={e => set("amount", e.target.value)} />; body = { amount: draft.amount.trim() || "0" }`)).toHaveLength(1);
@@ -169,6 +166,9 @@ it("r6: a box that shows its text without the unreadable mark is still checked f
   expect(unreadNumberBoxes(`<input type="number" value={shownBoxText(form.days)} onChange={e => set(boxText(e.target))} />; send(Number(form.days))`)).toHaveLength(1);
   expect(unreadNumberBoxes(`<input type="number" value={days.replace("\\u0000", "")} onChange={e => set(boxText(e.target))} />; send(Number(days) || 0)`)).toHaveLength(1);
   expect(unreadNumberBoxes(`<input type="number" value={shownBoxText(days)} onChange={e => set(boxText(e.target))} />; send(parseIntegerDraft(days, 1).value)`)).toEqual([]);
+  // A stored field whose name only ends like the box's own is another value.
+  expect(unreadNumberBoxes(`<input type="number" value={shownBoxText(days)} onChange={e => set(boxText(e.target))} />; shown = policy.effective_days ?? 0`)).toEqual([]);
+  expect(unreadNumberBoxes(`<input type="number" value={days} onChange={e => set(e.target.value)} />; send(days || 0)`)).toHaveLength(1);
 });
 
 it("r4: every number box reads typed text through lib/typedNumber.ts (decision 2326)", () => {
@@ -208,4 +208,92 @@ it("r4: every QuantityStepper caller is listed with its reason", () => {
   const callers = walk(root).filter(path => /<QuantityStepper\b/.test(readFileSync(path, "utf8")))
     .map(path => relative(root, path).replace(/\\/g, "/")).filter(name => name !== "features/staff/QuantityStepper.tsx");
   expect(callers.sort()).toEqual(Object.keys(STEPPER_CALLERS).sort());
+}, 30_000);
+
+/**
+ * r6: every number box that hands its raw text on. A type="number" box must read it in its own handler (`boxText`, or
+ * NumberInput, OptionalNumberInput, NumberTextInput), because the browser gives "" for text it cannot read. A text box
+ * may also be read later, with the shared reader in the same file. Whatever reads it elsewhere is listed with where.
+ */
+const READS_BOX = /\b(?:boxText|numberFromInput|numberDraft|readTypedNumber|readTypedAmount|parseIntegerDraft|typedNumberOrNaN|enteredAmount|typedToMinor)\(/;
+const SHARED_READER = /\b(?:readTypedNumber|readTypedAmount|parseIntegerDraft|typedNumberOrNaN|enteredAmount|typedToMinor|normalizeDecimalAmount|numberTextProblem)\(/;
+export function rawNumberBoxes(source: string): { line: number; key: string }[] {
+  return numberTags(source).flatMap(({ name, tag, line }) => {
+    if (name !== "input" || READS_BOX.test(attribute(tag, "onChange") ?? "")) return [];
+    if (!/type="number"/.test(tag) && SHARED_READER.test(source)) return [];
+    return [{ line, key: (attribute(tag, "value") ?? "").trim() }];
+  });
+}
+
+/** Files whose raw boxes were reviewed one by one (line-web-04b r6), each with what refuses unreadable text. */
+const REVIEWED_RAW_BOXES: Record<string, { boxes: string[]; reason: string }> = {
+  "components/card-designer/inspectorFields.tsx": { boxes: ["draft"], reason: "commit reads it with numberFromInput; empty or unreadable text goes back to the saved value" },
+  "components/layouts/KioskPin.tsx": { boxes: ["pin"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "components/print-layout/PositionedLayoutEditor.tsx": { boxes: ["draft"], reason: "on leaving, an empty or unreadable box goes back to the saved value" },
+  "features/auth/AccountRestorePhone.tsx": { boxes: ["code"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/auth/PasswordRecoveryFlow.tsx": { boxes: ["code"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/auth/PhoneSignInStep.tsx": { boxes: ["code"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/auth/StaffInvitationAcceptPage.tsx": { boxes: ["code"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/deployment/EmailTransportFields.tsx": { boxes: ["form.port"], reason: "emailValidation: only digits from 1 to 65535 pass" },
+  "features/donations/GiverFieldsets.tsx": { boxes: ["value.email_code ?? \"\""], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/finance/CollectionSheetGrid.tsx": { boxes: ["row.payment"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/finance/FinanceEventPicker.tsx": { boxes: ["value"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/finance/PlanSacField.tsx": { boxes: ["value"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/finance/TaxSettings.tsx": { boxes: ["rate"], reason: "validRate: 0 to 100 with two decimals after a comma or a point; a rate is never in thousands" },
+  "features/forms/QuizAttempts.tsx": { boxes: ["scores[q.id] ?? \"\""], reason: "validScore: only digits up to the question's points pass" },
+  "features/guestPasses/staff/GuestPassIssueDialog.tsx": { boxes: ["sponsor"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/members/MemberAuthPanel.tsx": { boxes: ["verificationCode"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/members/MemberPhoneVerification.tsx": { boxes: ["code"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/members/accountLink/AccountLinkSteps.tsx": { boxes: ["fields.otp", "fields.survivorCode", "fields.sourceCode"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/notifications/ConnectChannel.tsx": { boxes: ["code"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/shop/GuestIdentityFields.tsx": { boxes: ["value.code"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/shop/ShopCartLines.tsx": { boxes: ["typed ?? String(quantity)"], reason: "keeps only digits; an empty box goes back to the count in the cart" },
+  "features/staff/BackupScheduleSettings.tsx": { boxes: ["text"], reason: "parseIntegerDraft reads the kept text; unreadable text arrives empty and is refused" },
+  "features/staff/BookingPassDesigner.tsx": { boxes: ["text(key)"], reason: "parseIntegerDraft reads the kept text; unreadable text arrives empty and is refused" },
+  "features/staff/LoanReservationPolicySettings.tsx": { boxes: ["form[field]"], reason: "parseIntegerDraft reads the kept text; unreadable text arrives empty and is refused" },
+  "features/staff/MembershipPlanPaymentRenewalFields.tsx": { boxes: ["value.renewal_extra_grace_days", "value.into_value"], reason: "only digits pass its check before saving, so other text is refused at the box" },
+  "features/staff/MembershipPlansSection.tsx": { boxes: ["form.custom_days", "form.amount"], reason: "planAmount reads the amount with the shared reader; custom days: only digits pass its check before saving, so other text is refused at the box" },
+  "features/staff/QuantityStepper.tsx": { boxes: ["value"], reason: "reads its value with typedNumberOrNaN; its callers are listed in STEPPER_CALLERS" },
+  "features/staff/analytics/GrafanaSettings.tsx": { boxes: ["orgId"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/staff/membershipLifecycle/MemberLifecycleDetails.tsx": { boxes: ["form.state_code"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/staff/panels/AuditLogFilters.tsx": { boxes: ["filters.makerspace", "filters.actor"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/staff/panels/QrTools.tsx": { boxes: ["assetCount"], reason: "useQrBatchBuilder reads it with parseIntegerDraft; otherwise Generate stays off" },
+  "features/staff/panels/machine/typeWizard/ConsumableRowEditor.tsx": { boxes: ["draft.unit_price"], reason: "unitPrice (profileDraft.ts) reads it with the shared reader" },
+  "features/staff/platformSpaces/LimitDefaultsSection.tsx": { boxes: ["value"], reason: "validInput: only digits pass its check before saving, so other text is refused at the box" },
+  "features/staff/platformSpaces/LimitRowView.tsx": { boxes: ["value"], reason: "validInput: only digits pass its check before saving, so other text is refused at the box" },
+  "features/staff/pricing/DiscountEditor.tsx": { boxes: ["form.value"], reason: "discountForm.ts reads it with the shared reader" },
+  "features/staff/pricing/PricingLendingFields.tsx": { boxes: ["lending.deposit_amount", "lending.late_per_day", "lending.late_cap", "lending.grace_days"], reason: "pricingDraft.ts reads it with the shared reader" },
+  "features/staff/pricing/PricingRateRows.tsx": { boxes: ["line.amount", "line.cap", "line.grace_units", "line.billing_increment", "line.minimum"], reason: "pricingDraft.ts reads it with the shared reader" },
+  "features/staff/refunds/RefundDecisionDialog.tsx": { boxes: ["amount"], reason: "refundAmount (PaymentRefundDialog.tsx) reads it with the shared reader" },
+  "features/staff/shop/ShopVariantsEditor.tsx": { boxes: ["row.linked_product_id"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/staff/sponsors/DonationSettingsForm.tsx": { boxes: ["form.minimum_amount"], reason: "typedAmountOrNull (AmountListField.tsx) reads it with the shared reader" },
+  "features/supervised-sessions/SupervisedMachineSelect.tsx": { boxes: ["value"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/supervised-sessions/SuperviseePeoplePicker.tsx": { boxes: ["value"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+  "features/walletCredentials/WalletCredentialForms.tsx": { boxes: ["form.google_issuer_id"], reason: "a code, a PIN or an id, not an amount or a count: it is compared as text" },
+};
+
+it("r6: the guard flags the old campaign goal, usage log and price boxes, and passes the shared ones", () => {
+  expect(rawNumberBoxes(`<input type="number" value={form.goal_amount} onChange={e => set("goal_amount", e.target.value)} />; save(form)`)).toHaveLength(1);
+  expect(rawNumberBoxes(`<input type="number" value={price} onChange={e => setPrice(e.target.value)} />; send(price ? { price } : {})`)).toHaveLength(1);
+  expect(rawNumberBoxes(`<input inputMode="decimal" value={line.amount} onChange={e => onChange({ amount: e.target.value })} />`)).toHaveLength(1);
+  expect(rawNumberBoxes(`<input inputMode="decimal" value={amount} onChange={set("amount")} />`)).toHaveLength(1);
+  // The browser gives "" for unreadable text, so a reader elsewhere in the file does not help a type="number" box.
+  expect(rawNumberBoxes(`<input type="number" value={n} onChange={e => setN(e.target.value)} />; readTypedNumber(n)`)).toHaveLength(1);
+  expect(rawNumberBoxes(`<input inputMode="decimal" value={n} onChange={e => setN(e.target.value)} />; readTypedAmount(n, currency)`)).toEqual([]);
+  expect(rawNumberBoxes(`<input type="number" value={shownBoxText(n)} onChange={e => setN(boxText(e.target))} />`)).toEqual([]);
+  expect(rawNumberBoxes(`<NumberTextInput money value={n} onChange={setN} />`)).toEqual([]);
+});
+
+it("r6: every number box goes through the shared reader or is listed with what refuses unreadable text", () => {
+  const root = join(process.cwd(), "src");
+  const found = new Set<string>();
+  const offenders = walk(root).flatMap(path => {
+    const name = relative(root, path).replace(/\\/g, "/");
+    return rawNumberBoxes(readFileSync(path, "utf8")).flatMap(({ line, key }) => {
+      found.add(`${name}#${key}`);
+      return REVIEWED_RAW_BOXES[name]?.boxes.includes(key) ? [] : [`${name}:${line} (${key})`];
+    });
+  });
+  expect(offenders).toEqual([]);
+  expect(Object.entries(REVIEWED_RAW_BOXES).flatMap(([name, { boxes }]) => boxes.map(key => `${name}#${key}`)).filter(id => !found.has(id))).toEqual([]);
 }, 30_000);

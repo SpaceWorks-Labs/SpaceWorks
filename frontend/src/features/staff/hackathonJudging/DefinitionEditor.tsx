@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberTextInput } from "../../../components/ui/NumberTextInput";
 import { useState } from 'react';
 import { ConfirmDialog, ErrorBlock, Field, Pagination } from '../../../components/ui';
 import { EventTimeInput } from '../../events/EventTimeInput';
@@ -71,7 +72,7 @@ export function DefinitionEditor({ scope, pairwiseEnabled = false, timezone = 'U
         {sponsors.data?.filter(row => row.active || String(row.id) === draft.sponsor).map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></Field>
       <Field label={t`Award slots`}><NumberInput className="desk-input min-h-11" min={1} max={100} value={draft.count} onChange={next => set({ count: next })} /></Field>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={draft.sponsorProposal} onChange={e => set({ sponsorProposal: e.target.checked })} />{t`Allow the assigned sponsor to propose a winner`}</label>
-      <Field label={t`Prize amount per winner (optional)`} hint={t`Paid by hand and recorded as a payout; never paid automatically.`}><input className="desk-input min-h-11" inputMode="decimal" value={draft.amount} onChange={e => set({ amount: e.target.value })} /></Field>
+      <Field label={t`Prize amount per winner (optional)`} hint={t`Paid by hand and recorded as a payout; never paid automatically.`}><NumberTextInput money className="desk-input min-h-11" value={draft.amount} onChange={text => set({ amount: text })} /></Field>
     </> : null}
     {kind === 'judging-rounds' ? <>
       <Field label={t`Scoring method`}><select className="desk-input min-h-11" value={mode} onChange={e => set({ mode: e.target.value })}>

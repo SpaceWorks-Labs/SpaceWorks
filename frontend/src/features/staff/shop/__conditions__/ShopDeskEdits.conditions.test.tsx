@@ -29,7 +29,7 @@ describe("cash-up (ShopCashUp)", () => {
     fireEvent.change(await screen.findByLabelText("Opening float"), { target: { value: "500" } });
     fireEvent.click(screen.getByRole("button", { name: "Open the drawer" }));
     expect(await screen.findByText("A cash drawer is already open.")).toBeVisible();
-    expect(screen.getByLabelText("Opening float")).toHaveValue("500");
+    expect(screen.getByLabelText("Opening float")).toHaveValue(500);
   });
   it("opening is guarded while it is in flight and a bad float cannot be sent", async () => {
     staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST" ? never() : Promise.resolve(page([])));

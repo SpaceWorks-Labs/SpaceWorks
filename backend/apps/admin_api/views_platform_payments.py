@@ -13,6 +13,7 @@ from apps.admin_api.serializers_payments import (
 from apps.audit import services as audit
 from apps.makerspaces.domain_verification import hosts_other_spaces
 from apps.openapi_errors import errors
+from apps.payments import closed_sessions
 from apps.payments.models import PlatformStripeConnectSettings
 
 _SELF_HOST = "Self-hosted deployment: Stripe Connect is a managed-only surface."
@@ -48,8 +49,13 @@ class PlatformStripeConnectSettingsView(generics.RetrieveUpdateAPIView):
             require_recent_reauth(self.request)
         return PlatformStripeConnectSettings.load()
 
-    @transaction.atomic
     def perform_update(self, serializer):
+        # Stripe is asked before the row is locked.
+        closed_sessions.release("connect", serializer.instance, serializer.validated_data)
+        self._save(serializer)
+
+    @transaction.atomic
+    def _save(self, serializer):
         serializer.instance = PlatformStripeConnectSettings.objects.select_for_update().get(pk=serializer.instance.pk)
         requested = set(serializer.validated_data)
         before = settings_audit.snapshot(serializer.instance, requested)

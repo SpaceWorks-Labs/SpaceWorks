@@ -7,6 +7,7 @@ from django.http import Http404
 from unfold.admin import ModelAdmin
 
 from apps.audit import services as audit
+from apps.payments import closed_sessions
 from apps.payments.credential_validation import (
     RAW_CREDENTIAL_FIELDS,
     raw_credential_is_unreadable,
@@ -29,6 +30,16 @@ def _lock_settings_row(model, object_id):
         model.objects.select_for_update().get(pk=object_id)
     except (model.DoesNotExist, ValidationError, ValueError) as exc:
         raise Http404 from exc
+
+
+def _release_closed_pages(model_admin, request, object_id, provider):
+    """Stripe is asked here, before the row is locked for the form and the save."""
+    changes = {field: request.POST[field] for field in RAW_CREDENTIAL_FIELDS if request.POST.get(field)}
+    if not changes or not model_admin.has_change_permission(request):
+        return
+    stored = model_admin.get_object(request, object_id)
+    if stored is not None:
+        closed_sessions.release(provider, stored, changes, getattr(stored, "makerspace_id", None))
 
 
 class MakerspacePaymentSettingsAdminForm(forms.ModelForm):
@@ -138,6 +149,7 @@ class MakerspacePaymentSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         if request.method != "POST" or object_id is None:
             return super().changeform_view(request, object_id, form_url, extra_context)
+        _release_closed_pages(self, request, object_id, "raw")
         with transaction.atomic():
             # Hold the same settings-first lock across form validation and save.
             _lock_settings_row(self.model, object_id)
@@ -243,6 +255,7 @@ class PlatformStripeConnectSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         if request.method != "POST" or object_id is None:
             return super().changeform_view(request, object_id, form_url, extra_context)
+        _release_closed_pages(self, request, object_id, "connect")
         with transaction.atomic():
             # Hold the shared platform-first lock across form validation and save.
             _lock_settings_row(self.model, object_id)

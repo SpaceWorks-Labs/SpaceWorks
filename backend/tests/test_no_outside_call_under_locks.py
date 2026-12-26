@@ -25,14 +25,10 @@ LATER = {"on_commit", "delay", "apply_async"}
 AFTER_COMMIT = {("apps.integrations.dispatch_outbox", "dispatch_email"),  # both wait for the commit: tested below
                 ("apps.integrations.dispatch_channels", "dispatch_channel")}
 CHECKOUT = "the row is held so one charge gets one page or intent; the provider call has a deadline and a fixed key"
-KEYS = "the settings row is held so no checkout opens on the old key while the old pages are checked"
 KNOWN = {
     "accounts.apple_revocation::revoke_one": "background job of an account deletion; holds that one person, 10 s",
     "card_designs.job_runner::_process_direct_chunk": "not reached: photo clean-up and pass jobs make no web call",
-    "payments.admin::MakerspacePaymentSettingsAdmin.save_model": KEYS,
     "payments.checkout_coordination::_create_checkout_url_atomic": CHECKOUT,
-    "payments.credential_validation::update_payment_settings": KEYS,
-    "payments.credential_validation::update_platform_payment_settings": KEYS,
     "payments.donations.services::checkout_url": CHECKOUT,
     "payments.donations.views_guest::GuestGiftCheckoutView.post": CHECKOUT,
     "payments.donations.views_public::_gift_response": CHECKOUT,

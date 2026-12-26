@@ -116,9 +116,8 @@ def test_raw_rotation_cannot_commit_between_session_check_and_persist(monkeypatc
     assert not rotation_thread.is_alive()
     assert results["checkout_secret"] == "sk_old"
     assert results["checkout_url"] == "https://checkout.test/locked"
-    assert closed.call_count == 1
-    source, session_id = closed.call_args.args
-    assert (source.secret_key, session_id) == ("sk_old", "cs_rotation_lock")
+    # The page opened after the check, so the locked write refuses it by itself: no call under the lock.
+    assert not closed.called
     assert results["rotation_status"] == 400
     assert results["rotation_data"]["stripe_secret_key"][0].code == "invalid"
     assert "pending" in str(results["rotation_data"]["stripe_secret_key"]).lower()

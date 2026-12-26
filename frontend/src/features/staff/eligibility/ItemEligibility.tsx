@@ -25,7 +25,7 @@ export function ItemEligibility({ makerspaceId, area, itemKey }: { makerspaceId:
   const itemScope = `${makerspaceId}/${area}/${itemKey}`;
   const rule = draft === undefined ? override : draft;
   const save = useMutation({ mutationFn: (next: EligibilityRule | null) => eligibilityApi.set(makerspaceId, area, next, itemKey),
-    onSuccess: () => { setDraft(undefined); void client.invalidateQueries({ queryKey: eligibilityKeys.all(makerspaceId) }); },
+    onSuccess: (_data, sent) => { setDraft(now => JSON.stringify(now) === JSON.stringify(sent) ? undefined : now); void client.invalidateQueries({ queryKey: eligibilityKeys.all(makerspaceId) }); },
     onSettled: () => { saving.current = false; setConfirming(null); },
   });
   // A refusal means this person does not manage these settings: show nothing. An outage is an error they can retry.

@@ -57,3 +57,19 @@ it("shows an outage with a retry instead of hiding the section (screens-04 F15)"
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
   expect(await screen.findByRole("region", { name: "Who can use this" })).toBeInTheDocument();
 });
+
+it("keeps a rule that was changed again while the first save was still on its way", async () => {
+  mount("room:4");
+  const region = await screen.findByRole("region", { name: "Who can use this" });
+  const select = within(region).getByRole<HTMLSelectElement>("combobox", { name: "Who can use this" });
+  let answer!: (value: unknown) => void;
+  vi.mocked(staffRequest).mockImplementation((_path, init) => init?.method === "PUT"
+    ? new Promise(resolve => { answer = resolve; }) : Promise.resolve(data) as Promise<never>);
+  fireEvent.change(select, { target: { value: "signed_in" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save for this item" }));
+  await waitFor(() => expect(answer).toBeTypeOf("function"));
+  fireEvent.change(select, { target: { value: "members" } });
+  answer(data);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save for this item" })).toBeEnabled());
+  expect(select.value).toBe("members");
+});

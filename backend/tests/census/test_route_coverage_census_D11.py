@@ -17,6 +17,7 @@ from tests.census.completion_inventory_census_D11 import inventory
 from tests.census.completion_worlds_census_D11 import completion_seed, completion_world  # noqa: F401
 from tests.census.fixtures_census_D02 import no_network  # noqa: F401
 from tests.census.generated_execution_census_D11 import execute
+from tests.census.named_proofs_census_D11 import named_keys
 from tests.events.conftest import event_test_host  # noqa: F401
 from tests.census.test_evidence_census_D11 import CASES as EVIDENCE
 from tests.census.test_evidence_census_D11 import EXEMPTIONS as EVIDENCE_EXEMPTIONS
@@ -50,6 +51,12 @@ def test_every_resolved_write_has_a_success_and_refusal_case(record_property, co
     # credited the same way; proven by test_completion_r5_census_D11.py.
     from tests.census.completion_r5_contracts_census_D11 import credited_identities as r5_identities
     completion = completion | (r5_identities() - owned - completion)
+    # Hand-written success and refusal tests, registered per route name and method (27 Dec).
+    named = named_keys()
+    assert named <= {(route.name, route.method) for route in live}, {"retired_named_proofs": sorted(
+        named - {(route.name, route.method) for route in live})}
+    completion = completion | ({route_identity(route) for route in live
+                                if (route.name, route.method) in named and route.key not in cases} - completion)
     record_property("D11_route_exemptions", len(EXEMPTIONS))
     assert len(cases) == len(QR) + len(EVIDENCE) + len(OBJECTS) + len(WRITES) + len(FACTORY) + len(ordinary), "Duplicate case ownership"
     assert len(EXEMPTIONS) == len(EVIDENCE_EXEMPTIONS) + len(SEEDED_EXEMPTIONS) + len(OBJECT_EXEMPTIONS)

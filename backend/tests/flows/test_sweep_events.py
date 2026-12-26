@@ -34,6 +34,9 @@ _ASSIGNED_JUDGE_ROUTES = {
 }
 
 
+_PROGRAMME_FIRST_ROUTES = {("events-programme-admin-results-preview", "POST")}
+
+
 def _keys():
     import importlib
     import pkgutil
@@ -191,6 +194,9 @@ def test_tenancy_sweep_foreign_id_equals_missing_id(key):
         assignment = _judge_assignment(w)
         ids["assignment_id"] = assignment.pk
         own = assignment.judge_role_assignment.member
+    if key in _PROGRAMME_FIRST_ROUTES:  # 28cb7d955: a preview finds the programme before it reads the command
+        from apps.events.hackathons.admission_models import HackathonConfig
+        HackathonConfig.objects.create(event=w["event"], enabled=True, attendance_required=False)
     missing = {k: (MISSING if isinstance(v, int) else v) for k, v in ids.items()}
     missing["makerspace_slug"] = "no-such-space"
     foreign = _client(w["foreign"])

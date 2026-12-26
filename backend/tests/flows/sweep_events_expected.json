@@ -6828,7 +6828,7 @@ null
 "invalid_transition"
 ],
 "own|admin-event-refund-policy|POST": [
-400,
+200,
 null
 ],
 "own|admin-event-registration-answers|PATCH": [

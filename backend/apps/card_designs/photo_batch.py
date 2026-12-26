@@ -25,7 +25,7 @@ from .models_cutout import CardPhotoBatch, CardPhotoBatchItem
 from . import photo_batch_intake
 from .photo_batch_intake import display_name, plan_uploads
 from .photo_batch_files import consume_file, discard_file  # noqa: F401  (re-exported; defined there)
-from .photo_names import HolderIndex
+from .photo_names import HolderIndex, match_holder, match_status
 from .storage import put_bytes, signed_url
 from .switches import cutout_on
 
@@ -129,7 +129,7 @@ def add_files(batch, space, event, uploads, *, actor=None):
             for position, (row, name) in enumerate(zip(rows, names, strict=True), start=position + 1):
                 row.position = position
                 if row.file_key:
-                    _match(row, index, by_id, taken, name)
+                    match_holder(row, index, by_id, taken, name)
             CardPhotoBatchItem.objects.bulk_create(rows)
             CardPhotoBatch.objects.filter(pk=batch.pk).update(file_count=count + len(rows))
             if rows:
@@ -145,28 +145,6 @@ def add_files(batch, space, event, uploads, *, actor=None):
     return intake.skipped
 
 
-def _match(row, index, by_id, taken, name):
-    row.match_kind, row.candidates = index.match(name)
-    if len(row.candidates) == 1:
-        holder = row.candidates[0]
-        row.holder_id, row.has_photo = holder, by_id[holder]["has_photo"]
-        if holder in taken:  # a second photo for one holder: the first wins, the extra is skipped
-            row.decision, row.error_code = "skip", "duplicate_file"
-        else:
-            taken.add(holder)
-            row.decision = "keep" if row.has_photo else "apply"
-    else:
-        row.decision = "skip"
-
-
-def _status(item):
-    if item.error_code == "unreadable_image" or (not item.holder_id and len(item.candidates) <= 1):
-        return "unmatched"
-    if not item.holder_id:
-        return "ambiguous"
-    return "has_photo" if item.has_photo else "matched"
-
-
 def review(batch, space, event, actor=None):
     people = roster.holders(batch, space, event, actor)
     by_id = {person["id"]: person for person in people}
@@ -178,7 +156,7 @@ def review(batch, space, event, actor=None):
         except Exception:
             url = ""
         holder = by_id.get(item.holder_id)
-        items.append({"id": item.pk, "filename": item.filename, "status": _status(item), "match_kind": item.match_kind,
+        items.append({"id": item.pk, "filename": item.filename, "status": match_status(item), "match_kind": item.match_kind,
                       "holder_id": item.holder_id, "holder_name": holder["name"] if holder else "",
                       "candidates": [short(by_id[c]) for c in item.candidates if c in by_id],
                       "decision": item.decision, "state": item.state, "error_code": item.error_code,

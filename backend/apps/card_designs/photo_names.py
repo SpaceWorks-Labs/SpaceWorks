@@ -87,3 +87,25 @@ class HolderIndex:
             return "email", sorted(found)
         found = self.name_exact.get(words) or self.name_set.get(tuple(sorted(words)))
         return ("name", sorted(found)) if found else ("", [])
+
+
+def match_holder(row, index, by_id, taken, name):
+    row.match_kind, row.candidates = index.match(name)
+    if len(row.candidates) == 1:
+        holder = row.candidates[0]
+        row.holder_id, row.has_photo = holder, by_id[holder]["has_photo"]
+        if holder in taken:  # a second photo for one holder: the first wins, the extra is skipped
+            row.decision, row.error_code = "skip", "duplicate_file"
+        else:
+            taken.add(holder)
+            row.decision = "keep" if row.has_photo else "apply"
+    else:
+        row.decision = "skip"
+
+
+def match_status(item):
+    if item.error_code == "unreadable_image" or (not item.holder_id and len(item.candidates) <= 1):
+        return "unmatched"
+    if not item.holder_id:
+        return "ambiguous"
+    return "has_photo" if item.has_photo else "matched"

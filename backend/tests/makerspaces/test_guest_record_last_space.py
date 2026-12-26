@@ -184,3 +184,18 @@ def test_a_row_without_a_time_keeps_nobody_and_a_dated_one_after_the_erasure_doe
         PresenceSession.objects.create(makerspace=guest.space, member=guest.holder, account=guest.holder, started_at=now,
                                        ended_at=now, expires_at=now + timedelta(hours=1))
     assert bool(_erase_in(guest, guest.foreign).deletion_requested_at) is not later
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_walk_in_erased_only_as_a_member_goes_with_the_last_space(guest):  # noqa: F811
+    from apps.makerspaces.membership_erasure import approve
+    from tests.accounts.account_factories import make_membership
+    GuestPass.objects.filter(pk=guest.live.pk).delete()
+    type(guest.foreign).objects.filter(pk=guest.foreign.pk).update(enabled_features=["membership.erasure"])
+    other = make_staff(guest.foreign, username="guest-foreign-staff")
+    first, last = (MembershipErasureRequest.objects.create(makerspace=space, membership=make_membership(guest.holder, space))
+                   for space in (guest.space, guest.foreign))
+    approve(guest.staff, first)
+    assert account_purge.purge_deleted_accounts()["purged"] == 0
+    approve(other, last)
+    assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}

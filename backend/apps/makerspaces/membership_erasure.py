@@ -11,7 +11,8 @@ Approval anonymises what THIS space holds about the membership and ends it:
   answers, durable member answers and any imported-row details are blanked or removed;
 * their gift pledges here are cancelled, so no new charge is raised;
 * money rows (payments, refunds, settlements) and the audit log are KEPT, and the
-  account itself is never deleted (account deletion belongs to U-C).
+  account itself is never deleted (account deletion belongs to U-C). Only a walk-in, a contact without a
+  sign-in, goes with the daily purge once no space knows them any more (decision 2387).
 
 Approval waits until nothing is open here: no tools out, no money owed, no open work. It is the
 rule of account deletion (`accounts/account_deletion_blockers.py`) limited to this space (2263b).
@@ -170,6 +171,9 @@ def approve(actor, row, note=""):
         row.save()
         audit.record(actor, "membership.erasure_approved", makerspace=space, target=row,
                      meta={"membership_id": membership.pk, "request_id": row.pk})
+        from apps.accounts.guest_record import mark_kept
+        from apps.accounts.models import User
+        mark_kept(User.objects.select_for_update().get(pk=membership.user_id))  # a walk-in only: the daily purge asks (2387)
         _tell(row)
     return row
 

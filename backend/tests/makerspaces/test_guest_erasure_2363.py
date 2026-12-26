@@ -125,3 +125,21 @@ def test_a_second_open_request_is_refused_in_plain_words(monkeypatch):
     monkeypatch.setattr(guest_erasure, "MembershipErasureRequest", SimpleNamespace(objects=SimpleNamespace(create=taken)))
     with pytest.raises(ValidationError):
         guest_erasure.record_guest_erasure("staff", SimpleNamespace(pk=4), User(pk=8), REASON)
+
+
+def test_a_member_erasure_puts_a_walk_in_on_the_list_of_the_daily_purge(monkeypatch):
+    marked, holder = [], SimpleNamespace(is_walk_in=True, deletion_requested_at=None, deletion_username="", is_active=True)
+    holder.save = lambda update_fields: marked.append(update_fields)
+    row = SimpleNamespace(pk=1, membership_id=2, membership=SimpleNamespace(user_id=8, status="revoked", pk=2), makerspace_id=4,
+                          Status=MembershipErasureRequest.Status, save=lambda: None)
+    locked = SimpleNamespace(select_for_update=lambda: SimpleNamespace(get=lambda pk: marked.append(pk) or holder))
+    monkeypatch.setattr(membership_erasure.transaction, "atomic", nullcontext)
+    for name, answer in {"_lock": SimpleNamespace(pk=4), "_open": row, "blockers_for": {}, "anonymise": None, "_tell": None}.items():
+        monkeypatch.setattr(membership_erasure, name, lambda *_a, answer=answer: answer)
+    monkeypatch.setattr(membership_erasure, "MakerspaceMembership", SimpleNamespace(objects=SimpleNamespace(
+        select_for_update=lambda: SimpleNamespace(get=lambda pk: row.membership))))
+    monkeypatch.setattr("apps.accounts.repeating_ends.end_pledges", lambda *_a, **_kw: None)
+    monkeypatch.setattr(membership_erasure.audit, "record", lambda *_a, **_kw: None)
+    monkeypatch.setattr("apps.accounts.models.User.objects", locked)
+    membership_erasure.approve("staff", row)
+    assert marked == [8, ["deletion_username"]] and holder.deletion_username == "erased_guest" and holder.is_active

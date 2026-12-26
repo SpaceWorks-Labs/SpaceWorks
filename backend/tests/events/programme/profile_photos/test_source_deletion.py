@@ -1,3 +1,4 @@
+import re
 from uuid import uuid4
 
 import pytest
@@ -79,7 +80,9 @@ def test_tenant_purge_locks_source_and_host_before_the_foreign_event():
     spaces = next(i for i, stmt in enumerate(sql) if 'FROM "makerspaces_makerspace"' in stmt and "FOR UPDATE" in stmt)
     event = next(i for i, stmt in enumerate(sql) if 'FROM "events_event"' in stmt and "FOR UPDATE" in stmt)
     assert spaces < event
-    assert f'IN ({min(source, host)}, {max(source, host)})' in sql[spaces]
+    # Both spaces in one statement; ORDER BY below is what fixes the lock order, not the order of the list.
+    locked_ids = re.search(r'"id" IN \((\d+), (\d+)\)', sql[spaces])
+    assert locked_ids and {int(pk) for pk in locked_ids.groups()} == {source, host}
     assert 'ORDER BY "makerspaces_makerspace"."id" ASC' in sql[spaces]
     assert_cleared(row)
 

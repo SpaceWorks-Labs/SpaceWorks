@@ -7,7 +7,7 @@ from django.core.cache import cache
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
-from apps.events.throttles import TicketShopThrottle
+from apps.events.throttles import TicketShopCodeCallerThrottle, TicketShopThrottle
 from apps.events.views_ticketing_shop import PublicEventTicketShopView
 
 
@@ -26,6 +26,6 @@ def allowed(method):
 
 def test_the_21st_code_guess_in_an_hour_is_refused_and_reads_go_on():
     assert settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["event_access_code"] == "20/hour"
-    assert PublicEventTicketShopView.throttle_classes == [TicketShopThrottle]
+    assert PublicEventTicketShopView.throttle_classes == [TicketShopThrottle, TicketShopCodeCallerThrottle]
     assert [allowed("post") for _ in range(21)] == [True] * 20 + [False]
     assert all(allowed("get") for _ in range(30))

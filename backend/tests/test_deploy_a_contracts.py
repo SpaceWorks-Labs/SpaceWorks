@@ -135,10 +135,12 @@ def test_api_edge_special_prefixes_cannot_be_overridden_by_general_regex():
 
 
 def test_settings_tools_no_longer_select_retired_deployment_layers():
-    for name in ("apply-settings.sh", "control-plane-settings.sh"):
+    # Subdomain servers and images built here also apply settings; the retired single-container layer never does.
+    for name, layers in (("apply-settings.sh", "^(none|tls|saas|build|build-tls|build-saas)$"),
+                         ("control-plane-settings.sh", "none|tls)")):
         source = (ROOT / "scripts" / name).read_text(encoding="utf-8")
-        assert "none|tls)" in source
-        assert "|single)" not in source
+        assert layers in source
+        assert "|single" not in source and "single)" not in source
         assert "MAKERSPACE_ALLINONE_IMAGE" not in source
 
 

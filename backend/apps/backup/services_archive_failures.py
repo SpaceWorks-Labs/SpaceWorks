@@ -125,12 +125,13 @@ def sweep_dead_builds_when_idle():
 
 
 def discard_upload_leftovers(archive_id, locators=()):
-    """What a build left in storage; the final file too when its row was failed.
+    """What a build left in storage; the final file too when its row failed before it was ever finished.
 
+    A finished file (``archive_sha256`` set) is deleted by retention or a person only, whatever its status now.
     A FAILED row keeps ``staging_object_key`` until all of it is gone, so a refused delete is tried again.
     """
     removed = storage.delete_archive_prefix(_staging_prefix(archive_id))
-    failed = BackupArchive.objects.filter(pk=archive_id, status=BackupArchive.Status.FAILED)
+    failed = _never_finished().filter(pk=archive_id)
     for key in dict.fromkeys([*locators, *failed.values_list("object_key", flat=True)]):
         if key:
             removed = storage.delete_archive(key) and removed
@@ -139,11 +140,18 @@ def discard_upload_leftovers(archive_id, locators=()):
         lock_audited_rows(failed, role="lock_only").update(staging_object_key=owed, updated_at=timezone.now())
 
 
+def _never_finished():
+    """Failed rows whose build never became available: the only ones whose final file is nobody's."""
+    return BackupArchive.objects.filter(status=BackupArchive.Status.FAILED, archive_sha256="")
+
+
 def retry_owed_removals(*, batch_size=20):
     """Failed rows whose files storage has not let go of yet, the longest untried first."""
-    owed = BackupArchive.objects.filter(status=BackupArchive.Status.FAILED, staging_object_key__isnull=False)
+    owed = _never_finished().filter(staging_object_key__isnull=False)
     for archive_id, key in list(owed.order_by("updated_at", "pk").values_list("pk", "staging_object_key")[:batch_size]):
         with keep_going("backup.failed_files", archive_id=str(archive_id)):
+            with transaction.atomic():  # first, so one that always raises goes to the back of the queue
+                lock_audited_rows(owed.filter(pk=archive_id), role="lock_only").update(updated_at=timezone.now())
             discard_upload_leftovers(archive_id, (key,))
 
 

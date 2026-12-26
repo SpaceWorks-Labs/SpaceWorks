@@ -21,8 +21,10 @@ from apps.backup.tasks_offsite import (  # noqa: E402,F401  (task registration)
 
 @shared_task(bind=True, max_retries=0)
 def run_backup_archive_task(self, archive_id):
+    # A second message for a finished row must not announce or push it again.
+    waiting = BackupArchive.objects.filter(pk=archive_id, status=BackupArchive.Status.PENDING).exists()
     archive = run_archive(archive_id)
-    available = bool(archive and archive.status == BackupArchive.Status.AVAILABLE)
+    available = bool(waiting and archive and archive.status == BackupArchive.Status.AVAILABLE)
     if available:
         from apps.backup.operator_notice import notify_archive_ready
         notify_archive_ready(archive)  # optional, off by default (#128 C-24); never raises

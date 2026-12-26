@@ -7,7 +7,8 @@ import pytest
 
 from apps.backup import services_archive_failures as failures
 from apps.backup import services_archives
-from apps.backup.models import BackupArchive
+from apps.backup.archive_integrity import mark_damaged
+from apps.backup.models import BackupArchive, MakerspaceRestoreOperation
 from apps.backup.operation_lock import deployment_operation_lock
 from apps.makerspaces.models import Makerspace
 
@@ -139,3 +140,49 @@ def test_a_delete_that_raises_does_not_skip_the_other_rows(deleted, monkeypatch)
 
     second.refresh_from_db()
     assert second.status == BackupArchive.Status.FAILED and second.staging_object_key is None
+
+
+def _finished_then_damaged(*, old_key_left):
+    """A build that completed, then was condemned by the read-back; old rows still carry the staging key."""
+    archive = _archive(BackupArchive.Status.PROMOTING)
+    BackupArchive.objects.filter(pk=archive.pk).update(staging_object_key=f"{_staging(archive)}x.tar.age")
+    services_archives._commit_archive_available(archive.pk, archive.build_holder, {}, 1, "0" * 64)
+    archive.refresh_from_db()
+    assert (archive.status, archive.staging_object_key) == (BackupArchive.Status.AVAILABLE, None)
+    mark_damaged(archive)
+    if old_key_left:
+        BackupArchive.objects.filter(pk=archive.pk).update(staging_object_key=f"{_staging(archive)}x.tar.age")
+    archive.refresh_from_db()
+    assert archive.status == BackupArchive.Status.FAILED
+    return archive
+
+
+@pytest.mark.parametrize("old_key_left", [False, True])
+def test_a_finished_backup_marked_damaged_keeps_its_file(deleted, old_key_left):
+    archive = _finished_then_damaged(old_key_left=old_key_left)
+    deleted.clear()
+
+    failures.retry_owed_removals()
+    failures.discard_upload_leftovers(archive.pk)  # a late worker of the same row
+
+    assert archive.object_key not in deleted
+
+
+def test_a_backup_damaged_during_a_restore_keeps_its_file(deleted):
+    archive = _finished_then_damaged(old_key_left=True)
+    MakerspaceRestoreOperation.objects.create(makerspace=archive.makerspace, archive=archive)
+    deleted.clear()
+
+    failures.retry_owed_removals()
+
+    assert deleted == []
+
+
+def test_a_true_leftover_of_an_unfinished_build_is_still_removed(deleted):
+    archive = _archive()
+    BackupArchive.objects.filter(pk=archive.pk).update(
+        status=BackupArchive.Status.FAILED, staging_object_key=f"{_staging(archive)}x.tar.age")
+
+    failures.retry_owed_removals()
+
+    assert archive.object_key in deleted

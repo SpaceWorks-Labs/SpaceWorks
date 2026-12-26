@@ -273,6 +273,7 @@ def _commit_archive_available(archive_id, holder, manifest, size, archive_sha256
     archive.manifest = manifest
     archive.size_bytes = size
     archive.archive_sha256 = archive_sha256
+    archive.staging_object_key = None  # nothing of a finished build is owed for removal
     archive.age_encrypted = True
     archive.completed_at = completed_at
     if archive.expires_at is None:

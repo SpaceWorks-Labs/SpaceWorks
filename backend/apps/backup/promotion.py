@@ -105,11 +105,12 @@ def _promote_atomic(artifact_id, artifact_ids):
     archive.age_encrypted = True
     archive.completed_at = now
     archive.failure_detail = ""
+    archive.staging_object_key = None
     if archive.expires_at is None:
         archive.expires_at = archive_expires_at(archive, now, settings_row.retention_days)
     archive.save(update_fields=(
         "status", "object_key", "manifest", "size_bytes", "archive_sha256",
-        "age_encrypted", "completed_at", "expires_at", "failure_detail", "updated_at",
+        "age_encrypted", "completed_at", "expires_at", "failure_detail", "staging_object_key", "updated_at",
     ))
     from apps.integrations.operation_failure_hooks import backup
     backup(archive)

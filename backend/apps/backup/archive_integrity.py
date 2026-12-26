@@ -62,7 +62,7 @@ def mark_damaged(archive):
     """Stop counting the backup as good, so the older one stays restorable, and alert the operator."""
     lock_makerspaces((archive.makerspace_id,), role="lock_only")
     changed = BackupArchive.objects.filter(pk=archive.pk, status=BackupArchive.Status.AVAILABLE).update(
-        status=BackupArchive.Status.FAILED,
+        status=BackupArchive.Status.FAILED, staging_object_key=None,
         failure_detail=gettext("The stored file is missing or damaged, so this backup cannot be restored."))
     if not changed:
         return

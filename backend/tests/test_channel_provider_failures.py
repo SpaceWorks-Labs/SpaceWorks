@@ -162,7 +162,8 @@ def test_webhook_channels_refuse_an_endless_redirect_chain(monkeypatch, channel)
     _deliver_notification(log)
 
     _assert_failed_retryably(log)
-    assert len(hops) == webhooks._MAX_REDIRECTS + 1
+    # The signed "webhook" channel follows no redirect at all: a signature goes only to the configured receiver.
+    assert len(hops) == (1 if channel == "webhook" else webhooks._MAX_REDIRECTS + 1)
 
 
 # --------------------------------------------------------------------------- Telegram

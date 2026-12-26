@@ -113,6 +113,7 @@ def test_accountability_dashboard_aggregates_repeat_offenders_overdue_and_restri
     assert response.data["repeat_offenders"] == [
         {
             "requester_id": requester.id,
+            "membership_id": None,  # this borrower holds no membership here
             "username": requester.username,
             "access_status": User.AccessStatus.RESTRICTED,
             "restriction_reason": "Lost tools pending review.",

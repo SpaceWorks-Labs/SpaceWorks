@@ -14,7 +14,7 @@
     "test:coverage": "vitest run --coverage --coverage.provider=v8 --coverage.reportOnFailure=true --coverage.include=src/** --coverage.exclude=src/generated/** --coverage.exclude=**/*.test.* --coverage.reporter=html --coverage.reporter=json-summary --coverage.reporter=text-summary --coverage.reportsDirectory=coverage",
     "test:e2e": "playwright test",
     "build": "tsc -b && npm run build:bundle && node scripts/write-build-revision.mjs",
-    "build:bundle": "vite build && node scripts/verify-pwa-build.mjs && node scripts/check-chunk-sizes.mjs",
+    "build:bundle": "vite build && node scripts/verify-pwa-build.mjs && node scripts/check-chunk-sizes.mjs && node scripts/check-first-load.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "features:catalogue": "node scripts/features-catalogue/generate.mjs"

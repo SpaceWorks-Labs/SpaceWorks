@@ -5,7 +5,7 @@ order list. Money policy -- the per-event refund override and venue fees -- stay
 space's event staff (`manage_events` in the makerspace), never an outside organiser.
 """
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.shortcuts import get_object_or_404
@@ -140,7 +140,7 @@ class EventOrderListView(APIView):
         rows = unit_scope.narrow(rows, request.user, event.makerspace_id, "buyer_id")
         seats = unit_scope.narrow(seats, request.user, event.makerspace_id, "registration__member_id")
         rows = rows.select_related("buyer", "event", "series").prefetch_related("lines", Prefetch("seats", queryset=seats))
-        with series_places_read(request.user, event.series, event.makerspace_id):
+        with places_read(request.user, event.series, event.makerspace_id):
             return paginated(request, rows.order_by("-created_at", "-pk"), StaffOrderSerializer,
                              context={"request": request})
 
@@ -150,12 +150,17 @@ def _can_manage_series_orders(actor, series, makerspace_id):
                 and event_authority.can(actor, series, MANAGE_REGISTRATIONS))
 
 
+def places_read(actor, series, makerspace_id):
+    """Series staff read under the series; everybody else keeps the admission their event already gave them."""
+    if _can_manage_series_orders(actor, series, makerspace_id):
+        return series_places_read(actor, series)
+    return nullcontext()
+
+
 @contextmanager
-def series_places_read(actor, series, makerspace_id):
-    """A pass has a place at every occurrence, so series staff read them under the series, not under one event."""
-    if not _can_manage_series_orders(actor, series, makerspace_id):
-        yield
-        return
+def series_places_read(actor, series):
+    """A pass has a place at every occurrence, so series staff read them under the series, not under one event.
+    This is an admission of its own (`runtime_registry`): the caller's ends where it starts."""
     from .services_preflight import fresh_actor
     from .services_write_boundary import read_boundary
 
@@ -170,7 +175,7 @@ class _StaffOrderView(APIView):
 
     def answer(self, request, pk):
         order = self.order(request, pk)
-        with series_places_read(request.user, order.series, order.makerspace_id):
+        with places_read(request.user, order.series, order.makerspace_id):
             return Response(StaffOrderDetailSerializer(order, context={"request": request}).data)
 
     def order(self, request, pk):

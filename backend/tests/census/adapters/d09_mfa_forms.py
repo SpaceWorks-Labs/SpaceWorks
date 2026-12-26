@@ -2,7 +2,7 @@
 
 Both are plain Django function views with no serializer or ModelAdmin: they read `request.POST` by hand and
 bound every value they take (`control_mfa`: `code[:64]`; `control_reauthentication`: `password[:1024]`,
-`code[:6]`, and a `next` target accepted only by `url_has_allowed_host_and_scheme`). The adapter builds the
+`code[:20]`, and a `next` target accepted only by `url_has_allowed_host_and_scheme`). The adapter builds the
 real input for each: a hostile oversized form body, and for the reauthentication view an off-site `next`.
 It is sent through the real middleware with a real signed-in session and CSRF token (the same
 `control_admin_http_census` builders the /control/ adapters use) and must never 5xx, never grant the
@@ -19,7 +19,7 @@ from tests.census.adapters.d09_control import actors
 from tests.census.control_admin_http_census import client_for, send
 
 BOUNDS = {"control-mfa": ("[:64]",),
-          "control-reauthentication": ("[:1024]", "[:6]", "url_has_allowed_host_and_scheme")}
+          "control-reauthentication": ("[:1024]", "[:20]", "url_has_allowed_host_and_scheme")}
 HOSTILE = {"control-mfa": {"code": "9" * 500},
            "control-reauthentication": {"password": "x" * 5000, "code": "9" * 50}}
 OFFSITE = "https://evil.example/steal"

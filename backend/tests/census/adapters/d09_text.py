@@ -10,6 +10,8 @@ from django.core import validators as v
 from rest_framework.validators import UniqueValidator
 
 from apps.core.input_bounds import MaxUtf8BytesValidator
+from apps.encryption.crypto import is_envelope
+from apps.encryption.look_alikes import ReservedText
 
 
 def text_contract(field, label, value):
@@ -53,6 +55,12 @@ def text_contract(field, label, value):
             # 1290 sweep: a second invalid code for every hostile non-web URL;
             # backend/apps/notifications/serializers_notices.py:11
             invalid = bool(expected) and not expected.lower().startswith(("http://", "https://"))
+        elif (getattr(validator, "__module__", ""), getattr(validator, "__name__", "")) == (
+                "apps.accounts.account_names", "refuse_reserved_text"):
+            # Refuses only text shaped like a stored encrypted value; backend/apps/accounts/account_names.py
+            if is_envelope(expected):
+                errors.append(ReservedText.code)
+            continue
         elif (getattr(validator, "__module__", ""), getattr(validator, "__name__", "")) == (
                 "apps.makerspaces.profile_validation", "validate_timezone"):
             errors.append("invalid_timezone")  # No corpus string names an IANA zone.

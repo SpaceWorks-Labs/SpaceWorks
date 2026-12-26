@@ -70,7 +70,7 @@ def _request(**data):
 def test_chat_installations_are_refused(shut):
     from apps.integrations import notification_slack_views as views
 
-    with patch.object(views, "contract_space", return_value=SimpleNamespace(pk=4)), \
+    with patch.object(views, "channel_write_space", return_value=SimpleNamespace(pk=4)), \
             patch.object(views, "require_recent_reauth"), patch.object(views, "configuration") as configuration:
         _refused(lambda: views.ChatInstallationView().post(_request(), 4))
         _refused(lambda: views.SlackInstallStartView().post(_request(), 4))
@@ -82,7 +82,7 @@ def test_channel_settings_are_refused_but_switching_off_is_not(shut):
 
     for data, refused in (({"enabled": True}, True), ({"enabled": False}, False)):
         serializer = SimpleNamespace(is_valid=lambda **_: True, validated_data=data)
-        with patch.object(views, "contract_space", return_value=SimpleNamespace(pk=4)), \
+        with patch.object(views, "channel_write_space", return_value=SimpleNamespace(pk=4)), \
                 patch.object(views, "ChannelPatchSerializer", return_value=serializer), \
                 patch.object(views, "ChannelSerializer"), \
                 patch("apps.integrations.notification_configuration.rotates_sender", return_value=False), \

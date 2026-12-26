@@ -120,7 +120,7 @@ def test_staff_cards_refuse_a_limited_lead_only():
 def test_id_programmes_refuse_a_limited_lead_only():
     from django.urls import reverse
     from apps.id_programmes import services
-    from apps.makerspaces.models import Organization, OrganizationMakerspace
+    from apps.organizations.models import Organization, OrganizationMakerspace
     world, lead, boss, unlimit = three("us3-prog", "membership.id_programmes")
     organization = Organization.objects.create(name="Org us3", slug="org-us3")
     OrganizationMakerspace.objects.create(organization=organization, makerspace=world.space, relationship="owner")

@@ -16,7 +16,7 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_machines
 
 
 @pytest.mark.parametrize("timeout", [False, True])
-def test_stalled_provider_allows_same_space_locked_write_and_recompute_then_exact_retry(timeout, monkeypatch, settings):
+def test_stalled_provider_allows_same_space_locked_write_and_recompute_then_exact_retry(timeout, monkeypatch, settings, recompute):  # noqa: F811
     w, document, provider, _ = setup(False, monkeypatch, settings)
     entered, release = Event(), Event()
     original_check = provider.before_delete

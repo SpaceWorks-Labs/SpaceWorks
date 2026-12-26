@@ -17,7 +17,7 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_devices]
 
 
 @pytest.mark.parametrize("ready", [False, True], ids=["pending-reservation", "ready-charge"])
-def test_overlapping_two_connection_sweeps_delete_and_commit_once(ready, settings, monkeypatch):
+def test_overlapping_two_connection_sweeps_delete_and_commit_once(ready, settings, monkeypatch, recompute):  # noqa: F811
     case, _, _, row, debt, provider, objects, _ = real_artifact(settings, monkeypatch, ready=ready)
     now = row.expires_at
     entered, release = Event(), Event()
@@ -76,7 +76,7 @@ def test_overlapping_two_connection_sweeps_delete_and_commit_once(ready, setting
 
 
 @pytest.mark.parametrize("ready", [False, True], ids=["pending-reservation", "ready-charge"])
-def test_purge_audit_failure_rolls_back_terminal_marker_and_release_then_retry_commits_once(ready, settings, monkeypatch):
+def test_purge_audit_failure_rolls_back_terminal_marker_and_release_then_retry_commits_once(ready, settings, monkeypatch, recompute):  # noqa: F811
     case, _, _, row, debt, _, objects, _ = real_artifact(settings, monkeypatch, ready=ready)
     original = artifacts.audit.record
 

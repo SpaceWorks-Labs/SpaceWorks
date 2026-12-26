@@ -102,7 +102,7 @@ def attached(native, kind, declared, monkeypatch, settings):
 @pytest.mark.parametrize("declared", [None, 80], ids=["size-omitted", "declared-maximum"])
 @pytest.mark.parametrize("failure", [None, "transport", "partial"])
 def test_real_post_smaller_document_deletes_actual_charge_and_preserves_admission(
-        native, kind, declared, failure, monkeypatch, settings):
+        native, kind, declared, failure, monkeypatch, settings, recompute):  # noqa: F811
     w, row, debt, provider, audits, url, original = attached(native, kind, declared, monkeypatch, settings)
     model, key = type(row), row.object_key
     before = model.objects.filter(pk=row.pk).values().get()
@@ -214,7 +214,7 @@ def test_type_document_fence_failure_has_shared_error_without_deletion(native, m
     connect.assert_called_once()
 
 
-def test_type_document_audit_rollback_keeps_debt_until_absent_object_retry(monkeypatch, settings):
+def test_type_document_audit_rollback_keeps_debt_until_absent_object_retry(monkeypatch, settings, recompute):  # noqa: F811
     w, row, debt, provider, audits, url, _ = attached(False, "type", None, monkeypatch, settings)
 
     def fail(*args, **kwargs):
@@ -235,7 +235,7 @@ def test_type_document_audit_rollback_keeps_debt_until_absent_object_retry(monke
     recompute(w.space, 23)
 
 
-def test_two_stale_type_deletions_release_recorded_charge_once(monkeypatch, settings):
+def test_two_stale_type_deletions_release_recorded_charge_once(monkeypatch, settings, recompute):  # noqa: F811
     from threading import Barrier
     from django.db import close_old_connections, connections
     from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor

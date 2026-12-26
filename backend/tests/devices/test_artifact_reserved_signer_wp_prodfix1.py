@@ -117,7 +117,7 @@ def real_artifact(settings, monkeypatch, *, ready=True):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_real_signer_completion_survives_url_expiry_and_retains_charge_until_both_keys_deleted(settings, monkeypatch):
+def test_real_signer_completion_survives_url_expiry_and_retains_charge_until_both_keys_deleted(settings, monkeypatch, recompute):  # noqa: F811
     from apps.devices.services_adapter_artifacts import purge_expired
     from apps.makerspaces.storage_reservation_cleanup import cleanup
     from apps.makerspaces.storage_reservations import reserved_bytes

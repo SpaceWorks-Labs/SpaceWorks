@@ -39,7 +39,7 @@ def kept_document(case):
 
 @pytest.mark.parametrize("failure", [None, "final", "staging"])
 @pytest.mark.parametrize("claimed", [False, True])
-def test_devices_module_purge_retains_exact_private_debt_until_both_keys_are_absent(failure, claimed, settings, monkeypatch):
+def test_devices_module_purge_retains_exact_private_debt_until_both_keys_are_absent(failure, claimed, settings, monkeypatch, recompute):  # noqa: F811
     case, _, _, row, debt, provider, objects, failing = real_artifact(settings, monkeypatch)
     kept = kept_document(case)
     objects[debt.staging_key] = b"late"
@@ -86,7 +86,7 @@ def test_devices_module_purge_retains_exact_private_debt_until_both_keys_are_abs
 
 @pytest.mark.parametrize("receipt_kind", ["missing", "unconverted"])
 @pytest.mark.parametrize("reconcile_first", [False, True])
-def test_legacy_ready_artifact_never_subtracts_an_unrelated_charge(receipt_kind, reconcile_first, settings, monkeypatch):
+def test_legacy_ready_artifact_never_subtracts_an_unrelated_charge(receipt_kind, reconcile_first, settings, monkeypatch, recompute):  # noqa: F811
     case, _, _, row, debt, _, objects, failing = real_artifact(settings, monkeypatch, ready=False)
     kept_document(case)
     AdapterArtifact.objects.filter(pk=row.pk).update(status="ready")

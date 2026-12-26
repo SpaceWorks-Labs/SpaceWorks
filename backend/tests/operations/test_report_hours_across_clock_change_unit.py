@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from apps.makerspaces.profile_validation import WEEKDAYS
 from apps.operations import reports_bookings, reports_health, reports_j_activity, reports_machine_sessions
 from apps.operations.report_date_ranges import CalendarDateRange, elapsed
 from apps.operations.reports_ab_common import hours
@@ -77,3 +78,17 @@ def test_the_fablab_health_window_is_real_too(monkeypatch, day, real):
     monkeypatch.setattr(reports_health.Makerspace, "objects", Rows([row]))
     record, = reports_health._booking_rows([7], bounds(day), datetime(2027, 1, 1, tzinfo=timezone.utc))
     assert record["_bookings_window_hours"] == real
+
+
+@pytest.mark.parametrize("day, real", DAYS)
+@pytest.mark.parametrize("closes, shut", [("06:00", 18), ("24:00", 0)])
+@pytest.mark.parametrize("utc", [False, True])
+def test_real_opening_hours_count_real_hours(day, real, closes, shut, utc):
+    """00:00 to 06:00 is 5 hours on the 23-hour day and 7 on the 25-hour day."""
+    name = WEEKDAYS[day.weekday()]
+    space = SimpleNamespace(timezone="America/New_York",
+                            opening_hours={"weekly": {name: [{"start": "00:00", "end": closes}]}})
+    start, end = bounds(day)
+    if utc:
+        start, end = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+    assert reports_machine_sessions.open_hours(space, start, end) == real - shut

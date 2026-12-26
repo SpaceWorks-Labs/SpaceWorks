@@ -44,7 +44,9 @@ def test_legacy_access_routes_refuse_staff_and_platform_without_writes(ctx, rout
 
 
 def test_legacy_access_routes_still_restrict_and_restore_community_accounts(ctx):
-    api = bearer_client(ctx.root)
+    assert bearer_client(ctx.root).post(reverse("user-restrict", args=[ctx.member.pk]), {
+        "status": "restricted", "reason": "Unreturned tool"}, format="json").data["code"] == "recent_reauth_required"
+    api = bearer_client(ctx.root, recent=True)
     restricted = api.post(reverse("user-restrict", args=[ctx.member.pk]),
                           {"status": "restricted", "reason": "Unreturned tool"}, format="json")
     assert restricted.status_code == 200, restricted.data

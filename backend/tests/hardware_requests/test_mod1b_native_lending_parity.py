@@ -15,6 +15,7 @@ from apps.hardware_requests.models import HardwareRequest, ReturnEvent
 from tests.accounts.account_factories import make_staff
 from tests.accounts.native_helpers_m1d import attested_login, attested_staff_login
 from tests.return_helpers import (
+    check_in_borrower,
     authenticated_client,
     make_accepted_request,
     make_box,
@@ -69,6 +70,7 @@ def outcome(response):
 
 def accepted_with_box(space):
     request = make_accepted_request(space, make_product(space), 1)
+    check_in_borrower(space, request.requester)
     request.assigned_box = make_box(space)
     request.save(update_fields=["assigned_box", "updated_at"])
     return request

@@ -13,7 +13,7 @@ from apps.makerspaces import kiosk_station_services as stations
 from apps.makerspaces import station_operator_leases as leases
 from tests.events.checkin_helpers import make_staff
 from tests.hardware_requests.test_kiosk_online import kiosk_space
-from tests.return_helpers import make_accepted_request, make_box, make_product
+from tests.return_helpers import check_in_borrower, make_accepted_request, make_box, make_product
 
 
 @pytest.fixture
@@ -40,6 +40,7 @@ def replay_env(settings, monkeypatch):
     product.reserved_quantity += 1
     product.save(update_fields=["available_quantity", "reserved_quantity", "updated_at"])
     box = make_box(space)
+    check_in_borrower(space, request.requester)
     def presign(key, mime, *, max_bytes, exact_bytes=None):
         assert type(max_bytes) is int and max_bytes > 0
         assert exact_bytes is None or (type(exact_bytes) is int and 1 <= exact_bytes <= max_bytes)

@@ -17,6 +17,7 @@ from apps.payments.subjects import resolve_subject_labels, subject_label
 from tests.payments.test_models import configured_settings
 from tests.return_helpers import (
     authenticated_client,
+    check_in_borrower,
     make_accepted_request,
     make_box,
     make_issue_evidence,
@@ -73,6 +74,7 @@ def accepted_loan(makerspace, staff, product=None, quantity=1):
 
 def issue(staff, request, django_capture_on_commit_callbacks, evidence_id=None):
     evidence_id = evidence_id or make_issue_evidence(request.makerspace, staff).pk
+    check_in_borrower(request.makerspace, request.requester)
     with django_capture_on_commit_callbacks(execute=True):
         return workflow.issue_request(staff, request, evidence_id, "Handed out.")
 

@@ -102,7 +102,7 @@ def test_the_issue_runs_every_gate_the_kiosk_asks_in_the_same_order(monkeypatch)
 def desk(settings):
     from cryptography.fernet import Fernet
     from tests.hardware_requests.test_kiosk_online import ORIGIN, kiosk_space, leased, make_staff
-    from tests.return_helpers import make_accepted_request, make_product
+    from tests.return_helpers import check_in_borrower, make_accepted_request, make_product
 
     settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode("ascii")
     settings.EVENT_STATION_PIN_PEPPER = "test-only-independent-station-pepper"
@@ -110,6 +110,7 @@ def desk(settings):
     space = kiosk_space("kiosk-issue-blocks")
     client, token, headers, _ = leased(space, make_staff(space))
     request = make_accepted_request(space, make_product(space, name="Drill"), 1)
+    check_in_borrower(space, request.requester)
 
     def reason():
         response = client.post(reverse("kiosk-station-work-package", kwargs={"public_token": token}),

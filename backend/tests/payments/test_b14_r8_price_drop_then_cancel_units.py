@@ -129,8 +129,8 @@ def test_a_case_for_other_money_is_left_out_of_every_query():
     from apps.makerspaces.membership_renewals import owed_back
     from apps.makerspaces.models import MembershipTerm
 
-    # Only the part about the cases: a term has a `kind` of its own.
-    renewals = str(MembershipTerm.objects.exclude(owed_back()).query).split("EXISTS", 1)[1].split("ORDER BY")[0]
+    # Only the part about the cases: a term and a capture flag have a `kind` of their own.
+    renewals = str(MembershipTerm.objects.exclude(owed_back()).query).split("EXISTS", 1)[1].split("EXISTS")[0]
     assert "membership_cancelled" in renewals and "separate_capture" in renewals and '"kind"' not in renewals
     assert "separate_capture" in str(Payment.objects.exclude(module.has_due_case()).query)
     assert "withdrawn" in str(_decisions().query)

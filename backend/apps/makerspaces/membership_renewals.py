@@ -1,6 +1,4 @@
 """Locked, idempotent renewal automation; lapse never revokes membership authority."""
-from apps.operations.cloud_jobs import bounded
-
 import logging
 from datetime import timedelta
 
@@ -16,19 +14,39 @@ from apps.makerspaces.local_time import to_local
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.membership_renewal_charges import raise_renewal, attempt_checkout
+from apps.operations.cloud_jobs import bounded
 from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
-from apps.payments.models import RefundCase
+from apps.payments.models import Payment, PaymentCaptureFlag, RefundCase
 from apps.payments.refund_case_money import about
 
 logger = logging.getLogger(__name__)
 
 
+def _money_goes_back():
+    """The renewal's money is owed back. A price drop gives only the difference back, and a second payment is
+    about other money, so neither counts. Money that arrived for a cancelled renewal goes back until staff keep
+    it: they decline its case, or issue the receipt when there is no case."""
+    left = RefundCase.objects.filter(about("membership_cancelled"), payment=OuterRef("renewal_payment"),
+                                     status__in=("open", "approval_failed", "approved", "void"))
+    late = PaymentCaptureFlag.objects.filter(
+        payment=OuterRef("renewal_payment"), kind="late", prior_status=Payment.Status.CANCELED,
+    ).exclude(refund_case__status="declined").exclude(refund_case__isnull=True, resolution="issue_received")
+    return Exists(left) | Exists(late)
+
+
 def owed_back():
-    """Money recorded after the member left is owed back (B05-r13): it opens no term if they return. A
-    price drop on a renewal paid early gives only the difference back, so its term still opens."""
-    return Q(status="expired") & Exists(RefundCase.objects.filter(
-        about(RefundCase.ReasonCode.MEMBERSHIP_CANCELLED), payment=OuterRef("renewal_payment"),
-        status__in=("open", "approval_failed", "approved", "void")))
+    """Money recorded after the member left opens no term if they return (B05-r13)."""
+    return Q(status="expired") & _money_goes_back()
+
+
+def _goes_back_now(term):
+    """Asked again under the lock that a late payment and every refund decision take: the renewal money
+    either opens the next term or goes back, never both."""
+    if term.renewal_payment_id is None:
+        return False
+    space_id = term.membership.makerspace_id
+    Payment.objects.select_for_update().get(pk=term.renewal_payment_id, makerspace_id=space_id)
+    return renewal_terms(space_id).filter(_money_goes_back(), pk=term.pk).exists()
 
 
 def renewal_terms(makerspace_id=None):
@@ -89,6 +107,8 @@ def _open_next(term, now=None):
         return False
     # Staff may already have opened the successor. Never duplicate it or change plan.
     if rows.filter(membership=term.membership, status="active", starts_at__gte=term.ends_at).exists():
+        return False
+    if _goes_back_now(term):
         return False
     from apps.makerspaces import membership_renewal_conditions as conditions
     now = now or timezone.now()
@@ -214,7 +234,6 @@ def _record_renewal_backoff(term_id, now):
     if term is not None:
         audit.record(None, "membership.renewal_processing_deferred", makerspace=term.membership.makerspace,
                      target=term, meta={"attempted_at": now.isoformat(), "retry_at": (now + timedelta(hours=6)).isoformat()})
-
 
 
 def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):

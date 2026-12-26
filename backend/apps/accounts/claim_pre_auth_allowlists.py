@@ -24,6 +24,8 @@ POLICY_OVERRIDE_ALLOWLIST = {
     "apps.bookings.throttles_feed.BookingFeedIpThrottle": {"get_cache_key"},
     "apps.accounts.throttles_mfa.MFAChallengeThrottle": {"get_cache_key"},
     "apps.accounts.throttles_mfa.MFAUserThrottle": {"get_cache_key"},
+    # Decision 2133: a page without a sign-in; the per-address budget only declares a scope and a rate.
+    "apps.accounts.views_walk_in_contact.WalkInContactThrottle": set(),
     # S-B: the login-code resend budgets, per address and per challenge.
     "apps.accounts.views_login_codes.LoginCodeIPThrottle": {"get_cache_key"},
     "apps.accounts.views_login_codes.LoginCodeResendThrottle": {"get_cache_key"},

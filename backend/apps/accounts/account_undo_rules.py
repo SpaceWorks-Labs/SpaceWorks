@@ -88,6 +88,8 @@ ACTIONS = {
     "auth-staff-invitation-accept": (NOTHING, "Adds a role to the account."),
     "auth-organization-invitation-redeem": (NOTHING, "Adds a seat to the account."),
     "auth-organizations-self-service": (NOTHING, "Makes an organization."),
+    "auth-walk-in-contact-confirm": (NOTHING, "Lets loan mail go to a walk-in's address; refused for an account, and it "
+                                              "signs nobody in."),
     "auth-claim-redeem": (NOTHING, "Opens a record nobody signs in to yet."),
     "auth-me": (NOTHING, "The language and a reminder."),
     # Signing in and out.

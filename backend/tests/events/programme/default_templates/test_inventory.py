@@ -123,7 +123,9 @@ def test_fixture_is_current_fresh_data_and_installation_is_not_implicit():
     for file in TEMPLATES.glob("*.py"):
         tree = ast.parse(file.read_text())
         imports = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
-        assert all(not (node.module or "").startswith(("django", "apps.")) for node in imports)
+        # `constants` holds plain values only, so the seeds still load without Django.
+        assert all(not (node.module or "").startswith(("django", "apps.")) for node in imports
+                   if node.module != "apps.events.constants")
 
 
 @pytest.mark.parametrize("builder,args", [

@@ -78,12 +78,12 @@ def test_attendance_revalidates_cached_registration_after_preflight(monkeypatch,
     response = workflow_exception_handler(caught.value, {})
     assert response_pair(response) == (404, "not_found")
     assert changes == [True]
-    answer.refresh_from_db()
     registration.refresh_from_db()
-    assert (answer.answer, answer.note, answer.replied_at, answer.effect) == ("", "", None, "none")
     assert registration.status == "registered" and registration.cancelled_at is None
     assert AuditLog.objects.filter(action="event.attendance.replied").count() == 0
     if intervening == "disable":
+        answer.refresh_from_db()
+        assert (answer.answer, answer.note, answer.replied_at, answer.effect) == ("", "", None, "none")
         space.save(update_fields=["enabled_features"])
         current = owner
     else:
@@ -91,6 +91,10 @@ def test_attendance_revalidates_cached_registration_after_preflight(monkeypatch,
         assert (transfer.status, transfer.accepted_by_id) == ("accepted", recipient.pk)
         assert registration.member_id == recipient.pk
         assert AuditLog.objects.filter(action="event.ticket_transferred", target_id=str(registration.pk)).count() == 1
+        # The old holder's question went with them; staff ask the new holder.
+        assert not EventAttendanceReply.objects.filter(registration=registration).exists()
+        EventAttendanceReply.objects.create(event=event, makerspace=space, registration=registration,
+                                            asked_at=timezone.now())
         current = recipient
     result = attendance.reply(registration, actor=current, answer="yes")
     assert (result.answer, result.effect, result.registration_id) == ("yes", "none", registration.pk)

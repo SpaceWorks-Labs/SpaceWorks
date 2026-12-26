@@ -1,15 +1,19 @@
 """backend-B22 F3: birth-date history written under an old key version keeps that version usable (PostgreSQL)."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from apps.encryption.crypto import PiiKeyReferenced
 from apps.encryption.key_references import reference_to
+from apps.encryption.rekey_rows import reencrypt_rows
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.encryption.services import disable_dek, rotate_dek
 from apps.events.answer_derivations.lifecycle import lock_subject_locked, prepare_reopen, reopen_subject_locked
 from apps.events.answer_derivations.models import EventAnswerDerivation
 from apps.events.answer_derivations.serialization import owner_export
 from apps.events.contracts.subjects import SubjectKind
+from apps.events.contributions.models_roles import EventRoleAssignment
 
 from .conftest import create_subject, insert, locked, prepare
 
@@ -29,6 +33,8 @@ def test_reopened_birth_date_history_blocks_disabling_its_key(age_world, monkeyp
     rotate_dek(space.pk)
     insert(age_world, subject, prepare(age_world, subject, dob="2003-05-12"))
     row = EventAnswerDerivation.objects.get(role_assignment_id=subject.subject_id)
+    # Rotation rewraps the answers row in its own job; only the history has no such job.
+    reencrypt_rows(SimpleNamespace(makerspace_id=space.pk, to_version=2), EventRoleAssignment, [subject.subject_id])
     assert row.source_dob_envelope.startswith("pii:gcm:v1:2:")  # only the history still names version 1
     assert reference_to(space.pk, 1) == "events.EventAnswerDerivation.source_history"
     with pytest.raises(PiiKeyReferenced):

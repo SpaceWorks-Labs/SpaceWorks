@@ -97,6 +97,7 @@ def test_certificate_notice_is_bound_to_event_owner_route_and_revision(monkeypat
     space, event, owner, registration = setup_registration()
     from apps.events.models import EventAttendanceCertificate, EventFeedbackResponse, EventFeedbackSurvey
     from apps.events.notification_sources import certificate_eligible
+    from apps.events.notifications import _admit_lifecycle
     survey = EventFeedbackSurvey.objects.create(event=event, title="Feedback", questions=[{
         "id": "rating", "label": "Rating", "type": "number", "options": [], "required": True}])
     response = EventFeedbackResponse.objects.create(survey=survey, registration=registration,
@@ -105,7 +106,8 @@ def test_certificate_notice_is_bound_to_event_owner_route_and_revision(monkeypat
         revision=1, recipient_name="Owner", event_title=event.title, event_starts_at=event.starts_at,
         event_ends_at=event.ends_at, issuer_name=space.name, object_key="certificates/recon.pdf", status="active")
     monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda pk: None)
-    envelope = certificates.certificate_envelope(certificate, "certificate_ready")
+    # The worker admits the event before it writes about a person.
+    envelope = _admit_lifecycle(event, lambda: certificates.certificate_envelope(certificate, "certificate_ready"))
     assert certificate_eligible(envelope)
     envelope.revision = "2"
     assert not certificate_eligible(envelope)

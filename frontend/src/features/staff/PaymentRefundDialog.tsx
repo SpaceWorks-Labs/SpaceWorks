@@ -19,7 +19,8 @@ import { RefundReceiptFields, useRefundReceipt } from "./RefundReceiptFields";
 import { currencyExponent, paymentMethodLabel } from "../../lib/money";
 import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../lib/decimalAmount";
 import { StructuredApiError } from "../../lib/api/errors";
-import { useOperationId } from "./eventProgramme/useOperationId";
+import { sendOnce } from "./eventProgramme/useOperationId";
+import { LostToDispute } from "./refunds/LostToDispute";
 import { RefundPlaces, untakenPlaceNote, useRefundPlaces } from "./refunds/RefundPlaces";
 
 /** The typed amount as the dot decimal the server takes; a decimal comma is fine (screens-01b F33). */
@@ -35,6 +36,14 @@ export function validateRefundAmount(raw: string, remaining: number, currency?: 
   if (amount <= 0) return t`Refund amount must be greater than zero.`;
   if (amount > remaining) return t`Refund amount cannot exceed the remaining balance.`;
   return null;
+}
+
+type RefundInput = { amount: string; reason: string; receipt?: RefundReceipt; seat_ids?: number[] };
+
+/** The provider said no: a clear answer although it is a 502, so the next press is a new refund with a new key. */
+function providerRefusal(error: unknown): StructuredApiError {
+  if (error instanceof StructuredApiError && error.status === 502 && error.code === "refund_provider_failed") return error;
+  throw error;
 }
 
 /** Mount with `key={payment.id}` so the form state resets per payment. */
@@ -54,16 +63,23 @@ export function PaymentRefundDialog({
   const offline = payment.status === "paid_offline";
   const [amount, setAmount] = useState(typedAmount(remaining.toFixed(currencyExponent(payment.currency))));
   const [reason, setReason] = useState("");
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const offlineOperationId = useOperationId();
   const receiptState = useRefundReceipt();
   const places = useRefundPlaces();
   const [validationError, setValidationError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: ({ body, key }: { body: { amount: string; reason: string; receipt?: RefundReceipt; seat_ids?: number[] }; key: string }) =>
-      body.receipt ? recordOfflineRefund(makerspaceId, payment.id, { ...body, receipt: body.receipt }, releaseDeposit, key)
-        : refundPayment(makerspaceId, payment.id, body, key),
+    // After a lost answer the key outlives this window: the same refund sent again is not paid twice.
+    mutationFn: async (input: RefundInput) => {
+      const place = `refund:${makerspaceId}:${payment.id}:${releaseDeposit}`;
+      const receipt = offline ? receiptState.receipt() : undefined;
+      const answer = await sendOnce(place, [input, offline && receiptState.typed()],
+        (key, body) => (body.receipt
+          ? recordOfflineRefund(makerspaceId, payment.id, { ...body, receipt: body.receipt }, releaseDeposit, key)
+          : refundPayment(makerspaceId, payment.id, body, key)).catch(providerRefusal),
+        async () => ({ ...input, receipt }));
+      if (answer instanceof StructuredApiError) throw answer;
+      return answer;
+    },
     onError: (refused) => { places.ask(refused); invalidatePaymentViews(queryClient, makerspaceId); },
     onSuccess: () => {
       invalidatePaymentViews(queryClient, makerspaceId);
@@ -77,19 +93,7 @@ export function PaymentRefundDialog({
     setValidationError(problem);
     setDateError(dateProblem);
     if (problem || dateProblem) return;
-    const body = { amount: refundAmount(amount, payment.currency) ?? amount.trim(), reason: reason.trim(), ...places.body };
-    if (offline) {
-      const payload = { ...body, receipt: receiptState.receipt() };
-      const key = offlineOperationId([makerspaceId, payment.id, releaseDeposit, payload]);
-      mutation.mutate({ body: payload, key });
-    } else {
-      const previousError = mutation.error;
-      const rejectedByProvider = previousError instanceof StructuredApiError
-        && previousError.status === 502 && previousError.code === "refund_provider_failed";
-      const key = rejectedByProvider ? crypto.randomUUID() : idempotencyKey;
-      if (rejectedByProvider) setIdempotencyKey(key);
-      mutation.mutate({ body, key });
-    }
+    mutation.mutate({ amount: refundAmount(amount, payment.currency) ?? amount.trim(), reason: reason.trim(), ...places.body });
   };
   const error = validationError ?? (mutation.error ? refundErrorMessage(mutation.error) : null);
 
@@ -104,6 +108,7 @@ export function PaymentRefundDialog({
       <p className="text-sm text-muted">
         {t`${ph({ subjectLabel: payment.subject_label })} · refunded so far ${ph({ refundedAmount: formatMoney(payment.refunded_amount, payment.currency) })} · remaining ${ph({ remaining: formatMoney(remaining, payment.currency) })}`}
       </p>
+      <LostToDispute row={payment} currency={payment.currency} />
       <form
         id="payment-refund-form"
         className="mt-3 grid gap-3"

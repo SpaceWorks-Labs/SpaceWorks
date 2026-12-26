@@ -75,6 +75,10 @@ export type PaymentRow = {
   currency: string;
   refunded_amount: string;
   refunds: RefundRow[];
+  /** The most a refund may be now, less what the bank took back in a lost dispute (B25-r9 O3). */
+  refundable_balance?: string;
+  lost_to_dispute?: string;
+  lost_in_other_currency?: { amount: string; currency: string }[];
   // The standing manual receipt for a `paid_offline` charge, else null. Mirrors
   // `serializers_reconciliation.StaffSettlementSerializer`.
   settlement?: StaffSettlement | null;
@@ -211,7 +215,7 @@ export function recordOfflineRefund(
   body: { amount: string; reason: string; receipt: RefundReceipt; seat_ids?: number[] }, releaseDeposit: boolean, idempotencyKey: string,
 ) {
   return staffRequest<PaymentRow>(`/admin/makerspace/${makerspaceId}/payments/${paymentId}/${releaseDeposit ? "release-deposit" : "refund-offline"}`, {
-    method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body),
+    method: "POST", headers: { "Idempotency-Key": idempotencyKey }, repeatIsError: true, body: JSON.stringify(body),
   });
 }
 
@@ -221,8 +225,9 @@ export function amendRefund(makerspaceId: number, paymentId: number, refundId: n
   });
 }
 
-/** Amount still refundable: the payment minus every pending or succeeded refund. */
-export function remainingRefundable(row: Pick<PaymentRow, "amount" | "refunds">) {
+/** Amount still refundable: what the server says, or without it the payment minus every pending or succeeded refund. */
+export function remainingRefundable(row: Pick<PaymentRow, "amount" | "refunds" | "refundable_balance">) {
+  if (row.refundable_balance != null) return Number(row.refundable_balance);
   const counted = (row.refunds ?? [])
     .filter((refund) => refund.status !== "failed" && !refund.corrected)
     .reduce((total, refund) => total + Number(refund.amount), 0);

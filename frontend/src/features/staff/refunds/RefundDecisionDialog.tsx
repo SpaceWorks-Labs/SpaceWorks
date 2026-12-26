@@ -10,6 +10,7 @@ import { RefundReceiptFields, useRefundReceipt } from "../RefundReceiptFields";
 import {
   EVENT_TICKET_SUBJECTS, REASON_LABELS, approveRefundCase, caseErrorMessage, declineRefundCase, invalidateRefundViews, refundCaseCurrency, type RefundCase,
 } from "./refundsApi";
+import { LostToDispute } from "./LostToDispute";
 import { PolicySnapshotLine } from "./RefundCaseRow";
 import { MembershipRefundExtras } from "./MembershipRefundExtras";
 import { RefundPlaces, untakenPlaceNote, useRefundPlaces } from "./RefundPlaces";
@@ -81,8 +82,8 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
         { label: t`Left to refund`, value: money(refundCase.refundable_balance) },
         { label: t`Why`, value: REASON_LABELS[refundCase.reason_code] },
       ]} />
-      <PolicySnapshotLine snapshot={refundCase.policy_snapshot} />
-      {Number(refundCase.lost_to_dispute) > 0 ? <p className="text-sm text-ink">{t`The bank already took ${ph({ lost: money(refundCase.lost_to_dispute ?? "0") })} back in a dispute. That money cannot be refunded again.`}</p> : null}
+      <PolicySnapshotLine snapshot={refundCase.policy_snapshot} currency={currency} />
+      <LostToDispute row={refundCase} currency={currency} />
       {refundCase.needs_finance_approval ? <p className="text-sm text-muted">{t`A price difference: only the Space Manager or a finance admin (view finance and record payments) can approve or decline it.`}</p> : null}
       {refundCase.member_reason ? <blockquote className="border-l-2 border-line pl-3 text-sm text-ink">
         “{refundCase.member_reason}”</blockquote> : null}

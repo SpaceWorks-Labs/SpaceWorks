@@ -16,16 +16,19 @@ export function useRefundReceipt() {
   const [method, setMethod] = useState<string>("cash");
   const [reference, setReference] = useState("");
   const [refundedAt, setRefundedAt] = useState(localNow);
+  const [openedAt] = useState(refundedAt);
   const receipt = (): RefundReceipt => ({
     method, reference: reference.trim(), refunded_at: new Date(refundedAt).toISOString(),
   });
+  /** The receipt as the person filled it in: the time this form set itself makes no other refund of a retry. */
+  const typed = () => ({ ...receipt(), refunded_at: refundedAt === openedAt ? "" : refundedAt });
   // The API refuses a date more than five minutes ahead; say so before the round trip.
   const dateProblem = () => {
     const date = new Date(refundedAt).getTime();
     return !Number.isFinite(date) || date > Date.now() + 5 * 60_000
       ? t`Enter the date and time the money was returned, without a future date.` : null;
   };
-  return { method, setMethod, reference, setReference, refundedAt, setRefundedAt, receipt, dateProblem };
+  return { method, setMethod, reference, setReference, refundedAt, setRefundedAt, receipt, typed, dateProblem };
 }
 
 export type RefundReceiptState = ReturnType<typeof useRefundReceipt>;

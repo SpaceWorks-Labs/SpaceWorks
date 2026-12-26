@@ -65,9 +65,20 @@ function differenceSentence(snapshot: { shares?: unknown }): string | null {
   return null;
 }
 
-export function PolicySnapshotLine({ snapshot }: { snapshot: unknown }) {
+/** B25-r9 O5: part of this order's money went back without a ticket named, so this person may have had it already. */
+function unplacedMoney(snapshot: unknown): string | null {
+  const shares = (snapshot as { shares?: unknown } | null)?.shares;
+  const found = (Array.isArray(shares) ? shares as { unplaced?: string }[] : []).filter(share => Number(share?.unplaced) > 0);
+  return found[found.length - 1]?.unplaced ?? null;
+}
+
+export function PolicySnapshotLine({ snapshot, currency }: { snapshot: unknown; currency?: string }) {
   const sentence = policySentence(snapshot);
-  return sentence ? <p className="text-sm text-muted">{sentence}</p> : null;
+  const unplaced = currency ? unplacedMoney(snapshot) : null;
+  return <>
+    {sentence ? <p className="text-sm text-muted">{sentence}</p> : null}
+    {unplaced && currency ? <p className="text-sm text-ink">{t`${ph({ unplaced: formatMoney(unplaced, currency) })} of this order already went back without saying for which ticket. Check that it was not for this one before you approve.`}</p> : null}
+  </>;
 }
 
 export function RefundCaseRow({ row, onOpen }: { row: RefundCase; onOpen?: () => void }) {

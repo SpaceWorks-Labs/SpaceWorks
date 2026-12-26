@@ -7,7 +7,8 @@ import { expectNoA11yViolations } from "../../test/axe";
 import { PaymentRefundDialog } from "./PaymentRefundDialog";
 import { PaymentsPanel } from "./PaymentsPanel";
 import type { PaymentRow } from "./paymentsApi";
-import { StructuredApiError } from "../../lib/api/errors";
+import { NetworkError, StructuredApiError } from "../../lib/api/errors";
+import { clearToasts } from "../../components/ui/toastStore";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../lib/api", async () => {
@@ -32,6 +33,7 @@ function mount(dialog = true) {
 }
 
 beforeEach(() => {
+  clearToasts();
   staffRequest.mockReset();
   staffRequest.mockImplementation(async (_path: string, options?: RequestInit) => options?.method === "POST" ? payment : { count: 1, next: null, previous: null, results: [payment] });
 });
@@ -46,7 +48,7 @@ describe("Offline refunds", () => {
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/makerspace/7/payments/41/refund-offline",
-      { method: "POST", headers: { "Idempotency-Key": expect.any(String) }, body: JSON.stringify({ amount: "100.00", reason: "", receipt: {
+      { method: "POST", headers: { "Idempotency-Key": expect.any(String) }, repeatIsError: true, body: JSON.stringify({ amount: "100.00", reason: "", receipt: {
         method: "upi", reference: "upi-123", refunded_at: new Date("2026-01-01T10:00").toISOString(),
       } }) },
     ));
@@ -83,6 +85,24 @@ describe("Offline refunds", () => {
     expect(retry).toBe(first);
     expect(edited).toMatch(/^[0-9a-f-]{36}$/);
     expect(edited).not.toBe(first);
+  });
+
+  it("money-once: a refund whose answer was lost keeps its key and receipt when the window is opened again", async () => {
+    staffRequest.mockRejectedValueOnce(new NetworkError());
+    const first = mount();
+    fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/may already be saved/);
+    first.unmount();
+    // Opened a minute later: the form fills in another time by itself, which is no other refund.
+    vi.spyOn(Date.prototype, "toISOString").mockReturnValue("2026-01-02T10:01:00.000Z");
+    try {
+      const again = mount();
+      fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+      await waitFor(() => expect(again.onClose).toHaveBeenCalled());
+    } finally { vi.restoreAllMocks(); }
+    const [lost, retry] = staffRequest.mock.calls.map(([, init]) => init);
+    expect(retry.headers).toEqual(lost.headers);
+    expect(retry.body).toBe(lost.body);
   });
 
   it("offers a refund action for a paid-offline loan deposit in the staff ledger", async () => {

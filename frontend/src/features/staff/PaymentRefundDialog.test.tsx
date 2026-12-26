@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearToasts } from "../../components/ui/toastStore";
 import { StructuredApiError } from "../../lib/api";
+import { NetworkError } from "../../lib/api/errors";
 import { expectNoA11yViolations } from "../../test/axe";
 import { PaymentRefundDialog, validateRefundAmount } from "./PaymentRefundDialog";
 import { formatMoney, refundErrorMessage, remainingRefundable, type PaymentRow } from "./paymentsApi";
@@ -45,6 +47,7 @@ function renderDialog(row: PaymentRow = payment) {
 }
 
 beforeEach(() => {
+  clearToasts();
   staffRequest.mockReset();
   staffRequest.mockResolvedValue({ ...payment, refunded_amount: "90.00" });
 });
@@ -98,6 +101,38 @@ describe("PaymentRefundDialog", () => {
     const [first, second] = staffRequest.mock.calls.map(([, init]) => init.headers["Idempotency-Key"]);
     expect(first).toMatch(/^[0-9a-f-]{36}$/);
     expect(second).toBe(first);
+  });
+
+  it("money-once: closed after a lost answer and opened again, the same part refund goes out with the same key", async () => {
+    staffRequest.mockRejectedValueOnce(new NetworkError());
+    const press = (amount: string) => {
+      fireEvent.change(screen.getByRole("textbox", { name: "Refund amount" }), { target: { value: amount } });
+      fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+    };
+    const first = renderDialog();
+    press("10");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/may already be saved/);
+    first.unmount();
+    const again = renderDialog();
+    press("10");
+    await waitFor(() => expect(again.onClose).toHaveBeenCalled());
+    again.unmount();
+    const next = renderDialog(); // clearly answered: the next one is a new refund
+    press("10");
+    await waitFor(() => expect(next.onClose).toHaveBeenCalled());
+    const [lost, retry, fresh] = staffRequest.mock.calls.map(([, init]) => init.headers["Idempotency-Key"]);
+    expect(retry).toBe(lost);
+    expect(fresh).not.toBe(lost);
+  });
+
+  it("B25-r9 O3 O4: offers what the server says is left, and names what the bank took", () => {
+    const row: PaymentRow = { ...payment, amount: "200.00", refunds: [], refundable_balance: "50.00", lost_to_dispute: "150.00",
+      lost_in_other_currency: [{ amount: "9.00", currency: "eur" }] };
+    expect(remainingRefundable(row)).toBe(50);
+    renderDialog(row);
+    expect(screen.getByRole("textbox", { name: "Refund amount" })).toHaveValue("50.00");
+    expect(screen.getByText(/The bank already took \$150\.00 back in a dispute/)).toBeVisible();
+    expect(screen.getByText(/also took €9\.00 back in a dispute, in another currency/)).toBeVisible();
   });
 
   it("refuses an over-balance amount locally without calling the API", () => {

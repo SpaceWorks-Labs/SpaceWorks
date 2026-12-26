@@ -6,8 +6,12 @@ import re
 
 def route_segments(root):
     paths = {"/share/profiles/", "/share/pages/", "/share/e/", "/e/", "/sitemap.xml", "/robots.txt", "/favicon.ico", "/assets/"}
-    frontend = (root / "frontend/src/AppRoutes.tsx").read_text(encoding="utf-8")
-    paths.update(re.findall(r'\bpath=["\']([^"\']+)', frontend))
+    source = root / "frontend/src"
+    for file in sorted(source.rglob("*Routes.tsx")):  # every route table, not only AppRoutes
+        paths.update(re.findall(r'\bpath=["\']([^"\']+)', file.read_text(encoding="utf-8")))
+    # Pages App.tsx picks by hand, before any route table. (/motion-gallery exists only in development.)
+    entry = (source / "App.tsx").read_text(encoding="utf-8")
+    paths.update(re.findall(r'pathname(?:\.startsWith\(| === )["\'](/[^"\']+)', entry))
     seen = set()
 
     def backend_routes(module):

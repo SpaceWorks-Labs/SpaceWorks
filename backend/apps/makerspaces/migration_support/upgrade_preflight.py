@@ -53,6 +53,40 @@ def duplicate_place_problems(cursor):
     ]
 
 
+# Short addresses this release took for its own pages (``public_profile_reserved``).
+NEWLY_RESERVED = ("certificates", "confirm-contact", "donate", "firebase-alerts", "reauth")
+HELD_ADDRESSES = f"""
+    SELECT h.handle, m.name, o.name, u.username
+    FROM makerspaces_publichandle h
+    LEFT JOIN makerspaces_makerspace m ON m.id = h.makerspace_id
+    LEFT JOIN organizations_organization o ON o.id = h.organization_id
+    LEFT JOIN accounts_user u ON u.id = h.user_id
+    WHERE LOWER(h.handle) IN ({", ".join(f"'{name}'" for name in NEWLY_RESERVED)})
+    ORDER BY h.handle
+"""
+
+
+def held_address_warnings(cursor):
+    cursor.execute(HELD_ADDRESSES)
+    rows = cursor.fetchall()
+    if not rows:
+        return []
+    return [
+        "Warning (the update goes on): these short addresses are now pages of the app, so /<address> no "
+        "longer shows their holder. Choose another short address for each after the update:",
+        *(f"  /{handle}: " + (f"space {space}" if space else f"organization {organization}" if organization
+                               else f"person {username}") for handle, space, organization, username in rows),
+    ]
+
+
+def upgrade_warnings(connection):
+    """Lines worth reading that stop nothing."""
+    if "makerspaces_publichandle" not in set(connection.introspection.table_names()):
+        return []
+    with connection.cursor() as cursor:
+        return held_address_warnings(cursor)
+
+
 def upgrade_problems(connection):
     """Lines that name each row and what to do about it; empty when the migrations can run."""
     applied = MigrationRecorder(connection).applied_migrations()

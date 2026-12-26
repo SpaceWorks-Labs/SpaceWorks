@@ -80,6 +80,12 @@ RESERVED_SEGMENTS = frozenset({
     'privacy',
     'imprint',
     'terms',
+    # 1.0.0 pages declared outside AppRoutes.tsx, and the desk contact confirmation.
+    'certificates',
+    'confirm-contact',
+    'donate',
+    'firebase-alerts',
+    'reauth',
 }) | frozenset({
     # SECURITY-REVIEW L-P1: brand and operational names a member must never hold, because a profile
     # at /<name> would read as the platform speaking (support, abuse reports, system mail). These

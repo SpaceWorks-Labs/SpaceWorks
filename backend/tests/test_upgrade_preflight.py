@@ -2,7 +2,10 @@
 import sqlite3
 from pathlib import Path
 
-from apps.makerspaces.migration_support.upgrade_preflight import duplicate_place_problems, role_rule_problems
+from apps.makerspaces.migration_support.upgrade_preflight import (
+    NEWLY_RESERVED, duplicate_place_problems, held_address_warnings, role_rule_problems,
+)
+from apps.makerspaces.public_profile_reserved import RESERVED_SEGMENTS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -59,3 +62,26 @@ def test_the_updater_asks_before_it_stops_the_app():
     assert update.index("check_data_before_update") < update.index('stop "$APP_SERVICE"')
     asked = (ROOT / "scripts/update-rollback.sh").read_text(encoding="utf-8")
     assert "run --rm --no-deps -T migrate --role migrate python manage.py preflight_upgrade" in asked
+
+
+def test_a_held_address_that_became_a_page_is_named_as_a_warning():
+    lines = held_address_warnings(_Rows([("confirm-contact", "Fab Lab", None, None),
+                                         ("donate", None, None, "sam")]))
+    assert lines[0].startswith("Warning (the update goes on)")
+    assert lines[1:] == ["  /confirm-contact: space Fab Lab", "  /donate: person sam"]
+    assert held_address_warnings(_Rows([])) == []
+
+
+def test_every_newly_reserved_address_is_reserved():
+    assert set(NEWLY_RESERVED) <= RESERVED_SEGMENTS
+
+
+class _Rows:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def execute(self, _sql):
+        pass
+
+    def fetchall(self):
+        return self.rows

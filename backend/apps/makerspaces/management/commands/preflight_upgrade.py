@@ -3,7 +3,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
-from apps.makerspaces.migration_support.upgrade_preflight import upgrade_problems
+from apps.makerspaces.migration_support.upgrade_preflight import upgrade_problems, upgrade_warnings
 
 
 class Command(BaseCommand):
@@ -18,6 +18,9 @@ class Command(BaseCommand):
                 with connection.cursor() as cursor:
                     cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             lines = upgrade_problems(connection)
+            warnings = upgrade_warnings(connection)
+        if warnings:
+            self.stdout.write("\n".join(warnings))
         if not lines:
             self.stdout.write("The existing data can be updated.")
             return

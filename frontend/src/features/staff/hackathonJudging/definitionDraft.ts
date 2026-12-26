@@ -1,3 +1,4 @@
+import { unreadableDate } from '../../../lib/format';
 import { newCriterion } from './RubricEditor';
 import type { RoundSettings } from './RoundSettingsFields';
 import type { Criterion, Prize, Round, Track } from './types';
@@ -15,7 +16,7 @@ export const blankDraft = (): DefinitionDraft => ({ name: '', description: '', c
   judgingMinutes: 45, guidance: '', exploration: '0.10', settings: { visibility: 'assigned', fresh_eyes: false, panel: [] }, stageId: '', roundState: 'draft' });
 
 /** Times travel to the minute, as the form shows them. */
-const minute = (iso: string | null | undefined) => iso ? new Date(iso).toISOString().slice(0, 16) + ':00Z' : null;
+const minute = (iso: string | null | undefined) => !iso ? null : unreadableDate(iso) ? iso : new Date(iso).toISOString().slice(0, 16) + ':00Z';
 
 export function draftOf(row: Track | Prize | Round): DefinitionDraft {
   const draft = blankDraft();

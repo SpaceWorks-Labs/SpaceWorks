@@ -1,4 +1,4 @@
-import { formatZonedDateTime, isoToWallTime, knownZone, wallTimeToIso } from "../../lib/format";
+import { formatZonedDateTime, isoToWallTime, knownZone, typedInstant } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 import { StaffListContext } from "./StaffListContext";
@@ -7,6 +7,7 @@ import { useBookingBroadcasts, type BookingCampaign } from "./bookingBroadcastsA
 import { useOperationId } from "./eventProgramme/useOperationId";
 import { opsStatusLabel } from "./opsPresentation";
 import { LogoLoader } from "../../components/LogoLoader";
+import { DateBox } from "../../components/ui/DateBox";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useUnitLimited } from "./units/unitLimit";
 import { useUnsavedWork } from "../../lib/unsavedWork";
@@ -61,15 +62,15 @@ export function BookingBroadcastsPanel({ makerspaceId, spaceId }: { makerspaceId
       {t({ id: "bookings.broadcasts.ownUnit", message: "Your role is limited to one unit. What you write goes to bookers of your unit only, and you can send only your own drafts." })}</p> : null}
     <Card><form className="grid gap-4" onSubmit={(event) => {
       event.preventDefault();
-      compose.mutate({ subject, body, statuses, window_start: start ? wallTimeToIso(start, zone) ?? "" : new Date().toISOString(), window_end: wallTimeToIso(end, zone) ?? "" },
+      compose.mutate({ subject, body, statuses, window_start: typedInstant(start, zone) ?? new Date().toISOString(), window_end: typedInstant(end, zone) ?? "" },
         { onSuccess: () => { setSubject(""); setBody(""); setPage(1); } });
     }}>
       <label className={fieldLabel}>{t`Subject`}<input required maxLength={200} className="desk-input w-full min-w-0 font-normal" value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
       <label className={fieldLabel}>{t`Message`}<textarea required maxLength={10000} className="desk-input min-h-28 w-full min-w-0 font-normal" value={body} onChange={(event) => setBody(event.target.value)} /></label>
       <p className="text-xs text-muted [overflow-wrap:anywhere]">{t`Placeholders: ${ph({ nameToken: "{{ name }}" })}, ${ph({ resourceNameToken: "{{ resource_name }}" })}, ${ph({ bookingStartToken: "{{ booking_start }}" })}, ${ph({ bookingEndToken: "{{ booking_end }}" })}, ${ph({ bookingUrlToken: "{{ booking_url }}" })}. Booking links require sign-in. Times refer to the earliest matching reservation.`}</p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className={fieldLabel}>{zone ? t`Booking starts from (space time, ${ph({ zone })}; blank means now)` : t`Booking starts from (blank means now)`}<input type="datetime-local" className="desk-input w-full min-w-0 font-normal" value={start} onChange={(event) => setStart(event.target.value)} /></label>
-        <label className={fieldLabel}>{zone ? t`Booking starts before (space time, ${ph({ zone })})` : t`Booking starts before`}<input required type="datetime-local" className="desk-input w-full min-w-0 font-normal" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
+        <label className={fieldLabel}>{zone ? t`Booking starts from (space time, ${ph({ zone })}; blank means now)` : t`Booking starts from (blank means now)`}<DateBox type="datetime-local" className="desk-input w-full min-w-0 font-normal" value={start} onChange={(event) => setStart(event.target.value)} /></label>
+        <label className={fieldLabel}>{zone ? t`Booking starts before (space time, ${ph({ zone })})` : t`Booking starts before`}<DateBox required type="datetime-local" className="desk-input w-full min-w-0 font-normal" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
       </div>
       <p className="text-xs text-muted">{zone ? t`Choose a future window ending within 366 days.` : t`Dates use your device timezone. Choose a future window ending within 366 days.`}</p>
       <fieldset className="grid min-w-0 gap-x-4 sm:grid-cols-3"><legend className="mb-1 text-sm font-semibold text-ink">{t`Reservation states`}</legend>

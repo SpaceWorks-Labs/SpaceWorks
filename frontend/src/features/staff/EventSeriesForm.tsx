@@ -9,7 +9,7 @@ import { useStaffChargesOn } from "./useStaffChargesOn";
 import { fieldErrors } from "../../lib/api/errors";
 import { WEEKDAYS, timeZoneChoices, toggleWeekday, untilLocalDate, untilValue, weekdayLabels } from "./eventSeriesRecurrence";
 import { ConfirmDialog } from "../../components/ui";
-import { isoToWallTime, wallTimeToIso } from "../../lib/format";
+import { instantOrText, isoToWallTime, wallTimeToIso } from "../../lib/format";
 import { NumberInput } from "../../components/ui/NumberInput";
 
 export type SeriesFormValues = EventSeriesPayload & {
@@ -79,12 +79,12 @@ export function seriesPayload(values: SeriesFormValues): EventSeriesPayload {
     rule.set("UNTIL", kept && untilLocalDate(kept, zone) === values.until ? kept : untilValue(values.until, zone));
   }
   const { frequency: _frequency, interval: _interval, byday: _byday, ends: _ends, count: _count, until: _until, ...payload } = values;
-  return { ...payload, ...(payload.ticket_types ? { ticket_types: payload.ticket_types.map((ticket) => ({ ...ticket, sales_start_at: ticket.sales_start_at ? new Date(ticket.sales_start_at).toISOString() : null, sales_end_at: ticket.sales_end_at ? new Date(ticket.sales_end_at).toISOString() : null })) } : {}), recurrence_rule: [...rule].map(([name, value]) => `${name}=${value}`).join(";"), title: payload.title.trim(), location: payload.location.trim() };
+  return { ...payload, ...(payload.ticket_types ? { ticket_types: payload.ticket_types.map((ticket) => ({ ...ticket, sales_start_at: ticket.sales_start_at ? instantOrText(ticket.sales_start_at) : null, sales_end_at: ticket.sales_end_at ? instantOrText(ticket.sales_end_at) : null })) } : {}), recurrence_rule: [...rule].map(([name, value]) => `${name}=${value}`).join(";"), title: payload.title.trim(), location: payload.location.trim() };
 }
 
 /** Another zone keeps the typed hours of the series and of its ticket sales, so every date is another moment. */
 export function withSeriesZone(values: SeriesFormValues, next: string): SeriesFormValues {
-  const move = (iso?: string | null) => iso ? wallTimeToIso(isoToWallTime(iso, values.recurrence_timezone), next) ?? null : null;
+  const move = (iso?: string | null) => iso ? wallTimeToIso(isoToWallTime(iso, values.recurrence_timezone), next) ?? iso : null;
   return { ...values, recurrence_timezone: next, ...(values.ticket_types ? { ticket_types: values.ticket_types.map(ticket =>
     ({ ...ticket, sales_start_at: move(ticket.sales_start_at), sales_end_at: move(ticket.sales_end_at) })) } : {}) };
 }

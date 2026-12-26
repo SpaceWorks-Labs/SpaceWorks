@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
-import { isoToWallTime, knownZone, wallTimeToIso } from "../../../lib/format";
+import { dateProblem } from "../../../lib/dateProblem";
+import { isoToWallTime, knownZone, typedInstant, unreadableDate } from "../../../lib/format";
 import { formatMoney } from "../paymentsApi";
 import { componentLabel, domainLabel, type PriceDiscount, type PricingDomain } from "./pricingApi";
 
@@ -43,6 +44,7 @@ export function validateDiscount(form: DiscountForm): Record<string, string> {
   } else if (!/^\d{1,10}(\.\d{1,3})?$/.test(value) || Number(value) <= 0) {
     problems.value = t`Enter an amount above 0, with no more decimals than the currency has.`;
   }
+  for (const key of ["starts_at", "ends_at"] as const) if (unreadableDate(form[key])) problems[key] = dateProblem(form[key]);
   if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) {
     problems.ends_at = t`The end must be after the start.`;
   }
@@ -55,8 +57,7 @@ export function validateDiscount(form: DiscountForm): Record<string, string> {
 export function toBody(form: DiscountForm, timeZone?: string, stored?: PriceDiscount | null, loaded?: DiscountForm): Partial<PriceDiscount> {
   const value = form.value.trim();
   const zone = knownZone(timeZone);
-  const instant = (typed: string, kept?: string | null, first?: string) => !typed ? null
-    : kept && typed === (first ?? toLocalInput(kept, zone)) ? kept : wallTimeToIso(typed, zone) ?? null;
+  const instant = (typed: string, kept?: string | null, first?: string) => kept && typed === (first ?? toLocalInput(kept, zone)) ? kept : typedInstant(typed, zone);
   return {
     name: form.name.trim(), audience: form.audience,
     plan: form.audience === "plan" ? form.plan : null, member: form.audience === "member" ? form.member?.id ?? null : null,

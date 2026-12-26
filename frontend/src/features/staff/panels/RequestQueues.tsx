@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { ListLayout } from "../../../components/layouts";
 import type { Action, CalloutProps } from "../../../components/ui";
+import { instantOrText } from "../../../lib/format";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { distinctQueues, effectiveOrdering, requestTabGuidance, requestTabHref, requestTabLabels, requestTabSorts, visibleRequestTabs, type RequestTab, type RequestView } from "./requestTabs";
 import { REQUEST_FILTER_DEFAULTS, RequestQueueFilterControls, requestFilterChips } from "./RequestQueueFilters";
@@ -168,7 +169,7 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   };
   const submitReturnDue = (values: ReturnDueValues) => {
     // Saved as entered; a closed-time warning keeps the dialog open so staff can adjust it.
-    if (dueRow) void runAction(`/admin/requests/${dueRow.id}/return-due`, { return_due_at: values.returnDueAt ? new Date(values.returnDueAt).toISOString() : null }, (data) => {
+    if (dueRow) void runAction(`/admin/requests/${dueRow.id}/return-due`, { return_due_at: values.returnDueAt ? instantOrText(values.returnDueAt) : null }, (data) => {
       const saved = data as HardwareRequest | undefined;
       if (saved?.return_due_notice) setDueRow(saved);
       else closeModals();

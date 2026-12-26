@@ -1,5 +1,6 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
+import { instantOrText, unreadableDate } from "../../../lib/format";
 import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 import { formatEventDateTime } from "../../events/formatEventDateTime";
 import { EventTimeInput } from "../../events/EventTimeInput";
@@ -26,7 +27,7 @@ export function signupPatch(before: SignupAnswers, after: SignupAnswers) {
   if (before.show_registration_count !== after.show_registration_count) patch.show_registration_count = after.show_registration_count;
   if (before.registration_requires_approval !== after.registration_requires_approval) patch.registration_requires_approval = after.registration_requires_approval;
   const cutoff = (value: SignupAnswers) => ({
-    registration_cutoff_at: value.close === "at" && value.closes_at ? new Date(value.closes_at).toISOString() : null,
+    registration_cutoff_at: value.close === "at" && value.closes_at ? instantOrText(value.closes_at) : null,
     registration_cutoff_lead_minutes: value.close === "before" ? value.lead_minutes : null });
   if (JSON.stringify(cutoff(before)) !== JSON.stringify(cutoff(after))) Object.assign(patch, cutoff(after));
   return patch;
@@ -42,7 +43,7 @@ export function leadText(minutes: number) {
 export function signupSummary(answers: SignupAnswers, timeZone?: string) {
   const spots = answers.capacity ? plural(ph({ capacity: answers.capacity }), { one: "# spot", other: "# spots" }) : t`unlimited spots`;
   const closing = answers.close === "before" ? (answers.lead_minutes ? t`closes ${ph({ leadText: leadText(answers.lead_minutes) })} before the start` : t`closes when it starts`)
-    : answers.close === "at" && answers.closes_at ? t`closes ${ph({ closesAt: formatEventDateTime(answers.closes_at, timeZone) })}` : t`no closing time`;
+    : answers.close === "at" && answers.closes_at && !unreadableDate(answers.closes_at) ? t`closes ${ph({ closesAt: formatEventDateTime(answers.closes_at, timeZone) })}` : t`no closing time`;
   const approval = answers.registration_requires_approval ? t`you approve each sign-up` : t`places are confirmed straight away`;
   return [spots, closing, approval].join(" · ");
 }

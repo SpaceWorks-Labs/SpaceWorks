@@ -3,6 +3,7 @@ import { travelCategoryLabel } from "../../events/reimbursements/labels";
 import { Field } from "../../../components/ui/Field";
 import { CATEGORIES } from "../../events/reimbursements/types";
 import { EventTimeInput } from "../../events/EventTimeInput";
+import { unreadableDate } from "../../../lib/format";
 import { utcInstant } from "../../events/stagedForms/formPayload";
 import { useState } from "react";
 import { firstFreeKey } from "../../../lib/firstFreeKey";
@@ -15,7 +16,7 @@ export function PolicyFields({ value, currency, onChange }: { value: PolicySetti
   const change = <K extends keyof PolicySettings>(key: K, next: PolicySettings[K]) => onChange({ ...value, [key]: next });
   const tokens = (key: "eligible_countries" | "eligible_cohorts" | "exclusions" | "permitted_venue_sources", label: string) => <CommaListField label={label} hint={t`Comma separated; empty means no additional filter.`} values={value[key]} onChange={parts => change(key, parts)} />;
   const instant = (key: "request_opens_at" | "request_closes_at" | "claim_due_at", label: string) => <EventTimeInput label={label} required={key === "claim_due_at"} value={value[key]}
-    onChange={next => change(key, next ? utcInstant(next) : key === "claim_due_at" ? "" : null)} />;
+    onChange={next => change(key, next ? unreadableDate(next) ? next : utcInstant(next) : key === "claim_due_at" ? "" : null)} />;
   return <section className="grid gap-5" aria-label={t`Reimbursement policy`}>
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={value.enabled} onChange={event => change("enabled", event.target.checked)} />{t`Enable support requests`}</label>
     <Field label={t`Request phase`}><select className="desk-input" value={value.request_phase} onChange={event => change("request_phase", event.target.value as PolicySettings["request_phase"])}><option value="application">{t`During application`}</option><option value="after_acceptance">{t`After acceptance`}</option><option value="both">{t`Both phases`}</option></select></Field>

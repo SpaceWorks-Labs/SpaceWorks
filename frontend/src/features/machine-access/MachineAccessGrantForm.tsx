@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accessKeys, findCandidates, grantAccess, type Candidate } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
 import { QueryErrors } from "../../components/ui/QueryErrors";
+import { DateBox } from "../../components/ui/DateBox";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { SearchField } from "../../components/ui/SearchField";
 import { accessEndIso } from "./accessEnd";
@@ -69,7 +70,7 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
       <li key={row.user_id} className="flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm">{row.name}
         <button type="button" className="min-h-11 px-1 text-muted" aria-label={t`Remove ${ph({ name: row.name })}`} onClick={() => setChosen(chosen.filter(item => item.user_id !== row.user_id))}>×</button></li>)}</ul> : null}
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm">{spaceZone ? t`Access ends (optional; through that day in ${ph({ spaceZone })})` : t`Access ends (optional)`}<input className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm">{spaceZone ? t`Access ends (optional; through that day in ${ph({ spaceZone })})` : t`Access ends (optional)`}<DateBox className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
       <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
     </div>
     <button className="desk-button-primary w-fit" disabled={!effectiveTarget || !chosen.length || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>

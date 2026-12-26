@@ -1,7 +1,8 @@
 import { ph, t } from "@lingui/core/macro";
-import { createContext, useContext, useState, type ChangeEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Field } from "../../components/ui/Field";
-import { isoToWallTime, knownZone, wallTimeToIso } from "../../lib/format";
+import { isoToWallTime, knownZone, typedInstant, unreadableDate, wallTimeToIso } from "../../lib/format";
+import { dateProblem } from "../../lib/dateProblem";
 import { twiceThatNight } from "./clockChange";
 import { formatEventDateTime } from "./formatEventDateTime";
 
@@ -32,19 +33,24 @@ export function useEventTime(value: string | null | undefined, onChange: (iso: s
   const [raw, setRaw] = useState("");
   const parsed = value ? new Date(value) : null;
   const current = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : null;
-  const typed = Boolean(raw) && (wallTimeToIso(raw, timeZone) ?? null) === current;
+  // Text that is no date (the year 20266) is handed on as typed, never as null: null is "no end" to every form here.
+  const typed = Boolean(raw) && (unreadableDate(raw) ? raw === value : (wallTimeToIso(raw, timeZone) ?? null) === current);
+  const problem = typed ? dateProblem(raw) : "";
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => { box.current?.setCustomValidity(problem); }, [problem]);
   const meant = isoToWallTime(current, timeZone);
   const zone = timeZone ? t`Event time (${ph({ timeZone })}).` : t`Your local time.`;
   // The hour the clocks skip in spring: say which time is really stored instead of moving it in silence.
-  const skipped = typed && raw >= "1970" && raw.slice(0, 16) !== meant;
+  const skipped = typed && !problem && raw >= "1970" && raw.slice(0, 16) !== meant;
   // The hour that comes twice in autumn: typed text means the first one (decision 2339), and staff are told which.
   const twice = skipped ? null : twiceThatNight(current, timeZone);
   return {
+    problem,
     hint: skipped ? `${zone} ${t`The clocks change that day, so this time does not exist. It is saved as ${ph({ time: meant.slice(11) })}.`}`
       : twice === "first" ? `${zone} ${t`This time comes twice that night; the first one is saved.`}`
       : twice === "second" ? `${zone} ${t`This time comes twice that night; the second one is saved.`}` : zone,
-    inputProps: { type: "datetime-local" as const, value: typed ? raw : meant,
-      onChange: (event: ChangeEvent<HTMLInputElement>) => { setRaw(event.target.value); onChange(wallTimeToIso(event.target.value, timeZone) ?? null); } },
+    inputProps: { ref: box, type: "datetime-local" as const, value: typed ? raw : meant,
+      onChange: (event: ChangeEvent<HTMLInputElement>) => { setRaw(event.target.value); onChange(typedInstant(event.target.value, timeZone)); } },
   };
 }
 
@@ -55,6 +61,6 @@ export function useEventTime(value: string | null | undefined, onChange: (iso: s
 export function EventTimeInput({ label, value, timeZone, onChange, hint, error, required = false, disabled = false }: { label: string; value: string | null | undefined;
   timeZone?: string; onChange: (iso: string | null) => void; hint?: string; error?: string; required?: boolean; disabled?: boolean }) {
   const time = useEventTime(value, onChange, timeZone);
-  return <Field label={label} error={error} hint={hint ? `${time.hint} ${hint}` : time.hint}>
+  return <Field label={label} error={time.problem || error} hint={hint ? `${time.hint} ${hint}` : time.hint}>
     <input className="desk-input min-h-11 w-full min-w-0" required={required} disabled={disabled} {...time.inputProps} /></Field>;
 }

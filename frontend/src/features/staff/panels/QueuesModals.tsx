@@ -3,9 +3,10 @@ import { RequestFlowDialog } from "./RequestFlowDialog";
 import { useEffect, useState } from "react";
 
 import { ErrorText, Field } from "../../../components/ui";
-import { formatLocale, knownZone, wallTimeToIso } from "../../../lib/format";
+import { formatLocale, knownZone, typedInstant } from "../../../lib/format";
 import { submitForm } from "./QueuesModalShared";
 import type { FormModalProps, RejectRequestValues, ReturnDueValues } from "./QueuesModalTypes";
+import { DateBox } from "../../../components/ui/DateBox";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type {
@@ -50,14 +51,14 @@ export function ReturnDueModal({
   // Saved unchanged, the stored moment is kept: on the clock-change night a time that comes twice would otherwise read
   // back as its first occurrence (decision 2339).
   const dueInstant = () => returnDueAt === defaultValue && row?.return_due_at ? row.return_due_at
-    : returnDueAt ? wallTimeToIso(returnDueAt, knownZone(timeZone)) ?? "" : "";
+    : typedInstant(returnDueAt, knownZone(timeZone)) ?? "";
 
   return (
     <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Set due for request #${ph({ id: row.id })}` : t`Set due`} formId="return-due-form" pending={pending} submitLabel={t`Save due date`}>
       <form id="return-due-form" className="grid gap-3" onSubmit={(event) => submitForm(event, () => onSubmit({ returnDueAt: dueInstant() }))}>
         <label className="grid gap-1 text-sm">
           <span className="font-medium text-ink">{timeZone && knownZone(timeZone) ? t`Return due date and time (space time, ${ph({ timeZone })})` : t`Return due date and time`}</span>
-          <input className="desk-input" type="datetime-local" value={returnDueAt} disabled={pending} onChange={(event) => { setReturnDueAt(event.target.value); setEdited(true); }} />
+          <DateBox className="desk-input" type="datetime-local" value={returnDueAt} disabled={pending} onChange={(event) => { setReturnDueAt(event.target.value); setEdited(true); }} />
         </label>
         {notice && !edited ? <LiveStatus className="text-sm text-warn-ink">{returnDueNoticeText(notice, timeZone)}</LiveStatus> : null}
         <ErrorText message={error} />

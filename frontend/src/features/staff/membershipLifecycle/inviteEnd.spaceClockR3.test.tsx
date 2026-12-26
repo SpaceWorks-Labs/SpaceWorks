@@ -26,3 +26,14 @@ it("sends and shows a link's end on the space's clock", async () => {
   const post = request.mock.calls.find(([, init]) => init?.method === "POST")!;
   expect(JSON.parse(String(post[1]!.body)).expires_at).toBe("2026-12-20T04:15:00.000Z");
 });
+
+it("sends nothing and says so at the field when a link's end is no date (space-clock-r6 F1)", async () => {
+  request.mockReset().mockResolvedValue([]);
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <StaffListContext.Provider value={{ ownerName: "", canShare: false, makerspace: { id: 9, timezone: "Pacific/Chatham" } }}>
+      <InviteLinksManager makerspaceId={9} slug="lab" /></StaffListContext.Provider></QueryClientProvider></MemoryRouter>);
+  fireEvent.change(screen.getByLabelText("Stops working on (optional; space time, Pacific/Chatham)"), { target: { value: "20266-12-20T18:00" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create link" }));
+  expect(await screen.findByText("Enter a valid date")).toBeVisible();
+  expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
+});

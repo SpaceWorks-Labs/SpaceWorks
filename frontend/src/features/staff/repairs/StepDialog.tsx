@@ -1,11 +1,12 @@
 import { ph, t } from "@lingui/core/macro";
 import { useContext, useRef, useState, type ReactNode } from "react";
-import { knownZone, wallTimeToIso } from "../../../lib/format";
+import { knownZone, typedInstant } from "../../../lib/format";
 import { StaffListContext } from "../StaffListContext";
 
 import { Modal } from "../../../components/ui";
 import { uploadIssuePhoto } from "./repairsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { DateBox } from "../../../components/ui/DateBox";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type StepField = {
@@ -58,7 +59,7 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
       if (field.kind === "photos") continue;
       if (field.kind === "checkbox") body[field.name] = value === "true";
       else if (field.kind === "number") body[field.name] = value === "" ? null : Number(value);
-      else if (field.kind === "datetime") body[field.name] = value ? wallTimeToIso(value, spaceZone) ?? null : null;
+      else if (field.kind === "datetime") body[field.name] = typedInstant(value, spaceZone);
       else if (field.kind === "date") body[field.name] = value || null;
       else body[field.name] = value.trim();
     }
@@ -104,8 +105,10 @@ function FieldInput({ field, value, set, onFiles }: { field: StepField; value: s
       {field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{hint}</label>;
   if (field.kind === "textarea") return <label className="eyebrow grid gap-1">{field.label}
     <textarea className="desk-input min-h-24" value={value} onChange={event => set(field.name, event.target.value)} />{hint}</label>;
-  const type = field.kind === "datetime" ? "datetime-local" : field.kind === "text" ? "text" : field.kind;
+  if (field.kind === "date" || field.kind === "datetime") return <label className="eyebrow grid gap-1">{field.label}
+    <DateBox className="desk-input w-full min-w-0" type={field.kind === "date" ? "date" : "datetime-local"} value={value}
+      onChange={event => set(field.name, event.target.value)} />{hint}</label>;
   return <label className="eyebrow grid gap-1">{field.label}
-    <input className="desk-input w-full min-w-0" type={type} min={field.kind === "number" ? "0" : undefined}
+    <input className="desk-input w-full min-w-0" type={field.kind} min={field.kind === "number" ? "0" : undefined}
       step={field.kind === "number" ? "0.01" : undefined} value={value} onChange={event => set(field.name, event.target.value)} />{hint}</label>;
 }

@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime, formatZonedDateTime, isoToWallTime, knownZone, wallTimeToIso } from "../../../../lib/format";
+import { formatDate, formatDateTime, formatZonedDateTime, isoToWallTime, knownZone, typedInstant } from "../../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 import { StaffListContext } from "../../StaffListContext";
@@ -8,6 +8,7 @@ import { localInputValue, useMachineDowntime, useMachineLockout, useUpdateDownti
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../lib/api/errors";
+import { DateBox } from "../../../../components/ui/DateBox";
 import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 const when = (iso: string | null) => iso ? formatDateTime(iso) : "";
@@ -75,11 +76,11 @@ function OpenPeriodForm({ machineId, period }: { machineId: number; period: Down
   const [loaded] = useState(() => spaceZone ? isoToWallTime(period.expected_back_at, spaceZone) : localInputValue(period.expected_back_at));
   const [back, setBack] = useState(loaded);
   // Untouched, the stored moment is sent back as it is (decision 2339).
-  const backAt = () => back === loaded ? period.expected_back_at ?? null : back ? wallTimeToIso(back, spaceZone) ?? null : null;
+  const backAt = () => back === loaded ? period.expected_back_at ?? null : typedInstant(back, spaceZone);
   return <form className="grid gap-2 sm:grid-cols-2" onSubmit={event => { event.preventDefault();
     update.mutate({ reason: reason.trim(), expected_back_at: backAt() }); }}>
     <label className="eyebrow grid gap-1">{t`Reason`}<input className="desk-input" maxLength={300} value={reason} onChange={event => { update.reset(); setReason(event.target.value); }} /></label>
-    <label className="eyebrow grid gap-1">{spaceZone ? t`Expected back (space time, ${ph({ spaceZone })})` : t`Expected back`}<input className="desk-input w-full min-w-0" type="datetime-local" value={back} onChange={event => { update.reset(); setBack(event.target.value); }} /></label>
+    <label className="eyebrow grid gap-1">{spaceZone ? t`Expected back (space time, ${ph({ spaceZone })})` : t`Expected back`}<DateBox className="desk-input w-full min-w-0" type="datetime-local" value={back} onChange={event => { update.reset(); setBack(event.target.value); }} /></label>
     <button className="desk-button-primary w-fit" disabled={update.isPending}>{update.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save downtime`}</button>
     {update.isSuccess ? <LiveStatus className="self-center text-sm">{t`Saved.`}</LiveStatus> : null}
     {update.error ? <p role="alert" className="text-sm text-danger sm:col-span-2">{update.error.message}</p> : null}

@@ -8,6 +8,7 @@ import { Modal } from "../../components/ui";
 import { collectionResults, getMachines, getMachineTypes, machineKeys } from "../staff/machinesApi";
 import { accessKeys, grantAccess } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { DateBox } from "../../components/ui/DateBox";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { accessEndIso } from "./accessEnd";
 
@@ -56,7 +57,7 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
             <optgroup label={t`Every machine of a type`}>{collectionResults(types.data).map(row => <option key={row.id} value={`type:${row.id}`}>{row.name}</option>)}</optgroup>
             <optgroup label={t`One machine`}>{(machines.data?.results ?? []).map(row => <option key={row.id} value={`machine:${row.id}`}>{row.name}</option>)}</optgroup>
           </select></label>
-        <label className="grid gap-1 text-sm">{spaceZone ? t`Access ends (optional; through that day in ${ph({ spaceZone })})` : t`Access ends (optional)`}<input className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
+        <label className="grid gap-1 text-sm">{spaceZone ? t`Access ends (optional; through that day in ${ph({ spaceZone })})` : t`Access ends (optional)`}<DateBox className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
         <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
         <button className="desk-button-primary w-fit" disabled={!target || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>
         {save.data?.failed.length ? <div role="alert" className="text-sm text-danger">

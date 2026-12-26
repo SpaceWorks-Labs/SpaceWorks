@@ -38,6 +38,17 @@ describe("AnnouncementsSection", () => {
     expect(screen.getByText(/emailed to 12/)).toBeInTheDocument();
   });
 
+  it("does not publish while its end is no date (space-clock-r6 F1)", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: /New announcement/ }));
+    const form = screen.getByRole("form", { name: "New announcement" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Title" }), { target: { value: "Policy update" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: /Message/ }), { target: { value: "New waiver." } });
+    fireEvent.change(within(form).getByLabelText("Ends (optional)"), { target: { value: "20266-12-20T10:00" } });
+    expect(within(form).getByText("Enter a valid date")).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "Publish announcement" })).toBeDisabled();
+  });
+
   it("creates an announcement for selected spaces", async () => {
     setup();
     fireEvent.click(await screen.findByRole("button", { name: /New announcement/ }));

@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
-import { knownZone, wallTimeToIso } from "../../lib/format";
+import { dateProblem } from "../../lib/dateProblem";
+import { knownZone, unreadableDate, wallTimeToIso } from "../../lib/format";
 /** The optional "When will you collect?" window (`loans.reservations`). Values are datetime-local strings on the
  *  space's clock (decision 2306); without a known zone, the browser's. */
 export type PickupWindow = { from: string; until: string };
@@ -7,6 +8,9 @@ export type PickupWindow = { from: string; until: string };
 const instant = (value: string, timeZone?: string) => value ? wallTimeToIso(value, knownZone(timeZone)) : undefined;
 
 export function pickupWindowProblem(window: PickupWindow, now = Date.now(), timeZone?: string) {
+  // Left out, an unreadable time would become the server's own default (space-clock-r6 F1).
+  const unreadable = [window.from, window.until].find(unreadableDate);
+  if (unreadable) return dateProblem(unreadable);
   const fromIso = instant(window.from, timeZone);
   const untilIso = instant(window.until, timeZone);
   const from = fromIso ? new Date(fromIso).getTime() : null;

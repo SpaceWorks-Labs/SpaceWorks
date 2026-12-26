@@ -21,3 +21,7 @@ it("names the space's zone above the fields", () => {
   render(<PickupWindowFields value={{ from: "", until: "" }} onChange={vi.fn()} timeZone={zone} />);
   expect(screen.getByText(`Times are in the space's time zone (${zone}).`)).toBeVisible();
 });
+
+it("names a collection time that is no date instead of leaving it out (space-clock-r6 F1)", () => {
+  expect(pickupWindowProblem({ from: "", until: "20300-01-01T10:00" }, Date.now(), zone)).toBe("Enter a valid date");
+});

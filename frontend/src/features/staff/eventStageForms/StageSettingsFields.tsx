@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { Field } from "../../../components/ui/Field";
 import { DurationInput } from "../../events/DurationInput";
 import { EventTimeInput } from "../../events/EventTimeInput";
+import { unreadableDate } from "../../../lib/format";
 import { utcInstant } from "../../events/stagedForms/formPayload";
 import type { StageSettings } from "./types";
 import { CommaListField } from "../../events/stagedForms/CommaListField";
@@ -15,7 +16,7 @@ export function defaultStageSettings(): StageSettings {
 }
 export function StageSettingsFields({ value, onChange, canBlock, tracks = [] }: { tracks?: { id: number; name: string }[]; value: StageSettings; onChange: (value: StageSettings) => void; canBlock: boolean }) {
   const change = <K extends keyof StageSettings>(key: K, next: StageSettings[K]) => onChange({ ...value, [key]: next });
-  const date = (key: "opens_at" | "due_at", label: string) => <EventTimeInput label={label} required value={value[key]} onChange={next => change(key, next && utcInstant(next))} />;
+  const date = (key: "opens_at" | "due_at", label: string) => <EventTimeInput label={label} required value={value[key]} onChange={next => change(key, next && !unreadableDate(next) ? utcInstant(next) : next)} />;
   const trackIds = [...new Set([...tracks.map(track => track.id), ...value.audience.track_ids])];
   return <section className="grid gap-5" aria-label={t`Stage settings`}>
     <div className="grid gap-4 md:grid-cols-2"><Field label={t`Title`}><input className="desk-input" required maxLength={200} value={value.title} onChange={event => change("title", event.target.value)} /></Field>

@@ -129,3 +129,21 @@ export function wallTimeToIso(value: string, timeZone?: string): string | undefi
     return local.toISOString();
   }
 }
+
+/** True when a date box holds text that is no date, such as the year 20266 (browsers take up to six digits). Empty is
+ *  not a problem: that is "none", chosen by the person. */
+export function unreadableDate(value: string): boolean {
+  return value !== "" && (!/^\d{4}-\d{2}-\d{2}(T|$)/.test(value) || Number.isNaN(Date.parse(value)));
+}
+
+/** A typed `datetime-local` value as the moment to send: null only when the box is empty. Text that is no moment is
+ *  returned as typed, so the server refuses it; it never turns into "no end" (space-clock-r6 F1). */
+export function typedInstant(value: string, timeZone?: string): string | null {
+  return value ? wallTimeToIso(value, timeZone) ?? value : null;
+}
+
+/** An instant in ISO form, or the text itself when it is no moment, for the server to refuse. Never throws. */
+export function instantOrText(value: string): string {
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? value : at.toISOString();
+}

@@ -2,7 +2,7 @@
  *  clock, and a time left untouched keeps its stored moment (decision 2339). */
 import { expect, it } from "vitest";
 
-import { EMPTY_DISCOUNT, toBody, toForm } from "./discountForm";
+import { EMPTY_DISCOUNT, toBody, toForm, validateDiscount } from "./discountForm";
 import type { PriceDiscount } from "./pricingApi";
 
 const zone = "Pacific/Chatham";
@@ -25,4 +25,10 @@ it("keeps an untouched time even when the zone arrived after the form opened (sp
     starts_at: "2026-12-19T12:30:00Z", ends_at: null, is_active: true } as unknown as PriceDiscount;
   const loaded = toForm(rule, undefined); // opened before the space's zone was known
   expect(toBody(loaded, zone, rule, loaded).starts_at).toBe("2026-12-19T12:30:00Z");
+});
+
+it("refuses a window that is no date and never sends it as no end (space-clock-r6 F1)", () => {
+  const form = { ...EMPTY_DISCOUNT, name: "Winter", value: "10", ends_at: "20266-12-20T02:15" };
+  expect(validateDiscount(form)).toEqual({ ends_at: "Enter a valid date" });
+  expect(toBody(form, zone).ends_at).toBe("20266-12-20T02:15");
 });

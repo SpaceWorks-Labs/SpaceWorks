@@ -37,7 +37,7 @@ const CLASSIFIED: Record<string, string> = {
 };
 
 const ROOT = join(__dirname, "..");
-const SHARED = /\b(wallTimeToIso|isoToWallTime|EventTimeInput|EventDateTimeInput)\b/;
+const SHARED = /\b(wallTimeToIso|typedInstant|isoToWallTime|EventTimeInput|EventDateTimeInput)\b/;
 /** Code, not prose: an input type or a call, so a comment that mentions either is not counted. */
 const TYPED = /["']datetime-local["']/;
 const OFFSET = /\.getTimezoneOffset\(/;
@@ -72,7 +72,7 @@ it("lists only files that still need it", () => {
 it("passes a zone to every helper that otherwise falls back to the browser's clock", () => {
   // `accessEndIso(day)` alone ended machine access on the reader's day (space-clock-r3 F1); a one-argument
   // `wallTimeToIso` or `isoToWallTime` is the same fault.
-  const oneArgument = /\b(accessEndIso|wallTimeToIso|isoToWallTime)\((?:[^(),]|\([^()]*\))*\)/g;
+  const oneArgument = /\b(accessEndIso|wallTimeToIso|typedInstant|isoToWallTime)\((?:[^(),]|\([^()]*\))*\)/g;
   const offenders = sources(join(ROOT, "features")).flatMap(file => [...readFileSync(file, "utf8").matchAll(oneArgument)]
     .map(match => `${relative(ROOT, file).split("\\").join("/")}: ${match[0]}`));
   expect(offenders).toEqual([]);

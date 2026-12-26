@@ -1,5 +1,6 @@
 import { staffRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
+import { instantOrText } from "../../../lib/format";
 
 // Hand-written request helpers and types, like the other platform panels (#190 console parity).
 export { PAGE_SIZE, post, type Page } from "../platformSpaces/spacesApi";
@@ -20,9 +21,8 @@ export function fieldError(error: unknown, field: string): string | undefined {
   return typeof first === "string" ? first : undefined;
 }
 
-/** Turn a `datetime-local` value into ISO, or null when it is empty or unreadable. */
+/** Turn a `datetime-local` value into ISO, or null when it is empty. Text that is no moment is sent as typed, so the server
+ *  refuses it instead of reading "no end" (space-clock-r6 F1). */
 export function isoOrNull(local: string) {
-  if (!local) return null;
-  const date = new Date(local);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return local ? instantOrText(local) : null;
 }

@@ -13,7 +13,7 @@ type Times = Pick<EventFormValues, (typeof TIMES)[number]>;
 
 /** The same moments, written on the clock of `to`. */
 export function sameMoment(values: Times, from: string, to: string): Times {
-  return moved(values, text => formTime(formInstant(text, from), to));
+  return moved(values, text => formTime(formInstant(text, from), to) || text);
 }
 
 /** The same hours on the clock of `to`: other moments. */

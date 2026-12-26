@@ -20,7 +20,8 @@ import { MachinePublicSettings } from "../MachinePublicSettings";
 import { PriceOverrideCard } from "../../pricing/PriceOverrideCard";
 import { machineRefusalText } from "../../machineRefusals";
 import { BoxArt } from "../../../../components/BoxSpinner";
-import { knownZone, wallTimeToIso } from "../../../../lib/format";
+import { DateBox } from "../../../../components/ui/DateBox";
+import { knownZone, typedInstant } from "../../../../lib/format";
 import { StaffListContext } from "../../StaffListContext";
 
 const MACHINE_STATUSES: MachineStatus[] = ["idle", "running", "reserved", "maintenance", "offline"];
@@ -69,7 +70,7 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
   const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const goingDown = status === "maintenance" || status === "offline";
   const setStatusMutation = useMachineStatus(machine.id, makerspaceId, status, goingDown
-    ? { reason: downReason.trim() || undefined, expected_back_at: downBack ? wallTimeToIso(downBack, spaceZone) : undefined } : undefined);
+    ? { reason: downReason.trim() || undefined, expected_back_at: typedInstant(downBack, spaceZone) ?? undefined } : undefined);
   const lifecycle = useMutation({
     mutationFn: (action: "retire" | "unretire") =>
       action === "retire" ? retireMachine(machine.id) : unretireMachine(machine.id),
@@ -101,7 +102,9 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
       {editable && (changed || save.isPending) ? <SettingsActions onDiscard={() => { setDraft({}); save.reset(); }}
         onSave={() => save.mutate(draft)} pending={save.isPending} disabled={!form.name.trim()} /> : null}
       {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{machineRefusalText(save.error)}</p> : null}
-      <section className="border-t border-line pt-4">
+      {/* A form, so the browser stops a half-typed "Expected back" too (space-clock-r6 F1). */}
+      <form className="border-t border-line pt-4" onSubmit={event => { event.preventDefault();
+        if (canOperate && !retired && !setStatusMutation.isPending) setStatusMutation.mutate(undefined, { onSuccess: () => { setStatus(null); setDownReason(""); setDownBack(""); } }); }}>
         <h3 className="title-section mb-3">{t`Status`}</h3>
         <div className="flex flex-col gap-2 sm:flex-row">
           <select className="desk-input flex-1" aria-label={t`Machine status`} value={status} disabled={!canOperate || retired}
@@ -110,19 +113,18 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
               <option key={value} value={value}>{machineStatusLabel(value)}</option>
             ))}
           </select>
-          <button className="desk-button-primary" type="button"
-            disabled={!canOperate || retired || setStatusMutation.isPending} onClick={() => setStatusMutation.mutate(undefined, { onSuccess: () => { setStatus(null); setDownReason(""); setDownBack(""); } })}>
+          <button className="desk-button-primary" type="submit" disabled={!canOperate || retired || setStatusMutation.isPending}>
             {setStatusMutation.isPending ? <><BoxArt size={16} mono />{t`Setting...`}</> : t`Set status`}
           </button>
 
         </div>
         {goingDown && canOperate && status !== machine.status ? <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <label className="eyebrow grid gap-1">{t`Reason (optional)`}<input className="desk-input" maxLength={300} value={downReason} onChange={event => setDownReason(event.target.value)} /></label>
-          <label className="eyebrow grid gap-1">{spaceZone ? t`Expected back (space time, ${ph({ spaceZone })})` : t`Expected back (optional)`}<input className="desk-input w-full min-w-0" type="datetime-local" value={downBack} onChange={event => setDownBack(event.target.value)} /></label>
+          <label className="eyebrow grid gap-1">{spaceZone ? t`Expected back (space time, ${ph({ spaceZone })})` : t`Expected back (optional)`}<DateBox className="desk-input w-full min-w-0" type="datetime-local" value={downBack} onChange={event => setDownBack(event.target.value)} /></label>
         </div> : null}
         {setStatusMutation.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(setStatusMutation.error)}</p> : null}
         {lifecycle.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(lifecycle.error)}</p> : null}
-      </section>
+      </form>
       {canManageMachines ? (
         <MachinePublicSettings machine={machine} makerspaceId={makerspaceId} />
       ) : null}

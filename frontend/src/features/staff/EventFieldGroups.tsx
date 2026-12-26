@@ -23,8 +23,8 @@ const checkRow = "flex min-h-11 items-center gap-2 py-3 text-sm text-ink sm:col-
 /** One of the event's own times, typed on the clock the form names beside it. */
 function EventFormTime({ label, wall, timeZone, onChange, settings, disabled }: { label: string; wall: string; timeZone: string;
   onChange: (wall: string) => void; settings: boolean; disabled: boolean }) {
-  const time = useEventTime(formInstant(wall, timeZone), iso => onChange(formTime(iso, timeZone)), timeZone);
-  return <EventField label={label} settings={settings} helper={time.hint}><input className="desk-input w-full min-w-0" required disabled={disabled} {...time.inputProps} /></EventField>;
+  const time = useEventTime(formInstant(wall, timeZone) ?? wall, iso => onChange(formTime(iso, timeZone) || iso || ""), timeZone);
+  return <EventField label={label} settings={settings} helper={time.problem || time.hint}><input className="desk-input w-full min-w-0" required disabled={disabled} {...time.inputProps} /></EventField>;
 }
 
 /** What an event needs to exist: a name, a time, a place, a size and who may come. */

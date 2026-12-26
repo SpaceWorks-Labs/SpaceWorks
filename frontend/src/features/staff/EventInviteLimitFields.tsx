@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { StructuredApiError } from "../../lib/api";
+import { instantOrText } from "../../lib/format";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { formatEventDateTime } from "../events/formatEventDateTime";
 import { eventOptions } from "./eventTicketingApi";
@@ -26,7 +27,7 @@ export function inviteLimitFromMine(mine: { track_ids: number[]; valid_from: str
   return { track_ids: [...mine.track_ids], valid_from: mine.valid_from ?? "", valid_until: mine.valid_until ?? "" };
 }
 
-const iso = (value: string) => (value ? new Date(value).toISOString() : null);
+const iso = (value: string) => (value ? instantOrText(value) : null);
 
 /** Only the parts that were set are sent, so the server's inheritance of the inviter's own limit applies to the rest. */
 export function inviteLimitInput(limit: InviteLimit) {

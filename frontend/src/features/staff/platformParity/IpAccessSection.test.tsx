@@ -50,4 +50,13 @@ describe("IpAccessSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
     expect(await screen.findByText("This rule would lock you out.")).toBeInTheDocument();
   });
+
+  it("does not add a rule while its expiry is no date (space-clock-r6 F1)", async () => {
+    renderSection();
+    fireEvent.click(screen.getByRole("button", { name: "New rule" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Address or range" }), { target: { value: "198.51.100.7" } });
+    fireEvent.change(screen.getByLabelText(/^Expires \(optional\)/), { target: { value: "20266-12-20T10:00" } });
+    expect(await screen.findByText("Enter a valid date")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add rule" })).toBeDisabled();
+  });
 });

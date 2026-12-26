@@ -50,3 +50,16 @@ it("takes a room out of service until the space's time, and previews the outage 
   await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ method: "POST",
     body: expect.stringContaining(`"expected_back_at":"${instant}"`) })));
 });
+
+it("does not set the status while the expected-back time is no date (space-clock-r6 F1)", async () => {
+  staffRequest.mockReset();
+  const machine = { id: 4, name: "Laser A", location: "", notes: "", firmware_version: "", camera_feed_url: "", status: "idle",
+    usage_hours: "3", is_active: true, image_url: null, machine_type: { id: 7, name: "Laser cutters" } } as unknown as Machine;
+  staffRequest.mockResolvedValue(machine);
+  wrap(<OverviewTab machine={machine} makerspaceId={4} canManageMachines={false} canEdit={false} canOperate canRetire={false} canUnretire={false} />);
+  fireEvent.change(screen.getByLabelText("Machine status"), { target: { value: "offline" } });
+  fireEvent.change(screen.getByLabelText(label), { target: { value: "20266-12-20T02:15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Set status" }));
+  expect(await screen.findByText("Enter a valid date")).toBeVisible();
+  expect(staffRequest.mock.calls.filter(([path]) => String(path).endsWith("/set-status"))).toEqual([]);
+});

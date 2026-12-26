@@ -8,7 +8,8 @@ import { DiscountAudienceFields } from "./DiscountAudienceFields";
 import { DiscountScopeFields } from "./DiscountScopeFields";
 import { EMPTY_DISCOUNT, toBody, toForm, validateDiscount, type DiscountForm } from "./discountForm";
 import { pricingApi, pricingError, type PriceDiscount, type PricingDomain } from "./pricingApi";
-import { knownZone } from "../../../lib/format";
+import { DateBox } from "../../../components/ui/DateBox";
+import { knownZone, unreadableDate } from "../../../lib/format";
 import { StaffListContext } from "../StaffListContext";
 
 export const discountRules = () => t`Only the single best automatic discount applies, then an event promo code. Deposits, late, damage and lost fees are never discounted unless you name them.`;
@@ -59,9 +60,9 @@ export function DiscountEditor({ makerspaceId, rule, currency, domains, membersh
       </div>
       <DiscountScopeFields domains={domains} form={form} onChange={set} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={spaceZone ? t`Starts (space time, ${ph({ spaceZone })})` : t`Starts (optional)`}><input className="desk-input" type="datetime-local" value={form.starts_at}
+        <Field label={spaceZone ? t`Starts (space time, ${ph({ spaceZone })})` : t`Starts (optional)`}><DateBox className="desk-input" type="datetime-local" value={form.starts_at}
           onChange={event => set({ starts_at: event.target.value })} /></Field>
-        <Field label={spaceZone ? t`Ends (space time, ${ph({ spaceZone })})` : t`Ends (optional)`} error={problems.ends_at}><input className="desk-input" type="datetime-local" value={form.ends_at}
+        <Field label={spaceZone ? t`Ends (space time, ${ph({ spaceZone })})` : t`Ends (optional)`} error={unreadableDate(form.ends_at) ? undefined : problems.ends_at}><DateBox className="desk-input" type="datetime-local" value={form.ends_at}
           onChange={event => set({ ends_at: event.target.value })} /></Field>
       </div>
       <label className="flex min-h-11 items-center gap-3 text-sm">

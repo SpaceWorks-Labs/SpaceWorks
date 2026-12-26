@@ -190,7 +190,7 @@ def test_connect_checkout_waits_for_platform_credential_commit(settings, monkeyp
                 with connection.cursor() as cursor:
                     cursor.execute("SET lock_timeout = '5s'")
             client = APIClient()
-            client.force_authenticate(type(superadmin).objects.get(pk=superadmin.pk))
+            force_recent_authenticate(client, type(superadmin).objects.get(pk=superadmin.pk))
             response = client.patch(
                 "/api/v1/admin/platform/payment-settings",
                 {"stripe_secret_key": "sk_platform_new"},

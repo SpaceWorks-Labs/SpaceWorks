@@ -26,6 +26,7 @@ from apps.accounts.models_social import PlatformSocialAuthSettings, SocialIdenti
 from apps.accounts.services_social_identity import SocialResolutionError, unlink_social_identity
 from apps.admin_api.views_platform_social import PlatformSocialAuthSettingsSerializer
 from apps.audit.models import AuditLog
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.accounts.mfa_helpers import enrolled
 
 pytestmark = pytest.mark.django_db
@@ -358,7 +359,7 @@ def test_blank_secret_keeps_value_and_explicit_clear_erases_it(configured):
 def test_settings_patch_encrypts_and_audits_without_secret_values(configured):
     admin = account(password="admin-password", superadmin=True)
     client = APIClient()
-    client.force_authenticate(admin)
+    force_recent_authenticate(client, admin)
     replacement = "replacement-github-secret"
     result = client.patch(SETTINGS, {"github_client_secret": replacement}, format="json")
     assert result.status_code == 200, result.data
@@ -382,7 +383,7 @@ def test_settings_patch_refuses_github_only_lockout(configured, change):
     link(account())
     admin = User.objects.create_superuser(username="platform-admin", email="admin@example.test", password="password")
     client = APIClient()
-    client.force_authenticate(admin)
+    force_recent_authenticate(client, admin)
     result = client.patch(SETTINGS, change, format="json")
     assert result.status_code == 400 and "lock out" in str(result.data)
     configured.refresh_from_db()

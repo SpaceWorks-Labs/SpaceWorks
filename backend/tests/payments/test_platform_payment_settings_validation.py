@@ -12,6 +12,7 @@ from apps.payments.services import mark_offline
 from tests.payments.test_machine_payments import service_request
 from tests.return_helpers import make_member, make_space, make_user, settlement_details
 from tests.accounts.mfa_helpers import force_mfa_login
+from tests.accounts.reauth_helpers import force_recent_authenticate
 
 pytestmark = pytest.mark.django_db
 
@@ -66,7 +67,7 @@ def test_api_blocks_platform_credential_mutation_with_pending_connect_session(
         f"platform-api-{field.removeprefix('stripe_')[:7]}-{bool(value)}"
     )
     client = APIClient()
-    client.force_authenticate(superadmin)
+    force_recent_authenticate(client, superadmin)
 
     response = client.patch(
         "/api/v1/admin/platform/payment-settings",
@@ -86,7 +87,7 @@ def test_api_preserves_omitted_platform_credentials_with_pending_session(setting
     settings.PLATFORM_DOMAIN_SUFFIX = ".managed.test"
     platform, superadmin = pending_connect_settings("platform-api-omit")
     client = APIClient()
-    client.force_authenticate(superadmin)
+    force_recent_authenticate(client, superadmin)
 
     response = client.patch(
         "/api/v1/admin/platform/payment-settings",
@@ -118,7 +119,7 @@ def test_failed_connect_expiry_keeps_platform_secret_rotation_and_clear_blocked(
 
     mark_offline(payment, payment.created_by, settlement_details())
     client = APIClient()
-    client.force_authenticate(superadmin)
+    force_recent_authenticate(client, superadmin)
     response = client.patch(
         "/api/v1/admin/platform/payment-settings",
         {"stripe_secret_key": value},
@@ -144,7 +145,7 @@ def test_successful_connect_expiry_allows_platform_secret_rotation(
 
     mark_offline(payment, payment.created_by, settlement_details())
     client = APIClient()
-    client.force_authenticate(superadmin)
+    force_recent_authenticate(client, superadmin)
     response = client.patch(
         "/api/v1/admin/platform/payment-settings",
         {"stripe_secret_key": "sk_rotated_after_expiry"},
@@ -223,7 +224,7 @@ def test_abandoned_connect_session_is_rechecked_before_platform_rotation(
         raising=False,
     )
     client = APIClient()
-    client.force_authenticate(superadmin)
+    force_recent_authenticate(client, superadmin)
 
     response = client.patch(
         "/api/v1/admin/platform/payment-settings",

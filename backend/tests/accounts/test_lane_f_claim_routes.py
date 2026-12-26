@@ -1,4 +1,6 @@
 """Lane F auth routes remain explicit, inspectable claim-token refusals."""
+from types import SimpleNamespace
+
 import pytest
 from django.urls import path, resolve, reverse
 
@@ -47,11 +49,17 @@ def test_real_lane_f_callbacks_pass_claim_matrix_validation():
         check_middleware=False)) == len(ROUTES)
 
 
-def test_self_service_uses_declarative_user_and_ip_throttles():
-    assert "get_throttles" not in OrganizationSelfServiceView.__dict__
-    assert [type(throttle) for throttle in OrganizationSelfServiceView().get_throttles()] == [
-        OrganizationCreationThrottle, OrganizationCreationIpThrottle,
-    ]
+def test_creating_an_organization_spends_a_user_and_an_ip_budget_and_reading_the_policy_none():
+    def throttles(method):
+        view = OrganizationSelfServiceView()
+        view.request = SimpleNamespace(method=method, user=SimpleNamespace(pk=7), META={"REMOTE_ADDR": "203.0.113.9"},
+                                       headers={})
+        return view.get_throttles(), view
+
+    both, view = throttles("POST")
+    assert [type(throttle) for throttle in both] == [OrganizationCreationThrottle, OrganizationCreationIpThrottle]
+    assert [throttle.get_cache_key(view.request, view).rsplit("_", 1)[-1] for throttle in both] == ["7", "203.0.113.9"]
+    assert throttles("GET")[0] == throttles("HEAD")[0] == []
 
 
 def test_adding_an_unreviewed_throttle_override_still_fails_closed(monkeypatch):

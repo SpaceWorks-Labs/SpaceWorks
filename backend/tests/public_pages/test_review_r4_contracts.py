@@ -136,7 +136,8 @@ def test_round_four_render_payloads_are_exact_serializer_output(event_owner, set
     event.public_token = UUID("10000000-0000-4000-8000-000000000004")
     from dataclasses import asdict
     serialized = asdict(card(event))
-    serialized.update(revision="fixture-revision", date="2099-10-17T04:30:00Z")
+    assert serialized["starts_at"] == serialized["date"]
+    serialized.update(revision="fixture-revision", date="2099-10-17T04:30:00Z", starts_at="2099-10-17T04:30:00Z")
     serialized["image_url"] = re.sub(r"/assets/\d+/", "/assets/12/", serialized["image_url"])
     assert serialized == fixtures["discovery"]["results"][0]
     resolved = presentation("makerspace", SimpleNamespace(theme_config={}), {"accent_choice": "workshop_orange"})

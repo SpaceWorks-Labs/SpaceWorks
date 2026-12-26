@@ -362,7 +362,9 @@
         "audience_label": "",
         "revision": "fixture-revision",
         "registration_count": 0,
-        "makerspace_name": "page-event"
+        "makerspace_name": "page-event",
+        "starts_at": "2099-10-17T04:30:00Z",
+        "timezone_name": "UTC"
       }
     ]
   }

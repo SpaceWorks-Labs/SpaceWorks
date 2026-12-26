@@ -85,8 +85,9 @@ def _create(client, payload):
     return asset_id
 
 
-def _push_screen(client, player, row, order, now):
-    """Bring one screen in step on the player; `(shown, link)`, where `link` is a changed row still to be saved."""
+def _push_screen(client, player, row, order, now, made):
+    """Bring one screen in step on the player; `(shown, link)`, where `link` is a changed row still to be saved.
+    `made` collects the ids of new assets."""
     payload = asset_payload(row, order, now)
     if not payload["uri"]:
         return False, None
@@ -100,6 +101,7 @@ def _push_screen(client, player, row, order, now):
         # address means a new asset: remove the old one, then create.
         client.delete(link.asset_id)
         link.asset_id = _create(client, payload)
+        made.append(link.asset_id)
     elif link:
         try:
             client.update(link.asset_id, payload)
@@ -107,8 +109,10 @@ def _push_screen(client, player, row, order, now):
             if exc.reason != "not_found":
                 raise
             link.asset_id = _create(client, payload)  # someone deleted it on the player: recreate
+            made.append(link.asset_id)
     else:
         link = AnthiasAssetLink(player=player, display=row, asset_id=_create(client, payload))
+        made.append(link.asset_id)
     link.synced_hash, link.uri_hash = digest, uri_hash
     return True, link
 
@@ -142,6 +146,16 @@ def _record(player, actor, changed, gone, *, error, skipped):
         raise
 
 
+def _take_back(player, made):
+    """The space refused the save, so nothing here remembers the new assets: try once to take them off the player.
+    One that stays is taken over by the next sync (`_create`)."""
+    for asset_id in made:
+        try:
+            AnthiasClient(player).delete(asset_id)
+        except AnthiasError:
+            logger.warning("anthias_asset_left", extra={"player_id": player.pk, "asset_id": asset_id})
+
+
 def sync_player(player, actor=None):
     """Bring one player in step; returns the player (its `status`/`last_error` say how it went).
 
@@ -160,14 +174,14 @@ def sync_player(player, actor=None):
             from rest_framework.exceptions import NotFound
             raise NotFound()
         player.makerspace = space
-        keep, skipped, changed, gone, error = set(), [], [], [], ""
+        keep, skipped, changed, gone, made, error = set(), [], [], [], [], ""
         try:
             client = AnthiasClient(player)
             player.api_version, player.anthias_version = client.detect()
             wanted = list(player.screens.select_related("makerspace").filter(revoked_at__isnull=True).order_by("pk"))
             now = timezone.now()
             for row in wanted:
-                shown, link = _push_screen(client, player, row, len(keep), now)
+                shown, link = _push_screen(client, player, row, len(keep), now, made)
                 if link is not None:
                     changed.append(link)
                 if shown:
@@ -181,7 +195,11 @@ def sync_player(player, actor=None):
             error = exc.reason
         else:
             error = "no_link" if skipped else ""
-        _record(player, actor, changed, gone, error=error, skipped=skipped)
+        try:
+            _record(player, actor, changed, gone, error=error, skipped=skipped)
+        except Exception:
+            _take_back(player, made)
+            raise
         return player
 
 

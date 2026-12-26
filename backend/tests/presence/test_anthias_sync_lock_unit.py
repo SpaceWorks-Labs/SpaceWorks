@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from apps.presence import anthias_sync
-from apps.presence.anthias_client import AnthiasClient
+from apps.presence.anthias_client import AnthiasClient, AnthiasError
 
 URL = "https://spaces.example.test/display#k=secret"
 
@@ -35,7 +35,7 @@ class Link:
 
 @pytest.fixture
 def world(monkeypatch):
-    state = SimpleNamespace(gate=0, locked=False, closed=False, calls=[], assets={})
+    state = SimpleNamespace(gate=0, locked=False, closed=False, calls=[], assets={}, keeps=False)
     space = SimpleNamespace(pk=4)
     screen = SimpleNamespace(pk=7, name="Lobby", layout="clock")
     player = SimpleNamespace(pk=9, makerspace=space, makerspace_id=4, host_url="http://192.168.1.20", username="",
@@ -61,6 +61,11 @@ def world(monkeypatch):
             state.assets["a1"] = {**json, "asset_id": "a1"}
             state.on_create()
             return {"asset_id": "a1"}
+        if method == "DELETE":
+            if state.keeps:
+                raise AnthiasError("http_error", 500)
+            state.assets.pop(path.rsplit("/", 1)[1])
+            return {}
         return list(state.assets.values()) if path.endswith("/assets") else {}
 
     state.on_create = lambda: None
@@ -87,16 +92,21 @@ def test_no_player_call_runs_inside_the_space_lock_or_its_write_gate(world):
     assert len(Link.saved) == 2 and world.player.last_error == ""
 
 
-def test_a_space_that_closes_during_the_sync_is_logged_and_the_next_sync_adds_no_copy(world, caplog):
+@pytest.mark.parametrize("keeps", [False, True], ids=["taken back", "player refuses"])
+def test_a_refused_save_takes_the_new_asset_back_and_the_next_sync_adds_no_copy(world, caplog, keeps):
+    world.keeps = keeps
     world.on_create = lambda: setattr(world, "closed", True)
     with caplog.at_level(logging.WARNING), pytest.raises(RuntimeError):
         anthias_sync.sync_player(world.player)
     record = next(row for row in caplog.records if row.getMessage() == "anthias_sync_not_recorded")
     assert record.changed_asset_ids == ["a1"] and Link.saved == []
+    assert list(world.assets) == (["a1"] if keeps else [])
+    assert [(gate, locked) for method, gate, locked in world.calls if method == "DELETE"] == [(0, False)]
 
-    world.closed = False
+    world.closed, world.on_create = False, lambda: None
     anthias_sync.sync_player(world.player)
-    assert [method for method, *_ in world.calls].count("POST") == 1  # the asset is taken over, not made again
+    assert [method for method, *_ in world.calls].count("POST") == (1 if keeps else 2)  # what stayed is taken over
+    assert list(world.assets) == ["a1"]
     assert [link.asset_id for link in Link.saved] == ["a1"]
 
 

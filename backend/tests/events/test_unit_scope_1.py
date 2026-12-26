@@ -4,7 +4,6 @@ The door is the exception: any valid person is admitted, and the answer is only 
 """
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 
 from apps.events.broadcasts import registrations as audience
 from apps.events.checkin_roster import minimum_roster
@@ -14,6 +13,7 @@ from apps.events.views_admin_event_detail import _manageable_registration
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_member_units import MemberUnit, MembershipUnit, StaffUnitScope
 from tests.accounts.account_factories import grant_staff_role
+from tests.events.admitted_setup_r41_cx11a import admitted
 from tests.events.checkin_helpers import client_for
 from tests.events.collab_helpers import make_member
 from tests.events.orders_helpers import l6_space, verified
@@ -49,10 +49,15 @@ def world():
 
 
 def test_offline_roster_names_only_the_unit_but_admits_everyone(world):
-    limited = {row["registration_id"]: row["name"] for row in minimum_roster(world.event, world.lead)}
+    def roster(actor):
+        # The download runs inside its event's admission; the station has no actor and is let in by staff here.
+        with admitted(world.event, actor or world.boss, command="services_capabilities.authority_read"):
+            return minimum_roster(world.event, actor)
+
+    limited = {row["registration_id"]: row["name"] for row in roster(world.lead)}
     assert limited == {world.rows["near"].pk: "near", world.rows["far"].pk: ""}
     for actor in (world.boss, None):  # None is the event station, the door itself
-        assert {row["name"] for row in minimum_roster(world.event, actor)} == {"near", "far"}
+        assert {row["name"] for row in roster(actor)} == {"near", "far"}
 
 
 def test_marking_attendance_admits_another_unit_and_returns_only_the_result(world):
@@ -74,5 +79,5 @@ def test_venue_fee_of_a_payer_outside_the_unit_is_absent(world):
 def test_a_limited_senders_broadcast_reaches_their_unit_only(world):
     for actor, expected in ((world.lead, {"near"}), (world.boss, {"near", "far"})):
         campaign = EventBroadcast(event=world.event, makerspace=world.space, created_by=actor,
-                                  statuses=["registered"], recipient_snapshot_at=timezone.now())
+                                  statuses=["registered"])
         assert {row.name for row in audience(campaign)} == expected

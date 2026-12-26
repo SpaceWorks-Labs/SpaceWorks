@@ -12,6 +12,7 @@ from django.utils.translation import gettext
 
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.integrations.admitted_commit import on_commit_admitted
 from apps.integrations.notification_outbox import emit
 from apps.integrations.notify import NotificationResult
 from apps.integrations.staff_notifications import staff_user_ids_for_feature
@@ -264,5 +265,5 @@ def direct_mail_unless_routed(*, space, source_kind, row, revision, event, owner
 
         transaction.on_commit(send_linked_notice, robust=True)
     else:
-        transaction.on_commit(send, robust=True)
+        on_commit_admitted(send)
     return key

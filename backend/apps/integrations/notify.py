@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.encryption.events_admission import EventsAdmissionRequired
+from apps.integrations.admitted_commit import on_commit_admitted
 from apps.integrations import notification_rules
 from apps.integrations.chat_templates import render_chat_text
 from apps.integrations.dispatch import dispatch_email  # noqa: F401 - tests patch notify.dispatch_email
@@ -281,7 +282,7 @@ def notify_lifecycle(makerspace, *, feature, event, build, sync=False, snapshot_
         def send():
             return dispatch(envelope, build, sync, occurred_at, event_key, snapshotted=snapshot_on_schedule)
 
-        transaction.on_commit(send if dispatch_admitted is None else lambda: dispatch_admitted(send), robust=True)
+        on_commit_admitted(send, dispatch_admitted)
     except EventsAdmissionRequired:
         raise
     except Exception:

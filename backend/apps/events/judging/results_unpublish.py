@@ -9,11 +9,11 @@ announcement and emails only people whose earlier message was cancelled, never a
 from django.utils.translation import gettext
 import logging
 
-from django.db import transaction
 from django.db.models import Q
 
 from apps.accounts.models import User
 from apps.accounts.staff_identity import person_q
+from apps.integrations.admitted_commit import on_commit_admitted
 from apps.integrations.models_contract import NotificationEnvelope
 from apps.integrations.notification_outbox import emit
 from .boundary import audit, command, mutation, notice
@@ -70,7 +70,7 @@ def republish_emails(event, result, epoch):
             deliver_cancelled(row.pk, epoch)
         except Exception:
             logger.warning("event_results_republish_email_failed", extra={"notice_id": row.pk})
-    transaction.on_commit(send)
+    on_commit_admitted(send)
 
 
 def _in_flight_or_sent(envelope):

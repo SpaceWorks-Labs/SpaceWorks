@@ -5,7 +5,7 @@ from threading import Barrier
 from django.db import close_old_connections, connection, connections
 
 
-def race_posts(callers, url, bodies):
+def race_posts(callers, url, bodies, *, lock_timeout="5s"):
     barrier = Barrier(2)
 
     def post(caller, body):
@@ -13,7 +13,7 @@ def race_posts(callers, url, bodies):
         try:
             if connection.vendor == "postgresql":
                 with connection.cursor() as cursor:
-                    cursor.execute("SET lock_timeout = '5s'")
+                    cursor.execute("SELECT set_config('lock_timeout', %s, false)", [lock_timeout])
             barrier.wait(timeout=15)
             response = caller.post(url, body, format="json")
             return response.status_code, response.json()

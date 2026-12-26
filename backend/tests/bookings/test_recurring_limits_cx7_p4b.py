@@ -52,7 +52,10 @@ def test_two_recurring_batches_compete_for_one_remaining_monthly_batch(surface, 
         pytest.skip("Requires PostgreSQL row locks")
     settings.MANAGED_PLANS_ENABLED = False
     space, room, pair, bodies = scenario("bookings_monthly", surface, settings, monkeypatch)
-    results = race_posts(pair, reverse("admin-recurring-bookings", kwargs={"pk": room.pk}), bodies)
+    # A loaded GitHub runner stalled both requests for over 8 s (run of 26 Dec): the wait is for the runner,
+    # the assertions below are the whole claim. Still shorter than the helper's 30 s limit on each request.
+    url = reverse("admin-recurring-bookings", kwargs={"pk": room.pk})
+    results = race_posts(pair, url, bodies, lock_timeout="20s")
     assert sorted(status for status, _ in results) == [200, 409]
     assert [body["code"] for status, body in results if status == 409] == ["booking_quota_reached"]
     assert Booking.objects.filter(space__makerspace=space).count() == 2

@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.events.website_visibility import listed_events
 from apps.machines.models import Machine
 from apps.makerspaces.platform import module_enabled
-from apps.makerspaces.local_time import local_day_bounds, to_local
+from apps.makerspaces.local_time import falls_within, local_day_bounds, to_local
 
 IN_USE = {Machine.Status.RUNNING, Machine.Status.RESERVED}
 OUT_OF_SERVICE = {Machine.Status.MAINTENANCE, Machine.Status.OFFLINE}
@@ -102,7 +102,7 @@ def calendar_events(space, month=None, *, now=None):
     first = parse_month(month, to_local(space, now).date())
     start = local_day_bounds(space, first)[0]
     end = local_day_bounds(space, (first + timedelta(days=32)).replace(day=1))[0]
-    rows = (listed_events(space).filter(starts_at__lt=end, ends_at__gt=start)
+    rows = (listed_events(space).filter(falls_within(start, end))
             .order_by("starts_at", "pk")[:MAX_EVENTS])
     events = [{"token": str(e.public_token), "title": e.title, "starts_at": e.starts_at.isoformat(),
                "ends_at": e.ends_at.isoformat(), "timezone_name": e.timezone_name, "location": e.location,

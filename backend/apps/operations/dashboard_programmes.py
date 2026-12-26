@@ -2,6 +2,7 @@
 
 import logging
 
+from apps.makerspaces.local_time import falls_within
 from apps.makerspaces.platform import module_enabled
 from apps.accounts import rbac
 
@@ -41,7 +42,7 @@ def _event_counts(makerspace, actor):
         event_rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_EVENTS, event_rows)
         registration_rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_EVENTS, registration_rows, field="event__makerspace_id")
     today_rows = Event.objects.filter(
-        makerspace=makerspace, status=Event.Status.PUBLISHED, starts_at__lt=end, ends_at__gt=start,
+        falls_within(start, end), makerspace=makerspace, status=Event.Status.PUBLISHED,
     )
     if actor is not None:
         today_rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_EVENTS, today_rows)

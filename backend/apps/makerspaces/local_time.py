@@ -102,6 +102,17 @@ def local_day_bounds(makerspace, day):
             _wall_bound(zone, datetime.combine(day + timedelta(days=1), time.min)))
 
 
+def falls_within(start, end):
+    """Q for rows with ``starts_at`` and ``ends_at`` that belong to ``[start, end)``.
+
+    The end is exclusive: what ends at ``start`` belongs to the day before. Something without a length
+    (it ends when it starts, which an event may) belongs to the day of its start.
+    """
+    from django.db.models import Q
+
+    return Q(starts_at__lt=end) & (Q(ends_at__gt=start) | Q(starts_at__gte=start))
+
+
 def _day_intervals(makerspace, day):
     hours = makerspace.opening_hours or {}
     weekly = hours.get("weekly", {})

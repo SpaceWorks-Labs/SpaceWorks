@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.accounts import rbac
-from apps.makerspaces.local_time import local_day_bounds, to_local
+from apps.makerspaces.local_time import falls_within, local_day_bounds, to_local
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
@@ -55,7 +55,7 @@ def _bookings(actor, space, low, high):
 def _events(actor, space, low, high):
     from apps.events.models import Event
     rows = rbac.scope_by_action(actor, A.MANAGE_EVENTS, Event.objects.filter(
-        makerspace=space, status=Event.Status.PUBLISHED, starts_at__lt=high, ends_at__gt=low))
+        falls_within(low, high), makerspace=space, status=Event.Status.PUBLISHED))
     return [entry("events", "events", e.pk, e.title, e.starts_at, e.ends_at, e.status, "events", event=e.pk)
             for e in rows.order_by("starts_at")]
 

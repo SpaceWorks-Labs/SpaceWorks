@@ -14,7 +14,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts import rbac
-from apps.makerspaces.local_time import local_day_bounds, to_local
+from apps.makerspaces.local_time import falls_within, local_day_bounds, to_local
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 from apps.makerspaces.constants import MACHINES_MAINTENANCE
@@ -131,7 +131,7 @@ def events(actor, space, now):
     start, end = local_day_bounds(space, to_local(space, now).date())[0], local_day_bounds(
         space, to_local(space, now).date() + timedelta(days=1))[0]
     today = rbac.scope_by_action(actor, A.MANAGE_EVENTS, Event.objects.filter(
-        makerspace=space, status=Event.Status.PUBLISHED, starts_at__lt=end, ends_at__gt=start))
+        falls_within(start, end), makerspace=space, status=Event.Status.PUBLISHED))
     return [item("pending_event_registrations", rows.filter(status="pending_approval").count(), "events"),
             item("waitlisted_registrations", rows.filter(status="waitlisted", event__ends_at__gt=now).count(),
                  "events", queue="waitlist"),

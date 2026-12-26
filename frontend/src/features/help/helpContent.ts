@@ -14,11 +14,11 @@ import type { HelpArticle } from "./helpTypes";
 //
 // The folder is the locale, then the section: `src/help-content/en/member/borrow.md` is the
 // article `member/borrow`. A translation adds `src/help-content/<locale>/...` with the same
-// paths (L9); a missing translation falls back to English, article by article.
+// paths (L9) and an entry in `TRANSLATIONS`; a missing translation falls back to English, article by article.
 
 export const DEFAULT_LOCALE = "en";
 
-const RAW_FILES = import.meta.glob("../../help-content/*/*/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const RAW_FILES = import.meta.glob("../../help-content/en/*/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 const list = (value: string | undefined) => (value ?? "").split(",").map(item => item.trim()).filter(Boolean);
 
@@ -57,6 +57,23 @@ function buildCatalogue(files: Record<string, string>) {
 }
 
 const CATALOGUE = buildCatalogue(RAW_FILES);
+
+/** One chunk per translation: only its readers download it (as decision 2372 does for the screen texts). */
+const TRANSLATIONS: Partial<Record<string, () => Promise<{ default: Record<string, string> }>>> = {
+  de: () => import("./helpArticles.de"),
+};
+
+/** Whether a translation of the guide exists and has not been fetched yet. */
+export const helpLocalePending = (locale: string) => Boolean(TRANSLATIONS[locale]) && !CATALOGUE.has(locale);
+
+/** Fetch the articles of a locale before `helpArticle(s)` read them. When they cannot be loaded, the guide stays English. */
+export async function loadHelpLocale(locale: string): Promise<void> {
+  const load = TRANSLATIONS[locale];
+  if (!load || !helpLocalePending(locale)) return;
+  try {
+    for (const [code, articles] of buildCatalogue((await load()).default)) CATALOGUE.set(code, articles);
+  } catch { /* offline, or a release replaced the file: English is complete */ }
+}
 
 const byOrder = (a: HelpArticle, b: HelpArticle) => a.order - b.order || a.title.localeCompare(b.title);
 

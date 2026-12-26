@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "react-router-dom";
 import { PublicLayout } from "../../components/layouts";
 import { PageMetadata } from "../../components/PageMetadata";
@@ -10,7 +11,7 @@ import { publicErrorState } from "../inventory/publicErrorState";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { NotFoundPage } from "../NotFoundPage";
 import { visibleArticles } from "./helpAudience";
-import { helpArticle, helpArticles } from "./helpContent";
+import { helpArticle, helpArticles, helpLocalePending, loadHelpLocale } from "./helpContent";
 import { HELP_FEATURE, helpHref, platformSearch, type HelpLocation } from "./helpPaths";
 import { SECTION_BY_ID } from "./helpSections";
 import type { HelpSpace } from "./helpTypes";
@@ -32,6 +33,9 @@ export function HelpPage() {
   const bootstrapQuery = useTenantBootstrap(routeSlug, !single && Boolean(routeSlug));
   const bootstrap = single ? tenant.bootstrap : routeSlug ? bootstrapQuery.data : null;
   const { reader, loading: readerLoading, retry: retryReader } = useHelpReader(platform);
+  const { locale } = i18n;
+  const translation = useQuery({ queryKey: ["help", "articles", locale], staleTime: Infinity, retry: false,
+    queryFn: () => loadHelpLocale(locale).then(() => true), enabled: helpLocalePending(locale) });
   const spaceLoading = single ? tenant.loading : Boolean(routeSlug) && bootstrapQuery.isLoading;
 
   const where: HelpLocation = { slug: single ? null : routeSlug || null, platform };
@@ -53,7 +57,7 @@ export function HelpPage() {
     const state = publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); });
     return <PublicLayout {...chrome} header={{ title: t`Help` }} state={state}><span /></PublicLayout>;
   }
-  if (spaceLoading) {
+  if (spaceLoading || translation.isLoading) {
     return <PublicLayout {...chrome} header={{ title: t`Help` }} state={{ status: "loading" }}><span /></PublicLayout>;
   }
   // The space switched its help centre off: its help routes are gone, like any other off feature.
@@ -62,7 +66,7 @@ export function HelpPage() {
   const space: HelpSpace | null = bootstrap ? { slug: bootstrap.makerspace.slug, modules: bootstrap.modules, features: bootstrap.features } : null;
   // Check audience and capabilities on the canonical article before choosing its localized copy.
   const articles = visibleArticles(helpArticles(), reader, space)
-    .map(article => helpArticle(article.id, i18n.locale) ?? article);
+    .map(article => helpArticle(article.id, locale) ?? article);
   const hrefFor = (target: string) => helpHref(target, where);
 
   if (articleSlug) {

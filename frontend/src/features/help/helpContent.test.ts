@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { FEATURE_DEFINITIONS } from "../../lib/features";
 import { RETIRED_FEATURES } from "../../lib/retiredFeatures";
 import { STAFF_TAB_KEYS } from "../staff/staffAccess";
-import { helpArticle, helpArticles, parseArticle } from "./helpContent";
+import { helpArticle, helpArticles, loadHelpLocale, parseArticle } from "./helpContent";
 import { helpHref } from "./helpPaths";
 import { helpLinkTargets, parseHelpBlocks } from "./helpMarkdown";
 import { HELP_SCREENSHOTS } from "./helpScreenshots";
 import { SECTION_BY_ID } from "./helpSections";
 import { STAFF_SCREEN_HELP } from "./staffScreenHelp";
 
+await loadHelpLocale("de");
 const articles = helpArticles();
 
 // Capability keys from release-2 lanes that are not in this base yet. Each article naming one is

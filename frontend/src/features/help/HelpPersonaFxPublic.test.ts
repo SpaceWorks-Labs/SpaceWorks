@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { helpArticle } from "./helpContent";
+import { helpArticle, loadHelpLocale } from "./helpContent";
+
+await loadHelpLocale("de");
 
 // persona-fx-public r2 F7: help that contradicted the screens, in both languages.
 describe("help for guests and visitors matches the screens", () => {

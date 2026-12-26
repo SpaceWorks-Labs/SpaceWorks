@@ -13,7 +13,7 @@ from apps.integrations.models import NotificationPreference
 from apps.operations.models import ReminderSchedule
 from apps.operations.reminder_services import schedule_reminders
 from apps.operations.reminder_sweeper import run_reminder_sweep
-from tests.hardware_requests.loan_policy_helpers import setup_loan
+from tests.hardware_requests import loan_policy_helpers
 from tests.return_helpers import make_member, make_space
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -22,6 +22,17 @@ pytestmark = pytest.mark.django_db(transaction=True)
 @pytest.fixture(autouse=True)
 def local_mail(settings):
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+
+def setup_loan(slug, *, verified=True, **kwargs):
+    """A loan with one reminder step, at the due moment, and a borrower whose own address is confirmed."""
+    world = loan_policy_helpers.setup_loan(slug, **kwargs)
+    member, policy = world[1], world[5]
+    member.email_verified_at = timezone.now() if verified else None
+    member.save(update_fields=["email_verified_at"])
+    policy.loan_reminder_offsets_hours = [0]
+    policy.save(update_fields=["loan_reminder_offsets_hours"])
+    return world
 
 
 def test_before_due_due_and_overdue_steps_are_idempotent_and_borrower_only(mailoutbox):
@@ -166,7 +177,7 @@ def test_ladder_never_builds_cross_tenant_subject():
 
 def test_unverified_contact_is_not_used_as_borrower_address(mailoutbox):
     due = timezone.now()
-    _, _, _, _, loan, _, _ = setup_loan("unverified-ladder", due_at=due)
+    _, _, _, _, loan, _, _ = setup_loan("unverified-ladder", due_at=due, verified=False)
     loan.requester_contact_email = "someone-else@example.test"
     loan.requester_contact_verified = False
     loan.save(update_fields=["requester_contact_email", "requester_contact_verified"])

@@ -96,6 +96,7 @@ def test_a_split_job_that_cannot_finish_fails_after_the_bounded_attempts(monkeyp
     from tests.card_designs.flow_cd_world import rich_world
 
     w = rich_world("b17-split-fail")
+    CardJob.objects.filter(pk=w.job.pk).update(state="succeeded")  # one bulk job runs per space
     job = CardJob.objects.create(makerspace=w.space, kind="zip", idempotency_key="f", targets=[1, 2, 3], total=3,
                                  done=1, parts=["p0"], params={"part_bytes": 60})
     rendered = []

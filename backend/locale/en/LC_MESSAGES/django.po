@@ -29254,7 +29254,12 @@ msgid ""
 "space accepts it later."
 msgstr ""
 
-msgid "The registration was rejected, so this charge cannot be paid now."
+msgid ""
+"Do not pay this now: this registration is on the waiting list. You can pay "
+"once you have a place."
+msgstr ""
+
+msgid "This person has no place at the event now, so this charge cannot be paid."
 msgstr ""
 
 msgid "This charge cannot be paid because the membership it was for has ended."

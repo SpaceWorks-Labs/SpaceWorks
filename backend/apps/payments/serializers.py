@@ -168,14 +168,13 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
     def get_continue_in_app(self, payment) -> bool:
         return (payment.status == Payment.Status.PENDING
                 and payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT
-                and payment.pk not in self._rejected())
+                and payment.pk not in self._unplaced())
 
-    def _rejected(self):
-        return (self.context.get("payment_offline") or {}).get("rejected", ())
+    def _unplaced(self):
+        return (self.context.get("payment_offline") or {}).get("unplaced", {})
 
     def get_not_payable_reason(self, payment) -> str:
-        from apps.payments.checkout_subject import rejected_text
-        return rejected_text() if payment.pk in self._rejected() else ""
+        return self._unplaced().get(payment.pk, "")
 
     @extend_schema_field(MemberSettlementSerializer(allow_null=True))
     def get_settlement(self, payment):

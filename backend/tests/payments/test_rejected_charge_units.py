@@ -1,4 +1,4 @@
-"""The kept charge of a rejected registration is not payable until the person is accepted again. No database."""
+"""The kept charge of a person without a place is not payable until they have one. No database."""
 from types import SimpleNamespace as NS
 
 import pytest
@@ -19,14 +19,14 @@ class _Rows:
 
     def filter(self, *conditions, **kwargs):
         if conditions:  # the cancelled ones: `Q(event cancelled) | Q(status cancelled)`
-            return _Rows(self.state, "cancelled")
-        return _Rows(self.state, kwargs.get("status", self.wanted))
+            return _Rows(self.state, ("cancelled",))
+        return _Rows(self.state, kwargs.get("status__in", self.wanted))
 
     def _found(self):
-        return [5] if self.wanted == self.state.status else []
+        return [5] if self.wanted and self.state.status in self.wanted else []
 
-    def values_list(self, *_a, **_k):
-        return self._found()
+    def values_list(self, *fields, **_k):
+        return [(5, self.state.status)] if len(fields) == 2 and self._found() else self._found()
 
     def exists(self):
         return bool(self._found())
@@ -46,11 +46,13 @@ def _charge(**values):
                       "status": Payment.Status.PENDING, "amount": "20.00", "currency": "usd", **values})
 
 
-def test_checkout_is_refused_while_rejected_and_open_again_after_acceptance(registration):
+@pytest.mark.parametrize(("status", "said"), [("rejected", "rejected"), ("waitlisted", "waiting list")])
+def test_checkout_is_refused_without_a_place_and_open_again_with_one(registration, status, said):
+    registration.status = status
     charge = _charge()
     with pytest.raises(checkout_subject.PaymentSubjectCancelled) as refused:
         checkout_subject.require_payable_subject(charge)
-    assert "rejected" in str(refused.value.detail["detail"])
+    assert said in str(refused.value.detail["detail"])
     assert refused.value.detail["code"] == "payment_subject_cancelled"
     assert checkout_subject.cancelled_pending_payment_ids([charge]) == {8}
     registration.status = "registered"
@@ -77,18 +79,19 @@ def test_the_payment_reminder_stops_and_comes_back(registration, monkeypatch):
     assert asked == [1]
 
 
-@pytest.mark.parametrize("status", ["rejected", "registered"])
+@pytest.mark.parametrize("status", ["rejected", "waitlisted", "registered"])
 def test_the_members_list_says_why_and_asks_for_no_money(registration, monkeypatch, status):
     registration.status = status
-    closed = status == "rejected"
+    closed = status != "registered"
+    said = {"rejected": "rejected", "waitlisted": "waiting list"}.get(status, "nothing")
     charge = _charge(online_rail=Payment.OnlineRail.NATIVE_PAYMENT_INTENT)
     monkeypatch.setattr(payment_rows_l5, "upi_details", lambda *_: {"vpa": "lab@upi"})
     offline = {"policies": {1: NS(payment_instructions="Pay at the desk")}, "claims": {}, "enabled": {1},
-               "unit_instructions": {}, "rejected": checkout_subject.rejected_pending_payment_ids([charge])}
+               "unit_instructions": {}, "unplaced": checkout_subject.unplaced_reasons([charge])}
     serializer = MemberPaymentSerializer(context={
         "payment_offline": offline, "payment_rails": {(1, charge.subject_type): True}, "native_session": True,
         "cancelled_pending_payment_ids": checkout_subject.cancelled_pending_payment_ids([charge])})
-    assert ("rejected" in serializer.get_not_payable_reason(charge)) is closed
+    assert (said in serializer.get_not_payable_reason(charge)) is closed
     assert serializer.get_continue_in_app(charge) is not closed
     assert serializer.get_online_payment_available(charge) is not closed
     shown = payment_rows_l5.offline_collection(charge, offline)
@@ -98,4 +101,9 @@ def test_the_members_list_says_why_and_asks_for_no_money(registration, monkeypat
 
 def test_paid_and_other_charges_are_never_looked_up(registration):
     others = [_charge(status=Payment.Status.PAID_OFFLINE), _charge(subject_type=Payment.SubjectType.LOAN_DEPOSIT)]
-    assert checkout_subject.rejected_pending_payment_ids(others) == set()
+    assert checkout_subject.unplaced_reasons(others) == {}
+
+
+def test_owed_totals_leave_out_what_must_not_be_paid():
+    sql = str(checkout_subject.without_unplaced(Payment.objects.filter(member_id=4)).query)
+    assert "NOT (" in sql and "EXISTS" in sql and "rejected" in sql and "waitlisted" in sql and "pending" in sql

@@ -44,6 +44,8 @@ describe("MemberPaymentRows", () => {
     expect(screen.getByText(reason)).toBeVisible();
     expect(screen.queryByText("Pay at the space")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pay online" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/You owe/)).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "To pay (0)" })).toBeInTheDocument();
   });
   it("shows the payer the refunds recorded on their charge, never a failed attempt", () => {
     render(

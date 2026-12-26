@@ -14,9 +14,12 @@ from .orders_errors import OrderRefused
 def after_rejection(event, registration, actor):
     from .services_lifecycle import _cancel_open_charges_after_commit
 
-    # An open charge of the person's own stays as it was: accepting them again asks for that same charge.
-    if not Payment.objects.filter(makerspace=event.makerspace, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
+    # An open charge of the person's own is kept: accepting them again asks for that same charge. Its page closes.
+    if Payment.objects.filter(makerspace=event.makerspace, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
                                   subject_id=registration.pk, status=Payment.Status.PENDING).exists():
+        from apps.payments.unplaced_checkout import close_after_commit
+        close_after_commit(event.makerspace_id, registration.pk, actor)
+    else:
         _cancel_open_charges_after_commit(event, actor, registration_ids=(registration.pk,))
 
 

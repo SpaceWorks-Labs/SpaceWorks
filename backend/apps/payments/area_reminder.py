@@ -31,9 +31,9 @@ def send_reminder(*, actor, makerspace_id, payment_id):
         raise NotFound(gettext("Payment not found."))
     if payment.status != Payment.Status.PENDING:
         raise PayLinkRefused(gettext("Only a pending charge can be reminded."), "payment_terminal")
-    from apps.payments.checkout_subject import rejected_pending_payment_ids
-    if rejected_pending_payment_ids([payment]):
-        raise PayLinkRefused(gettext("The registration was rejected, so this charge cannot be paid now."),
+    from apps.payments.checkout_subject import unplaced_reasons
+    if unplaced_reasons([payment]):
+        raise PayLinkRefused(gettext("This person has no place at the event now, so this charge cannot be paid."),
                              "payment_subject_cancelled")
     if payment.member is None or not payment.member.email:
         raise PayLinkRefused(gettext("This charge has no account email to remind."), "reminder_no_recipient")

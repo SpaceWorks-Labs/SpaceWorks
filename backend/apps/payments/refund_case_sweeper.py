@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.accounts import rbac
 from apps.makerspaces.models import Makerspace
 from apps.payments.checkout_subject import cancelled_bookings, cancelled_registrations
+from apps.payments import unplaced_checkout
 from apps.payments.models import Payment, RefundCase
 from apps.payments.reconciliation import cancel_pending
 from apps.payments.refund_case_money import cancellation_assessed
@@ -200,6 +201,7 @@ def _open_late_membership_cases(space, *, since, limit, counts):
 def _release_cancelled_charges(space, *, limit, counts, events_live, bookings_live):
     subjects = Q(pk__in=[])
     if events_live:
+        unplaced_checkout.sweep(space, counts)
         subjects |= Q(subject_type=Payment.SubjectType.EVENT_REGISTRATION,
                       subject_id__in=cancelled_registrations(space.pk).values("pk"))
     if bookings_live:
@@ -241,9 +243,7 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
             with fanout_tenant_write(space.pk, operation="rebuild_refund_cases", counts=counts) as allowed:
                 if not allowed:
                     continue
-                _release_cancelled_charges(
-                    space, limit=limit, counts=counts, events_live=events_live, bookings_live=bookings_live,
-                )
+                _release_cancelled_charges(space, limit=limit, counts=counts, events_live=events_live, bookings_live=bookings_live)
                 from apps.payments.refund_membership_term import retry_term_ends
                 retry_term_ends(space, limit=limit)
                 from apps.payments.donations.tasks import sweep_paid_donations

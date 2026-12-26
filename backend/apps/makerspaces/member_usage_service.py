@@ -116,7 +116,8 @@ def payment_usage(space, member):
     # A pending gift is not owed (payments audit B-7); a paid one still counts as paid.
     payments = member_payment_queryset(member, space.pk).exclude(
         subject_type=Payment.SubjectType.DONATION, status=Payment.Status.PENDING)
-    rows = payments.filter(status__in=(Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.PENDING)).values(
+    from apps.payments.checkout_subject import without_unplaced
+    rows = without_unplaced(payments).filter(status__in=(Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.PENDING)).values(
         "currency", "status",
     ).annotate(total=Sum("amount")).order_by("currency", "status")
     paid, outstanding = {}, {}

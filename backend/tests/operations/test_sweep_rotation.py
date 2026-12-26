@@ -196,7 +196,7 @@ def announcements():
 @pytest.mark.parametrize("sweep,passes", [
     (events_expiry, 1), (events_reminder, 1), (pay_window, 1), (broadcasts, 1), (certificate_batches, 1),
     (pledges, 1), (perks, 1), (job_flow, 5), (sessions, 1), (supervised, 1), (admissions, 8), (join_order, 2),
-    (missing_bills, 1), (releases, 1), (subject_exports, 2), (artifacts, 2), (expired_archives, 1),
+    (missing_bills, 1), (releases, 2), (subject_exports, 2), (artifacts, 2), (expired_archives, 1),
     (photo_batches, 1), (key_jobs, 1), (escalations, 1), (media_grants, 1),
     (import_payloads, 1), (trials, 1), (announcements, 2),
 ], ids=lambda value: getattr(value, "__name__", ""))

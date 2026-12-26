@@ -3,13 +3,15 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.events import services_registration_admission as admission, services_registration_state as states
 from apps.events.exceptions import EventInvalidTransition
 from apps.events.models import EventRegistration
-from apps.payments import refund_case_sweeper
+from apps.makerspaces.member_usage_service import payment_usage
+from apps.payments import reconciliation_rail, refund_case_sweeper, stripe_client
 from apps.payments.checkout_subject import PaymentSubjectCancelled, require_payable_subject
 from apps.payments.models import Payment
 from apps.payments.offline_claims import ClaimConflict, submit_claim
@@ -73,6 +75,48 @@ def test_a_programme_rejection_closes_the_charge(world, monkeypatch):  # noqa: F
             reason_code="review_complete", locks=SimpleNamespace(event_id=world.event.pk, account_ids=(world.owner.pk,)))
     payment.refresh_from_db()
     assert payment.status == Payment.Status.CANCELED
+
+
+@pytest.mark.parametrize("by_sweep", [False, True], ids=["at_once", "sweep"])
+def test_rejecting_closes_the_open_payment_page_with_no_transaction_open(monkeypatch, by_sweep):
+    space, _event, staff, row = _waiting(approval=True)
+    payment = charge(space, row.member, subject_id=row.pk, status=Payment.Status.PENDING, provider="stripe",
+                     online_rail="checkout", stripe_checkout_session_id="cs_1", external_order_id="cs_1",
+                     stripe_checkout_url="https://pay.test/1", checkout_url="https://pay.test/1")
+    in_transaction, answers = [], [False, True] if by_sweep else [True]
+    monkeypatch.setattr(reconciliation_rail, "source_for_payment", lambda _payment: object())
+    monkeypatch.setattr(stripe_client, "expire_checkout_session", lambda *_: (
+        in_transaction.append(connection.in_atomic_block) or answers.pop(0)))
+
+    states.reject_registration(row, actor=staff)
+    payment.refresh_from_db()
+    assert bool(payment.checkout_url) is by_sweep  # the provider did not confirm: the page is remembered
+    if by_sweep:
+        refund_case_sweeper.rebuild_missed_refund_cases(makerspace_id=space.pk)
+        payment.refresh_from_db()
+
+    assert in_transaction == [False] * len(in_transaction) and answers == []
+    assert (payment.status, payment.checkout_url, payment.external_order_id) == ("pending", "", None)
+    states.reaccept_registration(row, actor=staff)
+    payment.refresh_from_db()
+    require_payable_subject(payment)  # a new page can be made
+
+
+def test_a_person_accepted_into_a_full_event_does_not_pay_or_owe_yet():
+    space, event, staff, row = _waiting(approval=True)
+    payment = charge(space, row.member, subject_id=row.pk, status=Payment.Status.PENDING)
+    assert payment_usage(space, row.member)["outstanding_by_currency"] == {"usd": "20.00"}
+    states.reject_registration(row, actor=staff)
+    type(event).objects.filter(pk=event.pk).update(capacity=1)
+    EventRegistration.objects.create(event=event, name="First", email="first@example.test", status="registered")
+    states.reaccept_registration(row, actor=staff)
+
+    row.refresh_from_db()
+    assert row.status == "waitlisted"
+    with pytest.raises(PaymentSubjectCancelled) as refused:
+        require_payable_subject(payment)
+    assert "waiting list" in str(refused.value.detail["detail"])
+    assert payment_usage(space, row.member)["outstanding_by_currency"] == {}
 
 
 def test_a_kept_charge_waits_unpaid_until_the_person_is_accepted_again(monkeypatch):

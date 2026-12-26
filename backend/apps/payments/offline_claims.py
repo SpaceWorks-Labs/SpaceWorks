@@ -52,9 +52,9 @@ def submit_claim(payment, *, claimant, reference, paid_on, method=PaymentClaim.M
     if Payment.objects.filter(over(), pk=locked.pk).exists():
         raise ClaimConflict(gettext("This charge cannot be paid because the membership it was for has ended."),
                             "payment_subject_cancelled")
-    from apps.payments.checkout_subject import rejected_pending_payment_ids, rejected_text
-    if rejected_pending_payment_ids([locked]):
-        raise ClaimConflict(rejected_text(), "payment_subject_cancelled")
+    from apps.payments.checkout_subject import unplaced_reasons
+    if reason := unplaced_reasons([locked]).get(locked.pk):
+        raise ClaimConflict(reason, "payment_subject_cancelled")
     from apps.makerspaces.local_time import local_now
     if paid_on > local_now(locked.makerspace).date():
         raise ClaimConflict(gettext("The payment date cannot be in the future."), "claim_date_invalid")

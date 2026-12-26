@@ -43,9 +43,12 @@ def _hold_unknown_push(children, space_id):
     # Unknown outcomes quarantine the parent too, preventing fallback/retry.
     held_parent_ids = list(children.filter(status="held").order_by()
                            .values_list("envelope_delivery_id", flat=True).distinct())
-    parents.filter(pk__in=held_parent_ids).exclude(
+    held = list(parents.filter(pk__in=held_parent_ids).exclude(
         state__in=["sent", "accepted", "delivered", "read"],
-    ).update(state="held", retryable=False, next_attempt_at=None, last_error="ambiguous_timeout", updated_at=now)
+    ).values_list("pk", flat=True))
+    # By key: these rows are locked above, and the write must read as that same lock, not a later one.
+    NotificationDelivery.objects.filter(pk__in=held).update(
+        state="held", retryable=False, next_attempt_at=None, last_error="ambiguous_timeout", updated_at=now)
 
 
 @shared_task

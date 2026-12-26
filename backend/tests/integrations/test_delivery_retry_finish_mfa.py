@@ -13,6 +13,7 @@ from tests.return_helpers import authenticated_client, make_member, make_space
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.allow_unadmitted_write(reason="The stand-in for the queue marks the row failed again.")
 def test_a_manager_retries_a_failed_delivery_once_per_generation_and_a_repeated_click_enqueues_nothing(
         monkeypatch, django_capture_on_commit_callbacks):
     space = make_space("mfa-retry-live")

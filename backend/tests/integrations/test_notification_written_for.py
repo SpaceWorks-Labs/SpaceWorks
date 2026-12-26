@@ -48,6 +48,7 @@ def test_a_grant_holders_envelope_and_inbox_row_are_stored_as_staff_text():
     for kind, expected in (("events.grant_staff", "staff"), ("events.crew", "recipient")):
         envelope = emit(makerspace=space, recipient=user, feature="events", stream="events", event="published",
                         audience="member", dedup_key=f"written-for:{kind}", source_kind=kind,
+                        source_id=str(space.pk),
                         rendered={"subject": "Bea signed up", "text": "Bea signed up"})
         assert envelope.audience == "member" and envelope.written_for == expected
         assert write_envelope_inbox(envelope, {"subject": "s", "text": "t"}).written_for == expected

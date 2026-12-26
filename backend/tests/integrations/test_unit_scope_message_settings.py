@@ -30,4 +30,5 @@ def test_limited_staff_read_but_do_not_change_message_settings():
     assert refused(api.patch(urls["reminder-messaging"], routing, format="json"))
     assert ReminderRoutingSettings.objects.get(makerspace=space).application_waiting_after_days == 9
     assert whole.patch(urls["reminder-messaging"], routing, format="json").status_code == 200
-    assert whole.patch(urls["messaging-settings"], {}, format="json").status_code == 200
+    retired = whole.patch(urls["messaging-settings"], {}, format="json")  # the old write route only says where it went
+    assert (retired.status_code, retired.data["code"]) == (410, "legacy_messaging_retired")

@@ -71,8 +71,8 @@ def cycle(space, key, call, check, *, on=(200, None), off=(404, "not_found"),
         response = request()
         assert response_pair(response) == on, getattr(response, "data", None)
         check(response)
-        assert list(AuditLog.objects.exclude(pk__in=before).order_by("pk").values_list(
-            "action", flat=True)) == list(actions)
+        written = list(AuditLog.objects.exclude(pk__in=before).order_by("pk").values_list("action", flat=True))
+        assert written == list(actions), (written, list(actions))
 
     def outsiders(disabled):
         for probe, allowed, refused in probes:

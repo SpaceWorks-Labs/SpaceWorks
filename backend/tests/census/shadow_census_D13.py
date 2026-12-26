@@ -224,6 +224,7 @@ def required_lines(upstream, readers):
 
 def shadow_cycle(space, upstream, call, *, expected_on, expected_off, readers):
     """`call(space, key)` is the case's reader call; the off phase asks for the shadowing guard's key."""
+    from apps.makerspaces.staff_limit_release import staff_limits_confirmed
     from tests.census.read_sites_census_D13 import _reinstall_modules, _uninstall_dependents, observed
     from tests.census.switches_census_D13 import flip_module, set_feature, upstream_switch
     required = required_lines(upstream, readers)
@@ -240,16 +241,17 @@ def shadow_cycle(space, upstream, call, *, expected_on, expected_off, readers):
     guards = {site: [(row[0], row[1], row[2] or key) for row in rows] for site, rows in guards.items()}
     for phase, expected in (('on', expected_on), ('off', expected_off), ('restored', expected_on)):
         if phase != 'on':
-            if kind in {'feature', 'master'}:
-                set_feature(space, key, on=phase == 'restored')
-            else:
-                if phase == 'off':
-                    _uninstall_dependents(space, upstream)
-                flip_module(space, upstream, on=phase == 'restored')
-                if phase == 'restored':
-                    _reinstall_modules(space, original_modules)
-                    for feature in sorted(original_features - set(space.enabled_features)):
-                        set_feature(space, feature, on=True)
+            with staff_limits_confirmed():  # a switch that widens staff reach asks a person first
+                if kind in {'feature', 'master'}:
+                    set_feature(space, key, on=phase == 'restored')
+                else:
+                    if phase == 'off':
+                        _uninstall_dependents(space, upstream)
+                    flip_module(space, upstream, on=phase == 'restored')
+                    if phase == 'restored':
+                        _reinstall_modules(space, original_modules)
+                        for feature in sorted(original_features - set(space.enabled_features)):
+                            set_feature(space, feature, on=True)
         if phase != 'off':
             result, executed = observed(lambda: call(space, upstream))
             assert result == expected, (upstream, phase, result, expected)

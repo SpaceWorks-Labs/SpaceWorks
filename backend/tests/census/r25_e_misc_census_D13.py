@@ -51,7 +51,8 @@ def _export(space, key):
     job = DataExportJob.objects.create(
         id=identifier, makerspace=fresh(space), requested_by=member_row(space).user, fidelity=services.SUBJECT_FIDELITY,
         object_key='data-exports/%d/subjects/%s.zip' % (space.pk, identifier),
-        expires_at=timezone.now() + timedelta(hours=1))
+        expires_at=timezone.now() + timedelta(hours=1),
+        prepared_by_staff=key == 'member_accounts')  # staff-prepared: only the member-accounts line decides
     with mock.patch.object(services, 'build_subject_archive', side_effect=build):
         services.run_subject_export(job.pk)
     return bool(seen)
@@ -229,6 +230,5 @@ SHADOW_PAIRS = (
     ('r25e_staff_scope', 'membership'),
     ('r25e_profile_patch', 'feature:membership.self_service'),
     ('r25e_session_delete', 'feature:membership.self_service'),
-    ('r25e_subject_export', 'member_accounts'),
     ('r25e_low_stock', 'feature:machines.tobuy'),
 )

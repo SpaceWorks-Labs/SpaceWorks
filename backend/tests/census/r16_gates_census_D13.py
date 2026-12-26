@@ -1,4 +1,7 @@
 """Round 16: gate-first readers (admin views, public tool / donation views, payments queues, kiosk, exports, plan rules)."""
+from types import SimpleNamespace
+
+from tests.census.r18_support_census_D13 import member_row, seed_member
 from tests.census.r16_support_census_D13 import (
     actor, empty_list, feat, fresh, gated, gated_any, http_gated, invalid, not_found, request_of, seed_event, space_case,
     stand_in,
@@ -78,7 +81,9 @@ def _kiosk_locked(space, key):
 def _signed_download(space, key):
     from apps.data_export.subject_services import signed_download
     # A member's own export (not one staff prepared), so require_subject_access reads both switches (fb1d07de0).
-    return gated(lambda: signed_download(stand_in(space, prepared_by_staff=False), actor()), key)
+    # A staff-prepared file skips the member-export switch, so the member-accounts line is the one that answers.
+    prepared = key == 'member_accounts'
+    return gated(lambda: signed_download(stand_in(space, prepared_by_staff=prepared), actor()), key)
 
 
 def _machine_use_event(space, key):
@@ -131,13 +136,17 @@ def _issue_expectations(space, key):
 
 
 def _subject_makerspace(space, key):
-    from tests.census.r15_services_census_D13 import _subject_makerspace as call
-    return call(space, key)
+    from apps.data_export.subject_views import SubjectExportBaseView
+    view = SubjectExportBaseView()
+    view.kwargs = {}
+    request = SimpleNamespace(user=member_row(space).user)  # the view answers only a person who was a member here
+    return gated(lambda: view.makerspace(request, space.pk), key)
 
 
 def _subject_create(space, key):
-    from tests.census.r15_services_census_D13 import _subject_create as call
-    return call(space, key)
+    from apps.data_export.subject_services import create_subject_export
+    # Staff-prepared: the member-export switch is skipped, so the member-accounts line is the one that answers.
+    return gated(lambda: create_subject_export(actor(), fresh(space), prepared_by=actor()), key)
 
 
 def _timing_update(space, key):
@@ -230,7 +239,7 @@ CASES = {
                                    _machines_now),
     'r16_subject_makerspace': space_case(APPS + 'data_export/subject_views.py', 'SubjectExportBaseView.makerspace',
                                          ('member_accounts',), _subject_makerspace, modules=('membership',),
-                                         features=('membership.self_export',)),
+                                         features=('membership.self_export',), seed=seed_member),
     'r16_subject_create': space_case(APPS + 'data_export/subject_services.py', 'require_subject_access',
                                      ('member_accounts',), _subject_create, modules=('membership',),
                                      features=('membership.self_export',)),

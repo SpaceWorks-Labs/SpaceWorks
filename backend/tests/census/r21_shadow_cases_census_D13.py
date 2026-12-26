@@ -55,6 +55,12 @@ def seed_machine_type(space):
     MachineType.objects.create(makerspace=space, name='d13-r21', slug='d13-r21')
 
 
+def seed_personal_data(space):
+    from apps.accounts import pii_access
+    from tests.census.r15_support_census_D13 import actor
+    pii_access.open_grant(actor(), space, 'D13 destination proof')  # a destination is sent personal data
+
+
 def _destination(space, key):
     """One valid chat destination for channel `key`: telegram carries a chat id, the others an incoming-webhook URL."""
     from apps.integrations.models_destinations import NotificationDestination
@@ -68,7 +74,8 @@ def _destination(space, key):
 
 CASES = {
     'r21_destination_create': space_case(ADMIN + 'views_notification_destinations.py', 'NotificationDestinationListView.post',
-                                         ('telegram', 'slack', 'mattermost', 'discord', 'webhook'), _destination),
+                                         ('telegram', 'slack', 'mattermost', 'discord', 'webhook'), _destination,
+                                         seed=seed_personal_data),
     'r21_plan_create': space_case(ADMIN + 'views_membership_plans.py', 'MembershipPlanListCreateView.post',
                                   ('membership',), _plan_create, modules=('membership',)),
     'r21_plan_patch': space_case(ADMIN + 'views_membership_plans.py', 'MembershipPlanDetailView.patch',

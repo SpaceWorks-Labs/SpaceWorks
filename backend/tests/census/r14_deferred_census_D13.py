@@ -14,26 +14,18 @@ DEFERRED = {
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
     ('r16_loan_member_space', 'feature:loans.enabled'):
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
-    ('r16_signed_download', 'member_accounts'):
-        'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
     ('r16_source_available', 'request_workflow'):
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
     ('r16_sponsor_present', 'presence'):
         'run 3: red on first run (E           apps.presence.policy.PresenceError: {"code": ErrorDetail(string="acc); needs a case rework',
     ('r16_stripe_onboard', 'payments'):
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
-    ('r16_subject_create', 'member_accounts'):
-        'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
     ('r16_subject_makerspace', 'member_accounts'):
         'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
     ('r17_authorized_loans', 'feature:loans.enabled'):
         'run 3: red on first run (E           apps.makerspaces.guards.SurfaceOff: request_workflow is turned off f); needs a case rework',
     ('r17_booking_picker', 'feature:loans.enabled'):
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
-    ('r17_bookings_authorize', 'email'):
-        'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
-    ('r17_bookings_authorize', 'notifications'):
-        'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
     ('r17_calendar_maintenance', 'feature:machines.maintenance'):
         'run 3: the on phase answered the switch-off value; the stand-in subject does not reach the gated branch',
     ('r17_calendar_maintenance', 'feature:maintenance.calendar_feed'):

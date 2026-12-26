@@ -30,6 +30,15 @@ describe("my machine access", () => {
     expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/machine-access");
   });
 
+  it("names the space's last day of access, not the reader's (space-clock-r6 F4)", async () => {
+    vi.stubEnv("TZ", "UTC");
+    vi.mocked(memberRequest).mockResolvedValue({ open_machines: [], grants: [
+      { id: 1, machine_id: 9, machine_name: "Mill 1", machine_type_name: null, granted_at: "2026-11-01T00:00:00Z", expires_at: "2026-12-21T07:59:00Z", status: "live" }] });
+    render(<QueryClientProvider client={new QueryClient()}><MemberMachineAccess makerspaceId={3} timeZone="America/Los_Angeles" /></QueryClientProvider>);
+    expect(await screen.findByText("Ends Dec 20, 2026")).toBeVisible();
+    vi.unstubAllEnvs();
+  });
+
   it("explains an empty list without mentioning training", async () => {
     vi.mocked(memberRequest).mockResolvedValue({ grants: [], open_machines: [] });
     show();

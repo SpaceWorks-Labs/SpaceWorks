@@ -244,7 +244,7 @@ OPERATIONS = (
     member("space", "staff-cards", feature="staff_cards"),
     member("staff_card", "staff-card", feature="staff_cards"),
     member("staff_card", "staff-card-reissue", "POST", "staff_cards"),
-    member("staff_card", "staff-card-revoke", "POST", "staff_cards", body=(("reason", "Retained switch proof"),)),
+    member("staff_card", "staff-card-revoke", "POST", "staff_cards", body=(("reason", "lost"),)),
     member("space", "staff-card-settings", feature="staff_cards"),
     member("space", "staff-card-settings", "PUT", "staff_cards", body=(("prefix", "TEAM"), ("pattern", "{PREFIX}-{SEQ:4}"))),
     member("space", "staff-card-jobs", feature="staff_cards"),

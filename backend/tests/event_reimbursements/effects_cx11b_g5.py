@@ -120,6 +120,8 @@ def assertions(op, objects, body, *, silenced=False):
             elif suffix == "request-list":
                 assert ids(response) == [grant.pk]
                 assert data["results"][0]["estimated_total_minor"] == 10000
+            elif suffix == "staff-claim":  # what the form needs, and no amount (decision 2296)
+                assert data == {"initialized": True, "currency": "INR", "allowed_categories": programme.allowed_categories}
             elif suffix == "claim-list":
                 assert ids(response) == [claim.pk]
                 assert data["results"][0]["current_revision"] == claim.current_revision_id

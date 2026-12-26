@@ -196,7 +196,8 @@ def probe_foreign(operation, client, url, body, native, *, disabled=None):
         response = send(client, operation, url, body)
     assert response_pair(response) == expected, (operation, disabled, getattr(response, "data", None))
     if public_context and expected == (200, None):
-        assert set(response.data) == {"available", "programme", "request_context", "request", "award", "claim", "allowed_actions"}
+        assert set(response.data) == {"available", "programme", "request_context", "request", "award", "claim", "allowed_actions",
+                                      "timezone_name"}
         assert (response.data["available"], response.data["request"], response.data["award"], response.data["claim"]) == (True, None, None, None)
         assert response.data["allowed_actions"] == ["create_request", "submit_request"]
     if public_context and disabled:

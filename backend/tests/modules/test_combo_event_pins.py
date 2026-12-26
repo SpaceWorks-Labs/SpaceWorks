@@ -178,7 +178,7 @@ def test_staff_registration_email_is_a_fallback_and_account_email_wins(account_e
         refused = client.post(url, {"member_id": attendee.pk}, format="json")
         assert refused.status_code == 400, refused.data
         assert "email" in refused.data
-        assert "phone" in refused.data
+        assert "phone" not in refused.data  # nobody needs a number (decision 2265)
         assert not EventRegistration.objects.filter(event=event).exists()
 
     response = client.post(

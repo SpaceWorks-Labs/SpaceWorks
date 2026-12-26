@@ -1,4 +1,5 @@
 """Small real CX11A world; shared session/evidence helpers stay authoritative."""
+from datetime import timedelta
 from uuid import uuid4
 
 from django.apps import apps
@@ -60,7 +61,9 @@ def world(native):
         label="Retained round", opens_at=event.starts_at, closes_at=event.ends_at)
     role = apps.get_model("events", "EventRoleAssignment").objects.create(
         event=event, makerspace=space, member=actor, role="mentor", state="approved", approved_by=actor)
-    profile = apps.get_model("events", "MentorProfile").objects.create(event=event, makerspace=space, assignment=role)
+    profile = apps.get_model("events", "MentorProfile").objects.create(event=event, makerspace=space, assignment=role,
+        availability=[{"starts_at": (timezone.now() - timedelta(hours=1)).isoformat(),  # on shift: the help list is for them
+                       "ends_at": (timezone.now() + timedelta(hours=1)).isoformat()}])
     posting = apps.get_model("events", "EventRolePosting").objects.create(event=event, makerspace=space,
         role="volunteer", title="Retained posting", opens_at=timezone.now(), closes_at=event.ends_at)
     shift = apps.get_model("events", "EventShift").objects.create(event=event, makerspace=space,

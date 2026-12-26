@@ -37,7 +37,7 @@ class DeviceLeadTests(SimpleTestCase):
     def test_integration_patch_checks_scope_before_validation(self):
         request = SimpleNamespace(user=object(), data={"enabled": []})
         with (
-            patch.object(views_integrations, "scoped_integration", side_effect=NotFound()),
+            patch.object(views_integrations, "integration_to_change", side_effect=NotFound()),
             patch.object(views_integrations, "TypeIntegrationUpdateSerializer") as serializer,
             self.assertRaises(NotFound) as raised,
         ):

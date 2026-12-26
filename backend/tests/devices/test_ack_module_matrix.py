@@ -34,9 +34,9 @@ DELIVERY_SWITCH = {
 ACK_MATRIX = (
     ("label_print", "undelivered", CONFLICT, CONFLICT),
     ("label_print", "leased", NEW_ACK, LABEL_CANCELLED),
-    ("label_print", "acked", STORED, CONFLICT),
-    ("label_print", "in-flight", STORED, CONFLICT),
-    ("label_print", "terminal", STORED, CONFLICT),
+    ("label_print", "acked", STORED, STORED),
+    ("label_print", "in-flight", STORED, STORED),
+    ("label_print", "terminal", STORED, STORED),
     ("label_print", "terminal-failed", CONFLICT, CONFLICT),
     # 4b226822e services_commands.py:147-162 checks the lease before command state.
     ("adapter_label", "undelivered", CONFLICT, CONFLICT),

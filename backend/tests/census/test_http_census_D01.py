@@ -26,7 +26,10 @@ from tests.census.adapters.d01_enrollment import input_factory
 from tests.census.adapters.d01_classification import assert_no_input, classify
 from tests.census.adapters.d01_nondrf import contract_for
 from tests.census.adapters.serializer_factory_D06 import World
+from tests.census.http_proof_census_D01 import prove
+from tests.census.http_rows_people_census_D01 import ROWS
 from tests.census.inventory_census_D01 import error_codes, operations
+from tests.census.test_http_signed_census_D01 import SIGNED
 from tests.return_helpers import make_user
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_auth, pytest.mark.area_api_contract]
@@ -106,12 +109,21 @@ def complete_resend_contract(operation, actor, capture):
             assert refused_callbacks == []
 
 
-COMPLETE_HTTP_CASES = {operation.key: complete_resend_contract for operation in RESEND}
+def route_name(operation):
+    return operation.key.partition("[")[2].partition(";")[0], operation.method
+
+
+# Every row and signed case is really run by its own module; test_http_register_census_D01 checks that without a database.
+COMPLETE_HTTP_CASES = {
+    **{operation.key: complete_resend_contract for operation in RESEND},
+    **{operation.key: prove for operation in operations() if route_name(operation) in ROWS},
+    **{operation.key: SIGNED[route_name(operation)] for operation in operations() if route_name(operation) in SIGNED},
+}
 
 
 @pytest.mark.parametrize("operation", RESEND, ids=lambda operation: operation.key)
 def test_complete_resend_min_max_and_adjacent_rejections(operation, http_actor, django_capture_on_commit_callbacks):
-    COMPLETE_HTTP_CASES[operation.key](operation, http_actor, django_capture_on_commit_callbacks)
+    complete_resend_contract(operation, http_actor, django_capture_on_commit_callbacks)
 
 
 @pytest.mark.parametrize("operation", RESEND, ids=lambda operation: operation.key)

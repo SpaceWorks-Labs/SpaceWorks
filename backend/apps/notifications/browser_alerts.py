@@ -21,9 +21,10 @@ from urllib.parse import urlsplit
 
 from celery import shared_task
 from django.conf import settings
-from django.db import transaction
+from django.core.cache import cache
 from django.utils import timezone
 
+from apps.accounts.security_not_me_left import is_dead
 from apps.core.lock_order import lock_makerspaces
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ PUSH_HOSTS = ("fcm.googleapis.com", "android.googleapis.com", "updates.push.serv
               "web.push.apple.com")
 PUSH_SUFFIXES = (".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com")
 MAX_FAILURES = 5
+SENT_SECONDS = 24 * 60 * 60
 
 
 def configured():
@@ -96,10 +98,8 @@ def deliver_browser_alert(row_id):
     if (row is None or not configured() or not module_enabled(row.makerspace, "notifications")
             or not feature_enabled(row.makerspace, FEATURE)):
         return 0
-    from apps.tenant_migration.gate_runtime import tenant_write
     try:
-        with tenant_write(row.makerspace_id):
-            return _deliver(row)
+        return _deliver(row)
     except Exception:
         # A frozen or migrating tenant: no browser alert; nothing else depends on it.
         logger.info("browser_alert_skipped", extra={"row_id": row_id})
@@ -107,34 +107,61 @@ def deliver_browser_alert(row_id):
 
 
 def _deliver(row):
+    """Read briefly, push without holding the space, then save each result under its lock.
+
+    A push service can take seconds per browser, so nothing that needs the space row waits for it.
+    """
+    from apps.tenant_migration.gate_runtime import tenant_write
+
     from .models_browser_alerts import BrowserAlertSubscription
+    with tenant_write(row.makerspace_id):  # a closed space is refused before the first push
+        subscriptions = list(BrowserAlertSubscription.objects.filter(
+            makerspace=row.makerspace, user_id=row.user_id, revoked_at__isnull=True).order_by("pk")[:10])
     sent = 0
     payload = _payload(row)
-    for subscription in BrowserAlertSubscription.objects.filter(
-            makerspace=row.makerspace, user_id=row.user_id, revoked_at__isnull=True).order_by("pk")[:10]:
+    for subscription in subscriptions:
+        if is_dead(subscription):
+            continue
+        # A task that runs again (a worker died, a result was refused) must not push the same notice twice.
+        if not cache.add(f"browser-alert:{row.pk}:{subscription.pk}", 1, SENT_SECONDS):
+            continue
         try:
             status = _post(subscription, payload)
         except Exception:
             status = 0
-        now = timezone.now()
-        # The push round-trip is slow, so the counter is applied to the row re-read under its lock: two overlapping
-        # deliveries to one subscription each add their failure instead of overwriting each other's snapshot.
-        with transaction.atomic():
-            lock_makerspaces((row.makerspace_id,), role="write")
-            current = BrowserAlertSubscription.objects.select_for_update().filter(pk=subscription.pk).first()
-            if current is None:
-                continue
-            if status in (200, 201, 202):
-                current.last_sent_at, current.failures = now, 0
-                sent += 1
-            else:
-                current.failures += 1
-                if status not in (404, 410):
-                    # Transport outage or push-service refusal: one sanitized diagnostic, no provider detail or endpoint.
-                    logger.warning("browser_alert_unavailable", extra={
-                        "row_id": row.pk, "subscription_id": subscription.pk, "status": status,
-                        "error_code": "browser_alert_unavailable"})
-                if status in (404, 410) or current.failures >= MAX_FAILURES:
-                    current.revoked_at = now
-            current.save(update_fields=["last_sent_at", "failures", "revoked_at"])
+        delivered = status in (200, 201, 202)
+        if not delivered and status not in (404, 410):
+            # Transport outage or push-service refusal: one sanitized diagnostic, no provider detail or endpoint.
+            logger.warning("browser_alert_unavailable", extra={
+                "row_id": row.pk, "subscription_id": subscription.pk, "status": status,
+                "error_code": "browser_alert_unavailable"})
+        sent += delivered
+        try:
+            _record(row, subscription, status, delivered)
+        except Exception:
+            # The space closed during the push. The result stays in the log, and nothing more is sent.
+            logger.warning("browser_alert_not_recorded", extra={
+                "row_id": row.pk, "subscription_id": subscription.pk, "status": status})
+            break
     return sent
+
+
+def _record(row, subscription, status, delivered):
+    from apps.tenant_migration.gate_runtime import tenant_write
+
+    from .models_browser_alerts import BrowserAlertSubscription
+    now = timezone.now()
+    # The counter is applied to the row re-read under its lock: two overlapping deliveries to one subscription
+    # each add their failure instead of overwriting each other's snapshot.
+    with tenant_write(row.makerspace_id):
+        lock_makerspaces((row.makerspace_id,), role="write")
+        current = BrowserAlertSubscription.objects.select_for_update().filter(pk=subscription.pk).first()
+        if current is None:
+            return
+        if delivered:
+            current.last_sent_at, current.failures = now, 0
+        else:
+            current.failures += 1
+            if status in (404, 410) or current.failures >= MAX_FAILURES:
+                current.revoked_at = now
+        current.save(update_fields=["last_sent_at", "failures", "revoked_at"])

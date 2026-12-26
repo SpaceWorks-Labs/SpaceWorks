@@ -189,6 +189,8 @@ class Server:
         for name, stops in STOPS.items():
             with (self.stage / name).open("a", encoding="utf-8", newline="\n") as handle:
                 handle.write(STOP + stops + "\n")
+        # The verified download keeps the archive beside the unpacked files; a Linux run reads it.
+        (self.stage.parent / "release.tar.gz").write_bytes(b"fixture archive")
         (self.root / "VERSION").write_text("0.5.0\n", encoding="utf-8", newline="\n")
         (self.stage / "VERSION").write_text("0.6.0\n", encoding="utf-8", newline="\n")
         (self.stage / ".spaceworks-release.json").write_text(

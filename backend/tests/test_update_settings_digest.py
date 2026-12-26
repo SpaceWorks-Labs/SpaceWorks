@@ -9,6 +9,7 @@ import os
 import shlex
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -47,6 +48,15 @@ def test_an_update_from_the_old_organisation_name_gets_past_the_release_choice(s
     assert "Cannot snapshot the database" in result.stderr
     assert server.settings.read_bytes() == before, "nothing was applied, so nothing may be saved"
     assert "repos/SpaceWorks-Labs/SpaceWorks/" in (server.root / "curl.log").read_text(encoding="utf-8")
+
+
+def test_a_linux_server_installs_the_recovery_tools_of_the_new_release(applying):
+    """On Linux the updater installs the recovery tools from the downloaded release before it changes anything."""
+    if os.name == "nt":  # Git Bash answers "MINGW"; give the updater the answer a real server gives
+        script(applying.root / "bin" / "uname", '[[ "$*" == -s ]] && { echo Linux; exit 0; }\nexec /usr/bin/uname "$@"\n')
+    result = applying.update()
+    assert result.returncode == 0, result.stderr
+    assert NEW in (Path(applying.root / "protected-recovery" / "provisioned")).read_text(encoding="utf-8")
 
 
 def test_a_finished_update_saves_the_new_names_and_their_new_digest(server):

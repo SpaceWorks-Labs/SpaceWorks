@@ -1117,6 +1117,8 @@ def test_partial_payout_closes_only_the_unpaid_commitment(world, monkeypatch):
 
 @pytest.mark.django_db(transaction=True)
 def test_finance_income_expense_and_payout_stay_with_the_event_after_deletion(finance_bundle):
+    from django.db import transaction
+    from apps.events.services_core import lock_event_parent
     from apps.events.models import EventRegistration
     from apps.payments import ledger_api
     from apps.payments.event_payouts import eligibility_workflow, payout_workflow
@@ -1144,7 +1146,9 @@ def test_finance_income_expense_and_payout_stay_with_the_event_after_deletion(fi
         b.obligation, actor=b.actor, operation_id=cmd()["operation_id"], reason_code="event_cancelled",
     ) is None
     assert not b.obligation.hold_history.exists()
-    b.event.delete()
+    with transaction.atomic():
+        lock_event_parent(b.event, strength="update").get()  # deleting a draft holds the event before its rows
+        b.event.delete()
     assert payment.event_id_snapshot == event_id
     [row] = event_finance(b.space, event_id=event_id)
     assert (row["income"], row["expenses"], row["payouts"], row["budget_left"]) == (

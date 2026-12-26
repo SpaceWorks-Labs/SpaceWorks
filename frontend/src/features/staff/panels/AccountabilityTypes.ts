@@ -1,4 +1,7 @@
 import { t } from "@lingui/core/macro";
+
+import type { AccountabilityTruncation } from "../../../generated/api";
+
 export type Offender = {
   requester_id: number;
   /** Decision 2124: this person's active membership of the space; null for an account-only borrower. */
@@ -35,7 +38,7 @@ export type AccountabilityResponse = {
   overdue: Overdue[];
   restrictions: Restriction[];
   problem_reports: ProblemReport[];
-  truncated: { repeat_offenders: boolean; overdue: boolean; problem_reports: boolean };
+  truncated: AccountabilityTruncation;
 };
 export type TriageOutcome = "no_issue" | "damaged" | "missing" | "needs_fix";
 

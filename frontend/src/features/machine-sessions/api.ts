@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import type { SessionRefusal as ApiSessionRefusal } from "../../generated/api";
 import { memberRequest, staffRequest, StructuredApiError } from "../../lib/api";
 
 /** Lane L23 (#158): metered machine sessions. Server values only; no money is computed here. */
@@ -24,7 +25,7 @@ export type StaffSession = MemberSession & {
 };
 
 /** `quiz_id` comes with `machine_quiz_required`: the test to take, or null when this person cannot take it now. */
-export type SessionRefusal = { code: string; detail: string; quiz_id?: number | null; quiz_title?: string | null };
+export type SessionRefusal = Omit<ApiSessionRefusal, "certifications">;
 export type SessionPreview = {
   /** Optional: lets the start sheet show the type's training notes. */
   machine_type_id?: number; machine_id: number; machine_name: string; machine_type_name: string; machine_status: string; billing: boolean;

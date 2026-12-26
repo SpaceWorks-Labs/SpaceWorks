@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import type { DirectLoanDue } from "../../../generated/api";
 import { Field } from "../../../components/ui";
 import { formatZonedDateTime, isoToWallTime, knownZone, otherZone } from "../../../lib/format";
 import { useStaffGet } from "../panels/shared";
@@ -16,7 +17,7 @@ function duePath(makerspaceId: number, { borrowerId, productIds, targets, contai
 /** The due time before the handout is confirmed, and the box to choose another one (persona-fx-borrowers F2, F4). */
 export function HandoutDueField({ makerspace, query, value, onChange }: { makerspace: Makerspace; query: DueQuery; value: string; onChange: (value: string) => void }) {
   const path = duePath(makerspace.id, query);
-  const due = useStaffGet<{ due_at?: string; on_site_only?: boolean }>(["direct-loan-due", makerspace.id, path], path, Boolean(query.borrowerId));
+  const due = useStaffGet<DirectLoanDue>(["direct-loan-due", makerspace.id, path], path, Boolean(query.borrowerId));
   const zone = knownZone(makerspace.timezone);
   const planned = due.data?.due_at ? formatZonedDateTime(due.data.due_at, makerspace.timezone) : "";
   return <div className="grid gap-2">

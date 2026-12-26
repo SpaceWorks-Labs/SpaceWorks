@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ListRow } from "../../../components/ui";
 import { FlowLayout } from "../../../components/layouts";
 import QrScanner from "../../../components/ui/QrScanner";
+import type { AdminRequest } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 import { featureEnabled } from "../../../lib/features";
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
@@ -64,7 +65,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
         if (check && await isOutOnLoan(makerspace.id, row.id)) return null;
         await staffRequest(`/admin/requests/${row.id}/assign-box`, { method: "POST", body: JSON.stringify({ box_code: boxCode }) });
         setBoxAssigned(true);
-        return staffRequest<{ return_due_at?: string | null }>(`/admin/requests/${row.id}/issue`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, remark: remark.trim(), asset_qr_payloads: assets, kit_checklist: kits.counts }) });
+        return staffRequest<AdminRequest>(`/admin/requests/${row.id}/issue`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, remark: remark.trim(), asset_qr_payloads: assets, kit_checklist: kits.counts }) });
       } else {
         await staffRequest(`/admin/requests/${row.id}/return`, { method: "POST", headers: keyHeader(requestReturnKey(row)), body: JSON.stringify({ evidence_id: evidence, box_code: boxCode, capture_source: captureSource, remark: remark.trim(), resolutions: finalResolutions, kit_checklist: kits.counts }) });
       }

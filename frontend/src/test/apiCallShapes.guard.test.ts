@@ -15,7 +15,7 @@ import { listApiCalls, type ApiCall } from "./apiCallShapes";
  *
  * A call to an address or method no route has fails too: that is a typing error, a doubled `/api/v1` or a removed
  * route. `apiCallShapes.baseline.json` holds what cannot be compared yet, and may only shrink:
- * - `noRoute`: "METHOD path" and why (mostly routes newer than the committed snapshot; empty those when it is regenerated);
+ * - `noRoute`: "METHOD path" and why (a route newer than the committed snapshot goes when it is regenerated);
  * - `unreadable`: calls whose address, or the part that picks the route, is only known at run time;
  * - `untyped`: how many calls promise no type (`any`, `unknown`, a raw response).
  */
@@ -25,25 +25,6 @@ const REVIEWED: Record<string, string> = {
   "features/machine-jobs/api.ts GET /member/machine-jobs": "always sends `page`, which answers a page",
   "features/staff/handover/lostAnswer.ts GET /admin/makerspace/*/active-loans": "a page; reads only `results`, which it lets be missing",
 };
-
-/**
- * Paths whose answer, or its description, changed after the committed snapshot was made; each was compared with a
- * freshly generated description on 2026-12-24. Empty this list when `openapi-schema.json` is regenerated.
- */
-const AWAITING_SNAPSHOT = new Set([
-  "/admin/card-designs/*/asset-library", "/admin/card-designs/*/holders", "/admin/events/*/judge-assignments/",
-  "/admin/events/*/eligible-members/",
-  "/admin/id-programmes/*/cards", "/admin/makerspace/*/consumables", "/admin/makerspace/*/hosting-invoices",
-  "/admin/makerspace/*/kiosk-stations/", "/admin/makerspace/*/payments/area-queue",
-  "/admin/makerspaces/*/card-templates", "/admin/makerspaces/*/erasure-requests",
-  "/admin/makerspaces/*/invitation-requests", "/admin/makerspaces/*/machine-service/requests",
-  "/admin/makerspaces/*/machine-service/typed-manual-usage", "/admin/makerspaces/*/machine-sessions",
-  "/admin/makerspaces/*/member-import-reviews",
-  "/admin/makerspaces/*/member-cards", "/admin/makerspaces/*/memberships", "/admin/makerspaces/*/my-jobs",
-  "/admin/makerspaces/*/shop/cash-sessions/", "/admin/makerspaces/*/shop/movements/",
-  "/admin/makerspaces/*/shop/products/", "/admin/makerspaces/*/staff-cards", "/admin/shop/orders/*/receipt/",
-  "/auth/devices", "/member/makerspaces/*/guest-passes", "/public/m/*/shop/products/",
-]);
 
 let calls: ApiCall[] = [];
 let answersFor: ReturnType<typeof describeAnswers>;
@@ -80,11 +61,11 @@ it("expects from every endpoint the kind of answer it gives", () => {
     const found = (unreadable(call, answersFor) ? [] : answersFor(call)).map(operation => mismatch(call, operation.kinds));
     return found.length && found.every(Boolean) ? [{ call, key: `${call.file} ${call.method} ${call.path}`, why: found[0] }] : [];
   });
-  const open = wrong.filter(({ call, key }) => !REVIEWED[key] && !AWAITING_SNAPSHOT.has(call.path));
+  const open = wrong.filter(({ key }) => !REVIEWED[key]);
   expect([...new Set(open.map(({ call, key, why }) => `${key} (line ${call.line}): ${why}`))]).toEqual([]);
   // An exception that is no longer needed would hide the next mistake on that path.
-  const needed = new Set(wrong.flatMap(({ call, key }) => [key, call.path]));
-  expect([...Object.keys(REVIEWED), ...AWAITING_SNAPSHOT].filter(entry => !needed.has(entry)), "remove these exceptions").toEqual([]);
+  const needed = new Set(wrong.map(({ key }) => key));
+  expect(Object.keys(REVIEWED).filter(entry => !needed.has(entry)), "remove these exceptions").toEqual([]);
 });
 
 describe("the comparison", () => {

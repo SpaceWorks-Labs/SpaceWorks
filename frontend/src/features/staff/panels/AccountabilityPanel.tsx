@@ -133,7 +133,8 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
         {on("restricted") ? <>{heading(t`Restricted`)}{section === "restricted" ? restoreHint : null}{data?.restrictions.map(row => <ListRow key={row.requester_id} title={row.username}
           identity={{ kind: "avatar", name: row.username, seed: String(row.requester_id) }}
           meta={row.restriction_reason ? t`Reason: ${ph({ restrictionReason: row.restriction_reason })}` : t`No reason recorded`} right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
-            {isSuperadmin ? <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => { restore.reset(); setRestoreTarget({ requester_id: row.requester_id, username: row.username }); }}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access…`}</button> : null}</div>} />)}</> : null}
+            {isSuperadmin ? <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => { restore.reset(); setRestoreTarget({ requester_id: row.requester_id, username: row.username }); }}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access…`}</button> : null}</div>} />)}
+          {data?.truncated.restrictions ? <p className="text-sm text-muted">{t`Showing only some of the restricted people, in name order.`}</p> : null}</> : null}
       </> }} detail={<>
         <ConfirmDialog open={restoreTarget !== null} title={t`Restore access for ${ph({ name: restoreTarget?.username ?? "" })}?`} message={t`They will be able to make requests again in every space.`}
           confirmLabel={t`Restore access`} pending={restore.isPending} error={restore.error} onCancel={() => { restore.reset(); setRestoreTarget(null); }}

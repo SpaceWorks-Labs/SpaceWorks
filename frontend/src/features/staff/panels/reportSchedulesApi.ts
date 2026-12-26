@@ -1,43 +1,25 @@
 import { t } from "@lingui/core/macro";
+import type { ReportDelivery as ApiReportDelivery, ReportSchedule as ApiReportSchedule } from "../../../generated/api";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import type { NotificationDestination } from "../notificationDestinationTypes";
 
-// Hand-written mirrors of `apps/operations/serializers_report_schedules.py`; replace with
-// the generated types once the OpenAPI snapshot is regenerated.
-export type ReportDelivery = {
-  id: number;
-  status: string;
-  error: string;
-  created_at: string;
-  expires_at: string | null;
-  download_url: string | null;
-  download_withheld?: "" | "window_needed" | "built_with_other_access";
-};
+export type ReportDelivery = ApiReportDelivery;
 
-export type ReportSchedule = {
-  id: number;
-  makerspace: number;
+/** The API marks a field with a default as optional, for the requests; an answer always carries it. */
+export type ReportSchedule = Pick<ApiReportSchedule, "id" | "makerspace" | "last_run_at" | "last_delivery" | "created_by" | "created_at" | "updated_at">
+  & Partial<Pick<ApiReportSchedule, "blocked_reason" | "can_take_over" | "take_over_drops" | "holds_names">> & {
   report_key: string;
   filters: { window_days?: number; period?: "previous_month"; start?: string; end?: string; status?: string; subject_type?: string; months?: number };
   grain: string;
   format: "csv" | "xlsx";
   cadence: "daily" | "weekly" | "monthly";
   next_run_at: string;
-  last_run_at: string | null;
   is_active: boolean;
   destination: number | null;
   recipient_emails: string[];
   condition?: { non_empty?: boolean; metric?: string; operator?: string; value?: string; currency?: string };
   recipient_roles?: string[];
   recipient_actions?: string[];
-  created_by: number | null;
-  created_at: string;
-  updated_at: string;
-  last_delivery: ReportDelivery | null;
-  blocked_reason?: string;
-  can_take_over?: boolean;
-  take_over_drops?: string[];
-  holds_names?: boolean;
 };
 
 export type ReportScheduleInput = {

@@ -10,7 +10,7 @@ const report = { overdue: [], problem_reports: [], restrictions: [],
   repeat_offenders: [{ requester_id: 5, username: "Ada", access_status: "active", damaged: 1, missing: 0,
     total_issues: 1, total_quantity: 1, restriction_reason: "" }],
   anonymous_accountability: { damaged: 1, missing: 1, total_issues: 2, total_quantity: 2 },
-  truncated: { overdue: false, problem_reports: false, repeat_offenders: false } };
+  truncated: { overdue: false, problem_reports: false, repeat_offenders: false, restrictions: false } };
 describe("accountability tabs", () => {
   it("retains anonymous incidents and requires a reason before restriction", async () => {
     staffRequest.mockResolvedValue(report);
@@ -54,5 +54,20 @@ describe("accountability tabs", () => {
     show(true);
     expect(await screen.findByText("Ada")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Pause the membership of Ada" })).toBeNull();
+  });
+  // wire-types: the server cuts this list too, and only this list did not say so.
+  it("says when the list of restricted people is cut", async () => {
+    const restrictions = [{ requester_id: 8, username: "Bo", access_status: "restricted", restriction_reason: "" }];
+    const show = (cut: boolean) => {
+      staffRequest.mockResolvedValue({ ...report, restrictions, truncated: { ...report.truncated, restrictions: cut } });
+      return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>
+        <AccountabilityPanel makerspace={{ id: 7, slug: "forge" } as Makerspace} isSuperadmin /></MemoryRouter></QueryClientProvider>);
+    };
+    const whole = show(false);
+    expect(await screen.findByText("Bo")).toBeVisible();
+    expect(screen.queryByText(/only some of the restricted people/)).toBeNull();
+    whole.unmount();
+    show(true);
+    expect(await screen.findByText("Showing only some of the restricted people, in name order.")).toBeVisible();
   });
 });

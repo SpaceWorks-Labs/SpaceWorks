@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import type { WalkInContactConfirmed } from "../../generated/api";
 import { publicV1Request } from "../../lib/api";
 import { useNoReferrer } from "./useNoReferrer";
 
@@ -23,7 +24,7 @@ function takeToken() {
 export function ConfirmContactPage() {
   useNoReferrer();
   const [token] = useState(takeToken);
-  const confirm = useMutation({ mutationFn: () => publicV1Request<{ space: string }>("/auth/walk-in-contact/confirm", {
+  const confirm = useMutation({ mutationFn: () => publicV1Request<WalkInContactConfirmed>("/auth/walk-in-contact/confirm", {
     method: "POST", body: JSON.stringify({ token }) }), onSuccess: () => { held = ""; } });
   const home = { label: t`Go to the start page`, href: "/" };
   if (!token) return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "warn" }} title={t`This link is incomplete`}

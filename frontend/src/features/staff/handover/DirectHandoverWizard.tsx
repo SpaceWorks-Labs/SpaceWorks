@@ -6,6 +6,7 @@ import { FlowLayout } from "../../../components/layouts";
 import { Callout, type Action } from "../../../components/ui";
 import type { ReactNode } from "react";
 import QrScanner from "../../../components/ui/QrScanner";
+import type { DirectLoan } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 import { featureEnabled } from "../../../lib/features";
 import { parseIntegerDraft } from "../../../lib/integerDraft";
@@ -73,7 +74,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   const issue = useMutation({
     mutationFn: ({ check }: { check?: boolean }) => {
       if (!ready && !check) throw new Error(t`Choose a borrower and eligible tools, then upload an issue photo.`);
-      return staffRequest<{ id: number; due_at?: string | null }>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", headers: keyHeader(handoutKey.current()), body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts, ...(due ? { due_at: typedInstant(due, makerspace.timezone) } : {}) }) });
+      return staffRequest<DirectLoan>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", headers: keyHeader(handoutKey.current()), body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts, ...(due ? { due_at: typedInstant(due, makerspace.timezone) } : {}) }) });
     },
     onError: error => { handoutKey.settle(error); if (answerLost(error)) void client.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] }); },
     onSuccess: result => { handoutKey.settle(); setReceipt({ id: result.id, due: result.due_at, at: formatZonedDateTime(new Date(), makerspace.timezone), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${ph({ containerLabel: container.label })}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`), ...payloads.map(payload => scanned[payload] ?? payload)] }); setStep(3); void invalidateInventoryViews(client, makerspace.id, makerspace.slug);

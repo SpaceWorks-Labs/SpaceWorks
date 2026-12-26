@@ -35,7 +35,16 @@ ALL_TRACKS_ALLOWLIST = ("backup/", "tenant_migration/", "data_export/", "makersp
                         # Presence, never authority (decision 63): a person's own showcase-image key is vetted against
                         # their relation to the space (sibling of profile_images), and the own-application export
                         # (CEN-AE defect 3) only asks whether the caller has ANY row in the space before it exports.
-                        "makerspaces/showcase_images.py", "makerspaces/views_admission.py")
+                        "makerspaces/showcase_images.py", "makerspaces/views_admission.py",
+                        # Which spaces to lock before a person's tracks change, and which spaces' logs hold the receipt
+                        # of a password a superadmin reset. Neither grants anything.
+                        "accounts/transition_services.py", "admin_api/services_user_access.py",
+                        # A name search in the log: either track names a person, rbac and the name rule then narrow it.
+                        "audit/person_filter.py",
+                        # A person is at the event as member or as staff: active rows of either track, presence only.
+                        "events/person_admission.py",
+                        # Locks every row that carries the actor's authority in the one space before a payout step.
+                        "payments/event_payouts/transactions.py")
 
 
 def test_default_manager_and_reverse_relations_are_community_only():

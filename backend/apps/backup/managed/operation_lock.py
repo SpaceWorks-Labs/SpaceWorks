@@ -5,6 +5,7 @@ import time
 
 from config.cloud_database import connect_database, database_spec
 from config.cloud_database.guards import TransactionGuard
+from config.cloud_database.session import SessionLost
 
 
 # One documented, deployment-database-wide key for every archive/import contender.
@@ -20,7 +21,7 @@ def managed_operation_lock(*, blocking=False, timeout=30, environ=None):
 
     source = os.environ if environ is None else environ
     spec = database_spec(source.get("DATABASE_URL", ""), managed=True, environ=source)
-    body_error = None
+    body_error, guard_lost = None, False
     try:
         with connect_database(spec) as database:
             assert_binding(database, deployment_id(source))
@@ -40,7 +41,11 @@ def managed_operation_lock(*, blocking=False, timeout=30, environ=None):
             except BaseException as exc:
                 body_error = exc
             finally:
-                guard.assert_valid()
+                try:
+                    guard.assert_valid()
+                except SessionLost:
+                    guard_lost = True
+                    raise
                 with database.cursor() as cursor:
                     cursor.execute("SELECT pg_advisory_unlock(%s, %s)", list(OPERATION_KEY))
                     if cursor.fetchone()[0] is not True:
@@ -50,5 +55,7 @@ def managed_operation_lock(*, blocking=False, timeout=30, environ=None):
     except Exception:
         raise OperationLockUnavailable("Managed operation exclusion was lost or unavailable.") from None
     finally:
-        if body_error is not None:
+        # The body's own failure passes through. A loss of this guard is the exception: it stays
+        # OperationLockUnavailable, which is what every caller of the operation lock handles.
+        if body_error is not None and not (isinstance(body_error, SessionLost) and guard_lost):
             raise body_error

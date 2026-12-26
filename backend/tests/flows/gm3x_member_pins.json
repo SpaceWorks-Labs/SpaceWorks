@@ -90,8 +90,8 @@
     "not_found"
    ],
    "live": [
-    404,
-    "feature_disabled"
+    400,
+    null
    ],
    "unknown": [
     404,
@@ -104,8 +104,8 @@
     "not_found"
    ],
    "live": [
-    404,
-    "feature_disabled"
+    400,
+    "invalid"
    ],
    "unknown": [
     404,

@@ -5,12 +5,17 @@ import { StaffApi, blockThirdParty, staffConsole } from "./r2";
 
 declare const process: { env: Record<string, string | undefined> };
 
-// UX-D (1.0.0 UI/UX audit, scope 1): the superadmin's platform journeys. The seed has no known superadmin
-// password, so these run when the stack provides one (E2E_SUPERADMIN_USERNAME / E2E_SUPERADMIN_PASSWORD)
-// and skip with that reason otherwise. Nothing here archives, purges or pauses the shared seed space:
-// destructive steps stop at their confirmation and are cancelled, which is the refusal path under test.
+// UX-D (1.0.0 UI/UX audit, scope 1): the superadmin's platform journeys. They run as the platform account of
+// `seed_e2e --overlap` (playwright.config.ts) or E2E_SUPERADMIN_*, and FAIL without one. Nothing here archives,
+// purges or pauses the shared seed space: destructive steps stop at their confirmation and are cancelled, which is
+// the refusal path under test.
 
 const SUPERADMIN = { username: process.env.E2E_SUPERADMIN_USERNAME ?? "", password: process.env.E2E_SUPERADMIN_PASSWORD ?? "" };
+
+function needSuperadmin() {
+  expect(Boolean(SUPERADMIN.username && SUPERADMIN.password),
+    "No platform account: seed with `manage.py seed_e2e --overlap` (scripts/dev.sh e2e does) or set E2E_SUPERADMIN_USERNAME and E2E_SUPERADMIN_PASSWORD.").toBe(true);
+}
 
 async function platformSignIn(page: Page, path: string) {
   await page.goto(`${path}${path.includes("?") ? "&" : "?"}context=platform`);
@@ -30,7 +35,7 @@ test.beforeEach(async ({ page }) => { await blockThirdParty(page); });
 for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 }]) {
   test.describe(`platform console at ${viewport.width}px`, () => {
     test.use({ viewport });
-    test.skip(!SUPERADMIN.username || !SUPERADMIN.password, "set E2E_SUPERADMIN_USERNAME and E2E_SUPERADMIN_PASSWORD to run the platform journeys");
+    test.beforeEach(needSuperadmin);
 
     test("Spaces: health cards, Create space, and a lifecycle action that is confirmed before anything happens", async ({ page }) => {
       await platformSignIn(page, "/admin/platform-spaces");
@@ -98,7 +103,7 @@ test("a Space Manager cannot reach the platform console, and is told so instead 
 });
 
 test("the two-key archive: a Space Manager's request waits for the platform, and a decline needs a note", async ({ page, request }) => {
-  test.skip(!SUPERADMIN.username || !SUPERADMIN.password, "set E2E_SUPERADMIN_USERNAME and E2E_SUPERADMIN_PASSWORD to run the platform journeys");
+  needSuperadmin();
   const staff = await StaffApi.open(request);
   const asked = await staff.call("POST", `/admin/makerspace/${staff.makerspaceId}/archive-requests`, { reason: "UX-D e2e: please decline" }, false);
   test.skip(asked.status >= 400 && asked.status !== 409, `archive requests are refused here (${asked.status})`);

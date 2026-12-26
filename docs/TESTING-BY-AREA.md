@@ -97,9 +97,9 @@ Leaving **areas** empty runs the full suite.
 
 | Event | Runs |
 | --- | --- |
-| push to `dev`; pull request into `dev` or `main` | quick: affected tests and the always-run set |
+| push to `dev`; pull request into `dev`; **draft** pull request into `main` | quick: affected tests and the always-run set |
 | nightly, 02:00 IST | full, on `dev`; skipped when those files already passed a full run |
-| pull request with the label `full-tests` (also when the label is added); **Run workflow** without areas | full |
+| pull request into `main` that is not a draft; any pull request marked ready for review; label `full-tests` (also when added); **Run workflow** without areas | full |
 
 `schedule` and **Run workflow** are read from the default branch, so both start working only after `tests.yml`
 is on `main` (the 1.0.0 merge). The label works before that; create the label `full-tests` once in the repository.
@@ -116,8 +116,13 @@ guards) is one more part; the web runs `vitest related` on the changed files plu
 
 The run becomes a full run by itself when the base is missing or not an ancestor, when shared code or the test
 setup changed (settings, requirements, Dockerfile, conftest, areas, lock, permission and tenancy modules, the
-selector, the workflow), or when more than 2000 test files are affected. So a pull request that carries a whole
-release from `dev` into `main` runs full on every push to it.
+selector, the workflow), or when more than 2000 test files are affected. A draft pull request into `main` is the
+exception: it then runs only the always-run set (each push to `dev` has its own run). Open the release pull
+request as a draft, and mark it ready when you want the full run.
+
+**The test image** is built once per run into the GitHub Actions layer cache (`.github/actions/test-image`, keyed
+on the Dockerfile, requirements and font scripts) and loaded by every part. When the cache misses or fails, the
+part builds it as before. Release builds install their OS packages afresh and do not read this cache.
 
 **A quick run does not cover:** the two heavy census files (role matrix D07, factory D02); migration-rewind tests
 unless a migration or their own code changed; tombstone tests unless selected; tests that reach a change only

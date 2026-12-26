@@ -97,6 +97,7 @@ def test_no_change_selects_nothing(backend):
     "backend/tests/conftest.py", "backend/tests/areas.py", "backend/apps/accounts/rbac_actions.py",
     "backend/apps/core/lock_order.py", "backend/apps/makerspaces/guards.py", "scripts/dev.sh",
     "scripts/affected_tests.py", "scripts/ci/always_run.txt", ".github/workflows/tests.yml",
+    ".github/actions/test-image/action.yml",
 ])
 def test_shared_code_and_the_test_setup_mean_the_full_run(path):
     assert selector.backend_selection([path]) is None

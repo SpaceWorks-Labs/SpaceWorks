@@ -31,8 +31,8 @@ def report(mode: str, reason: str, summary: dict, needs: dict, bad: list[str]) -
         lines.append(f"- {name}: {value}")
     lines += [f"- {name}: {job.get('result')}" for name, job in needs.items()]
     if mode in ("quick", "areas"):
-        lines += ["", "**The full suite did NOT run.** Add the label `full-tests` to the pull request "
-                      "before a merge into main."]
+        lines += ["", "**The full suite did NOT run.** Mark the pull request ready for review or add the "
+                      "label `full-tests` before a merge into main."]
     if summary.get("left_out"):
         lines += ["", "Affected but only run by the full suite: " + ", ".join(summary["left_out"])]
     if mode == "skip":

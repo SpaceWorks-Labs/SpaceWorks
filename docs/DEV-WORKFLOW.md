@@ -275,7 +275,7 @@ Run tests locally before pushing (`.githooks/pre-push`; `./scripts/dev.sh hooks`
 `./scripts/dev.sh affected` for everyday changes, and `./scripts/dev.sh test`, `npm test` and
 `./scripts/dev.sh e2e` as the full regression before a release. GitHub Actions also runs the committed
 suites in `.github/workflows/tests.yml`: a quick run (affected tests and the always-run guards) on pushes to `dev`
-and on PRs into `main`/`dev`, and the full run nightly, for a PR labelled `full-tests` and by hand (decision 2385;
+on PRs into `dev` and on draft PRs into `main`, and the full run nightly, for a ready PR into `main`, a PR labelled `full-tests` and by hand (decision 2385;
 [Testing by area](TESTING-BY-AREA.md)). The full run has the backend suite in 24 shards (each must fit
 GitHub's 4-hour job limit; 8 did not), the migration-rewind tests one file per job (three per process were
 OOM-killed), the two slowest census files (role matrix D07, factory D02) one per job (decision 1589), and the tombstone profile, all through the same isolated `scripts/dev.sh test` runner, plus the

@@ -73,6 +73,11 @@ def history(monkeypatch):
     ({"EVENT_NAME": "pull_request", "PR_BASE_SHA": "a" * 40, "PR_HEAD_SHA": "head", "PR_LABELS": "[]"}, "quick"),
     ({"EVENT_NAME": "pull_request", "PR_LABELS": '["bug","full-tests"]'}, "full"),
     ({"EVENT_NAME": "pull_request", "PR_LABELS": "[]"}, "full"),  # no base commit
+    ({"EVENT_NAME": "pull_request", "PR_BASE_REF": "main", "PR_DRAFT": "true", "PR_BASE_SHA": "a" * 40,
+      "PR_HEAD_SHA": "head"}, "quick"),
+    ({"EVENT_NAME": "pull_request", "PR_BASE_REF": "main", "PR_DRAFT": "false"}, "full"),
+    ({"EVENT_NAME": "pull_request", "PR_BASE_REF": "main", "PR_DRAFT": "true", "PR_LABELS": '["full-tests"]'}, "full"),
+    ({"EVENT_NAME": "pull_request", "PR_BASE_REF": "dev", "PR_ACTION": "ready_for_review"}, "full"),
     ({"EVENT_NAME": "schedule"}, "full"),
     ({"EVENT_NAME": "workflow_dispatch", "INPUT_AREAS": ""}, "full"),
     ({"EVENT_NAME": "workflow_dispatch", "INPUT_AREAS": "events"}, "areas"),
@@ -152,6 +157,28 @@ def test_too_much_or_shared_becomes_the_full_run(monkeypatch):
     assert (matrices, "backend/config/settings.py" in why) == (None, True)
 
 
+def test_a_draft_into_main_with_shared_changes_stays_quick_with_the_guards(history, monkeypatch):
+    monkeypatch.setattr(plan_tests.affected_tests, "backend_selection", lambda files: None)
+    monkeypatch.setattr(plan_tests.affected_tests, "SHARED", re.compile("."))
+    env = {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "a" * 40, "PR_HEAD_SHA": "head", "PR_DRAFT": "true"}
+    result = plan_tests.plan({**env, "PR_BASE_REF": "main"})
+    assert (result["mode"], [row["label"] for row in result["backend"]]) == ("quick", ["guards"])
+    assert (result["web"], result["heavy"]) == ([], False)
+    assert plan_tests.plan({**env, "PR_BASE_REF": "dev"})["mode"] == "full"
+
+
+def test_the_parts_load_the_shared_image_and_still_run_without_it():
+    for name in ("backend", "backend-heavy", "backend-migrations", "backend-tombstone"):
+        assert JOBS[name]["needs"] == ["plan", "test-image"], name
+        assert JOBS[name]["if"].startswith("${{ !cancelled() && needs.plan.result == 'success'"), name
+        assert any(step.get("uses") == "./.github/actions/test-image" for step in JOBS[name]["steps"]), name
+    action = yaml.safe_load((ROOT / ".github/actions/test-image/action.yml").read_text(encoding="utf-8"))
+    builds = [step for step in action["runs"]["steps"] if "uses" in step]
+    assert all(step["continue-on-error"] and re.search(r"@[0-9a-f]{40}$", step["uses"]) for step in builds)
+    inputs = re.search(r"local inputs=\(([^)]*)\)", (ROOT / "scripts/dev.sh").read_text(encoding="utf-8"))[1]
+    assert f"cat {inputs} | sha256sum" in action["runs"]["steps"][0]["run"]
+
+
 def test_rewinds_get_one_file_each_and_shared_web_config_runs_all_web_shards(monkeypatch):
     _, slices = parts.full_parts()
     rewinds = [f for part in slices for f in part][:3]
@@ -189,7 +216,7 @@ def test_a_quick_summary_says_the_full_suite_did_not_run():
 
 
 def test_workflow_triggers_verdicts_and_permissions():
-    assert TRIGGERS["pull_request"]["types"] == ["opened", "synchronize", "reopened", "labeled"]
+    assert TRIGGERS["pull_request"]["types"] == ["opened", "synchronize", "reopened", "labeled", "ready_for_review"]
     assert TRIGGERS["push"]["branches"] == ["dev"] and TRIGGERS["schedule"]
     assert WORKFLOW["permissions"] == {"contents": "read"}
     assert JOBS["plan"]["permissions"] == {"contents": "read", "actions": "read"}
@@ -197,7 +224,7 @@ def test_workflow_triggers_verdicts_and_permissions():
     for job in ("result", "full-suite"):
         assert set(JOBS[job]["needs"]) == suites
         assert JOBS[job]["if"] == "${{ always() }}"
-    assert set(tests_result.FULL_JOBS) == suites - {"areas"}
+    assert set(tests_result.FULL_JOBS) == suites - {"areas", "test-image"}
     assert "'full suite'" in JOBS["full-suite"]["name"]
 
 
@@ -205,6 +232,6 @@ def test_actions_are_pinned_jobs_time_out_and_no_event_value_reaches_a_shell():
     for name, job in JOBS.items():
         assert job["timeout-minutes"], name
         for step in job["steps"]:
-            if "uses" in step:
+            if "uses" in step and not step["uses"].startswith("./"):
                 assert re.search(r"@[0-9a-f]{40}$", step["uses"]), step["uses"]
             assert "${{" not in step.get("run", "").replace("${{ matrix.", ""), (name, step.get("name"))

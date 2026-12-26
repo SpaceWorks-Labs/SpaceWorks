@@ -45,7 +45,7 @@ SHARED = re.compile(
     r"|admin_api/permissions|audit/services|tenant_migration/gate_|tenant_rls/|separability/))"
     r"|scripts/(dev\.sh$|affected_tests\.py$|minio-public-policy\.sh$|ci/(plan_tests\.py|test_parts\.py"
     r"|tests_result\.py|always_run\.txt)$)"
-    r"|\.github/workflows/tests\.yml$)"
+    r"|\.github/(workflows/tests\.yml$|actions/test-image/))"
 )
 APP_WIDE = re.compile(r"^(models|migrations|apps|views|urls|serializers|permissions|admin)(\.py$|/)")
 IMPORT = re.compile(r"^\s*(?:from\s+(apps(?:\.\w+)*)\s+import\s+([^#\n]+)|import\s+(apps(?:\.\w+)+))", re.M)

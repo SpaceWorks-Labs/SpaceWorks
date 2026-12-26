@@ -4,8 +4,8 @@ name: Tests
 # Checks (checks.yml) stays the fast required gate; this workflow runs the test suites.
 #
 # What runs (decision 2385; docs/TESTING-BY-AREA.md):
-#   push to dev, pull request into dev or main: quick (the affected tests and the always-run guards)
-#   nightly schedule (on dev), pull request labelled `full-tests`, run by hand without areas: full
+#   push to dev, pull request into dev, draft pull request into main: quick (affected tests and guards)
+#   nightly schedule (on dev), ready pull request into main, label `full-tests`, run by hand without areas: full
 # The `plan` job (scripts/ci/plan_tests.py) decides and hands every other job its matrix.
 # `tests result` always reports. `full suite` exists only in a full run and is the proof for a merge into main.
 #
@@ -19,8 +19,8 @@ on:
     branches:
       - main
       - dev
-    # `labeled` so that adding `full-tests` starts the full run without a new commit.
-    types: [opened, synchronize, reopened, labeled]
+    # `labeled` and `ready_for_review` so that either starts the full run without a new commit.
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   push:
     branches:
       - dev
@@ -87,13 +87,37 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_BASE_REF: ${{ github.base_ref }}
           INPUT_AREAS: ${{ inputs.areas }}
           GH_TOKEN: ${{ github.token }}
         run: python scripts/ci/plan_tests.py
 
-  backend:
+  # One build of the test image fills the layer cache; the parts load it from there instead of each installing
+  # packages and fetching fonts. A miss or a cache error only means a part builds its own, as before.
+  test-image:
     needs: plan
-    if: ${{ needs.plan.outputs.backend != '[]' }}
+    if: >-
+      ${{ needs.plan.outputs.backend != '[]' || needs.plan.outputs.rewinds != '[]' ||
+      needs.plan.outputs.heavy == 'true' || needs.plan.outputs.tombstone == 'true' }}
+    name: test image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
+
+      - uses: ./.github/actions/test-image
+        with:
+          save: "true"
+
+  backend:
+    needs: [plan, test-image]
+    # Not success(): the parts run even when the image job did not.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.backend != '[]' }}
     name: backend tests (${{ matrix.label }})
     runs-on: ubuntu-latest
     # Shard 7 reached only 45% in 240 min on f76629bd3 (one file ran ~10 min per percent; decision 1508). 350 stays
@@ -109,6 +133,8 @@ jobs:
           persist-credentials: false
           ref: ${{ needs.plan.outputs.ref }}
 
+      - uses: ./.github/actions/test-image
+
       # Full run: shard INDEX of the files on disk. Quick run: the files the plan listed.
       - name: Pick this part's test files
         env:
@@ -123,8 +149,9 @@ jobs:
         run: bash scripts/dev.sh test -v --durations=40 @.ci-shard-tests.txt
 
   backend-heavy:
-    needs: plan
-    if: ${{ needs.plan.outputs.heavy == 'true' }}
+    needs: [plan, test-image]
+    # Not success(): the parts run even when the image job did not.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.heavy == 'true' }}
     name: backend tests (heavy ${{ matrix.slice }}/2)
     runs-on: ubuntu-latest
     # The two slowest files run alone (decision 1589): round-robin put the role-matrix census (~3-4 h by itself)
@@ -145,14 +172,17 @@ jobs:
           persist-credentials: false
           ref: ${{ needs.plan.outputs.ref }}
 
+      - uses: ./.github/actions/test-image
+
       - name: Run the file in the isolated test runner
         env:
           TEST_FILE: ${{ matrix.file }}
         run: bash scripts/dev.sh test -v --durations=40 "$TEST_FILE"
 
   backend-migrations:
-    needs: plan
-    if: ${{ needs.plan.outputs.rewinds != '[]' }}
+    needs: [plan, test-image]
+    # Not success(): the parts run even when the image job did not.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.rewinds != '[]' }}
     name: backend tests (migration rewinds ${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -165,6 +195,8 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ needs.plan.outputs.ref }}
+
+      - uses: ./.github/actions/test-image
 
       # Tests that drive MigrationExecutor rewind the schema across dozens of migrations (Django rebuilds the
       # project state per step: minutes and gigabytes each). One file per job: a rewind replays the whole
@@ -197,8 +229,9 @@ jobs:
         run: bash scripts/dev.sh test -q -o faulthandler_timeout=0 @.ci-deep-slice.txt
 
   backend-tombstone:
-    needs: plan
-    if: ${{ needs.plan.outputs.tombstone == 'true' }}
+    needs: [plan, test-image]
+    # Not success(): the parts run even when the image job did not.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.tombstone == 'true' }}
     name: backend tests (tombstone profile)
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -207,6 +240,8 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ needs.plan.outputs.ref }}
+
+      - uses: ./.github/actions/test-image
 
       # tests/tombstone is a separate pytest process with apps actually removed (see its conftest.py), so it
       # cannot share a shard with the all-active suite. The variable must be set before Django imports settings.
@@ -330,7 +365,7 @@ jobs:
 
   result:
     name: tests result
-    needs: [plan, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
+    needs: [plan, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -352,7 +387,7 @@ jobs:
   # required check would count as passed).
   full-suite:
     name: ${{ needs.plan.outputs.mode == 'full' && 'full suite' || 'full suite not requested' }}
-    needs: [plan, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
+    needs: [plan, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

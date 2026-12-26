@@ -99,6 +99,10 @@ def decide(env: dict) -> tuple[str, str, list[str]]:
     if event == "pull_request":
         if FULL_LABEL in json.loads(env.get("PR_LABELS") or "[]"):
             return "full", f"the pull request carries the label {FULL_LABEL}", []
+        if env.get("PR_ACTION") == "ready_for_review":
+            return "full", "the pull request was marked ready for review", []
+        if env.get("PR_BASE_REF") == "main" and env.get("PR_DRAFT") != "true":
+            return "full", "the pull request into main is not a draft", []
         try:
             base = git("merge-base", env["PR_BASE_SHA"], env["PR_HEAD_SHA"])
             return "quick", f"pull request: changes since {base[:12]}", changes(base, env["PR_HEAD_SHA"])
@@ -142,6 +146,13 @@ def full_web() -> list[dict]:
 def always_run() -> list[str]:
     lines = (ROOT / "scripts/ci/always_run.txt").read_text(encoding="utf-8").splitlines()
     return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+def guards_only() -> dict:
+    """A draft into main whose changes call for the full run: it waits for ready-for-review or the label."""
+    guards = always_run()
+    return {"backend": [listed("guards", guards)], "rewinds": [], "heavy": False, "tombstone": False, "web": [],
+            "counts": {"affected backend files": "not selected (draft into main)", "always-run files": len(guards)}}
 
 
 def quick_matrices(changed: list[str]) -> tuple[dict | None, str]:
@@ -192,7 +203,10 @@ def plan(env: dict) -> dict:
     matrices: dict = {"backend": [], "rewinds": [], "heavy": False, "tombstone": False, "web": []}
     if mode == "quick":
         quick, why = quick_matrices(changed)
-        if quick is None:
+        draft_into_main = env.get("EVENT_NAME") == "pull_request" and env.get("PR_BASE_REF") == "main"
+        if quick is None and draft_into_main:
+            matrices, reason = guards_only(), f"draft into main, guards only although {why}; {reason}"
+        elif quick is None:
             mode, reason = "full", f"{why}; {reason}"
         else:
             matrices = quick

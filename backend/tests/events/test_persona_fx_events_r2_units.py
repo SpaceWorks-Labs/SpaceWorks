@@ -4,6 +4,7 @@ The ORM, the outbox and the module switches are replaced, so the arithmetic and 
 values. The PostgreSQL side (routes, envelopes, audit rows) is in `test_persona_fx_events_r2_db.py`.
 """
 
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone as tz
 from decimal import Decimal
 from types import SimpleNamespace
@@ -95,8 +96,9 @@ def test_a_series_notice_names_the_series_in_its_context_and_dedup_key(monkeypat
     host, partner = SimpleNamespace(pk=1, name="Host Lab"), SimpleNamespace(pk=2, name="Partner Lab")
     series = EventSeries(pk=4, title="Welding course")
     monkeypatch.setattr(EventSeries, "makerspace", host, raising=False)
-    emitted = []
+    emitted, admitted = [], []
     monkeypatch.setattr(notices, "emit", lambda **kwargs: emitted.append(kwargs))
+    monkeypatch.setattr(notices, "http_boundary_tenant_write", lambda pk: admitted.append(pk) or nullcontext())
     monkeypatch.setattr(notices, "local_link", lambda space, kind, tail="": f"/{space.pk}/{kind}/{tail}")
     users, spaces = mock.Mock(), mock.Mock()
     users.filter.return_value.order_by.return_value = [SimpleNamespace(pk=41)]
@@ -104,7 +106,7 @@ def test_a_series_notice_names_the_series_in_its_context_and_dedup_key(monkeypat
     with (mock.patch("apps.integrations.staff_notifications.staff_user_ids_for_feature", return_value=[41]),
           mock.patch.object(User, "objects", users), mock.patch.object(Makerspace, "objects", spaces)):
         notices.send_collaboration_notice.__wrapped__(series, notices.LEFT, partner.pk, 77, "77:")
-    assert len(emitted) == 1
+    assert len(emitted) == 1 and admitted == [host.pk]
     row = emitted[0]
     assert row["makerspace"] is host and row["context"] == {"series_id": 4, "collaboration_id": 77, "notice": notices.LEFT}
     assert row["dedup_key"].startswith(f"ev:{notices.SOURCE}:series-77:")

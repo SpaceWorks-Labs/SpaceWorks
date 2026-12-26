@@ -15,6 +15,7 @@ from django.utils import timezone
 from tests.tenant_migration.made_up_shapes import SHAPES
 
 ATTEMPTS = 40
+ORGANIZATION = "organizations.Organization"  # not exported: a row links to it only when a test gives one
 
 
 def _choices(field):
@@ -76,7 +77,8 @@ def _values(model, made, rng, columns):
             if row is None and not field.null:
                 raise LookupError(field.related_model._meta.label)
             # A pointer is filled as often as possible: an empty one proves nothing about the import.
-            values[field.attname] = None if row is None or (field.null and rng.random() < 0.25) else row.pk
+            empty = field.null and field.related_model._meta.label != ORGANIZATION and rng.random() < 0.25
+            values[field.attname] = None if row is None or empty else row.pk
         elif field.null and rng.random() < 0.4:
             values[field.attname] = None
         elif field.blank and not field.null and isinstance(field, (models.CharField, models.TextField)) \
@@ -104,14 +106,21 @@ def _save(label, made, rng, **columns):
     return row
 
 
-def make_rows(labels, made):
-    """Add a row to `made` for each label in order; answer {label: last refusal} for the rest."""
+def make_rows(labels, made, organization=None):
+    """Add a row to `made` for each label in order; answer {label: last refusal} for the rest.
+
+    With an `organization`, every link to one is filled. A kind the database refuses with it (one owner only:
+    a handle, card rules) is made without it in the second half of the attempts.
+    """
     refused = {}
     for label in labels:
         if label in made:
             continue
         rng = random.Random(label)
-        for _attempt in range(ATTEMPTS):
+        for attempt in range(ATTEMPTS):
+            made.pop(ORGANIZATION, None)
+            if organization is not None and attempt < ATTEMPTS // 2:
+                made[ORGANIZATION] = organization
             try:
                 with transaction.atomic():
                     row = _save(label, made, rng)
@@ -121,4 +130,5 @@ def make_rows(labels, made):
                 made[label] = row
                 refused.pop(label, None)
                 break
+    made.pop(ORGANIZATION, None)
     return refused

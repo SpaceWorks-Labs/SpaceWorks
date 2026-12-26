@@ -53,9 +53,16 @@ def any_source_file(monkeypatch):
     monkeypatch.setattr("apps.backup.storage.assert_object_absent", lambda *_args: None)
 
 
+# Decision 2374: cleared on arrival, and left out with everything that points at it.
+_CLEARED = ("payments.Sponsor", "events.EventSponsor", "events.EventVenueFee")
+_PROGRAMME = "id_programmes.IdProgramme"
+
+
 @pytest.mark.django_db(transaction=True)
-def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_source_file):  # noqa: F811
+@pytest.mark.parametrize("linked", [False, True], ids=["no-organization", "organization-linked"])
+def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_source_file, linked):  # noqa: F811
     made, refused = {}, {}
+    without = {} if linked else WITHOUT_A_MADE_UP_ROW
 
     def prepare(space, user, request):
         event = space.events.get()
@@ -65,12 +72,14 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
         # Rows sealed by a digest, or naming another row by number, are real ones.
         _published_project(event, user)
         _corrected_scan(event, event.registrations.get(), user)
+        organization = apps.get_model("organizations.Organization").objects.create(
+            name="Made up", slug="made-up-organization") if linked else None
         for label in _labels():
             if (row := apps.get_model(label)._base_manager.last()) is not None:
                 made.setdefault(label, row)
         # Both ways a command holds the keys of the space: tax and payout details take only the second.
         with prepare_tenants((space.pk,)), tenant_key_context(prepare_tenant_key(space.pk)):
-            refused.update(make_rows([label for label in _labels() if label not in WITHOUT_A_MADE_UP_ROW], made))
+            refused.update(make_rows([label for label in _labels() if label not in without], made, organization))
 
     with enabled_encryption():
         user, source = make_user("every-model"), make_space("every-model")
@@ -90,3 +99,12 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
     assert sorted(set(made) - accounted - {"accounts.User"}) == []  # people are decided one by one
     assert apps.get_model("makerspaces.Makerspace").objects.filter(pk=result.target_makerspace_id).exists()
     assert refused == {}, f"Models without a made-up row:\n{missing}"
+    if linked:
+        assert [label for label in (*_CLEARED, _PROGRAMME) if not made[label].organization_id] == []
+        case.job.refresh_from_db()
+        links = case.job.materialization_report["organization_links"]
+        assert {row["record"] for row in links["cleared"]} == set(_CLEARED)
+        assert _PROGRAMME in {row["record"] for row in links["left_out"]}
+        for label in _CLEARED:
+            rows = apps.get_model(label)._base_manager.filter(makerspace_id=result.target_makerspace_id)
+            assert rows.exists() and not rows.filter(organization__isnull=False).exists()

@@ -87,8 +87,9 @@ def test_overdue_maintenance_uses_the_spaces_local_date():
     w.space.timezone = "Pacific/Kiritimati"  # UTC+14: a different calendar day from the server's
     w.space.save(update_fields=["timezone"])
     local_today = to_local(w.space, timezone.now()).date()
-    row = MaintenanceSchedule.objects.create(machine=w.machine, description="Due yesterday locally", interval_days=7,
-                                             next_due=local_today - timedelta(days=1), created_by=w.manager)
+    # The due day itself counts (persona-fx-machines F10), so a row due today locally tells the two calendars apart.
+    row = MaintenanceSchedule.objects.create(machine=w.machine, description="Due today locally", interval_days=7,
+                                             next_due=local_today, created_by=w.manager)
     assert row in overdue_schedules(makerspace=w.space)
     assert row not in overdue_schedules(makerspace=w.space, today=local_today - timedelta(days=1))
 

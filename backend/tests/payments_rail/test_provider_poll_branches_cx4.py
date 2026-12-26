@@ -58,8 +58,11 @@ def test_native_intent_capture_uses_received_amount_and_currency(monkeypatch, st
     retrieve = Mock(return_value=sdk(PaymentIntent, status=status, amount_received=1234, currency="usd"))
     monkeypatch.setattr("apps.payments.stripe_client.retrieve_payment_intent", retrieve)
     source = NS(provider="raw")
-    assert poll.poll_checkout(payment(stripe_payment_intent_id="pi_native"), source) == (
-        poll.PolledCapture(True, "pi_native", 1234, "usd") if expected else poll.PolledCapture(False))
+    result = poll.poll_checkout(payment(stripe_payment_intent_id="pi_native"), source)
+    # The id of a payment that is still on its way is kept, so a late success finds its charge.
+    assert result == (poll.PolledCapture(True, "pi_native", 1234, "usd") if expected
+                      else poll.PolledCapture(False, "pi_native"))
+    assert result.processing is not expected
     retrieve.assert_called_once_with(source, "pi_native")
 
 

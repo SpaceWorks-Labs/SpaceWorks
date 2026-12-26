@@ -13,7 +13,10 @@ function refusal(error: unknown) {
     return t`The link was sent several times today. Check the e-mail address, or try again tomorrow.`;
   }
   if (error instanceof StructuredApiError && error.code === "account_link_not_possible") {
-    return t`An account link goes only to a walk-in with an e-mail address. Add their address first.`;
+    return t`An account link goes only to a walk-in with an e-mail address. The platform administrator can add or correct the address.`;
+  }
+  if (error instanceof StructuredApiError && error.code === "account_link_password_off") {
+    return t`Password sign-in is turned off here, so an account link would not work.`;
   }
   return t`The link could not be sent. Try again.`;
 }

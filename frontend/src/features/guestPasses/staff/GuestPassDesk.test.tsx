@@ -87,4 +87,16 @@ describe("GuestPassDesk", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Issue pass" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("visit limit");
   });
+
+  it("offers the account link for a walk-in with an e-mail address only", async () => {
+    const rows = [{ ...pass, holder_is_walk_in: true }, { ...pass, id: 12, holder_id: 6, holder_name: "Ann Account", holder_is_walk_in: false },
+      { ...pass, id: 13, holder_id: 7, holder_name: "Nora Nomail", holder_email: "", holder_is_walk_in: true }];
+    vi.mocked(staffRequest).mockImplementation(async (path: string) => path.includes("/guest-passes?")
+      ? { count: 3, next: null, previous: null, results: rows } : path.endsWith("/account-link") ? { user_id: 5, account_link_sent: true } : {});
+    show();
+    await screen.findByText("Nora Nomail");
+    fireEvent.click(screen.getByRole("button", { name: "Send account link" })); // exactly one of the three rows has it
+    expect(await screen.findByText("Link sent to grace@example.org. It works once, for 72 hours.")).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/walk-in-members/5/account-link", { method: "POST" });
+  });
 });

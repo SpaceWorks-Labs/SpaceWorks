@@ -28,7 +28,8 @@ def test_the_link_carries_the_token_in_the_fragment_on_the_space_own_address(set
 
 @pytest.fixture
 def person(monkeypatch):
-    user = SimpleNamespace(pk=7, email="walk@example.test", is_walk_in=True)
+    user = SimpleNamespace(pk=7, email="walk@example.test", is_walk_in=True, is_active=True)
+    monkeypatch.setattr(link, "password_login_enabled", lambda: True)
     monkeypatch.setattr(link, "_last_sending", lambda _user: 41)
     monkeypatch.setattr(link.User.objects, "get", lambda pk: user if pk == 7 else (_ for _ in ()).throw(link.User.DoesNotExist()))
     monkeypatch.setattr(link, "is_person", lambda _user: True)
@@ -59,3 +60,68 @@ def test_a_forged_expired_or_unknown_token_is_refused_the_same_way(person, monke
     token = link.make_token(person)
     monkeypatch.setattr(link, "MAX_AGE", -1)
     assert _refused(token) == "account_link_invalid"
+
+
+def test_password_sign_in_off_stops_the_sending_and_an_older_link(person, monkeypatch):
+    token = link.make_token(person)
+    monkeypatch.setattr(link, "password_login_enabled", lambda: False)
+    monkeypatch.setattr(link, "transition_walk_in_to_account", lambda *a, **kw: pytest.fail("the step cannot be undone"))
+    with pytest.raises(link.AccountLinkError) as caught:
+        link.send(None, SimpleNamespace(pk=3), 7, "manage_members")
+    assert caught.value.status_code == 409 and caught.value.detail["code"] == "account_link_password_off"
+    assert _refused(token) == "account_link_password_off"
+
+
+def test_a_switched_off_record_gets_no_account(person):
+    token = link.make_token(person)
+    person.is_active = False
+    assert _refused(token) == "account_link_invalid"
+
+
+@pytest.fixture
+def locked(person, monkeypatch):
+    """The row as the transition reads it under the lock; a test changes it after the first checks passed."""
+    row = SimpleNamespace(**vars(person), saved=False, set_password=lambda _password: None)
+    row.save = lambda update_fields: setattr(row, "saved", True)
+
+    def transition(_user, *, actor, credential_writer, address_proven):
+        row.is_walk_in = False
+        credential_writer(row)
+        return row
+
+    monkeypatch.setattr(link, "transition_walk_in_to_account", transition)
+    monkeypatch.setattr(link, "_has_account", lambda _address, _besides: False)
+    monkeypatch.setattr("apps.accounts.services_password_reset_confirmation.validate_recovery_password", lambda *_args: None)
+    return row
+
+
+def test_the_locked_row_is_checked_again(person, locked, monkeypatch):
+    token = link.make_token(person)
+    locked.email = "corrected@example.test"
+    assert _refused(token) == "account_link_invalid" and not locked.saved
+    locked.email, locked.is_active = person.email, False
+    assert _refused(token) == "account_link_invalid" and not locked.saved
+    locked.is_active, locked.email = True, ""  # the transition drops an address another account took
+    answers = iter([False, True])
+    monkeypatch.setattr(link, "_has_account", lambda _address, _besides: next(answers))
+    assert _refused(token) == "account_link_address_taken" and not locked.saved
+    monkeypatch.setattr(link, "_has_account", lambda _address, _besides: False)
+    locked.email = person.email
+    assert link.redeem(token, "Desk borrower account 2136!") is locked and locked.saved and locked.email_verified_at
+
+
+def test_a_sign_up_saved_in_the_same_moment_reads_as_a_taken_address(person, locked, monkeypatch):
+    def collide(*_args, **_kwargs):
+        raise link.IntegrityError('duplicate key value violates unique constraint "uniq_person_email"')
+
+    monkeypatch.setattr(link, "transition_walk_in_to_account", collide)
+    assert _refused(link.make_token(person)) == "account_link_address_taken"
+
+
+def test_the_refusals_name_only_steps_that_exist(person, locked, monkeypatch):
+    monkeypatch.setattr(link, "_has_account", lambda _address, _besides: True)
+    with pytest.raises(serializers.ValidationError) as caught:
+        link.redeem(link.make_token(person), "Desk borrower account 2136!")
+    assert str(caught.value.detail["detail"]) == (
+        "This e-mail address already has an account. Sign in with it. Your desk loans stay on the space's record; "
+        "ask the desk about them.")

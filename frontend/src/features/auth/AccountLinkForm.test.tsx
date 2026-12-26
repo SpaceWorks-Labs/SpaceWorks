@@ -35,3 +35,12 @@ it("a used or replaced link says to ask the space for a new one", async () => {
   open();
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("This link has been used or is no longer valid. Ask the space to send a new one."));
 });
+
+it.each([
+  ["account_link_address_taken", "This e-mail address already has an account. Sign in with it. Your desk loans stay on the space's record; ask the desk about them."],
+  ["account_link_password_off", "Password sign-in is turned off here, so this link cannot make an account. Ask the desk about your loans."],
+])("says what to do when the link cannot make an account (%s)", async (code, sentence) => {
+  publicV1Request.mockRejectedValue(new StructuredApiError(400, { code, detail: "x" }));
+  open();
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(sentence));
+});

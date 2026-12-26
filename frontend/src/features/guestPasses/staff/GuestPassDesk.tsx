@@ -19,6 +19,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { useQueueParams } from "../../staff/useQueueParams";
+import { WalkInAccountLink } from "../../staff/WalkInAccountLink";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const STATUSES = ["", "issued", "active", "expired", "revoked", "converted"];
@@ -84,7 +85,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
       {isRetryable(roster.error) ? <button type="button" className="desk-button" onClick={() => void roster.refetch()}>{t`Try again`}</button> : null}</div> : null}
     {roster.isSuccess && !rows.length ? <EmptyState message={status || kind || q ? t`No passes match these filters.` : t`No guest passes yet. Issue one, or let members bring guests.`} /> : null}
     <ul className="grid gap-3">
-      {rows.map((row) => <GuestPassRow key={row.id} row={row} stamping={stamping.includes(row.id)}
+      {rows.map((row) => <GuestPassRow key={row.id} makerspaceId={makerspaceId} row={row} stamping={stamping.includes(row.id)}
         onStamp={() => stamp.mutate(row.id)} onRevoke={() => { revoke.reset(); setRevoking({ pass: row, reason: "" }); }} />)}
     </ul>
     {stamp.error ? <ErrorText message={guestErrorText(stamp.error)}
@@ -115,7 +116,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
   </section>;
 }
 
-function GuestPassRow({ row, stamping, onStamp, onRevoke }: { row: StaffPass; stamping: boolean; onStamp: () => void; onRevoke: () => void }) {
+function GuestPassRow({ makerspaceId, row, stamping, onStamp, onRevoke }: { makerspaceId: number; row: StaffPass; stamping: boolean; onStamp: () => void; onRevoke: () => void }) {
   const spaceZone = useContext(StaffListContext).makerspace?.timezone; // a pass covers the space's days (space-clock-r2 F5)
   const live = row.status === "active" || row.status === "issued";
   const payment = paymentStatusLabel(row.payment_status);
@@ -135,5 +136,7 @@ function GuestPassRow({ row, stamping, onStamp, onRevoke }: { row: StaffPass; st
         : live ? <button type="button" className="desk-button min-h-11" disabled={stamping} onClick={onStamp}>{stamping ? <><BoxArt size={16} mono />{t`Recording…`}</> : t`Waiver accepted at the desk`}</button> : null}
       {live ? <button type="button" className="desk-button-ghost min-h-11" onClick={onRevoke}>{t`Withdraw pass`}</button> : null}
     </div>
+    {row.holder_is_walk_in && row.holder_email ? <div className="w-full border-t border-line">
+      <WalkInAccountLink makerspaceId={makerspaceId} userId={row.holder_id} email={row.holder_email} /></div> : null}
   </li>;
 }

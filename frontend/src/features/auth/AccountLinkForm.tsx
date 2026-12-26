@@ -14,7 +14,10 @@ function failure(error: unknown) {
     return { password: "", general: t`This link has been used or is no longer valid. Ask the space to send a new one.` };
   }
   if (error instanceof StructuredApiError && error.code === "account_link_address_taken") {
-    return { password: "", general: t`This e-mail address already has an account. Sign in with it, and ask the space to move your desk loans to it.` };
+    return { password: "", general: t`This e-mail address already has an account. Sign in with it. Your desk loans stay on the space's record; ask the desk about them.` };
+  }
+  if (error instanceof StructuredApiError && error.code === "account_link_password_off") {
+    return { password: "", general: t`Password sign-in is turned off here, so this link cannot make an account. Ask the desk about your loans.` };
   }
   return confirmationFailure(error);
 }

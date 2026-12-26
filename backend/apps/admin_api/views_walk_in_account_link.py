@@ -40,11 +40,13 @@ class WalkInAccountLinkView(APIView):
 
     @extend_schema(
         tags=["Admin memberships"], summary="Send a walk-in the link to make their own account", request=None,
-        description="For a walk-in of this space with an e-mail address (409 `account_link_not_possible` otherwise). "
+        description="For a walk-in of this space, a member or a guest-pass holder, with an e-mail address (409 "
+                    "`account_link_not_possible` otherwise; 409 `account_link_password_off` while password sign-in is off). "
                     "Mails a single-use link for 72 hours; choosing the password there makes the same person record an "
                     "account. Every earlier link ends. At most five a day per person (429 `account_link_limit`). The "
                     "answer never says whether the address has an account. Needs manage_members or issue_direct_loan; "
-                    "a person outside the actor's unit or group scope is 404. Audited as member.walk_in_account_link_sent.",
+                    "a person outside the actor's unit or group scope is 404, and a "
+                    "guest-pass holder is 404 for staff limited to a unit or group. Audited as member.walk_in_account_link_sent.",
         responses={200: WalkInAccountLinkSerializer, **ERRORS},
     )
     def post(self, request, makerspace_id, user_id):

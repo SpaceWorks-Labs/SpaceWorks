@@ -29,3 +29,12 @@ it("explains the daily limit in its own words", async () => {
   view();
   expect(await screen.findByText("The link was sent several times today. Check the e-mail address, or try again tomorrow.")).toBeVisible();
 });
+
+it.each([
+  ["account_link_not_possible", "An account link goes only to a walk-in with an e-mail address. The platform administrator can add or correct the address."],
+  ["account_link_password_off", "Password sign-in is turned off here, so an account link would not work."],
+])("says why no link can go out (%s)", async (code, sentence) => {
+  staffRequest.mockRejectedValue(new StructuredApiError(409, { code, detail: "x" }));
+  view();
+  expect(await screen.findByText(sentence)).toBeVisible();
+});

@@ -3,10 +3,12 @@
 import ast
 from copy import deepcopy
 from functools import lru_cache
+from pathlib import Path
 
 import pytest
 from django.urls import URLResolver, get_resolver
 
+import apps
 from tests.payments.fundraising_structure_cx14 import (
     CONTEXT, FENCE, NOTICE_WRAPPER, PACKAGE, dotted, inventory, resolve, service_entries, violations,
 )
@@ -42,6 +44,14 @@ SERVICES = {
     "refunds.open_return_case", "notices.notify_receipt", "notices.notify_pledge_due", "notices.notify_perk_due",
     "settlement.after_settlement", "settlement.resume_settlement", "settlement.mark_gift",
     "settlement.mark_sponsorship", "tasks.sweep_paid_donations",
+    "pledges.cancel_locked", "settlement.follow_receipt_date",
+}
+# Both finish something that already exists, so the switch must not stop them, and the row and space locks are
+# their caller's. The callers are pinned below: a new one has to be reviewed here.
+LOCKED_BY_CALLER = {
+    "pledges.cancel_locked": ("donations.pledges import cancel_locked", {"accounts/repeating_ends.py"}),
+    "settlement.follow_receipt_date": ("donations.settlement import follow_receipt_date",
+                                       {"payments/reconciliation_settlement.py"}),
 }
 
 
@@ -74,9 +84,24 @@ def test_no_unreviewed_fundraising_route_or_service_entry():
 
 
 def test_every_resolved_handler_and_service_fences_before_effects():
-    entries = set(url_entries().values()) | service_entries()
+    held = {PACKAGE + "." + name for name in LOCKED_BY_CALLER}
+    entries = (set(url_entries().values()) | service_entries()) - held
     failures = {entry: errors for entry in sorted(entries) if (errors := violations(entry))}
     assert failures == {}
+
+
+def test_paths_locked_by_their_caller_have_only_the_reviewed_callers():
+    root = Path(apps.__file__).parent
+    sources = {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in root.rglob("*.py")}
+    for name, (imported, callers) in LOCKED_BY_CALLER.items():
+        assert {path for path, source in sources.items() if imported in source} == callers, name
+    # Inside its own module a cancellation is reached only past the pledge fence and the row lock.
+    change = sources["payments/donations/pledges.py"].split("def change_pledge(")[1].split("\ndef ")[0]
+    assert change.index("require_fundraising_locked(") < change.index("select_for_update()")
+    assert change.index("select_for_update()") < change.index("cancel_locked(")
+    assert sources["payments/donations/pledges.py"].count("cancel_locked(") == 2
+    amend = sources["payments/reconciliation_settlement.py"]
+    assert amend.index('lock_makerspaces((makerspace_id,), role="write"') < amend.index("follow_receipt_date(")
 
 
 @pytest.mark.parametrize("entry,requirements", [

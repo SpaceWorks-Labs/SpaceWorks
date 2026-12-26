@@ -56,9 +56,10 @@ function LegalPageForm({ slug, scope, onDirtyChange }: { slug: LegalSlug; scope:
   const readAt = own ? page.data?.updated_at ?? null : null;
   // The operator may see the text of one language only: that one is saved or removed, not the one for every language (r5 F2).
   const language = scope.kind === "platform" && own ? { language: page.data!.language } : {};
-  const save = useMutation({ mutationFn: () => staffRequest<LegalPageBody>(path, { method: "PUT", body: JSON.stringify({ markdown: draft, expected_updated_at: readAt, ...language }) }),
+  const save = useMutation({ mutationFn: (shownAt: string | null) => staffRequest<LegalPageBody>(path, { method: "PUT", body: JSON.stringify({ markdown: draft, expected_updated_at: shownAt, ...language }) }),
     onSuccess: data => { client.setQueryData(key, data); followServer(); void refresh(); } });
-  // Removes the text that was on screen when the dialog opened: a newer one can only be removed after it was shown (r5 F2).
+  // Both dialogs remove the text that was on screen when they opened: a newer one can only be removed after it was shown
+  // (r5 F2, r6 F1).
   const reset = useMutation({ mutationFn: () => staffRequest<void>(`${path}?${new URLSearchParams({
     language: resetOf?.language ?? "", ...(resetOf?.updated_at ? { expected_updated_at: resetOf.updated_at } : {}) })}`, { method: "DELETE" }), onSuccess: () => { setConfirmReset(false); followServer(); void refresh(); } });
   const dirty = draft !== initial;
@@ -68,7 +69,7 @@ function LegalPageForm({ slug, scope, onDirtyChange }: { slug: LegalSlug; scope:
   const blankPlatform = scope.kind === "platform" && !draft.trim();
   const canSave = Boolean(page.data) && dirty && !save.isPending && !reset.isPending && !blankPlatform;
   const clearing = scope.kind === "space" && own && !draft.trim();
-  const submit = () => { if (clearing) setConfirmReset(true); else save.mutate(); };
+  const submit = () => { if (clearing) { setResetOf(page.data); setConfirmReset(true); } else save.mutate(readAt); };
   const errors = placeFieldErrors(save.error, ["markdown"]);
   return <SettingsRow label={legalTitle(slug)} htmlFor={fieldId}
     helper={scope.kind === "platform" ? t`Shown on every space that has not written its own. Markdown: # headings, lists, **bold** and links.`
@@ -103,6 +104,6 @@ function LegalPageForm({ slug, scope, onDirtyChange }: { slug: LegalSlug; scope:
         : t`Your text for this page is removed. Spaces without their own text show the default again.`}
       confirmLabel={clearing ? t`Use platform text` : t`Use the default`} tone="danger"
       pending={clearing ? save.isPending : reset.isPending} error={clearing ? save.error : reset.error} onCancel={() => setConfirmReset(false)}
-      onConfirm={() => { if (clearing) save.mutate(undefined, { onSuccess: () => setConfirmReset(false) }); else reset.mutate(); }} />
+      onConfirm={() => { if (clearing) save.mutate(resetOf?.updated_at ?? null, { onSuccess: () => setConfirmReset(false) }); else reset.mutate(); }} />
   </SettingsRow>;
 }

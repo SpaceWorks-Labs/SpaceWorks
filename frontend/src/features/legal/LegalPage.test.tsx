@@ -12,6 +12,8 @@ vi.mock("../../lib/tenant", async (original) => {
   return { ...actual, useTenant: () => ({ mode: "central" }), useTenantPath: (slug: string) => (sub = "") => actual.tenantPath("central", slug, sub) };
 });
 
+import { apiError } from "../../lib/api/errors";
+import { createQueryClient } from "../../lib/queryClient";
 import { LegalPage } from "./LegalPage";
 import { LegalPagesEditor } from "./LegalPagesEditor";
 import { splitTitle } from "./LegalMarkdown";
@@ -78,5 +80,33 @@ describe("legal pages (parity A13)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Return to the shipped default" }));
     fireEvent.click(await screen.findByRole("button", { name: "Use the default" }));
     await waitFor(() => expect(staff).toHaveBeenCalledWith("/admin/platform/legal-pages/privacy?language=en&expected_updated_at=2026-11-01T10%3A00%3A00Z", { method: "DELETE" }));
+  });
+
+  it("never lets a space remove a colleague's newer text from a dialog that was open before (screens-04 r6 F1)", async () => {
+    let live = page("Ours", "space");
+    const sent: unknown[] = [];
+    staff.mockImplementation(async (_path: string, options?: RequestInit) => {
+      if (options?.method !== "PUT") return live;
+      const body = JSON.parse(String(options.body));
+      sent.push(body.expected_updated_at);
+      if (body.expected_updated_at !== live.updated_at) throw apiError(409, { code: "stale_version", detail: "This page was changed." });
+      return live = page("Platform text", "platform");
+    });
+    render(<QueryClientProvider client={createQueryClient()}><MemoryRouter><LegalPagesEditor scope={{ kind: "space", makerspaceId: 4 }} /></MemoryRouter></QueryClientProvider>);
+    const box = await screen.findByDisplayValue("Ours");
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save page" }));
+    const opened = live.updated_at;
+    live = { ...page("A colleague's text", "space"), updated_at: "2026-11-02T10:00:00Z" };
+    const reads = () => staff.mock.calls.filter(([, options]) => !options).length;
+    for (const press of [1, 2]) {
+      const before = reads();
+      await waitFor(() => expect(screen.getByRole("button", { name: "Use platform text" })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: "Use platform text" }));
+      await waitFor(() => expect(sent).toHaveLength(press));
+      if (press === 1) await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    }
+    expect(sent).toEqual([opened, opened]);
+    expect(live.markdown).toBe("A colleague's text");
   });
 });

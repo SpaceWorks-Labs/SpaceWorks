@@ -6,7 +6,8 @@ from apps.data_export.models import DataExportJob
 BACKEND = Path(__file__).resolve().parents[2]
 def test_failure_matches_the_expected_open_state():
     source = (BACKEND / "apps/data_export/services.py").read_text(encoding="utf-8")
-    assert "filter(pk=job.pk, status=job.status)" in source
+    fence = "queryset.filter(pk=job.pk, makerspace_id=job.makerspace_id, status=job.status).update("
+    assert fence in source.split("def _fail_job(", 1)[1].split("\ndef ", 1)[0]
     assert {DataExportJob.Status.PENDING, DataExportJob.Status.RUNNING} <= set(DataExportJob.Status)
 
 

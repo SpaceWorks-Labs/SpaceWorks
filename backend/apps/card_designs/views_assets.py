@@ -2,6 +2,7 @@
 the card font library (list, prepare a family, and the font bytes the canvas loads)."""
 from collections.abc import Mapping
 
+from django.db import transaction
 from django.utils.translation import gettext
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
@@ -14,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.hardware_requests.exceptions import ErrorSerializer
 
+from apps.core.lock_order import lock_makerspaces
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.openapi_errors import errors
@@ -119,11 +121,13 @@ class CardFontPrepareView(APIView):
         family = data.get("family") if isinstance(data, Mapping) else None
         if not isinstance(family, str) or not fonts.family_weights(family):
             raise ValidationError({"family": gettext("That family is not in the card font library.")})
-        pending = font_fetch.request_family(family)
-        if pending:  # New platform-wide font rows were queued for download.
-            from apps.audit import services as audit
-            audit.record(request.user, "card_design.font_requested", makerspace=getattr(design, "makerspace", None),
-                         target=design, meta={"family": family, "weights": len(pending)})
+        with transaction.atomic():
+            lock_makerspaces((design.makerspace_id,), role="write")
+            pending = font_fetch.request_family(family)
+            if pending:  # New platform-wide font rows were queued for download.
+                from apps.audit import services as audit
+                audit.record(request.user, "card_design.font_requested", makerspace=design.makerspace,
+                             target=design, meta={"family": family, "weights": len(pending)})
         return Response({"family": family, "pending_weights": pending, "state": font_fetch.state_of(family)},
                         status=status.HTTP_202_ACCEPTED)
 

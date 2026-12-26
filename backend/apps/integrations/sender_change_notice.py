@@ -93,9 +93,10 @@ def tell_spaces(channel, row, *, spaces=None, event="platform.sender_changed", m
         try:
             # A space frozen for a move is skipped, so no row lands outside its export.
             with fanout_tenant_write(space.pk, operation="sender_change_notice", counts=counts) as open_here:
+                if not open_here:
+                    continue
                 # A space with the organisation sender switched off never used it.
-                if not open_here or (channel == "organization_email"
-                                     and not feature_enabled(space, ORGANIZATION_FEATURE)):
+                if channel == "organization_email" and not feature_enabled(space, ORGANIZATION_FEATURE):
                     continue
                 with transaction.atomic(), override_for(makerspace=space):
                     title, body = message()

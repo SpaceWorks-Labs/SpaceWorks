@@ -80,6 +80,8 @@ def build_tenant_migration_archive(
     except RuntimeError as exc:
         raise MigrationArchiveError(str(exc)) from exc
 
+    # Refused here, the space keeps running; the check inside the pause stays as the second one.
+    run_source_preflight(makerspace)
     # This context clears cache-owned DEK references and prevents either preflight
     # or collection from repopulating the process-wide cache.
     gate_kwargs = {

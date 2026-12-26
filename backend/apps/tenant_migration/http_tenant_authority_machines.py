@@ -21,12 +21,13 @@ def _type_write(view, makerspace_id):
 
 
 def _operator_target(view):
+    from apps.admin_api.request_parsing import require_object
     from apps.machines.serializers import AssignOperatorSerializer
 
     request = view.request
     if request.method == "DELETE":
         return get_object_or_404(get_user_model(), pk=view.kwargs["user_pk"]), None
-    data = request.data.copy()
+    data = require_object(request.data, "non_field_errors").copy()
     if request.method == "PATCH":
         data["user_id"] = view.kwargs["user_pk"]
     payload = AssignOperatorSerializer(data=data)

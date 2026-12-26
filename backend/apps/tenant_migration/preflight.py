@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from django.apps import apps
 from django.conf import settings
 from django.db.models import Q
+from django.utils.translation import gettext
 
 from apps.backup import storage
 from apps.encryption import services
@@ -22,6 +23,8 @@ class SourcePreflightError(RuntimeError):
 
     def __init__(self, check, detail):
         self.check = check
+        self.detail = detail
+        self.code = "source_encryption_off" if check == "encryption_enabled" else "source_preflight_failed"
         super().__init__(f"Source migration preflight failed [{check}]: {detail}")
 
 
@@ -32,24 +35,17 @@ class SourcePreflightResult:
     carried_key_versions: tuple[tuple[int, str], ...]
 
 
-def run_source_preflight(makerspace):
-    """Validate that this source can produce a non-degrading migration archive."""
+def check_server_can_move(makerspace):
+    """Encryption, keys, broker and storage: asked before a move is requested, approved or paused."""
     if not settings.PII_ENCRYPTION_ENABLED:
-        _fail(
-            "encryption_enabled",
-            "Only enabled-source migration is supported; mapped columns otherwise "
-            "hold plaintext and PORTABLE export is unavailable.",
-        )
-
+        _fail("encryption_enabled", gettext(
+            "This server cannot move a space yet, because encryption of personal data is off. Ask the server "
+            "operator to turn it on first; the steps are in docs/scoped-pii-encryption.md."
+        ))
     keys = _keys_for(makerspace)
     if sum(key.status == key.Status.ACTIVE for key in keys) != 1:
         _fail("exactly_one_active_key", "The makerspace must have exactly one ACTIVE key.")
-
-    _check_live_envelopes(makerspace, keys)
-    carried = [key for key in keys if key.status != key.Status.DISABLED]
-    _check_brokers(carried)
-    _check_live_checkouts(makerspace)
-    check_pending_provider_refunds(makerspace.pk)
+    _check_brokers([key for key in keys if key.status != key.Status.DISABLED])
     try:
         storage_mode = {
             "private": storage.ensure_versioning_or_quiescence(
@@ -65,6 +61,15 @@ def run_source_preflight(makerspace):
         ) from exc
     if any(mode not in {"versioned", "quiesced"} for mode in storage_mode.values()):
         _fail("storage_mode", "Object storage returned an unsupported consistency mode.")
+    return keys, storage_mode
+
+
+def run_source_preflight(makerspace):
+    """Validate that this source can produce a non-degrading migration archive."""
+    keys, storage_mode = check_server_can_move(makerspace)
+    _check_live_envelopes(makerspace, keys)
+    _check_live_checkouts(makerspace)
+    check_pending_provider_refunds(makerspace.pk)
     return SourcePreflightResult(
         makerspace_id=makerspace.pk,
         storage_mode=storage_mode,

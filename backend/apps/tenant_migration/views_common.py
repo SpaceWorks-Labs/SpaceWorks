@@ -24,6 +24,9 @@ AUTH_ERRORS = {
 }
 NOT_FOUND = OpenApiResponse(response=TypedErrorSerializer, description="Not found.")
 CONFLICT = OpenApiResponse(response=TypedErrorSerializer, description="State conflict.")
+CANNOT_MOVE = OpenApiResponse(response=TypedErrorSerializer, description=(
+    "State conflict, or this server cannot move the space yet: `source_encryption_off` or "
+    "`source_preflight_failed`. Nothing was recorded and the space keeps running."))
 FIELD_ERRORS = OpenApiResponse(
     response=FieldValidationErrorSerializer, description="Field-keyed validation errors."
 )
@@ -68,7 +71,7 @@ def protocol_error(exc):
                         status=status.HTTP_400_BAD_REQUEST)
     if isinstance(exc, SourcePreflightError):
         return Response(
-            {"detail": str(exc), "code": "source_preflight_failed"},
+            {"detail": exc.detail if exc.code == "source_encryption_off" else str(exc), "code": exc.code},
             status=status.HTTP_409_CONFLICT,
         )
     if isinstance(exc, PermissionError):

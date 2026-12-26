@@ -15,8 +15,9 @@ from apps.tenant_migration import selfhost_move as moves
 from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 from tests.fixed_roles.helpers import staff_account
 from tests.r2_superadmin_local.helpers import api, space, superadmin
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("source_ready")]
 S = SelfHostMoveRequest.Status
 ALL = [s.value for s in S]
 PLATFORM = "/api/v1/admin/platform/selfhost-moves"

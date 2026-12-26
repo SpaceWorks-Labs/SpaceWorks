@@ -9,6 +9,7 @@ import { TenantMigrationDisclosure } from "./TenantMigrationDisclosure";
 import { TenantMigrationExports } from "./TenantMigrationExports";
 import { TenantMigrationImports } from "./TenantMigrationImports";
 import { TenantMigrationPairings } from "./TenantMigrationPairings";
+import { MoveReadinessNotice } from "./MoveReadinessNotice";
 import {
   getDisclosureClosure, listDisclosureApprovals, listImports, listMigrationExports, listPairings, tenantMigrationKeys,
   type ClosureApproval, type ImportJob, type MigrationExportJob, type Pairing,
@@ -65,6 +66,7 @@ export function TenantMigrationPanel({ makerspace }: { makerspace: Makerspace })
     onStepSelect={key => go(stages.findIndex(stage => stage.key === key))}
     work={<div className="@container grid gap-6" onChange={() => setTyped(true)}>
       <Callout size="panel" tone="danger" lead={t`This is one-way.`} body={t`Switch-over archives the source space; it isn't deleted, and archives sit outside the purge guarantee.`} />
+      <MoveReadinessNotice encryptionOn={closure.data?.encryption_on} />
       {/* A failed list stays inline: the other stages keep working without it. */}
       {pairings.isError ? <ErrorText resource={t`server links`} onRetry={isRetryable(pairings.error) ? () => { void pairings.refetch(); } : undefined} /> : null}
       {closure.isError ? <ErrorText resource={t`the list of what moves`} onRetry={isRetryable(closure.error) ? () => { void closure.refetch(); } : undefined} /> : null}

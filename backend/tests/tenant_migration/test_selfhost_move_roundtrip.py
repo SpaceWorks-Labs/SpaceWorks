@@ -27,6 +27,7 @@ from tests.accounts.account_factories import grant_staff_role, make_membership, 
 from tests.data_export.portable_helpers import make_space, make_user
 from tests.encryption.conftest import enabled_encryption
 from tests.tenant_migration.protocol_helpers import superadmin
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
 pytestmark = pytest.mark.django_db(transaction=True)
 SECRET = new_secret()
@@ -110,6 +111,7 @@ def test_a_space_moves_to_a_fresh_server_and_its_staff_sign_in_there(move_keys):
                 "selfhost_move.imported"} <= actions
 
 
+@pytest.mark.usefixtures("source_ready")
 def test_only_the_superadmin_runs_a_move():
     space = make_space("selfhost-perm")
     manager = make_staff(space, username="selfhost-perm-manager")

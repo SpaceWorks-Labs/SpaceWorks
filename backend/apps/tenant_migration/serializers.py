@@ -70,6 +70,8 @@ class PendingClosureSerializer(serializers.Serializer):
     identities = ClosureIdentitySerializer(many=True)
     organization_linked_records = serializers.IntegerField(
         required=False, min_value=0, help_text="Records that point to an organization; a move cannot take that link.")
+    encryption_on = serializers.BooleanField(
+        required=False, help_text="False: this server cannot move a space (`source_encryption_off`).")
 
 
 class IdentityDisclosureDecisionSerializer(serializers.Serializer):

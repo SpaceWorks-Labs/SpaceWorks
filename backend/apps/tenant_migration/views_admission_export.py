@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.utils.translation import gettext
 from apps.operations.durable_dispatch import dispatch
 from django.shortcuts import get_object_or_404
@@ -19,6 +20,7 @@ from apps.makerspaces.models import Makerspace
 from . import admission
 from .models_protocol import DisclosureClosureApproval
 from .organization_links import linked_count
+from .preflight import check_server_can_move
 from .serializers import (
     ClosureApprovalCreateSerializer,
     ClosureApprovalSerializer,
@@ -29,7 +31,7 @@ from .serializers import (
 )
 from .services_export_job import create_migration_export_job
 from .tasks import run_migration_export_job_task
-from .views_common import AUTH_ERRORS, CONFLICT, FIELD_ERRORS, NOT_FOUND, protocol_error
+from .views_common import AUTH_ERRORS, CANNOT_MOVE, CONFLICT, FIELD_ERRORS, NOT_FOUND, protocol_error
 
 PII_REQUIRED = "pii_access_required"
 OWN_CODES = (PII_REQUIRED, "recent_reauth_required")  # the console acts on these two refusals
@@ -87,7 +89,8 @@ class DisclosureClosureView(MigrationAPIView):
                 "identity_count": len(closure["identities"]), "format_version": 1,
             },
         )
-        closure = {**closure, "organization_linked_records": linked_count(space.pk)}
+        closure = {**closure, "organization_linked_records": linked_count(space.pk),
+                   "encryption_on": settings.PII_ENCRYPTION_ENABLED}
         return Response(PendingClosureSerializer(
             closure, context={"request": request, "makerspace_id": space.pk}
         ).data)
@@ -107,12 +110,13 @@ class DisclosureApprovalListCreateView(MigrationAPIView):
         )
         return Response(ClosureApprovalSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Tenant migration"], summary="Approve each identity in one exact disclosure closure", request=ClosureApprovalCreateSerializer, responses={201: ClosureApprovalSerializer, 400: FIELD_ERRORS, 409: CONFLICT, **AUTH_ERRORS})
+    @extend_schema(tags=["Tenant migration"], summary="Approve each identity in one exact disclosure closure", request=ClosureApprovalCreateSerializer, responses={201: ClosureApprovalSerializer, 400: FIELD_ERRORS, 409: CANNOT_MOVE, **AUTH_ERRORS})
     def post(self, request, makerspace_id):
         space = self.makerspace
         serializer = ClosureApprovalCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
+            check_server_can_move(space)  # nobody approves a disclosure for a move that cannot start
             row = admission.approve_closure(
                 actor=request.user, makerspace=space, **serializer.validated_data
             )
@@ -146,7 +150,7 @@ class MigrationExportListCreateView(MigrationAPIView):
         )
         return Response(MigrationExportJobSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Tenant migration"], summary="Create a target-recipient-encrypted PORTABLE export", request=MigrationExportCreateSerializer, responses={202: MigrationExportJobSerializer, 400: FIELD_ERRORS, 409: CONFLICT, 503: OpenApiResponse(description="Migration worker unavailable."), **AUTH_ERRORS, 403: OpenApiResponse(response=TypedErrorSerializer, description="Superadmin access and an open PII window on this makerspace (`pii_access_required`) are required.")})
+    @extend_schema(tags=["Tenant migration"], summary="Create a target-recipient-encrypted PORTABLE export", request=MigrationExportCreateSerializer, responses={202: MigrationExportJobSerializer, 400: FIELD_ERRORS, 409: CANNOT_MOVE, 503: OpenApiResponse(description="Migration worker unavailable."), **AUTH_ERRORS, 403: OpenApiResponse(response=TypedErrorSerializer, description="Superadmin access and an open PII window on this makerspace (`pii_access_required`) are required.")})
     def post(self, request, makerspace_id):
         serializer = MigrationExportCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

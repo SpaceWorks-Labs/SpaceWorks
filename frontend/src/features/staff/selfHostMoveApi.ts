@@ -11,7 +11,7 @@ export type SelfHostMoveRequest = {
   decision_note: string;
   exported_at: string | null;
 };
-export type SelfHostMoveStatus = { request: SelfHostMoveRequest | null; upload_pause_minutes?: number };
+export type SelfHostMoveStatus = { request: SelfHostMoveRequest | null; upload_pause_minutes?: number; encryption_on?: boolean };
 
 const path = (makerspaceId: number) => `/admin/makerspace/${makerspaceId}/selfhost-move-request`;
 export const getSelfHostMove = (makerspaceId: number) => staffRequest<SelfHostMoveStatus>(path(makerspaceId));

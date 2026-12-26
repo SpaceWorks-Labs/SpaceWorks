@@ -22,9 +22,10 @@ from tests.tenant_migration.tenant_dump_d3_helpers import (
     recipient,
 )
 from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("source_ready")]
 
 
 def _pending_capture(space, actor, seeds=(20,)):

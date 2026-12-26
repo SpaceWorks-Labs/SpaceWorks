@@ -16,8 +16,9 @@ from apps.data_export.models import DataExportJob
 from apps.tenant_migration import admission
 from apps.tenant_migration.models import DisclosureClosureApproval
 from tests.r2_superadmin_local.helpers import api, manager, space, superadmin
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("source_ready")]
 BASE = "/api/v1/admin/makerspace"
 
 

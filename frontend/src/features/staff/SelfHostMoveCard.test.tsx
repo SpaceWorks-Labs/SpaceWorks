@@ -49,6 +49,23 @@ describe("SelfHostMoveCard", () => {
     expect(await screen.findByText(/nobody can save changes for about 15 minutes/)).toBeVisible();
   });
 
+  it("says before the form that a server without encryption cannot move a space (decision 2399)", async () => {
+    staffRequest.mockResolvedValue({ request: null, encryption_on: false });
+    renderCard();
+    expect(await screen.findByText(/cannot move a space yet, because encryption of personal data is off/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open the guide" })).toHaveAttribute("href", expect.stringContaining("scoped-pii-encryption.md"));
+    expect(screen.getByRole("button", { name: "Request a move to self-host" })).toBeDisabled();
+    expect(screen.getByText(/The server you move to needs encryption/)).toBeVisible();
+  });
+
+  it("names only the other server's need when this one encrypts", async () => {
+    staffRequest.mockResolvedValue({ request: null, encryption_on: true });
+    renderCard();
+    expect(await screen.findByText(/The server you move to needs encryption/)).toBeVisible();
+    expect(screen.queryByText(/cannot move a space yet/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Request a move to self-host" })).toBeEnabled();
+  });
+
   it("lets a declined space ask again and shows the operator's note", async () => {
     staffRequest.mockResolvedValue({ request: { ...REQUEST, status: "rejected", status_label: "Rejected", decision_note: "Not yet" } });
     renderCard();

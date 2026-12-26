@@ -9,7 +9,7 @@ export type MoveStatus = "requested" | "approved" | "exporting" | "exported" | "
 export type SelfhostMove = {
   id: string; makerspace: number; makerspace_name: string; status: MoveStatus; status_label: string; note: string;
   requested_at: string; decided_at: string | null; decision_note: string; recipient_fingerprint: string;
-  exported_at: string | null; artifact_sha256: string; failure_code: string; has_file: boolean;
+  exported_at: string | null; artifact_sha256: string; failure_code: string; has_file: boolean; encryption_on?: boolean;
 };
 export type MoveAction = "approve" | "reject" | "export" | "discard";
 

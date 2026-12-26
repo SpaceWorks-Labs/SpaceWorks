@@ -6,6 +6,7 @@ import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "../platformSpaces/ActionDialog";
 import { PAGE_SIZE } from "./parityRequest";
 import { SelfhostMoveDialog } from "./SelfhostMoveDialog";
+import { MoveReadinessNotice } from "../MoveReadinessNotice";
 import { moveStatusLabels, useMoveDownload, useSelfhostMoves, type MoveAction, type MoveStatus, type SelfhostMove } from "./selfhostMovesApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -29,6 +30,8 @@ function failureLabel(code: string): string {
     closure_changed: t`The people in the space changed while the export began. Export again.`,
     tenant_migration_quiesced: t`Another move, export or restore was working on the space. Wait until it is done, then export again.`,
     tenant_migration_stale_owner: t`Another move, export or restore took over the space. Wait until it is done, then export again.`,
+    source_encryption_off: t`Encryption of personal data is off on this server. Turn it on, then export again.`,
+    source_preflight_failed: t`The server is not ready to move this space: check its encryption key, key service and file storage, then export again.`,
     tenant_migration_gate_unavailable: t`The server could not pause the space. Wait a few minutes, then export again.`,
   };
   return labels[code]
@@ -81,6 +84,7 @@ export function SelfhostMovesSection() {
   return <div className="grid gap-4">
     <p className="text-sm text-muted">
       {t`The export is encrypted to the new server's encryption key (starts with age1). Downloads use a one-use link that lasts five minutes.`}</p>
+    <MoveReadinessNotice encryptionOn={rows[0]?.encryption_on} />
     <Field label={t`Status`} className="sm:max-w-64">
       <select className="desk-input" value={status} onChange={event => { setStatus(event.target.value as MoveStatus | ""); setPage(1); }}>
         <option value="">{t`Every status`}</option>

@@ -12,6 +12,29 @@ superuser ID (`$ACTOR_ID`). Do not put keys in shell history, tickets, logs, or
 command output. Use a secure secret manager in production; the root-owned
 files below are an example protected sink for a self-hosted host.
 
+## Turn it on for a server that already runs
+
+Do these in this order. Each step is described in the sections below.
+
+1. **Keys.** [Configure secrets and a broker](#configure-secrets-and-a-broker), and keep a copy of both keys off the
+   server.
+2. **Backup.** Run `bash scripts/backup-now.sh` before you change anything. Step 3 removes text from the platform mail
+   log that cannot be brought back.
+3. **Switch.** [Close the write fence and stop the app](#fence-operations-and-platform-log-redaction), bind the search
+   key, redact the platform mail log, set `PII_ENCRYPTION_ENABLED=True`, run `bash scripts/apply-settings.sh` and open
+   the fence.
+4. **Backfill.** Encrypt what is already stored, for every space and every model. For one space:
+
+   ```sh
+   for label in $(bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py shell -v 0 -c "from apps.encryption.registry import registered_labels; print(*sorted(registered_labels()))"); do
+     bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py backfill_scoped_pii --makerspace "$MAKERSPACE_ID" --model "$label" || echo "look at $label"
+   done
+   ```
+
+   Money records that are always encrypted answer with `Use --verify-only`. That is expected.
+5. **Check.** Run the same loop with `reindex_scoped_pii` instead of `backfill_scoped_pii`, and once more with
+   `reindex_scoped_pii ... --verify-only`. The [rollout sequence](#dual-read-rollout-sequence) lists everything to check.
+
 ## Configure secrets and a broker
 
 A server that setup installed already has `PII_MASTER_KEY` and

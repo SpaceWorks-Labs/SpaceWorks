@@ -161,7 +161,7 @@ export const getTargetReceipt = (jobId: string, pairingId: string) =>
   staffRequest<{ receipt: ReceiptEnvelope }>(`${platformBase}/imports/${jobId}/pairings/${pairingId}/receipt`);
 
 export const getDisclosureClosure = (makerspaceId: number) =>
-  staffRequest<PendingClosure>(`${sourceBase(makerspaceId)}/disclosure-closure`);
+  staffRequest<PendingClosure & { encryption_on?: boolean }>(`${sourceBase(makerspaceId)}/disclosure-closure`);
 export const listDisclosureApprovals = (makerspaceId: number) =>
   staffRequest<ClosureApproval[]>(`${sourceBase(makerspaceId)}/disclosure-approvals`);
 export const approveDisclosure = (makerspaceId: number, payload: ClosureApprovalCreate) =>

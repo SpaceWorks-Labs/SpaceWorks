@@ -15,6 +15,7 @@ from apps.notifications import views as notifications
 from apps.tenant_migration import views_selfhost_move
 from tests.fixed_roles.helpers import staff_account
 from tests.admin_api.unit_scope_3_support import A, ACTOR, SPACE, forbids, limits, refused, three  # noqa: F401
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
 
 def test_asking_to_move_the_space_is_for_whole_space_staff(limits, monkeypatch):  # noqa: F811
@@ -75,6 +76,7 @@ def test_settings_grants_list_only_people_of_the_own_unit(monkeypatch):
         assert payload["grants"] == expected and all(row == expected for row in payload["candidates"].values())
 
 
+@pytest.mark.usefixtures("source_ready")
 @pytest.mark.django_db(transaction=True)
 def test_the_routes_refuse_a_limited_lead():
     world, lead, boss, unlimit = three("usw2-settings")

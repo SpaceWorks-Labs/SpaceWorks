@@ -25,24 +25,18 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import ValidationError
 
 from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makerspace_rows, lock_makerspaces, lock_related_makerspaces
 from apps.audit import services as audit
 
 from .models_selfhost_move import SelfHostMoveRequest
 from .move_window import require_move_window, require_window_still_open
+from .preflight import check_server_can_move, run_source_preflight
+from .selfhost_move_refusals import MoveConflict, require_source
 from .source_gate_sweep import hold_freeze_of, release_run_of
 
 Status = SelfHostMoveRequest.Status
-
-
-class MoveConflict(APIException):
-    status_code = 409
-
-    def __init__(self, code, detail):
-        super().__init__({"detail": detail, "code": code}, code)
-        self.code = code  # run_export records it as the move's failure_code
 
 
 def latest_request(makerspace):
@@ -50,6 +44,7 @@ def latest_request(makerspace):
 
 
 def request_move(actor, makerspace, note=""):
+    require_source(check_server_can_move, makerspace)
     try:
         with transaction.atomic():
             makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
@@ -78,6 +73,8 @@ def _locked(move, *expected):
 
 def decide(actor, move, *, approve, note=""):
     _require_superadmin(actor)
+    if approve:
+        require_source(check_server_can_move, move.makerspace)
     with transaction.atomic():
         locked = _locked(move, Status.REQUESTED)
         locked.status = Status.APPROVED if approve else Status.REJECTED
@@ -134,6 +131,7 @@ def start_export(actor, move, recipient):
     _require_superadmin(actor)
     require_move_window(actor, move)
     value, fingerprint = canonical_one_shot_recipient(recipient)
+    require_source(run_source_preflight, move.makerspace)
     try:
         with transaction.atomic():
             # A failed export may be run again with a (possibly new) target key.

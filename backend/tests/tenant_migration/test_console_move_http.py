@@ -18,16 +18,24 @@ from apps.audit.models import AuditLog
 from apps.data_export import storage
 from apps.data_export.models import DataExportJob
 from apps.data_export.tasks import purge_expired_exports_task
+from apps.encryption.services import get_or_create_active_dek
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import source_gate
 from apps.tenant_migration.deployment_keys import public_deployment_identity
 from apps.tenant_migration.models import SourceMigrationGate, TenantMigrationExportJob
 from apps.tenant_migration.tasks import run_migration_export_job_task
+from tests.encryption.conftest import enabled_encryption
 from tests.r2_superadmin_local.helpers import api, space
 from tests.tenant_migration.protocol_helpers import external_identity, superadmin
 
 pytestmark = pytest.mark.django_db(transaction=True)
 State = SourceMigrationGate.State
+
+
+@pytest.fixture(autouse=True)
+def encrypting():
+    with enabled_encryption():  # only a server that encrypts can move a space
+        yield
 
 
 @pytest.fixture
@@ -65,16 +73,17 @@ def _recipient(tmp_path):
 
 def _request_and_approve(monkeypatch, tmp_path, lab, root):
     """Disclosure, approval, personal-data window and the export request; returns the queued job."""
+    get_or_create_active_dek(lab.pk)
     recipient, queued = _recipient(tmp_path), []
     monkeypatch.setattr("apps.tenant_migration.views_admission_export.dispatch",
                         lambda _task, job_id: queued.append(job_id))  # the broker: the worker runs below
     client = api(root)
+    pii_access.open_grant(root, lab, "Exporting the space for its move")
     closure = client.get(reverse("tenant-migration-disclosure-closure", args=(lab.pk,))).json()
     decisions = [{"user_id": item["id"], "approved": True} for item in closure["identities"]]
     approval = client.post(reverse("tenant-migration-disclosure-approvals", args=(lab.pk,)),
                            {"digest": closure["digest"], "decisions": decisions}, format="json")
     assert approval.status_code == 201, approval.json()
-    pii_access.open_grant(root, lab, "Exporting the space for its move")
     asked = client.post(reverse("tenant-migration-exports", args=(lab.pk,)),
                         {"approval_id": approval.json()["id"], "target_age_recipient": recipient}, format="json")
     assert asked.status_code == 202, asked.json()

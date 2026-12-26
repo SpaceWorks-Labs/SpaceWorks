@@ -64,6 +64,8 @@ export type HardwareRequest = {
   makerspace_id?: number;
   requester_id?: number;
   has_kit_checklist?: boolean;
+  /** Accepted requests only: why it cannot be handed out now. */
+  issue_blocked_reason?: string;
   status: string;
   requester_username: string;
   requester_display?: string;

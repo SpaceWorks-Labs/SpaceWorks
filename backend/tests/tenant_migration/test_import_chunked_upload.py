@@ -249,27 +249,32 @@ def test_expired_session_refuses_further_writes(actor, uploading_job, operation)
 def test_cleanup_rechecks_expiry_after_candidate_selection(
     uploading_job, monkeypatch, django_capture_on_commit_callbacks,
 ):
-    from apps.tenant_migration import object_import
+    from apps.tenant_migration import services_import_staging
 
     now = timezone.now()
     job = uploading_job
     TenantImportJob.objects.filter(pk=job.pk).update(expires_at=now - timedelta(seconds=1))
     refreshed_expiry = now + timedelta(hours=24)
 
-    def refresh_between_selection_and_lock(candidate):
-        assert candidate.pk == job.pk
+    lease_name = services_import_staging.staging_lease_name
+
+    def refresh_between_selection_and_lock(job_id):
+        if refresh.call_count > 1:
+            return lease_name(job_id)
+        assert job_id == job.pk
         # Candidate selection has finished, but the locked deletion recheck has
         # not started. Model the expiry/progress committed by an in-flight chunk.
         TenantImportJob.objects.filter(pk=job.pk).update(
             expires_at=refreshed_expiry, upload_received_bytes=1,
         )
         Path(job.archive_path).write_bytes(b"x")
+        return lease_name(job_id)
 
     refresh = Mock(side_effect=refresh_between_selection_and_lock)
-    monkeypatch.setattr(object_import, "rollback_import_objects", refresh)
+    monkeypatch.setattr(services_import_staging, "staging_lease_name", refresh)
     with django_capture_on_commit_callbacks(execute=True):
         assert cleanup_expired_import_jobs(now=now) == 0
-    refresh.assert_called_once()
+    refresh.assert_called()
     job.refresh_from_db()
     assert job.status == "uploading"
     assert job.expires_at == refreshed_expiry

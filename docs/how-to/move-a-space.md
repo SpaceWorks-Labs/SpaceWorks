@@ -25,6 +25,9 @@ sequenceDiagram
 ## Before you start
 
 - A running new server on the same release or newer. Setup and updates give it a restore key by themselves. The old server locks the file with the public half of that key, so only the new server can open it.
+- **Encryption of personal data switched on, on both servers.** It is off unless somebody turned it on. The old
+  server refuses to start a move without it, and the new server refuses the file. Turn it on by following
+  [the steps for a server that already runs](../scoped-pii-encryption.md#turn-it-on-for-a-server-that-already-runs).
 - Superadmin access on both servers, and a login on the new server itself (SSH).
 - A [verified backup](offsite-backups.md) of the old server.
 

@@ -22,6 +22,7 @@ from apps.tenant_migration.models_protocol import DisclosureClosureApproval, Ten
 from apps.tenant_migration.source_gate_release import release_failed_run
 from apps.tenant_migration.source_gate_sweep import release_interrupted_freezes
 from tests.tenant_migration.source_gate_helpers import make_actor, make_space
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
 pytestmark = pytest.mark.django_db(transaction=True)
 State = SourceMigrationGate.State
@@ -182,6 +183,7 @@ def test_the_sweep_fails_a_killed_capture_and_keeps_a_finished_export_frozen():
     assert SourceMigrationGate.objects.get(pk=exported.pk).state == State.DRAINING
 
 
+@pytest.mark.usefixtures("source_ready")
 def test_a_new_move_attempt_ends_the_freeze_the_earlier_one_left(monkeypatch):
     """B08-r2 F6: the new attempt replaces the only record that names the earlier freeze."""
     space, actor, earlier = make_space("second-attempt"), make_actor(), uuid.uuid4()

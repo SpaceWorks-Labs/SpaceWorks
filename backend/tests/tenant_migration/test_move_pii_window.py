@@ -19,6 +19,7 @@ from apps.tenant_migration import (
 from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from tests.tenant_migration.source_gate_helpers import make_actor, make_space
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
 Status = SelfHostMoveRequest.Status
 
@@ -98,6 +99,7 @@ def test_a_window_that_closed_in_the_queue_stops_the_console_export_before_the_f
 # --- PostgreSQL ---------------------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("source_ready")
 @pytest.mark.django_db(transaction=True)
 def test_the_refusal_is_audited_and_a_closed_window_leaves_the_space_open(monkeypatch, settings, tmp_path):
     settings.BACKUP_OPS_DIR = str(tmp_path)

@@ -22,6 +22,7 @@ from apps.tenant_migration.audit_references import AUDIT_META_REFERENCES, AuditR
 from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 from apps.tenant_migration.reference_guards import ReferenceRegistryError
 from apps.tenant_migration.semantic_remap import _remap_audit_dict
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
 
 def age_recipient(seed):
@@ -124,7 +125,7 @@ def test_the_export_and_the_interrupted_sweep_name_one_output_path(settings, tmp
 
 
 @pytest.fixture
-def move_world(settings, monkeypatch, tmp_path):
+def move_world(settings, monkeypatch, tmp_path, source_ready):  # noqa: F811
     from apps.accounts import pii_access
     from apps.makerspaces.models import Makerspace
     from apps.tenant_migration import selfhost_move_notifications

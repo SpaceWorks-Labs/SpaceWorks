@@ -10,6 +10,7 @@ import { isRetryable } from "../../lib/api/errors";
 import { useUnsavedWork } from "../../lib/unsavedWork";
 import { UnitLimitNote, useUnitLimited } from "./units/unitLimit";
 import { UploadPauseNotice } from "./UploadPauseNotice";
+import { MoveReadinessNotice } from "./MoveReadinessNotice";
 
 const OPEN = new Set(["requested", "approved", "exporting"]);
 const TONES: Record<SelfHostMoveRequest["status"], Tone> = {
@@ -35,6 +36,7 @@ export function SelfHostMoveCard({ makerspaceId }: { makerspaceId: number }) {
   const open = current ? OPEN.has(current.status) : false;
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Moving takes the whole space to a server you run: inventory, members, history and settings. Staff and members keep their sign-in there. The platform operator reviews the request and runs the export; you do not download anything here.`}</p>
+    <MoveReadinessNotice encryptionOn={status.data.encryption_on} />
     <UploadPauseNotice minutes={status.data.upload_pause_minutes} />
     {current ? <KeyValueCard title={t`Your move request`} items={[
       { label: t`Status`, value: <StatusPill tone={TONES[current.status]} label={current.status_label} /> },
@@ -45,7 +47,7 @@ export function SelfHostMoveCard({ makerspaceId }: { makerspaceId: number }) {
       <Field label={t`Note for the platform operator`} hint={t`Optional. For example, when you want to move.`}>
         <textarea className="desk-input min-h-20" maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
-      <div><button type="submit" className="desk-button" disabled={send.isPending}>
+      <div><button type="submit" className="desk-button" disabled={send.isPending || status.data.encryption_on === false}>
         {send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Request a move to self-host`}</button></div>
       {send.error ? <ErrorText message={send.error.message} /> : null}
     </form>}

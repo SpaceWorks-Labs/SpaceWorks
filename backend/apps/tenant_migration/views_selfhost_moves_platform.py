@@ -11,6 +11,7 @@ from django.utils.translation import gettext
 import hashlib
 from datetime import timedelta
 
+from django.conf import settings
 from django.core import signing
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -45,13 +46,19 @@ class PlatformMoveSerializer(serializers.ModelSerializer):
     makerspace_name = serializers.CharField(source="makerspace.name", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     has_file = serializers.SerializerMethodField()
+    encryption_on = serializers.SerializerMethodField(
+        help_text="False: approving or exporting answers 409 source_encryption_off.")
 
     class Meta:
         model = SelfHostMoveRequest
         fields = ("id", "makerspace", "makerspace_name", "status", "status_label", "note", "requested_at",
                   "decided_at", "decision_note", "recipient_fingerprint", "exported_at", "artifact_sha256",
-                  "failure_code", "has_file")
+                  "failure_code", "has_file",
+                  "encryption_on")
         read_only_fields = fields
+
+    def get_encryption_on(self, _obj) -> bool:
+        return settings.PII_ENCRYPTION_ENABLED
 
     def get_has_file(self, obj) -> bool:
         return bool(obj.artifact_path)

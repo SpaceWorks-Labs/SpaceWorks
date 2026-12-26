@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.tenant_migration.source_ready import STARTS
+
 
 def pytest_addoption(parser):
     parser.addoption("--inv-qualify", action="store", default="",
@@ -152,3 +154,10 @@ def census_object_world_case_isolation(request):
             pass
     yield
     d02_workflow_worlds._SEEDED.clear()
+
+
+@pytest.fixture(autouse=True)
+def _census_server_can_move(monkeypatch):
+    """Census probes follow the move routes; the readiness check has its own tests (decision 2399)."""
+    for name in STARTS:
+        monkeypatch.setattr(f"apps.tenant_migration.{name}", lambda _space: None)

@@ -21,6 +21,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        from apps.tenant_migration.preflight import SourcePreflightError
         from apps.tenant_migration.services_import_job import _require_superadmin
         from apps.tenant_migration.tenant_dump_capture import request_tenant_dump_capture, capture_tenant_dump_source
         from apps.tenant_migration.tenant_dump_derivation import derive_tenant_dump
@@ -48,6 +49,8 @@ class Command(BaseCommand):
             except BaseException:
                 output.unlink(missing_ok=True)
                 raise
+        except SourcePreflightError as exc:
+            raise CommandError(exc.detail) from None
         except Exception:
             raise CommandError("Portable export refused; inspect capability, recipient and capture audit codes.") from None
         self.stdout.write(f"Portable dump SHA-256: {published.artifact_sha256}")

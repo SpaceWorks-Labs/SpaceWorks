@@ -230,6 +230,9 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 
 ### Known limits
 
+- **Moving a space needs encryption of personal data on both servers.** It is off by default, and a move file never holds
+  readable personal data. A server without it refuses the move before anything is paused. [Turn it
+  on](scoped-pii-encryption.md#turn-it-on-for-a-server-that-already-runs) first.
 - If opening the refund case for a prepaid machine job that finished below its quote fails, it is not tried again.
 - A payment sheet already open in the phone app stays payable after a rejection, and money that arrives more than seven
   days after the rejection is recorded without a refund case. The [upgrade

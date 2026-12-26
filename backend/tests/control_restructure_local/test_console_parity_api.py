@@ -8,6 +8,7 @@ from django.core.cache import cache
 from apps.accounts.models import IPAccessRule, IPAutoBlock, User
 from apps.audit.models import AuditLog
 from tests.r2_superadmin_local.helpers import api, manager, space, superadmin
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
 pytestmark = pytest.mark.django_db
 A = "/api/v1/admin/platform/"
@@ -95,6 +96,7 @@ def test_drill_settings_change_and_a_drill_needs_a_restorable_backup(root, setti
     assert record.call_args.args[1] == "backup.drill_requested"
 
 
+@pytest.mark.usefixtures("source_ready")
 def test_a_self_host_move_is_decided_and_its_file_downloads_once(root, tmp_path):
     from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 

@@ -3,14 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ConfirmDialog, ErrorText } from "../../../components/ui";
+import type { SetupArea, SetupAreas } from "../../../generated/api";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import type { Makerspace } from "../panels/shared";
 import { agreementBody, agreementIn, liftsStaffLimits, type LimitAgreement } from "../units/limitRelease";
 import type { StepStatus } from "./FirstRunSteps";
 
-type AreaKey = "inventory" | "machines" | "events" | "bookings" | "membership" | "payments" | "reports" | "chat";
-type Area = { key: AreaKey; on: boolean; needs_administrator: boolean };
+type AreaKey = SetupArea["key"];
 
 function areaText(key: AreaKey): [label: string, line: string] {
   switch (key) {
@@ -29,7 +29,7 @@ function areaText(key: AreaKey): [label: string, line: string] {
 export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Makerspace; onSaved: () => void; onStatus?: (status: StepStatus) => void }) {
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspace.id}/setup-areas`;
-  const areas = useQuery({ queryKey: ["setup-areas", makerspace.id], queryFn: () => staffRequest<{ areas: Area[] }>(path) });
+  const areas = useQuery({ queryKey: ["setup-areas", makerspace.id], queryFn: () => staffRequest<SetupAreas>(path) });
   // Only what this person ticked or unticked: a list that is read again brings the others' changes and keeps these.
   const [changes, setChanges] = useState<Partial<Record<AreaKey, boolean>>>({});
   const [asking, setAsking] = useState(false);
@@ -38,7 +38,7 @@ export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Maker
   const picked = listed.filter(area => changes[area.key] ?? area.on).map(area => area.key);
   const leaving = shown.filter(key => !picked.includes(key));
   const save = useMutation({
-    mutationFn: (agreed?: LimitAgreement) => staffRequest<{ areas: Area[] }>(path, { method: "POST", body: JSON.stringify({ areas: picked, shown, ...agreementBody(agreed) }) }),
+    mutationFn: (agreed?: LimitAgreement) => staffRequest<SetupAreas>(path, { method: "POST", body: JSON.stringify({ areas: picked, shown, ...agreementBody(agreed) }) }),
     onSuccess: saved => {
       client.setQueryData(["setup-areas", makerspace.id], saved);
       for (const queryKey of [["setup-state", makerspace.id], ["modules", makerspace.id], ["makerspace-settings", makerspace.id], ["staff", "makerspaces"], ["makerspaces"]]) {

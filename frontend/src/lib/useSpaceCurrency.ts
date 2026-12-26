@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { MakerspaceProfile } from "../generated/api";
 import { staffRequest } from "./api";
 
 /**
@@ -10,7 +11,7 @@ import { staffRequest } from "./api";
 export function useSpaceCurrency(makerspaceId: number, enabled = true) {
   const profile = useQuery({
     queryKey: ["makerspace-profile", makerspaceId],
-    queryFn: () => staffRequest<{ default_currency: string }>(`/admin/makerspace/${makerspaceId}/profile`),
+    queryFn: () => staffRequest<Pick<MakerspaceProfile, "default_currency">>(`/admin/makerspace/${makerspaceId}/profile`),
     enabled,
   });
   return { currency: profile.data?.default_currency?.toUpperCase(), profile };

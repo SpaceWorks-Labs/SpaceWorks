@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
   ApiPath,
-  EventCollaborationInbox as ApiEventCollaborationInbox,
+  EventCollaborationInbox,
   EventCollaborator as ApiEventCollaborator,
 } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
@@ -21,9 +21,7 @@ function staffPath(path: ApiPath, replacements: Record<string, number>) {
   );
 }
 
-export type { EventCollaborator } from "../../generated/api";
-/** `timezone_name` (screens-01a-r4) is optional until the generated types are refreshed. */
-export type EventCollaborationInbox = ApiEventCollaborationInbox & { timezone_name?: string };
+export type { EventCollaborationInbox, EventCollaborator } from "../../generated/api";
 
 export const collaborationKeys = {
   forEvent: (eventId: number) => ["event", eventId, "collaborators"] as const,

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import type { BookableSpaceAdmin, InventoryProductAdmin } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 import { collectPublicPages } from "../../../lib/collectPublicPages";
 import type { PaginatedResponse } from "../../../types/inventory";
@@ -8,7 +9,7 @@ import type { SubjectType } from "./repairsApi";
 
 export type SubjectOption = { id: number; label: string };
 
-const everyRow = (path: string) => collectPublicPages(page => staffRequest<PaginatedResponse<{ id: number; name: string }>>(`${path}&page=${page}`));
+const everyRow = (path: string) => collectPublicPages(page => staffRequest<PaginatedResponse<Pick<InventoryProductAdmin | BookableSpaceAdmin, "id" | "name">>>(`${path}&page=${page}`));
 
 /** What a repair job or a schedule can be about: this space's machines, items or rooms. */
 export function useSubjectOptions(makerspaceId: number, type: SubjectType, on = true): { options: SubjectOption[]; loading: boolean; error: unknown; retry: () => void } {

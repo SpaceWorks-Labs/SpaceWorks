@@ -15,7 +15,7 @@ vi.mock("../../lib/api", async () => ({
 }));
 
 const profile: MakerspaceProfile = {
-  timezone: "UTC", country: "", default_currency: "usd", opening_hours: {},
+  timezone: "UTC", country: "", default_currency: "usd", opening_hours: {}, support_email: "",
   timezone_choices: ["UTC", "Asia/Kolkata"], country_choices: ["IN", "US"],
 };
 

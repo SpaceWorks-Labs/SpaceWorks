@@ -1,4 +1,5 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import type { Makerspace } from "../generated/api";
 import { isFormChanged, isUnitLimited, isVersionConflict } from "./api/errors";
 import { onSessionCleared, type SessionContext } from "./api/sessionContext";
 
@@ -21,7 +22,7 @@ export function reloadOnVersionConflict(client: QueryClient) {
 export function rereadUnitLimit(client: QueryClient) {
   return (error: unknown) => {
     if (!isUnitLimited(error)) return;
-    const spaces = client.getQueryData<{ staff_limited?: boolean }[]>(["staff", "makerspaces"]);
+    const spaces = client.getQueryData<Pick<Makerspace, "staff_limited">[]>(["staff", "makerspaces"]);
     if (Array.isArray(spaces) && spaces.some(space => !space.staff_limited)) void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
   };
 }

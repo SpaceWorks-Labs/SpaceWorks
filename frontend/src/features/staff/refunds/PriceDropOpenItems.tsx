@@ -4,14 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ConfirmDialog } from "../../../components/ui";
+import type { OpenItem } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 import { formatDate } from "../../../lib/format";
 import { formatMoney } from "../paymentsApi";
-
-export type PriceDropOpenItem = {
-  registration_id: number; payment_id: number; label: string; amount: string; currency: string; since: string;
-  given_back: string | null; charged: string;
-};
 
 const path = (makerspaceId: number) => `/admin/makerspace/${makerspaceId}/price-drop-open-items`;
 
@@ -22,11 +18,11 @@ const path = (makerspaceId: number) => `/admin/makerspace/${makerspaceId}/price-
 export function PriceDropOpenItems({ makerspaceId, canSettle }: { makerspaceId: number; canSettle: boolean }) {
   const client = useQueryClient();
   const queryKey = ["price-drop-open-items", makerspaceId];
-  const [asked, setAsked] = useState<PriceDropOpenItem | null>(null);
+  const [asked, setAsked] = useState<OpenItem | null>(null);
   // Finance only: anyone else gets 403 and sees nothing here.
-  const items = useQuery({ queryKey, queryFn: () => staffRequest<PriceDropOpenItem[]>(path(makerspaceId)), retry: false });
+  const items = useQuery({ queryKey, queryFn: () => staffRequest<OpenItem[]>(path(makerspaceId)), retry: false });
   const settle = useMutation({
-    mutationFn: (item: PriceDropOpenItem) => staffRequest<void>(`${path(makerspaceId)}/settle`, {
+    mutationFn: (item: OpenItem) => staffRequest<void>(`${path(makerspaceId)}/settle`, {
       method: "POST", body: JSON.stringify({ registration_id: item.registration_id, payment_id: item.payment_id,
         amount: item.amount }) }),
     // Also after a refusal: a changed amount must be read again before settling.

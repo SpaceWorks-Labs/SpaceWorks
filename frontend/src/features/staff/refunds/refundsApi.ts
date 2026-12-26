@@ -2,14 +2,12 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
 import type {
-  RefundCase as GeneratedRefundCase, RefundCaseListResponse, RefundCaseStatusEnum, RefundPolicy,
+  RefundCase, RefundCaseListResponse, RefundCaseStatusEnum, RefundPolicy,
 } from "../../../generated/api";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { invalidatePaymentViews, type RefundReceipt } from "../paymentsApi";
 
-export type { RefundPolicy };
-/** `lost_to_dispute`: what the bank took back; local until the generated client catches up (B25-r9 F7). */
-export type RefundCase = GeneratedRefundCase & { lost_to_dispute?: string };
+export type { RefundCase, RefundPolicy };
 
 export function refundCaseCurrency(row: RefundCase) {
   const snapshot = row.policy_snapshot as { capture_currency?: unknown } | null;
@@ -28,7 +26,7 @@ export const CASE_STATUS_LABELS: Record<RefundCaseStatusEnum, string> = {
   declined: t`Declined`, withdrawn: t`Withdrawn`, void: t`Closed`,
 };
 
-export const REASON_LABELS: Record<RefundCase["reason_code"] | "capture_flagged" | "loan_not_collected" | "provider_refund_failed", string> = {
+export const REASON_LABELS: Record<RefundCase["reason_code"], string> = {
   event_cancelled: t`Event cancelled by the space`, registration_cancelled: t`Registration cancelled`,
   booking_cancelled: t`Booking cancelled`, staff_cancelled: t`Cancelled by staff`,
   membership_cancelled: t`Membership term cancelled`,
@@ -67,13 +65,11 @@ export function refundCaseKey(makerspaceId: number, status: string, page: number
   return eventId ? ["refund-cases", makerspaceId, status, page, eventId] as const : ["refund-cases", makerspaceId, status, page] as const;
 }
 
-type StaffRefundCaseList = RefundCaseListResponse & { bulk_keep_membership?: boolean };
-
 export function listRefundCases(makerspaceId: number, status: string, page: number, eventId?: number) {
   const query = new URLSearchParams({ page: String(page) });
   if (status) query.set("status", status);
   if (eventId) query.set("event_id", String(eventId));
-  return staffRequest<StaffRefundCaseList>(`/admin/makerspace/${makerspaceId}/refund-cases?${query}`);
+  return staffRequest<RefundCaseListResponse>(`/admin/makerspace/${makerspaceId}/refund-cases?${query}`);
 }
 
 /**

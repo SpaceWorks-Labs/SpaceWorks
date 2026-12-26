@@ -25,7 +25,7 @@ describe("repair step forms (UX-B P2)", () => {
     const euro = { ...issue, quote_currency: "", space_currency: "eur" } as IssueDetail;
     expect(option(stepSpecs(euro, []).quote, "currency")?.initial).toBe("eur");
     expect(option(stepSpecs({ ...euro, quote_currency: "usd" }, []).quote, "currency")?.initial).toBe("usd");
-    expect(option(stepSpecs({ ...euro, space_currency: undefined }, []).quote, "currency")?.initial).toBe("");
+    expect(option(stepSpecs({ ...euro, space_currency: "" }, []).quote, "currency")?.initial).toBe("");
   });
 
   // persona-fx-workshop-r2 F1: the form promises a reader only when somebody will read it.

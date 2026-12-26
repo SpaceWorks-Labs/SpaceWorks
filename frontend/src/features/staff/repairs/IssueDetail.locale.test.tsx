@@ -19,8 +19,8 @@ const issue: Issue = {
   events: [{ id: 1, kind: "visit", actor_name: "Ravi", contact_name: "", note: "", occurred_on: "2026-12-01", amount: null, currency: "",
     created_at: "2026-12-01T10:00:00Z" }, { id: 2, kind: "quote", actor_name: "Ravi", contact_name: "", note: "", occurred_on: null,
     amount: "2400.00", currency: "inr", created_at: "2026-12-01T11:00:00Z" }],
-  viewer_role: "technician", default_contact_ids: [],
-} as Issue;
+  space_currency: "inr", told_on_close: "", loan_id: null, booking_id: null, machine_job_id: 5, viewer_role: "technician", default_contact_ids: [],
+};
 
 let restore: (() => void) | null = null;
 beforeEach(() => { api.staffRequest.mockReset(); api.staffRequest.mockResolvedValue(issue); });

@@ -74,7 +74,8 @@ const issue = { id: 9, area: "machines", subject_type: "machine", subject_id: 2,
   state: "assigned", priority: "normal", quote_state: "none", reporter_name: "", assignees: [], work_order_id: 3,
   created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", fixed_at: null, closed_at: null, description: "", resolution: "",
   reporter_email: "", quote_amount: null, quote_currency: "", quote_note: "", quote_contact_id: null, payout_entry_id: null,
-  reporter_notified_at: null, events: [], photos: [], dispatches: [], parts: [], viewer_role: "manager", default_contact_ids: [] } as IssueDetail;
+  reporter_notified_at: null, events: [], photos: [], dispatches: [], parts: [], viewer_role: "manager", default_contact_ids: [],
+  space_currency: "inr", told_on_close: "", loan_id: null, booking_id: null, machine_job_id: null } satisfies IssueDetail;
 
 describe("issue cross-links (A18)", () => {
   it("links the work order and the machine into Machines", () => {

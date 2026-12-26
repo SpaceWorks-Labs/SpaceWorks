@@ -1,14 +1,15 @@
 import { t } from "@lingui/core/macro";
+
+import type { MakerspaceProfile as ApiMakerspaceProfile } from "../../generated/api";
+import type { Refine } from "../../lib/wireTypes";
+
 export const weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const dayLabels = [t`Monday`, t`Tuesday`, t`Wednesday`, t`Thursday`, t`Friday`, t`Saturday`, t`Sunday`];
 export type Interval = { start: string; end: string };
 export type WeeklyHours = Record<(typeof weekdays)[number], Interval[]>;
 export type OpeningHours = { weekly: WeeklyHours | Record<string, never>; exceptions: Record<string, Interval[]> } | Record<string, never>;
 export type HoursDraft = { configured: boolean; weekly: WeeklyHours; exceptions: { date: string; intervals: Interval[] }[] };
-export type MakerspaceProfile = {
-  timezone: string; country: string; default_currency: string; support_email?: string; opening_hours: OpeningHours;
-  timezone_choices: string[]; country_choices: string[];
-};
+export type MakerspaceProfile = Refine<ApiMakerspaceProfile, { opening_hours: OpeningHours }>;
 
 export function emptyWeek(): WeeklyHours {
   return { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };

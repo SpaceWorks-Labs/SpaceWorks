@@ -1,9 +1,10 @@
 import { t } from "@lingui/core/macro";
-export type SetupState = {
-  profile_set: boolean; logo_set?: boolean; hours_set: boolean; first_item_added: boolean; staff_invited: boolean; modules_chosen: boolean;
-  /** Left out by older servers; `null` where Membership is off. */
-  contact_email_set?: boolean; public_page_published?: boolean; plan_created?: boolean | null; waiver_published?: boolean | null;
-};
+
+import type { SetupState as ApiSetupState } from "../../generated/api";
+
+/** Older servers leave the later steps out; the membership ones are `null` where Membership is off. */
+export type SetupState = Partial<ApiSetupState>;
+
 export function setupSteps(state: SetupState, modules: readonly string[]) {
   return [
     // `section` deep-links a Settings subpage (/admin/settings/<section>).

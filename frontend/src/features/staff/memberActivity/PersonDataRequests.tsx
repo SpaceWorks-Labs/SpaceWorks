@@ -5,23 +5,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { ErrorBlock, Field, Modal, StatusPill } from "../../../components/ui";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import type { DataExportDownloadUrl, StaffDataExport, StaffDataExportState } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 import { formatDateTime, formatTime } from "../../../lib/format";
 import { lifecycleKeys } from "../membershipLifecycleApi";
 
-// Hand-typed from backend/apps/admin_api/views_member_privacy_requests.py until the client is regenerated.
-type Prepared = { failure_code?: string; id: string; status: "pending" | "running" | "available" | "failed"; created_at: string; expires_at: string };
-type State = { can_download: boolean; can_record_erasure: boolean; person_link?: string; latest_reason?: string; latest: Prepared | null };
 type Ask = "export" | "erasure";
 
-function statusOf(job: Prepared): { label: string; tone: "success" | "danger" | "neutral" | "warn" } {
+function statusOf(job: StaffDataExport): { label: string; tone: "success" | "danger" | "neutral" | "warn" } {
   if (job.status === "failed") return { label: t`Failed`, tone: "danger" };
   if (job.status !== "available") return { label: t`Preparing`, tone: "warn" };
   return new Date(job.expires_at).getTime() <= Date.now() ? { label: t`Expired`, tone: "neutral" } : { label: t`Ready`, tone: "success" };
 }
 
 /** Why a file was not made, and what to do; staff see it because nobody else is told (persona-fx-setup-r3 F5). */
-function failureText(code: string | undefined) {
+function failureText(code: StaffDataExport["failure_code"]) {
   if (code === "quota_exceeded") return t`This space reached its data export limit, so no file was made.`;
   if (code === "deadline_exceeded") return t`The export took too long, so no file was made. You can prepare it again.`;
   if (code === "storage_error") return t`The file could not be stored. You can prepare it again.`;
@@ -37,7 +35,7 @@ export function PersonDataRequests({ makerspaceId, userId }: { makerspaceId: num
   const client = useQueryClient();
   const base = `/admin/makerspaces/${makerspaceId}/members/${userId}`;
   const queryKey = ["member-activity", makerspaceId, userId, "data-requests"];
-  const state = useQuery({ queryKey, retry: false, queryFn: ({ signal }) => staffRequest<State>(`${base}/data-export`, { signal }),
+  const state = useQuery({ queryKey, retry: false, queryFn: ({ signal }) => staffRequest<StaffDataExportState>(`${base}/data-export`, { signal }),
     refetchInterval: query => ["pending", "running"].includes(query.state.data?.latest?.status ?? "") ? 5000 : false });
   const [asking, setAsking] = useState<Ask | null>(null);
   const [reason, setReason] = useState("");
@@ -51,7 +49,7 @@ export function PersonDataRequests({ makerspaceId, userId }: { makerspaceId: num
     },
   });
   const file = useMutation({ mutationFn: (id: string) =>
-    staffRequest<{ url: string; expires_at: string }>(`${base}/data-export/${id}/download`, { method: "POST" }) });
+    staffRequest<DataExportDownloadUrl>(`${base}/data-export/${id}/download`, { method: "POST" }) });
   if (!state.data) return null;
   const { latest, can_download: walkIn, can_record_erasure: canErase, person_link: personLink, latest_reason: preparedReason } = state.data;
   const status = latest ? statusOf(latest) : null;

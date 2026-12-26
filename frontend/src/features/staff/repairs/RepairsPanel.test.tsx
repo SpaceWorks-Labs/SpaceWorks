@@ -19,7 +19,7 @@ const issue = (overrides: Partial<IssueDetail> = {}): IssueDetail => ({
   work_order_id: 3, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", fixed_at: null, closed_at: null,
   description: "Cracked after a job.", resolution: "", reporter_email: "", quote_amount: null, quote_currency: "",
   quote_note: "", quote_contact_id: null, payout_entry_id: null, reporter_notified_at: null, events: [], photos: [],
-  dispatches: [], parts: [], viewer_role: "technician", default_contact_ids: [], ...overrides,
+  dispatches: [], parts: [], space_currency: "inr", told_on_close: "", loan_id: null, booking_id: null, machine_job_id: 5, viewer_role: "technician", default_contact_ids: [], ...overrides,
 });
 
 function show(actions: string[], path = "/", makerspace: Makerspace = space) {

@@ -3,8 +3,8 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.audit.services import record
+from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makerspaces
 from apps.inventory import public_image_storage
 from apps.machines import access, storage
 from apps.machines.models import (
@@ -21,10 +21,8 @@ def _retired(machine):
 
 
 def _audit(machine, actor, action, meta=None):
-    return record(
-        actor, action, makerspace=machine.makerspace, target=machine,
-        target_type="machine", meta=meta or {},
-    )
+    return record(actor, action, makerspace=machine.makerspace, target=machine, target_type="machine",
+                  meta=meta or {})
 
 
 @transaction.atomic
@@ -32,6 +30,7 @@ def set_status(machine, actor, status, *, reason="", expected_back_at=None):
     if status not in Machine.Status.values:
         raise ValidationError({"status": gettext("Invalid machine status.")})
     _retired(machine)
+    lock_makerspaces((machine.makerspace_id,), role="write", serialize=True)  # ending live sessions needs this strength
     machine = lock_audited_rows(Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id), role="write").get()
     _retired(machine)
     from .status_tracking import change_status, require_no_running_job
@@ -192,11 +191,11 @@ def _require_no_live_work(machine):
 def retire_machine(machine, actor):
     if not access.can_retire_machine(actor, machine):
         raise PermissionDenied()
+    lock_makerspaces((machine.makerspace_id,), role="write", serialize=True)  # as in set_status
     machine = lock_audited_rows(Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id), role="write").get()
     if machine.is_active:
         _require_no_live_work(machine)  # decision 1124
-    old_status = machine.status
-    machine.is_active = False
+    old_status, machine.is_active = machine.status, False
     from .status_tracking import change_status
     change_status(machine, Machine.Status.OFFLINE, source="retire", actor=actor, extra_fields=("is_active",))
     _audit(machine, actor, "machine.retired", {"old_status": old_status})

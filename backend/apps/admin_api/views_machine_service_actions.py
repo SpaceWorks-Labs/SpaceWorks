@@ -52,7 +52,8 @@ class _MachineServiceActionView(APIView):
             # Serialize dispatch with the final authority check. Reprint takes its
             # own makerspace-first locks. Cancel and collect already recheck in the workflow.
             _assert_request_write_allowed(row)
-            MachineServiceRequest.objects.select_for_update(no_key=True).only("pk").get(
+            # The workflow takes the same row FOR UPDATE, so take that strength at once.
+            MachineServiceRequest.objects.select_for_update().only("pk").get(
                 pk=row.pk, makerspace_id=row.makerspace_id,
             )
             row = _manageable_request(request.user, pk)

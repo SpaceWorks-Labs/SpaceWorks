@@ -117,7 +117,7 @@ def set_state(actor, space, *, subject_type, subject, in_service, reason="", exp
     if subject_type == "machine":
         from apps.machines.models import Machine
 
-        subject = Machine.objects.select_for_update(no_key=True).filter(
+        subject = Machine.objects.select_for_update(no_key=True, of=("self",)).filter(
             pk=subject.pk, makerspace_id=space.pk,
         ).first()
         if subject is None:

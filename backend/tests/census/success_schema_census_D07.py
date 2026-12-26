@@ -148,10 +148,22 @@ PROJECTED_FIELDS = {
 }
 
 
+# The control's own success where a second declared status answers another request.
+CREATES = {
+    ("admin-guardian-terms", "POST"): 201,  # 200 is the dry run, which publishes nothing
+    ("admin-guest-passes", "POST"): 201,  # 202 invites an address nobody in the space uses
+    ("admin-guest-pass-sale", "POST"): 201,
+    ("admin-membership-list-create", "POST"): 201,  # 202 asks an existing account to join
+}
+
+
 def selected_success(op, declared):
     # 1290 sweep: no archive query selects the declared JSON bundle; backend/apps/analytics/grafana_api.py:97-115
     # The review-control fakes (test_review_control_census_D07) are bare namespaces without a route name.
     name = getattr(op, "bare_name", None)
+    created = CREATES.get((name, op.method))
+    if created in declared:
+        return {created: declared[created]}
     if op.method == "GET":
         media = {
             "admin-event-certificate-template": "application/json",  # No font query selects the layout.

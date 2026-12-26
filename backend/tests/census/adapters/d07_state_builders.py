@@ -49,6 +49,15 @@ def card_asset(operation, world):
     return {"asset_id": str(row.asset_id)}
 
 
+def dispute(operation, world):
+    """The space's own dispute: the view looks it up through two scoping calls the selector reader cannot follow."""
+    if operation.bare_name != "dispute-detail":
+        return {}
+    from apps.payments.models_disputes import PaymentDispute
+    from tests.census.adapters.d07_models import local_row
+    return {"dispute_id": local_row(PaymentDispute, world).pk}
+
+
 STATION_ROUTES = frozenset({"admin-kiosk-station-detail", "admin-kiosk-station-rotate", "admin-kiosk-station-reveal"})
 
 
@@ -129,7 +138,7 @@ from tests.census.adapters import d07_builders_r14a as _r14a  # noqa: E402  (rou
 
 from tests.census.adapters import d07_sweep_batch02_rows as _batch02  # 1290 sweep: register the library and GST fixtures; backend/apps/events/certificates/library.py:63-93 and backend/apps/payments/views_tax.py:142-158
 
-BUILDERS = (card_asset, kiosk_station, repair_issue, *_r13.BUILDERS, *_r14e.BUILDERS, *_r14b.BUILDERS, *_r14d.BUILDERS,
+BUILDERS = (card_asset, dispute, kiosk_station, repair_issue, *_r13.BUILDERS, *_r14e.BUILDERS, *_r14b.BUILDERS, *_r14d.BUILDERS,
             *_r14c.BUILDERS, *_r14a.BUILDERS, *_batch02.BUILDERS)  # 1290 sweep: add library/GST row preparation; backend/apps/events/certificates/library.py:63-93 and backend/apps/payments/views_tax.py:142-158
 
 

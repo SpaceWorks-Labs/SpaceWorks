@@ -202,11 +202,11 @@ def assert_control(op, prepared, response, witness):
             witness.pk, "pending_approval", witness.revision, "pending")
     elif name in ARTWORK:
         if method == "GET":
-            assert witness in {str(row["asset_id"]) for row in data}
+            assert witness in {str(row["asset_id"]) for row in data["results"]}
         else:
             assert (str(data["asset_id"]), data["ready"]) == (witness, True)
     elif name == "admin-card-design-holders":
-        assert (witness.pk, "member_card") in {(row["id"], row["kind"]) for row in data}
+        assert (witness.pk, "member_card") in {(row["id"], row["kind"]) for row in data["results"]}
     elif name == "admin-card-design-titles":
         assert witness.pk in {row["title_id"] for row in data}
     elif name == "admin-card-designs":

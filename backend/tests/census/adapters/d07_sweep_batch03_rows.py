@@ -274,6 +274,8 @@ COMMAND_FACTS = {
     ("admin-community-policy", "PATCH"): {"join_followup_delay_hours": 72},
     # 1290 sweep: exercise a valid visit reminder setting; backend/apps/admin_api/views_guest_pass_settings.py:56-67
     ("admin-guest-pass-policy", "PATCH"): {"visits_before_join_prompt": 3},
+    # Publishing, not the dry run that only counts (admin_api/views_community_minors.py GuardianTermsView).
+    ("admin-guardian-terms", "POST"): {"body": "D07 guardian consent", "version": "d07-terms", "dry_run": False},
     # 1290 sweep: use actual layout values from each normalizer; backend/apps/makerspaces/member_card_templates.py:16-30 and backend/apps/bookings/pass_templates.py:10-25
     ("admin-member-card-template", "PUT"): {"orientation": "landscape"},
     ("admin-booking-pass-template", "PUT"): {"paper_size": "LETTER"},

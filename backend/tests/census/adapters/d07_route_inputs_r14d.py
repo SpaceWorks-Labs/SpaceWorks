@@ -11,6 +11,10 @@ QUERY = {
     "admin-saved-views": {"entity": "members"},
     # 1290 sweep: request one explicit GST reporting period; backend/apps/payments/views_tax.py:148-158
     "billing-tax-gstr1-json": {"month": "2026-01"},
+    # The declared page is what `page` answers; without it older clients get a bare list (card_designs/views_library.py).
+    "admin-card-design-asset-library": {"page": 1},
+    "admin-card-design-holders": {"page": 1},
+    "admin-card-templates": {"page": 1},
 }
 
 

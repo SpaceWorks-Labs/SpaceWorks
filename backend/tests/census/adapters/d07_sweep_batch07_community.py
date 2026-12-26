@@ -1,4 +1,5 @@
 """Local membership and kiosk subjects for the D07 role controls."""
+from datetime import timedelta
 from uuid import uuid4
 
 
@@ -26,6 +27,10 @@ def guest_pass(world, name, method):
         row, created = issue_staff_pass(world.actor, world.space, holder)
         assert created
         return {}, None, row
+    # Staff find only people already tied to this space (decision 2292b): an earlier pass for another day ties this guest.
+    _tie, created = issue_staff_pass(world.actor, world.space, holder,
+                                     day=local_now(world.space).date() + timedelta(days=1))
+    assert created
     body = {"holder_email": holder.email, "day": local_now(world.space).date().isoformat(),
             "operation_id": str(uuid4())}
     if name == SALE:

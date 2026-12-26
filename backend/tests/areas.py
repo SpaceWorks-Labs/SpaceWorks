@@ -57,7 +57,7 @@ AREAS = {
                       "tests/test_*control*.py", "tests/test_*platform*.py", "tests/test_*docker*.py",
                       "tests/test_*installer*.py", "tests/test_*environment*.py", "tests/test_*env_*.py",
                       "tests/test_*version*.py", "tests/test_*script*.py", "tests/test_*cron*.py",
-                      "tests/test_*redis*.py", "tests/test_*compose*.py", "tests/test_*ghcr*.py",
+                      "tests/test_*redis*.py", "tests/test_*compose*.py", "tests/test_*ghcr*.py", "tests/test_update_*.py",
                       "tests/test_*probe*.py", "tests/test_line_install_*.py", "tests/test_line_messages_01_r3.py",
                       "tests/test_dev_sh_seed_opt_in_r2.py", "tests/test_monitoring_doc.py",
                       "tests/test_ranked_unattended_install.py", "tests/test_settings_file_helper.py",

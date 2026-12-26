@@ -46,3 +46,9 @@ it("discards a previous account's pending create and download results", async ()
   result.rerender(result.ui(3)); await act(async () => downloading.resolve(new Blob(["private archive"])));
   expect(saveBlob).not.toHaveBeenCalled();
 });
+
+it("says where the copy of a space is, and whom to ask when the space is paused (decision 2365)", () => {
+  fixture();
+  expect(screen.getByText(/Each space keeps its own records about you/)).toBeVisible();
+  expect(screen.getByText("You can still have a copy of your data. Ask the operator of this platform for it.")).toBeVisible();
+});

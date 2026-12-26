@@ -6,6 +6,7 @@ import { getSessionGeneration } from "../../lib/api/sessionTokens";
 import { downloadExport, exportStatus, requestExport, saveBlob } from "./api";
 import { savedDetailsKey, type ExportJob } from "./types";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
+import { PausedCopyHint } from "../platformNotices/OperatorContact";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 function exportStateLabel(state: ExportJob["state"]) {
@@ -47,5 +48,6 @@ function OwnerExport({ actorId }: { actorId: number }) {
     {jobId && !status.data && !status.error ? <LiveStatus>{t`Archive: checking status`}</LiveStatus> : null}
     {status.data ? <LiveStatus>{status.data.expires_at ? t`Archive: ${stateLabel} · expires ${ph({ expiresAt: new Date(status.data.expires_at).toLocaleString(formatLocale()) })}` : t`Archive: ${stateLabel}`}</LiveStatus> : null}
     {error && error.name !== "AbortError" ? <p role="alert" className="text-danger">{error.message}</p> : null}
+    <div className="border-t border-line pt-3 text-sm text-muted"><p>{t`Each space keeps its own records about you. You find that copy in the space, under Your data. A paused space is closed.`}</p><PausedCopyHint /></div>
   </div>;
 }

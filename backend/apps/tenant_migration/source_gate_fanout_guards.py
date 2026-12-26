@@ -10,7 +10,6 @@ from .source_gate_ast import APPS_DIR, all_functions, parents
 # These callbacks receive one specific row from a sweep and record its failure
 # only if the same tenant remains writable.
 SINGLE_TENANT_FAILURE_CALLBACKS = frozenset({
-    "apps.payments.refund_membership_term.finish_term_end",
     "apps.shop.tasks._record_sweep_failure",
 })
 

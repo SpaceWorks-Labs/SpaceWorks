@@ -21,7 +21,6 @@ FANOUT_GATE_PARTICIPANTS = {
     "apps.hardware_requests.tasks_loans.sweep_missing_loan_charges": "Recover missing charges on existing loans per tenant.",
     "apps.operations.tasks.finalize_report_rollups_task": "Finalize due report delivery rollups per tenant.",
     "apps.payments.refund_dispatch_recovery.resume_refund_dispatches": "Resume approved refund dispatches per tenant.",
-    "apps.payments.refund_membership_term.finish_term_end": "Finish term endings queued behind approved refunds per tenant.",
     "apps.payments.gateway_poll._poll_cancelled_event_page": "Poll bounded canceled-event checkout attempts under each owning tenant's gate.",
     "apps.shop.consumable_costs.sweep_sale_costs": "Recover shop sale consumable costs per tenant.",
     "apps.shop.tasks._record_sweep_failure": "Record shop sweep failures for the affected tenants.",

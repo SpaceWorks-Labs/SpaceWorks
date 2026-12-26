@@ -19,6 +19,9 @@ def draft(event, author, **extra):
 
 def world():
     space = make_space("drafts-a")
+    # Off, the feature answers with a 404 of its own, which would hide what the draft rule answers.
+    space.enabled_features = sorted({*space.enabled_features, "events.broadcasts"})
+    space.save(update_fields=["enabled_features"])
     return make_event(space), make_staff(space, "one"), make_staff(space, "two")
 
 

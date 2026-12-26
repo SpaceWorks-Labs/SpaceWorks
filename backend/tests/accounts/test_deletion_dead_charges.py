@@ -1,9 +1,11 @@
 """A charge nobody can pay any more keeps nobody from deleting their account; every real one still does (PostgreSQL)."""
+from datetime import timedelta
+
 import pytest
 from django.utils import timezone
 
 from apps.accounts.account_deletion_blockers import obligations_in_space
-from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
+from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
 from apps.payments import debits
 from apps.payments.member_scope import member_payment_queryset
 from apps.payments.models import Payment, RefundCase
@@ -40,6 +42,21 @@ def test_a_closed_application_does_not_block():
     space, _staff, person, payment, _ = _left_with_membership_off("membership_request")
     MembershipRequest.objects.filter(pk=payment.subject_id).update(state="expired")
     assert _blocks(person, space) == {}
+
+
+def _approved_application(space, _person, payment):
+    MembershipRequest.objects.filter(pk=payment.subject_id).update(
+        state="awaiting_payment", approved_at=timezone.now(), expires_at=timezone.now() + timedelta(days=7))
+
+
+def test_an_unfinished_application_blocks_only_while_it_can_be_paid():
+    space, _staff, person, payment, _ = _left_with_membership_off(
+        "membership_request", before_leaving=_approved_application)
+    assert not member_payment_queryset(person, space.pk).exists()
+    assert _blocks(person, space) == {}
+    Makerspace.objects.filter(pk=space.pk).update(enabled_modules=[*space.enabled_modules, "membership"])
+    assert [row.pk for row in member_payment_queryset(person, space.pk)] == [payment.pk]
+    assert _blocks(person, space) == {"unpaid_charges": 1}
 
 
 def test_a_real_old_debt_still_blocks_beside_a_dead_charge():

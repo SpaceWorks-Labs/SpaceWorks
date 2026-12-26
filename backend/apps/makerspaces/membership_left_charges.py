@@ -42,12 +42,20 @@ def dead_unpaid():
 
 
 def owed_no_more(member_ids):
-    """Ids of these people's unpaid charges that nobody can pay any more and no money is coming for."""
-    from apps.makerspaces.membership_charge_holds import MEMBERSHIP_SUBJECTS, money_under_way
+    """Ids of these people's unpaid charges that nobody can pay any more and no money is coming for.
 
-    rows = Payment.objects.filter(dead_unpaid(), member_id__in=member_ids, status=Payment.Status.PENDING,
-                                  subject_type__in=MEMBERSHIP_SUBJECTS)
-    return [payment.pk for payment in rows if not money_under_way(payment)]
+    A former member's new application counts too while it cannot be paid (`without_closed_charges` hides it)."""
+    from apps.makerspaces.membership_charge_holds import MEMBERSHIP_SUBJECTS, money_under_way
+    from apps.payments.admission_access import admission_payment_queryset
+
+    former = MakerspaceMembership.objects.filter(
+        user_id=OuterRef("member_id"), makerspace_id=OuterRef("makerspace_id")).exclude(status="active")
+    rows = Payment.objects.filter(
+        dead_unpaid() | Q(Exists(former), subject_type=Subject.MEMBERSHIP_REQUEST),
+        member_id__in=member_ids, status=Payment.Status.PENDING, subject_type__in=MEMBERSHIP_SUBJECTS)
+    return [payment.pk for payment in rows if not money_under_way(payment) and not (
+        payment.subject_type == Subject.MEMBERSHIP_REQUEST
+        and admission_payment_queryset(payment.member, payment.makerspace_id).filter(pk=payment.pk).exists())]
 
 
 def _entries(payment, target_type, target_id, *actions):

@@ -29,13 +29,28 @@ def asked(monkeypatch):
 
 
 def test_only_charges_without_money_on_its_way_are_left_out(monkeypatch, asked):
-    charges = [NS(pk=1, way=""), NS(pk=2, way="checked"), NS(pk=3, way="bank")]
+    term = "membership_term"
+    charges = [NS(pk=1, way="", subject_type=term), NS(pk=2, way="checked", subject_type=term),
+               NS(pk=3, way="bank", subject_type=term)]
     rows = MagicMock()
     rows.__iter__.side_effect = lambda: iter(charges)
     monkeypatch.setattr(Payment, "objects", Mock(filter=Mock(return_value=rows)))
     monkeypatch.setattr(membership_charge_holds, "money_under_way", lambda payment: payment.way)
     blockers.open_obligations([4], None)
     assert asked == {"payments.Payment": {"pk__in": [1]}}  # and no refund, loan or booking is left out
+
+
+def test_an_application_is_left_out_only_while_it_cannot_be_paid(monkeypatch):
+    real, asked = Payment.objects, Mock()
+    asked.return_value = [NS(pk=pk, subject_type="membership_request", member="somebody", makerspace_id=7) for pk in (1, 2)]
+    monkeypatch.setattr(Payment, "objects", Mock(filter=asked))
+    monkeypatch.setattr(membership_charge_holds, "money_under_way", lambda _payment: "")
+    payable = Mock()
+    payable.filter.side_effect = lambda pk: Mock(exists=lambda: pk == 2)
+    monkeypatch.setattr("apps.payments.admission_access.admission_payment_queryset", lambda _user, _space: payable)
+    assert membership_left_charges.owed_no_more([4]) == [1]
+    rule = asked.call_args.args[0]
+    assert '"status" = active' in str(real.filter(rule).query)  # only of somebody whose membership has ended
 
 
 def test_the_clean_up_and_the_deletion_check_use_one_rule():

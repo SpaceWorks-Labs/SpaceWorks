@@ -5,7 +5,7 @@ from django.db import transaction
 
 from apps.encryption.account_write_fence import account_fences
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
-from apps.tenant_migration.gate_locks import shared_boundary
+from apps.tenant_migration.gate_locks import holds_shared, shared_boundary
 
 _hooks = {}
 
@@ -28,7 +28,8 @@ def erasure_scope(user_id, *, actor):
     prepared = [(provider, provider.discover(user_id)) for _, provider in sorted(_hooks.items())]
     tenants = sorted({pk for _, scope in prepared for pk in scope.tenant_ids})
     with ExitStack() as stack:
-        stack.enter_context(shared_boundary(0))
+        if not holds_shared(0):  # an account request already holds it; a second hold can deadlock
+            stack.enter_context(shared_boundary(0))
         for tenant_id in tenants:
             stack.enter_context(boundary_tenant_write(tenant_id))
         stack.enter_context(transaction.atomic())

@@ -8,13 +8,15 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
 
 from apps.makerspaces.models import Makerspace
-from apps.tenant_migration.gate_locks import acquire_shared
+from apps.tenant_migration.gate_locks import acquire_shared, holds_shared
+from apps.tenant_migration.gate_runtime import has_held_tenant_boundary
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 
 
 def hold_for_key_change(makerspace_id):
     """Call first in the key change's transaction: no copy can start until it commits."""
-    acquire_shared(makerspace_id)
+    if not (has_held_tenant_boundary(makerspace_id) or holds_shared(makerspace_id)):  # the request holds it
+        acquire_shared(makerspace_id)
     state = SourceMigrationGate.objects.filter(makerspace_id=makerspace_id).values_list("state", flat=True).first()
     if state == SourceMigrationGate.State.MIGRATED_OUT:
         raise ValidationError(gettext(

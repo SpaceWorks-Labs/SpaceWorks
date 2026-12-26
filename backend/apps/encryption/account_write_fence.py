@@ -1,6 +1,6 @@
 """Global→tenant→account lock order and persistent account epoch checks."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 
 from django.db import connection, transaction
@@ -112,7 +112,7 @@ validate_key_epoch = verify_prepared_epoch
 @contextmanager
 def account_write(user_id, *, exclusive=False):
     """Account-only boundary is independent of unrelated tenant migration state."""
-    from apps.tenant_migration.gate_locks import shared_boundary
+    from apps.tenant_migration.gate_locks import UNSCOPED_WRITER_LOCK_KEY, holds_shared, shared_boundary
 
     held = _held.get()
     if held is not None:
@@ -121,5 +121,6 @@ def account_write(user_id, *, exclusive=False):
         return
     if in_domain_transaction():
         raise RuntimeError("Account writes must acquire the source boundary before atomic().")
-    with shared_boundary(0), transaction.atomic(), account_fences([user_id], exclusive=exclusive):
+    source = nullcontext() if holds_shared(UNSCOPED_WRITER_LOCK_KEY) else shared_boundary(UNSCOPED_WRITER_LOCK_KEY)
+    with source, transaction.atomic(), account_fences([user_id], exclusive=exclusive):
         yield PiiAccountWriteFence.objects.filter(user_id=user_id).first()

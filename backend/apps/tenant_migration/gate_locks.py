@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from contextvars import ContextVar
 
 import psycopg2
 from django.db import connection
@@ -11,6 +12,7 @@ from apps.tenant_migration.gate_errors import SourceMigrationGateUnavailable
 # the PII operation setting rather than this namespace.
 SOURCE_GATE_LOCK_NAMESPACE = 734_310
 UNSCOPED_WRITER_LOCK_KEY = 0
+_boundaries = ContextVar("source_gate_open_boundaries", default=())
 
 
 def is_tenant_lock_key(value):
@@ -60,9 +62,22 @@ def shared_boundary(makerspace_id):
     lock = _BoundarySharedLock(makerspace_id)
     try:
         lock.acquire()
-        yield lock
+        token = _boundaries.set(_boundaries.get() + (lock,))
+        try:
+            yield lock
+        finally:
+            _boundaries.reset(token)
     finally:
         lock.release()
+
+
+def holds_shared(key):
+    """Whether this context already holds the shared lock on a boundary connection.
+
+    Ask before taking it again on another connection: that second request queues behind a waiting exclusive
+    one, which waits for the first hold, and PostgreSQL sees no cycle.
+    """
+    return any(lock.acquired and lock.makerspace_id == key for lock in _boundaries.get())
 
 
 class _BoundarySharedLock:

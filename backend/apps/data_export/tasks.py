@@ -67,14 +67,26 @@ def purge_expired_exports_task(self):
             attempted += 1
             if attempted == 100 and not bounded.active():
                 break
-    # A frozen or moved space is skipped above and a moved one is archived, so both are taken here:
-    # its file carries the space's keys and personal data (reviews G2-9, G3-2).
-    frozen = jobs.filter(expires_at__lte=now, makerspace__source_migration_gate__isnull=False).exclude(
-        status=DataExportJob.Status.RUNNING,
-    ).exclude(makerspace__source_migration_gate__state="open").order_by("expires_at", "pk")
+    # A frozen or moved space is skipped above, so it is taken here: its file carries the
+    # space's keys and personal data (reviews G2-9, G3-2, G3-6).
+    frozen = frozen_expired_jobs(now)
     for job in bounded.page(frozen, "frozen-export-purge"):
         counts["deleted"] += _purge_frozen_job(job)
     return counts
+
+
+def frozen_expired_jobs(now):
+    """Expired archives under a closed source gate, of every space: a moved one is archived.
+
+    A freeze that is still renewed waits for its switch-over, which needs the job row.
+    """
+    gate = "makerspace__source_migration_gate__"
+    waiting = Q(**{gate + "state": "quiesced", gate + "lease_expires_at__gt": now})
+    return DataExportJob.objects.filter(
+        expires_at__lte=now, makerspace__source_migration_gate__isnull=False,
+    ).exclude(status=DataExportJob.Status.RUNNING).exclude(**{gate + "state": "open"}).exclude(
+        waiting,
+    ).order_by("expires_at", "pk")
 
 
 @transaction.atomic

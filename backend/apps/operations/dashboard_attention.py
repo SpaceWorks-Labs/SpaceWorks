@@ -131,7 +131,7 @@ def events(actor, space, now):
     start, end = local_day_bounds(space, to_local(space, now).date())[0], local_day_bounds(
         space, to_local(space, now).date() + timedelta(days=1))[0]
     today = rbac.scope_by_action(actor, A.MANAGE_EVENTS, Event.objects.filter(
-        makerspace=space, status=Event.Status.PUBLISHED, starts_at__lt=end, ends_at__gte=start))
+        makerspace=space, status=Event.Status.PUBLISHED, starts_at__lt=end, ends_at__gt=start))
     return [item("pending_event_registrations", rows.filter(status="pending_approval").count(), "events"),
             item("waitlisted_registrations", rows.filter(status="waitlisted", event__ends_at__gt=now).count(),
                  "events", queue="waitlist"),
@@ -151,7 +151,7 @@ def bookings(actor, space, now):
     start = local_day_bounds(space, today)[0]
     end = local_day_bounds(space, today + timedelta(days=1))[0]  # the next LOCAL midnight: a DST day is 23 or 25 hours long
     out = [item("pending_bookings", rows.filter(status=Booking.Status.PENDING).count(), "bookings", status="pending"),
-           item("bookings_today", rows.filter(status=Booking.Status.CONFIRMED, starts_at__lt=end, ends_at__gte=start
+           item("bookings_today", rows.filter(status=Booking.Status.CONFIRMED, starts_at__lt=end, ends_at__gt=start
                                               ).count(), "bookings", status="confirmed"),
            item("open_booking_issues", rbac.scope_by_action(actor, A.MANAGE_BOOKINGS, BookingIssue.objects.filter(
                makerspace=space, resolved_at__isnull=True), field="makerspace_id").count(), "bookings", view="issues")]

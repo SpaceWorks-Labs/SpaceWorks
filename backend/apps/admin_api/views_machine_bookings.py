@@ -95,7 +95,7 @@ class MachineBookingListView(APIView):
                 raise ValidationError({"detail": gettext("Enter a valid machine ID."), "code": "machine_filter_invalid"})
             rows = rows.filter(space__machine_id=machine_id)
         if (start := _bound(request, "from")) is not None:
-            rows = rows.filter(ends_at__gte=start)
+            rows = rows.filter(ends_at__gt=start)
         if (end := _bound(request, "to")) is not None:
             rows = rows.filter(starts_at__lt=end)
         pager = _Pager()

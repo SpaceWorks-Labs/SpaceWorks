@@ -57,7 +57,9 @@ def authority_for_page(actor, rows):
     targets = Q(series_id__in=series_ids)
     if model is Event:
         targets |= Q(event_id__in=ids)
-    grants = event_authority.active_grants(actor).filter(
+    # ``active_entitlements`` below checks every source chain, so it starts from the held
+    # rows; asking ``active_grants`` first would walk the same chain twice.
+    grants = event_authority.held_grants(actor).filter(
         targets, makerspace_id__in={row.makerspace_id for row in rows},
     )
     from .contributions.authority import active_entitlements

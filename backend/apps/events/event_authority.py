@@ -26,7 +26,12 @@ def _active(actor):
     return _active_account(actor) and not getattr(actor, "must_change_password", False)
 
 
-def active_grants(actor, *, makerspace_id=None):
+def held_grants(actor, *, makerspace_id=None):
+    """The grant rows an account holds, before their source chains are checked.
+
+    Never an authority answer on its own: pass it to ``active_entitlements``, or
+    use ``active_grants``.
+    """
     rows = EventStaffGrant.objects.none()
     # Discovery must permit the existing forced-password login/rotation gate.
     # Mutation authority separately checks _active, which refuses that credential.
@@ -42,6 +47,11 @@ def active_grants(actor, *, makerspace_id=None):
         return rows.none()
     if makerspace_id is not None:
         rows = rows.filter(makerspace_id=makerspace_id)
+    return rows
+
+
+def active_grants(actor, *, makerspace_id=None):
+    rows = held_grants(actor, makerspace_id=makerspace_id)
     from .contributions.authority import grant_ids
     return rows.filter(pk__in=grant_ids(discovery=True, scope_grants=rows))
 

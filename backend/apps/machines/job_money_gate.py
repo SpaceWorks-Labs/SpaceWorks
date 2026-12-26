@@ -58,7 +58,7 @@ def reevaluate_held_heads():
     from . import job_policy
     from .models import MachineServiceRequest
     from .service_queue_notices import initiator_for, reevaluate_head
-    from .service_workflow_helpers import _lock_scope
+    from .service_workflow_helpers import _assert_request_write_allowed, _lock_scope
 
     rows = rbac.scope_for_scheduled_work(MachineServiceRequest.objects.filter(
         makerspace_id__in=live_space_ids(job_policy.JOB_REQUESTS)))
@@ -68,6 +68,7 @@ def reevaluate_held_heads():
               fanout_tenant_write(row.makerspace_id, operation="held_queue_heads", counts={}) as go):
             if go:
                 with transaction.atomic():
+                    _assert_request_write_allowed(row)  # the notice needs the space's locks: before the queue's
                     _lock_scope(row)
                     reevaluate_head(row, initiator=initiator_for(None))
 

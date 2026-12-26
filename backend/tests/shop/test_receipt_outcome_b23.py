@@ -68,6 +68,7 @@ def test_only_the_orders_own_guest_address_gets_the_status_link(mailoutbox):
     ShopOrder.objects.filter(pk=order.pk).update(channel=ShopOrder.Channel.ONLINE, pickup_at="space")
     order.refresh_from_db()
     mailoutbox.clear()
+    cache.clear()  # past the two-minute pause: the sale itself already mailed this address
     assert _send(actor, order, "own@example.test")["sent"]
     assert _send(actor, order, "other@example.test")["sent"]
     bodies = {mail.to[0]: mail.body for mail in mailoutbox}
@@ -77,11 +78,18 @@ def test_only_the_orders_own_guest_address_gets_the_status_link(mailoutbox):
 
 
 def test_an_unpaid_order_is_not_called_paid(mailoutbox):
-    from apps.payments.models import Payment
     from .helpers import payment_for
 
-    _space, actor, order, _ = _sale("b23-unpaid")
-    Payment.objects.filter(pk=payment_for(order).pk).update(status="pending")
+    # A real unpaid order: a paid sale cannot be turned back (a terminal payment is immutable).
+    space = shop_space("b23-unpaid", "shop.online", "shop.holds", "shop.receipts")
+    actor = manager(space)
+    _, variant = product(space, actor, stock=5, price="100")
+    placed = client(member(space)).post(f"/api/v1/public/m/{space.slug}/shop/orders/", {"lines": [line(variant)]},
+                                        format="json")
+    assert placed.status_code == 201, placed.content
+    order = ShopOrder.objects.get(pk=placed.json()["order"]["id"])
+    assert payment_for(order).status == "pending"
+    mailoutbox.clear()
     assert _send(actor, order, "a@example.test")["sent"]
     assert "not paid yet" in mailoutbox[-1].body
 

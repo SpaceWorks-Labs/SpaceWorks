@@ -200,15 +200,17 @@ def test_seed_showcase_refusals_write_nothing(settings):
 
 
 @pytest.fixture
-def real_tinkerspace():
+def real_tinkerspace(request):
     # Even the expected platform username and a normal creation audit are insufficient proof.
-    root = User.objects.create_superuser(username="tinker_root", password="existing-root-password")
+    # `taken`: the real space happens to use the showcase's own account names. Both refusals are proved.
+    prefix = "tinker" if request.param else "canal"
+    root = User.objects.create_superuser(username=f"{prefix}_root", password="existing-root-password")
     space = Makerspace.objects.create(name="Canal Workshop", slug="tinkerspace", created_by=root)
     owner = Organization.objects.create(name="Canal Workshop Trust", slug="canal-trust", created_by=root)
     OrganizationMakerspace.objects.create(
         organization=owner, makerspace=space, relationship=OrganizationMakerspace.Relationship.OWNER,
     )
-    make_staff(space, username="tinker_manager", password="existing-staff-password")
+    make_staff(space, username=f"{prefix}_manager", password="existing-staff-password")
     member = User.objects.create_user(username="canal_member")
     membership = make_membership(member, space)
     InventoryProduct.objects.create(makerspace=space, name="Workshop drill")
@@ -217,6 +219,7 @@ def real_tinkerspace():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("real_tinkerspace", [True, False], ids=["taken-names", "own-names"], indirect=True)
 @pytest.mark.parametrize(
     ("reset", "pending_debt"),
     [(False, False), (True, False), (True, True)],
@@ -248,9 +251,15 @@ def test_seed_showcase_refuses_real_tinkerspace(real_tinkerspace, settings, tmp_
     with pytest.raises(CommandError) as refused:
         call_command("seed_showcase", credentials_file=str(credentials), reset=reset, stdout=StringIO())
 
-    assert str(refused.value) == (
-        "Refusing to seed or reset makerspace 'tinkerspace' without a seed_showcase marker."
-    )
+    if User.objects.filter(username="tinker_root").exists():
+        # The account check comes first: it names the real account it will not adopt.
+        assert str(refused.value) in {
+            f"Existing account '{name}' is not owned by the showcase seed." for name in ("tinker_root", "tinker_manager")
+        }
+    else:
+        assert str(refused.value) == (
+            "Refusing to seed or reset makerspace 'tinkerspace' without a seed_showcase marker."
+        )
     assert {name: list(query.order_by("pk").values()) for name, query in rows.items()} == before
     assert list(AuditLog.objects.order_by("pk").values_list("pk", flat=True)) == audit_ids
     assert not credentials.exists()

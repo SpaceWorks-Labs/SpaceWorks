@@ -19,7 +19,7 @@ from apps.audit.models import AuditLog
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, RefundCase
 from apps.payments.refund_case_dues import case_dues
-from apps.payments.refund_case_money import about, cancellation_assessed, shares_of
+from apps.payments.refund_case_money import about, cancellation_assessed, offers
 from apps.payments.refund_policy import area_for, assess, refundable_balance, round_down
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
@@ -79,9 +79,9 @@ def open_due_case(payment, *, reason_code, actor, cancelled_at=None):
     if due <= 0:
         return None
     case = _active(locked)
-    if (case is not None and shares_of(case)) or RefundCase.objects.filter(
+    if (case is not None and offers(case)) or RefundCase.objects.filter(
             payment=locked, kind=RefundCase.Kind.DUE, separate_capture=False).exists():
-        # A price drop came first: its money stays owed and the cancellation joins it.
+        # A price drop or a failed refund came first: its money stays owed and the cancellation joins it.
         from apps.payments.services_refund_partial import add_due_share
         return add_due_share(locked, amount=due, reason_code=reason_code, actor=actor, snapshot=snapshot, take_over=True)
     if case is not None:
@@ -136,7 +136,7 @@ def request_refund(payment, *, member, reason):
 
 def withdrawable(case):
     """Only a plain request. Shares are money the space owes, such as a price drop that joined it."""
-    return case.kind == RefundCase.Kind.REQUEST and case.status == RefundCase.Status.OPEN and not shares_of(case)
+    return case.kind == RefundCase.Kind.REQUEST and case.status == RefundCase.Status.OPEN and not offers(case)
 
 
 @transaction.atomic

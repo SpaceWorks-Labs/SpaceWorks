@@ -49,10 +49,11 @@ class Rows(list):
 
 
 def new_case(payment, *, due_amount, reason_code, kind="due", status="open", policy_snapshot=None, area="events",
-             approved=None):
+             approved=None, approved_amount=None, refund=None):
     case = NS(payment=payment, pk=len(payment.refund_cases) + 1, kind=kind, status=status, area=area,
-              reason_code=reason_code, due_amount=D(due_amount), approved_amount=approved, separate_capture=False,
-              policy_snapshot=policy_snapshot or {}, requested_by_id=None, save=lambda **_: None)
+              refund=refund, refund_id=None,
+              reason_code=reason_code, due_amount=D(due_amount), separate_capture=False, requested_by_id=None,
+              approved_amount=approved_amount or approved, policy_snapshot=policy_snapshot or {}, save=lambda **_: None)
     payment.refund_cases.append(case)
     return case
 

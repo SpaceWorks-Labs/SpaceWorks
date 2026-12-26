@@ -25,6 +25,16 @@ def _lowers(share):
     return share.get("source") in SOURCES
 
 
+def offers(case):
+    """The space already offers money in this case. A member's plain request offers nothing yet."""
+    return bool(shares_of(case)) or case.reason_code == RefundCase.ReasonCode.PROVIDER_REFUND_FAILED
+
+
+def _cancels(share):
+    """Lowering the price is no cancellation, and neither is a refund that did not reach the payer."""
+    return not _lowers(share) and share.get("reason_code") != RefundCase.ReasonCode.PROVIDER_REFUND_FAILED
+
+
 def lowered(payment, offered_of):
     """The part of the cases that lowered the price: paid out, on its way or waiting. What staff declined
     or cut lowered nothing, and neither did a void case. `offered_of(shares)` picks the lowering part."""
@@ -47,18 +57,28 @@ def price_lowered(payment):
 
 
 def waiting_shares(payment):
-    """Money already offered in the case that waits for staff. A member's plain request offers nothing."""
+    """Money already offered in the case that waits for staff."""
     return sum((case.due_amount for case in payment.refund_cases.all()
-                if case.status in RefundCase.ACTIVE_STATUSES and not case.separate_capture and shares_of(case)), ZERO)
+                if case.status in RefundCase.ACTIVE_STATUSES and not case.separate_capture and offers(case)), ZERO)
+
+
+def free_to_give(payment):
+    """What the charge still holds that no waiting case has claimed."""
+    from apps.payments.refund_policy import refundable_balance
+
+    waiting = sum((case.due_amount or ZERO for case in payment.refund_cases.all()
+                   if case.status in RefundCase.ACTIVE_STATUSES and not case.separate_capture), ZERO)
+    return max(refundable_balance(payment) - waiting, ZERO)
 
 
 def cancellation_assessed(payment):
-    """A cancellation was already put before staff on this charge, whatever they decided."""
+    """A cancellation was already put before staff on this charge, whatever they decided. A void case was
+    never decided: its cancellation was reversed, or nothing was left to give back."""
     for case in payment.refund_cases.all():
-        if case.separate_capture:
+        if case.separate_capture or case.status == RefundCase.Status.VOID:
             continue
         shares = shares_of(case)
-        if any(not _lowers(share) for share in shares):
+        if any(_cancels(share) for share in shares):
             return True
         if case.kind == RefundCase.Kind.DUE and (not shares or "rule" in case.policy_snapshot):
             return True

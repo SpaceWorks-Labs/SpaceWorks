@@ -62,14 +62,12 @@ def history(monkeypatch):
     monkeypatch.setattr(plan_tests, "git", lambda *args: "b" * 40)
     monkeypatch.setattr(plan_tests, "is_ancestor", lambda older, newer: True)
     monkeypatch.setattr(plan_tests, "changes", lambda base, head: [f"{base[:1]}..{head[:4]}"])
-    monkeypatch.setattr(plan_tests, "push_base", lambda before, branch: before)
+    monkeypatch.setattr(plan_tests, "last_green_push", lambda branch: "a" * 40)
     monkeypatch.setattr(plan_tests, "already_passed", lambda tree: False)
 
 
 @pytest.mark.parametrize("env,mode", [
-    ({"EVENT_NAME": "push", "PUSH_BEFORE": "a" * 40}, "quick"),
-    ({"EVENT_NAME": "push"}, "full"),
-    ({"EVENT_NAME": "push", "PUSH_BEFORE": "0" * 40}, "full"),
+    ({"EVENT_NAME": "push"}, "quick"),
     ({"EVENT_NAME": "pull_request", "PR_BASE_SHA": "a" * 40, "PR_HEAD_SHA": "head", "PR_LABELS": "[]"}, "quick"),
     ({"EVENT_NAME": "pull_request", "PR_LABELS": '["bug","full-tests"]'}, "full"),
     ({"EVENT_NAME": "pull_request", "PR_LABELS": "[]"}, "full"),  # no base commit
@@ -86,39 +84,76 @@ def test_each_event_gets_its_mode(history, env, mode):
     assert plan_tests.decide(env)[0] == mode
 
 
-def test_a_push_whose_previous_commit_is_not_an_ancestor_runs_everything(history, monkeypatch):
-    monkeypatch.setattr(plan_tests, "is_ancestor", lambda older, newer: False)
-    mode, reason, _ = plan_tests.decide({"EVENT_NAME": "push", "PUSH_BEFORE": "a" * 40})
-    assert (mode, "ancestor" in reason) == ("full", True)
+@pytest.mark.parametrize("green,ancestor", [("", True), ("a" * 40, False)])
+def test_a_push_without_a_green_ancestor_to_compare_with_runs_everything(history, monkeypatch, green, ancestor):
+    # Nothing green yet, the API down, or a force push that left the last green commit behind.
+    monkeypatch.setattr(plan_tests, "last_green_push", lambda branch: green)
+    monkeypatch.setattr(plan_tests, "is_ancestor", lambda older, newer: ancestor)
+    assert plan_tests.decide({"EVENT_NAME": "push", "PUSH_BEFORE": "b" * 40})[0] == "full"
 
 
-def test_a_night_whose_files_already_passed_is_skipped(history, monkeypatch):
-    monkeypatch.setattr(plan_tests, "already_passed", lambda tree: True)
+def test_a_night_whose_commit_already_passed_is_skipped(history, monkeypatch):
+    monkeypatch.setattr(plan_tests, "already_passed", lambda sha: True)
     assert plan_tests.decide({"EVENT_NAME": "schedule"})[0] == "skip"
 
 
-def test_an_unreadable_api_runs_the_night_and_keeps_the_push_base(monkeypatch):
+def fake_api(monkeypatch, runs, jobs):
+    """Runs newest first; jobs by run id."""
+    monkeypatch.setattr(plan_tests, "api", lambda path: {"jobs": jobs.get(int(path.split("/")[2]), [])}
+                        if "/jobs" in path else {"workflow_runs": runs})
+
+
+def job(name, step="", conclusion="success"):
+    return {"name": name, "conclusion": conclusion, "steps": [{"name": step}]}
+
+
+def test_an_unreadable_api_runs_the_night_and_the_full_push(monkeypatch):
     def down(path):
         raise OSError("unreachable")
 
     monkeypatch.setattr(plan_tests, "api", down)
-    assert plan_tests.already_passed("tree") is False
-    assert plan_tests.push_base("a" * 40, "dev") == "a" * 40
+    assert plan_tests.already_passed("sha") is False
+    assert plan_tests.last_green_push("dev") == ""
 
 
-def test_a_push_starts_where_the_last_finished_push_run_ended(monkeypatch):
-    runs = [{"conclusion": "cancelled", "head_sha": "a"}, {"conclusion": "failure", "head_sha": "older"}]
-    monkeypatch.setattr(plan_tests, "api", lambda path: {"workflow_runs": runs})
-    monkeypatch.setattr(plan_tests, "is_ancestor", lambda older, newer: True)
-    assert plan_tests.push_base("a", "dev") == "older"
+def test_a_push_starts_at_the_last_run_whose_result_was_green(monkeypatch):
+    runs = [{"id": 1, "head_sha": "plan-failed"}, {"id": 2, "head_sha": "green"}]
+    fake_api(monkeypatch, runs, {1: [job("tests result", conclusion="failure")], 2: [job("tests result")]})
+    assert plan_tests.last_green_push("dev") == "green"
 
 
-def test_only_a_passed_full_suite_of_the_same_tree_counts(monkeypatch):
-    job = {"name": "full suite", "conclusion": "success", "steps": [{"name": plan_tests.PASSED_STEP + "one"}]}
-    monkeypatch.setattr(plan_tests, "api",
-                        lambda path: {"jobs": [job]} if "/jobs" in path else {"workflow_runs": [{"id": 1}]})
-    assert (plan_tests.already_passed("one"), plan_tests.already_passed("two")) == (True, False)
-    assert JOBS["full-suite"]["steps"][-1]["name"] == plan_tests.PASSED_STEP + "${{ needs.plan.outputs.tree }}"
+OWN_RUN = {"id": 1, "event": "schedule", "path": ".github/workflows/tests.yml",
+           "head_repository": {"full_name": "org/repo"}}
+
+
+@pytest.mark.parametrize("change,sha,expected", [
+    ({}, "one", True),
+    ({"event": "workflow_dispatch"}, "one", True),
+    ({}, "two", False),
+    ({"event": "pull_request"}, "one", False),
+    ({"head_repository": {"full_name": "fork/repo"}}, "one", False),
+    ({"path": ".github/workflows/other.yml"}, "one", False),
+])
+def test_only_this_repositorys_own_full_run_of_the_same_commit_skips_the_night(monkeypatch, change, sha, expected):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "org/repo")
+    fake_api(monkeypatch, [{**OWN_RUN, **change}], {1: [job("full suite", plan_tests.PASSED_STEP + "one")]})
+    assert plan_tests.already_passed(sha) is expected
+    assert JOBS["full-suite"]["steps"][-1]["name"] == plan_tests.PASSED_STEP + "${{ needs.plan.outputs.ref }}"
+
+
+def test_the_node_suites_run_in_every_run_and_verdicts_carry_results_only():
+    assert JOBS["contracts"]["if"] == "${{ needs.plan.outputs.mode == 'quick' || needs.plan.outputs.mode == 'full' }}"
+    assert "documentation.test.cjs" in JOBS["contracts"]["steps"][-1]["run"]
+    assert "contracts" in tests_result.FULL_JOBS
+    for name in ("result", "full-suite"):
+        sent = next(step["env"]["NEEDS"] for step in JOBS[name]["steps"] if "env" in step)
+        assert "toJSON" not in sent
+        assert all(f"needs.{needed}.result" in sent for needed in JOBS[name]["needs"])
+
+
+def test_a_guards_only_summary_says_the_affected_tests_were_not_run():
+    text = tests_result.report("quick", "draft", {"guards_only": True}, {}, [])
+    assert "Affected tests were NOT run" in text
 
 
 def selection(**change):

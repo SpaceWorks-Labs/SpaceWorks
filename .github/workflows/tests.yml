@@ -59,7 +59,6 @@ jobs:
       reason: ${{ steps.plan.outputs.reason }}
       summary: ${{ steps.plan.outputs.summary }}
       ref: ${{ steps.plan.outputs.ref }}
-      tree: ${{ steps.plan.outputs.tree }}
       backend: ${{ steps.plan.outputs.backend }}
       rewinds: ${{ steps.plan.outputs.rewinds }}
       heavy: ${{ steps.plan.outputs.heavy }}
@@ -83,7 +82,6 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
-          PUSH_BEFORE: ${{ github.event.before }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
@@ -93,6 +91,31 @@ jobs:
           INPUT_AREAS: ${{ inputs.areas }}
           GH_TOKEN: ${{ github.token }}
         run: python scripts/ci/plan_tests.py
+
+  # node:test suites over the documentation and the website serving files: seconds, and no rule has to guess
+  # which change concerns them, so every run has them.
+  contracts:
+    needs: plan
+    if: ${{ needs.plan.outputs.mode == 'quick' || needs.plan.outputs.mode == 'full' }}
+    name: documentation and serving contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: node:test suites (website serving, documentation contracts)
+        run: node --test frontend/scripts/verify-website-serving.test.mjs backend/tests/docs/documentation.test.cjs
 
   # One build of the test image fills the layer cache; the parts load it from there instead of each installing
   # packages and fetching fonts. A miss or a cache error only means a part builds its own, as before.
@@ -296,16 +319,6 @@ jobs:
             npx vitest related --run --passWithNoTests --maxWorkers=2 --shard="$SHARD/$TOTAL" "${files[@]}"
           fi
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        if: ${{ matrix.shard == 1 }}
-        with:
-          python-version: "3.12"
-
-      - name: node:test suites (website serving, documentation contracts)
-        if: ${{ matrix.shard == 1 }}
-        working-directory: .
-        run: node --test frontend/scripts/verify-website-serving.test.mjs backend/tests/docs/documentation.test.cjs
-
   areas:
     name: selected area tests
     needs: plan
@@ -365,7 +378,7 @@ jobs:
 
   result:
     name: tests result
-    needs: [plan, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
+    needs: [plan, contracts, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -377,7 +390,16 @@ jobs:
 
       - name: Verdict and summary
         env:
-          NEEDS: ${{ toJSON(needs) }}
+          NEEDS: >-
+            {"plan": {"result": "${{ needs.plan.result }}"},
+            "contracts": {"result": "${{ needs.contracts.result }}"},
+            "test-image": {"result": "${{ needs.test-image.result }}"},
+            "backend": {"result": "${{ needs.backend.result }}"},
+            "backend-heavy": {"result": "${{ needs.backend-heavy.result }}"},
+            "backend-migrations": {"result": "${{ needs.backend-migrations.result }}"},
+            "backend-tombstone": {"result": "${{ needs.backend-tombstone.result }}"},
+            "frontend": {"result": "${{ needs.frontend.result }}"},
+            "areas": {"result": "${{ needs.areas.result }}"}}
           MODE: ${{ needs.plan.outputs.mode }}
           REASON: ${{ needs.plan.outputs.reason }}
           SUMMARY: ${{ needs.plan.outputs.summary }}
@@ -387,7 +409,7 @@ jobs:
   # required check would count as passed).
   full-suite:
     name: ${{ needs.plan.outputs.mode == 'full' && 'full suite' || 'full suite not requested' }}
-    needs: [plan, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
+    needs: [plan, contracts, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -399,13 +421,22 @@ jobs:
 
       - name: Every job of the full run ran and passed
         env:
-          NEEDS: ${{ toJSON(needs) }}
+          NEEDS: >-
+            {"plan": {"result": "${{ needs.plan.result }}"},
+            "contracts": {"result": "${{ needs.contracts.result }}"},
+            "test-image": {"result": "${{ needs.test-image.result }}"},
+            "backend": {"result": "${{ needs.backend.result }}"},
+            "backend-heavy": {"result": "${{ needs.backend-heavy.result }}"},
+            "backend-migrations": {"result": "${{ needs.backend-migrations.result }}"},
+            "backend-tombstone": {"result": "${{ needs.backend-tombstone.result }}"},
+            "frontend": {"result": "${{ needs.frontend.result }}"},
+            "areas": {"result": "${{ needs.areas.result }}"}}
           MODE: ${{ needs.plan.outputs.mode }}
           REASON: ${{ needs.plan.outputs.reason }}
           SUMMARY: ${{ needs.plan.outputs.summary }}
         run: python3 scripts/ci/tests_result.py --full
 
       # The nightly run reads this step's name to skip files that already passed (plan_tests.py).
-      - name: Full suite passed on tree ${{ needs.plan.outputs.tree }}
+      - name: Full suite passed on commit ${{ needs.plan.outputs.ref }}
         if: ${{ needs.plan.outputs.mode == 'full' }}
         run: echo "Recorded."

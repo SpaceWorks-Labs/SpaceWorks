@@ -12,7 +12,8 @@ import json
 import os
 import sys
 
-FULL_JOBS = ("plan", "backend", "backend-heavy", "backend-migrations", "backend-tombstone", "frontend")
+FULL_JOBS = ("plan", "contracts", "backend", "backend-heavy", "backend-migrations", "backend-tombstone",
+             "frontend")
 
 
 def failures(needs: dict, full: bool) -> list[str]:
@@ -33,6 +34,9 @@ def report(mode: str, reason: str, summary: dict, needs: dict, bad: list[str]) -
     if mode in ("quick", "areas"):
         lines += ["", "**The full suite did NOT run.** Mark the pull request ready for review or add the "
                       "label `full-tests` before a merge into main."]
+    if summary.get("guards_only"):
+        lines += ["", "**Affected tests were NOT run, only the always-run guards** (draft into main whose changes "
+                      "call for the full run)."]
     if summary.get("left_out"):
         lines += ["", "Affected but only run by the full suite: " + ", ".join(summary["left_out"])]
     if mode == "skip":

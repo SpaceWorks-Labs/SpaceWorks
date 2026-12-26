@@ -28,6 +28,9 @@ TREE = {
     "tests/docs/test_pages.py": "def test_x(): pass\n",
     "tests/census/test_factory_census_D02.py": "from apps.shop.models import X\n",
     "tests/tombstone/test_gone.py": "from apps.shop.models import X\n",
+    "tests/i18n/test_catalogue.py": "def test_x(): pass\n",
+    "tests/test_readme_folders.py": "FOLDERS = ('frontend', 'src')\n",
+    "tests/test_admin_pages.py": "def test_x(): pass\n",
 }
 URL_AND_DIRECT = ["tests/events/test_by_url.py", "tests/events/test_reads_data.py"]
 
@@ -88,6 +91,28 @@ def test_another_file_selects_the_tests_that_name_it(backend):
     assert select(backend, "deploy/Caddyfile")["tests"] == ["tests/shop/test_files.py"]
 
 
+def test_a_web_change_runs_the_backend_guards_that_read_the_web_tree(backend):
+    assert select(backend, "frontend/src/features/x/Screen.tsx")["tests"] == ["tests/test_readme_folders.py"]
+
+
+def test_translations_and_templates_select_their_tests(backend):
+    assert select(backend, "backend/locale/de/LC_MESSAGES/django.po")["tests"] == ["tests/i18n/test_catalogue.py"]
+    assert select(backend, "backend/templates/admin/accounts/x.html")["tests"] == [
+        "tests/i18n/test_catalogue.py", "tests/test_admin_pages.py"]
+
+
+@pytest.mark.parametrize("path", ["something.new", ".github/workflows/checks.yml", "backend/newthing/x.py",
+                                  "backend/apps/brandnew/engine.py"])
+def test_a_file_no_rule_knows_means_the_full_run(backend, path):
+    assert select(backend, path) is None
+
+
+@pytest.mark.parametrize("path", ["frontend/e2e/a.spec.ts", "backend/tests/docs/documentation.test.cjs",
+                                  "backend/tests/events/test_deleted.py"])
+def test_files_with_nothing_to_run_here_do_not_force_the_full_run(backend, path):
+    assert select(backend, path) is not None
+
+
 def test_no_change_selects_nothing(backend):
     assert select(backend)["tests"] == []
 
@@ -96,7 +121,7 @@ def test_no_change_selects_nothing(backend):
     "backend/config/settings.py", "backend/requirements.txt", "backend/Dockerfile", "backend/conftest.py",
     "backend/tests/conftest.py", "backend/tests/areas.py", "backend/apps/accounts/rbac_actions.py",
     "backend/apps/core/lock_order.py", "backend/apps/makerspaces/guards.py", "scripts/dev.sh",
-    "scripts/affected_tests.py", "scripts/ci/always_run.txt", ".github/workflows/tests.yml",
+    "scripts/affected_tests.py", "scripts/affected_web.py", "scripts/ci/always_run.txt", ".github/workflows/tests.yml",
     ".github/actions/test-image/action.yml",
 ])
 def test_shared_code_and_the_test_setup_mean_the_full_run(path):
@@ -111,6 +136,16 @@ def test_shared_code_and_the_test_setup_mean_the_full_run(path):
 ])
 def test_web_inputs_for_shared_config_and_backend_only_changes(changed, expected):
     assert selector.frontend(changed) == expected
+
+
+def test_a_backend_fixture_selects_the_web_tests_that_read_it_or_its_folder(tmp_path):
+    for name, source in {"src/a.test.ts": "read('../backend/apps/cards/fixtures/curve.json')",
+                         "src/b.test.ts": 'resolve(here, "../backend/apps/cards/fixtures")',
+                         "src/c.test.ts": "nothing"}.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(source, encoding="utf-8")
+    assert selector.frontend(["backend/apps/cards/fixtures/curve.json"], tmp_path) == ["src/a.test.ts", "src/b.test.ts"]
+    assert selector.frontend(["backend/apps/cards/fixtures/new.json"], tmp_path) == ["src/b.test.ts"]
 
 
 def test_web_inputs_add_the_whole_tree_guards_to_changed_sources(tmp_path):

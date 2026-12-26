@@ -98,7 +98,7 @@ Leaving **areas** empty runs the full suite.
 | Event | Runs |
 | --- | --- |
 | push to `dev`; pull request into `dev`; **draft** pull request into `main` | quick: affected tests and the always-run set |
-| nightly, 02:00 IST | full, on `dev`; skipped when those files already passed a full run |
+| nightly, 02:00 IST | full, on `dev`; skipped when this repository's own run already passed `full suite` for that commit |
 | pull request into `main` that is not a draft; any pull request marked ready for review; label `full-tests` (also when added); **Run workflow** without areas | full |
 
 `schedule` and **Run workflow** are read from the default branch, so both start working only after `tests.yml`
@@ -109,15 +109,19 @@ why. A full run also has the job **`full suite`**: it passes only when every job
 into `main`, look for a green `full suite` on the commit being merged.** A quick run has no check of that name.
 
 **Quick runs.** The `plan` job (`scripts/ci/plan_tests.py`) picks the files with `scripts/affected_tests.py`, the
-same selector as `dev.sh affected`. A push starts at the last push run that finished (so a cancelled run's changes
-are not lost); a pull request starts at its merge base with the target. The affected backend files are split into
+same selector as `dev.sh affected`. A push starts at the last push run whose `tests result` was green (so the changes
+of a cancelled or failed run are tested again); a pull request starts at its merge base with the target. The affected backend files are split into
 at most 8 parts of about 100; `scripts/ci/always_run.txt` (registry, route, tenancy, permission and contract
-guards) is one more part; the web runs `vitest related` on the changed files plus the whole-tree guard tests.
+guards) is one more part; the web runs `vitest related` on the changed files plus the whole-tree guard tests and
+the tests that read a changed backend file. A web change also selects the backend guards that read `frontend/`;
+translations and templates select their own tests. The `node --test` documentation and serving contracts run in
+every run, in their own job.
 
 The run becomes a full run by itself when the base is missing or not an ancestor, when shared code or the test
 setup changed (settings, requirements, Dockerfile, conftest, areas, lock, permission and tenancy modules, the
-selector, the workflow), or when more than 2000 test files are affected. A draft pull request into `main` is the
-exception: it then runs only the always-run set (each push to `dev` has its own run). Open the release pull
+selector, the workflow), when a changed file is one no selection rule knows, or when more than 2000 test files are affected. A draft pull request into `main` is the
+exception: it then runs only the always-run set (each push to `dev` has its own run), and its summary says that
+the affected tests were not run. Open the release pull
 request as a draft, and mark it ready when you want the full run.
 
 **The test image** is built once per run into the GitHub Actions layer cache (`.github/actions/test-image`, keyed

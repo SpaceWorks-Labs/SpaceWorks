@@ -29,8 +29,9 @@ MAX_SELECTED = 2000  # 250 files a part, about one full shard; more than this is
 MAX_WEB_INPUTS_PER_PART = 40
 MAX_WEB_INPUTS = 1000  # more would not fit one environment value: run the whole web suite
 SAFE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./\[\]-]*$")
-ZERO = "0" * 40
-PASSED_STEP = "Full suite passed on tree "  # tests.yml writes this; the nightly run looks for it
+PASSED_STEP = "Full suite passed on commit "  # tests.yml writes this; the nightly run looks for it
+WORKFLOW = ".github/workflows/tests.yml"
+OWN_EVENTS = ("push", "schedule", "workflow_dispatch")  # a pull request run brings its own workflow
 
 
 def git(*args: str) -> str:
@@ -46,34 +47,44 @@ def api(path: str) -> dict:
         return json.load(response)
 
 
-def already_passed(tree: str) -> bool:
-    """A successful `full suite` job of this workflow for exactly these files."""
+def passed(run: dict, job_name: str, step_name: str = "") -> bool:
+    """Did this run of the workflow have a green job (with a step of that name)?"""
+    return any(job["name"] == job_name and job["conclusion"] == "success"
+               and (not step_name or any(step["name"] == step_name for step in job["steps"]))
+               for job in api(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"])
+
+
+def already_passed(sha: str) -> bool:
+    """A green `full suite` for exactly this commit, from a run nobody outside the repository can write.
+
+    A fork's pull request brings its own workflow and could name a job anything, so only this
+    workflow's push, nightly and by-hand runs from this repository count.
+    """
+    repository = os.environ.get("GITHUB_REPOSITORY")
     try:
         for run in api("actions/workflows/tests.yml/runs?status=success&per_page=40")["workflow_runs"]:
-            for job in api(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"]:
-                if job["name"] == "full suite" and job["conclusion"] == "success" and any(
-                        step["name"] == PASSED_STEP + tree for step in job["steps"]):
-                    return True
+            if (run.get("event") in OWN_EVENTS and run.get("path") == WORKFLOW
+                    and (run.get("head_repository") or {}).get("full_name") == repository
+                    and passed(run, "full suite", PASSED_STEP + sha)):
+                return True
     except Exception as error:  # the API being down must not hide a night's run
         print(f"Could not read earlier runs ({error}); running.", file=sys.stderr)
     return False
 
 
-def push_base(before: str, branch: str) -> str:
-    """The commit of the last push run that finished, when that is older than `before`.
+def last_green_push(branch: str) -> str:
+    """The commit of the newest push run on this branch whose `tests result` was green, or "".
 
-    A newer push cancels the run of an older one (concurrency group), so `before` alone would
-    leave the cancelled push's changes untested.
+    Not the previous push: a cancelled, failed or unfinished run has not shown its changes to pass.
     """
     try:
-        runs = api(f"actions/workflows/tests.yml/runs?branch={branch}&event=push&status=completed&per_page=30")
-        for run in runs["workflow_runs"]:
-            if run["conclusion"] in ("success", "failure"):
-                sha = run["head_sha"]
-                return sha if is_ancestor(sha, before) else before
+        for run in api(f"actions/workflows/tests.yml/runs?branch={branch}&event=push&status=success&per_page=30")[
+                "workflow_runs"]:
+            if passed(run, "tests result"):
+                return run["head_sha"]
     except Exception as error:
-        print(f"Could not read earlier runs ({error}); using the previous push.", file=sys.stderr)
-    return before
+        print(f"Could not read earlier runs ({error}).", file=sys.stderr)
+    return ""
 
 
 def is_ancestor(older: str, newer: str) -> bool:
@@ -82,15 +93,15 @@ def is_ancestor(older: str, newer: str) -> bool:
 
 
 def changes(base: str, head: str) -> list[str]:
-    return [f for f in git("diff", "--name-only", "--no-renames", base, head, "--").split("\n") if f]
+    return [f for f in git("diff", "--name-only", "-z", "--no-renames", base, head, "--").split("\0") if f]
 
 
 def decide(env: dict) -> tuple[str, str, list[str]]:
     """(mode, reason, changed files)."""
     event = env.get("EVENT_NAME", "")
     if event == "schedule":
-        if already_passed(git("rev-parse", "HEAD^{tree}")):
-            return "skip", "the nightly run: these files already passed a full run", []
+        if already_passed(git("rev-parse", "HEAD")):
+            return "skip", "the nightly run: this commit already passed a full run", []
         return "full", "the nightly run of dev", []
     if event == "workflow_dispatch":
         if env.get("INPUT_AREAS", "").strip():
@@ -109,11 +120,10 @@ def decide(env: dict) -> tuple[str, str, list[str]]:
         except (KeyError, subprocess.CalledProcessError):
             return "full", "the merge base of the pull request could not be found", []
     if event == "push":
-        before = env.get("PUSH_BEFORE", "")
-        if not before or before == ZERO or not is_ancestor(before, "HEAD"):
-            return "full", "the previous commit of this push is missing or not an ancestor", []
-        base = push_base(before, env.get("REF_NAME", "dev"))
-        return "quick", f"push: changes since {base[:12]}", changes(base, "HEAD")
+        base = last_green_push(env.get("REF_NAME", "dev"))
+        if not base or not is_ancestor(base, "HEAD"):
+            return "full", "no earlier green push run on this branch is an ancestor of this commit", []
+        return "quick", f"push: changes since the last green push run, {base[:12]}", changes(base, "HEAD")
     return "full", f"unexpected event {event!r}", []
 
 
@@ -152,7 +162,8 @@ def guards_only() -> dict:
     """A draft into main whose changes call for the full run: it waits for ready-for-review or the label."""
     guards = always_run()
     return {"backend": [listed("guards", guards)], "rewinds": [], "heavy": False, "tombstone": False, "web": [],
-            "counts": {"affected backend files": "not selected (draft into main)", "always-run files": len(guards)}}
+            "counts": {"affected backend files": "not selected (draft into main)", "always-run files": len(guards)},
+            "guards_only": True}
 
 
 def quick_matrices(changed: list[str]) -> tuple[dict | None, str]:
@@ -160,7 +171,9 @@ def quick_matrices(changed: list[str]) -> tuple[dict | None, str]:
     selected = affected_tests.backend_selection(changed)
     if selected is None:
         shared = [f for f in changed if affected_tests.SHARED.match(f)]
-        return None, f"shared code or the test setup changed ({shared[0]})"
+        why = f"shared code or the test setup changed ({shared[0]})" if shared else (
+            "a changed file has no selection rule (the plan log names it)")
+        return None, why
     # A deleted test is named by the diff but has nothing to run.
     present = lambda files: [f for f in files if (ROOT / "backend" / f).is_file()]  # noqa: E731
     guards = [] if selected["docs_only"] else present(always_run())
@@ -219,9 +232,9 @@ def main() -> int:
     result = plan(dict(os.environ))
     counts = result.pop("counts", {})
     result["summary"] = {"counts": counts, "left_out": result.pop("left_out", []),
+                         "guards_only": result.pop("guards_only", False),
                          "parts": {key: len(result[key]) for key in ("backend", "rewinds", "web")}}
     result["ref"] = git("rev-parse", "HEAD")
-    result["tree"] = git("rev-parse", "HEAD^{tree}")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8", newline="\n") as output:
         for key, value in result.items():
             text = value if isinstance(value, str) else json.dumps(value, separators=(",", ":"))

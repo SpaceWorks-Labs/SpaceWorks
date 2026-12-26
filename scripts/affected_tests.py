@@ -16,7 +16,9 @@ Backend selection, over the committed test tree:
   * tests that reach a changed app by URL only (they never import it) are selected through the
     test paths that ``backend/tests/areas.py`` gives the app's areas;
   * a changed test file, test helper, conftest or test data file selects every test that uses it;
-  * any other file (deploy, scripts, web, docs) selects the tests that name it;
+  * any other file (deploy, scripts, web, docs) selects the tests that name it; a web change also
+    selects the guards that read ``frontend/``; translations and templates have rules of their own;
+  * a changed file that no rule accounts for, on either side, means ALL, never nothing;
   * migration-rewind files run only when a migration or their own test code changed;
   * the two slow census files are left to the full run;
   * a change of documentation only selects the documentation guards and the tests that name it.
@@ -35,33 +37,19 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backend"))
 
 from tests import areas  # noqa: E402  (static ownership, no Django setup)
-
-# Code that nearly everything runs through, and the test setup itself: only the full run is honest.
-SHARED = re.compile(
-    r"^(backend/(config/|requirements[^/]*\.txt$|Dockerfile$|conftest\.py$|manage\.py$|pytest\.ini$"
-    r"|tests/(__init__|conftest|areas|write_admission_tracker|lock_order_tracker|lock_order_register)\.py$"
-    r"|tests/support/"
-    r"|apps/(core/lock_order|accounts/(rbac|models)|makerspaces/(models|guards|platform|servability|module_registry)"
-    r"|admin_api/permissions|audit/services|tenant_migration/gate_|tenant_rls/|separability/))"
-    r"|scripts/(dev\.sh$|affected_tests\.py$|minio-public-policy\.sh$|ci/(plan_tests\.py|test_parts\.py"
-    r"|tests_result\.py|always_run\.txt)$)"
-    r"|\.github/(workflows/tests\.yml$|actions/test-image/))"
+sys.path.insert(0, str(REPO / "scripts"))
+from affected_web import (  # noqa: E402,F401  (re-exported for CI and tests)
+    COMMON_NAMES, DOCS, NOT_TESTED, SHARED, WEB_SHARED, WEB_SOURCE, frontend, web_names, web_tests,
 )
+
 APP_WIDE = re.compile(r"^(models|migrations|apps|views|urls|serializers|permissions|admin)(\.py$|/)")
 IMPORT = re.compile(r"^\s*(?:from\s+(apps(?:\.\w+)*)\s+import\s+([^#\n]+)|import\s+(apps(?:\.\w+)+))", re.M)
-DOCS = re.compile(r"^(docs/|handover/|LICENSE)|\.md$")
 DOC_GUARDS = ("tests/docs/test_*.py", "tests/test_*_doc.py", "tests/test_environment_reference_drift.py")
 HEAVY = ("tests/census/test_role_matrix_census_D07.py", "tests/census/test_factory_census_D02.py")
 REWIND_MARK = "MigrationExecutor"
-# File names too common to mean one file: a test must spell their path.
-COMMON_NAMES = {"__init__.py", "index.ts", "index.tsx", "types.ts", "api.ts", "README.md", "package.json",
-                "models.py", "urls.py", "views.py", "conftest.py", "services.py", "helpers.py"}
-WEB_SHARED = re.compile(
-    r"^frontend/(package(-lock)?\.json$|vite\.config\.ts$|vitest[^/]*\.config\.ts$|tsconfig[^/]*\.json$"
-    r"|postcss\.config\.js$|tailwind\.config\.ts$|lingui\.config\.ts$|src/test/setup\.ts$"
-    r"|scripts/[^/]*(plugin|pwa|preload|catalogues|builtins|manifest|snapshot)[^/]*\.ts$)"
-)
-WEB_GUARD = re.compile(r"readdirSync|import\.meta\.glob")
+# node:test files; every run of the workflow runs them in their own job.
+NODE_SUITES = re.compile(r"^(frontend/scripts/.*\.test\.mjs|backend/tests/docs/documentation\.test\.cjs)$")
+TEMPLATE_TESTS = ("tests/i18n/test_*.py", "tests/test_admin_*.py")
 
 
 def git(*args: str) -> str:
@@ -79,8 +67,9 @@ def changed_files() -> list[str]:
         except subprocess.CalledProcessError:
             base = "HEAD~1"
     # --no-renames: a moved module must select by its old name too.
-    files = set(git("diff", "--name-only", "--no-renames", base, "--").split("\n"))
-    files |= set(git("ls-files", "--others", "--exclude-standard").split("\n"))
+    # -z: git quotes unusual names otherwise, and a quoted name matches no rule.
+    files = set(git("diff", "--name-only", "-z", "--no-renames", base, "--").split("\0"))
+    files |= set(git("ls-files", "-z", "--others", "--exclude-standard").split("\0"))
     return sorted(files - {""})
 
 
@@ -170,6 +159,10 @@ def test_tree(root: Path) -> list[Test]:
     return [Test(root, p) for p in sorted((root / "tests").rglob("test_*.py")) if "__pycache__" not in p.parts]
 
 
+def reads_web(test: "Test") -> bool:
+    return any(s == "frontend" or s.startswith("frontend/") or "/frontend/" in s for s in test.strings)
+
+
 def _app_selection(root: Path, changed: list[str], tests: list[Test]) -> set[str]:
     targets: set[str] = set()
     apps: set[str] = set()
@@ -204,11 +197,16 @@ def backend_selection(changed: list[str], root: Path | None = None) -> dict | No
     root = root or areas.BACKEND
     docs_only = bool(changed) and all(DOCS.search(f) for f in changed)
     tests = test_tree(root)
-    chosen = set() if docs_only else _app_selection(root, changed, tests)
+    by_app = set() if docs_only else _app_selection(root, changed, tests)
+    chosen = set(by_app)
     own: set[str] = set()  # selected because their own test code changed
     if any(DOCS.search(f) for f in changed):
         chosen |= {t.rel for t in tests if any(fnmatchcase(t.rel, g) for g in DOC_GUARDS)}
+    unknown = []
+    web = None
     for f in changed:
+        if NODE_SUITES.match(f):
+            continue
         if f.startswith("backend/tests/"):
             inner = f[len("backend/"):]
             if f.endswith("/conftest.py"):
@@ -221,9 +219,30 @@ def backend_selection(changed: list[str], root: Path | None = None) -> dict | No
                 hit = ({t.rel for t in tests if t.names(f.rsplit("/", 1)[-1])}
                        or {t.rel for t in tests if t.rel.startswith(folder)})
             own |= hit
-        elif not f.startswith("backend/apps/"):
-            module = module_of(f) if f.startswith("backend/") and f.endswith(".py") else None
-            chosen |= {t.rel for t in tests if t.names(f) or (module and touches(t.modules, {module}))}
+            continue
+        if f.startswith("backend/apps/"):
+            continue
+        module = module_of(f) if f.startswith("backend/") and f.endswith(".py") else None
+        hit = {t.rel for t in tests if t.names(f) or (module and touches(t.modules, {module}))}
+        if f.startswith("backend/locale/"):
+            hit |= {t.rel for t in tests if fnmatchcase(t.rel, TEMPLATE_TESTS[0])}
+        elif f.startswith("backend/templates/"):
+            template = f[len("backend/templates/"):]
+            hit |= {t.rel for t in tests if template in t.text or "/control/" in t.text
+                    or any(fnmatchcase(t.rel, g) for g in TEMPLATE_TESTS)}
+        chosen |= hit
+        if hit or DOCS.search(f) or NOT_TESTED.match(f) or WEB_SOURCE.match(f) or WEB_SHARED.match(f):
+            continue
+        web = web_tests(root.parent / "frontend") if web is None else web
+        if not any(web_names(f, text) for _, _, text in web):
+            unknown.append(f)
+    if any(f.startswith("frontend/") and not NOT_TESTED.match(f) for f in changed):
+        chosen |= {t.rel for t in tests if reads_web(t)}
+    if not docs_only and not by_app and any(f.startswith("backend/apps/") for f in changed):
+        unknown += [f for f in changed if f.startswith("backend/apps/")]
+    if unknown:
+        print("No selection rule for: " + ", ".join(unknown[:10]), file=sys.stderr)
+        return None
     chosen |= own
     migrations = any(re.match(r"^backend/apps/[^/]+/migrations/", f) for f in changed)
     rewind = {t.rel for t in tests if t.rewind}
@@ -242,28 +261,6 @@ def backend(changed: list[str]) -> list[str]:
     if selected["heavy_skipped"]:
         print(f"Left to the full run: {', '.join(selected['heavy_skipped'])}", file=sys.stderr)
     return sorted(selected["tests"] + selected["rewinds"])
-
-
-def frontend(changed: list[str], root: Path = REPO / "frontend") -> list[str]:
-    """``vitest related`` follows importers itself; add the tests it cannot reach through imports."""
-    if any(WEB_SHARED.match(f) or SHARED.match(f) and f.startswith(("scripts/ci/", ".github/")) for f in changed):
-        return ["ALL"]
-    inputs = {f[len("frontend/"):] for f in changed
-              if re.match(r"^frontend/(src/.*\.(ts|tsx|css|json|po)|scripts/.*\.test\.ts)$", f)
-              and (root / f[len("frontend/"):]).is_file()}
-    outside = [f for f in changed if not f.startswith(("frontend/src/", "backend/apps/", "backend/tests/"))]
-    if not inputs and not outside:
-        return []
-    web_tests = [p for folder in ("src", "scripts") for p in (root / folder).rglob("*.test.ts*")]
-    named = {name for f in outside for name in [f.rsplit("/", 1)[-1]] if name not in COMMON_NAMES}
-    docs = any(DOCS.search(f) for f in outside)
-    for path in web_tests:
-        rel = path.relative_to(root).as_posix()
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        if (any(name in text for name in named) or docs and rel.startswith("src/features/docs/")
-                or inputs and (".guard." in path.name or WEB_GUARD.search(text))):
-            inputs.add(rel)
-    return sorted(inputs)
 
 
 def main() -> int:

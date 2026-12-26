@@ -105,7 +105,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 ### D-2385 — Lighter test runs on push, all nightly and before release
 - **Area:** testing-release
 - **Date:** 26 December
-- **Decision:** A push to `dev`, a pull request into `dev` and a draft pull request into `main` run the affected tests and an always-run set of guards. The full suite runs nightly on `dev`, for a pull request into `main` that is ready for review, for the label `full-tests`, and by hand. The test image is built once per run and reused through the layer cache; releases do not use it. A green `full suite` job is the proof before a merge into `main`. Anything the plan cannot establish means the full run.
+- **Decision:** A push to `dev`, a pull request into `dev` and a draft pull request into `main` run the affected tests and an always-run set of guards. The full suite runs nightly on `dev`, for a pull request into `main` that is ready for review, for the label `full-tests`, and by hand. The test image is built once per run and reused through the layer cache; releases do not use it. A green `full suite` job is the proof before a merge into `main`. Anything the plan cannot establish, and any changed file no selection rule knows, means the full run.
 - **Why:** The owner asked whether every push needs the whole suite (about 40 jobs, several hours).
 - **Status:** current
 - **Implemented in:** `.github/workflows/tests.yml`, `scripts/ci/plan_tests.py`, `scripts/affected_tests.py`, `scripts/ci/always_run.txt`

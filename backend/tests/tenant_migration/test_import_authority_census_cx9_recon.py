@@ -43,7 +43,7 @@ CITED = (
 
 
 def test_every_publication_path_goes_through_the_money_rechecking_publisher():
-    _, calls = scan()
+    _, calls, _ = scan()
     callers = {f"{m.removeprefix('apps.')}::{q}" for m, q in calls.get((PUBLICATION, "publish_tenant_dump"), ())}
     assert callers == PUBLISHERS, "A new publication path must go through publish_tenant_dump's money recheck"
     source = (Path(__file__).resolve().parents[2] / "apps" / "tenant_migration" / "tenant_dump_publication.py").read_text(encoding="utf-8")

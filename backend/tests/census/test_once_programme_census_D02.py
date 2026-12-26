@@ -117,7 +117,7 @@ def test_send_replays_one_dispatch_and_refuses_another_count(monkeypatch):
 
 def test_legacy_queue_and_cancel_take_effect_once(monkeypatch):
     _space, actor, _member, event, _registration = fixture(monkeypatch)
-    campaign = compose(event, actor, subject="Hello", body="Body")
+    campaign = compose(event, actor, subject="Hello", body="Body", statuses=["registered"])
     api = client_for(actor)
 
     def send(route):

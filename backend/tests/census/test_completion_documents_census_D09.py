@@ -58,6 +58,8 @@ def test_document_discovery_retains_every_mount_and_named_discovery_failure():
     assert set(DISCOVERY_GAPS).isdisjoint(operation.key for operation in family_operations())
 
 
+@pytest.mark.allow_lock_inversion(reason="Fixture builders of many separate mounts share one rolled-back "
+                                  "transaction, so locks of one mount's setup are still held during the next.")
 def test_every_document_nested_and_polymorphic_mount_constructs_both_transport_inputs(worlds):
     from tests.census.adapters.d09_factory import missing_adapter_attempts
     from tests.census.completion_inventory_census_D09 import family_counts

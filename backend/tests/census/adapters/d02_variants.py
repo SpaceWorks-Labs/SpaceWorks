@@ -29,6 +29,10 @@ EXPLICIT = {
     # BroadcastCommandSerializer(data=request.data). d02_family_c.composer builds exactly that v2 draft.
     ("apps.events.views_broadcasts.EventBroadcastActionView", "cancel"):
         ("apps.events.serializers_broadcasts", "BroadcastCommandSerializer"),
+    # views_profile.MeView.patch: a body naming dismiss_mfa_reminder takes the reminder branch, every other body the
+    # locale decoder, so both branches stay reachable; the locale change is the one that writes the audit row.
+    ("apps.accounts.views_profile.MeView", None):
+        ("apps.accounts.serializers_locale", "PreferredLocaleUpdateSerializer"),
 }
 
 

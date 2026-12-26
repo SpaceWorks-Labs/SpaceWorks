@@ -3,6 +3,7 @@ from uuid import uuid4
 
 
 TICKET_CLAIM = "member-ticket-claim"
+TRANSFER_ACCEPT = "member-ticket-transfer-accept"
 BROADCASTS = {"admin-event-broadcast-cancel", "admin-event-broadcast-queue"}
 FINANCE = {"admin-event-reimbursement-attendance-attest", "admin-event-reimbursement-claim-correct-decision",
            "admin-event-reimbursement-receipt-override", "admin-event-reimbursement-claim-review",
@@ -16,7 +17,7 @@ SPONSOR_DETAIL = "events-programme-admin-sponsors-detail"
 def owns_event_mount(operation):
     name = operation.name.rsplit(":", 1)[-1]
     return ((name, operation.method) == (SPONSOR_DETAIL, "PATCH") or
-            operation.method in {"POST", "PUT"} and name in BROADCASTS | FINANCE | {BADGE_PRINT, TICKET_CLAIM})
+            operation.method in {"POST", "PUT"} and name in BROADCASTS | FINANCE | {BADGE_PRINT, TICKET_CLAIM, TRANSFER_ACCEPT})
 
 
 def event_mount_inputs(operation, world):
@@ -62,7 +63,34 @@ def event_mount_inputs(operation, world):
         return bindings, {"operation_id": str(uuid4()), **_print_values(world, operation, None, bindings)}
     if name == TICKET_CLAIM:
         return ticket_claim(world, event)
+    if name == TRANSFER_ACCEPT:
+        return transfer_accept(world)
     return finance_inputs(operation, world, name)
+
+
+def transfer_accept(world):
+    # The token of a real offer to the census actor's verified address;
+    # backend/apps/events/transfers.py offer_transfer_once and accept.
+    from datetime import timedelta
+    from unittest.mock import patch
+    from django.utils import timezone
+    from apps.events import transfers
+    from tests.census.adapters.d09_mounts import verified_actor
+    from tests.events.checkin_helpers import make_event, make_member, register
+    from tests.events.orders_helpers import settings_for
+
+    actor = verified_actor(world)
+    start = timezone.now() + timedelta(days=3)
+    event = make_event(world.space, title="D09 transfer", starts_at=start)
+    holder = make_member(world.space, username="d09-transfer-holder")
+    registration = register(event, holder)
+    settings_for(event, transfers_allowed=True, transfer_cutoff_hours=0)
+    tokens = []
+    with patch.object(transfers, "send_offer", lambda transfer, token: tokens.append(token)):
+        transfers.offer_transfer(registration, actor=holder, to_email=actor.email)
+    token, = tokens
+    assert transfers.find_offer(token).registration_id == registration.pk
+    return {"token": token}, {"custom_answers": {}}
 
 
 def finance_inputs(operation, world, name):

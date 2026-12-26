@@ -15,6 +15,8 @@ def protocol_inputs(name, method, world):
 
         with override_settings(API_CLIENT_ENC_KEY=_TEST_KEY, EVENT_STATION_PIN_PEPPER="d09-station-fixture-pepper-0123456789abcdef"):  # >= 32 bytes: backend/apps/makerspaces/station_security.py:peppered_material
             return event_station(name, world) if name in EVENT_STATIONS else kiosk_station(name, world)
+    if (name, method) == ("admin-event-induction-grant", "POST"):
+        return {"event_id": 1}, {}  # retired: answers 410 before any row is read (views_machine_induction.py)
     if (name, method) == ("public-id-programme-join", "POST"):
         return programme_join(world)
     if (name, method) == ("public-technician-opt-in", "POST"):

@@ -5665,7 +5665,7 @@ they do not prove that every admin form/API serializer maps the failure to a typ
 | `ShopCashOpenSerializer.opening_float (MoneyField)` | `min_value=0` | field / model | `backend/apps/shop/serializers_staff.py:183` |
 | `ShopCashCloseSerializer.counted_cash (MoneyField)` | `min_value=0` | field / model | `backend/apps/shop/serializers_staff.py:187` |
 | `ShopCashCloseSerializer.note (serializers.CharField)` | `max_length=300; default=''` | field / model | `backend/apps/shop/serializers_staff.py:188` |
-| `ShopReceiptEmailSerializer.email (serializers.EmailField)` | `max_length=254` | field / model | `backend/apps/shop/serializers_staff.py:248` |
+| `ShopReceiptEmailSerializer.email (serializers.EmailField)` | `max_length=254` | field / model | `backend/apps/shop/serializers_receipt.py:48` |
 | `ShopEventOfferSetSerializer.variant_ids (serializers.IntegerField)` | `min_value=1` | field / model | `backend/apps/shop/views_event_offers.py:30` |
 | `ShopEventOfferSetSerializer.variant_ids (serializers.ListField)` | `max_length=50` | field / model | `backend/apps/shop/views_event_offers.py:30` |
 

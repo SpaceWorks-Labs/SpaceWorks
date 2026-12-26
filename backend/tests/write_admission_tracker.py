@@ -295,6 +295,8 @@ PRODUCTION_ALLOWLIST = {
         "A platform restriction must be recorded in every space of the person, closed ones included, under their row locks.",
     ("makerspaces/lifecycle_archive.py", "unarchive", "UPDATE", ROOT_TABLE):
         "The superadmin's lifecycle operation brings an archived space back into servability under its row lock.",
+    ("space_controls/views_lifecycle.py", "run", "INSERT", AUDIT_TABLE):
+        "Unarchiving cancels the leftover purge schedule; its receipt commits under the same row lock.",
     ("makerspaces/lifecycle_archive.py", "unarchive", "INSERT", AUDIT_TABLE):
         "Records the authorized unarchive in the same lifecycle transaction.",
     ("tenant_migration/cutover.py", "retire_source", "UPDATE", ROOT_TABLE):

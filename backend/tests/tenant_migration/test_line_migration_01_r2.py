@@ -197,3 +197,16 @@ def test_a_late_finish_of_a_swept_attempt_keeps_the_new_attempt_and_drops_its_fi
     assert (result.status, move.status, move.export_attempt, move.artifact_path) == (
         "exporting", "exporting", second, "")
     assert not late_file.exists()
+
+
+@pytest.mark.django_db
+def test_a_long_export_that_still_beats_is_not_failed_and_a_silent_one_is(move_world):
+    from apps.tenant_migration.selfhost_move_heartbeat import beat
+    from apps.tenant_migration.selfhost_move_recovery import fail_interrupted_selfhost_move_exports
+
+    move = SelfHostMoveRequest.objects.create(makerspace=move_world.space, status="exporting",
+                                              export_attempt=uuid.uuid4())
+    _age(move, 3)
+    assert beat(move.pk, move.export_attempt)
+    assert fail_interrupted_selfhost_move_exports() == 0  # three hours old, and alive
+    assert fail_interrupted_selfhost_move_exports(now=timezone.now() + timedelta(minutes=6)) == 1

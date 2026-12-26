@@ -47,6 +47,8 @@ class SelfHostMoveRequest(models.Model):
     failure_code = models.CharField(max_length=48, blank=True)
     # Fences one export run: only the worker holding the current attempt may finish the move.
     export_attempt = models.UUIDField(null=True, blank=True, editable=False)
+    # Written by the running worker every minute; see ``selfhost_move_heartbeat``.
+    heartbeat_at = models.DateTimeField(null=True, blank=True, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

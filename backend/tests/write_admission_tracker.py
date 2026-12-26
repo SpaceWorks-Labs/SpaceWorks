@@ -146,6 +146,8 @@ PRODUCTION_ALLOWLIST = {
                            ("DELETE", "tenant_migration_tenantmigrationexportjob"), ("INSERT", AUDIT_TABLE))},
     ("tenant_migration/selfhost_move_notifications.py", "notify_status", "INSERT", "notifications_notification"):
         "The space is told how its move export ended while it is still frozen for the move.",
+    ("tenant_migration/selfhost_move_heartbeat.py", "beat", "UPDATE", "tenant_migration_selfhostmoverequest"):
+        "progress time of a running move export: platform move coordination, written while the space is frozen",
     ("tenant_migration/selfhost_move.py", "decide", "UPDATE", "tenant_migration_selfhostmoverequest"):
         "The platform's answer to a move request is source-only coordination, omitted from the export.",
     ("tenant_migration/selfhost_move.py", "discard_artifact", "UPDATE", "tenant_migration_selfhostmoverequest"):

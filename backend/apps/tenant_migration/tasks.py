@@ -60,11 +60,13 @@ def resume_expired_finalizing_import_jobs_task():
     from .selfhost_move_recovery import fail_interrupted_selfhost_move_exports
     from .source_gate_sweep import release_interrupted_freezes
 
-    try:  # a killed export leaves its space frozen: look every few minutes, not only at night (review G2-14)
-        fail_interrupted_selfhost_move_exports()  # first: its freeze ends only once it is failed (review G3-4)
-        release_interrupted_freezes()
-    except Exception as exc:
-        logger.warning("tenant_migration_freeze_release_failed", extra={"exception_type": type(exc).__name__})
+    # A killed export leaves its space frozen: look every few minutes, not only at night (review G2-14).
+    # The move is failed first, its freeze ends only then (review G3-4); one failing step skips no other.
+    for step in (fail_interrupted_selfhost_move_exports, release_interrupted_freezes):
+        try:
+            step()
+        except Exception as exc:
+            logger.warning("tenant_migration_freeze_release_failed", extra={"exception_type": type(exc).__name__})
     return (
         resume_expired_finalizing_import_jobs()
         + resume_stale_pending_import_jobs()
@@ -92,6 +94,8 @@ def stage_import_job_task(job_id, actor_id):
 def run_selfhost_move_export_task(move_id, recipient, actor_id, attempt=None):
     """Release 2 L11: the superadmin-run PORTABLE export of a self-host move (#128 C-23)."""
     from apps.tenant_migration.selfhost_move import run_export
+    from apps.tenant_migration.selfhost_move_heartbeat import exporting_heartbeat
 
-    move = run_export(move_id, recipient, actor_id, attempt)
+    with exporting_heartbeat(move_id, attempt):
+        move = run_export(move_id, recipient, actor_id, attempt)
     return str(move.status) if move is not None else None

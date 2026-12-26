@@ -186,6 +186,7 @@ def test_join_prefill_refuses_a_non_ascii_digit_without_a_server_error(param):
     assert (response.status_code, response.data["code"]) == (404, "source_not_found")
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself switches the feature off inside the request.")
 def test_member_log_checks_feature_after_unlocked_view_gate(monkeypatch):
     space = _ready("volunteer-toggle")
     actor = _member(space, "volunteer-toggle-member")

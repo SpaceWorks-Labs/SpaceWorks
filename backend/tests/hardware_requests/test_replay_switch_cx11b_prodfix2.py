@@ -16,6 +16,7 @@ from tests.operations.route_support_cx11b_g4 import snapshot
 pytestmark = [pytest.mark.django_db, pytest.mark.area_lending, pytest.mark.area_devices]
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself switches the module off inside the request.")
 @pytest.mark.parametrize("key", ["inventory.kiosk", "request_workflow", "loans.enabled"])
 def test_switch_disabled_after_storage_keeps_claim_without_failure_writes(key, settings, monkeypatch):
     w = station_world(False, settings)

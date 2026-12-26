@@ -62,6 +62,7 @@ def test_invalid_admin_bulk_action_redirects_with_one_error_and_no_mutation(acti
     assert effects(stocktake, product) == before
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself completes the count inside the request.")
 def test_admin_count_race_returns_form_error_without_a_count_or_audit(monkeypatch):
     actor, stocktake, product, model_admin = world()
     request = request_for(actor, reverse("admin:operations_stocktakesession_count", args=[stocktake.pk]), {

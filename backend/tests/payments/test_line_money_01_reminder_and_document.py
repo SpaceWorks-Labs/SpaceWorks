@@ -9,6 +9,7 @@ from apps.payments.models import Payment
 from tests.l5_local.helpers import client, dues, setup
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself cancels the charge inside the request.")
 @pytest.mark.django_db
 def test_reminder_checks_charge_status_after_entering_write_boundary(monkeypatch):
     space, manager, payer = setup("line-money-reminder")

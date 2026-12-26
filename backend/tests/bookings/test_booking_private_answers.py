@@ -15,6 +15,7 @@ from apps.forms_schema.validation import validate_answers
 from apps.makerspaces.models import MembershipRequest
 from tests.answer_contracts.test_private_answers_elsewhere import FORM, GIVEN, PRIVATE_WORDS
 from tests.events.checkin_helpers import client_for, make_member, make_space, make_staff
+from tests.return_helpers import authenticated_client
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_bookings, pytest.mark.area_audit]
 
@@ -39,7 +40,7 @@ def test_finance_staff_read_one_record_and_the_look_is_audited(make):
     space = make_space("private-elsewhere")
     staff = make_staff(space, "private-finance")
     row, url, action = make(space, make_member(space, "private-owner"))
-    answer = client_for(staff).get(url)
+    answer = authenticated_client(staff).get(url)
     assert answer.status_code == 200, answer.data
     assert [(item["id"], item["display_labels"]) for item in answer.data["answers"]] == [("access", ["Ramp"])]
     assert answer["Cache-Control"] == "private, no-store"
@@ -52,9 +53,9 @@ def test_a_stranger_a_member_and_staff_without_finance_are_refused(make, monkeyp
     space = make_space("private-elsewhere")
     owner = make_member(space, "private-owner")
     _row, url, action = make(space, owner)
-    assert client_for(make_staff(make_space("private-away"), "private-stranger")).get(url).status_code == 404
-    assert client_for(owner).get(url).status_code == 404
-    staff, can = client_for(make_staff(space, "private-desk")), rbac.can
+    assert authenticated_client(make_staff(make_space("private-away"), "private-stranger")).get(url).status_code == 404
+    assert authenticated_client(owner).get(url).status_code == 404
+    staff, can = authenticated_client(make_staff(space, "private-desk")), rbac.can
     monkeypatch.setattr(rbac, "can", lambda actor, wanted, *args, **kwargs: (
         wanted != rbac.Action.VIEW_FINANCE and can(actor, wanted, *args, **kwargs)))
     refused = staff.get(url)

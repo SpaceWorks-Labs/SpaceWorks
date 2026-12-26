@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from apps.bookings.constants import BOOKING_PENDING
 from apps.bookings.response_money import booking_money
 from apps.payments.models import Payment
 
@@ -17,6 +18,7 @@ class _Space:
 class _Booking:
     pk = 1
     member_id = 7
+    status = BOOKING_PENDING  # only a pending booking owes its frozen quote
 
     def __init__(self, makerspace, snapshot=None):
         self.space = _Space(makerspace)

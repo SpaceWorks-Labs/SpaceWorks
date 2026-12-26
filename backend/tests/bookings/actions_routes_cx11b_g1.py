@@ -35,7 +35,6 @@ ROUTES = (
 def setup(w, monkeypatch):
     name, method = w.route.name, w.route.method
     if "broadcast" in name:
-        w.off.update({key: (404, "feature_disabled") for key in ("notifications", "email")})
         return broadcasts(w)
     if "pass" in name:
         return passes(w)

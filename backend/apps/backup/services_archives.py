@@ -27,6 +27,7 @@ from apps.backup.runs import BackupRunHolderMismatchError
 from apps.backup.services_archive_failures import (
     _fail_archive,
     _safe_failure_detail,
+    discard_upload_leftovers,
     fail_archive_dispatch,
     sweep_stale_promotions,
 )
@@ -173,6 +174,7 @@ def _run_archive_locked(archive_id, *, manage_lease=True, lease_holder=None):
                 expected_sha256=archive_sha256,
             )
             if not _claim_promotion(archive.pk, build_holder):
+                discard_upload_leftovers(archive.pk)
                 return BackupArchive.objects.get(pk=archive_id)
             expected_status = BackupArchive.Status.PROMOTING
             guarded_effect(storage.create_final_from_staging,
@@ -246,8 +248,7 @@ def _complete_archive(archive_id, holder, manifest, size, archive_sha256):
     won = _commit_archive_available(
         archive_id, holder, manifest, size, archive_sha256
     )
-    if won:
-        storage.delete_archive_prefix(_staging_prefix(archive_id))
+    discard_upload_leftovers(archive_id)
     return won
 
 
@@ -292,7 +293,3 @@ def _commit_archive_available(archive_id, holder, manifest, size, archive_sha256
         meta={"scope": archive.scope, "size_bytes": size},
     )
     return True
-
-
-def _staging_prefix(archive_id):
-    return f"backup-archives/staging/{archive_id}/"

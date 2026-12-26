@@ -1,0 +1,107 @@
+"""A backup whose worker died ends as failed; a living one is never touched, and a late one changes nothing."""
+
+import uuid
+from types import SimpleNamespace
+
+import pytest
+
+from apps.backup import services_archive_failures as failures
+from apps.backup import services_archives
+from apps.backup.models import BackupArchive
+from apps.backup.operation_lock import deployment_operation_lock
+from apps.makerspaces.models import Makerspace
+
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def deleted(monkeypatch, settings, tmp_path):
+    settings.BACKUP_OPS_DIR = str(tmp_path / "work")
+    keys = []
+    for name in ("delete_archive", "delete_archive_prefix"):
+        monkeypatch.setattr(failures.storage, name, lambda key: keys.append(key) or True)
+    return keys
+
+
+def _archive(status=BackupArchive.Status.RUNNING):
+    archive_id, holder = uuid.uuid4(), uuid.uuid4()
+    return BackupArchive.objects.create(
+        id=archive_id, scope=BackupArchive.Scope.MAKERSPACE, makerspace=Makerspace.objects.create(name="Dead", slug=f"dead-{archive_id.hex[:8]}"),
+        status=status, build_holder=None if status == BackupArchive.Status.PENDING else holder,
+        object_key=f"backup-archives/makerspace/{archive_id}.tar.age")
+
+
+def _staging(archive):
+    return f"backup-archives/staging/{archive.pk}/"
+
+
+@pytest.mark.parametrize("status", [BackupArchive.Status.RUNNING, BackupArchive.Status.PROMOTING])
+def test_a_build_nobody_holds_the_lock_for_is_failed_and_its_files_removed(deleted, status):
+    dead, waiting = _archive(status), _archive(BackupArchive.Status.PENDING)
+
+    assert failures.sweep_dead_builds_when_idle() == 1
+
+    dead.refresh_from_db()
+    waiting.refresh_from_db()
+    assert (dead.status, dead.failure_detail) == (BackupArchive.Status.FAILED, failures._WORKER_STOPPED)
+    assert waiting.status == BackupArchive.Status.PENDING
+    assert _staging(dead) in deleted and dead.object_key in deleted
+
+
+def test_a_build_that_holds_the_lock_is_left_alone_however_old(deleted):
+    archive = _archive()
+    BackupArchive.objects.filter(pk=archive.pk).update(started_at="2000-01-01T00:00:00Z")
+
+    with deployment_operation_lock():
+        assert failures.sweep_dead_builds_when_idle() == 0
+
+    archive.refresh_from_db()
+    assert archive.status == BackupArchive.Status.RUNNING
+    assert deleted == []
+
+
+def test_a_late_worker_can_neither_promote_nor_complete_a_failed_row(deleted):
+    archive = _archive()
+    holder = archive.build_holder
+    failures.sweep_dead_builds_when_idle()
+    deleted.clear()
+
+    assert services_archives._claim_promotion(archive.pk, holder) is False
+    assert services_archives._complete_archive(archive.pk, holder, {}, 1, "0" * 64) is False
+
+    archive.refresh_from_db()
+    assert archive.status == BackupArchive.Status.FAILED
+    assert deleted == [_staging(archive), archive.object_key]
+
+
+def test_a_worker_that_wakes_after_the_sweep_removes_its_upload(deleted, monkeypatch, tmp_path):
+    archive = _archive(BackupArchive.Status.PENDING)
+    built = tmp_path / "built.tar.age"
+    built.write_bytes(b"x")
+
+    def build_while_being_swept(row):
+        failures.sweep_stale_promotions()  # as if this worker had been taken for dead
+        return str(built), {}, SimpleNamespace(cleanup=lambda: None), "0" * 64
+
+    monkeypatch.setattr(services_archives, "build_archive", build_while_being_swept)
+    for name in ("upload_staging", "stream_verify"):
+        monkeypatch.setattr(services_archives.storage, name, lambda *args, **kwargs: None)
+    monkeypatch.setattr(services_archives.storage, "create_final_from_staging",
+                        lambda *args: pytest.fail("a failed archive must not be promoted"))
+
+    services_archives._run_archive_locked(archive.pk)
+
+    archive.refresh_from_db()
+    assert (archive.status, archive.failure_detail) == (BackupArchive.Status.FAILED, failures._WORKER_STOPPED)
+    assert deleted[-2:] == [_staging(archive), archive.object_key]
+
+
+def test_the_five_minute_task_runs_the_sweep(deleted):
+    from apps.backup.tasks_space_restore import resume_space_restores_task
+
+    archive = _archive()
+    resume_space_restores_task.run()
+
+    archive.refresh_from_db()
+    assert archive.status == BackupArchive.Status.FAILED

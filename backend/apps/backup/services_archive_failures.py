@@ -10,7 +10,7 @@ from apps.backup import storage
 from apps.backup.artifact_ledger import ArtifactLedgerMismatch, mark_failed
 from apps.backup.archive_builder import BackupBuildError
 from apps.backup.models import BackupArchive, BackupArtifactLedger, PlatformBackupSettings
-from apps.backup.operation_lock import OperationLockUnavailable
+from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
 from apps.core.lock_order import lock_audited_rows
 
 
@@ -108,22 +108,48 @@ def fail_archive_dispatch(archive, exc):
     )
 
 
+#: States only a live builder leaves again. Every build holds the deployment operation lock from before it claims
+#: a row, and the lock is freed when its process dies: whoever holds it knows these rows have no worker.
+_BUILDING = (BackupArchive.Status.RUNNING, BackupArchive.Status.PROMOTING)
+_WORKER_STOPPED = "The backup worker stopped before it finished. Start the backup again."
+
+
+def sweep_dead_builds_when_idle():
+    """The periodic sweep, which starts without the lock. A build that is still running keeps it busy."""
+    if not BackupArchive.objects.filter(status__in=_BUILDING).exists():
+        return 0
+    try:
+        with deployment_operation_lock():
+            return sweep_stale_promotions()
+    except OperationLockUnavailable:
+        return 0
+
+
+def discard_upload_leftovers(archive_id):
+    """What a worker uploaded for its own row; the final file too when the row was failed under it."""
+    storage.delete_archive_prefix(_staging_prefix(archive_id))
+    failed = BackupArchive.objects.filter(pk=archive_id, status=BackupArchive.Status.FAILED)
+    for key in failed.values_list("object_key", flat=True):
+        storage.delete_archive(key)
+
+
 def sweep_stale_promotions(*, batch_size=100):
+    """End the builds whose worker is gone. The caller holds the deployment operation lock."""
     stale = list(
-        BackupArchive.objects.filter(status=BackupArchive.Status.PROMOTING)
+        BackupArchive.objects.filter(status__in=_BUILDING)
         .order_by("pk")
-        .values_list("pk", "build_holder")[:batch_size]
+        .values_list("pk", "build_holder", "status")[:batch_size]
     )
     return sum(
         bool(
             _fail_archive(
                 archive_id,
                 holder,
-                "The backup promotion owner exited before finalization.",
-                expected_status=BackupArchive.Status.PROMOTING,
+                _WORKER_STOPPED,
+                expected_status=status,
             )
         )
-        for archive_id, holder in stale
+        for archive_id, holder, status in stale
     )
 
 

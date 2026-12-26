@@ -11,6 +11,7 @@ not on it beyond the name the buyer gave.
 from django.db import transaction
 from django.utils.translation import gettext
 
+from apps.core.closing_receipt import closing_receipt
 from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.platform import feature_enabled
 
@@ -110,9 +111,8 @@ def email_receipt(order, address="", *, actor=None, confirm_other=False):
     outcome = send_once(f"shop-receipt:{order.pk}", to, lambda: send_receipt(order, to))
     from apps.audit import services as audit
 
-    with transaction.atomic():
-        lock_makerspaces((order.makerspace_id,), role="write")
-        audit.record(actor, "shop.receipt_emailed", makerspace=order.makerspace, target=order,
+    with closing_receipt(order.makerspace_id) as receipt:  # the mail has left, even if the space closed meanwhile
+        audit.record(actor, "shop.receipt_emailed", makerspace=receipt.space, target=order,
                      meta={"guest_email_saved": saved, **({"other_address": True} if other else {}),
                            **({"address_replaced": True} if replaced else {}),
                            "sent": outcome["sent"], "reason": outcome["reason"]})

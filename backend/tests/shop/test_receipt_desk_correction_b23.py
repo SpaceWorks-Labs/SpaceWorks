@@ -27,6 +27,7 @@ def test_only_a_desk_sale_takes_the_corrected_address(monkeypatch, channel, kept
     mailed, audited = [], []
     monkeypatch.setattr(receipts.transaction, "atomic", nullcontext)
     monkeypatch.setattr(receipts, "lock_makerspaces", lambda *a, **k: None)
+    monkeypatch.setattr(receipts, "closing_receipt", lambda pk: nullcontext(SimpleNamespace(space=None)))
     monkeypatch.setattr("apps.shop.receipt_mail.send_receipt",
                         lambda row, to: mailed.append(to) or {"sent": True, "reason": ""})
     monkeypatch.setattr("apps.audit.services.record", lambda *a, **k: audited.append(k["meta"]))

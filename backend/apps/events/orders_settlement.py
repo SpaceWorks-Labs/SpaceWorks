@@ -170,15 +170,22 @@ def _void_duplicate_seat(seat, *, actor, payment, amount=None, given_back=False)
     from .models import EventOrderDue
     from .orders_refunds import open_order_due
 
-    from .place_money import place_charged
+    from .orders_money_back import owed_for
+    from .place_money import place_charged, place_money
 
     # With the tax on top: the whole of what the place was charged goes back (B25-r9 F1).
-    order, amount = seat.order, place_charged(seat, payment)[1] if amount is None else amount
+    order, facts = seat.order, {}
+    if payment is not None and payment.status in PAID_PAYMENT_STATUSES:
+        amount = owed_for(seat, payment) if amount is None else amount
+        unplaced = sum((charge.unknown for charge in place_money(seat=seat)), 0)
+        facts = {"unplaced": str(unplaced)} if unplaced > 0 else {}
+    elif amount is None:
+        amount = place_charged(seat, payment)[1]
     seat.status, seat.voided_at = EventOrderSeat.Status.VOID, timezone.now()
     seat.seating_problem = ""
     seat.save(update_fields=["status", "voided_at", "seating_problem"])
     open_order_due(order, amount=amount, kind=EventOrderDue.Kind.UNFULFILLED, actor=actor,
-                   reason_code="order_unfulfilled", seat=seat, event=seat.event)
+                   reason_code="order_unfulfilled", seat=seat, event=seat.event, snapshot=facts)
     if given_back:
         record(actor, "event.order_seat_given_back", makerspace=order.makerspace, target=order,
                meta={"order_id": order.pk, "seat_id": seat.pk, "reason": "given_back", "amount": str(amount)})

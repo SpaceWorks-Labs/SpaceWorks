@@ -36,6 +36,8 @@ def _refunded_type_changes(payment, registration):
 
 
 def paid_ticket_price(registration):
+    from apps.payments.price_drop import open_items
+
     from .orders_refunds import seat_share
     from .orders_settlement import order_payment
     from .service_payments import registration_amount
@@ -49,39 +51,37 @@ def paid_ticket_price(registration):
         payment = _registration_payment(registration)
         base = Decimal(registration_amount(registration) or 0)
         refunded = _refunded_type_changes(payment, registration) if payment is not None else Decimal("0")
-    changes = list(EventOrder.objects.filter(
-        source_registration=registration, kind=EventOrder.Kind.TYPE_CHANGE, status=EventOrder.Status.PAID))
-    extra = sum((order.total for order in changes), Decimal("0"))
-    charged = [(order_payment(order), order.total) for order in changes]
-    # What a cheaper ticket gave back on a later change's own charge (B14-r6 F1).
-    for charge, _price in charged:
+    #: (charge, what it took before tax, what a cheaper ticket gave back on it)
+    charges = [(payment, base, refunded)]
+    for order in EventOrder.objects.filter(source_registration=registration, kind=EventOrder.Kind.TYPE_CHANGE,
+                                           status=EventOrder.Status.PAID):
+        charge = order_payment(order)
+        charges.append((charge, order.total,
+                        _refunded_type_changes(charge, registration) if charge is not None else Decimal("0")))
+    kept = open_items.for_registration(registration.event.makerspace_id, registration.pk)
+    total = Decimal("0")
+    for charge, price, back in charges:
         if charge is not None:
-            refunded += _refunded_type_changes(charge, registration)
-    back = _as_price([(payment, base), *charged], refunded + _price_drop_offered(payment, registration))
-    return base + extra - back, payment
+            back += _price_drop_offered(charge, registration, kept)
+        total += price - _as_price(charge, price, back)
+    return total, payment
 
 
-def _as_price(charges, amount):
-    """Money given back, as a price: without the tax that was added on top of the charge."""
+def _as_price(payment, price, amount):
+    """Money given back on one charge, as a price: without the tax added on top of that charge."""
     from apps.payments.money import quantize_money
     from .place_money import as_charged
 
-    for payment, price in charges:
-        if amount and payment is not None and price > 0:
-            gross = as_charged(payment, price)
-            return amount if gross == price else quantize_money(amount * price / gross, payment.currency)
-    return amount
+    if not amount or payment is None or price <= 0:
+        return amount
+    gross = as_charged(payment, price)
+    return amount if gross == price else quantize_money(amount * price / gross, payment.currency)
 
 
-def _price_drop_offered(payment, registration):
-    """Lane L24 (#163A): money already offered back on this seat because its price dropped,
-    on every charge that took money for it, open items included."""
-    from apps.payments.price_drop import open_items
+def _price_drop_offered(payment, registration, kept):
+    """Lane L24 (#163A): money already offered back on this charge because the price dropped,
+    its open item (`kept`) included."""
     from apps.payments.price_drop.seat_charges import offered
-    from .orders_settlement import order_payment
-    charges = [payment] + [order_payment(order) for order in EventOrder.objects.filter(
-        source_registration=registration, kind=EventOrder.Kind.TYPE_CHANGE, status=EventOrder.Status.PAID)]
-    item = f"registration:{registration.pk}"
-    kept = open_items.for_registration(registration.event.makerspace_id, registration.pk)
-    return sum((offered(charge, item) for charge in charges if charge is not None), Decimal("0")) + sum(
-        (row["recorded"] for row in kept.values()), Decimal("0"))
+
+    recorded = kept.get(payment.pk, {}).get("recorded", Decimal("0"))
+    return offered(payment, f"registration:{registration.pk}") + recorded

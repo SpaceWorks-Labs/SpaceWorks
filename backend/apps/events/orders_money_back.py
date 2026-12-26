@@ -104,16 +104,25 @@ def owed(seat_id, back, shares, void, *, total, balance, waiting):
     return max(min(shares[seat_id] - back.of(seat_id), balance - waiting - others - fees), ZERO)
 
 
-def owed_for(seat, payment):
+def room_for(seat, payment, back):
+    """`owed`, for one place as the ledger stands now. `back`: `orders_returned.returned` of its order."""
     from apps.payments.models import RefundCase
     from apps.payments.refund_policy import refundable_balance
-    if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
-        return ZERO
     waiting = RefundCase.objects.filter(
         payment=payment, status__in=RefundCase.ACTIVE_STATUSES, separate_capture=False,
     ).aggregate(total=Sum("due_amount"))["total"] or ZERO
-    return owed(seat.pk, returned(seat.order, payment), *_shares(seat.order, payment), total=payment.amount,
+    return owed(seat.pk, back, *_shares(seat.order, payment), total=payment.amount,
                 balance=refundable_balance(payment), waiting=waiting)
+
+
+def owed_for(seat, payment):
+    """What staff still give back for a place: the count a cancellation by its holder uses too (B25-r9 O5)."""
+    from .place_money import place_money
+    if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
+        return ZERO
+    left = sum((max(charge.left - charge.open, ZERO) for charge in place_money(seat=seat)
+                if charge.payment.pk == payment.pk), ZERO)
+    return min(left, room_for(seat, payment, returned(seat.order, payment)))
 
 
 @event_write(permission="manage_registrations")

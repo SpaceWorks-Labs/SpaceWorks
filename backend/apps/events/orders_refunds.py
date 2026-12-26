@@ -129,7 +129,7 @@ def _occurrence_owed(seat, amount):
     payment = order_payment(seat.order)
     if payment is None or payment.status not in PAID_PAYMENT_STATUSES or amount <= 0:
         return Decimal("0")
-    back = sum((charge.returned + charge.open for charge in place_money(seat=seat)), Decimal("0"))
+    back = sum((charge.returned + charge.taken + charge.open for charge in place_money(seat=seat)), Decimal("0"))
     return max(as_charged(payment, amount) - back, Decimal("0"))
 
 

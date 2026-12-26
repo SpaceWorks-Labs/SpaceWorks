@@ -57,7 +57,8 @@ PAYMENT_AUDIT_EDGES = {
     **_edges("makerspaces.MembershipPlan", [("payment.refund_policy_updated", "plan_id")]),
     **_edges("payments.Payment", [(action, "payment_id") for action in _CASE_ACTIONS]),
     **_edges("payments.Refund", [(action, "refund_id") for action in
-                                 ("payment.refund_case_approved", "payment.refund_case_approval_failed")]),
+                                 ("payment.refund_case_approved", "payment.refund_case_approval_failed",
+                                  "payment.refund_case_voided", "payment.refund_case_opened")]),
     **_edges(
         "hardware_requests.HardwareRequest",
         [(action, "request_id") for action in _LOAN_ACTIONS],

@@ -75,7 +75,7 @@ class World:
     def _open(self, seat_id, due):
         dues = [NS(pk=seat_id, seat_id=seat_id, kind="seat_cancelled", amount=due)]
         self.cases.append(NS(pk=len(self.cases) + 1, status="open", refund_id=None, due_amount=due,
-                             policy_snapshot={}, event_order_dues=NS(all=lambda dues=dues: dues)))
+                             policy_snapshot={}, separate_capture=False, event_order_dues=NS(all=lambda dues=dues: dues)))
 
 
 @pytest.mark.parametrize(("name", "rate", "places", "steps"), ROWS, ids=[row[0] for row in ROWS])

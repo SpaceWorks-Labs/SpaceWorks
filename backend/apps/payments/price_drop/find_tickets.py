@@ -100,16 +100,17 @@ def _offers(event, registration, charges, *, baseline, after, owed, used):
     def item(payment, amount, uncovered=False):
         return Affected(area="events", item_type="registration", item_id=registration.pk, label=event.title,
                         payment=payment, before=baseline, after=after, difference=amount, uncovered=uncovered,
-                        starts_at=event.starts_at, facts={"registration_id": registration.pk})
+                        starts_at=event.starts_at, timezone=event.timezone_name,
+                        facts={"registration_id": registration.pk})
 
     found = []
     for charge in charges:
         payment = charge.payment
-        part = round_down(max(min(owed, charge.left), 0), payment.currency)
+        part = round_down(max(min(owed, charge.left + charge.unsure), 0), payment.currency)
         if part <= 0:
             continue
         owed -= part
-        offer = round_down(max(min(part, available(payment) - used.get(payment.pk, 0)), 0), payment.currency)
+        offer = round_down(max(min(part, charge.left, available(payment) - used.get(payment.pk, 0)), 0), payment.currency)
         if offer > 0:
             used[payment.pk] = used.get(payment.pk, 0) + offer
             found.append(item(payment, offer))

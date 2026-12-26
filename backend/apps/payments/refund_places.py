@@ -3,12 +3,37 @@
 Only a ticket order has places, so a deployment without the events app never asks.
 """
 
+from django.utils.translation import gettext
+
 from apps.payments.models import Payment
 
 
 def _asks(payment):
     from apps.separability.tombstones import app_is_tombstoned
     return payment.subject_type == Payment.SubjectType.EVENT_ORDER and not app_is_tombstoned("events")
+
+
+def refuse_smaller_case(payment, amount):
+    """The ledger's rule for a direct refund that names no place, on every kind of charge (B25-r9 O1): a part
+    refund beside a smaller waiting case pays that money twice.
+
+    A case for all that is left cannot: its approval only pays what the refund left. Nor can a refund of
+    all that is left: it closes the case. The approval of a case is not asked, it is the waiting money.
+    """
+    from apps.payments.exceptions_refunds import RefundCaseConflict
+    from apps.payments.models import RefundCase
+    from apps.payments.refund_policy import refundable_balance
+
+    case = RefundCase.objects.filter(payment=payment, status__in=RefundCase.ACTIVE_STATUSES,
+                                     separate_capture=False).order_by("pk").first()  # a charge has one at most
+    if case is None or not case.due_amount:
+        return
+    balance = refundable_balance(payment)
+    if case.due_amount < balance and amount < balance:
+        raise RefundCaseConflict(gettext(
+            "A refund of %(amount)s for this charge waits for a decision. Approve or decline that one first.")
+            % {"amount": f"{case.due_amount} {payment.currency.upper()}"},
+            "refund_waiting_for_place", case_id=case.pk)
 
 
 def places_for(payment, amount, *, seat_ids=None, case=None, cancel_tickets=False):

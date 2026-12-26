@@ -73,7 +73,7 @@ def with_refunds(queryset):
     """Annotate the money actually sent back and prefetch the refund lines."""
     from apps.payments.models import Refund
 
-    return queryset.prefetch_related("refunds__amended_by").annotate(
+    return queryset.prefetch_related("refunds__amended_by", "disputes", "capture_flags").annotate(
         refunded_amount=Coalesce(
             Sum("refunds__amount", filter=Q(refunds__status=Refund.Status.SUCCEEDED, refunds__amended_by__isnull=True)),
             Value(Decimal("0.00")),

@@ -42,12 +42,12 @@ def record_case(actor, action, case, **meta):
                        "status": case.status, **meta})
 
 
-def _notify(case, event):
+def _notify(case, event, reason_code=None):
     from apps.payments.notifications_refund_cases import notify_member_case_opened, notify_refund_case
     notify_refund_case(case, event)
     if event == "refund_due_opened":
         # F9: a cancellation that opens (or grows) a case also tells the payer; reason-filtered there.
-        notify_member_case_opened(case)
+        notify_member_case_opened(case, reason_code)
 
 
 @transaction.atomic
@@ -240,11 +240,12 @@ def notify_approved(cases):
         _notify(case, "refund_request_approved")
 
 
-def void_exhausted_cases(locked, *, actor, reason="balance_exhausted"):
+def void_exhausted_cases(locked, *, actor, reason="balance_exhausted", refund=None):
     """Close active cases once nothing is left to refund on the charge (R7).
 
     Called by every path that adds a counted refund, inside its Payment lock -- a staff
     refund raised outside the case must not leave a case promising money that is gone.
+    `refund`: the refund that took the rest; when it fails the case comes back (`refund_reversal.reopen_voided_cases`).
     """
     if refundable_balance(locked) > 0:
         return []
@@ -255,7 +256,8 @@ def void_exhausted_cases(locked, *, actor, reason="balance_exhausted"):
     ):
         case.status, case.decided_at = RefundCase.Status.VOID, timezone.now()
         case.save(update_fields=["status", "decided_at", "updated_at"])
-        record_case(actor, "payment.refund_case_voided", case, reason=reason)
+        record_case(actor, "payment.refund_case_voided", case, reason=reason,
+                    **({"refund_id": refund.pk} if refund is not None else {}))
         closed.append(case)
     return closed
 

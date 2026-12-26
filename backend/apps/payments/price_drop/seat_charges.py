@@ -24,6 +24,8 @@ class SeatCharge:
     back: Decimal
     #: Still to offer at most, from this charge, for this seat.
     left: Decimal
+    #: The rest of the seat's money, that a refund without a place may have paid already: an open item.
+    unsure: Decimal = ZERO
 
 
 def offered(payment, item):
@@ -54,11 +56,13 @@ def seat_charges(registration):
     charges = []
     for money in reversed(place_money(registration)):
         left = max(money.offerable - money.open, ZERO)
+        unsure = money.unsure
         # Returned in full with nobody named: there is nothing to check and nothing to offer.
         if money.unknown and refundable_balance(money.payment) <= 0:
-            left = ZERO
+            left = unsure = ZERO
         charges.append(SeatCharge(money.payment, paid=money.paid, price=money.price,
-                                  back=money.returned + money.declined + money.open, left=left))
+                                  back=money.returned + money.declined + money.open, left=left,
+                                  unsure=unsure))
     return charges, type_change_paid(registration)
 
 

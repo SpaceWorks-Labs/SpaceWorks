@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 
 from apps.payments.models import RefundCase
-from apps.payments.serializers_reconciliation import RefundSerializer, SeatIdsField
+from apps.payments.serializers_reconciliation import LostAmountSerializer, RefundSerializer, SeatIdsField
 from apps.payments.serializers_refunds_offline import ManualRefundReceiptSerializer
 from apps.payments.subjects import subject_label
 
@@ -28,6 +28,8 @@ class RefundCaseSerializer(serializers.ModelSerializer):
     refundable_balance = serializers.SerializerMethodField()
     lost_to_dispute = serializers.SerializerMethodField(
         help_text="What the bank already took back in a lost dispute; it is not in `refundable_balance`.")
+    lost_in_other_currency = serializers.SerializerMethodField(
+        help_text="Lost disputes in another currency: not subtracted, so staff check the provider first.")
     #: Lane L24: a price-difference case is decided by the Space Manager or a finance admin.
     needs_finance_approval = serializers.SerializerMethodField()
 
@@ -35,7 +37,8 @@ class RefundCaseSerializer(serializers.ModelSerializer):
         model = RefundCase
         fields = ("id", "payment", "kind", "area", "reason_code", "member_reason", "due_amount",
                   "policy_snapshot", "status", "approved_amount", "decision_note", "refund",
-                  "refundable_balance", "lost_to_dispute", "needs_finance_approval", "created_at", "decided_at")
+                  "refundable_balance", "lost_to_dispute", "lost_in_other_currency", "needs_finance_approval",
+                  "created_at", "decided_at")
         read_only_fields = fields
 
     @extend_schema_field(RefundCasePaymentSerializer)
@@ -58,23 +61,23 @@ class RefundCaseSerializer(serializers.ModelSerializer):
     def get_refundable_balance(self, case):
         # Read from the prefetched refund lines (`refund_case_access.with_case_rows`), so
         # a page of cases costs no query per row. Same rule as `Refund.counted_total`.
-        from apps.payments.models import Refund
-        from apps.payments.refund_policy import case_capture, lost_to_dispute, refund_capture_keys, refund_principal
+        from apps.payments.refund_policy import case_capture, row_balance
 
         capture = case_capture(case)
         if case.separate_capture and capture is None:
             return "0.00"
-        anchors = refund_capture_keys(case.payment, capture)
-        counted = sum((row.amount for row in case.payment.refunds.all()
-                       if row.status in Refund.COUNTED_STATUSES and not hasattr(row, "amended_by")
-                       and row.capture_payment_key in anchors), Decimal("0.00"))
-        lost = lost_to_dispute(case.payment) if capture is None else Decimal("0.00")
-        return str(max(refund_principal(case.payment, capture) - counted - lost, Decimal("0.00")))
+        return str(row_balance(case.payment, capture))
 
     @extend_schema_field(MoneyField(max_digits=13, decimal_places=3))
     def get_lost_to_dispute(self, case):
         from apps.payments.refund_policy import lost_to_dispute
         return str(Decimal("0.00") if case.separate_capture else lost_to_dispute(case.payment))
+
+    @extend_schema_field(LostAmountSerializer(many=True))
+    def get_lost_in_other_currency(self, case):
+        from apps.payments.refund_policy import lost_in_other_currency
+        rows = [] if case.separate_capture else lost_in_other_currency(case.payment)
+        return LostAmountSerializer(rows, many=True).data
 
 
 class RefundCaseListResponseSerializer(serializers.Serializer):

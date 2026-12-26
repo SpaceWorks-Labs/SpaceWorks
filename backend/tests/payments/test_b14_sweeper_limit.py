@@ -26,9 +26,10 @@ def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
     monkeypatch.setattr(sweeper, "fanout_tenant_write", lambda *a, **k: nullcontext(True))
     monkeypatch.setattr(sweeper, "_release_cancelled_charges", lambda *a, **k: None)
     monkeypatch.setattr(sweeper, "missed_admission_cases", lambda *a, **k: [])
-    monkeypatch.setattr(sweeper, "missed_registration_cases",
-                        lambda *a, **k: [(row, "registration_cancelled", at) for row in (zero_one, zero_two, owed)])
-    monkeypatch.setattr(sweeper, "missed_membership_cases", lambda *a, **k: [])
+    monkeypatch.setattr(sweeper, "_open_late_membership_cases", lambda *a, **k: None)
+    monkeypatch.setattr(sweeper, "missed_registration_cases", lambda *a, **k: [])  # its own limit: test_b14_r7_*
+    monkeypatch.setattr(sweeper, "missed_membership_cases",
+                        lambda *a, **k: [(row, "membership_cancelled", at) for row in (zero_one, zero_two, owed)])
     monkeypatch.setattr(sweeper, "assess", lambda payment, **k: (500 if payment is owed else 0, {}))
     monkeypatch.setattr(tasks_loans, "sweep_missing_loan_charges", lambda **k: None)
     monkeypatch.setattr(refund_membership_term, "retry_term_ends", lambda *a, **k: None)

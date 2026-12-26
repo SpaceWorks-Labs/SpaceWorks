@@ -89,6 +89,53 @@ def test_partial_refund_outside_the_case_is_reclamped_on_approval():
     assert response.status_code == 200 and Decimal(response.data["approved_amount"]) == Decimal("5.00")
 
 
+def test_a_direct_part_refund_waits_for_a_smaller_case():
+    """B25-r9 L1: 20 paid, 5 waits. 5 at the desk is refused, so the approval ends with 5 back, not 10."""
+    from apps.payments.exceptions_refunds import RefundCaseConflict
+    space = space_with_currency("dec-smaller")
+    staff = make_member("dec-smaller-staff", space)
+    case = due_case(space, "dec-smaller")
+    RefundCase.objects.filter(pk=case.pk).update(due_amount=Decimal("5.00"))
+    with pytest.raises(RefundCaseConflict) as refused:
+        record_offline_refund(case.payment, amount=Decimal("5.00"), reason="desk", receipt=receipt(), actor=staff)
+    assert refused.value.detail["code"] == "refund_waiting_for_place"
+    assert approve(staff, case, {"receipt": receipt_payload()}).status_code == 200
+    assert Refund.counted_total(case.payment) == Decimal("5.00")
+
+
+def test_a_direct_part_refund_of_a_booking_waits_too():
+    """B25-r9 O1: the rule holds for every kind of charge, not only for tickets."""
+    from apps.payments.exceptions_refunds import RefundCaseConflict
+    space = space_with_currency("dec-booking")
+    staff = make_member("dec-booking-staff", space)
+    case = due_case(space, "dec-booking")
+    Payment.objects.filter(pk=case.payment_id).update(subject_type=Payment.SubjectType.BOOKING)
+    RefundCase.objects.filter(pk=case.pk).update(due_amount=Decimal("5.00"))
+    with pytest.raises(RefundCaseConflict):
+        record_offline_refund(case.payment, amount=Decimal("5.00"), reason="desk", receipt=receipt(), actor=staff)
+    assert not Refund.objects.exists()
+
+
+@pytest.mark.parametrize("confirmed_first", [False, True])
+def test_a_case_closed_by_a_refund_that_fails_comes_back(monkeypatch, django_capture_on_commit_callbacks, confirmed_first):
+    """B25-r9 L2: the desk refunds everything beside a waiting case, then the provider says no."""
+    from apps.payments.services_refunds import refund_payment, settle_refund
+    space, staff = stripe_space("dec-back", monkeypatch, [{"id": "re_all", "status": "pending"}])
+    case = due_case(space, "dec-back", status="paid_online", provider="stripe", stripe_payment_intent_id="pi_b")
+    RefundCase.objects.filter(pk=case.pk).update(due_amount=Decimal("5.00"))
+    refund = refund_payment(case.payment, amount=case.payment.amount, reason="", actor=staff)
+    assert RefundCase.objects.get(pk=case.pk).status == "void"
+    if confirmed_first:
+        settle_refund(refund, external_refund_id="re_all", status=Refund.Status.SUCCEEDED, actor=None)
+        refund.refresh_from_db()
+    settle_refund(refund, external_refund_id="re_all", status=Refund.Status.FAILED, actor=None)
+    back = RefundCase.objects.get(pk=case.pk)
+    # Refused at once: what waited before. Confirmed and then sent back: the failed amount joins it.
+    assert (back.status, back.due_amount) == (("approval_failed", case.payment.amount) if confirmed_first
+                                              else ("open", Decimal("5.00")))
+    assert RefundCase.objects.filter(payment=case.payment, status__in=RefundCase.ACTIVE_STATUSES).count() == 1
+
+
 def test_rail_removed_online_case_can_only_be_declined(monkeypatch):
     space = space_with_currency("dec-rail")
     staff = make_member("dec-rail-staff", space)

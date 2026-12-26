@@ -40,7 +40,7 @@ def test_a_cheaper_ticket_gives_back_newest_change_first(monkeypatch, charges, d
 
 
 def cancelled(charges, fraction=1, fee=0):
-    due = sum(row.paid for row in charges) * D(str(fraction)) - D(fee)
+    due = sum(row.cost for row in charges) * D(str(fraction)) - D(fee)
     return [(row.payment.pk, amount) for row, amount in
             give_back.cancellation_shares(charges, due, D(str(fraction)))]
 
@@ -61,13 +61,16 @@ def test_the_policy_share_takes_the_fee_once_and_what_already_went_back():
     both = [charge(1, 100), charge(2, 200)]
     assert cancelled(both, fee=10) == [(2, D(200)), (1, D(90))]
     assert cancelled([charge(1, 100, case=20)], fraction="0.5") == [(1, D(30))]
-    assert cancelled([charge(1, 100, open=20)], fraction="0.5") == [(1, D(30))]
+    # Decision 2377: money that lowered the price comes off before the percentage (80 at 50%).
+    assert cancelled([charge(1, 100, case=20, lowered=20)], fraction="0.5") == [(1, D(40))]
+    assert cancelled([charge(1, 100, open=20, lowered=20)], fraction="0.5") == [(1, D(40))]
+    assert cancelled([charge(1, 100), charge(2, 200, case=200, lowered=200)], fraction="0.5") == [(1, D(50))]
 
 
 def test_returned_money_counts_against_a_price_without_its_tax():
     tax = {"inclusive": False, "entered_amount": "100", "figures": {"gross": "118", "taxable": "100"}}
-    assert _as_price([(payment(1, tax=tax), D(100))], D("59")) == D("50.00")
-    assert _as_price([(None, D(0)), (payment(2), D(200))], D("80")) == D("80")
+    assert _as_price(payment(1, tax=tax), D(100), D("59")) == D("50.00")
+    assert _as_price(payment(2), D(200), D("80")) == D("80")
 
 
 def test_a_later_drop_owes_only_the_rest_and_a_rise_nothing():

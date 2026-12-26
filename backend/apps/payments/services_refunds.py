@@ -17,7 +17,7 @@ from apps.payments.models import Payment, Refund
 from apps.payments.money import AmountNotCapturable, quantize_money, to_provider_minor_units
 from apps.payments.providers import PaymentsUnavailable, RefundRequest, get_provider
 from apps.payments.refund_dispatch_lookup import flag_duplicate_refund, follow_sent_refund
-from apps.payments.refund_reversal import record_late_failure
+from apps.payments.refund_reversal import record_late_failure, reopen_voided_cases
 from apps.payments.resolution import source_for_payment
 from apps.payments.unit_payer_scope import require_payer_in_scope
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
@@ -73,7 +73,7 @@ def _record_unknown_outcome(refund_id, actor):
 
 
 def _open_refund(payment, *, amount, reason, actor, idempotency_key="", seat_ids=None):
-    from apps.payments.refund_places import name_places, places_for, same_places
+    from apps.payments.refund_places import name_places, places_for, refuse_smaller_case, same_places
     try:
         raw, amount = Decimal(amount), quantize_money(amount, payment.currency)
     except (InvalidOperation, TypeError, ValueError):
@@ -101,6 +101,8 @@ def _open_refund(payment, *, amount, reason, actor, idempotency_key="", seat_ids
                     raise RefundCaseConflict(gettext("That Idempotency-Key was used for a different refund."),
                                              "idempotency_key_reused")
                 return prior
+        if not seat_ids:
+            refuse_smaller_case(locked, amount)
         places = places_for(locked, amount, seat_ids=seat_ids)
         refund = open_refund_locked(locked, amount=amount, reason=reason, actor=actor, request_key_hash=key_hash)
         name_places(refund, places, actor=actor)
@@ -125,19 +127,16 @@ def open_refund_locked(locked, *, amount, reason, actor, capture=None, request_k
     if amount > refundable_balance(locked, capture=capture):
         raise RefundNotAllowed(gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance")
     refund = Refund.objects.create(
-        payment=locked,
-        amount=amount,
-        currency=locked.currency,
+        payment=locked, amount=amount, currency=locked.currency,
         provider=capture.provider if capture else locked.provider,
         capture_payment_key=capture_payment_key(capture.provider_payment_id) if capture else "",
         request_key_hash=request_key_hash,
         dispatch_requested=True,
-        reason=(reason or "")[:255],
-        created_by=actor,
+        reason=(reason or "")[:255], created_by=actor,
     )
     from apps.payments.services_refund_cases import void_exhausted_cases
     if capture is None:
-        void_exhausted_cases(locked, actor=actor)
+        void_exhausted_cases(locked, actor=actor, refund=refund)
     return refund
 
 def _minor(refund):
@@ -291,10 +290,11 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
                 cases = approve_released_cases(released, locked, actor=actor)
             notify_approved(cases)
             if late:
-                void_exhausted_cases(locked.payment, actor=actor)
+                void_exhausted_cases(locked.payment, actor=actor, refund=locked)
                 flag_duplicate_refund(locked, actor=actor)
         else:
             # Synchronous refusal or a later webhook: the approved case goes back to
             # staff for a retry or a decline (R2), whichever path reports the failure.
             mark_approval_failed(cases, locked, actor=actor)
+            reopen_voided_cases(locked, actor=actor)
         return locked

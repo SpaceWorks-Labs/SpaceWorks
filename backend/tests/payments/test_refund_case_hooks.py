@@ -14,6 +14,7 @@ from apps.events.models import EventRegistration
 from apps.payments.models import Payment, Refund, RefundCase
 from apps.payments.refund_case_sweeper import rebuild_missed_refund_cases
 from apps.payments.services_refund_cases import open_due_case, request_refund
+from apps.payments.services_refund_partial import add_due_share
 from tests.payments.refund_case_helpers import (
     booking, charge, deposit, member, paid_event, policy, registration, space_with_currency,
 )
@@ -74,6 +75,46 @@ def test_registration_cancel_survives_a_hook_failure_and_the_sweep_rebuilds(monk
     assert rebuild_missed_refund_cases(makerspace_id=space.pk)["opened"] == 1
     assert rebuild_missed_refund_cases(makerspace_id=space.pk)["opened"] == 0  # idempotent
     assert RefundCase.objects.get().payment == payment
+
+
+def _lowered(space, slug, amount, reason):
+    """A paid registration whose price was lowered: its charge already has a due case (B14-r7 F1)."""
+    user = member(slug, space)
+    row = registration(paid_event(space), user)
+    payment = charge(space, user, subject_id=row.pk)
+    facts = ({"source": "price_drop", "item": f"registration:{row.pk}"} if reason == "price_drop"
+             else {"registration_id": row.pk})
+    case = add_due_share(payment, amount=Decimal(amount), reason_code=reason, actor=None, snapshot=facts)
+    assert case.kind == "due"
+    return user, row, case
+
+
+@pytest.mark.parametrize("reason,amount,owed", [("price_drop", "4.00", "20.00"), ("ticket_type_changed", "8.00", "20.00")])
+@pytest.mark.parametrize("by_space", [False, True])
+def test_a_lowered_price_does_not_hide_a_later_cancellation(django_capture_on_commit_callbacks, reason, amount, owed,
+                                                            by_space):
+    space = space_with_currency("hook-lowered")
+    policy(space, full=0, partial=0, percent=0)
+    user, row, case = _lowered(space, "hook-lowered-m", amount, reason)
+    with django_capture_on_commit_callbacks(execute=True):
+        if by_space:
+            event_services.cancel(row.event, actor=make_member("hook-lowered-s", space))
+        else:
+            event_services.cancel_registration(row, actor=user, member_cancel=True)
+    case.refresh_from_db()
+    assert (RefundCase.objects.get().pk, case.due_amount) == (case.pk, Decimal(owed))
+    assert rebuild_missed_refund_cases(makerspace_id=space.pk)["opened"] == 0  # offered once
+
+
+def test_the_sweep_finds_a_cancellation_hidden_behind_a_price_drop():
+    space = space_with_currency("hook-lowered-sweep")
+    policy(space, full=0, partial=0, percent=0)
+    _user, row, case = _lowered(space, "hook-lowered-sweep-m", "4.00", "price_drop")
+    EventRegistration.objects.filter(pk=row.pk).update(status="cancelled", cancelled_at=timezone.now())
+    assert rebuild_missed_refund_cases(makerspace_id=space.pk)["opened"] == 1
+    case.refresh_from_db()
+    assert case.due_amount == Decimal("20.00")
+    assert rebuild_missed_refund_cases(makerspace_id=space.pk)["opened"] == 0
 
 
 def test_paid_booking_cancel_opens_case_in_the_same_transaction():

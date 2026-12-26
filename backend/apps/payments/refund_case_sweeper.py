@@ -47,26 +47,47 @@ def sweep_since(now):
 
 
 def missed_registration_cases(space, *, since):
-    """`(payment, reason_code, cancelled_at)` for paid, cancelled registrations with no due case."""
-    from apps.events.models import Event, EventRegistration
+    """`(registration, reason_code)` for cancelled registrations that paid something themselves: their own
+    charge, a paid ticket change, or both. `still_owed` then says whether anything was missed."""
+    from apps.events.models import Event, EventOrder, EventRegistration
 
-    cutoff = since
-    standing = EventRegistration.objects.filter(
-        event__makerspace=space, event__status=Event.Status.CANCELLED, event__updated_at__gte=cutoff,
-    ).exclude(status__in=(EventRegistration.Status.CANCELLED, EventRegistration.Status.REJECTED))
-    member_cancelled = EventRegistration.objects.filter(
-        event__makerspace=space, status=EventRegistration.Status.CANCELLED, cancelled_at__gte=cutoff,
-    )
-    found = []
-    for reason, rows in ((RefundCase.ReasonCode.EVENT_CANCELLED, standing),
-                         (RefundCase.ReasonCode.REGISTRATION_CANCELLED, member_cancelled)):
-        cancelled = dict(rows.values_list("pk", "cancelled_at"))
-        payments = (Payment.objects.filter(
+    single = EventRegistration.objects.filter(event__makerspace=space, order_seat__isnull=True).filter(
+        Q(pk__in=Payment.objects.filter(
             makerspace=space, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-            subject_id__in=list(cancelled), status__in=PAID_PAYMENT_STATUSES,
-        ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk"))
-        found.extend((payment, reason, cancelled[payment.subject_id]) for payment in payments)
-    return found
+            status__in=PAID_PAYMENT_STATUSES).values("subject_id"))
+        | Q(pk__in=EventOrder.objects.filter(
+            makerspace=space, kind=EventOrder.Kind.TYPE_CHANGE, status=EventOrder.Status.PAID,
+            source_registration__isnull=False).values("source_registration_id")),
+    ).select_related("event__makerspace").order_by("pk")
+    standing = single.filter(event__status=Event.Status.CANCELLED, event__updated_at__gte=since).exclude(
+        status__in=(EventRegistration.Status.CANCELLED, EventRegistration.Status.REJECTED))
+    member_cancelled = single.filter(status=EventRegistration.Status.CANCELLED, cancelled_at__gte=since)
+    return [*((row, RefundCase.ReasonCode.EVENT_CANCELLED) for row in standing),
+            *((row, RefundCase.ReasonCode.REGISTRATION_CANCELLED) for row in member_cancelled)]
+
+
+def _rebuild_registration_cases(space, *, since, limit, counts):
+    """Ask the cancellation's own function again (backend-B14-r7 F1, F5). Returns the attempts made."""
+    from apps.events.orders_give_back import cancelled_place, still_owed
+
+    attempted = 0
+    for registration, reason in missed_registration_cases(space, since=since):
+        if attempted >= limit:
+            break
+        try:
+            # A place that is owed nothing leaves no marker and is found again every run, so it
+            # must not use up the run's limit.
+            if not still_owed(registration, reason_code=reason)[0]:
+                counts["skipped"] += 1
+                continue
+            attempted += 1
+            opened = cancelled_place(registration, actor=None, reason_code=reason)
+            counts["opened" if opened else "skipped"] += 1
+        except Exception as exc:
+            counts["failed"] += 1
+            logger.error("refund_case_rebuild_failed", extra={
+                "registration_id": registration.pk, "failure_type": type(exc).__name__})
+    return attempted
 
 
 def missed_membership_cases(space, *, since):
@@ -120,6 +141,23 @@ def missed_admission_cases(space, *, since, limit):
         if round_down(refundable_balance(payment), payment.currency) > 0:
             found.append(payment)
     return found
+
+
+def _open_late_membership_cases(space, *, since, limit, counts):
+    """The second net for money confirmed after somebody left; the settlement opens the case itself."""
+    from apps.makerspaces.membership_left_charges import late_money, open_case_for_late_money
+
+    opened = 0
+    for payment_id in late_money(space, since=since).values_list("pk", flat=True):
+        if opened >= limit:
+            break
+        try:
+            if open_case_for_late_money(payment_id):
+                opened += 1
+                counts["opened"] += 1
+        except Exception:
+            counts["failed"] += 1
+            logger.exception("membership_late_money_rebuild_failed", extra={"payment_id": payment_id})
 
 
 def _release_cancelled_charges(space, *, limit, counts, events_live, bookings_live):
@@ -189,12 +227,12 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
                     except Exception:
                         counts["failed"] += 1
                         logger.exception("membership_admission_refund_rebuild_failed", extra={"payment_id": payment.pk})
-                found = missed_registration_cases(space, since=since) if events_live else []
-                attempted = 0
-                for payment, reason, cancelled_at in [*found, *missed_membership_cases(space, since=since)]:
+                _open_late_membership_cases(space, since=since, limit=limit, counts=counts)
+                attempted = _rebuild_registration_cases(
+                    space, since=since, limit=limit, counts=counts) if events_live else 0
+                for payment, reason, at in missed_membership_cases(space, since=since):
                     if attempted >= limit:
                         break
-                    at = None if reason == RefundCase.ReasonCode.EVENT_CANCELLED else cancelled_at
                     try:
                         # A charge the policy owes nothing on leaves no marker and is found again
                         # every run, so it must not use up the run's limit.

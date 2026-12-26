@@ -109,9 +109,10 @@ def notify_refund_case(case, event):
                        "subject": _subject(case, "staff")})
 
 
-def notify_member_case_opened(case):
-    """Tell the payer a cancellation opened a refund case for them (F9); other reasons stay staff-only."""
-    if case.reason_code in MEMBER_OPENED_REASONS:
+def notify_member_case_opened(case, reason_code=None):
+    """Tell the payer a cancellation opened a refund case for them (F9); other reasons stay staff-only.
+    `reason_code`: why the case grew, so a cancellation that joins a price-drop case is told as well."""
+    if (reason_code or case.reason_code) in MEMBER_OPENED_REASONS:
         notify_refund_case(case, "refund_case_opened_member")
 
 

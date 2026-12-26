@@ -100,7 +100,7 @@ PRODUCERS = (
     (('events', 'order_confirmed'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/orders_settlement.py::settle_locked')),
     (('events', 'order_payment_reminder'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/reminders_payments.py::remind')),
     (('events', 'order_abandoned'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/reminders_payments.py::_expire_locked')),
-    (('events', 'ticket_type_changed'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/orders_type_change.py::refund_difference', 'apps/events/orders_type_change.py::settle_type_change')),
+    (('events', 'ticket_type_changed'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/orders_give_back.py::cheaper_ticket', 'apps/events/orders_type_change.py::settle_type_change')),
     (('events', 'pass_occurrence_cancelled'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/orders_refunds.py::pass_occurrence_cancelled')),
     (('events', 'ticket_claim_invite'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/orders_attendees.py::send_invite')),
     (('events', 'ticket_transfer_received'), ('apps/events/notices_r2_l6.py::order_notice',)),

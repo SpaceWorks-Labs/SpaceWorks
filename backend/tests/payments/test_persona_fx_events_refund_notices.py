@@ -49,6 +49,13 @@ def test_opening_a_due_case_sends_the_staff_notice_and_then_the_payer_notice(mon
     assert sent == ["refund_request_received"]
 
 
+def test_a_cancellation_that_joins_a_price_drop_case_tells_the_payer(monkeypatch):
+    sent = []
+    monkeypatch.setattr(notices, "notify_refund_case", lambda case, event: sent.append(event))
+    services_refund_cases._notify(_case("price_drop"), "refund_due_opened", "registration_cancelled")
+    assert sent == ["refund_due_opened", EVENT]
+
+
 def test_the_payer_notice_is_a_member_event_with_one_revision_per_case():
     assert EVENT in notices.MEMBER_EVENTS and EVENT not in notices.STAFF_EVENTS
     case = _case()

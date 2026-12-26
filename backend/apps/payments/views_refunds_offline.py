@@ -49,7 +49,7 @@ class PaymentOfflineRefundView(APIView):
         ),
         parameters=[IDEMPOTENCY_KEY, REPEAT_PARAMETER], request=PaymentOfflineRefundSerializer,
         responses={
-            409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund, or refund_place_required (with `places`) when a ticket order needs to know which place the money is for."),
+            409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund, or refund_place_required (with `places`) when a ticket order needs to know which place the money is for, or refund_waiting_for_place (with `case_id`) while a smaller refund case for that place or charge waits."),
             200: PaymentReconciliationSerializer,
             400: OpenApiResponse(MANUAL_REFUND_ERROR, description="Invalid receipt, status or refund balance."),
             401: OpenApiResponse(ErrorSerializer, description="Authentication required."),

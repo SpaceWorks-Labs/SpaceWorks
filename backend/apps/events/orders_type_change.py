@@ -64,7 +64,9 @@ def change_quote(row, actor, ticket_type_id):
     if payment is not None and payment.status == "pending":
         raise OrderRefused("payment_settlement_pending", gettext("Pay for the current ticket before changing its type."))
     currency = RateCard(event.makerspace, "events").currency
-    if payment is not None and payment.currency.casefold() != currency.casefold():
+    # Any charge counts: a paid change after a free ticket may be the only one in an older currency.
+    if (payment is not None and payment.currency.casefold() != currency.casefold()) or any(
+            charge.payment.currency.casefold() != currency.casefold() for charge in place_money(row)):
         raise OrderRefused("type_change_not_allowed", gettext("That ticket type is not available to change to."))
     difference = new_price(event, actor, ticket) - paid
     if difference > 0 and not charge_tracking_enabled(event.makerspace, "events"):

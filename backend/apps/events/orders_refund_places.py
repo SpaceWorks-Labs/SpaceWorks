@@ -69,7 +69,8 @@ def places_for(payment, amount, *, seat_ids=None, case=None, cancel_tickets=Fals
     """`[(seat_id or None, amount), ...]` to keep with the refund; empty when the ledger already tells."""
     from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
     from apps.payments.models import Payment
-    from apps.payments.refund_policy import unrefunded_balance
+    from apps.payments.refund_policy import refundable_balance, unrefunded_balance
+    from apps.payments.services_refund_cases import _active
 
     from .orders_returned import one_place_only, returned
     order = None
@@ -81,7 +82,10 @@ def places_for(payment, amount, *, seat_ids=None, case=None, cancel_tickets=Fals
         raise RefundNotAllowed(gettext("Choose places of this order."), "refund_place_invalid")
     if not seats:
         return []
-    back = returned(order, payment, without=getattr(case, "pk", None))
+    closing = case
+    if case is None and amount >= refundable_balance(payment):
+        closing = _active(payment)  # this refund ends it, so its money does not wait any more (B25-r9 O2)
+    back = returned(order, payment, without=getattr(closing, "pk", None))
     if seat_ids is not None:
         if case is None:
             _refuse_waiting(payment, seat_ids, back)

@@ -23,9 +23,16 @@ from apps.payments.services_refund_cases import _active, _lock_payment, _notify,
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
+def _has_due(payment):
+    return RefundCase.objects.filter(payment=payment, kind=RefundCase.Kind.DUE, separate_capture=False).exists()
+
+
 @transaction.atomic
-def add_due_share(payment, *, amount, reason_code, actor, snapshot=None):
-    """Grow (or open) the refund entitlement on `payment` by `amount`. Returns the case or None."""
+def add_due_share(payment, *, amount, reason_code, actor, snapshot=None, take_over=False):
+    """Grow (or open) the refund entitlement on `payment` by `amount`. Returns the case or None.
+
+    `take_over`: the member's own open request becomes the due case, as in `open_due_case`, so taking
+    the request back cannot drop what a cancellation owes."""
     locked = _lock_payment(payment.pk)
     if locked.status not in PAID_PAYMENT_STATUSES:
         return None
@@ -39,13 +46,14 @@ def add_due_share(payment, *, amount, reason_code, actor, snapshot=None):
         shares = list((case.policy_snapshot or {}).get("shares", []))
         case.due_amount = total
         case.policy_snapshot = {**(case.policy_snapshot or {}), "shares": [*shares, facts]}
-        case.save(update_fields=["due_amount", "policy_snapshot", "updated_at"])
+        if take_over and case.kind == RefundCase.Kind.REQUEST and not _has_due(locked):
+            case.kind = RefundCase.Kind.DUE
+        case.save(update_fields=["kind", "due_amount", "policy_snapshot", "updated_at"])
         record_case(actor, "payment.refund_case_updated", case, due_amount=str(total), reason_code=reason_code)
     else:
-        has_due = RefundCase.objects.filter(payment=locked, kind=RefundCase.Kind.DUE, separate_capture=False).exists()
-        kind = RefundCase.Kind.REQUEST if has_due else RefundCase.Kind.DUE
+        kind = RefundCase.Kind.REQUEST if _has_due(locked) else RefundCase.Kind.DUE
         case = RefundCase.objects.create(payment=locked, kind=kind, area=area_for(locked), reason_code=reason_code,
                                          due_amount=owed, policy_snapshot={"shares": [facts]})
         record_case(actor, "payment.refund_case_opened", case, due_amount=str(owed), reason_code=reason_code)
-    _notify(case, "refund_due_opened")
+    _notify(case, "refund_due_opened", reason_code)
     return case

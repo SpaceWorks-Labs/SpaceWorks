@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 from apps.payments.money_fields import MoneyField
 
 from apps.payments.serializers_l5 import LedgerFlagsSerializer
@@ -56,12 +57,22 @@ def refunded_total(payment):
     )
 
 
+class LostAmountSerializer(serializers.Serializer):
+    amount = MoneyField(max_digits=13, decimal_places=3)
+    currency = serializers.CharField()
+
+
 class PaymentReconciliationSerializer(serializers.ModelSerializer):
     due_state = serializers.SerializerMethodField()
     due_date = serializers.SerializerMethodField()
     subject_label = serializers.SerializerMethodField()
     refunded_amount = serializers.SerializerMethodField()
     refunds = RefundSerializer(many=True, read_only=True)
+    refundable_balance = serializers.SerializerMethodField(help_text="The most a refund may be now; 0 when not paid.")
+    lost_to_dispute = serializers.SerializerMethodField(
+        help_text="What the bank already took back in a lost dispute; it is not in `refundable_balance`.")
+    lost_in_other_currency = serializers.SerializerMethodField(
+        help_text="Lost disputes in another currency: not subtracted, so staff check the provider first.")
     settlement = serializers.SerializerMethodField()
     ledger_flags = serializers.SerializerMethodField()
     # DEEP-UX-3: who owes it, so a staff ledger row names its payer and links to their member 360.
@@ -82,6 +93,7 @@ class PaymentReconciliationSerializer(serializers.ModelSerializer):
             "currency",
             "refunded_amount",
             "refunds",
+            "refundable_balance", "lost_to_dispute", "lost_in_other_currency",
             "settlement",
             "ledger_flags",
             "created_at",
@@ -123,6 +135,21 @@ class PaymentReconciliationSerializer(serializers.ModelSerializer):
             payment,
             self.context.get("payment_subject_labels", {}),
         )
+
+    @extend_schema_field(MoneyField(max_digits=13, decimal_places=3))
+    def get_refundable_balance(self, payment):
+        from apps.payments.refund_policy import row_balance
+        return str(row_balance(payment) if payment.status in PAID_PAYMENT_STATUSES else Decimal("0.00"))
+
+    @extend_schema_field(MoneyField(max_digits=13, decimal_places=3))
+    def get_lost_to_dispute(self, payment):
+        from apps.payments.refund_policy import lost_to_dispute
+        return str(lost_to_dispute(payment))
+
+    @extend_schema_field(LostAmountSerializer(many=True))
+    def get_lost_in_other_currency(self, payment):
+        from apps.payments.refund_policy import lost_in_other_currency
+        return LostAmountSerializer(lost_in_other_currency(payment), many=True).data
 
     def get_refunded_amount(self, payment) -> Decimal:
         return refunded_total(payment)

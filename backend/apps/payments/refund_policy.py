@@ -116,9 +116,21 @@ def _excess_already_refunded(payment, flag):
     return min(excess, earlier)
 
 
+def _lost(payment, *, same_currency):
+    own = payment.currency.casefold()
+    return [row for row in payment.disputes.all() if row.status == "lost"
+            and ((row.currency or own).casefold() == own) is same_currency]
+
+
 def lost_to_dispute(payment):
-    """What the bank took back in lost disputes. The provider refuses to refund that money again."""
-    return sum((row.amount for row in payment.disputes.all() if row.status == "lost"), ZERO)
+    """What the bank took back in lost disputes. The provider refuses to refund that money again. A loss
+    recorded in another currency is no amount of this charge: see `lost_in_other_currency` (B25-r9 O4)."""
+    return sum((row.amount for row in _lost(payment, same_currency=True)), ZERO)
+
+
+def lost_in_other_currency(payment):
+    """Lost disputes nobody can subtract from this charge; staff look them up at the provider."""
+    return [{"amount": row.amount, "currency": row.currency} for row in _lost(payment, same_currency=False)]
 
 
 def unrefunded_balance(payment, *, capture=None):
@@ -131,6 +143,16 @@ def refundable_balance(payment, *, capture=None):
     """The most that can still be given back (B25-r9 F7)."""
     balance = unrefunded_balance(payment, capture=capture)
     return balance if capture is not None or balance <= 0 else max(balance - lost_to_dispute(payment), ZERO)
+
+
+def row_balance(payment, capture=None):
+    """`refundable_balance` from prefetched refunds, disputes and capture flags, so a page costs no query a row."""
+    anchors = refund_capture_keys(payment, capture)
+    counted = sum((row.amount for row in payment.refunds.all()
+                   if row.status in Refund.COUNTED_STATUSES and not hasattr(row, "amended_by")
+                   and row.capture_payment_key in anchors), ZERO)
+    lost = lost_to_dispute(payment) if capture is None else ZERO
+    return max(refund_principal(payment, capture) - counted - lost, ZERO)
 
 
 def case_capture(case):

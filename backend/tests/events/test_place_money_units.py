@@ -12,8 +12,8 @@ from apps.payments.price_drop import open_items
 
 
 def _payment(pk, member, cases=()):
-    return NS(pk=pk, member_id=member, status="paid_online", refund_cases=NS(all=lambda: list(cases)),
-              disputes=NS(all=lambda: []))
+    return NS(pk=pk, member_id=member, status="paid_online", currency="usd", refund_cases=NS(all=lambda: list(cases)),
+              disputes=NS(all=lambda: []), tax_snapshot=None)
 
 
 def test_the_first_ticket_and_a_paid_change_are_each_payers(monkeypatch):
@@ -51,8 +51,10 @@ def test_a_cut_approval_declines_only_what_the_place_did_not_get():
     assert module._declined(payment, NS(pk=78), NS(pk=12), approved) == 20
 
 
-@pytest.mark.parametrize(("addon", "left", "unknown"), [(False, 0, 0), (True, 100, 100)])
+@pytest.mark.parametrize(("addon", "left", "unknown"), [(False, 0, 0), (True, 0, 100)])
 def test_a_refund_without_a_name_is_the_only_places(monkeypatch, addon, left, unknown):
+    """With an add-on nobody knows whose money it was; it still counts against the place (B25-r9 O5)."""
+    monkeypatch.setattr("apps.events.orders_money_back.room_for", lambda *_: D(0))
     payment = _payment(1, member=10)
     order = NS(seats=NS(count=lambda: 1), lines=NS(filter=lambda **_: NS(exists=lambda: addon)))
     monkeypatch.setattr(orders_settlement, "order_payment", lambda _order: payment)

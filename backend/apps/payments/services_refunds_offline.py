@@ -13,7 +13,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace_rows
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, Refund
-from apps.payments.refund_places import name_places, places_for, same_places
+from apps.payments.refund_places import name_places, places_for, refuse_smaller_case, same_places
 from apps.payments.serializers_refunds_offline import PaymentOfflineRefundSerializer
 from apps.payments.unit_payer_scope import narrow_payments, require_payer_in_scope
 
@@ -101,6 +101,8 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
         retry_meta = {"retry_key": key_hash, "retry_digest": digest}
     if Refund.counted_total(locked) + data["amount"] > locked.amount:
         raise RefundNotAllowed(gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance")
+    if case is None and not seat_ids:
+        refuse_smaller_case(locked, data["amount"])
     places = places_for(locked, data["amount"], seat_ids=seat_ids) if case is None else []
     refund = Refund.objects.create(
         payment=locked, amount=data["amount"], currency=locked.currency,
@@ -110,7 +112,7 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
     )
     name_places(refund, places, actor=actor)
     from apps.payments.services_refund_cases import void_exhausted_cases
-    void_exhausted_cases(locked, actor=actor)
+    void_exhausted_cases(locked, actor=actor, refund=refund)
     audit.record(
         actor, "payment.refund_recorded", makerspace=locked.makerspace, target=locked,
         meta={"payment_id": locked.pk, "refund_id": refund.pk, "amount": str(refund.amount),

@@ -7,6 +7,7 @@ total (so the balance reopens), its credit note is offset, and staff get the cas
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 from apps.payments.models import Refund, RefundCase
 
 
@@ -29,11 +30,40 @@ def record_late_failure(refund, cases, *, actor):
     return failed
 
 
+def reopen_voided_cases(refund, *, actor):
+    """The refund that closed a waiting case did not go through, so what the case owed is owed again.
+
+    Caller holds the Payment lock. A charge has one active case at most, so nothing reopens beside one."""
+    from apps.payments.refund_policy import refundable_balance
+    from apps.payments.services_refund_cases import _active, record_case
+
+    payment = refund.payment
+    if refund.capture_payment_key or refundable_balance(payment) <= 0 or _active(payment) is not None:
+        return []
+    closed = list(AuditLog.objects.filter(
+        makerspace_id=payment.makerspace_id, target_type="payments.payment", target_id=str(payment.pk),
+        action="payment.refund_case_voided", meta__refund_id=refund.pk).values_list("meta__case_id", flat=True))
+    case = RefundCase.objects.select_for_update().filter(
+        pk__in=closed, payment=payment, status=RefundCase.Status.VOID, separate_capture=False).first()
+    if case is None:
+        return []
+    # A case whose own approval had failed before goes back to that state.
+    case.status = RefundCase.Status.APPROVAL_FAILED if case.refund_id else RefundCase.Status.OPEN
+    case.decided_at, case.payment = None, payment
+    case.save(update_fields=["status", "decided_at", "updated_at"])
+    record_case(actor, "payment.refund_case_opened", case, due_amount=str(case.due_amount or 0),
+                reason_code=case.reason_code, refund_id=refund.pk)
+    from apps.payments.notifications_refund_cases import notify_refund_case
+    notify_refund_case(case, "refund_due_opened")
+    return [case]
+
+
 def _return_to_staff(payment, failed, cases, *, actor):
     """Put the retry-or-decline work back in the queue, opening a case when there was none."""
     from apps.payments.refund_policy import area_for
     from apps.payments.services_refund_cases import mark_approval_failed, record_case
 
+    reopen_voided_cases(failed.amends, actor=actor)  # it owes again, and the failed amount joins it below
     separate = any(case.separate_capture for case in cases)
     # One active case per charge: when another is already open, the failure joins that one.
     active = None if separate else RefundCase.objects.select_for_update(of=("self",)).filter(

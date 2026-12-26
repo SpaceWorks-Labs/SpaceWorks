@@ -52,9 +52,11 @@ def registration_snapshot(registration):
     priced = Quote(domain="events", currency=currency, lines=(replace(item, discount=discount),), mode="paid")
     return priced.to_snapshot()
 
+from apps.core.lock_order import lock_makerspaces
 from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
 from apps.payments.models import MakerspacePaymentSettings, Payment
-from apps.payments.refund_cancellation import cancel_or_hold, record_pending_release_failure
+from apps.payments.reconciliation import cancel_pending
+from apps.payments.refund_cancellation import record_pending_release_failure
 from apps.payments.services import create_checkout, create_payment
 from apps.events.quote_currency import quote_outdated, record_outdated
 
@@ -141,24 +143,19 @@ def _schedule_checkout(payment):
 def cancel_for_registration(registration, actor, reason_code="registration_cancelled"):
     """Void a pending charge, or open a refund case for a paid one (R6).
 
-    `cancel_or_hold` is its own atomic block, so a failure rolls back only that savepoint
-    and the registration change survives; the refund sweep rebuilds a missed case.
+    It is its own atomic block, so a failure rolls back only that savepoint and the
+    registration change survives; the refund sweep asks the same function again.
     """
     try:
-        from .orders_give_back import cancelled_place, has_type_change
-        if (reason_code != "event_cancelled" and getattr(registration, "order_seat", None) is None
-                and has_type_change(registration)):
-            # The money sits on several charges; a cancelled event takes every order instead.
-            cancelled_place(registration, actor=actor, reason_code=reason_code)
-            return None
-        return cancel_or_hold(
-            makerspace=registration.event.makerspace,
-            subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-            subject_id=registration.pk,
-            actor=actor,
-            reason_code=reason_code,
-            cancelled_at=registration.cancelled_at,
-        )
+        from .orders_give_back import cancelled_place
+        with transaction.atomic():
+            lock_makerspaces((registration.event.makerspace_id,), role="write", serialize=True)
+            payment = cancel_pending(  # a charge paid meanwhile, or long ago, comes back as it is
+                makerspace=registration.event.makerspace, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
+                subject_id=registration.pk, actor=actor)
+            if getattr(registration, "order_seat", None) is None:  # a place of an order goes with its order
+                cancelled_place(registration, actor=actor, reason_code=reason_code)
+        return payment
     except Exception:
         logger.error("Event charge operation failed", extra={"registration_id": registration.pk})
         record_pending_release_failure(

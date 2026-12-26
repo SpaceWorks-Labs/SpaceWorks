@@ -212,6 +212,14 @@ PRODUCTION_ALLOWLIST = {
             ("encryption/rotation.py", "start_search_key_rotation", "INSERT", "encryption_keyrotationjob"),
             ("encryption/rotation.py", "start_search_key_rotation", "INSERT", AUDIT_TABLE),
             ("encryption/key_notifications.py", "notify", "INSERT", "notifications_notification"),
+            # The background half of the same change; `rekey_tasks.advance_running` holds the source gate for each step.
+            ("encryption/rekey_tasks.py", "advance", "UPDATE", "encryption_keyrotationjob"),
+            ("encryption/rekey_rows.py", "reencrypt_rows", "UPDATE", "events_eventregistration"),
+            ("encryption/rekey_rows.py", "reencrypt_rows", "UPDATE", "hardware_requests_hardwarerequest"),
+            ("encryption/rekey_finish.py", "_retire_old_versions", "UPDATE", "encryption_makerspaceencryptionkey"),
+            ("encryption/rekey_finish.py", "_retire_old_versions", "INSERT", AUDIT_TABLE),
+            ("encryption/rekey_finish.py", "_close", "UPDATE", "encryption_keyrotationjob"),
+            ("encryption/rekey_finish.py", "finish", "INSERT", AUDIT_TABLE),
         )
     },
     ("encryption/signals.py", "remove_deleted_source_indexes", "DELETE", "encryption_piiblindindex"):

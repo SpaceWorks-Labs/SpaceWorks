@@ -79,7 +79,8 @@ def advance_running(limit=JOBS_PER_TICK, budget=BATCH):
     """Advance a bounded number of running jobs, each inside its tenant's source-gate boundary
     (a frozen space is skipped and resumed on a later tick); return how many still have work."""
     from apps.operations.cloud_jobs import rotation
-    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+    from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write, fanout_tenant_write
 
     remaining, counts = 0, {}
     # In turn: jobs of a frozen space keep running and must not hold back the other spaces' jobs.
@@ -94,7 +95,12 @@ def advance_running(limit=JOBS_PER_TICK, budget=BATCH):
                     continue
                 finished = job.status == KeyRotationJob.Status.RUNNING and advance(job, budget)
             if finished:
-                finish(job)
+                # Retiring a key is a key change (rotation_gate): no copy of the space may start meanwhile.
+                try:
+                    with boundary_tenant_write(job.makerspace_id):
+                        finish(job)
+                except SourceMigrationGateClosed:
+                    continue  # frozen since the last chunk: the job stays running and a later tick finishes it
             elif job.status == KeyRotationJob.Status.RUNNING:
                 remaining += 1
         except Exception as exc:  # retried next tick, then failed

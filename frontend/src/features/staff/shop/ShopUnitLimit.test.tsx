@@ -115,3 +115,14 @@ describe("an order of someone outside the unit", () => {
     expect(screen.queryByText(/This buyer is not in your unit/)).toBeNull();
   });
 });
+
+it("says that what you may change in the shop could not be loaded", async () => {
+  limited = false;
+  const answer = staffRequest.getMockImplementation()!;
+  staffRequest.mockImplementation(async (path: string) => {
+    if (path.includes("/settings-authority/effective")) throw new Error("offline");
+    return answer(path);
+  });
+  panel("/admin/shop/catalogue");
+  expect(await screen.findByText(/Couldn't load what you may change in this shop/)).toBeVisible();
+});

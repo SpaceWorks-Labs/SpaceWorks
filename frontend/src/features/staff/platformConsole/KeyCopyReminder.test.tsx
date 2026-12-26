@@ -48,3 +48,11 @@ it("shows nothing once the copy is confirmed", async () => {
   await waitFor(() => expect(request).toHaveBeenCalled());
   expect(container).toBeEmptyDOMElement();
 });
+
+it("says that the reminder could not be loaded, and shows it after another try", async () => {
+  request.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(due as never);
+  mount();
+  expect(await screen.findByText(/Couldn't load the key file reminder/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("heading", { name: "Copy your key files off the server" })).toBeVisible();
+});

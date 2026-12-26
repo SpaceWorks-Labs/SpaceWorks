@@ -130,3 +130,9 @@ it("shows the export membership requirement without Retry", async () => {
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Prepare download link" })).toBeNull();
 });
+
+it("says that no export exists yet", async () => {
+  request.mockResolvedValue(page());
+  show(<MemberAccountExports makerspaceId={7} />);
+  expect(await screen.findByText("No data exports yet.")).toBeVisible();
+});

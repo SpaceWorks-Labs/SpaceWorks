@@ -86,3 +86,18 @@ it('translates the heading of a gallery whose event cannot be named', async () =
     expect(await screen.findByRole('heading', { level: 1, name: 'Projekte' })).toBeVisible()
   } finally { i18n.activate(locale) }
 })
+
+it('offers another try when the event name could not be loaded, and still shows the projects', async () => {
+  let down = true
+  tenantPublicRequest.mockImplementation(async (_slug: string, path: string) => {
+    if (path.includes('/gallery/')) return { count: 1, next: null, previous: null, results: [entry] }
+    if (down) throw new Error('offline')
+    return { title: 'Build Weekend' }
+  })
+  show('/m/forge/events/tok/gallery')
+  expect(await screen.findByText(/Couldn't load the name of this event/)).toBeVisible()
+  expect(await screen.findByText(entry.title)).toBeVisible()
+  down = false
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Build Weekend projects' })).toBeVisible()
+})

@@ -90,3 +90,10 @@ describe("member event history", () => {
     await waitFor(() => expect(screen.getByText("History account sign in")).toBeVisible());
   });
 });
+
+it("says that events are switched off here", async () => {
+  historyResult = () => Promise.reject(new StructuredApiError(404, { code: "module_disabled", detail: "Module disabled." }));
+  show();
+  expect(await screen.findByText("Events aren't turned on at this makerspace.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+});

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,4 +45,18 @@ describe("SupervisedSessionsPage", () => {
     expect(await screen.findByRole("heading", { name: "Supervise Laser A" })).toBeInTheDocument();
     expect(screen.queryByText(/#3/)).toBeNull();
   });
+});
+
+it("offers another try when the machine name could not be loaded", async () => {
+  api.features = ["machines.supervised_sessions"];
+  let down = true;
+  api.memberRequest.mockReset().mockImplementation(async (path: string) => {
+    if (path.includes("/machines/3/")) { if (down) throw new Error("offline"); return { machine_id: 3, machine_name: "Laser A" }; }
+    return path.includes("/machine-use/events/") ? [] : { count: 0, next: null, previous: null, results: [] };
+  });
+  show("/m/lab/machines/3/supervise");
+  const said = await screen.findByText(/Couldn't load the name of this machine/);
+  down = false;
+  fireEvent.click(within(said.closest("[role=alert]") as HTMLElement).getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("heading", { name: "Supervise Laser A" })).toBeVisible();
 });

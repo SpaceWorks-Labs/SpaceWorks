@@ -169,3 +169,12 @@ describe("audit filters inside one space (UX-B 1.0.0)", () => {
     expect(screen.queryByLabelText("Makerspace ID")).toBeNull();
   });
 });
+
+it("says that the audit checks could not be loaded, and still shows the entries", async () => {
+  staffRequest.mockReset().mockImplementation((path: string) => path.includes("audit-verification")
+    ? Promise.reject(new Error("offline")) : Promise.resolve(page));
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <AuditLog makerspaceId={7} actions={["view_audit", "manage_makerspace"]} /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText(/Couldn't load the audit checks/)).toBeVisible();
+  expect(await screen.findByText("Request issued")).toBeVisible();
+});

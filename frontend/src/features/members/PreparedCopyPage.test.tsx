@@ -46,3 +46,10 @@ it("is not covered by the paused page of a space, and only this one page is", ()
   expect(isAccountUtilityPath("/m/north-lab/member/your-data")).toBe(false);
   expect(publicTenantSlug("/m/north-lab/member/your-data")).toBe("north-lab");
 });
+
+it("shows that it is working while the link is prepared", async () => {
+  mocks.request.mockReturnValue(new Promise(() => undefined));
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "Prepare download link" }));
+  expect(await screen.findByRole("button", { name: "Preparing the link…" })).toHaveAttribute("aria-busy", "true");
+});

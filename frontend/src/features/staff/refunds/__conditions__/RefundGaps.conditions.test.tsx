@@ -89,7 +89,7 @@ describe("refund policies (RefundPolicyPanel and RefundMembershipPolicies)", () 
 
 describe("one refund decision (RefundDecisionDialog)", () => {
   const refundCase: RefundCase = { id: 21, kind: "due", area: "events", reason_code: "member_request", member_reason: "", due_amount: "30.00", policy_snapshot: { rule: "manual" },
-    status: "open", approved_amount: null, decision_note: "", refund: null, refundable_balance: "30.00", needs_finance_approval: false, created_at: "2026-11-01T10:00:00Z", decided_at: null,
+    status: "open", approved_amount: null, decision_note: "", refund: null, refundable_balance: "30.00", lost_to_dispute: "0.00", needs_finance_approval: false, created_at: "2026-11-01T10:00:00Z", decided_at: null,
     payment: { id: 5, subject_type: "event_order", subject_label: "Robot night", status: "paid_online", amount: "30.00", currency: "usd", member_name: "Ravi" } };
   const show = (onClose = vi.fn()) => wrap(<RefundDecisionDialog makerspaceId={7} refundCase={refundCase} onClose={onClose} />);
   const approve = (amount = "30.00") => {

@@ -16,6 +16,7 @@ const pairing = {
   id: "pairing-1", migration_id: "import-1", source_tenant_id: "7", archive_digest: digest,
   source_deployment_id: "source", source_fingerprint: "s".repeat(64),
   target_deployment_id: "target", target_fingerprint: "t".repeat(64), approved_at: "2026-01-01T00:00:00Z",
+  target_here: false, activated_here: false, abort_signed: false,
 };
 let job: Record<string, unknown>;
 let renew: () => Promise<unknown>;

@@ -21,7 +21,7 @@ const initial: CardDesign = {
   organization_id: null, event_id: null, ticket_type_id: null, target_label: "Space default", status: "draft",
   document: doc([layer({ id: "art", x_mm: 0 })]), revision: 4, published_revision: null, published_at: null,
   has_unpublished_changes: true, pending_approval: null, last_review: null, needs_approval: false,
-  can_approve: false, can_edit: true, updated_at: "2026-12-03T00:00:00.000Z",
+  can_approve: false, can_edit: true, paused_reason: null, updated_at: "2026-12-03T00:00:00.000Z",
 };
 const draftKey = `sw:card-design-draft:${initial.id}`;
 const save = vi.mocked(saveDesign);

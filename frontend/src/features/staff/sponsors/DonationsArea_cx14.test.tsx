@@ -105,7 +105,7 @@ describe("standalone Fundraising money journeys", () => {
   ] as const)("lists only fundraising money and decides a %s case: %s", async (kind, decision) => {
     const row: RefundCase = { id: 12, kind: "due", area: "donations", reason_code: "donation_returned",
       member_reason: "", due_amount: "25.00", policy_snapshot: { rule: "no_policy_area" }, status: "open",
-      approved_amount: null, decision_note: "", refund: null, refundable_balance: "25.00", needs_finance_approval: false,
+      approved_amount: null, decision_note: "", refund: null, refundable_balance: "25.00", lost_to_dispute: "0.00", needs_finance_approval: false,
       created_at: "2026-11-14T10:00:00Z", decided_at: null,
       payment: { id: 91, subject_type: kind, subject_label: "Roof gift", status: "paid_offline", amount: "25.00",
         currency: "usd", member_name: "Giver" } };

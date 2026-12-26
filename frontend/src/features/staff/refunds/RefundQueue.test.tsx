@@ -17,7 +17,7 @@ vi.mock("../../../lib/api", async () => {
 const sampleCase: RefundCase = {
   id: 12, kind: "due", area: "events", reason_code: "event_cancelled", member_reason: "Moving away",
   due_amount: "20.00", policy_snapshot: { rule: "event_cancelled_full" }, status: "open", approved_amount: null,
-  decision_note: "", refund: null, refundable_balance: "20.00", needs_finance_approval: false,
+  decision_note: "", refund: null, refundable_balance: "20.00", lost_to_dispute: "0.00", needs_finance_approval: false,
   created_at: "2026-10-20T10:00:00Z", decided_at: null,
   payment: { id: 3, subject_type: "event_registration", subject_label: "Laser basics", status: "paid_offline",
     amount: "20.00", currency: "usd", member_name: "Asha Rao" },

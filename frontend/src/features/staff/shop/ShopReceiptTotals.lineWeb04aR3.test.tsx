@@ -41,7 +41,7 @@ it("shows the Subtotal the tax was added to on the buyer's order", () => {
   const order = { id: 8, status: "paid", channel: "online", pickup_code: "", pickup_at: "space", pickup_event_title: "",
     pickup_requires_staff_confirmation: false, currency: "inr", subtotal: "1000.00", discount_total: "0", total: "1000.00", tax_inclusive: false,
     tax_total: "180.00", amount_due: "1180.00", space_name: "Lab", returns: [], lines: [], created_at: "2026-11-01T10:00:00Z",
-    paid_at: "2026-11-01T11:00:00Z", expires_at: null, ready_at: null, collected_at: null, closed_at: null } as ShopBuyerOrder;
+    paid_at: "2026-11-01T11:00:00Z", expires_at: null, ready_at: null, collected_at: null, closed_at: null, payment_waived: false } as ShopBuyerOrder;
   render(<ShopBuyerOrderView order={order} />);
   expect([...document.querySelectorAll("dl dt")].map(node => node.textContent)).toEqual(["Subtotal", "Tax", "Total charged"]);
 });

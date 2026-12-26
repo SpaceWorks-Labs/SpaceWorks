@@ -11,7 +11,7 @@ const line = (component: string, extra: Partial<PricingDefault["lines"][number]>
 });
 const card = (domain: PricingDefault["domain"], lines: PricingDefault["lines"], extra: Partial<PricingDefault> = {}): PricingDefault => ({
   domain, label: domain, enabled: true, currency: "usd", mode: "paid", stored: true, editable: true, via: "space_manager",
-  locked: false, refusal: null, rental_timing: null, rental_timing_editable: false, failed_job_charge: null, lines, lending: null,
+  locked: false, refusal: null, rental_timing: null, rental_timing_editable: false, failed_job_charge: null, lines, lending: null, version: "v1",
   ...extra,
 });
 

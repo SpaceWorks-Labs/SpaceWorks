@@ -22,7 +22,7 @@ vi.mock("./DonationShell", () => ({ DonationShell: ({ children, state }: { child
 const row: GiftStatus = { id: 7, amount: "750.00", currency: "inr", makerspace: "Lab", campaign: "",
   status: "pending", payment_status: "pending", created_at: "2026-11-01T10:00:00Z", paid_at: null,
   receipt_number: "", tax_receipt_number: "", donor_pan_masked: "", checkout_url: "", status_token: "",
-  online_available: true, offline: null, receipt_note: "" };
+  online_available: true, offline: null, receipt_note: "", timezone: "Asia/Kolkata" };
 
 function show(path = "/gift/signed") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

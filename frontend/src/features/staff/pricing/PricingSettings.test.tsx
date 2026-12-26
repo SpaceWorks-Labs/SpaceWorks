@@ -22,7 +22,7 @@ const line = (component: string, extra: Partial<PricingDefault["lines"][number]>
 const loans = (extra: Partial<PricingDefault> = {}): PricingDefault => ({
   domain: "loans", label: "Inventory", enabled: true, currency: "usd", mode: "paid", stored: true, editable: true,
   via: "space_manager", locked: false, refusal: null, rental_timing: "at_checkout", rental_timing_editable: true,
-  failed_job_charge: null, lending: { deposit_mode: "none", deposit_amount: "0.00", deposit_blocks_issue: false,
+  failed_job_charge: null, version: "v1", lending: { deposit_mode: "none", deposit_amount: "0.00", deposit_blocks_issue: false,
     late_per_day: "0.00", late_cap: "0.00", grace_days: 0 },
   lines: [line("rental_per_loan", { label: "Rental per loan", amount: "2.00" }),
     line("rental_per_day", { label: "Rental per day", unit: "item_day", has_cap: true, amount: "5.00" }),

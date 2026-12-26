@@ -7,7 +7,7 @@ import { deriveBrandPalette } from "../../lib/brandColours";
 /** Capabilities and limits copied from backend serializer fixtures. */
 export function editorFixture(overrides: Partial<EditorState> = {}): EditorState {
   return { kind: "makerspace", owner_id: 7, version: 2, handle: "forge", draft_revision_id: "10000000-0000-4000-8000-000000000001",
-    published_revision_id: "10000000-0000-4000-8000-000000000002", assets: [],
+    published_revision_id: "10000000-0000-4000-8000-000000000002", assets: [], member_choices_cut: false,
     capabilities: editorContract.capabilities as EditorState["capabilities"],
     limits: editorContract.limits,
     document: { ...emptyDocument(), sections: [

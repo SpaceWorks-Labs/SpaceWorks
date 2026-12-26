@@ -10,7 +10,7 @@ vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("
 
 const receipt = { payload: { operation: "target_abort" }, signer_fingerprint: "s", signature: "sig" };
 const pairing: Pairing = { id: "p7", migration_id: "job-1", source_tenant_id: "7", archive_digest: "a", source_deployment_id: "s", source_fingerprint: "s",
-  target_deployment_id: "t", target_fingerprint: "t", approved_at: "2026-01-01T00:00:00Z", target_here: true, abort_signed: false };
+  target_deployment_id: "t", target_fingerprint: "t", approved_at: "2026-01-01T00:00:00Z", target_here: true, abort_signed: false, activated_here: false };
 const abandoned = { id: "job-1", status: "abandoned", source_makerspace_name: "Forge", failure_detail: "" };
 let imports: Array<Record<string, unknown>>;
 let calls: string[];

@@ -22,7 +22,7 @@ const order: ShopBuyerOrder = {
   id: 19, status: "awaiting_payment", channel: "online", pickup_code: "TEST42", pickup_at: "space",
   pickup_event_title: "", pickup_requires_staff_confirmation: false, space_name: "Demo space", currency: "inr", subtotal: "80.00", discount_total: "0.00",
   total: "80.00", tax_total: "0.00", amount_due: "80.00", created_at: at(1), expires_at: null,
-  paid_at: null, ready_at: null, collected_at: null, closed_at: null, returns: [],
+  paid_at: null, ready_at: null, collected_at: null, closed_at: null, payment_waived: false, returns: [],
   lines: [{ id: 7, variant_id: 4, label: "Demo shirt", quantity: 2, unit_amount: "40.00", discount_amount: "0.00",
     line_total: "80.00", hsn_code: "", tax_rate_bps: null, tax_amount: "0.00" }],
 };
@@ -121,7 +121,7 @@ it.each(["member", "staff"] as const)("updates an open %s order when event picku
   const original = { ...order, pickup_at: "event", pickup_event_title: "Open workshop", expires_at: at(5) };
   const interrupted = { ...original, pickup_requires_staff_confirmation: true };
   const staffOrder: ShopStaffOrder = { ...original, pickup_at: "event", status: "awaiting_payment", channel: "online",
-    makerspace: 3, buyer_name: "Buyer", buyer_email: "", payment_status: "pending", returns: [] };
+    makerspace: 3, buyer_name: "Buyer", buyer_email: "", buyer_outside_unit: false, space_timezone: "Asia/Kolkata", payment_status: "pending", returns: [] };
   vi.mocked(fetchMemberShopOrder).mockClear().mockResolvedValue(interrupted);
   vi.mocked(fetchOrder).mockClear().mockResolvedValue({ ...staffOrder, pickup_requires_staff_confirmation: true });
   queryClient.setQueryData(shopKeys.memberOrder(order.id), original);
@@ -166,7 +166,7 @@ it.each([[["sell_shop"], true], [["view_shop"], false]] as const)(
   "offers the confirmed move to makerspace pickup only to desk staff (%s)", async (actions, offered) => {
     const interrupted: ShopStaffOrder = { ...order, pickup_at: "event", pickup_event_title: "Cancelled workshop",
       pickup_requires_staff_confirmation: true, status: "awaiting_payment", channel: "online", makerspace: 3,
-      buyer_name: "Buyer", buyer_email: "", payment_status: "pending", returns: [] };
+      buyer_name: "Buyer", buyer_email: "", buyer_outside_unit: false, space_timezone: "Asia/Kolkata", payment_status: "pending", returns: [] };
     vi.mocked(fetchOrder).mockReset().mockResolvedValue(interrupted);
     vi.mocked(movePickupToSpace).mockReset().mockResolvedValue({ ...interrupted, pickup_at: "space",
       pickup_requires_staff_confirmation: false });

@@ -19,7 +19,7 @@ const design: CardDesign = {
   plan_id: null, title_id: null, programme_id: null, organization_id: null, event_id: null, ticket_type_id: null,
   target_label: "Space default", published_revision: null, published_at: null, has_unpublished_changes: true,
   pending_approval: null, last_review: null, needs_approval: false, can_approve: false, can_edit: true,
-  updated_at: "2026-12-03T00:00:00.000Z",
+  paused_reason: null, updated_at: "2026-12-03T00:00:00.000Z",
 };
 
 it("does not publish when flush fails and displays the existing save error", async () => {

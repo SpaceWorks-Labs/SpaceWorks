@@ -12,7 +12,7 @@ it.each([
     pickup_requires_staff_confirmation: false, currency: "inr", subtotal: total, discount_total: "0", total,
     tax_inclusive: inclusive, tax_total: "180.00", amount_due: "1180.00", space_name: "Lab", returns: [],
     lines: [], created_at: "2026-11-01T10:00:00Z", paid_at: "2026-11-01T11:00:00Z", expires_at: null,
-    ready_at: null, collected_at: null, closed_at: null,
+    ready_at: null, collected_at: null, closed_at: null, payment_waived: false,
   };
   render(<ShopBuyerOrderView order={order} />);
   expect(screen.getByText(taxLabel).nextElementSibling).toHaveTextContent(shopMoney("180.00", "inr"));

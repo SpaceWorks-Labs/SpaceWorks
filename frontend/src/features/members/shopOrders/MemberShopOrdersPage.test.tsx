@@ -35,7 +35,7 @@ describe("member shop orders navigation", () => {
           subtotal: "10.00", discount_total: "0.00", total: "10.00", tax_total: "0.00", amount_due: "0.00",
           pickup_code: "SHOP11", pickup_at: "2026-11-02T00:00:00Z", pickup_event_title: "", pickup_requires_staff_confirmation: false,
           created_at: "2026-11-01T00:00:00Z", paid_at: "2026-11-01T00:00:00Z", expires_at: null,
-          ready_at: null, collected_at: null, closed_at: null, lines: [], returns: [] },
+          ready_at: null, collected_at: null, closed_at: null, payment_waived: false, lines: [], returns: [] },
       ] }));
     show();
     expect(await screen.findByRole("link", { name: /Order #11/ })).toHaveAttribute("href", "/m/workshop/member/shop-orders/11");

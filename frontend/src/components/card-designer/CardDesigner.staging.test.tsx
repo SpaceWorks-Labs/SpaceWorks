@@ -17,7 +17,7 @@ const design: CardDesign = {
   id: 9, domain: "member_cards", name: "", plan_id: null, title_id: null, programme_id: null, organization_id: null, event_id: null,
   ticket_type_id: null, target_label: "Space default", status: "draft", revision: 1, published_revision: null, published_at: null,
   has_unpublished_changes: true, pending_approval: null, last_review: null, needs_approval: false, can_approve: true, can_edit: true,
-  updated_at: "2026-11-01T00:00:00Z",
+  paused_reason: null, updated_at: "2026-11-01T00:00:00Z",
   document: { version: 2, stock: "cr80-landscape", back_enabled: false, mono: false,
     watermark: { kind: "none", text: "", asset_id: null, opacity_pct: 10, angle_deg: -30, colour: "#006E63" }, front: side, back: side },
 };

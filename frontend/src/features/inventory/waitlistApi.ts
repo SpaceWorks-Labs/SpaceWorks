@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../lib/format";
+import { formatZonedDateTime } from "../../lib/format";
 import { memberRequest, staffRequest } from "../../lib/api";
 
 /** A place in an item's loan waitlist (`loans.waitlist`). `position` is set only while waiting. */
@@ -33,7 +33,8 @@ export const waitlistApi = {
     staffRequest<WaitlistEntry[]>(`/admin/makerspace/${makerspaceId}/waitlist?product=${productId}`),
 };
 
-export function formatWhen(value: string) {
+/** On the space's clock, naming it when the reader is elsewhere, as the mail about the same hold does (decision 2306). */
+export function formatWhen(value: string, timeZone?: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : formatDateTime(date);
+  return Number.isNaN(date.getTime()) ? value : formatZonedDateTime(date, timeZone);
 }

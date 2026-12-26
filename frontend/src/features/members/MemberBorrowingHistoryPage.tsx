@@ -71,7 +71,7 @@ export function MemberBorrowingHistoryPage() {
           <option value="all">{t`All borrowing`}</option><option value="current">{t`Requests and current loans`}</option><option value="history">{t`Closed requests and returns`}</option>
         </select></Field> : null}
         {/* The only waitlist screen an account-only borrower has: the member area's Loans tab needs the membership module. */}
-        {!currentOnly && bootstrap?.features.includes("loans.waitlist") && identity.data?.id ? <MemberWaitlist makerspaceId={bootstrap.makerspace.id} makerspaceSlug={spaceSlug} /> : null}
+        {!currentOnly && bootstrap?.features.includes("loans.waitlist") && identity.data?.id ? <MemberWaitlist makerspaceId={bootstrap.makerspace.id} makerspaceSlug={spaceSlug} timeZone={bootstrap.makerspace.timezone} /> : null}
         {history.data ? <><BorrowingHistoryList rows={history.data.results} timeZone={bootstrap?.makerspace.timezone} space={bootstrap ? { makerspaceId: bootstrap.makerspace.id, makerspaceSlug: spaceSlug } : undefined}
           withdraw={!currentOnly && bootstrap?.features.includes("loans.withdrawals") ? { makerspaceId: bootstrap.makerspace.id, makerspaceSlug: spaceSlug } : undefined} /><Pagination page={page} count={history.data.count} pageSize={24}
           totalPages={Math.max(1, Math.ceil(history.data.count / 24))} onChange={setPage} disabled={history.isFetching} /></> : null}

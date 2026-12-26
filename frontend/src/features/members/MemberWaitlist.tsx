@@ -8,9 +8,10 @@ import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api
 import { formatWhen, waitlistApi, waitlistKeys, type WaitlistEntry } from "../inventory/waitlistApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** My waitlist places: position while waiting, the hold deadline once offered, and Leave. */
-export function MemberWaitlist({ makerspaceId, makerspaceSlug }: { makerspaceId: number; makerspaceSlug: string }) {
+export function MemberWaitlist({ makerspaceId, makerspaceSlug, timeZone }: { makerspaceId: number; makerspaceSlug: string; timeZone?: string }) {
   const client = useQueryClient();
   const query = useQuery({ queryKey: waitlistKeys.member(makerspaceId), queryFn: () => waitlistApi.mine(makerspaceId), retry: false });
   const refresh = () => Promise.all([
@@ -29,7 +30,7 @@ export function MemberWaitlist({ makerspaceId, makerspaceSlug }: { makerspaceId:
       onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : rows.map(entry => <ListRow key={entry.id}
       title={`${entry.product_name} ×${entry.quantity}`}
       identity={{ kind: "icon", icon: entry.status === "offered" ? "CheckCircle" : "Clock", tone: entry.status === "offered" ? "success" : "info" }}
-      meta={entry.status === "offered" && entry.offer_expires_at ? t`Held for you until ${ph({ offerExpiresAt: formatWhen(entry.offer_expires_at) })}`
+      meta={entry.status === "offered" && entry.offer_expires_at ? t`Held for you until ${ph({ offerExpiresAt: formatWhen(entry.offer_expires_at, timeZone) })}`
         : entry.position ? t`Number ${ph({ position: entry.position })} in line` : t`Waiting`}
       right={<div className="grid justify-items-start gap-2">
         <StatusPill label={entry.status === "offered" ? t`Ready for you` : t`Waiting`} tone={entry.status === "offered" ? "success" : "info"} />
@@ -56,6 +57,7 @@ function ClaimOffer({ entry, makerspaceSlug, onDone }: { entry: WaitlistEntry; m
     onSuccess: () => { void onDone(); },
   });
   const fields = placeFieldErrors(claim.error, ["requested_for"]);
+  useUnsavedWork(Boolean(purpose.trim()) && !claim.isSuccess);
   if (claim.isSuccess) return <LiveStatus className="text-sm text-muted">{t`Request sent. Staff will review it.`}</LiveStatus>;
   if (!open) return <button type="button" className="desk-button-brand" onClick={() => setOpen(true)}>{t`Request it`}</button>;
   return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (!claim.isPending && purpose.trim()) claim.mutate(); }}>

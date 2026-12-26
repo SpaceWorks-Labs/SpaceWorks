@@ -1,3 +1,4 @@
+process.env.TZ = "Europe/Lisbon";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -21,10 +22,10 @@ beforeEach(() => {
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{node}</QueryClientProvider>);
 
 it("lists waiting places with their position and offers with their hold deadline", async () => {
-  wrap(<MemberWaitlist makerspaceId={7} makerspaceSlug="forge" />);
+  wrap(<MemberWaitlist makerspaceId={7} makerspaceSlug="forge" timeZone="Asia/Kolkata" />);
   expect(await screen.findByText("Drill ×1")).toBeInTheDocument();
   expect(screen.getByText("Number 2 in line")).toBeInTheDocument();
-  expect(screen.getByText(/Held for you until/)).toBeInTheDocument();
+  expect(screen.getByText(/Held for you until Nov 3, 2026, 3:30\sPM GMT\+5:30/)).toBeInTheDocument();
   expect(member).toHaveBeenCalledWith("/member/makerspaces/7/waitlist");
 });
 

@@ -6,14 +6,13 @@ import secrets
 from datetime import timedelta
 from pathlib import Path
 
-from .cloud_audit_guard import capture_scope
+from .cloud_audit_guard import capture_scope, lock_publication_audit_scope
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.audit import services as audit
-from apps.audit.batches import _scope_lock as acquire_audit_scope_lock
 from apps.backup import storage
 from apps.backup.digests import sha256_file
 
@@ -87,7 +86,7 @@ def publish_tenant_dump(capture_id):
     with transaction.atomic():
         # Lock order: the audit scope (level 0) comes before the makerspace row.
         makerspace_id = _makerspace_id(capture_id)
-        acquire_audit_scope_lock(makerspace_id)
+        lock_publication_audit_scope(makerspace_id)
         makerspace = lock_makerspace(makerspace_id, role="lock_only")
         prove_no_external_anchor(makerspace.pk)
         capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)

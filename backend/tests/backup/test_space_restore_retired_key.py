@@ -111,6 +111,7 @@ def test_a_key_retired_after_the_restore_took_its_snapshot_refuses_the_restore(t
         def retire():
             try:
                 disable_dek(space.pk, 1)
+                return fingerprint(space.pk)
             finally:
                 connection.close()
 
@@ -120,6 +121,11 @@ def test_a_key_retired_after_the_restore_took_its_snapshot_refuses_the_restore(t
                     cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 assert _key(space).status == "rotated"  # the snapshot is taken here
                 with ThreadPoolExecutor(max_workers=1) as pool:
-                    pool.submit(retire).result(timeout=30)
+                    retired = pool.submit(retire).result(timeout=30)
                 apply_space_restore(lock_makerspace(space.pk, role="lock_only"), archive)
-        assert _key(space).status == "disabled" and fingerprint(space.pk) == before
+        # The retirement added its own audit entry and nothing else; the refused restore added nothing at all.
+        added = [AuditLog.objects.get(pk=pk).action for label, pk in retired.keys() - before.keys()
+                 if label == "audit.AuditLog"]
+        assert added == ["encryption.dek_disabled"] and len(retired) == len(before) + 1
+        assert {key: retired[key] for key in before} == before
+        assert _key(space).status == "disabled" and fingerprint(space.pk) == retired

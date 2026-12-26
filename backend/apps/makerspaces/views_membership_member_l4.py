@@ -140,9 +140,9 @@ class MemberRefundSuggestionView(APIView):
                    responses={200: RefundSuggestionSerializer, **ERRORS})
     def get(self, request, makerspace_id, payment_id):
         from apps.makerspaces.membership_refund_suggestion import suggestion
-        from apps.payments.member_access import member_may_see_own_charges
+        from apps.payments.member_access import former_member, member_may_see_own_charges
         from apps.payments.member_scope import member_payment_queryset
-        if not member_may_see_own_charges(request.user, makerspace_id):
+        if not member_may_see_own_charges(request.user, makerspace_id) or former_member(request.user, makerspace_id):
             raise PermissionDenied(gettext("An active membership or an existing charge is required."))
         payment = member_payment_queryset(request.user, makerspace_id).filter(pk=payment_id).first()
         if payment is None:

@@ -60,7 +60,7 @@ flowchart TD
 - **"I paid" claims** (`billing.offline_claims`) show a UPI QR for the exact amount; the payer posts a claim with a reference and staff confirm or reject it. A claim moves no money.
 - **Pay links** (`billing.pay_links`) are signed, expiring links for one account-less charge that staff raised.
 - **Refunds** are cases. Cancelling a paid event, booking or membership computes a "refund due" from the space's policy, and staff approve it. Online refunds go through the provider; offline refunds record the cash returned. Money never moves automatically.
-- **A restricted member can still pay.** An account restricted over an unpaid or lost-item charge can see and pay its own charges, because paying clears the restriction. A revoked member cannot.
+- **A restricted member can still pay.** An account restricted over an unpaid or lost-item charge can see and pay its own charges, because paying clears the restriction. A former member, also a removed one, can see and pay their own old charges; nothing else opens for them.
 - **Online exceptions:** late, duplicate or mismatched captures are accepted but flagged and the receipt held for a staff decision; disputes are recorded without automatic action.
 - **Currencies:** amounts are stored with three decimals everywhere. Two-decimal currencies keep trailing zeros, yen has no subunit, and KWD, BHD, OMR, JOD and TND move in 10-fils steps. Rounding is half-up per line.
 

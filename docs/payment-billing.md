@@ -40,7 +40,8 @@ remain OFF. Financial amounts stay out of staff chat.
 **A restricted member can still pay.** An account that was restricted or suspended because of an unpaid
 or lost-item charge can still see and pay its own charges, because paying is how the restriction is
 cleared. Only the payment pages work this way: borrowing, requests and every other member screen stay
-closed to a restricted account, and a revoked member is still refused everywhere.
+closed to a restricted account. A former member, also one who was removed, can likewise see and pay their
+own old charges, and nothing else opens for them.
 
 `refund-offline` records money actually returned on any `paid_offline` charge kind and
 requires `record_payment`. It is immediately succeeded and requires method, returned

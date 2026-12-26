@@ -72,8 +72,10 @@ the plan is available again; collected money remains recorded.
 Revoking an admitted member cancels any unpaid activate-then-charge admission debt
 and preserves every settled charge and manual receipt.
 
-Returning revoked members may access only their new approved, unexpired admission
-charge. This does not expose previous revoked-member debt or confer community access.
+Former members, also removed ones, can see and pay their own old charges online (decision
+2382). A returning member's new admission charge is added only while the application is
+approved and unexpired. Neither gives community access, and paying an old charge never
+brings the membership back.
 Native payment intents retain the existing active membership/device-grant requirement;
 an applicant uses hosted checkout or a recorded offline settlement.
 

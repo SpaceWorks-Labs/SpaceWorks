@@ -2,7 +2,7 @@
 
 A restricted or suspended account may still read and pay its OWN charges -- paying is how a
 restriction is cleared -- and sign out, on the web and on the phone. Every other route keeps
-the typed 401 `account_restricted` / `account_suspended`; a REVOKED member stays refused, and
+the typed 401 `account_restricted` / `account_suspended`; a REVOKED member reaches their own charges only (decision 2382), and
 a restricted account's staff grant exercises nothing.
 """
 import pytest
@@ -100,15 +100,16 @@ def test_account_only_borrower_keeps_the_admission_while_restricted():
     assert client.get(f"/api/v1/member/makerspaces/{space.pk}/activity").status_code == 401
 
 
-def test_revoked_member_is_still_refused_while_restricted():
+def test_removed_member_reads_their_own_charge_while_restricted():  # decisions 260 and 2382
     space = make_space("r260-revoked")
     member = make_member("r260-revoked-member", space, membership_role="custom", role="requester")
     MakerspaceMembership.objects.filter(makerspace=space, user=member).update(status="revoked")
     _loan_deposit(space, member)
     web, phone = _web(member), _phone(member)
     _restrict(member, "restricted")
-    assert web.get(_payments(space)).status_code == 403
-    assert phone.get(_payments(space)).status_code == 403
+    assert web.get(_payments(space)).status_code == 200
+    assert phone.get(_payments(space)).status_code == 200
+    assert web.get(f"/api/v1/member/makerspaces/{space.pk}/activity").status_code == 401
 
 
 def test_restricted_staff_grant_reaches_nothing():

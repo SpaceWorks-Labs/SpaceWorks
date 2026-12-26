@@ -1,4 +1,4 @@
-"""The new admission charge never restores a revoked member's old money access."""
+"""A former member who applies again: old charges stay theirs (decision 2382), a dead application is not payable."""
 
 from datetime import timedelta
 
@@ -45,20 +45,20 @@ def rejoining_applicant():
     return space, applicant, request, charge, old_charge
 
 
-def test_rejoining_revoked_applicant_reads_only_new_admission_charge():
+def test_rejoining_revoked_applicant_reads_the_new_and_the_old_charge():
     space, applicant, request, charge, old_charge = rejoining_applicant()
     assert member_may_see_own_charges(applicant, space.pk)
-    assert list(member_payment_queryset(applicant, space.pk).values_list("pk", flat=True)) == [charge.pk]
+    assert set(member_payment_queryset(applicant, space.pk).values_list("pk", flat=True)) == {charge.pk, old_charge.pk}
     response = authenticated_client(applicant).get(f"/api/v1/member/makerspaces/{space.pk}/payments")
     assert response.status_code == 200
-    assert [row["id"] for row in response.data] == [charge.pk]
+    assert {row["id"] for row in response.data} == {charge.pk, old_charge.pk}
 
 
-def test_rejoin_web_checkout_is_new_charge_only():
+def test_rejoin_web_checkout_takes_the_new_charge_and_finds_no_rail_for_the_old_one():
     space, applicant, request, charge, old_charge = rejoining_applicant()
     client = authenticated_client(applicant)
     base = f"/api/v1/member/makerspaces/{space.pk}/payments"
-    assert client.post(f"{base}/{old_charge.pk}/checkout").status_code == 404
+    assert client.post(f"{base}/{old_charge.pk}/checkout").status_code == 503  # theirs, but no online rail
     response = client.post(f"{base}/{charge.pk}/checkout")
     assert response.status_code == 200
     assert response.data["checkout_url"] == "https://example.test/new-admission"
@@ -76,8 +76,10 @@ def test_rejoin_money_exception_requires_live_approved_managed_pending_applicati
                    "canceled": {"state": "canceled"},
                    "legacy": {"admission_managed": False}}[change]
         MembershipRequest.objects.filter(pk=request.pk).update(**updates)
-    assert not member_may_see_own_charges(applicant, space.pk)
-    assert not member_payment_queryset(applicant, space.pk).exists()
+    # The unpaid application is gone from the list; a settled one stays as a receipt, and so does the old debt.
+    left = {old_charge.pk, charge.pk} if change == "settled" else {old_charge.pk}
+    assert set(member_payment_queryset(applicant, space.pk).values_list("pk", flat=True)) == left
+    assert member_may_see_own_charges(applicant, space.pk)
 
 
 @pytest.mark.parametrize("change", ["restricted", "inactive", "module_off", "other_user", "other_tenant"])
@@ -96,7 +98,10 @@ def test_rejoin_money_exception_preserves_account_tenant_and_module_gates(change
     else:
         space = make_space("rejoin-other-space")
     assert not admission_payment_queryset(applicant, space.pk).exists()
-    assert not member_may_see_own_charges(applicant, space.pk)
+    own_old_debt = change in ("restricted", "module_off")  # decisions 260 and 2382: these keep the old debt only
+    assert member_may_see_own_charges(applicant, space.pk) is own_old_debt
+    if own_old_debt:
+        assert list(member_payment_queryset(applicant, space.pk).values_list("pk", flat=True)) == [old_charge.pk]
 
 
 def test_reactivation_restores_ordinary_own_money_history():

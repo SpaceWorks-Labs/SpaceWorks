@@ -1,4 +1,4 @@
-"""Decision 260 G-1: a restricted or suspended account can see and pay its own charges; revoked cannot."""
+"""Decision 260 G-1: a restricted or suspended account can see and pay its own charges; without a charge, revoked sees nothing."""
 
 import pytest
 
@@ -20,7 +20,7 @@ def test_restricted_or_suspended_member_still_reaches_own_charges(status):
     assert member_may_see_own_charges(member, space.pk)
 
 
-def test_revoked_membership_is_still_refused():
+def test_revoked_membership_without_a_charge_is_still_refused():
     space = make_space("g1-revoked")
     member = make_member("g1-revoked", space, membership_role="member", role=User.Role.REQUESTER)
     MakerspaceMembership.objects.filter(user=member, makerspace=space).update(status="revoked")

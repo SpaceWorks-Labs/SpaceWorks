@@ -123,14 +123,15 @@ def test_borrower_selection_stays_narrow():
     assert _member_client(stranger, space).get(_payments(space)).status_code == 403
 
 
-def test_revoked_member_is_still_refused_on_the_phone():
+def test_removed_member_reads_their_own_debt_on_the_phone():  # decision 2382
     space = make_space("native-pay-revoked")
     member = make_member("native-pay-revoked-member", space, membership_role="custom", role="requester")
     MakerspaceMembership.objects.filter(makerspace=space, user=member).update(status="revoked")
     debt = _loan_deposit(space, member)
     client = _member_client(member, space)
-    assert client.get(_payments(space)).status_code == 403
-    assert client.post(_intent(space, debt)).status_code == 403
+    assert [row["id"] for row in client.get(_payments(space)).data] == [debt.pk]
+    assert client.post(_intent(space, debt)).status_code == 503  # admitted; this space has no online rail
+    assert client.get(f"/api/v1/member/makerspaces/{space.pk}/activity").status_code == 403
 
 
 def test_rail_removed_from_the_runtime_answers_the_module_gate_404_not_500(monkeypatch):

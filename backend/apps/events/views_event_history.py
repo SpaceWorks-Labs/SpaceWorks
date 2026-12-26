@@ -4,7 +4,7 @@ The member route deliberately does NOT require the membership module or a member
 account-only attendee (an `accounts` audience event, a collaborative or invited guest) owns
 their registrations here and may read them, exactly as `member_may_see_own_charges` admits
 an account-only borrower to their own debt. If a membership exists its status decides, so a
-REVOKED member is still refused.
+REVOKED member is refused: decision 2382 opened their own charges only, never their history.
 """
 
 from django.core.paginator import Paginator

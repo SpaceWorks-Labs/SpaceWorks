@@ -42,7 +42,8 @@ def test_account_only_owner_keeps_exact_own_debt_history_across_switch_restore(n
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
-def test_revoked_membership_refuses_owner_history_without_losing_debt(native):
+def test_revoked_membership_keeps_owner_history_of_their_own_debt(native):
+    # Decision 2382: a former member still reads their own old charge.
     space, _staff, payment = pending_charge("wp5-revoked-owner", provider="unclaimed")
     payer = payment.member
     membership = make_membership(payer, space)
@@ -53,7 +54,8 @@ def test_revoked_membership_refuses_owner_history_without_losing_debt(native):
     before = snapshot()
     with no_domain_writes():
         response = caller.get(reverse("member-payment-history", kwargs={"makerspace_id": space.pk}))
-    assert (response.status_code, response.json()["code"]) == (403, "permission_denied")
+    assert response.status_code == 200
+    assert [(row["id"], row["status"]) for row in response.json()] == [(payment.pk, "pending")]
     assert snapshot() == before
 
 

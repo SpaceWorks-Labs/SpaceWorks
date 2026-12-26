@@ -9,10 +9,9 @@ from rest_framework.views import APIView
 
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.member_activity_service import active_membership
-from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import servable_queryset
-from apps.payments.member_access import member_may_see_own_charges, member_payment_actor
+from apps.payments.member_access import member_may_see_own_charges
 from .member_usage_serializers import MemberUsageSerializer
 from .member_usage_service import member_usage, payment_usage
 from apps.constants import PRIVATE_NO_STORE
@@ -29,7 +28,8 @@ class MemberUsageView(APIView):
             "Non-payment usage requires an active membership and the membership module, "
             "like member activity. Otherwise eligible callers receive payments only. "
             "Payment totals follow member_may_see_own_charges and remain visible with "
-            "membership and payment rail modules disabled. Revoked memberships are refused. "
+            "membership and payment rail modules disabled. A former member gets the payment "
+            "totals of their own charges and nothing else. "
             "All data is filtered by the authenticated user; no member id is accepted. "
             "Loan counts represent handovers, deduplicating direct loans' linked workflow "
             "requests; monthly returns count ReturnEvents by event time, including partial returns. "
@@ -48,12 +48,8 @@ class MemberUsageView(APIView):
         space = get_object_or_404(servable_queryset(), pk=makerspace_id)
         member = request.user
         membership = active_membership(member, space.pk)
-        # The usage surface is not the narrow rejoining-admission payment exception. A restricted or
-        # suspended member's own ACTIVE membership still admits their money (decision 260); a
-        # revoked or otherwise inactive one does not.
-        if (membership is None and MakerspaceMembership.objects.filter(user=member, makerspace=space).exists()
-                and member_payment_actor(member, space.pk) is None):
-            raise PermissionDenied()
+        # Restricted accounts (decision 260), account-only borrowers and former members (decision 2382)
+        # get their own money below, never the usage charts: those need the active membership above.
         money_visible = member_may_see_own_charges(member, space.pk)
         if membership is None and not money_visible:
             raise PermissionDenied()

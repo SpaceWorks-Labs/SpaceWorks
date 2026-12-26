@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.payments.member_access import member_may_see_own_charges
+from apps.payments.member_access import former_member, member_may_see_own_charges
 from apps.payments.member_scope import member_payment_queryset
 from apps.payments.models import RefundCase
 from apps.payments.serializers_refund_cases import MemberRefundCaseSerializer, MemberRefundRequestSerializer
@@ -17,7 +17,7 @@ from apps.payments.services_refund_cases import request_refund, withdraw_request
 ERRORS = {
     400: OpenApiResponse(ErrorSerializer, description="Missing reason, unpaid charge, deposit, or nothing left."),
     401: OpenApiResponse(ErrorSerializer, description="Authentication required."),
-    403: OpenApiResponse(ErrorSerializer, description="No active membership and no charge here."),
+    403: OpenApiResponse(ErrorSerializer, description="No active membership and no charge here, or (asking) a former member."),
     404: OpenApiResponse(ErrorSerializer, description="Not one of your charges here."),
 }
 
@@ -33,7 +33,7 @@ class MemberRefundRequestView(APIView):
     @extend_schema(
         tags=["Payments"], summary="Ask for a refund on one of your paid charges",
         description=(
-            "Same access as your payment history. Opens a refund case for staff to decide; no money moves "
+            "For active members and account-only charge owners; a former member asks the space. Opens a refund case for staff to decide; no money moves "
             "until staff approve it. If the space already owes you something on this charge under its "
             "cancellation policy, your reason is added to that case. Loan deposits are released by staff "
             "when the loan closes and cannot be requested here."
@@ -46,6 +46,8 @@ class MemberRefundRequestView(APIView):
         payload = MemberRefundRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         _require_member(request.user, makerspace_id)
+        if former_member(request.user, makerspace_id):  # they see and pay, no more (decision 2382)
+            raise PermissionDenied(gettext("Your membership here has ended. Ask the space about a refund."))
         payment = member_payment_queryset(request.user, makerspace_id).filter(pk=payment_id).first()
         if payment is None:
             raise NotFound(gettext("Payment not found."))

@@ -1,4 +1,4 @@
-"""A rejoining applicant may pay their approved admission, without old debt access."""
+"""A rejoining applicant may pay their new application only while it is approved and open."""
 
 from django.db.models import F
 from django.utils import timezone
@@ -34,13 +34,18 @@ def admission_payment_queryset(user, makerspace_id):
     )
 
 
-def restrict_revoked_debts(queryset, user, makerspace_id):
-    # Archived discovery builds a correlated subquery under the canonical ACTIVE
-    # membership predicate. Only concrete HTTP/member-area scopes need this check.
-    if not isinstance(makerspace_id, (int, str)):
-        return queryset
-    if MakerspaceMembership.objects.filter(
-        user=user, makerspace_id=makerspace_id,
-    ).exclude(status="active").exists():
-        return queryset.filter(pk__in=admission_payment_queryset(user, makerspace_id).values("pk"))
-    return queryset
+def without_closed_applications(queryset, user, makerspace_id):
+    """A former member's charges without the unpaid ones of applications nobody can pay any more.
+
+    Old charges stay (decision 2382). An unpaid application is not an old debt: paying one that
+    expired or was never approved would take money for a membership that cannot start."""
+    former = MakerspaceMembership.objects.filter(user=user).exclude(status="active")
+    closed = Payment.objects.filter(
+        makerspace_id__in=former.values("makerspace_id"), status=Payment.Status.PENDING,
+        subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST)
+    # Archived discovery passes an outer reference; a closed space takes no applications at all.
+    if isinstance(makerspace_id, (int, str)):
+        if not former.filter(makerspace_id=makerspace_id).exists():
+            return queryset
+        closed = closed.exclude(pk__in=admission_payment_queryset(user, makerspace_id).values("pk"))
+    return queryset.exclude(pk__in=closed.values("pk"))

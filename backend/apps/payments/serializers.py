@@ -82,7 +82,7 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
 
     def get_refund_requestable(self, payment) -> bool:
         from apps.payments.models import Refund, RefundCase
-        if payment.status not in PAID_PAYMENT_STATUSES:
+        if payment.status not in PAID_PAYMENT_STATUSES or self.context.get("former_member"):
             return False
         if payment.subject_type == Payment.SubjectType.LOAN_DEPOSIT:
             return False

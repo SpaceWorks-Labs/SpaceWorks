@@ -8,8 +8,8 @@ not in the app (decision 354).
 
 The exception is narrow on purpose: only the member payment routes below, only for a
 member (never staff or event) grant, only when the caller holds no ACTIVE membership in the
-space and `member_may_see_own_charges` admits them (it still refuses a REVOKED member, bar
-their own rejoin admission charge, exactly as on the web). The selection then carries no membership, so every other
+space and `member_may_see_own_charges` admits them. A former member, also one who was removed,
+is admitted the same way for their own old charges (decision 2382). The selection then carries no membership, so every other
 membership-dependent native route (`require_native_selected_makerspace`) still refuses.
 Each listed view re-applies its own ownership checks exactly as on the web.
 """

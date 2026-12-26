@@ -124,12 +124,14 @@ def test_account_only_borrower_can_read_only_their_money():
     assert client(account("usage-no-charge")).get(url(space)).status_code == 403
 
 
-def test_revoked_membership_never_gets_usage_or_old_money():
+def test_revoked_membership_gets_its_own_old_money_and_no_usage():  # decision 2382
     space, actor = lab(), account("usage-revoked")
     membership = assign_builtin_roles(actor, space, "member")
     charge(space, actor)
     MakerspaceMembership.objects.filter(pk=membership.pk).update(status="revoked")
-    assert client(actor).get(url(space)).status_code == 403
+    response = client(actor).get(url(space))
+    assert response.status_code == 200, response.data
+    assert set(response.data) == {"usage_available", "payments"} and response.data["usage_available"] is False
 
 
 @pytest.mark.parametrize("access", ["restricted", "suspended"])

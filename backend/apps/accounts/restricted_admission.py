@@ -18,7 +18,8 @@ The exception is deliberately narrow:
 * only for a person's browser session or a native MEMBER grant -- a staff or event grant of a
   restricted account stays refused, so no staff authority is ever exercised;
 * every admitted view re-checks ownership itself (`member_may_see_own_charges`,
-  `member_payment_queryset`, the signed document grant), and a REVOKED member stays refused.
+  `member_payment_queryset`, the signed document grant), so a former member reaches their own old
+  charges and nothing else (decision 2382).
 
 Everything else keeps the typed 401 `account_restricted` / `account_suspended`
 (`account_status_refusal.py`).

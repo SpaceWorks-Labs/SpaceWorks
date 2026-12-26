@@ -197,7 +197,7 @@ def test_razorpay_webhook_settles_after_archival():
     assert payment.status == Payment.Status.PAID_ONLINE
 
 
-def test_revoked_membership_cannot_read_archived_payment_history():
+def test_revoked_membership_without_a_charge_cannot_read_archived_payment_history():
     space = make_space("archived-payment-revoked")
     member = make_member("archived-payment-revoked-member", space, membership_role="custom", role="requester")
     membership = MakerspaceMembership.objects.get(makerspace=space, user=member)
@@ -209,8 +209,7 @@ def test_revoked_membership_cannot_read_archived_payment_history():
         f"/api/v1/member/makerspaces/{space.pk}/payments"
     )
 
-    # A REVOKED member is refused even in an archived space (member_may_see_own_charges contract;
-    # decision 209 keeps the revoked restriction; decision 260 only admits live/restricted accounts).
+    # Decision 2382 admits a former member to their OWN old charges only; this one has none here.
     assert response.status_code == 403
 
 

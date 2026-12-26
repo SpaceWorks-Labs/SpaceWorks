@@ -40,8 +40,8 @@ class ArchivedPaymentDiscoveryView(APIView):
         tags=["Payments"],
         summary="Discover the caller's archived makerspace payments",
         description=(
-            "Lists archived makerspaces where the caller retains an active membership "
-            "and has payment history available to read or settle."
+            "Lists archived makerspaces where the caller is or was a member and has payment "
+            "history available to read or settle."
         ),
         request=None,
         responses={
@@ -128,9 +128,9 @@ class MemberPaymentHistoryView(APIView):
         tags=["Payments"],
         summary="List the caller's payment history",
         description=(
-            "Active memberships and account-only charge owners may read their own history. "
-            "A revoked member reapplying through an approved admission may read only that "
-            "application's pending admission charge; previous membership debt stays refused. "
+            "Active members, former members (also removed ones) and account-only charge owners may "
+            "read their own history. A former member gets their own charges only. The pending charge "
+            "of a new application is listed while that application is approved and open. "
             "Supply page=1 for a 24-row page. Omitting page returns the legacy array."
         ),
         parameters=[OpenApiParameter("due_state", str, enum=["overdue", "due_today", "upcoming"]),
@@ -142,7 +142,7 @@ class MemberPaymentHistoryView(APIView):
                                             resource_type_field_name=None, many=False),
             400: OpenApiResponse(PAYMENT_FILTER_ERROR),
             401: OpenApiResponse(ErrorSerializer, description="Authentication required."),
-            403: OpenApiResponse(ErrorSerializer, description="No active membership and no charge here."),
+            403: OpenApiResponse(ErrorSerializer, description="No active membership and no own charge here."),
             404: OpenApiResponse(ErrorSerializer, description="Requested page does not exist."),
         },
     )
@@ -167,6 +167,9 @@ class MemberPaymentHistoryView(APIView):
             "native_session": is_native_session(request.user),
             "payment_subject_labels": resolve_subject_labels(rows),
             **_member_payment_context(rows, request.user),
+            # They see and pay old charges (decision 2382); asking for a refund is a member's step.
+            "former_member": member_payment_memberships(request.user).filter(
+                makerspace_id=makerspace_id).exclude(status="active").exists(),
         }).data
         return pager.get_paginated_response(data) if pager else Response(data)
 

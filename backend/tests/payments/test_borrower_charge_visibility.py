@@ -5,7 +5,7 @@ raised in their own name: a loan deposit or late fee is charged to whoever borro
 hardware, and borrowing needs an active account rather than a membership. Before the
 widening those people were told "an active membership is required" about their own money.
 
-The refusal paths (revoked membership, blocked account) are covered in
+The refusal paths (no charge, blocked account) are covered in
 `test_archived_space_payments.py`. This file covers the ADMIT path and its edges, because
 widening a money surface is where a scoping check gets quietly lost.
 """

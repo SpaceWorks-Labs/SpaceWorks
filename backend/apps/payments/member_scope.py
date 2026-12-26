@@ -14,7 +14,7 @@ undiscoverable.
 from django.db.models import Q
 
 from apps.payments.models import Payment
-from apps.payments.admission_access import restrict_revoked_debts
+from apps.payments.admission_access import without_closed_applications
 
 
 def reach_payment_hosts(makerspace_id, **owner):
@@ -73,4 +73,4 @@ def member_payment_queryset(user, makerspace_id):
         ),
         member_id__in=actor_ids_for(user),
     )
-    return restrict_revoked_debts(payments, user, makerspace_id)
+    return without_closed_applications(payments, user, makerspace_id)

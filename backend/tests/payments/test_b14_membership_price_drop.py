@@ -19,7 +19,7 @@ TAXES = {
 
 
 def _find(monkeypatch, *, term, snapshot, amount, price, balance=None):
-    plan = SimpleNamespace(pk=2, makerspace=object(), currency="usd", name="Plan",
+    plan = SimpleNamespace(pk=2, makerspace=SimpleNamespace(timezone="UTC"), currency="usd", name="Plan",
                            amount=Decimal(price), renewal_price=Decimal(price))
     payment = SimpleNamespace(pk=3, currency="usd", amount=Decimal(amount), tax_snapshot=snapshot)
     row = SimpleNamespace(pk=1, renewed_from_id=None, admission_request_id=None, currency="usd",

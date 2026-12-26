@@ -76,7 +76,7 @@ def test_price_drop_includes_a_paid_staff_opened_upcoming_term(monkeypatch):
     start = datetime(2100, 1, 1, tzinfo=timezone.utc)
     term = SimpleNamespace(pk=1, renewed_from_id=None, admission_request_id=None, currency="usd",
                            price=Decimal("100"), kind=TermKind.NEW, starts_at=start)
-    plan = SimpleNamespace(pk=2, makerspace=object(), currency="usd", name="Plan", amount=Decimal("80"))
+    plan = SimpleNamespace(pk=2, makerspace=SimpleNamespace(timezone="UTC"), currency="usd", name="Plan", amount=Decimal("80"))
     payment = SimpleNamespace(pk=3, currency="usd", amount=Decimal("100"))
     upcoming, running = Mock(), Mock()
     upcoming.order_by.return_value = [term]

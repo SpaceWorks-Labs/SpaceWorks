@@ -41,12 +41,14 @@ class CheckoutAndTaxTests(TestCase):
         for month in ("9999-12", "0001-01"):
             with (
                 self.subTest(month=month),
-                patch(f"{target}._space", return_value=SimpleNamespace(timezone="Asia/Kolkata")),
+                patch(f"{target}._space", return_value=SimpleNamespace(pk=1, timezone="Asia/Kolkata")),
+                patch(f"{target}.require_space_wide"),  # who may read it is covered by the unit-scope tests
                 patch(f"{target}._policy", return_value=policy),
                 patch(f"{target}.feature_enabled", return_value=True),
                 patch("apps.operations.reports_tax_gst.gstr1_tables") as build,
             ):
-                response = Gstr1JsonView().get(SimpleNamespace(query_params={"month": month}), makerspace_id=1)
+                response = Gstr1JsonView().get(
+                    SimpleNamespace(user=None, query_params={"month": month}), makerspace_id=1)
 
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.data["code"], "month_invalid")

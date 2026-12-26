@@ -5,6 +5,7 @@ the reversal block; the verified-claim rule and maker-checker (with the single-f
 currency precision; part-paid pool; prize amount lock.
 Written without running (no Docker in the lane); the hack-money `world` fixture is reused as is.
 """
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -347,7 +348,10 @@ def test_reinstating_settles_what_was_owed_back_and_a_later_disqualification_ask
     assert still_open.count() == 1  # the debt is real again
     prize_outcomes.resolve_recovery(world.event.pk, still_open.get().pk, actor=world.manager, data=command(
         0, outcome="waived", note="Agreed with the team", happened_on="2026-11-06"))
-    correct_and_publish(world, award, next(pk for pk in world.snapshots if pk != award.submission_snapshot_id))
+    # The real port reads a disqualified project as ineligible; this world's port is a table, so say it here.
+    disqualified = award.submission_snapshot_id
+    world.ports.snaps[disqualified] = replace(world.ports.snaps[disqualified], eligible=False)
+    correct_and_publish(world, award, next(pk for pk in world.snapshots if pk != disqualified))
     assert not still_open.exists()  # staff waived it while the team was out: it is not asked for again
 
 
@@ -373,7 +377,7 @@ def test_a_new_split_is_possible_once_the_money_came_back(world, settings):
     paid_back(world)
     moderate(world, project, "reinstate")
     assert [(row["member_id"], row["amount"]) for row in split()["shares"]] == [
-        (members[0], Decimal("600.00")), (members[1], Decimal("400.00"))]
+        (members[0], "600.00"), (members[1], "400.00")]  # command responses are in JSON form
     # The paid member's share, and with it the tax number of that payment, is used again.
     assert HackathonPrizeShare.objects.get(award=award, member_id=members[0]).pk == old_share.pk
     assert HackathonPrizeClaim.objects.filter(share=old_share).exclude(pan="").exists()

@@ -131,13 +131,13 @@ def test_a_ticket_order_paid_since_the_backup(tmp_path, known):
         EventOrderLine.objects.create(order=order, kind="ticket", label="Entry", quantity=1, unit_amount=20, line_total=20)
         payment = Payment.objects.create(
             makerspace=space, member=buyer, created_by=buyer, subject_type="event_order", subject_id=order.pk,
-            amount=Decimal("20.00"), currency="usd", status="paid", subject_label=event.title)
+            amount=Decimal("20.00"), currency="usd", status=Payment.Status.PAID_ONLINE, subject_label=event.title)
         EventOrder.objects.filter(pk=order.pk).update(status="paid", paid_at=timezone.now())
 
         listed = compute_preview(space, archive)["payments_without_subject"]
         _restore(space, archive)
 
-        assert Payment.objects.get(pk=payment.pk).status == "paid"
+        assert Payment.objects.get(pk=payment.pk).status == Payment.Status.PAID_ONLINE
         if known:
             order.refresh_from_db()
             assert order.status == "paid" and order.lines.count() == 1 and listed["count"] == 0

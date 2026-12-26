@@ -99,7 +99,7 @@ uploads and records the file. Each limit must be longer than what has to happen 
 | Pause on changes (gate lease), from the freeze | `TENANT_MIGRATION_GATE_LEASE_SECONDS` | 7200 s | The whole run, then download and the start of the switch-over. |
 | Celery | no task time limit for the move export; Redis visibility timeout | 21600 s | The whole run. |
 | Download link | `DATA_EXPORT_DOWNLOAD_TTL_SECONDS` | 300 s | Opening the link once. |
-| Download itself | web server `GUNICORN_TIMEOUT` | 60 s | Handing the file to the proxy. The proxy buffers up to 1 GB; a larger file or slow storage can be cut off. |
+| Download itself | none: the proxy sends archive downloads to the `live` service (`--timeout 0`) | no limit | Any file size at any line speed. A broken download needs a new link (no resume). Without a proxy in front (brokerless profile), `GUNICORN_TIMEOUT` applies. |
 | File kept | `DATA_EXPORT_RETENTION_SECONDS` | 7 days | Download. |
 | Switch-over | the open move page renews the lease | 7200 s | If the lease ran out, export again. |
 

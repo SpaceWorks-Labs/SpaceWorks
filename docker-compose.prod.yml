@@ -345,6 +345,9 @@ services:
       API_CLIENT_AUTH_REQUIRED: ${API_CLIENT_AUTH_REQUIRED:-False}
       APICLIENT_REQUIRE_NONCE: ${APICLIENT_REQUIRE_NONCE:-False}
       DATA_EXPORT_CONCEAL_FORBIDDEN: ${DATA_EXPORT_CONCEAL_FORBIDDEN:-False}
+      DATA_EXPORT_DEADLINE_SECONDS: ${DATA_EXPORT_DEADLINE_SECONDS:-900}
+      DATA_EXPORT_DOWNLOAD_TTL_SECONDS: ${DATA_EXPORT_DOWNLOAD_TTL_SECONDS:-300}
+      TENANT_MIGRATION_GATE_LEASE_SECONDS: ${TENANT_MIGRATION_GATE_LEASE_SECONDS:-7200}
       DEVICE_ATTESTATION_APPS: "${DEVICE_ATTESTATION_APPS:-{}}"
       DEVICE_APPLE_ATTESTATION_VERIFY_URL: ${DEVICE_APPLE_ATTESTATION_VERIFY_URL:-}
       DEVICE_APPLE_ATTESTATION_VERIFY_TOKEN: ${DEVICE_APPLE_ATTESTATION_VERIFY_TOKEN:-}
@@ -398,6 +401,8 @@ services:
     command: ["--role", "backend", "gunicorn", "--config", "python:config.gunicorn_metrics", "config.wsgi:application", "--bind", "0.0.0.0:8000", "-k", "gthread", "--threads", "${LIVE_THREADS:-32}", "--timeout", "0", "--access-logfile", "-", "--error-logfile", "-"]
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}, orchestration-ready: {condition: service_completed_successfully}}
     volumes:
+      # A move file on local disk is downloaded through this service (no request time limit).
+      - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/work:/var/lib/spaceworks/ops/work:ro
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/run/spaceworks-host:ro
       # The card photo clean-up model (manage.py fetch_card_photo_model), shared by web and worker.
       - card_models:/var/lib/spaceworks/models

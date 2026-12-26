@@ -9,6 +9,7 @@ from apps.payments.models import Payment
 from tests.census.effects_census_D02 import unchanged
 from tests.census.fixtures_census_D02 import no_network  # noqa: F401
 from tests.census.test_guest_passes_census_D02 import command
+from tests.makerspaces.guest_invite_help import known_here
 from tests.makerspaces.test_guest_passes import _product, _space, _sponsor
 from tests.makerspaces.test_membership_j1 import manager, user
 
@@ -30,7 +31,8 @@ def world(amount="12.00", currency="usd"):
     product = _product(space, amount)
     product.currency = currency
     product.save(update_fields=["currency"])
-    return space, manager(space, "r1-manager"), user("r1-guest"), product
+    # Someone this space knows: a stranger's address is invited (202) instead of sold a pass (2292b).
+    return space, manager(space, "r1-manager"), known_here(space, user("r1-guest")), product
 
 
 @pytest.mark.parametrize("kind", ["member", "priced"])

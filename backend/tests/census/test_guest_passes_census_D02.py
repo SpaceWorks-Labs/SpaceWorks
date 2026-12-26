@@ -13,6 +13,7 @@ from tests.census.adapters.d02_replay import prepare_replay, world_for
 from tests.census.defects_census_D02 import ReplayMismatch, replay_assertion
 from tests.census.effects_census_D02 import unchanged
 from tests.census.fixtures_census_D02 import no_network, seed_context
+from tests.makerspaces.guest_invite_help import known_here
 from tests.makerspaces.test_guest_passes import _product, _space
 from tests.makerspaces.test_membership_j1 import manager, user
 
@@ -28,7 +29,8 @@ CASES = {
 def pass_world(django_db_setup, django_db_blocker):
     with django_db_blocker.unblock(), seed_context():
         space = _space("census-d02-passes", charges=True)
-        actor, holder = manager(space, "census-d02-pass-manager"), user("census-d02-guest")
+        actor = manager(space, "census-d02-pass-manager")
+        holder = known_here(space, user("census-d02-guest"))  # a stranger is invited (202), not sold a pass (2292b)
         product = _product(space)
         yield space, actor, holder, product
 

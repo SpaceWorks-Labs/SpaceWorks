@@ -3,6 +3,7 @@ import json
 
 import pytest
 from django.core.cache import caches
+from django.db import transaction
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
@@ -61,8 +62,10 @@ def test_a_withdrawn_visible_guest_gives_the_place_back(world):
     space, sponsor, addresses = world
     _invite(space, sponsor, addresses["known"])
     passes = GuestPass.objects.filter(makerspace=space)
-    passes.update(status="revoked")
-    assert _concurrent_guests(sponsor, space, timezone.now()) == 1  # nobody saw this guest: no hint
+    with transaction.atomic():  # a closed pass never changes again, so each ending starts from the same open one
+        passes.update(status="revoked")
+        assert _concurrent_guests(sponsor, space, timezone.now()) == 1  # nobody saw this guest: no hint
+        transaction.set_rollback(True)
     passes.update(status="converted")
     assert _concurrent_guests(sponsor, space, timezone.now()) == 0
 

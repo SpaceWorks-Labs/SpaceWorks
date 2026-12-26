@@ -1,8 +1,8 @@
 """Round 7: a member bringing a guest, replayed under one operation_id.
 
 views_guest_passes.SponsoredGuestsView answers 202 with one generic text either
-way; guest_pass_issue.issue_sponsored_pass keeps one GuestPass per operation_id
-and refuses a different guest under a used key with 409 operation_id_reused
+way; guest_pass_sponsoring keeps one invitation per operation_id and refuses a
+different address under a used key with 409 operation_id_reused
 (declared in the route's 409 response). Same shared world/transport helpers as
 test_guest_passes_census_D02.py.
 """
@@ -10,7 +10,8 @@ import pytest
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
-from apps.makerspaces.models import GuestPass
+from apps.makerspaces.guest_pass_sponsoring import settle_invite
+from apps.makerspaces.models import GuestPass, GuestPassInvite
 from tests.census.adapters.d02_replay import prepare_replay, world_for
 from tests.census.defects_census_D02 import replay_assertion
 from tests.census.effects_census_D02 import unchanged
@@ -40,8 +41,13 @@ def _request(world, transport):
 def _first(world, request):
     first = request.send()
     assert (first.status_code, first.data.get("code")) == (202, None), first.data
-    rows = GuestPass.objects.filter(operation_id=request.body["operation_id"])
-    assert list(rows.values_list("holder_id", "sponsor_id")) == [(world[2].pk, world[1].pk)]
+    # The id is kept with the invitation, never on the pass (decisions 2278, 2290). The worker makes the pass.
+    invite = GuestPassInvite.objects.get(makerspace=world[0], invited_by=world[1])
+    settle_invite(invite.pk)
+    rows = GuestPass.objects.filter(makerspace=world[0], sponsor=world[1])
+    assert list(rows.values_list("holder_id", "operation_id")) == [(world[2].pk, None)]
+    assert AuditLog.objects.filter(action="membership.guest_invited",
+                                   meta__operation_id=request.body["operation_id"]).count() == 1
     assert AuditLog.objects.filter(action="membership.guest_pass_issued", target_id=str(rows.get().pk)).count() == 1
     return first
 

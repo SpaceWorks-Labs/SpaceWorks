@@ -49,7 +49,7 @@ def mock_receipt_storage(monkeypatch, *, size=123, content_type="application/pdf
         lambda item, object_key: SimpleNamespace(size=size, content_type=content_type),
     )
     monkeypatch.setattr("apps.procurement.storage.presigned_get_url", lambda object_key, *, filename: "https://signed-receipt")
-    delete = Mock()
+    delete = Mock(return_value=True)
     monkeypatch.setattr("apps.procurement.storage.delete_object", delete)
     return delete
 

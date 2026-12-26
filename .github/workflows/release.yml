@@ -40,37 +40,28 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: bash scripts/ci/prepare-release.sh
 
-  publish:
+  # Each platform builds on a runner of its own kind: arm64 through emulation does not fit a job's
+  # time limit. The images go to the registry by digest only, with no tag, so nothing can pull them yet.
+  build:
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     permissions: {contents: read, packages: write}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
+        # Exactly two published images (owner decision #75a). The one backend image
+        # runs every deployment profile, selected at start-up by
+        # SPACEWORKS_DEPLOYMENT_MODE / SPACEWORKS_DEPLOYMENT_PROFILE.
+        image: [spaceworks-backend, spaceworks-frontend]
+        arch: [amd64, arm64]
         include:
-          # Exactly two published images (owner decision #75a). The one backend image
-          # runs every deployment profile, selected at start-up by
-          # SPACEWORKS_DEPLOYMENT_MODE / SPACEWORKS_DEPLOYMENT_PROFILE.
-          - context: backend
-            dockerfile: backend/Dockerfile
-            image: spaceworks-backend
-            target: release
-          - context: frontend
-            dockerfile: frontend/Dockerfile
-            image: spaceworks-frontend
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      # The frontend image's build context is ./frontend; /docs reads docs/ through this copy.
-      - name: Snapshot docs into the frontend build context
-        if: matrix.image == 'spaceworks-frontend'
-        run: node frontend/scripts/docs-snapshot.mjs
-
-      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
-
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
@@ -82,31 +73,82 @@ jobs:
         id: meta
         with:
           images: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}
-          tags: |
-            type=raw,value=${{ needs.prepare.outputs.version }}
-            type=raw,value=sha-${{ needs.prepare.outputs.short_sha }}
 
-      - name: Build and publish ${{ matrix.image }}
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+      - name: Build and push ${{ matrix.image }} (${{ matrix.arch }}) by digest
+        id: build
+        uses: ./.github/actions/build-release-image
         with:
-          context: ./${{ matrix.context }}
-          file: ./${{ matrix.dockerfile }}
-          target: ${{ matrix.target }}
-          build-contexts: cloud_tooling=.
-          build-args: |
-            POSTGRESQL_CLIENT_MAJOR=17
-            POSTGRESQL_LOCAL_SERVER_MAJOR=16
-            BUILD_GIT_SHA=${{ github.sha }}
-            BUILD_GIT_DESCRIBE=${{ needs.prepare.outputs.version }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          image: ${{ matrix.image }}
+          platform: linux/${{ matrix.arch }}
+          version: ${{ needs.prepare.outputs.version }}
+          revision: ${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          outputs: type=image,name=ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
+
+      - name: Record the digest
+        shell: bash
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          mkdir -p digest
+          touch "digest/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: digest-${{ matrix.image }}-${{ matrix.arch }}
+          path: digest/*
+          if-no-files-found: error
+          overwrite: true
+
+  # The version tags appear only here, and only with both platforms.
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [spaceworks-backend, spaceworks-frontend]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: digest-${{ matrix.image }}-*
+          path: digests
+          merge-multiple: true
+
+      # Only the verification below runs the arm64 image, under emulation.
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Join both platforms under the version tags
+        shell: bash
+        env:
+          IMAGE: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          sources=()
+          for file in digests/*; do sources+=("${IMAGE}@sha256:${file##*/}"); done
+          [[ "${#sources[@]}" == 2 ]] || { echo "::error::Expected one digest per platform, found ${#sources[@]}."; exit 1; }
+          docker buildx imagetools create --tag "${IMAGE}:${VERSION}" --tag "${IMAGE}:sha-${SHORT_SHA}" "${sources[@]}"
 
       - name: Verify the published backend image and architecture metadata
-        if: matrix.context == 'backend'
+        if: matrix.image == 'spaceworks-backend'
         shell: bash
         env:
           IMAGE: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}:${{ needs.prepare.outputs.version }}
@@ -136,12 +178,18 @@ jobs:
           bash scripts/release-assets.sh "$VERSION" "$GITHUB_SHA" release-assets
           cd release-assets
           cosign sign-blob --yes --output-signature SHA256SUMS.sig --output-certificate SHA256SUMS.pem SHA256SUMS
+          # The same check the installer makes: a signature it would refuse stops the release here.
+          identity="^https://github\\.com/${GITHUB_REPOSITORY//./\\.}/\\.github/workflows/release\\.yml@refs/heads/main\$"
+          cosign verify-blob --certificate SHA256SUMS.pem --signature SHA256SUMS.sig \
+            --certificate-identity-regexp "$identity" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-assets
           path: release-assets/*
           if-no-files-found: error
+          overwrite: true
 
   github-release:
     needs:
@@ -154,6 +202,10 @@ jobs:
     timeout-minutes: 10
     permissions: {contents: write}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
       - name: Download installer assets
         if: needs.prepare.outputs.release == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -161,25 +213,24 @@ jobs:
           name: release-assets
           path: release-assets
 
+      # The title is what a human reads ("SpaceWorks 0.7.5"); the tag is what a deployment pins to.
       - name: Create GitHub Release
         if: needs.prepare.outputs.release == 'true'
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
-        with:
-          files: release-assets/*
-          tag_name: ${{ needs.prepare.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          # Product name then version, e.g. "SpaceWorks 0.7.5". The immutable `tag_name`
-          # above keeps its full `v<base>-main.<run>.<sha>` form -- the title is what a
-          # human reads on the releases page, the tag is what a deployment pins to.
-          name: SpaceWorks ${{ needs.prepare.outputs.base }}
-          generate_release_notes: true
-          make_latest: false
-          body: |
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SHA: ${{ github.sha }}
+          TITLE: SpaceWorks ${{ needs.prepare.outputs.base }}
+          ASSET_DIR: release-assets
+          NOTES: |
             Continuous release from `main` at `${{ github.sha }}`.
 
             Docker images:
             - `ghcr.io/${{ needs.prepare.outputs.registry_owner }}/spaceworks-backend:${{ needs.prepare.outputs.version }}`
             - `ghcr.io/${{ needs.prepare.outputs.registry_owner }}/spaceworks-frontend:${{ needs.prepare.outputs.version }}`
+        run: bash scripts/ci/publish-release.sh
 
   promote-latest:
     needs:

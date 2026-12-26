@@ -55,10 +55,13 @@ def test_no_other_job_or_workflow_can_target_the_server_runner():
 def test_multiarchitecture_build_and_queued_deploy_rechecks_main():
     workflow = yaml.safe_load((WORKFLOWS / "release.yml").read_text())
     jobs = workflow["jobs"]
-    steps = jobs["publish"]["steps"]
-    assert any(re.fullmatch(r"docker/setup-qemu-action@[0-9a-f]{40}", step.get("uses", "")) for step in steps)
-    build = next(step for step in steps if re.fullmatch(r"docker/build-push-action@[0-9a-f]{40}", step.get("uses", "")))
-    assert build["with"]["platforms"] == "linux/amd64,linux/arm64"
+    assert jobs["build"]["strategy"]["matrix"]["arch"] == ["amd64", "arm64"]
+    build = next(step for step in jobs["build"]["steps"] if step.get("id") == "build")
+    assert build["with"]["platform"] == "linux/${{ matrix.arch }}"
+    assert "push-by-digest=true" in build["with"]["outputs"]
+    # The arm64 image is only run (verified) under emulation, never built that way.
+    assert any(re.fullmatch(r"docker/setup-qemu-action@[0-9a-f]{40}", step.get("uses", ""))
+               for step in jobs["publish"]["steps"])
     assert jobs["promote-latest"]["outputs"]["eligible"] == "${{ steps.head.outputs.current }}"
     deploy = jobs["deploy"]["steps"][0]["run"]
     assert deploy.index("/commits/main") < deploy.index("scripts/update.sh")
@@ -155,6 +158,7 @@ def test_release_write_permissions_are_granted_only_where_used():
     assert workflow["permissions"] == {}
     assert {name: job["permissions"] for name, job in workflow["jobs"].items()} == {
         "prepare": {"contents": "read"},
+        "build": {"contents": "read", "packages": "write"},
         "publish": {"contents": "read", "packages": "write"},
         "assets": {"contents": "read", "id-token": "write"},
         "github-release": {"contents": "write"},
@@ -171,3 +175,17 @@ def test_dependabot_groups_weekly_github_actions_updates():
     update = next(row for row in document["updates"] if row["package-ecosystem"] == "github-actions")
     assert update["directory"] == "/" and update["schedule"]["interval"] == "weekly"
     assert update["groups"]["github-actions"]["patterns"] == ["*"]
+
+
+def test_published_images_never_reuse_cached_os_package_layers():
+    """A cached apt layer would publish the image without the distribution's security updates."""
+    action = yaml.safe_load((GITHUB / "actions/build-release-image/action.yml").read_text(encoding="utf-8"))
+    build = next(step for step in action["runs"]["steps"]
+                 if step.get("uses", "").startswith("docker/build-push-action@"))
+    uncached = set(build["with"].get("no-cache-filters", "").split(","))
+    stages = re.split(r"(?m)^FROM ", (ROOT / "backend" / "Dockerfile").read_text())[1:]
+    shipped = {stage.split("\n")[0].split()[-1]
+               for stage in stages if "apt-get" in stage}
+    # Build-only stages copy one verified file out, and `full` is never published.
+    assert shipped - {"catalogues", "pgdg-key", "ffprobe-build", "full"} == {"application", "server-tools"}
+    assert uncached >= {"application", "server-tools"}

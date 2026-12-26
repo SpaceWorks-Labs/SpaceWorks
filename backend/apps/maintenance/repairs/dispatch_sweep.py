@@ -1,5 +1,8 @@
 """Give up on technician messages that never left, so staff are not told "waiting" for ever.
 
+An answer that arrived while the space could not be written is kept in the cache and recorded here once the
+space takes changes again; nothing is sent again.
+
 A row without a provider id that is still "queued" was never claimed (``dispatch._claim``), so no
 provider has seen it: marking it failed cannot hide a message that arrived, and a late job finds
 nothing left to claim. A claimed row stays "Not confirmed"; a mail in the outbox has an id and waits
@@ -8,6 +11,7 @@ for the outbox. Runs with the reminder sweep.
 
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -17,6 +21,34 @@ from . import history
 
 # Longer than all six attempts of the send job with their waits (about 16 minutes).
 GIVE_UP_AFTER = timedelta(hours=1)
+KEEP_ANSWER_FOR = timedelta(days=7)
+_ANSWER_KEY = "repairs:dispatch-answer:{}"
+
+
+def keep_answer(pk, status, failure_code, message_id):
+    cache.set(_ANSWER_KEY.format(pk), (status, failure_code, message_id), KEEP_ANSWER_FOR.total_seconds())
+
+
+def _record_answer(row, answer):
+    from apps.maintenance.models import TechnicianDispatch
+    status, failure_code, message_id = answer
+    with transaction.atomic():
+        history.lock(row.issue)
+        TechnicianDispatch.objects.filter(pk=row.pk, status="sending", provider_message_id="").update(
+            status=status, failure_code=failure_code, provider_message_id=message_id)
+        transaction.on_commit(lambda: cache.delete(_ANSWER_KEY.format(row.pk)))
+
+
+def _record_kept_answers(now, counts):
+    from apps.integrations.broadcasts_worker import recover_for_tenant, recovery_rows
+    from apps.maintenance.models import TechnicianDispatch
+    rows = TechnicianDispatch.objects.filter(
+        status="sending", provider_message_id="", sent_at__gt=now - KEEP_ANSWER_FOR).select_related("issue")
+    for row in recovery_rows(rows, "issue__makerspace_id", "repair-answers"):
+        answer = cache.get(_ANSWER_KEY.format(row.pk))
+        if answer is not None:
+            recover_for_tenant(row.issue.makerspace_id, operation="repair_message_answer", counts=counts,
+                               callback=_record_answer, args=(row, answer))
 
 
 def _unsent(cutoff):
@@ -34,8 +66,10 @@ def _give_up(row, cutoff):
 
 def fail_unsent_messages(*, now=None):
     from apps.integrations.broadcasts_worker import recover_for_tenant, recovery_rows
-    cutoff = (now or timezone.now()) - GIVE_UP_AFTER
+    now = now or timezone.now()
+    cutoff = now - GIVE_UP_AFTER
     counts = {"skipped": 0}
+    _record_kept_answers(now, counts)
     rows = _unsent(cutoff).select_related("issue")
     for row in recovery_rows(rows, "issue__makerspace_id", "repair-messages"):
         recover_for_tenant(row.issue.makerspace_id, operation="repair_message_give_up", counts=counts,

@@ -20,6 +20,7 @@ from apps.audit import services as audit
 from apps.integrations.fanout_jobs import maybe_defer, register
 
 from . import areas, authority, channels, errors, history
+from .dispatch_sweep import keep_answer
 from .notify import subject_label
 from .services_issues import _expect, _require_manager
 
@@ -157,12 +158,14 @@ def send_rows(issue, dispatch_ids, *, note=""):
                                     message(row.issue, note), f"repair-{row.issue_id}-{row.contact_id}-{row.channel}",
                                     dispatch_id=pk)
             row.status = channels.status_of(outcome)
-            # A space being copied or moved keeps its rows: this one stays "sending", shown as not confirmed.
+            # A space being copied or moved keeps its rows: the sweep records the answer afterwards.
             with closing_receipt(row.issue.makerspace_id) as receipt:
                 # A mail worker may already have recorded the final answer; never write over it.
                 if receipt.space is not None:
                     TechnicianDispatch.objects.filter(pk=pk, status="sending").update(
                         status=row.status, failure_code=outcome.failure_code, provider_message_id=outcome.message_id)
+                elif row.status != "sending":
+                    keep_answer(pk, row.status, outcome.failure_code, outcome.message_id)
         totals[row.status] += 1
     if any(totals.values()):
         with closing_receipt(issue.makerspace_id) as receipt:  # the messages have left

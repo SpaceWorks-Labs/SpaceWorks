@@ -35,6 +35,34 @@ def test_the_send_job_runs_without_a_surrounding_transaction():
     assert isinstance(job_transaction(dispatch.send_planned), transaction.Atomic)
 
 
+def test_an_answer_during_a_freeze_is_kept_and_recorded_later_without_a_second_send(monkeypatch):
+    from contextlib import nullcontext
+
+    from django.core.cache import cache
+
+    from apps.integrations import broadcasts_worker
+    from apps.maintenance.repairs import dispatch_sweep
+
+    cache.clear()
+    row = SimpleNamespace(pk=7, status="sending", sent_by=None, contact=SimpleNamespace(), channel="sms",
+                          contact_id=1, issue_id=2, issue=SimpleNamespace(makerspace=None, makerspace_id=3, title="t"))
+    send = Mock(return_value=channels.Outcome(True, "", "SM1"))
+    monkeypatch.setattr(dispatch, "_claim", lambda *_: row)
+    monkeypatch.setattr(dispatch, "message", lambda *_: "m")
+    monkeypatch.setattr(dispatch.channels, "send", send)
+    monkeypatch.setattr(dispatch, "closing_receipt", lambda _pk: nullcontext(SimpleNamespace(space=None)))
+    monkeypatch.setattr(dispatch.audit, "record", Mock())
+    dispatch.send_rows(SimpleNamespace(pk=2, makerspace_id=3), [7])
+
+    recorded = Mock()
+    monkeypatch.setattr(broadcasts_worker, "recovery_rows", lambda *_a: [row])
+    monkeypatch.setattr(broadcasts_worker, "recover_for_tenant", recorded)
+    dispatch_sweep._record_kept_answers(timezone.now(), {"skipped": 0})
+
+    assert recorded.call_args.kwargs["args"] == (row, ("delivered", "", "SM1"))
+    send.assert_called_once()
+
+
 def test_the_mail_outbox_reports_back_to_the_dispatch_row():
     from apps.integrations.delivery_sources import SOURCES
     source = SOURCES[channels.MAIL_SOURCE]

@@ -14,7 +14,7 @@ def capture(makerspace_id, *, fidelity, now, custodial=False):
         raise ValueError("finance_custody_required")
     if fidelity == "redacted":
         return ()
-    from apps.payments.event_payouts.object_capture import capture_attachment
+    from apps.payments.event_payouts.object_capture import capture as capture_attachment
     # A returned descriptor contains locators/version IDs, not plaintext PII or
     # a signed URL. The backup/import engine does I/O after closing row locks.
     return tuple(capture_attachment(row, now=now) for row in attachments(makerspace_id).iterator())

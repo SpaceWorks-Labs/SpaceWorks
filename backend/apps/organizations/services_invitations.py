@@ -15,6 +15,7 @@ from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.core.lock_order import enter_pii_fence
 from apps.organizations import governance
 from apps.organizations import invitation_delivery as _delivery
 from apps.organizations.access import is_superadmin, lock_governance_membership
@@ -169,6 +170,7 @@ def revoke_invitation(invitation, *, actor):
 
 @transaction.atomic
 def redeem_invitation(token, *, actor):
+    enter_pii_fence(())  # The membership's authority mail writes e-mail rows; their fence comes before the account locks.
     digest = _digest(token)
     candidate = OrganizationInvitation.objects.filter(token_digest=digest).first()
     if candidate is None:

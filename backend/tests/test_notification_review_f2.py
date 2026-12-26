@@ -196,7 +196,7 @@ def test_personal_mirror_failure_keeps_the_original_legacy_alert(monkeypatch, dj
     from apps.notifications.models import Notification
 
     space = make_space("f2-review-fail-safe-mirror")
-    def fail(*args):
+    def fail(makerspace, payload, *, source_intent=""):
         raise RuntimeError("Personal mirror unavailable")
     monkeypatch.setattr("apps.notifications.legacy_inbox.mirror_legacy_staff", fail)
     with django_capture_on_commit_callbacks(execute=True):

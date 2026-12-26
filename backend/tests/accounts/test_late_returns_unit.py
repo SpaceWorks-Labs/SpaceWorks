@@ -107,7 +107,7 @@ def test_a_loan_still_out_is_not_read():
 def test_the_daily_job_runs_it(monkeypatch):
     ran = []
     monkeypatch.setattr("apps.accounts.apple_revocation.sweep_revocations", lambda: None)
-    monkeypatch.setattr(account_purge, "end_for_deleted_accounts", lambda counts: None)
+    monkeypatch.setattr(account_purge, "end_for_deleted_accounts", lambda counts, *, without=(): None)
     monkeypatch.setattr(User, "objects", Rows())
     monkeypatch.setattr(account_purge, "clear_late_returns", lambda counts: ran.append(counts))
     assert account_purge.purge_deleted_accounts() is ran[0]

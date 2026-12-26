@@ -244,7 +244,8 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     monkeypatch.setattr(runner, "_progress", lambda *_a, **fields: saved.append(fields) or True)
     monkeypatch.setattr(space_restore_preview, "live_fingerprint", lambda _space: "same")
     monkeypatch.setattr(space_restore_preview, "rows_after_restore_point", lambda *_a: [])
-    monkeypatch.setattr(space_restore_apply, "apply_space_restore", lambda *_a: steps.append("rows") or {})
+    monkeypatch.setattr(space_restore_apply, "apply_space_restore",
+                        lambda makerspace, archive, *, spare=None: steps.append("rows") or {})
     monkeypatch.setattr(loan_context_integrity, "validate_loan_context_import", lambda _pk: None)
     monkeypatch.setattr(loan_context_generations, "rotate", lambda _space: None)
     monkeypatch.setattr(station_revocation, "revoke_station_credentials", lambda **_k: 0)

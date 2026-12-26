@@ -18,7 +18,7 @@ def test_chunk_sets_a_transaction_local_idle_timeout(monkeypatch):
                                           expires_at=timezone.now() + timedelta(days=1))
     seen = []
 
-    def body(_batch):
+    def body(batch, prepared):
         with connection.cursor() as cursor:
             cursor.execute("SHOW idle_in_transaction_session_timeout")
             seen.append(cursor.fetchone()[0])

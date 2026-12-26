@@ -40,7 +40,8 @@ def artwork_io():
 
 def form_control(case, world, event):
     # 1290 sweep: bind a real form key and a v2 document with its current editor revision; backend/apps/events/programme/views.py:65-97 and forms.py:60-146
-    from apps.events.programme.forms import save_form, validate_form_schema
+    from apps.events.programme.forms import save_form
+    from apps.forms_schema import validate_form_schema
 
     key = "registration"
     schema = {"schema_version": 2, "form_id": key, "revision": 1, "questions": [

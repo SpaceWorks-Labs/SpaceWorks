@@ -59,7 +59,7 @@ def _loan_due(space, key):
 
 def _issue_check_in(space, key):
     from apps.hardware_requests.guest_lending import require_checked_in
-    from apps.presence.errors import PresenceRequired
+    from apps.presence.guard import PresenceRequired
     try:
         require_checked_in(ns(makerspace=fresh(space), requester=space._d13_member.user))
     except PresenceRequired:

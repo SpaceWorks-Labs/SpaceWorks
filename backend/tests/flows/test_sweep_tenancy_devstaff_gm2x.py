@@ -5,6 +5,7 @@ import uuid
 import pytest
 from django.urls import reverse
 
+from apps.audit.models import AuditLog
 from apps.devices.models import DeviceCommand
 from tests.devices import route_world_cx11b_g3 as rw
 from tests.devices.helpers_labels import label_case
@@ -118,6 +119,9 @@ def test_a_foreign_printer_credential_never_leases_a_home_command():
     mine.refresh_from_db()
     assert mine.status == DeviceCommand.Status.QUEUED
     assert signed(home["device"], home["private"], "POST", target).data["command"]["command_id"] == str(mine.pk)
+    handed = AuditLog.objects.filter(action="devices.command_leased").order_by("pk")
+    assert [(row.makerspace_id, row.meta["command_id"]) for row in handed] == [
+        (foreign["space"].pk, str(theirs.pk)), (home["space"].pk, str(mine.pk))]
 
 
 def test_a_foreign_label_credential_cannot_report_a_home_label_result():

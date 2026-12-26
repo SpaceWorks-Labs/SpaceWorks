@@ -45,7 +45,9 @@ def test_reprint_http_max_then_max_plus_one_has_exact_error_and_no_child(key, su
     maximum = caller.post(urls[0], {}, format="json")
     assert maximum.status_code == 200
     assert used(w.space, key) == (1 if key == "machine_service_open" else 3)
-    assert MachineServiceRequest.objects.filter(reprint_of=rows[0]).count() == 1
+    child = MachineServiceRequest.objects.get(reprint_of=rows[0])
+    created = AuditLog.objects.get(action="machine_service.reprint_created")
+    assert (created.target_id, created.meta["reprint_of_id"]) == (str(child.pk), rows[0].pk)
     before = snapshot()
     refused = caller.post(urls[1], {}, format="json")
     expected = (409, "machine_jobs_monthly_quota_reached") if key == "machine_jobs_monthly" else (400, "limit_reached")

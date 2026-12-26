@@ -15,6 +15,7 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.audit.models import AuditLog
 from apps.events.models import EventOrder, EventOrderSeat, EventRegistration, EventTicketTransfer
 from apps.events.orders_attendees import token_digest
 from tests.account_split.sweep_g2_helpers import staff_user
@@ -190,4 +191,6 @@ def test_a_transfer_link_answers_an_unknown_or_used_token_alike_and_takes_the_ri
     assert (again.status_code, again.data) == (201, home.data)
     _same(accept(stranger, token), unknown, (404, "claim_invalid"))
     _same(accept(client_for(owner), token), unknown, (404, "claim_invalid"))
+    moved = AuditLog.objects.get(action="event.ticket_transferred")  # one row, however often the taker repeats it
+    assert (moved.meta["registration_id"], moved.meta["from_member_id"]) == (registration.pk, owner.pk)
     assert EventRegistration.objects.get(pk=registration.pk).member_id == friend.pk

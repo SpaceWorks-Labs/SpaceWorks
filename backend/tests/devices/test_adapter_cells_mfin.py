@@ -5,6 +5,7 @@ import uuid
 import pytest
 from django.urls import reverse
 
+from apps.audit.models import AuditLog
 from apps.devices.models import AdapterAccessLog, AdapterCommand, AdapterEvent, AdapterStatus, AdapterUsageLog
 from tests.devices.adapter_named_mfin import call
 from tests.parity_0120.adapter_api.adapter_case import adapter_case, plain_member
@@ -23,6 +24,9 @@ def test_command_lease_hands_over_one_command_and_ack_closes_it_once():
     command = leased.data["command"]
     assert (command["command"], command["capability"]) == ("pause", "control")
     assert call(case, "devices:device-adapter-command-lease").data["command"] is None
+    handed = AuditLog.objects.get(action="devices.adapter_command_leased")  # the empty lease adds none
+    assert handed.actor_id is None and handed.meta["command_id"] == command["command_id"]
+    assert command["lease_token"] not in str(handed.meta)
     wrong = call(case, "devices:device-adapter-command-ack", [command["command_id"]], {"lease_token": "x" * 40, "outcome": "failed"})
     assert (wrong.status_code, wrong.data["code"]) == (409, "lease_mismatch")
     body = {"lease_token": command["lease_token"], "outcome": "succeeded"}
@@ -94,6 +98,9 @@ def test_job_lease_ack_and_progress_walk_a_dispatched_job():
     leased = call(case, "devices:device-adapter-job-lease")
     assert leased.status_code == 200 and leased.data["job"], leased.data
     job = leased.data["job"]
+    handed = AuditLog.objects.get(action="devices.command_leased")
+    assert handed.actor_id is None and handed.meta["printer_job_id"] == job["job_id"]
+    assert job["lease_token"] not in str(handed.meta)
     wrong = call(case, "devices:device-adapter-job-ack", [job["job_id"]], {"lease_token": "x" * 40, "external_job_id": "v1"})
     # 4b226822e services_adapter_jobs.py:97-103 delegates to the generic lease check.
     assert (wrong.status_code, wrong.data["code"]) == (409, "printer_conflict"), (wrong.status_code, wrong.data)

@@ -255,6 +255,8 @@ def test_approval_endpoints_are_scoped_and_documented():
     )
     assert response.status_code == 200
     assert response.data["status"] == EventRegistration.Status.REGISTERED
+    approved = AuditLog.objects.get(action="event.registration_approved")
+    assert (approved.actor_id, approved.meta["registration_id"]) == (manager.pk, registration.pk)
 
     outsider = client_for(make_user("approval-api-outsider"))
     assert outsider.post(

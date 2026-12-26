@@ -11,6 +11,7 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.core.lock_order import lock_makerspaces
 from . import exports, results_unpublish
 from .api_common import ERRORS, PrivateView, admin_event, schema
 from .boundary import audit
@@ -61,6 +62,7 @@ class ScoresExport(PrivateView):
                                         names_visible=pii_visible(request.user, event.makerspace_id),
                                         unit_ids=unit_scope.allowed_ids(request.user, event.makerspace_id)))
         with tenant_write(event.makerspace_id):
+            lock_makerspaces((event.makerspace_id,), role="write")
             audit(event, request.user, "scores_exported", event, event_id=event.pk, round_id=round_id, rows=len(rows))
         response = StreamingCsvResponse(_lines(columns, rows), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="event-{event.pk}-judging-scores.csv"'

@@ -4,13 +4,16 @@ import logging
 from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.events.certificate_storage import _client
 from apps.events.tasks_retention import _retention_event
 from apps.events.tasks_sweeps import batch, take_ids
 from apps.operations.cloud_jobs import bounded
 from apps.makerspaces import limits
 from apps.separability.registry import runtime_active
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from apps.events.constants import SUBMISSION_ASSET_RETIREMENT_STATES
 
 logger = logging.getLogger(__name__)
@@ -76,6 +79,16 @@ def sweep_asset_deadlines_task():
     return done
 
 
+def _takes_rows(makerspace_id):
+    """Hold the space for the new deadline. A space that is being copied or paused gets it on a later run;
+    the bytes that are due are still removed."""
+    try:
+        list(lock_makerspace_rows((makerspace_id,), role="write", archived_cleanup=(makerspace_id,), pii_tenants=()))
+    except (NotFound, SourceMigrationGateError):
+        return False
+    return True
+
+
 @shared_task
 def sweep_asset_retention_task():
     from .submissions.models_assets import EventAssetUsage
@@ -91,7 +104,7 @@ def sweep_asset_retention_task():
                 ctx = SubmissionContext(event=event, team_id=None, member_ids=(), leader_id=None,
                     deadline=event.ends_at, managed=not limits.is_self_host())
                 locked = usage_locked(ctx)
-                if locked.expires_at is None and event.ends_at <= timezone.now():
+                if locked.expires_at is None and event.ends_at <= timezone.now() and _takes_rows(event.makerspace_id):
                     anchor_locked(event=event, usage=locked, actor=None, kind="fallback", at=event.ends_at)
                 enqueue_abandoned_locked(event=event, limit=100)
                 expire_locked(event=event, actor=None, limit=100)

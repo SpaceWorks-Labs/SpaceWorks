@@ -4,6 +4,7 @@ import csv
 import io
 from apps.events import unit_scope
 from apps.accounts.rbac import Action, can
+from apps.core.lock_order import lock_makerspaces
 from apps.events import event_authority
 from apps.events.contributions.errors import ProgrammeError
 from apps.events.contributions.ports import ports, required_hook
@@ -72,6 +73,7 @@ def export_teams(*, actor, event, format, practice_run_id=None):
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
     with boundary_tenant_write(event.makerspace_id), transaction.atomic():
         with ports().fences(tenant_ids=(event.makerspace_id,), account_ids=(actor.pk,)):
+            lock_makerspaces((event.makerspace_id,), role="write", pii_tenants=())
             event_authority.require(actor, event, None)
             if not can(actor, Action.VIEW_AUDIT, event.makerspace_id):
                 raise ProgrammeError("report_permission_required", gettext("Private report permission is required."), status=403)
@@ -96,8 +98,6 @@ def export_role_owner(*, actor, row):
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
     with boundary_tenant_write(row.makerspace_id), transaction.atomic():
         with ports().fences(tenant_ids=(row.makerspace_id,), account_ids=(actor.pk,)):
-            from apps.core.lock_order import lock_makerspaces
-
             lock_makerspaces((row.makerspace_id,), role="write", pii_tenants=())
             require_owner(actor.pk, subject)
             record(actor, "event.role.owner_exported", makerspace=row.makerspace, target=row,

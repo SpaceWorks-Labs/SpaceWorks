@@ -68,11 +68,15 @@ def set_holder_name(row, *, actor, show):
     return locked
 
 
+def _record_download(row, *, actor, action):
+    with transaction.atomic():
+        lock_makerspaces((row.event.makerspace_id,), role="write")
+        record(actor, action, makerspace=row.event.makerspace, target=row, meta={"revision": row.revision})
+
+
 def record_png(row, *, actor):
-    record(actor, "event.certificate_png_downloaded", makerspace=row.event.makerspace, target=row,
-           meta={"revision": row.revision})
+    _record_download(row, actor=actor, action="event.certificate_png_downloaded")
 
 
 def record_share_image(row, *, actor):
-    record(actor, "event.certificate_share_image_downloaded", makerspace=row.event.makerspace, target=row,
-           meta={"revision": row.revision})
+    _record_download(row, actor=actor, action="event.certificate_share_image_downloaded")

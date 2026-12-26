@@ -1,5 +1,6 @@
 """HMAC server reads have scope authority; user/resource grants are irrelevant."""
 
+from django.db import transaction
 from django.db.models import Case, DateTimeField, OuterRef, Subquery, Value, When
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -9,6 +10,7 @@ from rest_framework.response import Response
 from apps.apiclients.read_contract import SignedReadView, keyset_page
 from apps.apiclients.scope_registry_reads import ATTENDANCE_READ, EVENT_READ, PARTICIPANT_READ
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.servability import is_servable
@@ -85,7 +87,8 @@ class IntegrationEventParticipantsView(EventIntegrationReadView):
         from .services_write_boundary import read_boundary
         with boundary_tenant_write(event.makerspace_id), read_boundary(
                 event, actor=None, command="views_integration.IntegrationEventParticipantsView.get",
-                revalidate=lambda fresh: None):
+                revalidate=lambda fresh: None), transaction.atomic():
+            lock_makerspaces((event.makerspace_id,), role="write")
             attendance = ATTENDANCE_READ in request.api_client.scopes
             rows = EventRegistration.objects.filter(event=event).select_related("event")
             if attendance:

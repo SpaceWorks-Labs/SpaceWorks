@@ -16,6 +16,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from .judging.api_common import ERRORS, PrivateView, paginated
 from .staff_list_specs import SPECS
 
@@ -94,6 +95,7 @@ class EventStaffListExport(PrivateView):
         if spec.pii:
             require_pii_access(request.user, event.makerspace_id)
         with tenant_write(event.makerspace_id):
+            lock_makerspaces((event.makerspace_id,), role="write")
             record(request.user, "event.export.csv", makerspace=event.makerspace, target=event,
                    meta={"event_id": event.pk, "list": spec.key, "filters": sorted(params)})
         from .staff_list_stream import admitted_batches

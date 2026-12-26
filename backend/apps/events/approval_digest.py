@@ -114,8 +114,10 @@ def send_for_space(space, now=None):
         if run_admitted(event, deliver):
             created += 1
     if created:
-        record(None, "event.approval_digest_sent", makerspace=space, target=space,
-               meta={"recipients": created, "waiting": sum(row["count"] for row in events), "window": window})
+        with transaction.atomic():  # the first lock is long released: the row needs its own
+            lock_makerspace(space.pk, role="write")
+            record(None, "event.approval_digest_sent", makerspace=space, target=space,
+                   meta={"recipients": created, "waiting": sum(row["count"] for row in events), "window": window})
     return sent
 
 

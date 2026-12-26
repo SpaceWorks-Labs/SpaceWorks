@@ -154,9 +154,10 @@ def test_photo_options_offer_a_new_account_its_account_avatar_and_a_hidden_profi
     from apps.makerspaces.account_profile import mirror_avatar
     mirror_avatar(ada, f"member/{space_a.pk}/me.png")
     pointer = pointer_for(ada, space_a)
-    assert photos.profile_is_public(pointer) is True and pointer.avatar_key.endswith("me.png")
+    # `photos.options` reports `public_eligible` from this predicate (decision 553).
+    assert photos.account_is_open_web(ada) is True and pointer.avatar_key.endswith("me.png")
     AccountProfile.objects.filter(user=ada).update(is_visible=False)  # 549: legacy fixture
-    assert photos.profile_is_public(pointer) is False
+    assert photos.account_is_open_web(ada) is False
 
 
 # --- presence display helper ------------------------------------------------------------------------------------

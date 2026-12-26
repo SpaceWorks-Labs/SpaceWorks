@@ -37,6 +37,7 @@ def test_seed_e2e_may_create_an_ownerless_space(settings, tmp_path, monkeypatch)
     settings.DEBUG = True
     settings.EVENT_STATION_PIN_PEPPER = "test-only-independent-station-pepper"
     monkeypatch.delenv("E2E_SEED_ALLOWED", raising=False)
+    monkeypatch.setenv("SPACEWORKS_ALLOW_DEMO_SEED", "true")
     out = tmp_path / "seed.json"
     call_command("seed_e2e", "--write-json", str(out), "--password", "pw-for-test")
     seeded = Makerspace.objects.get(slug=json.loads(out.read_text())["slug"])

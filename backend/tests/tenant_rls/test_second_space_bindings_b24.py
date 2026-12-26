@@ -132,6 +132,7 @@ def test_a_sibling_space_card_uses_the_organisation_default(probe):
     OrganizationMakerspace.objects.filter(organization=organization).update(relationship="owner")
     design = CardDesign.objects.create(makerspace=anchor, domain="member_cards", name="Shared",
                                        organization=organization, status="published",
+                                       document=default_document("member_cards"),
                                        published_document=default_document("member_cards"))
     with tenant_context(sibling.pk), transaction.atomic():
         assert not CardDesign.objects.exists()

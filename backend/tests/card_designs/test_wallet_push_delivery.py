@@ -27,6 +27,7 @@ def _revoked_pass(slug, *devices):
     for device in devices:
         WalletDeviceRegistration.objects.create(wallet_pass=row, device_digest=digest(device), push_token=device)
     cards.revoke_card(sm, card)
+    card.refresh_from_db()  # revoking works on its own locked row; the wallet update job loads the card fresh
     return card, row
 
 

@@ -3,7 +3,8 @@
 A per-space archive is the lossless raw tenant slice ``archive_payload._tenant_payload``
 writes: every dataset row as stored, with its real primary key and its PII still sealed
 under the space's own DEKs (which never leave the database). Restoring it therefore keeps
-identical ids, slugs and public codes, and needs no re-encryption.
+identical ids, slugs and public codes, and needs no re-encryption. Plain values from a time without
+encryption are sealed on the way in when this server encrypts (``space_restore_sealing``).
 
 Not everything rolls back. Accounts are never touched; the live audit history, money
 records and evidence photos are append-only and stay as they are (Q5).

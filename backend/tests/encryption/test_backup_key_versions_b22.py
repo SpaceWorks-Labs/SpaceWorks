@@ -63,8 +63,9 @@ def test_every_type_that_can_name_a_key_is_read_from_the_backup():
 
 
 @pytest.fixture
-def keys(monkeypatch):
+def keys(monkeypatch, settings):
     """Key rows of the space: version 1 retired, 2 in use, 3 with a wrapping nobody can open."""
+    settings.PII_ENCRYPTION_ENABLED = True
     saved, audited, unwrapped, asked, locked = [], [], [], [], []
 
     def row(version, status, dek):

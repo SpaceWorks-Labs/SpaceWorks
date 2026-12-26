@@ -4310,6 +4310,10 @@ makerspace's rows. Code lives in `apps/tenant_rls/`.
   proof, since an older full restore can reuse it. Retired versions then go back to rotated
   (`encryption.dek_reopened`); a wrapping that does not open is `archive_key_unavailable`, a missing or different key
   `archive_key_mismatch`.
+- **A restore never mixes sealed and plain values:** a one-space backup from a time without encryption is sealed row by
+  row on the way in (`backup/space_restore_sealing.py`), and sealed values are refused while `PII_ENCRYPTION_ENABLED` is
+  off (`archive_encryption_off`, in the preview and again in the run). A moved space (`encryption_off`) and a tenant dump
+  follow the same rule; a whole-server restore compares the setting first (`settings_policy.blocks_restore`).
 - **Rotation and emergency re-key** (`encryption/rotation.py`): `rotate_dek` makes a NEW DEK version the write key
   at once (every process reads the ACTIVE row before encrypting), then a `KeyRotationJob` re-encrypts the space's
   envelopes to it in the background and disables each old version once nothing references it
@@ -9215,7 +9219,9 @@ Rules that must hold:
 - **The staff console uploads resumable chunks.** `POST .../imports/uploads` starts an `UPLOADING`
   job with a declared `upload_total_bytes` (1 byte through 20 GiB), an empty private 0600 archive
   in the 0700 imports directory, and `import_upload_started`. The single multipart `POST .../imports`
-  remains available; its whole body must still fit the request timeout.
+  remains for small archives only: at most
+  10 MiB (`import_upload.SINGLE_REQUEST_MAX_BYTES`), refused before any byte is stored. No shipped proxy may take a
+  larger body on that route: a proxy stores it before anyone is signed in.
 - **One bounded parse before locking.** `PATCH .../imports/<id>/archive` accepts only
   `application/offset+octet-stream`. `OffsetChunkParser` requires an integer `Content-Length` in
   `1..8388608` and reads exactly that many bytes, refusing short reads. The view consumes

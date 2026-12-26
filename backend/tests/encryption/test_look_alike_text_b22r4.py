@@ -154,7 +154,8 @@ def _required(monkeypatch, value, *, field="requester_name", **manifest):
     return space_restore_keys.required_versions(SimpleNamespace(pk=5), _archive(rows, **manifest))
 
 
-def test_a_restore_is_not_blocked_by_text_and_still_is_by_a_real_value(monkeypatch):
+def test_a_restore_is_not_blocked_by_text_and_still_is_by_a_real_value(monkeypatch, settings):
+    settings.PII_ENCRYPTION_ENABLED = True
     recorded = {"encryption_keys": {"encrypted": True, "versions": [1, 2]}}
     never_on = {"encryption_keys": {"encrypted": False, "versions": [1]}}
     assert _required(monkeypatch, BROKEN) == {1}  # incomplete: text, whatever the backup recorded

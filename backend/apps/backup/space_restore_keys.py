@@ -5,31 +5,48 @@ have retired some of those keys, and an older full restore may have put another 
 version number. So before a restore writes anything, every value it would bring back is opened with
 the live key of the version the value names. Where such values are is decided in one place,
 ``encryption.key_references``; this module only applies the answer to a restore.
+
+A server whose encryption is switched off can still open such values, but it cannot search them, and
+new values would stand beside them unsealed. So it refuses them, also when only some rows are sealed.
 """
 
 from django.apps import apps
+from django.conf import settings
 from django.utils.translation import gettext
 
 from .space_restore_plan import KEPT_LIVE, SpaceRestoreError
 from .space_restore_skips import returning_rows
 
 
-def _values(archive):
-    """Every sealed value in the rows the restore inserts; rows it leaves alone do not matter."""
+def _sealed_values(archive):
+    """(label, version, model, pk, field, envelope) of every sealed value in the rows the restore inserts."""
     from apps.encryption.key_references import backup_labels, envelopes_in
 
-    history = _history(archive)
+    history = archived_history(archive)
     restored = {*archive.replaced_labels(), *KEPT_LIVE}
     for label in backup_labels():
         if label not in restored:
             continue
         model = apps.get_model(label)
-        to_python = model._meta.pk.to_python
         for version, pk, field, envelope in envelopes_in(label, returning_rows(model, archive), history):
-            yield version, model._meta.db_table, to_python(pk), field, envelope
+            yield label, version, model, pk, field, envelope
 
 
-def _history(archive):
+def _values(archive):
+    for _label, version, model, pk, field, envelope in _sealed_values(archive):
+        yield version, model._meta.db_table, model._meta.pk.to_python(pk), field, envelope
+
+
+def _needs_encryption(archive):
+    """Some columns are sealed on every server. Any other sealed value needs encryption switched on."""
+    from apps.encryption.look_alikes import can_be_typed
+    from apps.encryption.registry import all_fields
+
+    optional = {(field.model_label, field.field_name) for field in all_fields() if can_be_typed(field)}
+    return any((label, field) in optional for label, _v, _m, _pk, field, _e in _sealed_values(archive))
+
+
+def archived_history(archive):
     """The space's keys as the backup recorded them: what typed text is told apart with.
 
     Read from the backup, not from this server: a key this server lost must still refuse the restore.
@@ -60,6 +77,12 @@ def required_versions(makerspace, archive):
             "cannot open that key. If the master key was changed since the backup, set the earlier one as "
             "PII_MASTER_KEY_PREVIOUS and try again."
         ) % {"versions": _listed(keys.locked)})
+    if not settings.PII_ENCRYPTION_ENABLED and _needs_encryption(archive):
+        raise SpaceRestoreError("archive_encryption_off", gettext(
+            "This backup holds encrypted personal data, and encryption is switched off on this server now. "
+            "Switch it on again (PII_ENCRYPTION_ENABLED=True), restart the server and restore again. "
+            "Nothing was changed."
+        ))
     return keys.usable
 
 

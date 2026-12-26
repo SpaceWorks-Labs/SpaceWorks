@@ -26,6 +26,7 @@ from .space_restore_plan import (
     live_queryset,
     prepared_record,
 )
+from .space_restore_sealing import RowSealer
 from .space_restore_skips import ArchiveSkips, planned_skips, returning_rows
 from .space_restore_stock import reapply, shop_counts_to_check, shop_sales_reapplied, variants_unlinked
 from .space_restore_refunds import release_ended_loans
@@ -78,9 +79,10 @@ def apply_space_restore(makerspace, archive):
         raw_delete(apps.get_model(label), live[label])
         report["replaced"][label] = len(live[label])
     skips, pointers = ArchiveSkips(planned.missing, stale=planned.stale), PointerDeferral()
+    sealer = RowSealer(makerspace.pk, archive)
     with restoring_space(makerspace.pk):
         for model in models:
-            report["restored"][model._meta.label] = _insert(model, archive, users, skips, pointers)
+            report["restored"][model._meta.label] = _insert(model, archive, users, skips, pointers, sealer)
         pointers.apply()
     release_ended_loans(planned.stale.changes, archive)
     report["skipped"] = skips.counts()
@@ -134,18 +136,21 @@ def staff_without_restored_membership(makerspace, archive):
                 .values_list("user_id", "user__username").distinct())
 
 
-def _insert(model, archive, users, skips, pointers):
+def _insert(model, archive, users, skips, pointers, sealer):
     label = model._meta.label
     rows = returning_rows(model, archive)
+    live = {str(row["pk"]) for row in archive.kept_live(label)}
     # A kept table may hold a newer row under the same number or name: the live one wins.
     on_conflict = " ON CONFLICT DO NOTHING" if label in KEPT_LIVE else ""
     quote = connection.ops.quote_name
     count = 0
     with connection.cursor() as cursor:
         for record in parents_first(model, rows):
+            archived = None if str(record["pk"]) in live else record["fields"]
             record = skips.admit(model, users.remap(model, record))
             if record is None:
                 continue
+            record = sealer.seal(model, record, archived)
             columns, values = prepared_record(model, pointers.strip(model, record), connection)
             try:
                 cursor.execute(

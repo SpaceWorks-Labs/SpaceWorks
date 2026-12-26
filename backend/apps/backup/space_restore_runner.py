@@ -15,7 +15,9 @@ from django.utils.translation import gettext
 
 from .models import BackupArchive, DeploymentRecoveryState, MakerspaceRestoreOperation as Op
 from .space_restore_plan import SpaceRestoreError
+from .space_restore_sealing import ensure_write_key
 from apps.core.lock_order import lock_makerspace
+from apps.encryption.crypto import PiiError
 from apps.audit import services as audit
 
 from .space_restore_services import fail, transition
@@ -61,6 +63,7 @@ def run_apply(op_id):
         if op.report.get("objects_pending"):
             report = _retry_object_copy(op)
         else:
+            ensure_write_key(op.makerspace_id)
             safety = _safety_backup(op)
             _progress(op_id, "restoring", 50, safety_archive=safety)
             report = _apply_and_restore_objects(op)
@@ -215,6 +218,15 @@ def _progress(op_id, step, percent, **fields):
 
 
 def _typed(exc):
+    """What the superadmin reads. An unknown error is named by its type: its own text can hold personal data."""
     if isinstance(exc, SpaceRestoreError):
         return exc
-    return SpaceRestoreError("restore_failed", "The restore could not complete; nothing was changed.")
+    if isinstance(exc, PiiError):
+        return SpaceRestoreError("encryption_unavailable", gettext(
+            "This server could not use its encryption keys for this backup. Check PII_MASTER_KEY and "
+            "PII_SEARCH_HASH_KEY and restore again. Nothing was changed."
+        ))
+    return SpaceRestoreError("restore_failed", gettext(
+        "The restore stopped because of an unexpected error (%(error)s). The server log has the details. "
+        "Nothing was changed."
+    ) % {"error": type(exc).__name__})

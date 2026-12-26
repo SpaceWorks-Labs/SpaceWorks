@@ -7,8 +7,9 @@ from apps.encryption.blind_index import (
     exact_hash,
     event_email_hash,
 )
+from apps.encryption.crypto import is_envelope
 from apps.encryption.look_alikes import open_value
-from apps.encryption.models import PiiBlindIndex, SearchKeyGeneration
+from apps.encryption.models import PiiBlindIndex
 from apps.encryption.registry import all_fields
 from apps.encryption.search_keys import write_key
 from django.apps import apps
@@ -19,11 +20,9 @@ from apps.backup.capture_managers import every_row
 
 
 def rebuild_blind_indexes(target, *, batch_size=500):
-    # A deployment that never enabled field encryption has no search key and keeps no index, so
-    # there is nothing to rebuild. Asking for the generation would fail the whole restore.
-    if not settings.PII_ENCRYPTION_ENABLED and not SearchKeyGeneration.objects.filter(
-        status=SearchKeyGeneration.Status.ACTIVE
-    ).exists():
+    # A deployment that does not encrypt searches the columns themselves. It may still hold a search
+    # key from an earlier time; an index beside plain text would only go stale.
+    if not settings.PII_ENCRYPTION_ENABLED:
         return 0
     generation = active_generation()
     key_version, key = write_key(target.pk)
@@ -42,7 +41,8 @@ def rebuild_blind_indexes(target, *, batch_size=500):
             envelope = instance.__dict__.get(field.attname)
             if not envelope:
                 continue
-            plaintext = _normal_plaintext(instance, mapped, envelope, target.pk)
+            # Text that was never sealed is indexed as it is.
+            plaintext = _normal_plaintext(instance, mapped, envelope, target.pk) if is_envelope(envelope) else envelope
             pending.append(
                 PiiBlindIndex(
                     makerspace=target,

@@ -29,6 +29,7 @@ from apps.tenant_migration.preflight import SourcePreflightError, run_source_pre
 from apps.tenant_migration.object_storage import _receipt_reserved
 from tests.encryption.conftest import enabled_encryption
 from tests.p3_review8.conftest import image_store, png  # noqa: F401
+from tests.purge_store_helpers import StoreClient
 from tests.return_helpers import authenticated_client, make_member, make_product, make_space
 from tests.tenant_migration.test_source_preflight import storage_modes
 from tests.test_reports_ledger import _request_loan
@@ -105,7 +106,7 @@ def test_ps01_purge_receipts_survive_failure_and_redelete_late_bytes(monkeypatch
     key = f"evidence/{source_id}/issue/debt"
     EvidencePhoto.objects.create(makerspace=space, evidence_type="issue", object_key=key, uploaded_by=actor)
     pending = {(settings.AWS_STORAGE_BUCKET_NAME, key), (settings.AWS_STORAGE_BUCKET_NAME, f"staging/{key}")}
-    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: StoreClient(pending))
     delete = Mock(return_value=SimpleNamespace(absence_confirmed=False))
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions", delete)
 

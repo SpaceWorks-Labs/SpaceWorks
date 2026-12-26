@@ -9,6 +9,7 @@ from apps.audit.models import AuditLog
 from apps.makerspaces import volunteer_credit as credits
 from apps.makerspaces import volunteer_hours as hours
 from apps.makerspaces.community_policy import CommunityError
+from apps.makerspaces.guards import SurfaceOff
 from apps.makerspaces.models import VolunteerCredit, VolunteerHourEntry
 from rest_framework.exceptions import ValidationError
 from tests.census.generated_makerspaces_census_D10 import FAMILIES, parameters
@@ -106,6 +107,13 @@ def test_log_hours_pending_or_staff_approved_and_refusals(by_staff, volunteer):
     w = world(volunteer=volunteer)
     submitter = w.actor if by_staff else w.member
     offset, started = AuditLog.objects.count(), timezone.now()
+    if not volunteer and not by_staff:  # switched off: a member's own claim is refused and writes nothing
+        untouched = snapshot()
+        with pytest.raises(SurfaceOff) as off:
+            hours.log_hours(submitter, w.space, w.member, minutes=60, worked_on=today(w.space))
+        assert (off.value.kind, off.value.key) == ("feature", "membership.volunteer_credit")
+        assert snapshot() == untouched
+        return
     entry = hours.log_hours(submitter, w.space, w.member, minutes=60, worked_on=today(w.space),
                             description="  Bench cleanup  ", by_staff=by_staff)
     saved = VolunteerHourEntry.objects.filter(pk=entry.pk).values().get()

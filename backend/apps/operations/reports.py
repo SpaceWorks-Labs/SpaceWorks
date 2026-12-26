@@ -18,6 +18,7 @@ from apps.operations.reports_inventory import (
 from apps.operations.reports_typed import typed_report_rows, typed_result_rows
 from apps.operations.report_output import iter_export_rows, project_report_output
 from apps.operations.report_request_contract import validate_report_window
+from apps.operations.reports_j_common import space_window
 from apps.operations.report_unit_scope import require_report_unit_scope
 from apps.payments.money import money_text
 
@@ -38,7 +39,8 @@ def report_data(
     if not definition.previewable:
         # Export-only: the generic JSON analytics path must never become a second list.
         raise ReportNotFound()
-    kwargs = dict(limit=_normalized_limit(limit), date_range=date_range, **(report_filters or {}))
+    kwargs = dict(limit=_normalized_limit(limit), date_range=space_window(date_range, makerspace_id),
+                  **(report_filters or {}))
     validate_report_window(date_range, report_key)
     if definition.passes_actor:
         kwargs["actor"] = actor
@@ -94,7 +96,7 @@ def report_rows(
         raise ReportNotFound()
     require_report_unit_scope(actor, definition, makerspace_id)
     _authorize_subject(actor, makerspace_id, definition, report_filters)
-    kwargs = dict(limit=limit, date_range=date_range, **(report_filters or {}))
+    kwargs = dict(limit=limit, date_range=space_window(date_range, makerspace_id), **(report_filters or {}))
     validate_report_window(date_range, report_key)
     if definition.passes_actor:
         kwargs["actor"] = actor

@@ -26,7 +26,18 @@ def calendar_range(date_range, space=None):
     if not isinstance(date_range, CalendarDateRange):
         return date_range
     zone = ZoneInfo(space.timezone) if space else datetime_timezone.utc
-    return tuple(datetime.combine(day, time.min, tzinfo=zone) if day else None for day in range_days(date_range))
+    days = range_days(date_range)
+    bounds = (datetime.combine(day, time.min, tzinfo=zone) if day else None for day in days)
+    return CalendarDateRange(bounds, days)  # the dates stay with the range for readers of date columns
+
+
+def space_window(date_range, makerspace_id):
+    """The same calendar dates, cut at midnight in the one space a report reads."""
+    from apps.makerspaces.models import Makerspace
+    from apps.operations.report_date_ranges import CalendarDateRange
+    if makerspace_id is None or not isinstance(date_range, CalendarDateRange):
+        return date_range
+    return calendar_range(date_range, Makerspace.objects.only("timezone").filter(pk=makerspace_id).first())
 
 
 def period(at, grain, space=None):

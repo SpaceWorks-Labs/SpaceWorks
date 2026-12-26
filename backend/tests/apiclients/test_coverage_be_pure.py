@@ -5,6 +5,8 @@ import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import JSONParser
+from rest_framework.request import Request
 
 from apps.apiclients import crypto, person_scopes, scope_registry
 from apps.apiclients.origin_validation import validate_exact_origins
@@ -184,7 +186,10 @@ def test_catalog_lists_every_scope_with_group_and_staff_space_flag():
 
 
 def _req(method, path):
-    return getattr(RequestFactory(), method.lower())(path)
+    # `admit` runs inside DRF authentication, so it is handed a DRF request: a write's body is read for secrets.
+    body = {} if method in ("GET", "DELETE") else {"data": "{}", "content_type": "application/json"}
+    raw = getattr(RequestFactory(), method.lower())(path, **body)
+    return Request(raw, parsers=[JSONParser()])
 
 
 @pytest.mark.parametrize("path", ["/api/v1/auth/login", "/control/x", "/api/v1/admin/platform/y"])

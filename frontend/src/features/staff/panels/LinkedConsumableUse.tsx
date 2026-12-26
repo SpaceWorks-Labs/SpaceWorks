@@ -5,7 +5,9 @@ import { PendingIntake } from "../../inventory/contextualIntake";
 import { formatZonedDateTime } from "../../../lib/format";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { definiteRefusal, submitLinkedUse, fetchLinkedUseSources, type LinkedUseBody, type UseSource } from "./linkedConsumableApi";
-import { PagePager } from "../../../components/ui";
+import { Field, PagePager } from "../../../components/ui";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
@@ -52,10 +54,10 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
         if ([401, 403, 404].includes(status ?? 0)) { setDenied(true); setSelection(null); setNote(""); client.removeQueries({ queryKey: ["linked-consumable-sources", scope, product] }); } }
     } finally { release(); setBusy(false); }
   }
+  const { value: amount, error: problem } = parseIntegerDraft(quantity, 1, 100000);
   function begin() {
-    const amount = Number(quantity);
     if (!admitted()) { setDenied(true); return; }
-    if (!selection || !Number.isInteger(amount) || amount < 1 || amount > 100000) return;
+    if (!selection || amount === null) return;
     const release = acquire(); if (!release) return;
     const body = owner.begin(scope, { operation_id: crypto.randomUUID(), quantity: amount, note: note.trim(), allocation_id: selection.kind === "allocation" ? selection.id : null, plan_id: selection.kind === "plan" ? selection.id : null });
     onLockChange(true);
@@ -69,9 +71,9 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
       {sources.data.results.map(source => <button key={`${source.kind}:${source.id}`} type="button" className="desk-button justify-start text-left" disabled={busy || uncertain} aria-pressed={selection?.kind === source.kind && selection.id === source.id} onClick={() => setSelection(source)}>{sourceLabel(source, timeZone)}</button>)}
       <PagePager page={page} setPage={setPage} count={sources.data.count} next={sources.data.next} disabled={busy || uncertain} />
     </>}
-    <label className="grid gap-1 text-sm font-semibold text-ink">{t`How many were used`}<input className="desk-input font-normal" type="number" min="1" max="100000" value={quantity} disabled={busy || uncertain} onChange={event => setQuantity(event.target.value)} /></label>
+    <Field label={t`How many were used`} error={problem ?? undefined}><input className="desk-input" type="number" min="1" max="100000" value={shownBoxText(quantity)} disabled={busy || uncertain} onChange={event => setQuantity(boxText(event.target))} /></Field>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Note (optional)`}<input className="desk-input font-normal" maxLength={200} value={note} disabled={busy || uncertain} onChange={event => setNote(event.target.value)} /></label>
-    {uncertain ? <button type="button" className="desk-button w-fit" disabled={busy} onClick={() => { const body = owner.current(scope); if (body) void send(body); }}>{t`Retry the same use`}</button> : <button type="button" className="desk-button-primary w-fit" disabled={busy || !selection || !Number.isInteger(Number(quantity)) || Number(quantity) < 1 || Number(quantity) > 100000} onClick={begin}>{t`Record linked use`}</button>}
+    {uncertain ? <button type="button" className="desk-button w-fit" disabled={busy} onClick={() => { const body = owner.current(scope); if (body) void send(body); }}>{t`Retry the same use`}</button> : <button type="button" className="desk-button-primary w-fit" disabled={busy || !selection || amount === null} onClick={begin}>{t`Record linked use`}</button>}
     {message ? <LiveStatus>{message}</LiveStatus> : null}
   </section>;
 }

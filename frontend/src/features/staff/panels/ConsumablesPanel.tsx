@@ -16,6 +16,8 @@ import { AllowedTabsContext } from "../areaOverview/allowedTabsContext";
 import { StaffHelpContext } from "../../help/staffHelpContext";
 import { staffTabPath } from "../staffTabs";
 import { capabilityOn } from "../../../lib/features";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 import { AreaOverviewPage } from "../areaOverview/AreaOverviewPage";
 import { PlannedShortages } from "./PlannedShortages";
 import {
@@ -92,12 +94,12 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
   const [linkedLocked, setLinkedLocked] = useState(() => Boolean(linked.owner(row.id).current(linkedScope)));
   const [ordinaryUnknown, setOrdinaryUnknown] = useState(() => linked.ordinaryUnknown(row.id));
   const [linkedBusy, setLinkedBusy] = useState(false);
-  const amount = Number(quantity);
-  const valid = Number.isInteger(amount) && amount >= 1;
+  const { value: amount, error: amountProblem } = parseIntegerDraft(quantity, 1);
+  const valid = amount !== null;
   const use = useMutation({
     mutationFn: async (finish: (definite: boolean) => void) => {
       let definite = false;
-      try { if (!linked.admitted()) { definite = true; throw new Error(t`Session changed.`); } const result = await logConsumableUse(makerspaceId, row.id, amount, note.trim()); definite = true; return result; }
+      try { if (!linked.admitted()) { definite = true; throw new Error(t`Session changed.`); } if (amount === null) { definite = true; throw new Error(amountProblem ?? ""); } const result = await logConsumableUse(makerspaceId, row.id, amount, note.trim()); definite = true; return result; }
       catch (error) { if (definiteRefusal(error)) definite = true; throw error; }
       finally { finish(definite); if (definite) setOrdinaryUnknown(false); }
     },
@@ -111,7 +113,7 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
   return <Modal open onClose={onClose} busy={busy} title={t`Log use of ${ph({ name: row.name })}`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!valid || !linked.admitted() || linked.owner(row.id).current(linkedScope)) return; const finish = linked.beginOrdinary(row.id); if (finish) { setOrdinaryUnknown(true); use.mutate(finish); } }}>
       <p className="text-sm text-muted"><span className="tabular-nums">{row.remaining}</span> {unitLabel(row.unit)}. {t`Used stock is never lent and does not come back.`}</p>
-      <Field label={t`How many were used`}><input className="desk-input" type="number" min={1} step={1} required value={quantity} onChange={event => setQuantity(event.target.value)} /></Field>
+      <Field label={t`How many were used`} error={amountProblem ?? undefined}><input className="desk-input" type="number" min={1} step={1} required value={shownBoxText(quantity)} onChange={event => setQuantity(boxText(event.target))} /></Field>
       <Field label={t`Note (optional)`}><input className="desk-input" maxLength={200} value={note} onChange={event => setNote(event.target.value)} /></Field>
       <ErrorText message={use.error?.message} />
       <div className="flex flex-wrap justify-end gap-2">

@@ -1,12 +1,14 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 
-import { ErrorBlock, Modal, SegmentedControl } from "../../../components/ui";
+import { ErrorBlock, Field, Modal, SegmentedControl } from "../../../components/ui";
 import { DateBox } from "../../../components/ui/DateBox";
 import { AffectedBookingRow, AffectedBookings } from "./AffectedBookings";
 import { useRoomOutageImpact, useServiceState, type IssueDetail, type ServiceStateResult } from "./repairsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 import { knownZone, typedInstant, unreadableDate } from "../../../lib/format";
 import { StaffListContext } from "../StaffListContext";
@@ -54,6 +56,8 @@ export function ServiceStateDialog({ issue, makerspaceId, onClose }: { issue: Is
   useUnsavedWork(!result && back !== "");
   const room = issue.subject_type === "bookable_space";
   const counted = issue.subject_type === "inventory_product";
+  const units = parseIntegerDraft(quantity, 1);
+  const unitsProblem = counted ? units.error : null;
   return <Modal open title={t`In or out of service`} onClose={onClose}>
     {result ? <div className="grid gap-3">
       <p>{direction === "in" ? t`${ph({ subjectLabel: issue.subject_label })} is back in service.`
@@ -63,9 +67,10 @@ export function ServiceStateDialog({ issue, makerspaceId, onClose }: { issue: Is
       <div className="flex justify-end"><button type="button" className="desk-button-primary" onClick={onClose}>{t`Done`}</button></div>
     </div> : <form className="grid gap-3" onSubmit={event => {
       event.preventDefault();
+      if (unitsProblem) return;
       change.mutate({ subject_type: issue.subject_type, subject_id: issue.subject_id, in_service: direction === "in", issue_id: issue.id,
         reason: reason.trim(), expected_back_at: iso(back, spaceZone), mode,
-        quantity: counted ? Number(quantity) : null }, { onSuccess: setResult });
+        quantity: counted ? units.value : null }, { onSuccess: setResult });
     }}>
       <SegmentedControl label={t`Direction`} value={direction} onChange={setDirection} fullWidth
         options={[{ value: "out", label: t`Out of service` }, { value: "in", label: t`Back in service` }]} />
@@ -77,12 +82,12 @@ export function ServiceStateDialog({ issue, makerspaceId, onClose }: { issue: Is
           options={[{ value: "block", label: t`Block new bookings` }, { value: "warn", label: t`Only warn` }]} /> : null}
         {room && !unreadableDate(back) ? <OutageImpact makerspaceId={makerspaceId} roomId={issue.subject_id} back={back} /> : null}
       </> : null}
-      {counted ? <label className="eyebrow grid gap-1">{t`How many units`}<input className="desk-input" type="number" min="1" step="1" required
-        value={quantity} onChange={event => setQuantity(event.target.value)} /></label> : null}
+      {counted ? <Field label={t`How many units`} error={unitsProblem ?? undefined}><input className="desk-input" type="number" min="1" step="1" required
+        value={shownBoxText(quantity)} onChange={event => setQuantity(boxText(event.target))} /></Field> : null}
       {change.error ? <p role="alert" className="text-sm text-danger">{change.error.message}</p> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
-        <button type="submit" className="desk-button-primary" disabled={change.isPending}>{change.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>
+        <button type="submit" className="desk-button-primary" disabled={change.isPending || unitsProblem !== null}>{change.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>
       </div>
     </form>}
   </Modal>;

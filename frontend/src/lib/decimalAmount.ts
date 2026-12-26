@@ -85,7 +85,8 @@ export function minorToTyped(minor: number | null | undefined, currency: string,
 }
 
 /** The one message for an amount that cannot be read: it shows the expected form (decision 2272). */
-export function amountProblem(currency: string, locale = formatLocale()): string {
+export function amountProblem(currency: string | undefined, locale = formatLocale()): string {
+  if (!currency) return t`Enter an amount like 12.50, without a thousands separator.`;
   const digits = currencyExponent(currency);
   const example = new Intl.NumberFormat(locale, { numberingSystem: "latn", useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(1500);
   return digits ? t`Enter the amount like ${ph({ example })}, without a thousands separator and with no more decimals than the currency has.`

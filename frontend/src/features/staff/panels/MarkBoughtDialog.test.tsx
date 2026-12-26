@@ -80,10 +80,11 @@ it("explains 409 ledger codes and a 403 in plain words", async () => {
   expect(markBoughtError(new StructuredApiError(403, { detail: "nope" }))).toContain("can't record spending");
 });
 
-it.each(["12,5", "1e3", "1.234"])("explains why %s grams cannot be sent (screens-02a-r2 F8)", value => {
+// line-web-04b r6: "12,5" is 12.5 for the shared reader (decision 2326); "1,500" could be a thousand and is refused.
+it.each(["1,500", "1e3", "1.234"])("explains why %s grams cannot be sent (screens-02a-r2 F8)", value => {
   setup({ item: { ...item, source_consumable: 11 } });
   fireEvent.change(screen.getByLabelText("Amount paid"), { target: { value: "900" } });
   fireEvent.change(screen.getByLabelText(/Amount received \(grams\)/), { target: { value } });
-  expect(screen.getByText("Use digits and a point for decimals, for example 12.50.")).toBeInTheDocument();
+  expect(screen.getByText("Enter an amount like 12.50.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Mark bought" })).toBeDisabled();
 });

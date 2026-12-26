@@ -126,12 +126,12 @@ describe("smaller items (screens-02a F22)", () => {
     expect(screen.getByRole("button", { name: "requester" })).toHaveAccessibleDescription("Borrower name");
   });
 
-  it("says why an amount with a comma cannot be saved", () => {
+  it("says why an amount that could be a thousand cannot be saved (decision 2326: 12,50 is read as 12.50)", () => {
     wrap(<MarkBoughtDialog item={{ id: 5, name: "PLA", quantity: 1, status: "ordered" } as unknown as ToBuyItem} makerspaceId={7} vendorsEnabled={false} onClose={vi.fn()} onDone={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Amount paid"), { target: { value: "12,50" } });
-    expect(screen.getByText("Use digits and a point for decimals, for example 12.50.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Amount paid"), { target: { value: "1,250" } });
+    expect(screen.getByText(/without a thousands separator/)).toBeVisible();
     fireEvent.change(screen.getByLabelText("Amount paid"), { target: { value: "12.50" } });
-    expect(screen.queryByText(/Use digits and a point/)).toBeNull();
+    expect(screen.queryByText(/without a thousands separator/)).toBeNull();
   });
 
   it("takes only numbers for batch minutes", () => {

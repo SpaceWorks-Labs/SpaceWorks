@@ -9,6 +9,7 @@ import { invalidateInventoryViews } from "../queryInvalidation";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { inventoryQueryState } from "./inventoryPresentation";
 import { QuantityStepper } from "../QuantityStepper";
+import { typedNumberOrNaN } from "../../../lib/typedNumber";
 import { type Makerspace, useStaffGet } from "./shared";
 import type { ProblemReportsNav } from "./ProblemReportsQueue";
 import { inventoryRefusalText } from "./inventoryRefusals";
@@ -58,7 +59,7 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
   });
   const rows = shelf.data?.results ?? [];
   const link = useCrossLink();
-  const quantity = (item: ShelfItem) => Number(qty[item.id] ?? item.needs_fix_quantity);
+  const quantity = (item: ShelfItem) => typedNumberOrNaN(qty[item.id] ?? String(item.needs_fix_quantity)); // NaN is refused by valid()
   const valid = (item: ShelfItem) => Number.isInteger(quantity(item)) && quantity(item) >= 1 && quantity(item) <= item.needs_fix_quantity;
   // Always the row as it is now. When it left the shelf, or holds less than was typed, the dialog closes and the page says why.
   const scrapRow = rows.find(item => item.id === scrapId);

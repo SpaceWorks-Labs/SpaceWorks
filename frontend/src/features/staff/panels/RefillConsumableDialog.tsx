@@ -6,6 +6,7 @@ import { ErrorText, Field, Modal } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import type { ToBuyItem } from "./ProcurementPanelRows";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { readTypedNumber } from "../../../lib/typedNumber";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /**
@@ -15,17 +16,17 @@ import { useUnsavedWork } from "../../../lib/unsavedWork";
 export function RefillConsumableDialog({ item, onClose, onDone }: { item: ToBuyItem; onClose: () => void; onDone: () => void }) {
   const [amount, setAmount] = useState("");
   useUnsavedWork(amount !== "");
+  const read = readTypedNumber(amount, 2); // grams, by the shared reader (line-web-04b r6)
   const refill = useMutation({
     mutationFn: () => staffRequest<ToBuyItem>(`/procurement/to-buy/${item.id}/refill-consumable`,
-      { method: "POST", body: JSON.stringify({ amount: amount.trim() }) }),
+      { method: "POST", body: JSON.stringify({ amount: read.state === "number" ? read.exact : "" }) }),
     onSuccess: () => { onDone(); onClose(); },
   });
-  const valid = /^\d{1,10}(\.\d{1,2})?$/.test(amount.trim());
-  const ready = valid && Number(amount) > 0;
+  const ready = read.state === "number" && read.value > 0;
   return <Modal open onClose={onClose} title={t`Refill consumable from ${ph({ name: item.name })}`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready) refill.mutate(); }}>
       <p className="text-sm text-muted">{t`Adds what arrived to the machine consumable this request came from. It can only be credited once.`}</p>
-      <Field label={t`Amount received (grams)`} error={amount.trim() && !valid ? t`Use digits and a point for decimals, for example 12.50.` : undefined}><input className="desk-input" inputMode="decimal" required value={amount}
+      <Field label={t`Amount received (grams)`} error={read.state === "unreadable" ? t`Enter an amount like 12.50.` : undefined}><input className="desk-input" inputMode="decimal" required value={amount}
         onChange={event => setAmount(event.target.value)} /></Field>
       <ErrorText message={refill.error?.message} />
       <div className="flex flex-wrap justify-end gap-2">

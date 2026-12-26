@@ -37,17 +37,23 @@ function numberOf(sign: string, exact: string | null): TypedNumber {
  * and refuses more, never rounding them away: "1.000" is a thousand-or-one in a dollar space and is refused, while in a
  * dinar space it is one dinar. Text left as `typedAmount` showed the `stored` amount is that stored amount, always, so
  * a box the person did not touch never shows an error they did not cause ("1,000" dinars in German). Pass `stored`
- * only while the currency is the one it was stored in, and a blank currency is the space's own.
+ * only while the currency is the one it was stored in, and a blank currency is the space's own. When a screen cannot
+ * know the currency (undefined), three decimals are allowed but "1.000" and "1.250", which may be thousands, are refused.
  */
-export function readTypedAmount(raw: string, currency: string, stored?: string | null, locale = formatLocale()): TypedNumber {
+export function readTypedAmount(raw: string, currency: string | undefined, stored?: string | null, locale = formatLocale()): TypedNumber {
   const text = raw.trim();
   if (!text) return { state: "empty" };
+  if (!currency) return stored && text === stored ? numberOf("", stored)
+    : /^-?[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(text) ? { state: "unreadable" } : readTypedNumber(text, 3, locale);
   const [, sign, typed] = /^(-?)(.*)$/s.exec(text)!;
   return numberOf(sign, enteredAmount(leadingZero(typed), sign ? null : stored, currencyExponent(currency), locale));
 }
 
 /** A number box's own text, or nothing when the browser holds text it could not read ("1e", "-", "1,5" in some). */
 export const boxText = (input: HTMLInputElement) => input.validity?.badInput ? "\u0000" : input.value;
+
+/** The text to show in a box that keeps its `boxText`: the mark for unreadable text is never shown. */
+export const shownBoxText = (text: string) => text.replace("\u0000", "");
 
 /** The number in a box, `NaN` while it is empty or unreadable: a draft that holds NaN must never be saved. */
 export const typedNumberOrNaN = (raw: string, decimals = 0, locale?: string) => {

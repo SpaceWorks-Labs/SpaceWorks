@@ -9,6 +9,8 @@ import { consoleSessionHref } from "../../../lib/api/sessionContext";
 import { useTenantPath } from "../../../lib/tenant";
 import { ProcurementReceipts, type ToBuyReceipt } from "./ProcurementReceipts";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { boxText, readTypedAmount, shownBoxText } from "../../../lib/typedNumber";
+import { amountProblem } from "../../../lib/decimalAmount";
 import { formatMoney, milliToMoney, moneyToMilli } from "../../../lib/money";
 
 export type Kind = "hardware" | "printing";
@@ -77,8 +79,10 @@ export function groupProcurementRows(rows: ToBuyItem[]): ProcurementGroup[] {
   });
 }
 
-export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePending, onSave, onDelete, onMove, onReceiptsChanged, updateError, deleteError, onMarkBought }: {
+export function ProcurementRow({ item, spaceCurrency, makerspaceSlug, updatePending, deletePending, onSave, onDelete, onMove, onReceiptsChanged, updateError, deleteError, onMarkBought }: {
   item: ToBuyItem;
+  /** The space's own currency, for a cost that has none yet. */
+  spaceCurrency?: string;
   makerspaceSlug: string;
   updatePending: boolean;
   deletePending: boolean;
@@ -118,6 +122,10 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
     ...(draft.vendor_name !== saved.vendor_name ? { vendor_name: draft.vendor_name } : {}),
     ...(!item.purchase_recorded && draft.actual_unit_cost !== saved.actual_unit_cost ? { actual_unit_cost: draft.actual_unit_cost } : {}),
   };
+  // line-web-04b r6: unreadable text is refused here; before, it reached the server as a cleared cost.
+  const costCurrency = item.actual_currency || spaceCurrency;
+  const cost = readTypedAmount(draft.actual_unit_cost, costCurrency, item.actual_unit_cost, "en-US");
+  const costRefused = changes.actual_unit_cost !== undefined && (cost.state === "unreadable" || (cost.state === "number" && cost.value < 0));
   const estimate = costLabel(item.estimated_unit_cost, item.estimated_currency);
   const actualCurrency = item.actual_currency;
   const actual = costLabel(item.actual_unit_cost, item.actual_currency);
@@ -140,12 +148,12 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
         <p className="text-sm text-muted">{t`Estimated unit cost: ${estimate} · Purchaser: `}{item.purchaser_username ?? t`Unassigned`}</p>
         {item.ordered_at ? <p><Trans>Ordered <RelativeTime date={item.ordered_at} inline /></Trans></p> : null}{item.received_at ? <p><Trans>Received <RelativeTime date={item.received_at} inline /></Trans></p> : null}
         <Field label={t`Vendor for ${ph({ name: item.name })}`}><input className="desk-input" value={draft.vendor_name} onChange={event => setEdits({ ...edits, vendor_name: event.target.value })} /></Field>
-        <Field label={t`Actual unit cost for ${ph({ name: item.name })}`} hint={actualCurrency?.toUpperCase()}><input className="desk-input" type="number" min={0} step="any" disabled={item.purchase_recorded} value={draft.actual_unit_cost} onChange={event => setEdits({ ...edits, actual_unit_cost: event.target.value })} /></Field>
+        <Field label={t`Actual unit cost for ${ph({ name: item.name })}`} hint={actualCurrency?.toUpperCase()} error={costRefused ? amountProblem(costCurrency, "en-US") : undefined}><input className="desk-input" type="number" min={0} step="any" disabled={item.purchase_recorded} value={shownBoxText(draft.actual_unit_cost)} onChange={event => setEdits({ ...edits, actual_unit_cost: boxText(event.target) })} /></Field>
         <Field label={t`Status for ${ph({ name: item.name })}`} hint={moved ? t`Its stock is already in inventory, so the status stays Received.` : recordedHint}><select className="desk-input" disabled={settled} value={draft.status} onChange={event => setEdits({ ...edits, status: event.target.value as ToBuyStatus })}>{statusOptions.filter(status => !received || status === "received" || status === "cancelled").map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></Field>
         <MoveState item={item} makerspaceSlug={makerspaceSlug} />
         <ProcurementReceipts itemId={item.id} receipts={item.receipts ?? []} onChanged={onReceiptsChanged} canDelete={!settled && !received} />
         <ErrorText message={updateError} />
-        {Object.keys(changes).length ? <SettingsActions onDiscard={() => setEdits({})} onSave={() => onSave(changes)} pending={updatePending} /> : null}
+        {Object.keys(changes).length ? <SettingsActions onDiscard={() => setEdits({})} onSave={() => { if (!costRefused) onSave(changes); }} disabled={costRefused} pending={updatePending} /> : null}
       </div>} />
     <ConfirmDialog open={confirmDelete && !settled && !received} error={deleteError ? new Error(deleteError) : undefined} onCancel={() => setConfirmDelete(false)} onConfirm={onDelete} title={t`Delete ${ph({ name: item.name })}?`} message={t`This removes the item and its receipts from the shopping list.`} confirmLabel={t`Delete`} tone="danger" pending={deletePending} />
     <ErrorText message={deleteError || (!open ? updateError : undefined)} />

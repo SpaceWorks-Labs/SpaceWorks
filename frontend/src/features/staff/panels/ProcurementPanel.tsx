@@ -38,6 +38,10 @@ import { AreaOverviewPage } from "../areaOverview/AreaOverviewPage";
 import { procurementRefusalText } from "./inventoryRefusals";
 import { useOperationId } from "../eventProgramme/useOperationId";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, readTypedAmount, shownBoxText, type TypedNumber } from "../../../lib/typedNumber";
+import { amountProblem } from "../../../lib/decimalAmount";
+import { useSpaceCurrency } from "../../../lib/useSpaceCurrency";
 
 type StatusFilter = "all" | ToBuyStatus;
 const ADD_FIELDS = () => ({ name: { id: "tobuy-name", label: t`Item name` }, quantity: { id: "tobuy-quantity", label: t`Quantity` },
@@ -126,19 +130,26 @@ export function ProcurementPanel({
       invalidate();
     },
   });
-  const quantity = Number(form.quantity);
+  // line-web-04b r6: a blank cost is "not known"; unreadable text is refused, never saved as blank, and "1.000" is never one dollar.
+  const { currency } = useSpaceCurrency(makerspace.id, addOpen || Boolean(items.data?.some(item => !item.actual_currency)));
+  const count = parseIntegerDraft(form.quantity, 1, MAX_QUANTITY);
+  const estimated = readTypedAmount(form.estimated_unit_cost, currency, null, "en-US");
+  const actual = readTypedAmount(form.actual_unit_cost, currency, null, "en-US");
+  const costRefused = (read: TypedNumber) => read.state === "unreadable" || (read.state === "number" && read.value < 0);
+  const costProblem = (read: TypedNumber) => costRefused(read) ? amountProblem(currency, "en-US") : undefined;
+  const cost = (read: TypedNumber) => read.state === "number" ? read.value : null;
   const canAdd = !create.isPending && Boolean(form.name.trim()) && (!requiresMachineType || Boolean(form.machine_type))
-    && Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_QUANTITY;
+    && count.value !== null && !costRefused(estimated) && !costRefused(actual);
   const submitNewItem = () => {
     if (!canAdd) return;
     const path = canChooseKind ? `${base}?kind=${form.kind}` : base;
     const body = JSON.stringify({
       name: form.name,
-      quantity,
+      quantity: count.value,
       link: form.link,
-      estimated_unit_cost: form.estimated_unit_cost ? Number(form.estimated_unit_cost) : null,
+      estimated_unit_cost: cost(estimated),
       vendor_name: form.vendor_name,
-      actual_unit_cost: form.actual_unit_cost ? Number(form.actual_unit_cost) : null,
+      actual_unit_cost: cost(actual),
       machine_type: form.machine_type ? Number(form.machine_type) : null,
     });
     create.mutate({ path, body, key: createOperationId([completedCreates.current, path, body]) });
@@ -192,7 +203,7 @@ export function ProcurementPanel({
       { label: t`Spent (received)`, value: costSummary(receivedRows, "actual") }]}
     tabs={[...statusOptions, "all"].map(status => ({ key: status, label: status === "all" ? t`All` : labelStatus(status as ToBuyStatus), href: tabHref(status), count: tabCount(status) }))} activeTab={statusFilter}
     body={{ kind: "rows", rows: <>{shownCount !== undefined && shownCount > rows.length ? <LiveStatus className="text-sm text-muted">{t`Showing the newest ${ph({ rowsCount: rows.length })} of ${shownCount}. Search to find an older item.`}</LiveStatus> : null}{groupProcurementRows(rows).map(group => <section key={group.key} className="grid gap-3"><h2 className="title-section">{group.label}</h2>
-      {group.rows.map(item => <ProcurementRow key={item.id} item={item} makerspaceSlug={makerspace.slug} updatePending={update.isPending && update.variables?.id === item.id} deletePending={remove.isPending && remove.variables === item.id}
+      {group.rows.map(item => <ProcurementRow key={item.id} item={item} spaceCurrency={currency} makerspaceSlug={makerspace.slug} updatePending={update.isPending && update.variables?.id === item.id} deletePending={remove.isPending && remove.variables === item.id}
         onSave={({ actual_unit_cost, ...fields }) => update.mutate({ id: item.id, payload: {
           ...fields,
           ...(actual_unit_cost === undefined ? {} : { actual_unit_cost: actual_unit_cost === "" ? null : Number(actual_unit_cost) }),
@@ -204,11 +215,11 @@ export function ProcurementPanel({
         {/* UX-PRO-FIX-2: a refused add names each field's problem under it, with a focused summary. */}
         <div className="sm:col-span-2"><FormErrorSummary error={create.error} fields={ADD_FIELDS()} /></div>
         <Field label={t`Item name`} className="sm:col-span-2" error={addErrors.name}><input id="tobuy-name" className="desk-input sm:col-span-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Field label={t`Quantity`} error={addErrors.quantity}><input id="tobuy-quantity" className="desk-input" type="number" required min={1} max={MAX_QUANTITY} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></Field>
+        <Field label={t`Quantity`} error={count.error ?? addErrors.quantity}><input id="tobuy-quantity" className="desk-input" type="number" required min={1} max={MAX_QUANTITY} value={shownBoxText(form.quantity)} onChange={(e) => setForm({ ...form, quantity: boxText(e.target) })} /></Field>
         <Field label={t`Link`} optional error={addErrors.link}><input id="tobuy-link" className="desk-input" type="url" value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} /></Field>
-        <Field label={t`Estimated unit cost`} error={addErrors.estimated_unit_cost}><input id="tobuy-estimate" className="desk-input" type="number" min={0} step="any" value={form.estimated_unit_cost} onChange={(e) => setForm({ ...form, estimated_unit_cost: e.target.value })} /></Field>
+        <Field label={t`Estimated unit cost`} error={costProblem(estimated) ?? addErrors.estimated_unit_cost}><input id="tobuy-estimate" className="desk-input" type="number" min={0} step="any" value={shownBoxText(form.estimated_unit_cost)} onChange={(e) => setForm({ ...form, estimated_unit_cost: boxText(e.target) })} /></Field>
         <Field label={t`Vendor`} error={addErrors.vendor_name}><input id="tobuy-vendor" className="desk-input" value={form.vendor_name} onChange={(e) => setForm({ ...form, vendor_name: e.target.value })} /></Field>
-        <Field label={t`Actual unit cost`} error={addErrors.actual_unit_cost}><input id="tobuy-actual" className="desk-input" type="number" min={0} step="any" value={form.actual_unit_cost} onChange={(e) => setForm({ ...form, actual_unit_cost: e.target.value })} /></Field>
+        <Field label={t`Actual unit cost`} error={costProblem(actual) ?? addErrors.actual_unit_cost}><input id="tobuy-actual" className="desk-input" type="number" min={0} step="any" value={shownBoxText(form.actual_unit_cost)} onChange={(e) => setForm({ ...form, actual_unit_cost: boxText(e.target) })} /></Field>
         <label className="eyebrow grid gap-1">
           {t`Machine type`}<select
             className="desk-input"

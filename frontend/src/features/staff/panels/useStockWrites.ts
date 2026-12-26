@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast, toastSession } from "../../../components/ui/toastStore";
 import { staffRequest } from "../../../lib/api";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { adjustPayload, emptyAdjust, type AdjustmentForm, type AdminProduct } from "./InventoryPanelShared";
 import { isStaleCount, LostStockAnswer, useLostStockAnswers, type StockCounts } from "./lostStockAnswer";
 import { tellStockElsewhere } from "./stockNotice";
@@ -87,11 +88,13 @@ export function useStockWrites({ makerspaceId, editing, invalidate, onAdjusted }
   function clearAdjust() { setAdjustForm(emptyAdjust); setAdjustFrom(null); }
   function changeAdjust(next: SetStateAction<AdjustmentForm>) { setAdjustFrom(current => current?.id === editing?.id ? current : editing); setAdjustForm(next); }
   function applyAdjust(item: AdminProduct) { adjust.mutate({ seen: adjustFrom?.id === item.id ? adjustFrom : item, change: adjustPayload(adjustForm) }); }
-  function applyFix() { moveToFix.mutate({ target: fixTarget, quantity: Number(fixQty) || 1 }); }
+  // line-web-04b r6: a whole number the item has on its shelf; an emptied or part number moves nothing, never 1.
+  const fixCount = parseIntegerDraft(fixQty, 1, fixTarget?.available_quantity ?? 0);
+  function applyFix() { if (fixCount.value !== null) moveToFix.mutate({ target: fixTarget, quantity: fixCount.value }); }
   function openFix(item: AdminProduct | null) {
     moveToFix.reset();
     setFixTarget(item);
     setFixQty(!item || item.available_quantity > 0 ? "1" : "0");
   }
-  return { adjustForm, changeAdjust, clearAdjust, adjust, adjustError, applyAdjust, fixTarget, openFix, fixQty, setFixQty, moveToFix, applyFix };
+  return { adjustForm, changeAdjust, clearAdjust, adjust, adjustError, applyAdjust, fixTarget, openFix, fixQty, fixCount, setFixQty, moveToFix, applyFix };
 }

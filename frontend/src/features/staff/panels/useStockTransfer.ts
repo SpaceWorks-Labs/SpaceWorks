@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
+import { typedNumberOrNaN } from "../../../lib/typedNumber";
 import { usePaginatedQuery } from "../../../lib/usePaginatedQuery";
 import { type Makerspace, type Product, useStaffGet } from "./shared";
 import { invalidateContainerViews, invalidateInventoryViews } from "../queryInvalidation";
@@ -103,7 +104,7 @@ export function useStockTransfer({
     destination_container_id: destinationContainerId ? Number(destinationContainerId) : null,
     destination_makerspace_id: isCrossMakerspace ? destinationMakerspaceId : null,
     reason: reason.trim(),
-    lines: lineRows.map(line => ({ product_id: Number(line.productId), quantity: Number(line.quantity) })),
+    lines: lineRows.map(line => ({ product_id: Number(line.productId), quantity: typedNumberOrNaN(line.quantity) })),
   });
 
   const create = useMutation({
@@ -158,7 +159,7 @@ export function useStockTransfer({
 
   const submit = () => {
     if (create.isPending) return;
-    const invalidQuantity = lineRows.some((line) => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1);
+    const invalidQuantity = lineRows.some((line) => !(typedNumberOrNaN(line.quantity) >= 1));
     if (!reason.trim()) setValidationError(t`Reason is required.`);
     else if (!lineRows.length) setValidationError(t`Add at least one transfer line.`);
     else if (lineRows.some((line) => !line.productId)) setValidationError(t`Choose a product for every line.`);

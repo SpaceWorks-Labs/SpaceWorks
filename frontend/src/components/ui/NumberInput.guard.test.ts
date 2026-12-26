@@ -59,7 +59,6 @@ const REVIEWED_TEXT_BOXES: Record<string, string> = {
   "features/spaceDisplay/DisplayConfigFields.tsx": "within(...) needs 10-600 and 5-120, so a blank (0) is refused",
   "features/staff/QuantityStepper.tsx": "reads its value with typedNumberOrNaN (empty or unreadable is NaN); each caller is listed in STEPPER_CALLERS",
   "features/staff/eventCredentials/designer/PageAndSample.tsx": "valid needs 100-420; a blank reverts on blur",
-  "features/staff/panels/LinkedConsumableUse.tsx": "begin() refuses an amount below 1",
   "features/staff/platformSpaces/ScheduleDialog.tsx": "canSubmit needs grace days of 1 or more",
 };
 
@@ -104,6 +103,9 @@ function braced(source: string, from: number): string {
 }
 const attribute = (tag: string, name: string) => { const at = tag.search(new RegExp(`\\s${name}=\\{`)); return at < 0 ? null : braced(tag, tag.indexOf("{", at)); };
 const RAW_IN_HANDLER = /\b(?:Number|parseInt|parseFloat)\(\s*[\w.]*(?:target|currentTarget)\.value|\.valueAsNumber|(?:^|[^\w)\].])\+\s*\w+\.(?:target|currentTarget)\.value/;
+/** The value a box is bound to, without what only changes how it is shown (line-web-04b r6): a conversion of `x` still counts
+ * when the box shows `shownBoxText(x)`, `x.replace("\u0000", "")` or `x ?? ""`. */
+const shownValue = (bound: string) => bound.replace(/^shownBoxText\((.*)\)$/s, "$1").replace(/\.replace\("\\u0000", ""\)$/, "").replace(/\s*\?\?\s*(?:""|'')$/, "").trim();
 const DEFAULT_IN_HANDLER = /(?:\|\||\?\?)\s*(?:0|"0"|'0')(?![\w.])/;
 
 /**
@@ -126,8 +128,9 @@ export function unreadNumberBoxes(source: string): { line: number; key: string }
     const handler = attribute(tag, "onChange") ?? attribute(tag, "onValueChange") ?? "";
     const bound = (attribute(tag, "value") ?? "").trim();
     let converted = RAW_IN_HANDLER.test(handler) || DEFAULT_IN_HANDLER.test(handler);
-    if (!converted && /^[\w.[\]]+$/.test(bound)) {
-      const x = escape(bound);
+    const plain = shownValue(bound);
+    if (!converted && /^[\w.[\]]+$/.test(plain)) {
+      const x = escape(plain);
       converted = new RegExp(`\\b(?:Number|parseInt|parseFloat)\\(\\s*${x}(?![\\w.[])|(?:^|[^\\w)\\].])\\+${x}(?![\\w.[])|${x}(?:\\.trim\\(\\))?\\)?\\s*(?:\\|\\||\\?\\?)\\s*(?:0|"0"|'0')(?![\\w.])`, "m").test(source);
     }
     if (converted) found.push({ line: source.slice(0, match.index).split("\n").length, key: bound });
@@ -170,11 +173,6 @@ const OPEN_FOR_REVIEW: Record<string, string> = {
   "features/staff/mentorDesk/VolunteerManager.tsx#minutes": "value converted elsewhere",
   "features/staff/notificationDestinations/RotateSigningSecret.tsx#grace": "value converted elsewhere",
   "features/staff/OrganizationHoursBankEditor.tsx#hours": "value converted elsewhere",
-  "features/staff/panels/Categories.tsx#form.display_order": "value converted elsewhere",
-  "features/staff/panels/ConsumablesPanel.tsx#quantity": "value converted elsewhere",
-  "features/staff/panels/InventoryWorkspace.tsx#toBuyQty": "value converted elsewhere",
-  "features/staff/panels/InventoryWorkspace.tsx#stock.fixQty": "value converted elsewhere",
-  "features/staff/panels/LinkedConsumableUse.tsx#quantity": "value converted elsewhere",
   "features/staff/panels/machine/adapters/ShelfWalk.tsx#seconds": "handler converts",
   "features/staff/panels/machine/BatchDialogs.tsx#plan.estimated_minutes": "value converted elsewhere",
   "features/staff/panels/machine/BatchDialogs.tsx#minutes": "value converted elsewhere",
@@ -189,15 +187,7 @@ const OPEN_FOR_REVIEW: Record<string, string> = {
   "features/staff/panels/machine/typeWizard/IntakeFieldsEditor.tsx#row.max ?? \"\"": "handler converts",
   "features/staff/panels/machine/typeWizard/SpecMaintenance.tsx#Number.isNaN(item.interval) ? \"\" : item.interval": "handler converts",
   "features/staff/panels/machine/typeWizard/SpecSections.tsx#value ?? \"\"": "handler converts",
-  "features/staff/panels/MarkBoughtDialog.tsx#form.amount": "value converted elsewhere",
-  "features/staff/panels/MarkBoughtDialog.tsx#form.refill_amount": "value converted elsewhere",
-  "features/staff/panels/OperationsReports.tsx#months": "value converted elsewhere",
-  "features/staff/panels/ProcurementPanel.tsx#form.quantity": "value converted elsewhere",
-  "features/staff/panels/ProcurementPanel.tsx#form.estimated_unit_cost": "value converted elsewhere",
-  "features/staff/panels/ProcurementPanel.tsx#form.actual_unit_cost": "value converted elsewhere",
-  "features/staff/panels/RefillConsumableDialog.tsx#amount": "value converted elsewhere",
-  "features/staff/panels/ScannerUnknownCode.tsx#quantity": "value converted elsewhere",
-  "features/staff/panels/StocktakeDiscipline.tsx#draft.variance_threshold ?? \"\"": "handler converts",
+  "features/staff/panels/ProblemReportCard.tsx#quantities[item.id] ?? \"\"": "value converted elsewhere",
   "features/staff/platformConsole/offsite/OffsiteDestinationForm.tsx#form.retention_days": "value converted elsewhere",
   "features/staff/platformParity/DrillSettingsForm.tsx#days": "value converted elsewhere",
   "features/staff/platformSpaces/BillingSettingsSection.tsx#grace": "value converted elsewhere",
@@ -205,7 +195,6 @@ const OPEN_FOR_REVIEW: Record<string, string> = {
   "features/staff/platformSpaces/InvoiceDialogs.tsx#form.amount": "value converted elsewhere",
   "features/staff/platformSpaces/ScheduleDialog.tsx#grace": "value converted elsewhere",
   "features/staff/PlatformStripeConnectPanel.tsx#feeBps": "value converted elsewhere",
-  "features/staff/repairs/ServiceStateDialog.tsx#quantity": "value converted elsewhere",
   "features/staff/security/SecurityValueControl.tsx#draft": "value converted elsewhere",
   "features/staff/shop/ShopBundleParts.tsx#part.quantity": "handler converts",
   "features/staff/shop/ShopStockDialog.tsx#value": "value converted elsewhere",
@@ -224,6 +213,12 @@ it("r4: the guard flags the old day pass, filament, opening balance and refund f
   expect(unreadNumberBoxes(`<input type="number" value={n} onChange={e => set(e.target.value)} />; send(n ?? 0)`)).toHaveLength(1);
   expect(unreadNumberBoxes(`<input inputMode="decimal" value={draft.amount} onChange={e => set(e.target.value)} />; enteredAmount(draft.amount, stored, 2)`)).toEqual([]);
   expect(unreadNumberBoxes(`<input type="number" value={n} onChange={e => set(numberFromInput(boxText(e.target)))} />`)).toEqual([]);
+});
+
+it("r6: a box that shows its text without the unreadable mark is still checked for conversions", () => {
+  expect(unreadNumberBoxes(`<input type="number" value={shownBoxText(form.days)} onChange={e => set(boxText(e.target))} />; send(Number(form.days))`)).toHaveLength(1);
+  expect(unreadNumberBoxes(`<input type="number" value={days.replace("\\u0000", "")} onChange={e => set(boxText(e.target))} />; send(Number(days) || 0)`)).toHaveLength(1);
+  expect(unreadNumberBoxes(`<input type="number" value={shownBoxText(days)} onChange={e => set(boxText(e.target))} />; send(parseIntegerDraft(days, 1).value)`)).toEqual([]);
 });
 
 it("r4: every number box reads typed text through lib/typedNumber.ts (decision 2326)", () => {
@@ -249,13 +244,13 @@ const STEPPER_CALLERS: Record<string, string> = {
   "features/staff/DirectLoanReturnModal.tsx": "updateQty holds NaN (typedNumberOrNaN) and itemsValid refuses it",
   "features/staff/handover/DirectHandoverWizard.tsx": "OPEN (r5): not yet reviewed",
   "features/staff/handover/HandoverItems.tsx": "an empty box is held as NaN and the resolutions check refuses it",
-  "features/staff/panels/InventoryWorkspace.tsx": "OPEN (r5): toBuyQty and stock.fixQty are in OPEN_FOR_REVIEW",
-  "features/staff/panels/NeedsFixShelf.tsx": "OPEN (r5): not yet reviewed",
+  "features/staff/panels/InventoryWorkspace.tsx": "parseIntegerDraft reads both counts; an empty one disables Add and Move to fix (r6)",
+  "features/staff/panels/NeedsFixShelf.tsx": "typedNumberOrNaN; valid() refuses NaN, so Repaired and Scrap stay disabled (r6)",
   "features/staff/panels/QueuesAcceptModal.tsx": "an empty line is held as NaN and blocks Accept",
   "features/staff/panels/QueuesAssignIssueModal.tsx": "issue and broken counts are held as NaN and submitAssign refuses them",
   "features/staff/panels/QueuesReturnRequestModal.tsx": "counts are held as NaN; submitReturn refuses one on any line before lines with nothing to resolve are left out (r5 F1)",
   "features/staff/panels/StocktakeCountSection.tsx": "parseIntegerDraft names an empty count at the box and canSave refuses it",
-  "features/staff/panels/StockTransferPanel.tsx": "OPEN (r5): not yet reviewed",
+  "features/staff/panels/StockTransferPanel.tsx": "typedNumberOrNaN in useStockTransfer; submit refuses a line that is not a whole number of 1 or more (r6)",
 };
 
 it("r4: every QuantityStepper caller is listed with its reason", () => {

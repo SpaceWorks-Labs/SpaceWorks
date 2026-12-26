@@ -29,6 +29,7 @@ import { useAreaPaymentsDrawer } from "../areaPayments/useAreaPaymentsDrawer";
 import { MakerspaceLoanPolicySettings } from "../MakerspaceLoanPolicySettings";
 import { LoanReservationPolicySettings } from "../LoanReservationPolicySettings";
 import { fieldErrors, isVersionConflict } from "../../../lib/api/errors";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { inventoryRefusalText } from "./inventoryRefusals";
 import { categoryResults, type CategoryListResponse, type Makerspace, useStaffGet } from "./shared";
 import { allowancesKey, useLimitReached } from "../allowances/allowancesApi";
@@ -60,6 +61,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
   const [editSnapshot, setEditSnapshot] = useState<AdminProduct | null>(null);
   const [toBuyTarget, setToBuyTarget] = useState<AdminProduct | null>(null);
   const [toBuyQty, setToBuyQty] = useState("1");
+  const buyCount = parseIntegerDraft(toBuyQty, 1); // line-web-04b r6: emptied or unreadable is refused, never 1
   const [toBuyMessage, setToBuyMessage] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   // The loan policy (loan period, renewals, limits) belongs to the Inventory Manager, not only the Space Manager.
@@ -143,9 +145,10 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
       if (!toBuyTarget) {
         return Promise.reject(new Error(t`Select an item first.`));
       }
+      if (buyCount.value === null) return Promise.reject(new Error(buyCount.error ?? ""));
       return staffRequest(`/procurement/makerspace/${makerspace.id}/to-buy`, {
         method: "POST",
-        body: JSON.stringify({ name: toBuyTarget.name, quantity: Number(toBuyQty) || 1, link: "", estimated_unit_cost: "" }),
+        body: JSON.stringify({ name: toBuyTarget.name, quantity: buyCount.value, link: "", estimated_unit_cost: "" }),
       });
     },
     onSuccess: () => {
@@ -224,19 +227,19 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
         onConverted={converted => { setEditing(converted); keepDraft(converted); setForm(current => ({ ...current, tracking_mode: converted.tracking_mode })); toast(converted.tracking_mode === "individual" ? t`${ph({ convertedName: converted.name })} is now tracked as individual units.` : t`${ph({ convertedName: converted.name })} is now tracked as a count.`); }} onArchive={() => { archive.mutate(editing); closeEdit(); }}
         adjustForm={stock.adjustForm} setAdjustForm={stock.changeAdjust} adjustPending={stock.adjust.isPending} adjustError={inventoryRefusalText(stock.adjustError)} onAdjust={() => stock.applyAdjust(editing)} invalidate={invalidate} /> : itemId ? <DetailLayout presentation="drawer" open onClose={closeEdit} title={t`Inventory item`} state={inventoryQueryState(linkedItem, "this item")} isEmpty={!linkedItem.data?.results.length} empty={{ message: t`This item isn't available in this makerspace. Close this drawer to return to inventory.` }} main={null} /> : null}
       {canUseToBuy ? (
-        <Modal open={Boolean(toBuyTarget)} onClose={() => setToBuyTarget(null)} title={t`Add to To buy`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={toBuy.isPending} onClick={() => setToBuyTarget(null)}>{t`Cancel`}</button><button className="desk-button-primary" type="button" disabled={toBuy.isPending} onClick={() => toBuy.mutate()}>{toBuy.isPending ? t`Adding…` : t`Add`}</button></div>}>
+        <Modal open={Boolean(toBuyTarget)} onClose={() => setToBuyTarget(null)} title={t`Add to To buy`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={toBuy.isPending} onClick={() => setToBuyTarget(null)}>{t`Cancel`}</button><button className="desk-button-primary" type="button" disabled={toBuy.isPending || buyCount.value === null} onClick={() => toBuy.mutate()}>{toBuy.isPending ? t`Adding…` : t`Add`}</button></div>}>
           <div className="grid gap-3 text-sm">
             <p className="font-semibold text-ink">{toBuyTarget?.name}</p>
-            <Field label={t`Quantity`}><QuantityStepper label={t`quantity`} min={1} value={toBuyQty} onValueChange={setToBuyQty} /></Field>
+            <Field label={t`Quantity`} error={buyCount.error ?? undefined}><QuantityStepper label={t`quantity`} min={1} value={toBuyQty} onValueChange={setToBuyQty} /></Field>
             <ErrorText message={toBuy.error?.message} />
           </div>
         </Modal>
       ) : null}
-      <Modal open={Boolean(stock.fixTarget)} busy={stock.moveToFix.isPending} onClose={() => stock.openFix(null)} title={t`Move to repair shelf`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={stock.moveToFix.isPending} onClick={() => stock.openFix(null)}>{t`Cancel`}</button><button className="desk-button-warn" type="button" disabled={stock.moveToFix.isPending || !stock.fixTarget || Number(stock.fixQty) < 1 || Number(stock.fixQty) > (stock.fixTarget?.available_quantity ?? 0)} onClick={() => stock.applyFix()}>{stock.moveToFix.isPending ? t`Moving…` : t`Move to repair shelf`}</button></div>}>
+      <Modal open={Boolean(stock.fixTarget)} busy={stock.moveToFix.isPending} onClose={() => stock.openFix(null)} title={t`Move to repair shelf`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={stock.moveToFix.isPending} onClick={() => stock.openFix(null)}>{t`Cancel`}</button><button className="desk-button-warn" type="button" disabled={stock.moveToFix.isPending || !stock.fixTarget || stock.fixCount.value === null} onClick={() => stock.applyFix()}>{stock.moveToFix.isPending ? t`Moving…` : t`Move to repair shelf`}</button></div>}>
         <div className="grid gap-3 text-sm">
           <p className="font-semibold text-ink">{stock.fixTarget?.name}</p>
           <p className="text-muted">{t`Move available units out of circulation for repair.`}</p>
-          <Field label={t`Quantity (${ph({ availableQuantity: stock.fixTarget?.available_quantity ?? 0 })} available)`}><QuantityStepper label={t`quantity`} min={1} max={stock.fixTarget?.available_quantity ?? 1} value={stock.fixQty} onValueChange={stock.setFixQty} /></Field>
+          <Field label={t`Quantity (${ph({ availableQuantity: stock.fixTarget?.available_quantity ?? 0 })} available)`} error={stock.fixTarget?.available_quantity ? stock.fixCount.error ?? undefined : undefined}><QuantityStepper label={t`quantity`} min={1} max={stock.fixTarget?.available_quantity ?? 1} value={stock.fixQty} onValueChange={stock.setFixQty} /></Field>
           <ErrorText message={inventoryRefusalText(stock.moveToFix.error)} />
         </div>
       </Modal>

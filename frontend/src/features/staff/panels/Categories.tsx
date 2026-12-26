@@ -10,6 +10,8 @@ import { ConfirmDialog, DataTable, Field, Modal, OverflowMenu } from "../../../c
 import type { DataTableColumn } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { placeFieldErrors } from "../../../lib/api/errors";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText, typedNumberOrNaN } from "../../../lib/typedNumber";
 import { categoryResults, type Category, type CategoryListResponse, type Makerspace, useStaffGet } from "./shared";
 import { invalidatePublicInventory } from "../queryInvalidation";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -32,7 +34,7 @@ function categoryPayload(form: CategoryForm, includeSlug: boolean) {
   return {
     name: form.name.trim(),
     ...(includeSlug && form.slug.trim() ? { slug: form.slug.trim() } : {}),
-    ...(form.display_order ? { display_order: Number(form.display_order) } : {}),
+    ...(form.display_order ? { display_order: typedNumberOrNaN(form.display_order) } : {}),
     icon: form.icon.trim(),
   };
 }
@@ -93,6 +95,9 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
   const rows = categoryResults(categories.data);
   // UX-B: an Add 400 sits on the field it names; anything else stays in the alert.
   const createPlaced = placeFieldErrors(create.error, ["name", "slug", "display_order", "icon"]);
+  // line-web-04b r6: a new category may leave its order blank (the server's own); a saved order is changed only by a clear number.
+  const orderProblem = form.display_order ? parseIntegerDraft(form.display_order, 0).error : null;
+  const editOrderProblem = parseIntegerDraft(editForm.display_order, 0).error;
   const startEdit = (category: Category) => {
     setEditingId(category.id);
     setEditForm({
@@ -126,13 +131,16 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
       sortable: true,
       render: (category) =>
         editingId === category.id ? (
-          <input
+          <span className="grid gap-1"><input
             className="desk-input w-24"
             aria-label={t`Order for ${ph({ categoryName: category.name })}`}
             type="number"
-            value={editForm.display_order}
-            onChange={(event) => setEditForm((current) => ({ ...current, display_order: event.target.value }))}
-          />
+            min={0}
+            aria-invalid={editOrderProblem ? true : undefined}
+            aria-describedby={editOrderProblem ? "category-order-error" : undefined}
+            value={shownBoxText(editForm.display_order)}
+            onChange={(event) => { const text = boxText(event.target); setEditForm((current) => ({ ...current, display_order: text })); }}
+          />{editOrderProblem ? <span id="category-order-error" className="text-xs text-danger">{editOrderProblem}</span> : null}</span>
         ) : (
           category.display_order
         ),
@@ -166,7 +174,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
             <button
               className="desk-button-primary"
               type="button"
-              disabled={!editForm.name.trim() || update.isPending}
+              disabled={!editForm.name.trim() || editOrderProblem !== null || update.isPending}
               onClick={() => update.mutate(category)}
             >
               {update.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}
@@ -188,9 +196,9 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
         <div className="grid gap-4">
           <Field label={t`Name`} error={createPlaced.on("name")}><input className="desk-input" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} /></Field>
           <Field label={t`Slug`} error={createPlaced.on("slug")}><input className="desk-input" placeholder={t`auto from name`} value={form.slug} onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value }))} /></Field>
-          <Field label={t`Order`} error={createPlaced.on("display_order")}><input className="desk-input" type="number" value={form.display_order} onChange={(event) => setForm((current) => ({ ...current, display_order: event.target.value }))} /></Field>
+          <Field label={t`Order`} error={orderProblem ?? createPlaced.on("display_order")}><input className="desk-input" type="number" min={0} value={shownBoxText(form.display_order)} onChange={(event) => { const text = boxText(event.target); setForm((current) => ({ ...current, display_order: text })); }} /></Field>
           <Field label={t`Icon`} error={createPlaced.on("icon")}><input className="desk-input" value={form.icon} onChange={(event) => setForm((current) => ({ ...current, icon: event.target.value }))} /></Field>
-          <button className="desk-button-primary" type="button" disabled={!form.name.trim() || create.isPending} onClick={() => create.mutate()}>
+          <button className="desk-button-primary" type="button" disabled={!form.name.trim() || orderProblem !== null || create.isPending} onClick={() => create.mutate()}>
             {create.isPending ? <><BoxArt size={16} mono />{t`Adding…`}</> : t`Add category`}
           </button>
         </div>

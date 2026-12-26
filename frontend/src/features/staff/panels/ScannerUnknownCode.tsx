@@ -8,6 +8,9 @@ import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { rows, type ListResponse, type Rebound, type ResolveTarget } from "./ScannerPanelTypes";
 import { type Makerspace, type Product, useStaffGet } from "./shared";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { Field } from "../../../components/ui";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 import { SearchField } from "../../../components/ui/SearchField";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -67,7 +70,7 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
   const choice = !product ? "" : !individual ? product.name : unitId === NEW_UNIT ? (newTag.trim() ? t`${ph({ productName: product.name })} - new unit ${ph({ newTag: newTag.trim() })}` : "") : unit ? `${product.name} - ${unit.asset_tag}` : "";
   const linkBody = (): LinkBody => !individual ? { product_id: Number(productId) }
     : unitId === NEW_UNIT ? { create_asset: { product_id: Number(productId), asset_tag: newTag.trim() } } : { asset_id: Number(unitId) };
-  const total = Math.max(1, Number(quantity) || 1);
+  const { value: total, error: totalProblem } = parseIntegerDraft(quantity, 1); // line-web-04b r6: emptied is refused, never 1
 
   return <section aria-label={t`Unrecognized QR code`} className="mt-4 grid gap-3 rounded-md border border-line bg-surface p-3 text-sm">
     <h3 className="title-section">{t`This QR code isn't linked to anything yet`}</h3>
@@ -85,15 +88,14 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
     </div> : null}
     {mode === "create" ? <form className="grid gap-2" onSubmit={(event) => {
       event.preventDefault();
-      if (name.trim()) link.mutate({ create_product: { name: name.trim(), total_quantity: total, available_quantity: total, tracking_mode: "quantity" } });
+      if (name.trim() && total !== null) link.mutate({ create_product: { name: name.trim(), total_quantity: total, available_quantity: total, tracking_mode: "quantity" } });
     }}>
       <label className="grid gap-1"><span className="eyebrow">{t`Item name`}</span>
         <input className="desk-input" value={name} required onChange={(event) => setName(event.target.value)} /></label>
-      <label className="grid gap-1"><span className="eyebrow">{t`Quantity`}</span>
-        <input className="desk-input" type="number" min={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label>
+      <Field label={t`Quantity`} error={totalProblem ?? undefined}><input className="desk-input" type="number" min={1} required value={shownBoxText(quantity)} onChange={(event) => setQuantity(boxText(event.target))} /></Field>
       <p className="text-xs text-muted">{t`The scanned code is linked when the item is saved.`}</p>
       <div className="desk-actions flex flex-wrap gap-2">
-        <button className="desk-button" type="submit" disabled={link.isPending || !name.trim()}>{link.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save item and link code`}</button>
+        <button className="desk-button" type="submit" disabled={link.isPending || !name.trim() || total === null}>{link.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save item and link code`}</button>
         <button className="desk-button-ghost" type="button" onClick={() => setMode("choose")}>{t`Back`}</button>
       </div>
     </form> : null}

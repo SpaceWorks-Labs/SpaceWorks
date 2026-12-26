@@ -4,7 +4,9 @@ import { ReportSelectionProvider } from "./OperationsReportSelection";
 import { useMemo, useEffect, useState } from "react";
 
 import { OperationsReportExports, useOperationsReportExport } from "./OperationsReportExports";
-import { SegmentedControl } from "../../../components/ui";
+import { Field, SegmentedControl } from "../../../components/ui";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 import { DetailLayout } from "../../../components/layouts";
 import { OperationsReportNavigation, OperationsReportPicker } from "./OperationsReportNavigation";
 import { ReportSchedules } from "./ReportSchedules";
@@ -48,7 +50,11 @@ export function OperationsReports({
   const [query, setQuery] = useState("");
   // `?group=<module group>` is how the "Reports" link inside a module area lands on that module's reports.
   const [group, setGroup] = useState(() => new URLSearchParams(window.location.search).get("group") ?? "");
+  // line-web-04b r6: the reports use the last clear number; text that is no number is refused beside the box, never read as "blank".
   const [months, setMonths] = useState("");
+  const [monthsText, setMonthsText] = useState("");
+  const monthsProblem = monthsText ? parseIntegerDraft(monthsText, 1, 120).error : null;
+  const typeMonths = (text: string) => { setMonthsText(text); if (!text || !parseIntegerDraft(text, 1, 120).error) setMonths(text); };
   const [paymentStatus, setPaymentStatus] = useState("");
   const [paymentSubject, setPaymentSubject] = useState("");
   const aggregate = isSuperadmin && allMakerspaces;
@@ -94,7 +100,7 @@ export function OperationsReports({
     setRangePreset("custom");
     setStartDate(state.filters.start ?? ""); setEndDate(state.filters.end ?? "");
     setSelectedReport(state.report_key); setGrain(state.grain); setColumns(state.columns);
-    setMonths(state.filters.months ? String(state.filters.months) : "");
+    typeMonths(state.filters.months ? String(state.filters.months) : "");
     setPaymentStatus(state.filters.status ?? ""); setPaymentSubject(state.filters.subject_type ?? "");
   };
 
@@ -173,7 +179,7 @@ export function OperationsReports({
           <p>{isRetryable(catalog.error) ? t`Couldn't load reports. Try again.${ph({ error: catalog.error instanceof Error && catalog.error.message ? ` ${catalog.error.message}` : "" })}` : (catalog.error instanceof Error ? catalog.error.message : t`This content is no longer available for your access.`)}</p>
           {isRetryable(catalog.error) ? <button type="button" className="desk-button" onClick={() => void catalog.refetch()}>{t`Retry`}</button> : null}
         </div> : null}
-        {selectedReport === "member-retention" ? <label className="eyebrow grid gap-1 mt-3">{t`Retention months (blank: 3, 6, 12)`}<input className="desk-input" type="number" min={1} max={120} value={months} onChange={(event) => setMonths(event.target.value)} /></label> : null}
+        {selectedReport === "member-retention" ? <div className="mt-3"><Field label={t`Retention months (blank: 3, 6, 12)`} error={monthsProblem ?? undefined}><input className="desk-input" type="number" min={1} max={120} value={shownBoxText(monthsText)} onChange={(event) => typeMonths(boxText(event.target))} /></Field></div> : null}
         {selectedReport === "payment-reconciliation" ? <div className="flex flex-wrap gap-2 mt-3">
           <label className="eyebrow grid gap-1">{t`Report payment status`}<select className="desk-input max-w-full" value={paymentStatus} onChange={(event) => setPaymentStatus(event.target.value)}><option value="">{t`All statuses`}</option>{PAYMENT_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="eyebrow grid gap-1">{t`Report charge type`}<select className="desk-input max-w-full" value={paymentSubject} onChange={(event) => setPaymentSubject(event.target.value)}><option value="">{t`All types`}</option>{PAYMENT_SUBJECTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

@@ -115,14 +115,14 @@ def cancel_transfer(registration, *, actor):
 
 def send_offer(transfer, token):
     from apps.operations.notifications_p2 import direct_mail_unless_routed
-    from apps.makerspaces.local_time import to_local
+    from apps.makerspaces.local_time import clock_text
     event, space = transfer.registration.event, transfer.makerspace
     sender = transfer.from_member.display_name or transfer.from_member.get_full_name() or gettext("Someone")
     text = gettext("{sender} wants to pass their ticket for {title} at {space} to you.\n"
                    "Sign in or create your account with this email address, then accept it here:\n"
                    "{url}\nThe offer ends on {date}.\n").format(
         sender=sender, title=event.title, space=space.name, url=accept_url(token, space),
-        date=f"{to_local(space, transfer.expires_at):%d %b %Y}")
+        date=clock_text(event.timezone_name, transfer.expires_at))  # it can end in the middle of a day
     direct_mail_unless_routed(space=space, source_kind="events.ticket_transfer", row=transfer,
                               revision=transfer.token_digest[:16], event="ticket_transfer_received", owner=None,
                               to_email=transfer.to_email, subject=gettext('A ticket to {title} for you').format(title=event.title), text=text,

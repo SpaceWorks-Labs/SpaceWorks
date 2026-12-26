@@ -67,7 +67,7 @@ SITES = (
     ('apps/events/staged_forms/notices.py::enqueue_warning_locked', ('3188bcba67fc9b9938b59e3c00b7e577b192f6f31333f7397b7fe74e776cf649', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/staged_forms/rsvp_reminders.py::dispatch', ('c8b859187b2a6392ef10c70df1c5926d3c0f5e69ce1e42150437f0d6dd029e9e', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/submissions/notifications.py::enqueue_locked', ('c0fc4440172f83a541dd21a33da5c1167f3700664eadb904bdce149f5b2cd5bf', ('apps.integrations.notification_outbox.emit',))),
-    ('apps/events/transfers.py::send_offer', ('64058eed8e0105e4e472004d387be1b69b6edcadb737395ae4c6b9579c5fa7fc', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),
+    ('apps/events/transfers.py::send_offer', ('74f338ad17ae076dfb063fff4295a5df0b378e76da5fd991687641513b36090c', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),
     ('apps/events/views_calendar_feeds_r2.py::_require_personal_surface', ('0f74c5387c054c73bf175203db2b568857a5e6c4f9f68d56048e1b7af351ca4b', ('apps.notifications.models_inbox.NotificationInboxRow.objects.all',))),
     ('apps/hardware_requests/notification_outcome_contact.py::notify', ('b6451c571de58431d8213a2aa80e95c52e9de407ef9fa7cb0d8e0886bbafa914', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/hardware_requests/notifications_p2.py::fanout', ('f7f7ac6c83a3c962d969e2a2b55c8f2ae741f55b57ca8a90ffc6944a599bfc04', ('apps.integrations.notification_outbox.emit', 'apps.integrations.notification_outbox.emit'))),

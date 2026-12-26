@@ -8,6 +8,8 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace as NS
 from zoneinfo import ZoneInfo
 
+from django.utils.formats import date_format
+
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_el_02_census_D04 import NY, edges, stamp
 from tests.census.round11_el_03_census_D04 import swap
@@ -68,11 +70,12 @@ def cancelled_ticket_offer(case, invoke, patch):
     swap(patch, "apps.operations.notifications_p2", direct_mail_unless_routed=lambda **kwargs: sent.update(kwargs))
     swap(patch, "apps.events.transfers", accept_url=lambda token, space: "/accept")
     for at, day in day_edges(case):
-        transfer = NS(registration=NS(event=NS(title="Show")), makerspace=named_space(case), expires_at=at,
+        transfer = NS(registration=NS(event=NS(title="Show", timezone_name="America/Los_Angeles")), makerspace=named_space(case), expires_at=at,
                       from_member=NS(display_name="Ada", get_full_name=lambda: "Ada L"), token_digest="d" * 20,
                       to_email="to@example.test")
         invoke(transfer, "token")
-        assert f"The offer ends on {day:%d %b %Y}." in sent["text"], at
+        there = at.astimezone(ZoneInfo("America/Los_Angeles"))
+        assert f"The offer ends on {date_format(there, 'DATETIME_FORMAT')} {there:%Z}." in sent["text"], at
 
 
 def certificate_public(case, invoke, patch):

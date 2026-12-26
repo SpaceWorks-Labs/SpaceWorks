@@ -67,6 +67,22 @@ PRODUCTION_ALLOWLIST = {
         "The LogEntry signal appends an audit receipt for an already authorized control action.",
     ("devices/services_integration_reports.py", "_record_gated_refusal", "INSERT", AUDIT_TABLE):
         "Append-only security receipt for an already refused report; a source freeze is itself a refusal.",
+    **{
+        (path, function, "INSERT", AUDIT_TABLE):
+            "The receipt of finished work reaches a space that was paused or archived meanwhile (core/closing_receipt)."
+        for path, function in (("makerspaces/member_register_bulk.py", "_record_summary"),
+                               ("makerspaces/membership_admission_bulk.py", "_record_summary"),
+                               ("integrations/mail_providers/probe_space.py", "_record_probe"))
+    },
+    ("accounts/services_tokens.py", "revoke_device_grant", "UPDATE", "integrations_pushdevice"):
+        "Signing a device out ends its notifications, also while one of the person's spaces is stopped or moved.",
+    ("accounts/credential_revocation_helpers.py", "revoke_authentication", "UPDATE", "integrations_pushdevice"):
+        "Ending every session ends the notifications of those devices, also while a space is stopped or moved.",
+    **{
+        ("managed_hosting/extra_payments.py", function, "INSERT", AUDIT_TABLE):
+            "The platform gives back a hosting payment it holds; the receipt is owed to a paused space as well."
+        for function in ("refund_extra_payment", "_finish")
+    },
     ("payments/services_refunds.py", "_record_unknown_outcome", "INSERT", AUDIT_TABLE):
         "An already dispatched refund may have moved money; reconciliation needs the receipt during quiescence.",
     ("accounts/pii_access.py", "_open", "INSERT", "accounts_platformpiiaccessgrant"):
@@ -83,7 +99,7 @@ PRODUCTION_ALLOWLIST = {
         "Records the invitation that securing an account ended in the same locked transaction.",
     **{
         ("accounts/security_not_me_links.py", "_revoke", "UPDATE", table):
-            "Securing an account ends what it left behind; a space that is being moved must not keep the way in open."
+            "Securing an account ends what it left behind. A space being moved may refuse: logged, and that row stays."
         for table in (
             "events_membercalendarfeed", "events_personalcalendarfeed", "bookings_bookingcalendarfeed",
             "maintenance_maintenancecalendarfeed", "notifications_browseralertsubscription",
@@ -122,6 +138,45 @@ PRODUCTION_ALLOWLIST = {
     },
     ("tenant_migration/views_selfhost_moves_platform.py", "get", "INSERT", AUDIT_TABLE):
         "The signed archive download appends a source-only receipt while the source is quiesced.",
+    ("tenant_migration/selfhost_move.py", "decide", "UPDATE", "tenant_migration_selfhostmoverequest"):
+        "The platform's answer to a move request is source-only coordination, omitted from the export.",
+    ("tenant_migration/selfhost_move.py", "discard_artifact", "UPDATE", "tenant_migration_selfhostmoverequest"):
+        "Removing an exported file only clears its path on the source-only request, also after the space is closed.",
+    ("tenant_migration/admin_selfhost_move.py", "_download", "INSERT", AUDIT_TABLE):
+        "The control-panel archive download appends a source-only receipt while the source is quiesced.",
+    ("tenant_migration/admission.py", "approve_closure", "INSERT", "tenant_migration_disclosureclosureapproval"):
+        "The source operator's exact-closure approval is deployment coordination omitted from the export.",
+    ("tenant_migration/admission.py", "revoke_approval", "UPDATE", "tenant_migration_disclosureclosureapproval"):
+        "Withdrawing a source-only disclosure approval changes deployment coordination only.",
+    **{
+        ("tenant_migration/cutover.py", "reopen_source_without_receipt", operation, table):
+            "A superadmin reopens a source whose target is gone, under the exclusive source lock (decision 2269)."
+        for operation, table in (("UPDATE", ROOT_TABLE), ("UPDATE", "tenant_migration_migratedouthandoff"),
+                                 ("INSERT", AUDIT_TABLE))
+    },
+    **{
+        (path, function, operation, table): reason
+        for path, function, operation, table, reason in (
+            ("backup/space_restore_services.py", "transition", "UPDATE", "backup_makerspacerestoreoperation",
+             "The restore moves its own control row between stages, also while the space is paused for it."),
+            ("backup/space_restore_services.py", "abort_restore", "INSERT", AUDIT_TABLE,
+             "A superadmin cancels a restore of a space in any state; the receipt commits with the stage."),
+            ("backup/space_restore_services.py", "fail", "INSERT", AUDIT_TABLE,
+             "A failed restore records its end although the space may still be closed for it."),
+            ("backup/space_restore_notifications.py", "notify_outcome", "INSERT", "notifications_notification",
+             "The space is told how its restore ended, also when it stays paused."),
+            ("backup/services_archives.py", "create_archive", "INSERT", "backup_backuparchive",
+             "A backup only reads the space; a paused or archived space is still backed up."),
+            ("backup/services_archives.py", "create_archive", "INSERT", AUDIT_TABLE,
+             "The backup request is recorded for a paused or archived space too."),
+            ("backup/services_access.py", "_claim_download", "UPDATE", "backup_backuparchive",
+             "Spending a download link changes the archive row only, never the space."),
+            ("backup/services_access.py", "_claim_download", "INSERT", AUDIT_TABLE,
+             "A download of a space archive is recorded whatever state the space is in."),
+            ("data_export/subject_services.py", "record_failure", "INSERT", AUDIT_TABLE,
+             "A person's own export works in a paused space (decision 2365), so its failure is recorded there."),
+        )
+    },
     ("encryption/signals.py", "remove_deleted_source_indexes", "DELETE", "encryption_piiblindindex"):
         "Post-delete cleanup removes only the deleted object's derived index entries in the deleting transaction.",
     ("apiclients/telemetry.py", "_bulk_update_observations", "UPDATE", "apiclients_apiclient"):

@@ -135,6 +135,7 @@ def test_connect_checkout_waits_for_platform_credential_commit(settings, monkeyp
     platform.stripe_connect_client_id = "ca_platform"
     platform.save()
     makerspace = make_space("connect-rotation-lock")
+    enable_online_rail(makerspace, "machines")
     merchant = MakerspacePaymentSettings.objects.create(
         makerspace=makerspace,
         connect_account_id="acct_rotationlock",

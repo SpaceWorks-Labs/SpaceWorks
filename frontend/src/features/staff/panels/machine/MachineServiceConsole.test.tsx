@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Machine, MachineType } from "../../machinesApi";
 import { MachineServiceConsole } from "./MachineServiceConsole";
 import { blankServiceDraft } from "./serviceDrafts";
+import { answers } from "../../../../test/lostAnswers";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 
@@ -76,8 +77,34 @@ describe("MachineServiceConsole", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/makerspaces/1/machine-service/typed-manual-usage",
       { method: "POST", body: JSON.stringify({ machine_id: 12, consumable_pool_id: null, duration_minutes: 30,
-        price: "120.00", metering_unit: "length", outcome: "success", percent_complete: 100 }) },
+        price: "120.00", metering_unit: "length", outcome: "success", percent_complete: 100 }),
+        headers: { "Idempotency-Key": expect.any(String) }, repeatIsError: true },
     ));
+  });
+
+  it("money-once: the same usage after a lost answer keeps its key; a repeat books nothing and the next press is new", async () => {
+    staffRequest.mockReset();
+    const sent = answers(staffRequest, "/admin/makerspaces/1/machine-service/typed-manual-usage", ["lost", "repeat", {}], () => page([]));
+    const machine = { id: 12, name: "Laser A", machine_type: laserType } as Machine;
+    function Console() {
+      const [draft, setDraft] = useState(blankServiceDraft);
+      return <MachineServiceConsole makerspaceId={1} canManage machineType={laserType} machines={[machine]} pools={[]} draft={draft} setDraft={setDraft} />;
+    }
+    render(<QueryClientProvider client={new QueryClient()}><Console /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("tab", { name: "Manual usage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log usage" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Log usage" }));
+    fireEvent.change(dialog.getByLabelText("Manual usage machine"), { target: { value: "12" } });
+    fireEvent.change(dialog.getByLabelText("Manual usage minutes"), { target: { value: "30" } });
+    const log = () => fireEvent.click(dialog.getByRole("button", { name: "Log usage" }));
+    log();
+    expect(await dialog.findByText(/Your change may already be saved/)).toBeInTheDocument();
+    log();
+    expect(await dialog.findByText(/Nothing was booked now/)).toBeInTheDocument();
+    log();
+    await waitFor(() => expect(sent.keys()).toHaveLength(3));
+    expect(sent.keys()[1]).toBe(sent.keys()[0]);
+    expect(sent.keys()[2]).not.toBe(sent.keys()[0]);
   });
 
   it("fails a job with what went wrong and whose fault, so a space fault re-queues it (decision 2138)", async () => {

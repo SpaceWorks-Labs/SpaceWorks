@@ -8,6 +8,7 @@ import type { MachineServiceRequest, PrinterPool, PrinterServiceReport } from ".
 import { ErrorBlock, ListRow, StatusBadge, OverflowMenu, EmptyState, PagePager } from "../../../../components/ui";
 import { ServiceConsoleSections, ServiceQueueTabs, serviceQueueStatusKeys, serviceStatusParam, type ServiceJobCounts } from "./ServiceConsoleSections";
 import { staffRequest } from "../../../../lib/api";
+import { keyed, sendOnce } from "../../eventProgramme/useOperationId";
 import { isUnitLimited } from "../../../../lib/api/errors";
 import type { Paginated } from "../../../../lib/usePaginatedQuery";
 import { useStepBackPage } from "../../../../lib/useStepBackPage";
@@ -97,9 +98,9 @@ export function PrinterServiceConsole({ makerspaceId, canManage, printingEnabled
   const manualPools = usablePools(pools, "grams", draft.manual.machine_id, machines, makerspaceId);
 
   const submitManual = useMutation({
-    mutationFn: () => staffRequest(`/admin/makerspaces/${makerspaceId}/machine-service/typed-manual-usage`, {
-      method: "POST",
-      body: JSON.stringify({
+    // money-once: the same entry after a lost answer keeps its key, so material and price are booked once.
+    mutationFn: () => {
+      const body = {
         machine_id: Number(draft.manual.machine_id),
         member: draft.manual.member ? Number(draft.manual.member) : undefined,
         started_at: draft.manual.started_at ? new Date(draft.manual.started_at).toISOString() : undefined,
@@ -111,8 +112,11 @@ export function PrinterServiceConsole({ makerspaceId, canManage, printingEnabled
         percent_complete: Number(draft.manual.percent_complete),
         reason: draft.manual.reason || undefined,
         note: draft.manual.note || undefined,
-      }),
-    }),
+      };
+      return sendOnce(`machine-usage:${makerspaceId}`, body, key => staffRequest(`/admin/makerspaces/${makerspaceId}/machine-service/typed-manual-usage`,
+        { method: "POST", body: JSON.stringify(body), ...keyed(key) }));
+    },
+    onError: () => { void invalidate([], Number(draft.manual.machine_id) || undefined); },
     onSuccess: () => {
       setDraft((current) => ({ ...current, manual: blankServiceDraft().manual }));
       setLogging(false);

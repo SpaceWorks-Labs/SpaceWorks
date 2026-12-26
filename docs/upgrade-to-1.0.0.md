@@ -130,6 +130,21 @@ Every change prepared for the 0.11.0 candidate arrives in this update. Read [Upg
 
 The account split carries the fixed-role conversion's staff roles and machine-type assignments onto staff memberships on the same accounts. The migration logs each missing, out-of-scope or incompatible grant by ID. The fixed-role preview and its required corrections still apply before upgrading.
 
+### What the update changes in old records by itself
+
+Before it stops the app, the updater names these if your server has them. Nothing here needs an action from you first.
+
+- **Two places for one person at one event.** 0.9.x let someone register again after being marked attended. The update
+  keeps one place (the attended one first) and cancels the other. Certificates, check-ins and charges are not touched;
+  if a charge is recorded on a cancelled place, the updater says so, and you check it after the update.
+- **Records of per-space parts in old backup archives.** Those parts are inside the one encrypted archive file. Their
+  records leave the server's list; no backup file is changed, and each archive is still deleted as a whole when it
+  expires. Like every whole-server backup from 0.9.x, it cannot be restored on 1.0.0 (see
+  [A backup from 0.9.x](runbooks/restore.md#a-backup-from-09x)).
+
+The update still stops before closing the app for a notification rule that sends to a custom role, and for two approved
+apps for the whole server on one platform: it names them and says what to change.
+
 ### Find applications that 0.9.x closed by mistake
 
 In 0.9.0 to 0.9.3, making one person a member could also mark another person's open application as joined. This happened when the other application had no email address (walk-in people often have none), or still carried an address that now belongs to the new member. No membership was created for the wrongly closed applicant, and no access was given to anyone.

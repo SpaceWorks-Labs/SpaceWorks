@@ -181,7 +181,7 @@ missing, out-of-scope or incompatible grants by ID. The fixed-role preview remai
    | --- | --- |
    | `Could not validate an eligible published main release. Start the app, then retry.` | The app is not running yet. Do step 5, wait a minute, and run the installer again. |
    | `Update failed; rolling application containers back to 0.9.` and then `Rollback complete` | The old release runs again: no migration had run. Correct the cause and run the installer again. |
-   | `The check of the existing data did not pass` | The old release keeps running and nothing was migrated. The lines above it name each notification rule, or each person with two places at one event, and say what to change. Change them in the app and run the installer again. |
+   | `The check of the existing data did not pass` | The old release keeps running and nothing was migrated. The lines above it name each entry, for example a notification rule, and say what to change. Change them in the app and run the installer again. |
    | `The site stays closed.` | A migration had already run, so the old release is not started. Correct the cause and run the command printed below that line. For anything else see [Inspect a failed deployment](#inspect-a-failed-deployment). |
 
 7. Check the roles, the notifications and each person's machine types under **Staff & roles**. Then tell people that the site is

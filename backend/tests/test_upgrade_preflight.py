@@ -2,37 +2,66 @@
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from apps.makerspaces.migration_support.upgrade_preflight import (
-    NEWLY_RESERVED, duplicate_place_problems, held_address_warnings, role_rule_problems,
+    NEWLY_RESERVED, held_address_warnings, role_rule_problems,
 )
-from apps.makerspaces.migration_support.upgrade_preflight_records import duplicate_app_problems, old_archive_problems
+from apps.makerspaces.migration_support.duplicate_places import cancel_extra_places, duplicate_place_notice
+from apps.makerspaces.migration_support.upgrade_preflight_records import duplicate_app_problems, old_archive_notice
 from apps.makerspaces.public_profile_reserved import RESERVED_SEGMENTS
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def places(rows):
+def places(rows, certificates=(), charged=()):
     database = sqlite3.connect(":memory:")
     database.executescript(
         "CREATE TABLE events_event (id integer, title text);"
         "CREATE TABLE accounts_user (id integer, username text);"
         "CREATE TABLE events_eventregistration (id integer, event_id integer, member_id integer, status text);"
+        "CREATE TABLE events_eventattendancecertificate (registration_id integer);"
+        "CREATE TABLE payments_payment (subject_type text, subject_id integer);"
         "INSERT INTO events_event VALUES (5, 'Soldering night');"
         "INSERT INTO accounts_user VALUES (1, 'asha'), (2, 'ben');")
     database.executemany("INSERT INTO events_eventregistration VALUES (?, ?, ?, ?)", rows)
-    return duplicate_place_problems(database.cursor())
+    database.executemany("INSERT INTO events_eventattendancecertificate VALUES (?)", [(pk,) for pk in certificates])
+    database.executemany("INSERT INTO payments_payment VALUES ('event_registration', ?)", [(pk,) for pk in charged])
+    return database
 
 
-def test_an_attended_place_beside_a_live_one_is_named_with_the_remedy():
-    lines = places([(9, 5, 1, "attended"), (12, 5, 1, "registered"), (13, 5, 2, "registered")])
-    assert "cancel the extra place" in lines[0]
-    assert lines[1:] == ["  event 5 (Soldering night): asha, registration 9 (attended)",
-                         "  event 5 (Soldering night): asha, registration 12 (registered)"]
+def statuses(database):
+    return dict(database.execute("SELECT id, status FROM events_eventregistration"))
 
 
-def test_cancelled_places_and_places_without_an_account_are_fine():
-    assert places([(9, 5, 1, "cancelled"), (12, 5, 1, "registered"),
-                   (13, 5, None, "registered"), (14, 5, None, "registered")]) == []
+def test_the_attended_place_is_kept_and_the_operator_is_told():
+    database = places([(9, 5, 1, "registered"), (12, 5, 1, "attended"), (13, 5, 2, "registered")], charged=[9])
+    lines = duplicate_place_notice(database.cursor(), True)
+    assert lines[0].startswith("Note (the update goes on)") and "nothing is deleted" in lines[0]
+    assert lines[1:] == ["  event 5 (Soldering night): asha, keeps registration 12 (attended)",
+                         "  event 5 (Soldering night): asha, cancels registration 9 (registered); "
+                         "a charge is recorded on it, check that after the update"]
+    assert cancel_extra_places(database.cursor(), True) == 1
+    assert statuses(database) == {9: "cancelled", 12: "attended", 13: "registered"}
+
+
+@pytest.mark.parametrize("rows, certificates, charged, kept", [
+    ([(1, 5, 1, "attended"), (2, 5, 1, "attended")], (), (), 1),
+    ([(1, 5, 1, "attended"), (2, 5, 1, "attended")], (2,), (), 2),
+    ([(1, 5, 1, "attended"), (2, 5, 1, "attended")], (), (2,), 2),
+    ([(1, 5, 1, "waitlisted"), (2, 5, 1, "registered"), (3, 5, 1, "pending_approval")], (), (), 2),
+])
+def test_one_place_stays_for_each_person_and_event(rows, certificates, charged, kept):
+    database = places(rows, certificates, charged)
+    cancel_extra_places(database.cursor(), True)
+    assert [pk for pk, status in statuses(database).items() if status != "cancelled"] == [kept]
+
+
+def test_cancelled_places_and_places_without_an_account_are_left_alone():
+    database = places([(9, 5, 1, "cancelled"), (12, 5, 1, "registered"),
+                       (13, 5, None, "registered"), (14, 5, None, "registered")])
+    assert duplicate_place_notice(database.cursor(), False) == []
+    assert cancel_extra_places(database.cursor(), False) == 0
 
 
 def records(rows_sql, table, columns):
@@ -53,11 +82,11 @@ def test_two_approved_apps_for_the_server_are_named():
     assert duplicate_app_problems(records(rows[2:], "accounts_nativeappregistration", columns)) == []
 
 
-def test_old_parts_of_backup_archives_are_refused_with_a_way_to_stop():
+def test_old_parts_of_backup_archives_are_noted_with_what_happens_to_the_files():
     table = "backup_backupartifactcomponent"
-    lines = old_archive_problems(records([(1, "main"), (2, "slice")], table, "id INTEGER, kind TEXT"))
-    assert lines[0].startswith("1 record(s)") and "nothing is changed" in lines[0]
-    assert old_archive_problems(records([(1, "main")], table, "id INTEGER, kind TEXT")) == []
+    lines = old_archive_notice(records([(1, "main"), (2, "slice")], table, "id INTEGER, kind TEXT"))
+    assert "1 record(s)" in lines[0] and "no backup file is changed" in lines[0] and "expires" in lines[0]
+    assert old_archive_notice(records([(1, "main")], table, "id INTEGER, kind TEXT")) == []
 
 
 def snapshot(kind):

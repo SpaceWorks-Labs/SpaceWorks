@@ -1,15 +1,15 @@
-"""Every migration since 0.9.3 that could refuse old data is either asked about before the update or known safe.
+"""Every migration since 0.9.3 that could refuse old data is handled before or in the update, or known safe.
 
 A new one fails here. Look at what it does to rows that 0.9.3 could hold. If it can refuse them, add a check to
-``upgrade_preflight`` and list it under ``ASKED``; otherwise list it under the reason it cannot.
+``upgrade_preflight`` (or settle the rows in the migration and say so there) and list it under ``HANDLED``; otherwise list it under the reason it cannot.
 """
 from apps.makerspaces.migration_support import upgrade_preflight
 from tests.upgrade_migration_scan import can_refuse, flagged_migrations
 
-ASKED = {
+HANDLED = {
     "accounts.0042_deployment_app_identity": "duplicate_app_problems",
-    "backup.0034_main_component_only": "old_archive_problems",
-    "events.0043_events_programme_backfills": "duplicate_place_problems",
+    "backup.0034_main_component_only": "old_archive_notice",
+    "events.0043_events_programme_backfills": "duplicate_place_notice",
     "makerspaces.0092_fixed_roles_data": "role_rule_problems",
 }
 SAFE = {
@@ -66,11 +66,11 @@ SAFE = {
 
 def test_every_migration_that_could_refuse_old_data_is_accounted_for():
     safe = [name for names in SAFE.values() for name in names.split()]
-    assert len(safe) == len(set(safe)) and not set(safe) & set(ASKED)
+    assert len(safe) == len(set(safe)) and not set(safe) & set(HANDLED)
     flagged = set(flagged_migrations())
-    assert flagged - set(safe) - set(ASKED) == set()
-    assert set(ASKED) <= flagged
-    for check in ASKED.values():
+    assert flagged - set(safe) - set(HANDLED) == set()
+    assert set(HANDLED) <= flagged
+    for check in HANDLED.values():
         assert callable(getattr(upgrade_preflight, check)), check
 
 

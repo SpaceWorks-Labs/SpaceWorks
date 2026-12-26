@@ -3,8 +3,9 @@
 A published release before 1.0.0 is a 0.9.x one. From there these migrations can refuse because of rows that
 are already in the database:
 - ``makerspaces.0092_fixed_roles_data``: a notification rule names a custom or obsolete role;
+- ``accounts.0042_deployment_app_identity``: two approved apps for the whole server on one platform.
+Two more migrations meet old rows and settle them themselves; the operator is told what they do:
 - ``events.0043_events_programme_backfills``: one person holds two live places at one event;
-- ``accounts.0042_deployment_app_identity``: two approved apps for the whole server on one platform;
 - ``backup.0034_main_component_only``: records of per-space parts of old archives.
 ``tests/test_upgrade_migration_ledger.py`` fails for a new migration that could refuse and is not looked at.
 """
@@ -14,21 +15,8 @@ from django.db.migrations.recorder import MigrationRecorder
 
 from apps.makerspaces.migration_support.fixed_roles_projection import build_projection
 from apps.makerspaces.migration_support.fixed_roles_snapshot import PRE_SCHEMA_FIELDS, read_snapshot
-from apps.makerspaces.migration_support.upgrade_preflight_records import duplicate_app_problems, old_archive_problems
-
-# The statuses that events.0043 counts.
-LIVE = "('pending_approval', 'registered', 'waitlisted', 'attended')"
-DUPLICATE_PLACES = f"""
-    SELECT r.event_id, e.title, u.username, r.id, r.status
-    FROM events_eventregistration r
-    JOIN events_event e ON e.id = r.event_id
-    JOIN accounts_user u ON u.id = r.member_id
-    WHERE r.status IN {LIVE} AND EXISTS (
-        SELECT 1 FROM events_eventregistration o
-        WHERE o.event_id = r.event_id AND o.member_id = r.member_id AND o.id <> r.id AND o.status IN {LIVE})
-    ORDER BY r.event_id, u.username, r.id
-"""
-
+from apps.makerspaces.migration_support.duplicate_places import duplicate_place_notice
+from apps.makerspaces.migration_support.upgrade_preflight_records import duplicate_app_problems, old_archive_notice
 
 def role_rule_problems(snapshot):
     refused = build_projection(snapshot)["refused_recipient_rules"]
@@ -40,20 +28,6 @@ def role_rule_problems(snapshot):
         "settings of the space and change each rule to a built-in role or to named people, or remove it:",
         *(f"  rule {row['id']}, space {spaces.get(row['makerspace_id'], row['makerspace_id'])}: "
           f"{row['feature']} / {row['event']} to the role {row['role_name']}" for row in refused),
-    ]
-
-
-def duplicate_place_problems(cursor):
-    cursor.execute(DUPLICATE_PLACES)
-    rows = cursor.fetchall()
-    if not rows:
-        return []
-    return [
-        "People with two places at one event. In the current app, open the registrations of the event and cancel "
-        "the extra place (keep the one marked attended). The app cannot cancel a place marked attended: if both "
-        "are, stop here (nothing is changed, the current release keeps running) and report it to the project:",
-        *(f"  event {event} ({title}): {username}, registration {pk} ({status})"
-          for event, title, username, pk, status in rows),
     ]
 
 
@@ -85,10 +59,17 @@ def held_address_warnings(cursor):
 
 def upgrade_warnings(connection):
     """Lines worth reading that stop nothing."""
-    if "makerspaces_publichandle" not in set(connection.introspection.table_names()):
-        return []
+    applied = MigrationRecorder(connection).applied_migrations()
+    tables = set(connection.introspection.table_names())
+    lines = []
     with connection.cursor() as cursor:
-        return held_address_warnings(cursor)
+        if "makerspaces_publichandle" in tables:
+            lines += held_address_warnings(cursor)
+        if ("events", "0043_events_programme_backfills") not in applied and "events_eventregistration" in tables:
+            lines += duplicate_place_notice(cursor, "payments_payment" in tables)
+        if ("backup", "0034_main_component_only") not in applied and "backup_backupartifactcomponent" in tables:
+            lines += old_archive_notice(cursor)
+    return lines
 
 
 def upgrade_problems(connection):
@@ -99,14 +80,7 @@ def upgrade_problems(connection):
     if ("makerspaces", "0092_fixed_roles_data") not in applied and "makerspaces_makerspacerole" in tables:
         models = {label: apps.get_model(label) for label in PRE_SCHEMA_FIELDS}
         lines += role_rule_problems(read_snapshot(models, connection))
-    if ("events", "0043_events_programme_backfills") not in applied and "events_eventregistration" in tables:
+    if ("accounts", "0042_deployment_app_identity") not in applied and "accounts_nativeappregistration" in tables:
         with connection.cursor() as cursor:
-            lines += duplicate_place_problems(cursor)
-    for migration, table, problems in (
-        (("accounts", "0042_deployment_app_identity"), "accounts_nativeappregistration", duplicate_app_problems),
-        (("backup", "0034_main_component_only"), "backup_backupartifactcomponent", old_archive_problems),
-    ):
-        if migration not in applied and table in tables:
-            with connection.cursor() as cursor:
-                lines += problems(cursor)
+            lines += duplicate_app_problems(cursor)
     return lines

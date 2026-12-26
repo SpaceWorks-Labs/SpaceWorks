@@ -1,19 +1,22 @@
 """Extend existing rows without changing legacy registration or consent behavior."""
+import logging
 import uuid
 from django.conf import settings
 from django.db import migrations, models
 
+from apps.makerspaces.migration_support.duplicate_places import cancel_extra_places
+
+logger = logging.getLogger(__name__)
+
 
 def backfill(apps, schema_editor):
     alias = schema_editor.connection.alias
-    Registration = apps.get_model("events", "EventRegistration")
-    from django.db.models import Count
-    duplicates = Registration.objects.using(alias).filter(member__isnull=False,
-        status__in=("pending_approval", "registered", "waitlisted", "attended")).values(
-        "event_id", "member_id").annotate(total=Count("pk")).filter(total__gt=1)
-    if duplicates.exists():
-        raise RuntimeError("Duplicate active/attended event identities require owner resolution; no rows were merged.")
+    money = "payments_payment" in schema_editor.connection.introspection.table_names()
     with schema_editor.connection.cursor() as cursor:
+        # 0.9.3 let a person register again once a place was attended; the new rule allows one.
+        cancelled = cancel_extra_places(cursor, money)
+        if cancelled:
+            logger.warning("Cancelled %s extra event place(s) of people who had two at one event.", cancelled)
         cursor.execute("""
             UPDATE events_eventattendancecertificate c
             SET event_id=r.event_id, recipient_member_id=r.member_id,

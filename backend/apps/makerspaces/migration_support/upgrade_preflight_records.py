@@ -1,4 +1,4 @@
-"""Two more kinds of 0.9.3 rows that a new database rule would refuse. Reads only."""
+"""0.9.3 rows that a new database rule does not take: duplicate apps (refused) and old archive parts (noted)."""
 
 # accounts.0042_deployment_app_identity: one approved app without a space for each platform and environment.
 DUPLICATE_APPS = """
@@ -10,7 +10,7 @@ DUPLICATE_APPS = """
           AND o.status = 'approved' AND o.makerspace_id IS NULL)
     ORDER BY r.platform, r.environment, r.id
 """
-# backup.0034_main_component_only: only the main part of an archive may be on record.
+# backup.0034_main_component_only removes the records of the other parts (they are files inside the archive).
 OLD_ARCHIVE_PARTS = "SELECT COUNT(*) FROM backup_backupartifactcomponent WHERE kind <> 'main'"
 
 
@@ -26,13 +26,12 @@ def duplicate_app_problems(cursor):
     ]
 
 
-def old_archive_problems(cursor):
+def old_archive_notice(cursor):
     cursor.execute(OLD_ARCHIVE_PARTS)
     count = cursor.fetchone()[0]
     if not count:
         return []
     return [
-        f"{count} record(s) of per-space parts in old backup archives. This release cannot keep them, and the "
-        "current app cannot remove them. Stop here: nothing is changed and the current release keeps running. "
-        "Report this to the project before you update again.",
+        f"Note (the update goes on): {count} record(s) of per-space parts of old backup archives leave the server's "
+        "list; no backup file is changed, and each archive is still deleted as a whole when it expires.",
     ]

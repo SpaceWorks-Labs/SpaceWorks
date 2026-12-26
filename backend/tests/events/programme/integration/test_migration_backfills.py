@@ -28,6 +28,9 @@ def test_legacy_subject_manual_grant_and_qr_survive_forward_reverse_forward():
             starts_at=now, ends_at=now + timedelta(hours=2), timezone_name="Asia/Kolkata")
         registration = old.get_model("events", "EventRegistration").objects.create(event_id=event.pk,
             member_id=user.pk, name="Legacy member", email="member@example.test", status="attended")
+        # 0.9.3 let the same person register again after attending.
+        again = old.get_model("events", "EventRegistration").objects.create(event_id=event.pk,
+            member_id=user.pk, name="Legacy member", email="second@example.test", status="registered")
         survey = old.get_model("events", "EventFeedbackSurvey").objects.create(event_id=event.pk, title="Feedback")
         response = old.get_model("events", "EventFeedbackResponse").objects.create(survey_id=survey.pk,
             registration_id=registration.pk, answers_snapshot="{}", certificate_requested=True)
@@ -43,6 +46,8 @@ def test_legacy_subject_manual_grant_and_qr_survive_forward_reverse_forward():
             assert (row.event_id, row.recipient_member_id, row.kind, row.event_timezone_name) == (
                 event.pk, user.pk, "attendance", "Asia/Kolkata")
             restored = current.get_model("events", "EventRegistration").objects.get(pk=registration.pk)
+            assert restored.status == "attended"
+            assert current.get_model("events", "EventRegistration").objects.get(pk=again.pk).status == "cancelled"
             assert restored.credential_mode == "legacy"
             assert restored.checkin_token == registration.checkin_token
             entitlement = current.get_model("events", "EventGrantEntitlement").objects.get(grant_id=grant.pk)

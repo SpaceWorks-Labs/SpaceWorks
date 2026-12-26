@@ -45,7 +45,9 @@ def get_or_create_anonymous_requester(makerspace):
     from turning a concurrent identity operation into a deadlock.
     """
     with transaction.atomic():
-        locked_space = lock_makerspace(makerspace.pk, role="write")
+        # NO KEY UPDATE: callers such as a guest order already hold that on this space, and it
+        # serialises two first requests just as well.
+        locked_space = lock_makerspace(makerspace.pk, role="write", no_key=True)
         if locked_space.anonymous_requester_id is not None:
             existing = User.objects.get(pk=locked_space.anonymous_requester_id)
             # The caller handed us its own instance and will keep using it. Without

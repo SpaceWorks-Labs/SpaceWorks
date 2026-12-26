@@ -19213,7 +19213,7 @@ msgid "Couldn't link that account. Try again."
 msgstr "Dieses Konto konnte nicht verknüpft werden. Versuche es erneut."
 
 msgid "Couldn't load {resource}. Try again."
-msgstr "{resource} konnte nicht geladen werden. Versuche es erneut."
+msgstr "Laden fehlgeschlagen: {resource}. Versuche es erneut."
 
 msgid "Couldn't load analytics."
 msgstr "Die Analysen konnten nicht geladen werden."
@@ -69451,7 +69451,7 @@ msgid "The backs for the same cards, printed after all the fronts."
 msgstr "Die Rückseiten derselben Ausweise, gedruckt nach allen Vorderseiten."
 
 msgid "the backup schedule"
-msgstr "den Sicherungsplan"
+msgstr "der Sicherungsplan"
 
 msgid "The badge couldn't be converted."
 msgstr "Der Ausweis konnte nicht umgewandelt werden."

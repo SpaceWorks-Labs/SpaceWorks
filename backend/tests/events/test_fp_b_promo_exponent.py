@@ -38,6 +38,6 @@ def test_ticket_specific_promo_cannot_be_spent_without_its_ticket_lines():
     with pytest.raises(NotFound) as refused:
         redeem_promo(event, code, Decimal("10"))
     assert refused.value.status_code == 404
-    assert refused.value.get_codes() == "not_found"
+    assert refused.value.detail["code"] == "promo_code_invalid"
     promo.refresh_from_db()
     assert promo.uses == 0

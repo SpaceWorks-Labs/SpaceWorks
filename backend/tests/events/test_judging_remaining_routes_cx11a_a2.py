@@ -27,7 +27,7 @@ def test_judging_signals_projects_a_real_private_nomination_without_scorer_write
         mentor=rows["role"], team=rows["team"], round=rows["mentor_round"])
     def inspect(response):
         assert response.data["count"] == 1
-        assert response.data["results"] == [{"team_id": rows["team"].pk, "fresh_nominations": 1,
+        assert response.data["results"] == [{"team_id": rows["team"].pk, "team_name": rows["team"].name, "fresh_nominations": 1,
             "repeat_nominations": 0, "final_rating_count": 0, "final_rating_mean": None, "top_two_picks": 0}]
         assert model("MentorNomination").objects.filter(pk=nomination.pk).count() == 1
         assert model("JudgeScore").objects.count() == 0

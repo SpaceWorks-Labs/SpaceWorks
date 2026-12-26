@@ -50,7 +50,8 @@ def test_attendee_and_buyer_answer_the_question_to_take_their_seats(django_captu
         with django_capture_on_commit_callbacks(execute=True):
             taken = client.post(url, {"custom_answers": {"diet": "Vegan"}}, format="json")
         assert taken.status_code == 201, taken.data
-        assert EventRegistration.objects.get(member=person).custom_answers == {"diet": "Vegan"}
+        assert EventRegistration.objects.get(member=person).custom_answers == {"version": 1, "answers": [
+            {"id": "diet", "label": "Diet", "type": "short_text", "value": "Vegan"}]}
 
 
 def test_an_unpaid_seat_cannot_be_claimed(django_capture_on_commit_callbacks):

@@ -56,7 +56,7 @@ def test_next_up_projection_is_scoped_and_contains_only_navigation_fields():
     open_event(foreign)
     rows = _event_counts(host, actor)["next_up_events"]
     assert [row["id"] for row in rows] == [local.pk]
-    assert set(rows[0]) == {"id", "title", "starts_at", "ends_at", "href"}
+    assert set(rows[0]) == {"id", "title", "starts_at", "ends_at", "timezone_name", "href"}
 
 
 def test_cleanup_custody_is_global_main_retention_but_not_portable_content():

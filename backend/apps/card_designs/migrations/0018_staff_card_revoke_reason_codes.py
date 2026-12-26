@@ -5,7 +5,7 @@ Only `StaffCard.revoked_reason` changes. Audit rows keep the text they were writ
 from django.db import migrations
 
 REASONS = ("left", "lost", "stolen", "damaged", "revoked", "other",
-           "staff_access_ended", "roles_changed", "access_revocation_retry")
+           "staff_access_ended", "roles_changed", "access_revocation_retry", "account_restricted")
 
 
 def close_reasons(apps, schema_editor):

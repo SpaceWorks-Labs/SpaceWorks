@@ -144,8 +144,8 @@ def _check_provider(size, cap):
         raise CapabilityError("storage_presign_requires_api_endpoint")
     client = service_storage._client()
     bucket = settings.AWS_STORAGE_BUCKET_NAME
-    contract = runtime.capabilities_for(client, bucket, required=True, role="private")
-    method = _upload_method(contract, requested)
+    contract, state = runtime.capabilities_and_state(client, bucket, required=True, role="private")
+    method = _upload_method(contract, state, requested)
     if contract is not None:
         contract.validate_upload_limit(size)
     if not capacity.enabled():
@@ -153,7 +153,7 @@ def _check_provider(size, cap):
     if contract is None:
         raise CapabilityError("storage_account_binding_required")
     if requested == "auto" and contract.versioning != "never_versioned":
-        method = _upload_method(contract, "put")
+        method = _upload_method(contract, state, "put")
     if method == "post" and contract.versioning != "never_versioned":
         raise CapabilityError("storage_free_replayable_post_refused")
     if method == "put":

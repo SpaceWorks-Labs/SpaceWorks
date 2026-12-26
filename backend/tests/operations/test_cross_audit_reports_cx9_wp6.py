@@ -105,7 +105,8 @@ def test_each_builtin_report_action_has_one_exact_result(role, statuses, native,
             assert response.data == {"repeat_offenders": [], "overdue": [], "restrictions": [],
                 "problem_reports": [], "anonymous_accountability": {
                     "damaged": 0, "missing": 0, "total_issues": 0, "total_quantity": 0},
-                "truncated": {"repeat_offenders": False, "overdue": False, "problem_reports": False}}
+                "truncated": {"repeat_offenders": False, "overdue": False, "problem_reports": False,
+                              "restrictions": False}}
         assert AuditLog.objects.count() == baseline
 
 

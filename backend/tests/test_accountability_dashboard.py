@@ -139,7 +139,8 @@ def test_accountability_dashboard_aggregates_repeat_offenders_overdue_and_restri
             "restriction_reason": "Lost tools pending review.",
         }
     ]
-    assert response.data["truncated"] == {"repeat_offenders": False, "overdue": False, "problem_reports": False}
+    assert response.data["truncated"] == {
+        "repeat_offenders": False, "overdue": False, "problem_reports": False, "restrictions": False}
 
 
 def test_accountability_dashboard_cross_tenant_makerspace_returns_404():

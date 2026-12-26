@@ -126,23 +126,39 @@ def discard_part(key):
 
 
 def discard_parts(job_id):
+    """Delete a finished job's parts with no row lock; a part stays listed until its delete succeeded, so a
+    crash or a storage failure leaves it for the next sweep."""
     from django.db import transaction
     from apps.core.lock_order import lock_makerspace_rows
+    from apps.tenant_migration.gate_locks import held_for_storage
     from .models import CardJob
 
-    with transaction.atomic():
-        rows = CardJob.objects.filter(pk=job_id)
-        owners = tuple(rows.values_list("makerspace_id", flat=True))
+    rows = CardJob.objects.filter(pk=job_id)
+    owners = tuple(rows.values_list("makerspace_id", flat=True))
+    if not owners:
+        return
+
+    def locked():
         list(lock_makerspace_rows(owners, role="write", no_key=True, archived_cleanup=owners))
-        job = rows.select_for_update().first()
-        if job is None or not job.finished:
-            return
-        failed = []
-        for key in job.parts or ():
+        return rows.select_for_update().first()
+
+    with held_for_storage(owners[0]):
+        with transaction.atomic():
+            job = locked()
+            if job is None or not job.finished:
+                return
+            parts = list(job.parts or ())
+        deleted = set()
+        for key in parts:
             try:
                 delete(key)
             except StorageUnavailable:
-                failed.append(key)
-        if failed != job.parts:
-            job.parts = failed
-            job.save(update_fields=["parts"])
+                continue
+            deleted.add(key)
+        if not deleted:
+            return
+        with transaction.atomic():
+            job = locked()
+            if job is not None:
+                job.parts = [key for key in job.parts or () if key not in deleted]
+                job.save(update_fields=["parts"])

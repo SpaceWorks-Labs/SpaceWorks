@@ -78,6 +78,7 @@ def purge_expired_card_job_results(limit=200):
     from apps.core.lock_order import lock_makerspace_rows
     from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+    from apps.tenant_migration.gate_locks import held_for_storage
     from .job_outputs import discard_parts
     from .jobs import RESULT_TTL
     from .models import CardJob
@@ -94,19 +95,25 @@ def purge_expired_card_job_results(limit=200):
     for job in bounded.items(list(rows[:bounded.rows(limit)])):
         try:
             if job.result_key and job.result_expires_at and job.result_expires_at <= now:
-                with transaction.atomic():
-                    candidate = CardJob.objects.filter(expired_result, pk=job.pk)
-                    # The people on these files are owed the deletion in an archived space too.
-                    list(lock_makerspace_rows((job.makerspace_id,), role="write", no_key=True,
-                                              archived_cleanup=(job.makerspace_id,)))
-                    locked = candidate.select_for_update(skip_locked=True).first()
-                    if locked is not None:
+                candidate = CardJob.objects.filter(expired_result, pk=job.pk)
+                # Storage runs with no row lock. A crash leaves the key on the expired row for the next sweep.
+                with held_for_storage(job.makerspace_id):
+                    with transaction.atomic():
+                        # The people on these files are owed the deletion in an archived space too.
+                        list(lock_makerspace_rows((job.makerspace_id,), role="write", no_key=True,
+                                                  archived_cleanup=(job.makerspace_id,)))
+                        locked = candidate.select_for_update(skip_locked=True).first()
+                        key = locked.result_key if locked is not None else ""
+                    if key:
                         try:
-                            delete(locked.result_key)
+                            delete(key)
                         except StorageUnavailable:
                             logger.warning("card_job_result_delete_failed", extra={"job_id": job.pk})
                         else:
-                            candidate.update(result_key="", result_size=0)
+                            with transaction.atomic():
+                                list(lock_makerspace_rows((job.makerspace_id,), role="write", no_key=True,
+                                                          archived_cleanup=(job.makerspace_id,)))
+                                candidate.filter(result_key=key).update(result_key="", result_size=0)
             if job.parts:
                 discard_parts(job.pk)
         except (NotFound, SourceMigrationGateClosed):

@@ -80,6 +80,16 @@ def holds_shared(key):
     return any(lock.acquired and lock.makerspace_id == key for lock in _boundaries.get())
 
 
+@contextmanager
+def held_for_storage(makerspace_id):
+    """Keep the space's gate from closing across storage work that runs with no transaction open."""
+    if holds_shared(makerspace_id):
+        yield
+        return
+    with shared_boundary(makerspace_id):
+        yield
+
+
 class _BoundarySharedLock:
     """One idempotent reference held by a dedicated lock-only transaction."""
 

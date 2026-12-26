@@ -38,14 +38,18 @@ def purge_expired_import_payloads():
             with fanout_tenant_write(space_id, operation="bulk_import_retention", counts=counts) as admitted:
                 if not admitted:
                     continue
+                # The file is deleted with no row lock: a crash keeps it named on the job for the next run.
                 with transaction.atomic():
-                    # An archived space's import files expire like any other's.
-                    list(lock_makerspace_rows((space_id,), role="write", no_key=True, archived_cleanup=(space_id,)))
-                    job = expired.select_for_update().filter(pk=job_id, makerspace_id=space_id).first()
+                    job = _locked_expired_job(expired, space_id, job_id)
+                    upload = job.upload if job is not None else None
+                if job is None:
+                    continue
+                if upload:
+                    _delete_import_upload(upload)
+                with transaction.atomic():
+                    job = _locked_expired_job(expired, space_id, job_id)
                     if job is None:
                         continue
-                    if job.upload:
-                        _delete_import_upload(job.upload)
                     outcome = {key: job.result[key] for key in ("applied", "partial", "valid")
                                if isinstance(job.result.get(key), bool)}
                     job.upload, job.rows, job.mapping, job.error = "", [], {}, ""
@@ -57,6 +61,12 @@ def purge_expired_import_payloads():
             counts["skipped"] += 1
             logger.warning("bulk_import_retention_failed", extra={"error_type": type(exc).__name__})
     return counts
+
+
+def _locked_expired_job(expired, space_id, job_id):
+    # An archived space's import files expire like any other's.
+    list(lock_makerspace_rows((space_id,), role="write", no_key=True, archived_cleanup=(space_id,)))
+    return expired.select_for_update().filter(pk=job_id, makerspace_id=space_id).first()
 
 
 def _delete_import_upload(upload):

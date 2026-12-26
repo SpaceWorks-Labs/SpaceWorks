@@ -86,7 +86,9 @@ def _retire(device):
     MemberPushDelivery.objects.filter(push_device=device, status="failed").update(retryable=False)
     device.token_fingerprint = f"retired:{device.pk}"
     device.token_ciphertext = ""
-    device.save(update_fields=["token_fingerprint", "token_ciphertext", "updated_at"])
+    device.active = False
+    device.invalidated_at = device.invalidated_at or timezone.now()
+    device.save(update_fields=["token_fingerprint", "token_ciphertext", "active", "invalidated_at", "updated_at"])
 
 
 class PushDeviceListCreateView(APIView):

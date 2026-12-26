@@ -2,10 +2,11 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const refresh = vi.hoisted(() => vi.fn());
-const identity = vi.hoisted(() => ({ value: "auth_present" as string, listeners: new Set<() => void>(), hasToken: false }));
+const identity = vi.hoisted(() => ({ value: "auth_present" as string, listeners: new Set<() => void>(), hasToken: false, unreachable: false }));
 vi.mock("../../lib/api/sessionTokens", () => ({
   hasSessionIdentity: () => identity.hasToken,
   refreshAccessToken: refresh,
+  refreshUnreachable: () => identity.unreachable,
 }));
 vi.mock("../../lib/telemetry/sessionFence", () => ({
   browserIdentity: () => identity.value,
@@ -29,6 +30,19 @@ describe("useRestoreMemberSession", () => {
     renderHook(() => useRestoreMemberSession(true));
     await act(async () => { await Promise.resolve(); });
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("says the browser may be signed in until the server refuses, and through an outage", async () => {
+    refresh.mockResolvedValue(false);
+    identity.unreachable = true;
+    const outage = renderHook(() => useRestoreMemberSession(true));
+    await act(async () => { await Promise.resolve(); });
+    expect(outage.result.current).toBe(true);
+    identity.unreachable = false;
+    const refusal = renderHook(() => useRestoreMemberSession(true));
+    expect(refusal.result.current).toBe(true);
+    await act(async () => { await Promise.resolve(); });
+    expect(refusal.result.current).toBe(false);
   });
 
   it("does nothing when disabled or when a token is already held", async () => {

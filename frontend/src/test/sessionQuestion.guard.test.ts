@@ -13,7 +13,7 @@ const NEXT_READ = "ignores the answer; its next signed-in read refreshes again, 
 const REVIEWED: Record<string, string> = {
   "features/auth/sessionCheck.ts": "the check itself",
   "features/cards/VerifyStaffPanel.tsx": "optional staff panel: shows nothing, never a sign-in",
-  "features/inventory/useRestoreMemberSession.ts": "only re-renders after a success",
+  "features/inventory/useRestoreMemberSession.ts": "reads refreshUnreachable; an outage never counts as signed out",
   "features/events/MemberEventHistoryPage.tsx": NEXT_READ,
   "features/events/MemberEventTicketPage.tsx": NEXT_READ,
   "features/events/OrganizationEventAdmission.tsx": NEXT_READ,

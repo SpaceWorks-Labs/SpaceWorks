@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
-import { useContext, type ReactElement, type ReactNode } from "react";
+import { useContext, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { SkipLink } from "../SkipLink";
 import { AnimatedLogoMark } from "../brand/AnimatedLogoMark";
 import { RouteLink } from "../ui/RouteLink";
 import { ActionControl, PageHeader } from "../ui";
 import { PublicHeader } from "./PublicHeader";
 import type { Action, PageHeaderProps } from "../ui";
+import { browserIdentity, subscribeBrowserIdentity } from "../../lib/telemetry/sessionFence";
 import { ContentTarget, LayoutFrame, PublicQueryState, QueryContent } from "./LayoutFrame";
 import { PublicActionCard, type PublicActionCardProps } from "./PublicActionCard";
 import type { PublicDetailLayoutProps } from "./PublicDetailLayout";
@@ -27,16 +28,21 @@ export type PublicLayoutProps = Omit<LayoutProps, "width"> & PublicBody & {
   footer: { credit?: string; links: Action[] };
   chrome?: "bar" | "canvas" | "none";
 };
+/** A browser with a sign-in cookie is not offered "Sign in", also not after a reload (screens-08-r5 F1). The member area asks the server. */
+function useAccountAction(action: Action): Action {
+  const identity = useSyncExternalStore(subscribeBrowserIdentity, browserIdentity, () => "unknown" as const);
+  return identity === "auth_present" && action.href && /(^|\/)member$/.test(action.href) ? { ...action, label: t`Your account` } : action;
+}
 export function PublicLayout({ makerspace, nav, headerAction, liveStatus, width = "default", breadcrumb, aside, children,
   footer, header, hero, chrome, standalone = true, state, isEmpty, empty }: PublicLayoutProps) {
   const nested = useContext(ContentTarget);
+  const account = useAccountAction(headerAction ?? { label: t`Sign in`, href: `/m/${makerspace.slug}/member` });
   const content = <div className={aside ? "sw-public-columns" : "min-w-0"}>
     <div className="min-w-0">{children}</div>{aside ? <PublicActionCard {...aside} /> : null}
   </div>;
   return <div className={`min-h-dvh bg-bg text-ink ${aside ? "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
     {standalone && !nested ? <SkipLink /> : null}
-    <PublicHeader makerspace={makerspace} nav={nav} liveStatus={liveStatus} chrome={chrome}
-      account={headerAction ?? { label: t`Sign in`, href: `/m/${makerspace.slug}/member` }} />
+    <PublicHeader makerspace={makerspace} nav={nav} liveStatus={liveStatus} chrome={chrome} account={account} />
     <LayoutFrame standalone={standalone} skipLink={false} width={width} className={width === "narrow" ? "sw-public-narrow" : ""}>
       {breadcrumb?.length ? <nav aria-label={t`Breadcrumb`} className="mb-6 flex flex-wrap items-center gap-2 text-sm">
         {breadcrumb.map((crumb, index) => <span key={`${crumb.label}-${index}`} className="flex items-center gap-2">

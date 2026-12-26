@@ -174,8 +174,7 @@ def test_a_question_that_fails_leaves_out_that_guest_only(monkeypatch):
         asked.append(user)
         if user == 8:
             raise RuntimeError("no answer")
-    people = [[8, 9], []]
-    chain = SimpleNamespace(values_list=lambda *_a, **_kw: people.pop(0))
+    chain = SimpleNamespace(values_list=lambda *_a, **_kw: [8, 9])
     chain.filter = lambda *_a, **_kw: chain
     monkeypatch.setattr(guest_record, "_approved", lambda: SimpleNamespace(
         filter=lambda **_kw: SimpleNamespace(values=lambda *_a: ()), values=lambda *_a: ()))
@@ -183,6 +182,7 @@ def test_a_question_that_fails_leaves_out_that_guest_only(monkeypatch):
         objects=SimpleNamespace(filter=lambda **_kw: chain, select_for_update=lambda: SimpleNamespace(get=lambda pk: pk)),
         _base_manager=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(values_list=lambda *_a, **_k: [80]))))
     monkeypatch.setattr(guest_record.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(guest_record, "_next_kept", lambda _rows: [])
     monkeypatch.setattr(guest_record, "keep_if_known", question)
     monkeypatch.setattr("apps.accounts.apple_revocation.sweep_revocations", lambda: None)
     monkeypatch.setattr(account_purge, "end_for_deleted_accounts", lambda _counts, *, without: ended.append(without))

@@ -8,7 +8,7 @@ from django.db.models import DateTimeField
 from django.utils import timezone
 
 from apps.accounts import account_deletion_discovery as discovery
-from apps.accounts import guest_rows
+from apps.accounts import guest_record, guest_rows
 
 NOW = timezone.now()
 NOBODY = SimpleNamespace(pk=8)
@@ -82,3 +82,27 @@ def test_a_message_about_older_business_is_not_asked_about(monkeypatch):
     assert guest_rows.MESSAGES <= {model._meta.label for model, _path in _named()}
     monkeypatch.setattr(guest_rows, "MESSAGES", set())
     assert guest_rows.knows_again(NOBODY, 4, NOW) is True
+
+
+class _People(list):
+    """As a queryset of ids: filtered, in order, cut."""
+
+    def filter(self, pk__gt=0, pk__lte=10**9):
+        return _People(pk for pk in self if pk__gt < pk <= pk__lte)
+
+    def order_by(self, _name):
+        return _People(sorted(self))
+
+    def values_list(self, *_args, **_kw):
+        return self
+
+
+def test_every_kept_guest_has_a_turn_and_no_run_asks_more_than_its_page(monkeypatch):
+    stored = {}
+    monkeypatch.setattr(guest_record, "cache", SimpleNamespace(
+        get=stored.get, set=lambda key, value, timeout: stored.update({key: value})))
+    monkeypatch.setattr(guest_record, "KEPT_PER_RUN", 2)
+    people = _People([5, 1, 3, 2, 4])
+    assert [guest_record._next_kept(people) for _day in range(4)] == [[1, 2], [3, 4], [5, 1], [2, 3]]
+    assert guest_record._next_kept(_People([3])) == [3]  # one guest is asked once a run, not twice
+    assert guest_record._next_kept(_People()) == []

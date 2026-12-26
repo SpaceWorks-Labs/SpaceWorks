@@ -11,6 +11,7 @@ the deployment they were imported from, is purged whatever other spaces hold (de
 import logging
 from uuid import uuid4
 
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F, Max, Q
 from django.utils import timezone
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 #: Written with the deletion dates and nowhere else, so it says for certain that a guest erasure set this purge. It stays on
 #: the person when the approving space is gone, and an import never carries it.
 GUEST_MARK, INACTIVE_MARK = "deleted_guest_", "deleted_guest_off_"
+KEPT_PER_RUN, KEPT_POSITION = 500, "guest-record-kept-position"
 
 
 def only_known_to(user, makerspace_ids):
@@ -114,6 +116,17 @@ def _let_go(user):
     audit.record(None, "account.deletion_requested", target=user, meta={"purge_after": now.isoformat()})
 
 
+def _next_kept(rows):
+    """The next page of the guests whose record stayed, after the last one of the run before, and round again. The position
+    only spreads the work: without it a run starts at the first guest."""
+    after = cache.get(KEPT_POSITION, 0)
+    page = list(rows.filter(pk__gt=after).order_by("pk").values_list("pk", flat=True)[:KEPT_PER_RUN])
+    if after and len(page) < KEPT_PER_RUN:
+        page += rows.filter(pk__lte=after).order_by("pk").values_list("pk", flat=True)[:KEPT_PER_RUN - len(page)]
+    cache.set(KEPT_POSITION, page[-1] if page else 0, timeout=None)
+    return page
+
+
 def settle_guests(counts):
     """Before the daily purge ends or removes anything. Returns the guests whose question failed: nothing of theirs ends."""
     people = User.objects.filter(account_kind="member", account_purged_at__isnull=True)
@@ -122,8 +135,9 @@ def settle_guests(counts):
         | Q(pk__in=_approved().filter(decided_at=F("holder__deletion_requested_at")).values("holder_id")))
     kept = people.filter(is_walk_in=True, deletion_requested_at__isnull=True, pk__in=_approved().values("holder_id"))
     failed = set()
-    for rows, step in ((pending, keep_if_known), (kept, _let_go)):
-        for pk in list(rows.values_list("pk", flat=True)):
+    # A pending purge is always asked about, or it would go on without an answer.
+    for ids, step in ((list(pending.values_list("pk", flat=True)), keep_if_known), (_next_kept(kept), _let_go)):
+        for pk in ids:
             try:
                 with transaction.atomic():
                     step(User.objects.select_for_update().get(pk=pk))

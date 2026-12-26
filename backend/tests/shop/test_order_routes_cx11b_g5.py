@@ -97,8 +97,9 @@ def test_staff_order_route_effect_standing_off_fence_and_restore(suffix, method,
         if suffix == "member-lookup":
             assert response.data == [{"id": s.buyer.pk, "name": "g5-shop-buyer"}]
         elif suffix == "report":
-            assert response.data["totals"] == {"orders": 1, "sales": "12.50", "refunds": "0.00", "net": "12.50", "tax": "0.00"}
-            assert response.data["top_items"] == [{"label": "Widget", "quantity": 1, "sales": "12.50"}]
+            [report] = response.data["by_currency"]  # money is reported per currency, never added across
+            assert report["totals"] == {"orders": 1, "sales": "12.50", "refunds": "0.00", "net": "12.50", "tax": "0.00"}
+            assert report["top_items"] == [{"label": "Widget", "quantity": 1, "sales": "12.50"}]
         elif suffix == "pos-quote":
             assert Decimal(response.data["total"]) == Decimal("12.50")
             assert Decimal(response.data["lines"][0]["quantity"]) == Decimal("1")

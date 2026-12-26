@@ -37,6 +37,43 @@ def public_display_name_for_snapshot(name, user):
     return name
 
 
+def lock_profile_spaces(user, *, makerspace=None):
+    """Lock the spaces a profile write touches, before the person's own row. Returns the ids that take pointer rows.
+
+    Every caller that holds a transaction calls this first, so that all spaces are locked in one go.
+    `makerspace` is the space the write is recorded in; it refuses when closed. The person's other spaces only
+    receive a pointer row, so a moving, paused or archived one is left out instead of refusing the profile.
+    """
+    open_ids = set()
+    if not AccountProfile.objects.filter(user=user).exists():
+        open_ids = _open_spaces(user)
+    lock_makerspaces(open_ids | {makerspace.pk if makerspace else None}, role="write")
+    return open_ids
+
+
+def _open_spaces(user):
+    from rest_framework.exceptions import NotFound
+
+    from apps.core.makerspace_admission import assert_gates, require_servable
+    from apps.tenant_migration.gate_errors import SourceMigrationGateError
+
+    from .models import Makerspace, MakerspaceMembership
+    from .models_profiles import MemberProfile
+
+    member_of = MakerspaceMembership.all_tracks.filter(user=user, status="active", track="community").exclude(
+        pk__in=MemberProfile.objects.filter(membership__user=user).values("membership_id"))
+    found = set()
+    for space in Makerspace.objects.filter(pk__in=member_of.values("makerspace_id")).order_by("pk"):
+        try:
+            assert_gates([space.pk])
+            require_servable({space.pk: space}, [space.pk])
+        except (NotFound, SourceMigrationGateError):
+            continue
+        found.add(space.pk)
+    return found
+
+
+@transaction.atomic
 def ensure_legacy_pointers(user):
     """One empty legacy `MemberProfile` per ACTIVE membership, as an identity token (decision 305).
 
@@ -45,9 +82,17 @@ def ensure_legacy_pointers(user):
     re-pointed. The row carries no content of its own: visibility comes from the account profile
     (`public_profile_access.profile_is_public`) and the photo from the avatar mirrored by `mirror_avatar`.
     """
+    open_ids = _open_spaces(user)
+    lock_makerspaces(open_ids, role="write")
+    _write_pointers(user, open_ids)
+
+
+def _write_pointers(user, open_ids):
     from .models import MakerspaceMembership
 
-    for membership in MakerspaceMembership.all_tracks.filter(user=user, status="active", track="community"):
+    for membership in MakerspaceMembership.all_tracks.filter(
+        user=user, status="active", track="community", makerspace_id__in=open_ids,
+    ):
         ensure_legacy_pointer(membership)
 
 
@@ -82,6 +127,7 @@ def account_profile_for(user):
     if profile is not None:
         return profile
     with transaction.atomic():
+        open_ids = lock_profile_spaces(user)
         # Handle claims and membership changes lock the user before writing their dependent rows.
         user = get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
         require_member_account(user)
@@ -89,7 +135,7 @@ def account_profile_for(user):
         # notice sweep), however the row came to exist -- sign-up, backfill or a lazy read.
         profile, created = AccountProfile.objects.get_or_create(user=user, defaults={"open_notice_pending": True})
         if created:
-            ensure_legacy_pointers(user)
+            _write_pointers(user, open_ids)
             from .public_profile_handles import claim_default_handle
 
             claim_default_handle(user)
@@ -101,7 +147,7 @@ def account_profile_for(user):
 def save_profile(user, data, *, makerspace=None):
     """Apply a partial update; a `projects` list replaces the project list."""
     require_member_account(user)
-    lock_makerspaces((makerspace.pk if makerspace else None,), role="write")
+    lock_profile_spaces(user, makerspace=makerspace)
     account_profile_for(user)
     profile = AccountProfile.objects.select_for_update().get(user=user)
     before = {name: getattr(profile, name) for name in SWITCH_FIELDS}

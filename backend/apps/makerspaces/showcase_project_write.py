@@ -13,7 +13,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
 
-from .account_profile import account_profile_for
+from .account_profile import account_profile_for, lock_profile_spaces
 from .models_account_profile import AccountProfile, AccountProject
 from .models_showcase import MAX_TEAMMATES, ProjectTeammate
 
@@ -41,6 +41,7 @@ def require_owner(user, project):
 
 @transaction.atomic
 def create_project(user, data):
+    lock_profile_spaces(user)
     profile = AccountProfile.objects.select_for_update().get(pk=account_profile_for(user).pk)
     if profile.projects.count() >= MAX_PROJECTS:
         raise ValidationError({"projects": gettext("At most 50 projects are allowed.")})
@@ -109,9 +110,11 @@ def add_teammate(user, pk, data):
     from .account_profile_minors import shares_space
     from .account_profile_read import account_is_listable
 
+    person = _resolve_person(data)
+    if person is not None:
+        lock_profile_spaces(person)  # the person's profile may be created below, after the project row is locked
     project = editable_project(user, pk, lock=True)
     require_owner(user, project)
-    person = _resolve_person(data)
     # One answer for "no such person", "not in your spaces" and "hidden profile": no directory oracle.
     if (person is None or person.pk == user.pk or not account_is_listable(person)
             or not shares_space(person, user)):

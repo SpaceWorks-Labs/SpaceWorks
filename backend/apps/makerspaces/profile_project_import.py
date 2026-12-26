@@ -20,10 +20,9 @@ from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.response import Response
 
 from apps.audit import services as audit
-from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 
-from .account_profile import account_profile_for
+from .account_profile import account_profile_for, lock_profile_spaces
 from .account_profile_views import ERRORS, AccountOwnerView
 from .models_account_profile import AccountProfile, AccountProject
 from .profile_serializers import MAX_PROJECTS
@@ -57,7 +56,7 @@ def _links(submission):
 
 @transaction.atomic
 def import_submission(user, submission_id, *, makerspace=None):
-    lock_makerspaces((makerspace.pk if makerspace else None,), role="write")
+    lock_profile_spaces(user, makerspace=makerspace)
     profile = AccountProfile.objects.select_for_update().get(pk=account_profile_for(user).pk)
     submission = own_submissions(user).filter(pk=submission_id).first()
     if submission is None:

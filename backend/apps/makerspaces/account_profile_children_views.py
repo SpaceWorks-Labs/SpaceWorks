@@ -19,9 +19,10 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 
-from .account_profile import account_profile_for
+from .account_profile import account_profile_for, lock_profile_spaces
 from .account_profile_serializers import TimelineSerializer
 from .account_profile_views import ERRORS, AccountOwnerView
 from .models_account_profile import AccountProfile, ProfileAchievement
@@ -30,13 +31,16 @@ MAX_TIMELINE = 100
 MAX_ACHIEVEMENTS = 30
 
 
-def locked_profile(user):
+def locked_profile(user, makerspace):
     """The caller's profile row under a lock, created on demand (writes only)."""
+    lock_profile_spaces(user, makerspace=makerspace)
     return AccountProfile.objects.select_for_update().get(pk=account_profile_for(user).pk)
 
 
-def existing_profile(user, *, lock=False):
+def existing_profile(user, *, lock=False, makerspace=None):
     """The caller's profile if it exists, else 404. Reads and by-id writes must never create a row."""
+    if lock:
+        lock_makerspaces((makerspace.pk if makerspace else None,), role="write")
     rows = AccountProfile.objects.select_for_update() if lock else AccountProfile.objects
     return get_object_or_404(rows, user=user)
 
@@ -64,7 +68,7 @@ class TimelineListView(AccountOwnerView):
     @transaction.atomic
     def post(self, request, **kwargs):
         user = self.actor(request, **kwargs)
-        profile = locked_profile(user)
+        profile = locked_profile(user, self.audit_space)
         if profile.timeline.count() >= MAX_TIMELINE:
             raise ValidationError({"timeline": gettext("At most 100 entries are allowed.")})
         data = TimelineSerializer(data=request.data)
@@ -78,7 +82,7 @@ class TimelineListView(AccountOwnerView):
 class TimelineDetailView(AccountOwnerView):
     def entry(self, request, pk, *, lock=False, **kwargs):
         user = self.actor(request, **kwargs)
-        return user, get_object_or_404(existing_profile(user, lock=lock).timeline, pk=pk)
+        return user, get_object_or_404(existing_profile(user, lock=lock, makerspace=self.audit_space).timeline, pk=pk)
 
     @extend_schema(tags=["Member profile"], summary="Read a timeline entry",
                    responses={200: TimelineSerializer, **ERRORS})
@@ -151,7 +155,7 @@ class AchievementListView(AccountOwnerView):
     @transaction.atomic
     def post(self, request, **kwargs):
         user = self.actor(request, **kwargs)
-        profile = locked_profile(user)
+        profile = locked_profile(user, self.audit_space)
         if profile.achievements.count() >= MAX_ACHIEVEMENTS:
             raise ValidationError({"achievements": gettext("At most 30 achievements are allowed.")})
         data = AchievementSerializer(data=request.data, context={"makerspace": self.audit_space})
@@ -165,7 +169,7 @@ class AchievementListView(AccountOwnerView):
 class AchievementDetailView(AccountOwnerView):
     def row(self, request, pk, **kwargs):
         user = self.actor(request, **kwargs)
-        return user, get_object_or_404(existing_profile(user, lock=True).achievements, pk=pk)
+        return user, get_object_or_404(existing_profile(user, lock=True, makerspace=self.audit_space).achievements, pk=pk)
 
     @extend_schema(tags=["Member profile"], summary="Edit a self-reported achievement",
                    request=AchievementSerializer,

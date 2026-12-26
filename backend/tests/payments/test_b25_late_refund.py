@@ -42,8 +42,8 @@ def test_a_released_refund_that_arrives_is_booked(monkeypatch, sent, second, boo
                                                         ("refund.created", "pending", False)])
 def test_a_released_razorpay_refund_is_booked_only_once_processed(monkeypatch, name, status, booked):
     space, actor = stripe_space(f"b25-late-rzp-{status}", monkeypatch, [])
-    payment = paid_deposit(space, actor, intent="pi_rzp")
-    Payment.objects.filter(pk=payment.pk).update(provider="razorpay", external_payment_id="pay_late")
+    payment = paid_deposit(space, actor, intent="pi_rzp", provider="razorpay")
+    Payment.objects.filter(pk=payment.pk).update(external_payment_id="pay_late")
     refund = Refund.objects.create(payment=payment, amount=payment.amount, currency=payment.currency,
                                    provider="razorpay", created_by=actor, dispatch_requested=True,
                                    status="failed", settled_at=timezone.now(), last_sent_at=timezone.now())

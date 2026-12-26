@@ -47,7 +47,7 @@ def test_join_followup_reaches_only_non_members_of_that_space_who_still_want_it_
     join_followup.send_join_followups()
     join_followup.send_join_followups()
 
-    assert not _envelopes(quiet_space).exists()
+    assert not NotificationEnvelope.objects.filter(makerspace=quiet_space, event="join_followup").exists()
     sent = list(_envelopes(space))
     assert len(sent) == len({row.recipient_id for row in sent})
     assert member.pk not in {row.recipient_id for row in sent}

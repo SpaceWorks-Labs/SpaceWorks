@@ -75,7 +75,7 @@ class EventSeriesSummarySerializer(EventAuthorityFields, serializers.ModelSerial
         )
         read_only_fields = fields
 
-    @extend_schema_field(OpenApiTypes.DATETIME)
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))  # null: nothing ahead
     def get_next_occurrence_at(self, obj):
         if hasattr(obj, "next_occurrence_at"):
             return obj.next_occurrence_at

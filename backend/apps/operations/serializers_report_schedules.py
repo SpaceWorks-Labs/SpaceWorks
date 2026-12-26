@@ -1,6 +1,5 @@
 from django.utils.translation import gettext
 from django.utils import timezone
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.accounts import pii_presentation, rbac
@@ -94,7 +93,7 @@ class ReportDeliverySerializer(serializers.ModelSerializer):
             return "window_needed"
         return "" if reach_matches(request.user, delivery, definition) else "built_with_other_access"
 
-    @extend_schema_field(OpenApiTypes.URI)
+    @extend_schema_field(serializers.URLField(allow_null=True))  # null: no file, or a reader who gets no link
     def get_download_url(self, delivery):
         if not self._kept(delivery):
             return None

@@ -1,6 +1,5 @@
 from django.utils import timezone
 from rest_framework import serializers
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 
 from apps.events.models import EventSeriesCollaborator
@@ -51,7 +50,7 @@ class SeriesCollaborationInboxSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    @extend_schema_field(OpenApiTypes.DATETIME)
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))  # null: nothing ahead
     def get_next_occurrence_at(self, obj):
         return self._next_occurrence(obj)[0]
 

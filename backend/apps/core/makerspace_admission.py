@@ -30,14 +30,14 @@ notification_personal_quiet.defer / release, notification_api_personal.PersonalS
 notification_retention._delete_delivery_candidates / _delete_batch | 5 -> 6 for delivery retention, 6 for ingress retention
 notifications.privacy.scrub_account, notifications.tasks._hold_unknown_push, notifications.retention._delete_batch | 6 after parent locks on scrub, 5 -> 6 on recovery, 6 on inbox retention
 notifications.notices._locked_notice and notice_sweeps.run_notice_announcements, notifications.views and views_inbox mark-read, views_inbox_snooze.change | 2 -> 5 for notices, 2 -> 6 for inbox and feed updates
-notifications.views_browser_alerts and browser_alerts._deliver, views_push register/delete | 2 -> 6 for subscription/device writes, 6 for browser delivery counters
+notifications.views_browser_alerts and browser_alerts._deliver, views_push register/delete | 2 -> 6 for subscription/device writes and browser delivery counters
 notifications.browser_firebase_challenge.confirm, views_browser_firebase.delete, browser_firebase_delivery._claim / _settle | 2 -> 6 for registration, 6 for lease and outcome
 notification_media.issue_grant / _consume_locked_sources / cleanup_grants | 2 -> 6, including all discovered attachment scopes
 notification_builtin.reserve_email_log / claim_email_attempt / settle_email_attempt, delivery_lease.lease_save, notification_email_source._finish_locked / supersede_email_retry | 0 -> 2 -> 5 -> 6 for reservation, 2 -> 6 for email-only claim/settle and lease writes, 2 -> 5 for finalizing, 6 after 5 for email supersession
 document_email_state.decide, document_email_dispatch.reserve_document_log | 0 -> 2 -> 5 (envelope and any delivery) -> 6 for document reservation; 2 -> 5 -> 6 for other intent decisions
 broadcasts_worker.broadcast_batch / reconcile, broadcasts_delivery.lock_broadcast_delivery / retry / finished | 2 -> 5 -> 6 as needed
 delivery_services.retry_delivery, services.retry_email_log / readmit_platform_slot, dispatch_admit.admit_held_email, dispatch_outbox._create_platform_counted / _reserve_email / _enqueue, reminders_deferred._digest | 0 -> 2 -> 6 for email reservation and readmission, broadcast retries take 5 before 6, enqueue failure updates only 6
-tasks._claim_log / _claim_notification_log, push._reserve_staff_attempt, platform_mail_intents.queue | 2 -> 6 for email claim and push quota, 5 for room claim, 6 for platform mail
+tasks._claim_log / _claim_notification_log, push._reserve_staff_attempt, platform_mail_intents.queue | 2 -> 6 for email claim and push quota, 2 -> 5 for room claim, 6 for platform mail
 mail_providers.webhooks.observe, email_provider_events.record_provider_event, operation_failure_policy._lock | 0 -> 2 -> 6 for scoped mail feedback and incident notification serialization
 """
 

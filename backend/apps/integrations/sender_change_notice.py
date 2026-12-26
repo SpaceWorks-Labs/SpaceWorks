@@ -81,6 +81,7 @@ def _sender_message(channel):
 
 def tell_spaces(channel, row, *, spaces=None, event="platform.sender_changed", message=None):
     """One notice each. ``message`` returns (title, body) and is called in the space's language."""
+    from apps.core.lock_order import lock_makerspaces
     from apps.makerspaces.platform import feature_enabled
     from apps.notifications.models import Notification
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
@@ -99,6 +100,7 @@ def tell_spaces(channel, row, *, spaces=None, event="platform.sender_changed", m
                 if channel == "organization_email" and not feature_enabled(space, ORGANIZATION_FEATURE):
                     continue
                 with transaction.atomic(), override_for(makerspace=space):
+                    lock_makerspaces((space.pk,), role="write")
                     title, body = message()
                     Notification.objects.create(makerspace=space, event=event, level=Notification.Level.WARNING,
                                                 title=title, body=body)

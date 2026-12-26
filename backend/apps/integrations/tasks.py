@@ -131,6 +131,9 @@ def _should_retry_notification(log) -> bool:
 
 def _claim_notification_log(log_id):
     with transaction.atomic():
+        tenant = NotificationDeliveryLog.objects.filter(pk=log_id).values_list("makerspace_id", flat=True).first()
+        if tenant is not None:
+            lock_notification_makerspaces((tenant,), role="write")
         log = (
             NotificationDeliveryLog.objects.select_for_update()
             .filter(pk=log_id)

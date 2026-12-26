@@ -24,6 +24,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
+
 logger = logging.getLogger(__name__)
 FEATURE = "notifications.web_push"
 PUSH_HOSTS = ("fcm.googleapis.com", "android.googleapis.com", "updates.push.services.mozilla.com",
@@ -118,6 +120,7 @@ def _deliver(row):
         # The push round-trip is slow, so the counter is applied to the row re-read under its lock: two overlapping
         # deliveries to one subscription each add their failure instead of overwriting each other's snapshot.
         with transaction.atomic():
+            lock_makerspaces((row.makerspace_id,), role="write")
             current = BrowserAlertSubscription.objects.select_for_update().filter(pk=subscription.pk).first()
             if current is None:
                 continue

@@ -66,6 +66,8 @@ def apply(receipt, data):
             from .notification_destination_events import live_destination
             moment = parse_datetime(data["inbound_at"])
             if moment:
+                from apps.core.lock_order import lock_makerspaces
+                lock_makerspaces((config.makerspace_id,), role="write")
                 live_destination(config, event.identity_digest).filter(
                     last_inbound_at__isnull=True).update(last_inbound_at=moment)
                 live_destination(config, event.identity_digest).filter(

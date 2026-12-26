@@ -12,6 +12,9 @@ import logging
 from dataclasses import dataclass
 from types import SimpleNamespace
 
+from django.db import transaction
+
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.platform import module_enabled
 
 logger = logging.getLogger(__name__)
@@ -70,9 +73,11 @@ def _mail_finished(log):
     if log.status not in (log.Status.SENT, log.Status.FAILED, log.Status.SKIPPED):
         return
     outcome = _mail_outcome(log)
-    TechnicianDispatch.objects.filter(
-        pk=log.source_id, channel="email", issue__makerspace_id=log.makerspace_id,
-    ).update(status=status_of(outcome), failure_code=outcome.failure_code, provider_message_id=outcome.message_id)
+    with transaction.atomic():
+        lock_makerspaces((log.makerspace_id,), role="write")
+        TechnicianDispatch.objects.filter(
+            pk=log.source_id, channel="email", issue__makerspace_id=log.makerspace_id,
+        ).update(status=status_of(outcome), failure_code=outcome.failure_code, provider_message_id=outcome.message_id)
 
 
 def register_mail():

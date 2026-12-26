@@ -438,7 +438,8 @@ def test_addon_list_counts_only_paid_buyers_in_a_fixed_query_budget(django_asser
     row = EventCheckInList.objects.create(event=event, makerspace=space, name="Lunch", addon=addon)
     for status in ("paid", "pending"):
         buyer = verified(f"lunch-{status}")
-        EventRegistration.objects.create(event=event, member=buyer, status="registered", name=buyer.username)
+        EventRegistration.objects.create(event=event, member=buyer, status="registered", name=buyer.username,
+                                         email=buyer.email)
         order = EventOrder.objects.create(makerspace=space, buyer=buyer, event=event, currency="usd", status=status)
         EventOrderLine.objects.create(
             order=order, addon=addon, kind="addon", label="Lunch", quantity=1, unit_amount=0, line_total=0,
@@ -458,6 +459,7 @@ def test_invalid_structured_scanner_policy_is_refused_as_configuration_error(set
         scan_options()
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself turns the module off inside the request.")
 def test_collaboration_response_rechecks_host_module_under_lock(monkeypatch):
     from apps.events import collaborator_services
     from apps.events.models import EventCollaborator
@@ -701,7 +703,7 @@ def test_waitlist_preview_keeps_legacy_submission_time_in_fifo():
     ]:
         member = verified(f"line-events-fifo-{suffix}")
         registration = EventRegistration.objects.create(
-            event=event, member=member, name=member.username, status="waitlisted",
+            event=event, member=member, name=member.username, email=member.email, status="waitlisted",
         )
         app = HackathonApplication.objects.create(
             event=event, member=member, registration=registration, state="waitlisted",

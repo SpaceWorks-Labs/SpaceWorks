@@ -25,6 +25,8 @@ def test_notices_are_cancelled_while_the_space_is_live(monkeypatch, step):
     monkeypatch.setattr("apps.space_controls.held_mail.cancel_held_mail", lambda row, actor: 0)
     monkeypatch.setattr("apps.space_controls.held_mail.close_unknown_mail", lambda row, actor: 0)
     monkeypatch.setattr(lifecycle_archive.audit, "record", lambda *args, **kwargs: None)
+    followed = []  # the organization card design follows the spaces in use; it reads the database
+    monkeypatch.setattr("apps.card_designs.org_default_home.follow_space_use", lambda actor, pk: followed.append(pk))
     if step == "archive":
         monkeypatch.setattr(lifecycle_archive, "is_servable", lambda row: True)
         monkeypatch.setattr(lifecycle_archive, "archive_impact", lambda row: {})
@@ -38,7 +40,7 @@ def test_notices_are_cancelled_while_the_space_is_live(monkeypatch, step):
         monkeypatch.setattr(lifecycle_archive, "lock_makerspace", lambda pk, role: lab)
         monkeypatch.setattr("apps.tenant_migration.cutover.has_active_migrated_out_handoff", lambda pk: False)
         lifecycle_archive.unarchive(lab, None)
-    assert seen == [None]
+    assert seen == [None] and followed == [7]
 
 
 def _envelope(lab, person, key, **extra):

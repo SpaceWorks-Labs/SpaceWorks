@@ -155,6 +155,11 @@ class SimpleImportCase:
         Call this after the source objects are captured and before materialization.
         """
         with transaction.atomic():
+            # A booking decision ignores the purge switch below; it has its own delete path.
+            from apps.makerspaces.booking_decision_purge import delete_booking_decisions
+            from apps.makerspaces.models import Makerspace
+
+            delete_booking_decisions(Makerspace.objects.get(pk=self.job.source_makerspace_id))
             with connection.cursor() as cursor:
                 cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
             for model in _models_with_non_regenerable_identity():

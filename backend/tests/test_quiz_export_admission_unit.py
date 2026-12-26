@@ -14,7 +14,7 @@ def test_export_locks_the_space_before_the_audit_row(monkeypatch):
     monkeypatch.setattr(views, "_filtered_attempts", lambda *a: [])
     monkeypatch.setattr(views, "_write_csv", lambda *a: 0)
     monkeypatch.setattr(views, "tenant_write", lambda *a: nullcontext())
-    monkeypatch.setattr(views, "lock_makerspaces", lambda ids, **k: calls.append((ids, k["role"])))
+    monkeypatch.setattr(views, "lock_makerspaces", lambda ids, *, role: calls.append((ids, role)))
     monkeypatch.setattr(views, "record", lambda *a, **k: calls.append("audit"))
     request = SimpleNamespace(user=object(), query_params={})
 

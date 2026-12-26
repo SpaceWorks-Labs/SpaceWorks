@@ -149,7 +149,7 @@ class QuizAttemptExportView(APIView):
         try:
             with tenant_write(space.pk):
                 count = _write_csv(spool, rows)
-                lock_makerspaces((space.pk,), role="write", no_key=True)  # the audit row is a space write
+                lock_makerspaces((space.pk,), role="write")  # the audit row is a space write
                 record(request.user, "quiz.attempts_exported", makerspace=space, target=quiz,
                        meta={"row_count": count, "status": request.query_params.get("status", "")})
             spool.seek(0)

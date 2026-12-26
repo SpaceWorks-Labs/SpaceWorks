@@ -35,7 +35,8 @@ def test_every_registered_import_worker_has_a_replay_and_gate_case():
         "bulk-import", "apps.admin_api.tasks.process_bulk_import_job", "bulk_import")]
     sources = {path: spec for path, spec in TASK_SOURCES.items()
                if path.startswith("apps.admin_api.")}
-    assert set(sources) == {rows[0].task}
+    # Payload retention is the other import task: a platform sweep, not a replayable worker.
+    assert set(sources) == {rows[0].task, "apps.admin_api.tasks.purge_expired_import_payloads"}
     assert (sources[rows[0].task].kind, sources[rows[0].task].source) == ("gated", "bulk_import")
     module, _, name = rows[0].task.rpartition(".")
     assert callable(getattr(import_module(module), name).run)

@@ -19,6 +19,7 @@ from django.utils.translation import gettext
 from apps.data_export import services as export_services, storage
 from apps.data_export.models import DataExportJob
 
+from .export_failure import tell_export_failed
 from .gate_locks import try_acquire_exclusive
 from .models_selfhost_move import SelfHostMoveRequest
 from .models_source_gate import SourceMigrationGate
@@ -35,6 +36,7 @@ def release_interrupted_freezes(*, now=None):
     released = 0
     closed = SourceMigrationGate.objects.filter(state__in=(State.DRAINING, State.QUIESCED))
     for space_id in list(closed.order_by("pk").values_list("pk", flat=True)):
+        ended = None
         try:
             with transaction.atomic():
                 if not try_acquire_exclusive(space_id):
@@ -44,8 +46,11 @@ def release_interrupted_freezes(*, now=None):
                 if record is not None and release_failed_run(_lease(gate)):
                     record_after_release(record, space_id)  # after: a frozen space refuses the write
                     released += 1
+                    ended = gate.owner_id
         except Exception:  # one space must not keep every later one frozen; the next sweep tries it again
             logger.exception("tenant_migration.freeze_release_failed", extra={"makerspace_id": space_id})
+        if ended is not None:
+            tell_export_failed(ended)  # outside the transaction: mail is slow
     return released
 
 

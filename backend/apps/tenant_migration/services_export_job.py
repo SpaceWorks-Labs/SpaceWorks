@@ -25,6 +25,7 @@ from apps.makerspaces import limits
 from .admission import compute_pending_closure, validate_snapshot_approval
 from .archive_envelope import build_tenant_migration_archive
 from .cutover_authority import EXPORT_AGAIN, manifest_authority
+from .export_failure import failure_of, tell_export_failed
 from .gate_errors import SourceMigrationOwnershipError
 from .gate_locks import acquire_exclusive
 from .gate_runtime import source_archive_write
@@ -127,12 +128,10 @@ def run_migration_export_job(job_id):
             "tenant_migration_export_failed",
             extra={"job_id": str(job.pk), "makerspace_id": job.makerspace_id},
         )
-        _fail_and_reopen(
-            job, DataExportJob.FailureCode.INTERNAL_ERROR,
-            "The migration export failed unexpectedly.", claimed,
-        )
+        _fail_and_reopen(job, *failure_of(job), claimed)
     finally:
         tempdir.cleanup()
+    tell_export_failed(job_id)
     return DataExportJob.objects.filter(pk=job_id).first()
 
 

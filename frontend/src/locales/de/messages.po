@@ -12315,11 +12315,11 @@ msgstr "Buchende melden ein Problem aus ihrer eigenen Buchung."
 msgid "booking"
 msgstr "Buchung"
 
-#. js-lingui-explicit-id
-msgid "finance.priceDrop.booking"
+msgid "Booking"
 msgstr "Buchung"
 
-msgid "Booking"
+#. js-lingui-explicit-id
+msgid "finance.priceDrop.booking"
 msgstr "Buchung"
 
 msgid "Booking #{candidate} was created. It is not linked to this event until you confirm below."
@@ -13782,12 +13782,12 @@ msgstr "Eine Stornierung erfordert eine offene, unbezahlte Verpflichtung und, fa
 msgid "Cancellations will owe nothing automatically; staff decide each refund instead. Refunds already decided are not changed."
 msgstr "Bei Stornierungen schuldet niemand automatisch etwas; das Team entscheidet stattdessen über jede Erstattung. Bereits entschiedene Erstattungen ändern sich nicht."
 
+msgid "Cancelled"
+msgstr "Storniert"
+
 #. js-lingui-explicit-id
 msgid "events.stageRuns.cancelled"
 msgstr "Abgesagt"
-
-msgid "Cancelled"
-msgstr "Storniert"
 
 msgid "Cancelled {duration} before the start."
 msgstr "{duration} vor dem Beginn storniert."
@@ -16784,11 +16784,11 @@ msgstr "Ressourcen klonen"
 msgid "Cloning..."
 msgstr "Wird geklont ..."
 
-#. js-lingui-explicit-id
-msgid "fundraising.gift.awaitingClose"
+msgid "Close"
 msgstr "Schließen"
 
-msgid "Close"
+#. js-lingui-explicit-id
+msgid "fundraising.gift.awaitingClose"
 msgstr "Schließen"
 
 #. js-lingui-explicit-id
@@ -17521,11 +17521,11 @@ msgstr "Fülle dein Mitgliedschaftsformular aus"
 msgid "completed"
 msgstr "abgeschlossen"
 
-#. js-lingui-explicit-id
-msgid "events.stageRuns.completed"
+msgid "Completed"
 msgstr "Abgeschlossen"
 
-msgid "Completed"
+#. js-lingui-explicit-id
+msgid "events.stageRuns.completed"
 msgstr "Abgeschlossen"
 
 msgid "Completed amount"
@@ -18541,11 +18541,11 @@ msgstr "Layout auf die Rückseite kopieren"
 msgid "Copy layout to front"
 msgstr "Layout auf die Vorderseite kopieren"
 
-#. js-lingui-explicit-id
-msgid "fundraising.campaign.copyLink"
+msgid "Copy link"
 msgstr "Link kopieren"
 
-msgid "Copy link"
+#. js-lingui-explicit-id
+msgid "fundraising.campaign.copyLink"
 msgstr "Link kopieren"
 
 msgid "Copy link to {name}"
@@ -20971,11 +20971,11 @@ msgstr "Tagespass erfasst."
 msgid "Day pass sold"
 msgstr "Tagespass verkauft"
 
-#. js-lingui-explicit-id
-msgid "payments.currency.day_passes"
+msgid "Day passes"
 msgstr "Tagespässe"
 
-msgid "Day passes"
+#. js-lingui-explicit-id
+msgid "payments.currency.day_passes"
 msgstr "Tagespässe"
 
 msgid "Day passes are sold out for that day. Try another day."
@@ -24053,11 +24053,11 @@ msgstr "Heute akzeptierte E-Mails"
 msgid "Email address"
 msgstr "E-Mail-Adresse"
 
-#. js-lingui-explicit-id
-msgid "account.activity.emailVerified"
+msgid "Email address verified"
 msgstr "E-Mail-Adresse bestätigt"
 
-msgid "Email address verified"
+#. js-lingui-explicit-id
+msgid "account.activity.emailVerified"
 msgstr "E-Mail-Adresse bestätigt"
 
 msgid "Email addresses"
@@ -24551,11 +24551,11 @@ msgstr "Nutzung für {name} beenden"
 msgid "End with a shortlist: only chosen teams continue"
 msgstr "Mit einer engeren Auswahl enden: Nur ausgewählte Teams kommen weiter"
 
-#. js-lingui-explicit-id
-msgid "fundraising.campaign.ended"
+msgid "Ended"
 msgstr "Beendet"
 
-msgid "Ended"
+#. js-lingui-explicit-id
+msgid "fundraising.campaign.ended"
 msgstr "Beendet"
 
 msgid "Ended {ends}"
@@ -25941,11 +25941,11 @@ msgstr "Veranstaltung: {labelTitle}"
 msgid "events"
 msgstr "Veranstaltungen"
 
-#. js-lingui-explicit-id
-msgid "payments.currency.events"
+msgid "Events"
 msgstr "Veranstaltungen"
 
-msgid "Events"
+#. js-lingui-explicit-id
+msgid "payments.currency.events"
 msgstr "Veranstaltungen"
 
 msgid "Events · {displayName}"
@@ -37267,11 +37267,11 @@ msgstr "Maschinenanbindungen (Grundlage)"
 msgid "Machine issue reporting"
 msgstr "Meldung von Maschinenproblemen"
 
-#. js-lingui-explicit-id
-msgid "finance.priceDrop.machineJob"
+msgid "Machine job"
 msgstr "Maschinenauftrag"
 
-msgid "Machine job"
+#. js-lingui-explicit-id
+msgid "finance.priceDrop.machineJob"
 msgstr "Maschinenauftrag"
 
 msgid "Machine job requested"
@@ -55366,11 +55366,11 @@ msgstr "Wird angemeldet…"
 msgid "Registrants are notified and registration closes."
 msgstr "Angemeldete werden benachrichtigt und die Anmeldung wird geschlossen."
 
-#. js-lingui-explicit-id
-msgid "finance.priceDrop.registration"
+msgid "Registration"
 msgstr "Anmeldung"
 
-msgid "Registration"
+#. js-lingui-explicit-id
+msgid "finance.priceDrop.registration"
 msgstr "Anmeldung"
 
 msgid "Registration {number}"
@@ -59908,11 +59908,11 @@ msgstr "Diesen Auftrag kostenlos laufen lassen?"
 msgid "Run this space's public site and staff console on a domain you control, served by this deployment or by your own SpaceWorks frontend."
 msgstr "Betreibe die öffentliche Website und die Team-Konsole dieses Space auf einer Domain, die du kontrollierst, bereitgestellt von dieser Installation oder von deinem eigenen SpaceWorks-Frontend."
 
-#. js-lingui-explicit-id
-msgid "events.stageRuns.pending"
+msgid "Running"
 msgstr "Läuft"
 
-msgid "Running"
+#. js-lingui-explicit-id
+msgid "events.stageRuns.pending"
 msgstr "Läuft"
 
 msgid "Running a changed version for others"
@@ -81444,7 +81444,9 @@ msgstr "Du handelst als Plattform-Superadmin in {name}, das pausiert ist. Deine 
 msgid "You are acting as the platform superadmin in {name}, which is paused. Your changes are allowed and recorded in the audit log.\n"
 "\n"
 "Continue with this change?"
-msgstr "Du handelst als Plattform-Superadmin in {name}, das pausiert ist. Deine Änderungen sind erlaubt und werden im Audit-Protokoll erfasst.\n\nMit dieser Änderung fortfahren?"
+msgstr "Du handelst als Plattform-Superadmin in {name}, das pausiert ist. Deine Änderungen sind erlaubt und werden im Audit-Protokoll erfasst.\n"
+"\n"
+"Mit dieser Änderung fortfahren?"
 
 msgid "You are acting as the platform superadmin in {name}, which is read-only. Your changes are allowed and recorded in the audit log."
 msgstr "Du handelst als Plattform-Superadmin in {name}, das schreibgeschützt ist. Deine Änderungen sind erlaubt und werden im Audit-Protokoll erfasst."
@@ -81452,7 +81454,9 @@ msgstr "Du handelst als Plattform-Superadmin in {name}, das schreibgeschützt is
 msgid "You are acting as the platform superadmin in {name}, which is read-only. Your changes are allowed and recorded in the audit log.\n"
 "\n"
 "Continue with this change?"
-msgstr "Du handelst als Plattform-Superadmin in {name}, das schreibgeschützt ist. Deine Änderungen sind erlaubt und werden im Audit-Protokoll erfasst.\n\nMit dieser Änderung fortfahren?"
+msgstr "Du handelst als Plattform-Superadmin in {name}, das schreibgeschützt ist. Deine Änderungen sind erlaubt und werden im Audit-Protokoll erfasst.\n"
+"\n"
+"Mit dieser Änderung fortfahren?"
 
 msgid "You are adding people too quickly. You can add up to 20 people an hour, so try again later."
 msgstr "Du fügst Personen zu schnell hinzu. Du kannst bis zu 20 Personen pro Stunde hinzufügen, versuche es also später noch einmal."
@@ -82697,7 +82701,7 @@ msgid "Your language could not be saved to your account. It still applies in thi
 msgstr "Deine Sprache konnte nicht in deinem Konto gespeichert werden. Sie gilt trotzdem weiter in diesem Browser."
 
 msgid "Your language is saved to your account."
-msgstr "Deine Sprache wird in deinem Konto gespeichert."
+msgstr "Deine Sprache ist in deinem Konto gespeichert."
 
 msgid "Your last attempt is waiting for staff to grade it."
 msgstr "Dein letzter Versuch wartet darauf, vom Team bewertet zu werden."

@@ -12315,11 +12315,11 @@ msgstr "Bookers report a problem from their own booking."
 msgid "booking"
 msgstr "booking"
 
-#. js-lingui-explicit-id
-msgid "finance.priceDrop.booking"
+msgid "Booking"
 msgstr "Booking"
 
-msgid "Booking"
+#. js-lingui-explicit-id
+msgid "finance.priceDrop.booking"
 msgstr "Booking"
 
 msgid "Booking #{candidate} was created. It is not linked to this event until you confirm below."
@@ -13782,11 +13782,11 @@ msgstr "Cancellation requires an unpaid open obligation and its current budget v
 msgid "Cancellations will owe nothing automatically; staff decide each refund instead. Refunds already decided are not changed."
 msgstr "Cancellations will owe nothing automatically; staff decide each refund instead. Refunds already decided are not changed."
 
-#. js-lingui-explicit-id
-msgid "events.stageRuns.cancelled"
+msgid "Cancelled"
 msgstr "Cancelled"
 
-msgid "Cancelled"
+#. js-lingui-explicit-id
+msgid "events.stageRuns.cancelled"
 msgstr "Cancelled"
 
 msgid "Cancelled {duration} before the start."
@@ -16784,11 +16784,11 @@ msgstr "Clone resources"
 msgid "Cloning..."
 msgstr "Cloning..."
 
-#. js-lingui-explicit-id
-msgid "fundraising.gift.awaitingClose"
+msgid "Close"
 msgstr "Close"
 
-msgid "Close"
+#. js-lingui-explicit-id
+msgid "fundraising.gift.awaitingClose"
 msgstr "Close"
 
 #. js-lingui-explicit-id
@@ -17521,11 +17521,11 @@ msgstr "Complete your membership form"
 msgid "completed"
 msgstr "completed"
 
-#. js-lingui-explicit-id
-msgid "events.stageRuns.completed"
+msgid "Completed"
 msgstr "Completed"
 
-msgid "Completed"
+#. js-lingui-explicit-id
+msgid "events.stageRuns.completed"
 msgstr "Completed"
 
 msgid "Completed amount"
@@ -18541,11 +18541,11 @@ msgstr "Copy layout to back"
 msgid "Copy layout to front"
 msgstr "Copy layout to front"
 
-#. js-lingui-explicit-id
-msgid "fundraising.campaign.copyLink"
+msgid "Copy link"
 msgstr "Copy link"
 
-msgid "Copy link"
+#. js-lingui-explicit-id
+msgid "fundraising.campaign.copyLink"
 msgstr "Copy link"
 
 msgid "Copy link to {name}"
@@ -20971,11 +20971,11 @@ msgstr "Day pass recorded."
 msgid "Day pass sold"
 msgstr "Day pass sold"
 
-#. js-lingui-explicit-id
-msgid "payments.currency.day_passes"
+msgid "Day passes"
 msgstr "Day passes"
 
-msgid "Day passes"
+#. js-lingui-explicit-id
+msgid "payments.currency.day_passes"
 msgstr "Day passes"
 
 msgid "Day passes are sold out for that day. Try another day."
@@ -24053,11 +24053,11 @@ msgstr "Email accepted today"
 msgid "Email address"
 msgstr "Email address"
 
-#. js-lingui-explicit-id
-msgid "account.activity.emailVerified"
+msgid "Email address verified"
 msgstr "Email address verified"
 
-msgid "Email address verified"
+#. js-lingui-explicit-id
+msgid "account.activity.emailVerified"
 msgstr "Email address verified"
 
 msgid "Email addresses"
@@ -24551,11 +24551,11 @@ msgstr "End use for {name}"
 msgid "End with a shortlist: only chosen teams continue"
 msgstr "End with a shortlist: only chosen teams continue"
 
-#. js-lingui-explicit-id
-msgid "fundraising.campaign.ended"
+msgid "Ended"
 msgstr "Ended"
 
-msgid "Ended"
+#. js-lingui-explicit-id
+msgid "fundraising.campaign.ended"
 msgstr "Ended"
 
 msgid "Ended {ends}"
@@ -25941,11 +25941,11 @@ msgstr "Event: {labelTitle}"
 msgid "events"
 msgstr "events"
 
-#. js-lingui-explicit-id
-msgid "payments.currency.events"
+msgid "Events"
 msgstr "Events"
 
-msgid "Events"
+#. js-lingui-explicit-id
+msgid "payments.currency.events"
 msgstr "Events"
 
 msgid "Events · {displayName}"
@@ -37267,11 +37267,11 @@ msgstr "Machine integrations (foundation)"
 msgid "Machine issue reporting"
 msgstr "Machine issue reporting"
 
-#. js-lingui-explicit-id
-msgid "finance.priceDrop.machineJob"
+msgid "Machine job"
 msgstr "Machine job"
 
-msgid "Machine job"
+#. js-lingui-explicit-id
+msgid "finance.priceDrop.machineJob"
 msgstr "Machine job"
 
 msgid "Machine job requested"
@@ -55366,11 +55366,11 @@ msgstr "Registering…"
 msgid "Registrants are notified and registration closes."
 msgstr "Registrants are notified and registration closes."
 
-#. js-lingui-explicit-id
-msgid "finance.priceDrop.registration"
+msgid "Registration"
 msgstr "Registration"
 
-msgid "Registration"
+#. js-lingui-explicit-id
+msgid "finance.priceDrop.registration"
 msgstr "Registration"
 
 msgid "Registration {number}"
@@ -59908,11 +59908,11 @@ msgstr "Run this job free?"
 msgid "Run this space's public site and staff console on a domain you control, served by this deployment or by your own SpaceWorks frontend."
 msgstr "Run this space's public site and staff console on a domain you control, served by this deployment or by your own SpaceWorks frontend."
 
-#. js-lingui-explicit-id
-msgid "events.stageRuns.pending"
+msgid "Running"
 msgstr "Running"
 
-msgid "Running"
+#. js-lingui-explicit-id
+msgid "events.stageRuns.pending"
 msgstr "Running"
 
 msgid "Running a changed version for others"

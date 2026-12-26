@@ -124,7 +124,6 @@ def write_boundary(target, *, lock_only_tenants, pii_tenants, write_tenants, act
                         declaration[0], defer_creation=True, provision_tenants=write_tenants))
         except PiiUnavailable as exc:
             tenant_id = getattr(exc, "preparation_tenant_id", None)
-            # Attribute preflight drift to its event internally.
             exc.preparation_event_id = next((pk for pk, ts in event_tenants.items() if tenant_id in ts), None)
             raise
         from .credentials.preparation import prepare_event_credentials

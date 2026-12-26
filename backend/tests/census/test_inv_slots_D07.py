@@ -40,22 +40,49 @@ def slot_value(converter, selector, kind, prepared, world):
     return prepared.bindings[selector]
 
 
+def seeded(op, world, transport):
+    """`prepare` with the state this route's HOME control needs (`d07_generated_state`)."""
+    from tests.census.adapters.d07_generated_state import seed
+    state = seed(op, world)
+    prepared = prepare(op, world, transport=transport, bindings=state.bindings or None, values=state.values or None)
+    if state.finish:
+        state.finish(prepared)
+    return prepared
+
+
+def platform_host(client):
+    """The same signed-in client, asking on the platform host (the shared client keeps its own host)."""
+    from copy import copy
+    other = copy(client)
+    other.defaults = {**client.defaults, "HTTP_HOST": "localhost"}
+    return other
+
+
 @pytest.mark.parametrize("op,converter,selector,model,kind", cases())
 @pytest.mark.parametrize("transport", ["browser", "native"])
-def test_generated_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, object_world):
+def test_generated_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, object_world, settings):
+    from tests.census.adapters import d07_generated_state
     from tests.census.oracles_census_D07 import foreign_answer
+
+    d07_generated_state.environment(op, settings)
 
     home, away = worlds(object_world)
     client = object_world.clients[transport]
     # Final integration (decision 1084(4a)): `prepare` runs the state builders, so the LOCAL value is what the builders bind in the
     # home tenant and the FOREIGN value is what they bind in the away tenant, taken only after both preparations.
-    prepared = prepare(op, home, transport=transport)
-    foreign_prepared = prepare(op, away, transport=transport)
+    prepared = seeded(op, home, transport)
+    foreign_prepared = seeded(op, away, transport)
     local = slot_value(converter, selector, kind, prepared, home)
     foreign = slot_value(converter, selector, kind, foreign_prepared, away)
     assert str(foreign) != str(local), (op.key, selector, local, foreign)
     missing = "d07-missing" if converter == "slug" else UUID(int=MISSING) if converter == "uuid" else MISSING
-    if not platform_only(op) and not early(op):
+    organization_page = op.bare_name.startswith("organization-public-page-")
+    if organization_page:  # a platform-host surface, as in the organization page census
+        client = platform_host(client)
+    if organization_page and transport == "native":  # governance is never delegated to a device: the owner is refused too
+        refused = send(client, op, body=prepared.body, bindings=prepared.bindings, query=prepared.query)
+        assert answer(refused) == (403, "permission_denied")
+    elif not platform_only(op) and not early(op):
         admitted(op, client, prepared)
 
     def retained():

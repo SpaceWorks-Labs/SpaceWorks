@@ -172,6 +172,37 @@ def _no_show(world):
     return State(bindings=dict(bindings), finish=finish)
 
 
+def _display_players(world):
+    """A screen shows on a player only once it has its link."""
+    from apps.presence.display_pairing import rotate_link
+    from apps.presence.models_display import DisplayScreen
+    screen = _local(DisplayScreen, world)
+    with _admitted(world):
+        rotate_link(world.actor, world.space, screen.pk)
+    return State(bindings={"pk": screen.pk})
+
+
+def _project_invite(world):
+    """Another member's project that invites the caller: only the invited person can answer the invitation."""
+    from apps.makerspaces.account_profile import account_profile_for
+    from apps.makerspaces.models_account_profile import AccountProject
+    from apps.makerspaces.models_showcase import ProjectInvite
+    from tests.census.inv_lane_a_01_D07 import _other_member
+    owner = _other_member(world)
+    with _admitted(world):
+        project = AccountProject.objects.create(profile=account_profile_for(owner), title="D07 shared project")
+        ProjectInvite.objects.create(project=project, user=world.actor, invited_by=owner)
+    return State(bindings={"pk": project.pk})
+
+
+def environment(op, settings):
+    """The deployment settings a display link needs: the public address and the key its secret is stored with."""
+    if op.bare_name == "admin-presence-display-players":
+        from cryptography.fernet import Fernet
+        settings.PUBLIC_APP_BASE_URL = "https://display.example.test"
+        settings.API_CLIENT_ENC_KEY = settings.API_CLIENT_ENC_KEY or Fernet.generate_key().decode()
+
+
 def _take_over(world):
     from apps.operations.models import ReportSchedule
     from apps.operations.report_registry import REPORT_REGISTRY
@@ -191,9 +222,11 @@ BUILDERS = {
     "admin-event-registration-requote": _requote,
     "admin-machine-service-request-close-failed": _close_failed,
     "admin-membership-erasure-approve": _erasure,
+    "admin-presence-display-players": _display_players,
     "admin-room-outages": _room_outages,
     "admin-volunteer-hours-decide": _volunteer_decide,
     "admin-shop-order-receipt": _receipt,
     "events-programme-admin-shift-signup-no-show": _no_show,
+    "member-project-invite": _project_invite,
     "report-schedule-take-over": _take_over,
 }

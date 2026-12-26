@@ -287,6 +287,9 @@ SLOT_ORACLE_OVERRIDES = {
     (("admin-lost-found-dispose", "POST", _LF + "/dispose"), "pk", "native"): ((404, "not_found"), "apps/makerspaces/lost_found_services.py:45"),
     (("admin-showcase-hide", "DELETE", "/api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides/<int:pk>"), "pk", "native"):
         ((404, "not_found"), "apps/makerspaces/showcase_views_space.py:215"),
+    # an organization without a seat and an unknown one are refused alike, on both transports
+    **{(("organization-public-page-revisions", "GET", ORG_ADMIN + "/public-page/revisions/"), "pk", transport):
+       ((403, "permission_denied"), "apps/makerspaces/public_page_authority.py:_organization") for transport in ("browser", "native")},
 }
 
 

@@ -98,12 +98,20 @@ def _require_local_manager(space, actor, membership, role):
         raise PermissionDenied(gettext("Only this makerspace's local Space Manager may edit its page."))
 
 
+def _organization(rows, owner_id):
+    """An unknown id is refused like an organization the caller does not govern, so ids cannot be probed."""
+    organization = rows.filter(pk=owner_id).first()
+    if organization is None:
+        raise PermissionDenied()
+    return organization
+
+
 def lock_organization_governor(owner_id, actor):
     from apps.organizations.models import Organization
     from apps.organizations.access import lock_governance_membership
     from apps.organizations.governance import MANAGE_ORGANIZATION_PROFILE
     reject_platform(actor)
-    organization = get_object_or_404(Organization.objects.select_for_update(), pk=owner_id)
+    organization = _organization(Organization.objects.select_for_update(), owner_id)
     actor = get_user_model().objects.select_for_update().get(pk=actor.pk)
     reject_platform(actor)
     if not actor.is_active or actor.access_status != "active" or actor.must_change_password or not organization.is_active:
@@ -118,7 +126,7 @@ def read_organization_governor(owner_id, actor):
     from apps.organizations.access import active_membership
     from apps.organizations.governance import MANAGE_ORGANIZATION_PROFILE, actions_for_membership
     reject_platform(actor)
-    organization = get_object_or_404(Organization, pk=owner_id)
+    organization = _organization(Organization.objects, owner_id)
     actor = get_user_model().objects.get(pk=actor.pk)
     reject_platform(actor)
     if not actor.is_active or actor.access_status != "active" or actor.must_change_password or not organization.is_active:

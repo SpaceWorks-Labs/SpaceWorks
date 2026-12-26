@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -34,7 +34,7 @@ def purge(monkeypatch):
     asked = []
     cursor = SimpleNamespace(execute=lambda *args: None)
     monkeypatch.setattr(lifecycle_purge, "connection", SimpleNamespace(cursor=lambda: nullcontext(cursor)))
-    monkeypatch.setattr(lifecycle_purge, "require_current_platform_superadmin", lambda actor, lock: actor)
+    monkeypatch.setattr(lifecycle_purge, "require_current_platform_superadmin", lambda actor, lock=False: actor)
     monkeypatch.setattr("apps.card_designs.org_default_home.rehome_before_purge", lambda *args: None)
     monkeypatch.setattr("apps.makerspaces.lifecycle_purge_money.require_money_settled",
                         lambda locked: asked.append("money"))
@@ -68,6 +68,28 @@ def test_an_archived_space_still_has_to_settle_its_money(purge):
     with pytest.raises(Admitted):
         run(space(State.ACTIVE, archived=True))
     assert asked == ["money"]
+
+
+def test_the_purge_locks_the_parents_before_the_acting_account(monkeypatch):
+    """Lock order: event, booking and message parents, then accounts, then their rows. A demoted actor deletes nothing."""
+    order = []
+
+    def note(name):
+        return lambda *args, **kwargs: order.append(name)
+
+    def recheck(actor, *, lock=False):
+        order.append("actor")
+        raise PermissionDenied if lock else AssertionError("the account must be locked here")
+
+    monkeypatch.setattr("apps.makerspaces.purge_events_programme.lock_event_parents", note("events"))
+    monkeypatch.setattr("apps.makerspaces.module_purge_collectors_single_model.lock_booking_parents", note("bookings"))
+    monkeypatch.setattr("apps.integrations.notification_privacy.lock_channel_purge_settings", note("messages"))
+    monkeypatch.setattr("apps.makerspaces.module_purge_collectors_single_model.lock_booking_rows", note("booking rows"))
+    monkeypatch.setattr(lifecycle_purge, "require_current_platform_superadmin", recheck)
+    monkeypatch.setattr(lifecycle_purge, "_delete_object_graph", note("deleted"))
+    with pytest.raises(PermissionDenied):
+        lifecycle_purge._purge_admitted(space(State.ACTIVE, archived=True), User(pk=1), note("photos"))
+    assert order == ["events", "bookings", "messages", "actor"]
 
 
 class Rows(list):

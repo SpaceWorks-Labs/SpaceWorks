@@ -67,7 +67,7 @@ def purge(makerspace, actor, *, confirm_moved=False):
 
 def purge_locked(locked, actor, clear_presentations, *, confirm_moved=False):
     """Shared deletion body. The caller holds tenant_purge_scope. `confirm_moved`: somebody knows that this space moved."""
-    actor = require_current_platform_superadmin(actor, lock=True)
+    actor = require_current_platform_superadmin(actor)  # refused before anything is read; locked in the lock order below
     if locked.lifecycle_state == Makerspace.LifecycleState.ABORTED:
         # Its money is the old server's: the copy here never collected or owed anything, so no money check.
         from apps.tenant_migration.aborted_import_purge import require_signed_abort
@@ -96,6 +96,8 @@ def _purge_admitted(locked, actor, clear_presentations):
     lock_event_parents(locked)
     lock_booking_parents(locked)
     lock_channel_purge_settings(locked, "sms", "whatsapp")
+    # Accounts come after those parents. Nothing is deleted yet, so a superadmin demoted meanwhile is still refused.
+    actor = require_current_platform_superadmin(actor, lock=True)
     lock_booking_rows(locked)
     if clear_presentations is not None:
         clear_presentations(actor)

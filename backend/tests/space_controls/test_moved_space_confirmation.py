@@ -88,7 +88,7 @@ def body(monkeypatch):
     def admit(*_args):
         raise Admitted
     monkeypatch.setattr(lifecycle_purge, "connection", NS(cursor=lambda: nullcontext(NS(execute=lambda *a: None))))
-    monkeypatch.setattr(lifecycle_purge, "require_current_platform_superadmin", lambda actor, lock: actor)
+    monkeypatch.setattr(lifecycle_purge, "require_current_platform_superadmin", lambda actor, lock=False: actor)
     monkeypatch.setattr("apps.card_designs.org_default_home.rehome_before_purge", lambda *a: None)
     monkeypatch.setattr("apps.makerspaces.lifecycle_purge_money.require_money_settled", lambda row: None)
     monkeypatch.setattr(lifecycle_purge, "archived_write_authority", admit)

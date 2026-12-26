@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from django.utils import timezone
 
 from apps.machines.models import (
-    CertificationType, MachineConsumablePool, MachineDocument, MachineJobBatch, MachineOperator, MachineSession,
+    CertificationType, Machine, MachineConsumablePool, MachineDocument, MachineJobBatch, MachineOperator, MachineSession,
     ServiceRequestFile,
 )
 from apps.machines.models_usage import MachineConsumable
@@ -28,6 +28,10 @@ def build(slug):
     w.space.enabled_features = sorted(set(w.space.enabled_features) | set(LIVE_FEATURES))
     w.space.save(update_fields=["enabled_modules", "enabled_features"])
     member = community_member(w.space, "maker").user
+    # Module-scoped worlds are built before conftest's `open_new_machines`, so open them here (decision 319).
+    Machine.objects.filter(pk__in=[row.pk for row in w.machines]).update(open_to_all_members=True)
+    for row in w.machines:
+        row.open_to_all_members = True
     machine = w.machines[0]
     doc = MachineDocument.objects.create(machine=machine, doc_type="manual", object_key=f"docs/{slug}/m.pdf",
                                          original_filename="m.pdf", content_type="application/pdf", uploaded_by=w.staff)

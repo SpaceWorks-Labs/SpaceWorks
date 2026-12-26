@@ -193,6 +193,8 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Personal data requests.** Messages about a person's own data (a copy that is ready, an erasure request that was recorded,
   approved or rejected) are mailed to a confirmed address whatever channels the space chose. The person's own opt-out still
   counts.
+- **Erasure for a walk-in.** The desk can record an erasure request for somebody who only had a guest pass. Approving it erases
+  what your space holds about the person. Payments and the audit log stay.
 - **A copy of one's data from a paused space.** The platform operator prepares it, and the person downloads it with a link.
 - **Restoring one space.** People who left after the backup stay out, and renewals they stopped stay stopped. For hackathon
   projects, event feedback and quizzes the answers from the backup come back. The preview says so before you start.

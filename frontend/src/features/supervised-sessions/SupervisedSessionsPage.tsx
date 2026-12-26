@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import { DetailLayout } from "../../components/layouts";
+import { ErrorText } from "../../components/ui";
 import { MemberJobsShell, type MemberJobsContext } from "../machine-jobs/MemberJobsShell";
 import { fetchSessionPreview, sessionKeys } from "../machine-sessions/api";
 import { SupervisedWorkspace } from "./SupervisedWorkspace";
@@ -16,7 +17,7 @@ function Supervised({ context, machineId, sessionId }: { context: MemberJobsCont
   const machine = useQuery({ queryKey: sessionKeys.preview(machineId ?? 0), queryFn: () => fetchSessionPreview(machineId ?? 0),
     enabled: on && context.ready && Boolean(machineId), retry: false });
   const machineName = machine.data?.machine_name;
-  return <DetailLayout title={!machineId ? t`Supervised sessions` : machineName ? t`Supervise ${machineName}` : t`Supervise this machine`}
+  return <>{machine.error && isRetryable(machine.error) ? <ErrorText resource={t`the name of this machine`} onRetry={() => void machine.refetch()} /> : null}<DetailLayout title={!machineId ? t`Supervised sessions` : machineName ? t`Supervise ${machineName}` : t`Supervise this machine`}
     back={{ label: t`Member area`, href: context.path("member") }} identity={{ kind: "icon", icon: "HardHat", tone: "accent" }}
     meta={[t`Lead a workshop: add the people you supervise and record each use of the machine.`]}
     state={context.bootstrapError ? { status: "error", error: isRetryable(context.bootstrapFailure) ? t`Couldn't load this makerspace. Try again.` : context.bootstrapFailure?.message, onRetry: context.onRetryBootstrap }
@@ -24,7 +25,7 @@ function Supervised({ context, machineId, sessionId }: { context: MemberJobsCont
     isEmpty={!on || context.makerspaceId == null}
     empty={{ message: t`Supervised sessions aren't offered here. Ask staff if you think they should be.`, action: { label: t`Member area`, href: context.path("member") } }}
     main={on && context.makerspaceId != null
-      ? <SupervisedWorkspace makerspaceId={context.makerspaceId} machineId={machineId} initialSessionId={sessionId} /> : null} />;
+      ? <SupervisedWorkspace makerspaceId={context.makerspaceId} machineId={machineId} initialSessionId={sessionId} /> : null} /></>;
 }
 
 /** `member/supervised-sessions` (the instructor's sessions, `?session=` opens one) and

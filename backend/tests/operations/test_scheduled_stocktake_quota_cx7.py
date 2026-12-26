@@ -8,7 +8,6 @@ from django.db import connection
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.managed_hosting.extra_quotas import ExtraQuotaReached
 from apps.operations import stocktake_discipline as discipline
 from apps.operations.models import StocktakeSchedule, StocktakeSession
 from tests.limits_0120.creator_races_cx7 import race_creators
@@ -33,26 +32,30 @@ def dispatch(space, row):
     now, tz = timezone.now(), ZoneInfo("UTC")
     reminder = SimpleNamespace(subject=f"{row.pk}:{row.next_due}")
     message = discipline.build(space, reminder, now, tz)
-    discipline.dispatch(space, reminder, message, now, tz)
+    return discipline.dispatch(space, reminder, message, now, tz)
 
 
-def test_scheduled_stocktake_max_refuses_next_without_advancing_the_schedule(settings):
+def skipped(space):
+    return [row.meta["reason"] for row in AuditLog.objects.filter(makerspace=space, action="stocktake.schedule_skipped")]
+
+
+def test_scheduled_stocktake_max_skips_next_and_records_why(settings):
     settings.MANAGED_PLANS_ENABLED = False
     space, rows = world()
     dispatch(space, rows[0])
     assert StocktakeSession.objects.filter(makerspace=space).count() == 1
     assert AuditLog.objects.filter(makerspace=space, action="stocktake.scheduled").count() == 1
-    before = list(StocktakeSchedule.objects.order_by("pk").values())
-    with pytest.raises(ExtraQuotaReached) as raised:
-        dispatch(space, rows[1])
-    assert raised.value.status_code == 409
-    assert str(raised.value.detail["code"]) == "stocktake_sessions_monthly_quota_reached"
-    assert list(StocktakeSchedule.objects.order_by("pk").values()) == before
+    due = rows[1].next_due
+    assert dispatch(space, rows[1]).scheduled is False
+    rows[1].refresh_from_db()
+    assert rows[1].next_due == due + timedelta(days=30)  # this occurrence is over; the next one is counted again
+    assert skipped(space) == ["stocktake_sessions_monthly_quota_reached"]
     assert StocktakeSession.objects.filter(makerspace=space).count() == 1
     assert AuditLog.objects.filter(makerspace=space, action="stocktake.scheduled").count() == 1
-    # The original due-date replay creates nothing and remains successful at capacity.
+    # The original due-date replay creates nothing and records nothing more at capacity.
     dispatch(space, rows[0])
     assert StocktakeSession.objects.filter(makerspace=space).count() == 1
+    assert len(skipped(space)) == 1
 
 
 @pytest.mark.django_db(transaction=True)
@@ -61,8 +64,8 @@ def test_two_different_schedules_racing_for_last_monthly_slot_have_one_winner(se
         pytest.skip("Requires PostgreSQL row locks")
     settings.MANAGED_PLANS_ENABLED = False
     space, rows = world()
-    assert race_creators(lambda index: dispatch(space, rows[index])) == [
-        (201, "created"), (409, "stocktake_sessions_monthly_quota_reached")]
+    assert race_creators(lambda index: dispatch(space, rows[index])) == [(201, "created"), (201, "created")]
     assert StocktakeSession.objects.filter(makerspace=space).count() == 1
     assert AuditLog.objects.filter(makerspace=space, action="stocktake.scheduled").count() == 1
-    assert StocktakeSchedule.objects.filter(makerspace=space, next_due=rows[0].next_due).count() == 1
+    assert skipped(space) == ["stocktake_sessions_monthly_quota_reached"]
+    assert StocktakeSchedule.objects.filter(makerspace=space, next_due__gt=timezone.localdate()).count() == 2

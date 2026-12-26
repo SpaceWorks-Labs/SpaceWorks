@@ -56,6 +56,22 @@ def success(op, client, body=None):
     return require_success(op, send(client, op, body=body)).data
 
 
+def prove_identity(client, actor, password):
+    """The real step-up on this client's own session: unlinking a way to sign in asks for it."""
+    from django.utils import timezone
+    from apps.accounts.mfa_crypto import totp
+    from apps.accounts.models_mfa import UserMFA
+    from apps.makerspaces.secrets import decrypt_value
+
+    body = {"password": password}
+    row = UserMFA.objects.filter(user=actor, enabled_at__isnull=False).first()
+    if row is not None:
+        step = max(int(timezone.now().timestamp() // 30), row.last_step + 1)
+        body["code"] = totp(decrypt_value(row.secret), step)
+    response = client.post("/api/v1/auth/reauth", body, format="json")
+    assert response.status_code == 200 and response.data["verified"], response.data
+
+
 def claim_redemption(op, client, world, role):
     from django.db import transaction
     # 1290 sweep: redeem a fresh staff-issued claim against a credential-free walk-in in the public tenant; backend/apps/accounts/views_claim.py:41-73 and services_claim.py:74-135
@@ -140,6 +156,7 @@ def phone_protocol(op, client, actor, transport, sent):
         actor.save(update_fields=["phone_e164"])
         type(actor).objects.filter(pk=actor.pk).update(phone_verified_at=timezone.now())
     if name == "auth-phone-unlink":
+        prove_identity(client, actor, "Census phone backup password 1290!")
         assert success(op, client) == {"phone_e164": "", "verified": False}
         actor.refresh_from_db()
         assert (actor.phone_e164, actor.phone_verified_at) == ("", None)

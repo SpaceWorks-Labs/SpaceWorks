@@ -116,6 +116,7 @@ def device_start(op, browser, refusal):
 
 def identity_command(op, client, actor):
     from apps.accounts.models_social import SocialIdentity
+    from tests.census.adapters.d07_sweep_batch13_accounts import prove_identity
     from tests.census.assertions_census_D07 import require_success
 
     # 1290 sweep: provide an actor-owned provider and a separate usable credential for unlink; backend/apps/accounts/views_social_identities.py:45-48,105-118 and services_social_identity.py:148-162
@@ -126,6 +127,7 @@ def identity_command(op, client, actor):
     else:
         actor.set_password("D07 alternate sign-in 1290!")
         actor.save(update_fields=["password"])
+        prove_identity(client, actor, "D07 alternate sign-in 1290!")
         require_success(op, send(client, op, bindings={"provider": "github"}))
         assert not SocialIdentity.objects.filter(pk=row.pk).exists()
 

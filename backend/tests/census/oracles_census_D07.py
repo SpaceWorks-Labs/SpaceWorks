@@ -33,6 +33,8 @@ SESSION_ONLY_READS = frozenset({
     ("events-programme-admin-prize-claim-reveal", "POST"),
     # 1290 sweep: insist on the same session-only rule when the finance detail includes payee and payout data; backend/apps/payments/payout_session.py:17-27 and backend/apps/payments/event_payouts/views_finance.py:31-42
     ("finance-event-payout-list", "GET"), ("finance-event-payout-detail", "GET"),
+    # The accounting journal carries payout lines, so it is session-only too (224c/226g).
+    ("finance-accounting-export", "GET"),
     # 1290 sweep: require a live interactive session on finance, retained attachments and payout commands on both mounts; backend/apps/payments/views_finance.py:147-151 and event_payouts/authority.py:17-23
     ("finance-event", "GET"),
     ("finance-event-attachment-download", "GET"),

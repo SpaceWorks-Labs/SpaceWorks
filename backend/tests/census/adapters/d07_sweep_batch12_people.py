@@ -69,6 +69,15 @@ def invitation_command(case, world):
     return bindings, None, None, row
 
 
+def _mail_can_be_sent():
+    from apps.integrations.models import PlatformEmailSettings
+
+    config = PlatformEmailSettings.load()
+    config.email_provider, config.from_email = "resend", "d07@example.test"
+    config.set_email_provider_config({"api_key": "d07-provider-key"})
+    config.save()
+
+
 def command(case, world, objects):
     if case in CARDS:
         return card_command(case, world, objects)
@@ -82,6 +91,7 @@ def command(case, world, objects):
 
     community = community_member(world.space, f"d07-person-{uuid4().hex[:8]}")
     if case == RESET:
+        _mail_can_be_sent()  # a person with a confirmed address gets the reset e-mail, never a shown password
         return {"pk": community.user_id}, {}, None, community.user
     row = assign_builtin_roles(community.user, world.space, "inventory_manager")
     if case == RESTORE:
@@ -125,7 +135,7 @@ def assert_control(case, response, witness):
         assert data["invited"] == len(data["invitation_ids"]) == len(data["delivery"]) == 1
         assert data["invitation_ids"][0] > 0
     elif case == RESET:
-        assert data["username"] == witness.username and data["temporary_password"]
+        assert (data["username"], data["outcome"], data["temporary_password"]) == (witness.username, "email_sent", None)
     else:
         assert (data["id"], data["user_id"], data["email"]) == (witness.pk, witness.user_id, witness.user.email)
         assert "pii_masked" not in data

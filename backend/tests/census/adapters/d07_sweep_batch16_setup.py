@@ -81,7 +81,7 @@ def control(case, world):
         body.update(envelope(event.version))
         # 1290 sweep: compare the full installed document including its event-owned artwork IDs; backend/apps/events/certificates/seed_installation.py:53-100
         document = deepcopy(seed["document"])
-        resources = {row["id"]: str(uuid5(UUID(body["operation_id"]), row["id"])) for row in seed["resources"]}
+        resources = {row["id"]: str(uuid5(UUID(body["operation_id"]), f'{event.pk}:{row["id"]}')) for row in seed["resources"]}
         for layer in document["layers"]:
             if layer["type"] == "image":
                 layer["resource_id"] = resources[layer["resource_id"]]

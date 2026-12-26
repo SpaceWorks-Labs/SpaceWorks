@@ -141,6 +141,22 @@ def _receipt(world):
     return State(values={"email": "d07-receipt@example.test", "confirm_other_address": True})
 
 
+def _room_outages(world):
+    from apps.maintenance.models import RoomOutage
+    _local(RoomOutage, world)
+    return State()
+
+
+def _volunteer_decide(world):
+    from apps.makerspaces.models_volunteer import VolunteerHourEntry
+    from tests.census.inv_lane_a_01_D07 import _other_member
+    member = _other_member(world)  # nobody approves their own hours
+    with _admitted(world):
+        row = VolunteerHourEntry.objects.create(makerspace=world.space, member=member, minutes=60,
+                                                worked_on=timezone.localdate(), submitted_by=member)
+    return State(bindings={"entry_id": row.pk})
+
+
 def _no_show(world):
     from apps.events.contributions.models_shifts import EventShift
     from tests.census.adapters.d07_sweep_batch17_contributions import shift_control
@@ -175,6 +191,8 @@ BUILDERS = {
     "admin-event-registration-requote": _requote,
     "admin-machine-service-request-close-failed": _close_failed,
     "admin-membership-erasure-approve": _erasure,
+    "admin-room-outages": _room_outages,
+    "admin-volunteer-hours-decide": _volunteer_decide,
     "admin-shop-order-receipt": _receipt,
     "events-programme-admin-shift-signup-no-show": _no_show,
     "report-schedule-take-over": _take_over,

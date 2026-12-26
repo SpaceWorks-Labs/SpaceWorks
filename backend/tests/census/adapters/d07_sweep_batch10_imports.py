@@ -54,4 +54,6 @@ def assert_control(case, response, witness):
             assert (imported_id, unit_id, "pending") in {
                 (row["id"], row["unit_id"], row["review_status"]) for row in data["results"]}
         else:
-            assert data == {"id": imported_id, "review_status": "approved" if case == APPROVE else "rejected"}
+            # Approving a new address invites it; rejecting invites nobody.
+            assert data == {"id": imported_id, "review_status": "approved" if case == APPROVE else "rejected",
+                            "invited": case == APPROVE}

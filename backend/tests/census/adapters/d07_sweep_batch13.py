@@ -149,7 +149,7 @@ def report_subject(case, world, store):
         from apps.boxes.services_scans import record_scan
 
         qr = world.objects["boxes.QrCode"]
-        record_scan(world.actor, qr, "inventory_check")
+        record_scan(world.actor, qr, "inventory_check", module="scanner")
         return qr.target_type, qr.target_id
     if case == GENERIC:
         return world.objects["evidence.EvidencePhoto"].evidence_type

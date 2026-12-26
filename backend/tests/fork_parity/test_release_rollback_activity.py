@@ -142,6 +142,8 @@ def test_money_write_refuses_without_an_audit_row(gate, kind):
                 makerspace=space, payment=payment, refund=refund, sequence=23, number="CN-23",
                 kind="credit_note", payer_label="Borrower", payer_type="member",
                 amount=refund.amount, currency=refund.currency, money_at=refund.settled_at,
+                issuer={"name": "Rollback space"}, lines=[{"label": "Deposit refund", "quantity": "1",
+                    "unit_amount": str(refund.amount), "total": str(refund.amount)}],
             )
         else:
             Payment.objects.filter(pk=payment.pk).update(external_order_id="order_private")

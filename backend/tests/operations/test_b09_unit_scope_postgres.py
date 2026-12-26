@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 def _charge(world, membership, amount, subject_id):
     return Payment.objects.create(
-        makerspace=world.space, member=membership.user, subject_type=Payment.SubjectType.MEMBERSHIP,
+        makerspace=world.space, member=membership.user, subject_type=Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
         subject_id=subject_id, amount=Decimal(amount), currency="inr", status=Payment.Status.PENDING,
     )
 

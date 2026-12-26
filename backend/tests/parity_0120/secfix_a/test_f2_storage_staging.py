@@ -175,7 +175,7 @@ def test_purge_upload_deletes_both_keys_and_raises_when_storage_fails(store, mon
 
 
 def test_signed_downloads_are_attachments_with_a_fixed_type(store):
-    service_storage.presigned_download_url("adapter-artifacts/1/b/x", "image/png")
+    service_storage.presigned_download_url("adapter-artifacts/1/b/x", "image/png", filename="x.png")
     (op, key, params), = store.signed
     assert op == "get_object" and key == "adapter-artifacts/1/b/x"
-    assert params["ResponseContentDisposition"] == "attachment" and params["ResponseContentType"] == "image/png"
+    assert params["ResponseContentDisposition"] == 'attachment; filename="x.png"' and params["ResponseContentType"] == "image/png"

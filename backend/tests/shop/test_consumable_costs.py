@@ -195,9 +195,8 @@ def test_costs_stay_in_their_own_space():
 
     order = create_order(space, priced_basket(space, [line(variant, 1)], public=False), channel="online",
                          status="held", actor=seller)
-    ShopVariant.objects.filter(pk=variant.pk).update(linked_product=foreign)
-    variant.refresh_from_db()
     sell_shop_stock(order, [(variant, 1)], actor=seller)
+    ShopVariant.objects.filter(pk=variant.pk).update(linked_product=foreign)  # selling through it is refused outright
     order = ShopOrder.objects.select_related("makerspace").get(pk=order.pk)
     assert record_sale_costs(order, actor=seller) == []
     assert len(_costs(space)) == 1 and not _costs(other)

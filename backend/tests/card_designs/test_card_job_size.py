@@ -63,11 +63,12 @@ def test_the_job_finishes_with_its_first_part_and_queues_the_rest(monkeypatch):
     from tests.card_designs.flow_cd_world import rich_world
 
     w = rich_world("b17-split")
+    CardJob.objects.filter(pk=w.job.pk).update(state="succeeded")  # one bulk job runs per space
     job = CardJob.objects.create(makerspace=w.space, kind="zip", idempotency_key="k", targets=[1, 2, 3], total=3,
                                  state="running", done=1, params={"split_at": 1})
     job.total = 1
     assert job_runner._finish(job, CardJob.State.SUCCEEDED)
-    follow = CardJob.objects.exclude(pk=job.pk).get(makerspace=w.space)
+    follow = CardJob.objects.exclude(pk__in=[job.pk, w.job.pk]).get(makerspace=w.space)
     assert (follow.targets, follow.total, follow.state, follow.params) == ([2, 3], 2, "queued", {})
     assert CardJob.objects.get(pk=job.pk).total == 1
 

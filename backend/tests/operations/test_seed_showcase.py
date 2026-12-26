@@ -98,6 +98,11 @@ def _assert_showcase(space):
 
 
 @pytest.fixture(autouse=True)
+def demo_seed_allowed(monkeypatch):
+    monkeypatch.setenv("SPACEWORKS_ALLOW_DEMO_SEED", "true")
+
+
+@pytest.fixture(autouse=True)
 def builtin_machine_types(request):
     """A transactional test earlier in the run flushes migration-seeded rows; the
     showcase seed reads the global built-in machine types, so restore them."""
@@ -185,7 +190,7 @@ def test_seed_showcase_builds_every_state_and_rebuilds_with_reset(settings, tmp_
 @pytest.mark.django_db
 def test_seed_showcase_refusals_write_nothing(settings):
     settings.DEBUG = False
-    with pytest.raises(CommandError, match="--allow-production-demo"):
+    with pytest.raises(CommandError, match="SPACEWORKS_ALLOW_DEMO_SEED"):
         call_command("seed_showcase", password="x-pass-12345")
     settings.DEBUG = True
     with pytest.raises(CommandError, match="--credentials-file"):

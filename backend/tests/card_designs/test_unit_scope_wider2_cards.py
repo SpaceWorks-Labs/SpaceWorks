@@ -110,7 +110,7 @@ def test_the_design_routes_refuse_a_limited_lead_and_show_the_design_read_only()
     row = boss.get(listed).json()[0]
     url = f"/api/v1/admin/card-designs/{row['id']}"
     assert row["can_edit"] is True and lead.get(listed).json()[0]["can_edit"] is False
-    body = {"document": row["document"], "expected_revision": row["revision"]}
+    body = {"document": row["document"], "revision": row["revision"]}
     assert forbids(lead.put(url, body, format="json")) and forbids(lead.post(f"{url}/publish", {}, format="json"))
     unlimit()
     assert lead.put(url, body, format="json").status_code == 200

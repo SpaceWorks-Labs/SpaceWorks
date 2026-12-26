@@ -606,6 +606,8 @@ def test_retired_registration_destination_does_not_block_active_rooms(monkeypatc
 
         with transaction.atomic(), connection.cursor() as cursor:
             cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
+            # As a purge does: the space row before the rows that hang on it.
+            list(Makerspace.objects.select_for_update().filter(pk=destination.pk).values_list("pk", flat=True))
             PiiMakerspaceWriteFence.objects.filter(makerspace=destination).delete()
             destination.delete()
         reason = "destination_missing"
@@ -711,6 +713,8 @@ def test_newly_paused_room_retries_after_the_destination_lock(monkeypatch, setti
     def pause_before_lock(ids, **kwargs):
         assert partner.pk in ids
         enter_pii_fence(ids)  # the privacy fences come before any space row, including this stand-in for a pause
+        # One connection plays both sides, so the stand-in takes the space rows in the lock order first.
+        list(Makerspace.objects.select_for_update(no_key=True).filter(pk__in=ids).order_by("pk").values_list("pk", flat=True))
         Makerspace.objects.filter(pk=partner.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
         return original(ids, **kwargs)
 

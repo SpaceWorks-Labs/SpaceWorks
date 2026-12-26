@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -49,7 +50,8 @@ class JobSettingsSerializer(serializers.ModelSerializer):
             mode = attrs.get("quote_mode", self.instance.quote_mode)
             amount = attrs.get("quote_above_amount", self.instance.quote_above_amount)
             if mode == MakerspaceMachineTypePolicy.QuoteMode.ABOVE and amount is None:
-                raise serializers.ValidationError({"quote_above_amount": ["Enter the amount above which a job needs a quote."]})
+                raise serializers.ValidationError(
+                    {"quote_above_amount": [gettext("Enter the amount above which a job needs a quote.")]})
         return attrs
 
 

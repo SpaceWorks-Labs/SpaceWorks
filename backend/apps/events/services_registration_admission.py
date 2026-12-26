@@ -7,6 +7,7 @@ from .capacity import registration_spots_left
 from .host_waivers import require_host_waiver, stamp_host_waiver
 from .models import EventRegistration
 from .programme_locks import assert_lock_context
+from .registration_quota import count_against_quota as _count_against_quota
 from .registration_form_adapter import ValidatedRegistrationForm
 from .services_calendar import calendar_registration_changed
 from .services_core import _audit, _validate
@@ -85,6 +86,7 @@ def create_pending_locked(*, event, member, selection, contacts, prepared, subje
         if existing.status not in ("cancelled", "rejected"):
             fail("admission_mapping_conflict", gettext("Use the existing application registration."))
         _require_reusable(existing)
+    counted = _count_against_quota(event, existing)
     waiver = _waiver(event, member, actor=member, registration=existing,
         **{key: values.get(key) for key in ("host_waiver_id", "host_waiver_version", "host_waiver_accepted")})
     ticket = select_ticket(event, values.get("ticket_type_id"), member)
@@ -93,6 +95,8 @@ def create_pending_locked(*, event, member, selection, contacts, prepared, subje
     from .credentials.preparation import new_registration_id
     row = existing or EventRegistration(pk=new_registration_id(event.pk), event=event, member=member)
     row.event = event
+    if existing is not None and not counted:
+        row.created_at = timezone.now()  # counted again in the month it is used
     for field, value in quote.items():
         setattr(row, field, value)
     row.name = member.display_name or member.get_full_name() or member.username

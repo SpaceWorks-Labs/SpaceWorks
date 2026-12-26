@@ -29,7 +29,8 @@ def test_models_match_the_migrations():
 
 
 @pytest.mark.django_db
-def test_system_checks_pass():
+def test_system_checks_pass(settings):
+    settings.SECRET_KEY = "a-long-enough-key-for-this-check-4471"  # the runner's own key is a short stand-in
     # The full `check` needs deployment keys (encryption.E001); the S-A checks run directly.
     from django.core.checks import run_checks
     problems = [item for item in run_checks(tags=["urls", "security", "database"])

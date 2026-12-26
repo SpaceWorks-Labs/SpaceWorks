@@ -28,6 +28,7 @@ def test_no_pending_migrations():
 
 
 def test_accounts_system_checks_pass_and_the_proxy_warning_fires(settings):
+    settings.SECRET_KEY = "a-long-enough-key-for-this-check-4471"  # the runner's own key is a short stand-in
     from django.core.checks import run_checks
 
     from apps.accounts.checks import check_proxy_topology

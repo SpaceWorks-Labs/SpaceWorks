@@ -32,7 +32,7 @@ def test_deleted_draft_subject_does_not_hide_other_saved_views(monkeypatch):
     base = f"/api/v1/admin/makerspaces/{space.pk}/saved-report-views"
     response = client_for(actor).get(base)
     assert response.status_code == 200, response.data
-    # The count is of the reader's own rows; a view whose subject is gone is only left out of the page.
+    # The count is of the rows the list query matches (own and shared), taken before each subject is checked.
     assert response.data["count"] == 2
     assert [row["id"] for row in response.data["results"]] == [live.pk]
     assert client_for(actor).get(f"{base}/{stale.pk}").status_code == 404

@@ -179,8 +179,6 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Reload open check-in pages.** A check-in page that was left open during the update must be reloaded before the next event.
 - **Open a personal data window before you look for a person in `/control/`.** Without one, the search leaves out names,
   addresses and phone numbers and says so, and notes about one person are hidden. The help article "Work inside a space" shows how.
-- **API clients that change machine job settings:** the choice "quotes above an amount" now needs the amount. Without it the
-  answer is `400` on `quote_above_amount`.
 - **An update that was interrupted** asks before it keeps settings or server files that somebody changed in between. If nobody
   can answer, it stops and names the changes. See [update and recovery](update-recovery.md#an-update-that-was-interrupted).
 
@@ -207,11 +205,8 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Dates and numbers.** A date that cannot be read is refused; before, it could be saved as "no end date". Number boxes refuse
   unclear text such as `1e3`, or `1.000` where it could mean a thousand.
 - **Typed text.** More forms ask before you leave them with unsaved text.
-- **Saved once.** Pressing Save again after a lost connection no longer books the same thing twice: ledger entries, cash
-  hand-overs, gifts at the desk, sponsorship charges, maintenance, machine use and repair parts.
-- **Machines.** Offline, starting a machine fails at once and does not happen later. The power off at the end of a session is
-  repeated until it is done.
-- **Member import.** Somebody imported with an end date in the past joins as lapsed.
+- **Saved once.** Pressing Save again after a lost connection no longer books maintenance or machine use twice.
+- **Machines.** Offline, starting a job at a machine fails at once and does not happen later.
 - **Settings file.** Lists in `.env` may have spaces after the commas.
 
 ## Verification status

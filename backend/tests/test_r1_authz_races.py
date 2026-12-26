@@ -5,7 +5,10 @@ Each test wraps the service entry point the view calls so the revocation commits
 gap the real race exploits, then asserts a 403 and that nothing was written.
 """
 
+from threading import Thread
+
 import pytest
+from django.db import connections
 from django.test import override_settings
 from django.urls import reverse
 
@@ -36,6 +39,21 @@ def _revoke(user, space):
     MakerspaceMembership.all_tracks.filter(user=user, makerspace=space).update(status="revoked")
 
 
+def _revoke_committed(user, space):
+    """Revoke as another request would: committed on its own connection, so the refused request cannot undo it."""
+    def run():
+        try:
+            _revoke(user, space)
+        finally:
+            connections.close_all()
+
+    thread = Thread(target=run)
+    thread.start()
+    thread.join(10)
+    assert not thread.is_alive()
+    assert not MakerspaceMembership.all_tracks.filter(user=user, makerspace=space, status="active").exists()
+
+
 def _revoking(monkeypatch, target, name, revoke):
     original = getattr(target, name)
 
@@ -46,6 +64,7 @@ def _revoking(monkeypatch, target, name, revoke):
     monkeypatch.setattr(target, name, wrapped)
 
 
+@pytest.mark.django_db(transaction=True)  # the revocation must outlive the request's rollback
 @override_settings(PLATFORM_DOMAIN_SUFFIX="")
 def test_domain_verification_refuses_when_manager_is_revoked_after_lookup(monkeypatch):
     from apps.admin_api import views_domain_verification
@@ -59,14 +78,14 @@ def test_domain_verification_refuses_when_manager_is_revoked_after_lookup(monkey
     )
     manager = make_member("race-domain-manager", space)
     monkeypatch.setattr("apps.makerspaces.domain_verification._resolve_txt", lambda name: [])
-    _revoking(monkeypatch, views_domain_verification, "verify_domain", lambda: _revoke(manager, space))
+    _revoking(monkeypatch, views_domain_verification, "verify_domain", lambda: _revoke_committed(manager, space))
 
     response = authenticated_client(manager).post(
         reverse("makerspace-verify-domain", kwargs={"makerspace_id": space.pk}), HTTP_HOST="localhost",
     )
 
     space.refresh_from_db()
-    assert response.status_code == 403  # revoked mid-write: the locked re-check answers, as in the races below
+    assert response.status_code == 404  # 481(1): no standing left when refused
     assert space.frontend_domain_status == Makerspace.DomainStatus.PENDING
     assert not AuditLog.objects.filter(action="makerspace.domain_verify_attempt").exists()
 

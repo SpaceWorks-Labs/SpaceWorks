@@ -84,7 +84,8 @@ def test_pass_required_for_an_open_machine_and_type_without_another_eligible_mac
     assert (passed.status_code, passed.data["status"]) == (201, "passed")
     access = w.client.get(reverse("member-machine-access", args=[w.space.pk]))
     assert access.status_code == 200 and access.data["required_tests"] == [
-        {"machine_id": w.machine.pk, "machine_name": w.machine.name, "quiz_title": "Laser safety", "passed": True},
+        {"machine_id": w.machine.pk, "machine_name": w.machine.name, "quiz_title": "Laser safety",
+         "quiz_id": test_id, "passed": True},
     ]
     allowed = w.client.post(start, {}, format="json")
     assert allowed.status_code == 201 and allowed.data["machine_id"] == w.machine.pk

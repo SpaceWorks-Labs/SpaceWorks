@@ -122,6 +122,8 @@ def test_a_command_whose_child_switch_went_off_is_never_leased():
     space.save(update_fields=["enabled_features"])
     leased = case["sim"].post("commands/lease")
     assert leased.status_code == 200 and leased.data["command"]["command"] == "pause", leased.data
+    # The waiting command overtakes it (46b7527d8), so the refusal is decided when its turn comes.
+    assert case["sim"].post("commands/lease").data["command"] is None
     refused = AdapterCommand.objects.get(pk=snapshot.data["id"])
     assert refused.status == AdapterCommand.Status.FAILED and refused.result_code == "capability_switched_off"
 

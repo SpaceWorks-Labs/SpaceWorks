@@ -117,6 +117,8 @@ def test_status_only_admin_edit_keeps_a_legacy_grant_list():
     form = OrganizationMembershipForm(instance=membership, data={
         "organization": organization.pk, "user": member.pk, "status": "suspended",
         "granted_actions": '["view_shop"]', "governance_actions": "[]",
+        # A list default renders a hidden initial copy, which the browser posts back.
+        "initial-granted_actions": '["view_shop"]', "initial-governance_actions": "[]",
     })
 
     assert form.is_valid(), form.errors

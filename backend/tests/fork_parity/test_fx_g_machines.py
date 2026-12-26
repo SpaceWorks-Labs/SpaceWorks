@@ -116,7 +116,7 @@ def test_busy_machine_accepts_pending_work_but_cannot_start_it(staff_intake):
     assert row.bucket.machine_id == machine.pk
     listed = staff.get(list_url(w.space))
     assert listed.status_code == 200
-    assert {item["id"] for item in listed.data} == {active.pk, row.pk}
+    assert {item["id"] for item in listed.data["results"]} == {active.pk, row.pk}
 
     assert staff.post(action_url(row, "accept"), {}, format="json").status_code == 200
     _refused(staff.post(action_url(row, "start"), {"machine_id": machine.pk}, format="json"),
@@ -234,7 +234,7 @@ def test_assignment_revokes_intake_scope_for_job_actions_files_and_payment(monke
     response = manager.post(action_url(row, "start"), {}, format="json")
     assert (response.status_code, response.data.get("status")) == (200, Status.IN_PROGRESS)
     listed = intake_staff.get(list_url(w.space))
-    assert (listed.status_code, listed.data) == (200, [])
+    assert (listed.status_code, listed.data["results"]) == (200, [])
     _refused(intake_staff.get(action_url(row, "detail")), 404, "not_found")
     _refused(intake_staff.get(file_url), 404, "not_found")
     _refused(intake_staff.post(action_url(row, "complete"), {"actual_minutes": 5}, format="json"), 404, "not_found")

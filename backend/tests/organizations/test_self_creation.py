@@ -170,5 +170,6 @@ def test_creation_policy_has_a_per_account_attempt_throttle(settings):
     client.force_authenticate(account())
     url = reverse("auth-organizations-self-service")
     for _ in range(10):
-        assert client.get(url).status_code == 200
-    assert client.get(url).status_code == 429
+        assert client.post(url, {}, format="json").status_code == 400
+    assert client.post(url, {}, format="json").status_code == 429
+    assert client.get(url).status_code == 200  # reading the policy is not an attempt

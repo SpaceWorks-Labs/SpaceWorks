@@ -22,6 +22,8 @@ BOUNDS = {"counted_quantity": (StocktakeLine, StocktakeLineInputSerializer),
 def maximum_allowed(model, field):
     if field == "counted_quantity":
         return MAX_STOCK_QUANTITY
+    if field == "interval_days":
+        return 3650  # ten years; the column itself could hold far more
     return connection.ops.integer_field_range(model._meta.get_field(field).get_internal_type())[1]
 
 

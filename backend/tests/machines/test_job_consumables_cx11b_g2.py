@@ -13,7 +13,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_machines, pytest.mark.area
 CASES = [("admin-machine-job-consumables", "get", "actual"),
          ("admin-machine-job-consumables", "post", "estimate"),
          ("admin-machine-job-consumables", "post", "actual"),
-         ("member-machine-job-consumables", "post", "actual")]
+         ("member-machine-job-consumables", "post", "claim")]  # decision 2193: a member's report is a claim
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])
@@ -46,7 +46,7 @@ def test_job_consumable_route_checks_service_switch_before_any_usage_write(nativ
             data = response.data if member else response.data["actuals" if phase == "actual" else "estimates"]
             assert [(r["id"], r["key"], Decimal(r["quantity"])) for r in data] == [(saved.pk, "paper", Decimal("2"))]
 
-    audit = ("machine_service.consumables_recorded" if phase == "actual" else "machine_service.consumables_estimated",)
+    audit = ("machine_service.consumables_recorded" if phase in ("actual", "claim") else "machine_service.consumables_estimated",)
     callers = (w.foreign, w.same_space) if member else (w.foreign,)
     for foreign in callers:
         w.foreign = foreign

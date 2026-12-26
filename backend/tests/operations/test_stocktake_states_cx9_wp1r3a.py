@@ -19,6 +19,15 @@ TRANSITIONS = {"stocktake-count-lines": ({"draft", "counting"}, "Cannot add coun
                "stocktake-apply-adjustments": ({"approved"}, "Only approved stocktakes can be applied.")}
 
 
+def assert_line_skipped(response, line, audits):
+    """A line that cannot be applied is left out and named; the rest of the count still applies."""
+    assert response_pair(response) == (200, None)
+    assert [(row["line_id"], row["reason"]) for row in response.data["skipped_lines"]] == [
+        (line.pk, "Unknown stocktake condition cannot be applied.")]
+    assert not StocktakeLedgerEntry.objects.filter(line=line).exists()
+    assert audit_delta(audits) == ["stocktake.adjustments_applied"]
+
+
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
 def test_every_state_changing_route_against_every_real_session_status(native):
     from tests.operations.test_stocktake_roles_cx9_wp1r3a import WORKFLOW, LIVE
@@ -79,10 +88,7 @@ def test_every_product_count_condition_has_exact_apply_or_unknown_refusal(native
             before, audits = snapshot(), AuditLog.objects.count()
             url = reverse("stocktake-apply-adjustments", args=[session.pk])
             if condition == "unknown":
-                response = send(client, "POST", url)
-                assert response.status_code == 400
-                assert response.data == ["Unknown stocktake condition cannot be applied."]
-                assert snapshot() == before
+                assert_line_skipped(send(client, "POST", url), line, audits)
                 continue
             response = send(client, "POST", url)
             assert response_pair(response) == (200, None)
@@ -158,15 +164,17 @@ def test_every_stocktakeable_asset_status_condition_and_count_has_exact_ledger(n
             product.refresh_from_db()
             availability.reconcile_individual_product_from_assets(product)
             StocktakeSession.objects.filter(pk=session.pk).update(status="approved", approval_required=False)
-            expected = int(old == condition)
+            # screens-02a-r2 F5: a missing unit's line carries the recorded status, whatever was picked.
+            if count == 0:
+                condition = old
+            expected = int(old != "lost") if count == 0 else int(old == condition)
             line = StocktakeLine.objects.create(stocktake=session, asset=asset, condition=condition,
                 expected_quantity=expected, counted_quantity=count, variance_quantity=count - expected)
             before, audits = snapshot(), AuditLog.objects.count()
             response = send(client, "POST", reverse("stocktake-apply-adjustments", args=[session.pk]))
             if condition == "unknown":
-                assert response.status_code == 400
-                assert response.data == ["Unknown stocktake condition cannot be applied."]
-                assert snapshot() == before
+                assert_line_skipped(response, line, audits)
+                assert InventoryAsset.objects.get(pk=asset.pk).status == old
                 continue
             assert response_pair(response) == (200, None)
             new = "lost" if count == 0 else condition

@@ -10,6 +10,7 @@ from apps.operations.models import ReportSchedule
 from apps.operations.org_report_scope import EXCLUDED_ORGANIZATION_REPORT_KEYS
 from apps.operations.report_registry import DEPLOYMENT_AGGREGATE_REPORT_KEYS, REPORT_REGISTRY
 from apps.operations.report_schedule_services import _skip_reason
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.audit_explorer_helpers import (
     client_for,
     custom_role_member,
@@ -134,7 +135,9 @@ def test_catalog_exposes_the_capabilities():
 def test_schedules_refuse_create_and_a_stale_row_is_skipped():
     space = make_space("atr-sched")
     manager = member_with(space, "atr-s", MakerspaceMembership.Role.SPACE_MANAGER)
-    response = client_for(manager).post(
+    client = client_for(manager)
+    force_recent_authenticate(client, user=manager)  # creating a schedule asks for a recent sign-in
+    response = client.post(
         f"/api/v1/admin/makerspaces/{space.id}/report-schedules",
         {"report_key": "audit-trail", "format": "csv", "cadence": "daily",
          "recipient_emails": ["a@example.test"]},

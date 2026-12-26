@@ -81,11 +81,11 @@ def test_create_validation_rejects_missing_or_malformed_fields(body):
     assert not Organization.objects.exists()
 
 
-def test_a_duplicate_slug_is_a_400_and_one_organization_stands():
+def test_a_duplicate_slug_is_a_409_and_one_organization_stands():
     boss = _client(_super())
     body = {"name": "Network", "slug": "network-246"}
     assert boss.post(BASE, body, format="json").status_code == 201
-    assert boss.post(BASE, body, format="json").status_code == 400
+    assert boss.post(BASE, body, format="json").status_code == 409
     assert Organization.objects.filter(slug="network-246").count() == 1
     assert AuditLog.objects.filter(action="organization.created").count() == 1
 

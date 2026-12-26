@@ -111,7 +111,7 @@ def test_real_telegram_timeout_or_missing_id_is_sent_once(contract, monkeypatch,
     for _ in range(3):
         send(row.pk)
     row.refresh_from_db()
-    assert calls == [{"chat_id": "1234567", "text": "Your loan changed."}]
+    assert calls == [{"chat_id": "1234567", "text": "Loan\nYour loan changed."}]  # the subject is the title (52b24946b)
     assert (row.state, row.last_error, row.attempt_count, row.retryable) == ("held", "timeout", 1, False)
     assert row.envelope.deliveries.filter(channel="email").count() == 0
 

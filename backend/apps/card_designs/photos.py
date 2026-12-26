@@ -220,7 +220,6 @@ def photo_bytes(card):
 
 
 @transaction.atomic
-@transaction.atomic
 def request_update(actor, kind, card, reason):
     """Q-I4: the card stays valid; the holder is told now and reminded once after 7 days."""
     lock_makerspace(card.makerspace_id, role="write", no_key=True)

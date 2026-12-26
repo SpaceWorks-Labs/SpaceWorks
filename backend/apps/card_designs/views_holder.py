@@ -13,6 +13,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.openapi_errors import errors
 from .serializers_openapi import CheckLinkSerializer, QueuedSerializer
 
@@ -111,9 +112,11 @@ def _remember_format(actor, kind, card, fmt):
     if not fmt or fmt == card.email_format:
         return
     card.email_format = fmt
-    card.save(update_fields=["email_format", "updated_at"])
-    audit.record(actor, "card.email_format_changed", makerspace=card.makerspace, target=card,
-                 meta={"card_id": card.pk, "holder_kind": kind, "format": fmt})
+    with transaction.atomic():
+        lock_makerspaces((card.makerspace_id,), role="write")
+        card.save(update_fields=["email_format", "updated_at"])
+        audit.record(actor, "card.email_format_changed", makerspace=card.makerspace, target=card,
+                     meta={"card_id": card.pk, "holder_kind": kind, "format": fmt})
 
 
 class MyCardsView(APIView):

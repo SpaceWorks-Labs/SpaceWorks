@@ -1,4 +1,5 @@
 """Design actions: publish, submit for approval, approve/reject, reset, export/import, preview."""
+from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -8,6 +9,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 from .serializers_openapi import CardDesignFileSerializer
@@ -91,8 +93,10 @@ class CardDesignExportView(APIView):
                    responses={(200, "application/json"): CardDesignFileSerializer, **errors(401, 403, 404)})
     def get(self, request, pk):
         design = require_edit(request.user, design_for(request.user, pk))
-        audit.record(request.user, "card_design.exported", makerspace=design.makerspace, target=design,
-                     meta={"design_id": design.pk})
+        with transaction.atomic():
+            lock_makerspaces((design.makerspace_id,), role="write")
+            audit.record(request.user, "card_design.exported", makerspace=design.makerspace, target=design,
+                         meta={"design_id": design.pk})
         response = Response(design_file.export(design))
         response["Content-Disposition"] = f'attachment; filename="card-design-{design.pk}.json"'
         return response
@@ -106,6 +110,7 @@ class CardDesignImportView(APIView):
                                "Uploaded artwork never travels; notes list what was dropped.",
                    request=CardDesignImportSerializer,
                    responses={200: CardDesignImportResultSerializer, **errors(400, 401, 403, 404, 409)})
+    @transaction.atomic
     def post(self, request, pk):
         from .models import CardDesignAsset
         design = require_edit(request.user, design_for(request.user, pk))
@@ -148,8 +153,10 @@ class CardDesignPreviewView(APIView):
             from . import holder_samples
             kind, card = holder_samples.holder(request.user, design, values["holder_id"])
             context = holder_samples.preview_context(kind, card, document)
-            audit.record(request.user, "card_design.previewed_as_holder", makerspace=space, target=design,
-                         meta={"design_id": design.pk, "holder_kind": kind, "holder_id": card.pk})
+            with transaction.atomic():
+                lock_makerspaces((space.pk,), role="write")
+                audit.record(request.user, "card_design.previewed_as_holder", makerspace=space, target=design,
+                             meta={"design_id": design.pk, "holder_kind": kind, "holder_id": card.pk})
         else:
             context = sample_context(space, document, long=values["long_names"])
         if values["bleed_mm"] or values["crop_marks"]:  # decision 344(b): print-ready proof, same trim as every output

@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.openapi_errors import errors
 
 from . import badge_format, badge_import, designs, resolution, resolution_roles
@@ -115,6 +116,7 @@ class EventBadgeDesignRoleView(APIView):
             raise NotFound()
         data = BadgeRoleStartSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        lock_makerspaces((event.makerspace_id,), role="write")  # a design may be found, revived, started or saved
         studio = data.validated_data["engine"] == "studio"
         make = _studio_document if studio else _document
         defaults = badge_format.default_settings(event.title, _organisation_name(event))
@@ -164,8 +166,10 @@ class CardDesignBadgeExportView(APIView):
                    responses={(200, "application/json"): BadgeFileSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, pk):
         design = _badge_design(request, pk)
-        audit.record(request.user, "card_design.exported", makerspace=design.makerspace, target=design,
-                     meta={"design_id": design.pk})
+        with transaction.atomic():
+            lock_makerspaces((design.makerspace_id,), role="write")
+            audit.record(request.user, "card_design.exported", makerspace=design.makerspace, target=design,
+                         meta={"design_id": design.pk})
         response = Response(badge_import.export(_settings(design)))
         response["Content-Disposition"] = 'attachment; filename="badge-design.json"'
         return response
@@ -180,6 +184,7 @@ class CardDesignBadgeImportView(APIView):
                                "unknown keys dropped, and `notes` list what did not survive.",
                    request=BadgeImportRequestSerializer,
                    responses={200: BadgeImportResultSerializer, **errors(400, 401, 403, 404, 409)})
+    @transaction.atomic
     def post(self, request, pk):
         design = _badge_design(request, pk)
         data = BadgeImportRequestSerializer(data=request.data)
@@ -207,6 +212,7 @@ class CardDesignBadgeConvertView(APIView):
                                "freely in the card designer. The badge designer can no longer open it; start a new "
                                "badge design to go back.",
                    request=None, responses={200: CardDesignSerializer, **errors(400, 401, 403, 404, 409)})
+    @transaction.atomic
     def post(self, request, pk):
         design = _badge_design(request, pk)
         _settings(design)

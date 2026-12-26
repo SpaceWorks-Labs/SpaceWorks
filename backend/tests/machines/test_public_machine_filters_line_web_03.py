@@ -44,18 +44,21 @@ def test_kind_filter_returns_a_page_two_match_on_page_one(name):
     assert [kind["name"] for kind in filtered.data["kinds"]] == ["Drill", "Laser"]
 
 
-def test_training_filter_applies_before_pagination_and_mirrors_the_published_rule():
+def test_training_filter_applies_before_pagination_and_reads_retired_certifications_as_off():
+    # Decision 319: certifications are retired and always read off, so a kept record requires nothing.
     space, _, drill, drill_machine = world("filters-training", "machines.public_detail", "machines.certifications")
     CertificationType.objects.create(makerspace=space, machine_type=drill, name="Drill induction",
                                      is_required_for_service=True)
     Machine.objects.filter(makerspace=space).update(public_fields=["training"])
-    required = get("public-machine-details", space, training_required="true")
-    assert required.data["count"] == 1
-    assert [(row["name"], row["training_required"]) for row in required.data["results"]] == [("Z drill", True)]
-    assert get("public-machine-details", space, training_required="false").data["count"] == 29
+    assert get("public-machine-details", space, training_required="true").data["count"] == 0
+    free = get("public-machine-details", space, training_required="false", page=2)
+    assert free.data["count"] == 30
+    assert free.data["results"][-1]["name"] == "Z drill"
+    assert {row["training_required"] for row in free.data["results"]} == {False}
     # A machine that does not publish its training rule matches neither value.
     Machine.objects.filter(pk=drill_machine.pk).update(public_fields=[])
     assert get("public-machine-details", space, training_required="true").data["count"] == 0
+    assert get("public-machine-details", space, training_required="false").data["count"] == 29
 
 
 def test_invalid_filters_are_refused_and_no_filters_keep_todays_answer():

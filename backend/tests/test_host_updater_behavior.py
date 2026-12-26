@@ -7,6 +7,7 @@ import tarfile
 import os
 import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -341,7 +342,8 @@ def test_a_live_update_owner_is_refused_before_any_provider_call(host):
     root, _ = host
     lock = root / ".spaceworks-update.lock"
     lock.mkdir()
-    (lock / "owner").write_text(f"{os.getpid()} 1\n")
+    # A start time from before the last server start makes a lock stale, so a live owner records a current one.
+    (lock / "owner").write_text(f"{os.getpid()} {int(time.time())}\n")
     result, log = run(host)
     assert result.returncode != 0
     assert "Another update owns" in result.stderr
@@ -497,7 +499,8 @@ def test_api_only_external_storage_updates_and_rolls_back_without_disabled_servi
     assert "rm -f -s orchestration-init migrate orchestration-ready" in log
     assert "update_control" not in log
     if failure:
-        assert "up -d --no-deps backend live worker beat api-edge" in log
+        # The new release once, then the old one again: both start the same services and no migration job.
+        assert log.count("up -d --no-deps --remove-orphans --wait --wait-timeout 300 backend live worker beat api-edge") == 2
         assert (root / ".spaceworks-version").read_text().strip() == OLD
         assert "Rollback complete" in result.stdout
     assert not (root / ".spaceworks-update.lock").exists()

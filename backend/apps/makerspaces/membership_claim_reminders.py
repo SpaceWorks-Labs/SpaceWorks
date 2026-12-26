@@ -5,8 +5,6 @@ An application is held until staff decide, so they hear about it weekly (backend
 import logging
 from datetime import timedelta
 
-from django.db.models import Q
-
 from apps.accounts import rbac
 from apps.operations.cloud_jobs import bounded, rotation
 from apps.payments.models import Payment, PaymentClaim, SettlementConfirmation
@@ -19,16 +17,13 @@ def cancel_left_behind(*, limit, counts):
     """The charge of a closed application or an ended membership was only kept for the money on its way;
     once staff reject the claim or the bank debit fails nothing is coming, so it is cancelled like any
     other. Until then it would remind the person and keep them from deleting their account."""
-    from apps.makerspaces.membership_left_charges import over
-    from apps.makerspaces.models import MembershipRequest
+    from apps.makerspaces.membership_left_charges import dead_unpaid
     from apps.makerspaces.scheduled_scope import live_space_ids
     from apps.payments.reconciliation import cancel_pending
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
-    closed = MembershipRequest.objects.filter(admission_managed=True, state__in=("expired", "canceled", "revoked"))
     rows = rbac.scope_for_scheduled_work(Payment.objects.all()).filter(
-        over() | Q(subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST, subject_id__in=closed.values("pk")),
-        status=Payment.Status.PENDING, makerspace_id__in=live_space_ids("membership"),
+        dead_unpaid(), status=Payment.Status.PENDING, makerspace_id__in=live_space_ids("membership"),
     ).select_related("makerspace")
     label = "membership-charges:left"
     # In turn: a charge that is kept, or fails, stays due and must not hold back the ones behind it.

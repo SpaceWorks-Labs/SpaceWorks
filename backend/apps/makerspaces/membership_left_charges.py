@@ -35,6 +35,21 @@ def over():
             | Q(subject_type=Subject.MEMBERSHIP_REQUEST, subject_id__in=admissions.values("pk")))
 
 
+def dead_unpaid():
+    """Unpaid charges that are being ended: what they paid for is over, or their application is closed."""
+    closed = MembershipRequest.objects.filter(admission_managed=True, state__in=("expired", "canceled", "revoked"))
+    return over() | Q(subject_type=Subject.MEMBERSHIP_REQUEST, subject_id__in=closed.values("pk"))
+
+
+def owed_no_more(member_ids):
+    """Ids of these people's unpaid charges that nobody can pay any more and no money is coming for."""
+    from apps.makerspaces.membership_charge_holds import MEMBERSHIP_SUBJECTS, money_under_way
+
+    rows = Payment.objects.filter(dead_unpaid(), member_id__in=member_ids, status=Payment.Status.PENDING,
+                                  subject_type__in=MEMBERSHIP_SUBJECTS)
+    return [payment.pk for payment in rows if not money_under_way(payment)]
+
+
 def _entries(payment, target_type, target_id, *actions):
     from apps.audit.models import AuditLog
     from apps.operations.notifications_p2 import scoped

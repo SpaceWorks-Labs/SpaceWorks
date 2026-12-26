@@ -66,7 +66,7 @@ _LAST_MANAGER = {
 }
 
 
-def _counts(label, ids, filters, tenant="makerspace_id", owner="member", ownership=None):
+def _counts(label, ids, filters, tenant="makerspace_id", owner="member", ownership=None, leave_out=()):
     """Counter of (makerspace id, account id) over one kind of open row."""
     try:
         model = apps.get_model(label)
@@ -74,6 +74,7 @@ def _counts(label, ids, filters, tenant="makerspace_id", owner="member", ownersh
         return Counter()
     # ``ids`` are the person's alias ids: obligations kept on a merged shell still block.
     rows = every_row(model).filter(ownership if ownership is not None else Q(**{f"{owner}__in": ids}), **filters)
+    rows = rows.exclude(pk__in=leave_out) if leave_out else rows
     owner = Coalesce("member_id", "requester_id") if ownership is not None else F(owner)
     counts = rows.order_by().annotate(owed_by=owner).values(tenant, "owed_by").annotate(count=Count("pk"))
     return Counter({(row[0], row[1]): row[2] for row in counts.values_list(tenant, "owed_by", "count")})
@@ -81,7 +82,10 @@ def _counts(label, ids, filters, tenant="makerspace_id", owner="member", ownersh
 
 def open_obligations(ids, now):
     """What these accounts still have open: Counter of (code, makerspace id, account id)."""
+    from apps.makerspaces.membership_left_charges import owed_no_more
     from apps.payments.reconciliation import with_refunds
+    # A charge for a membership that is over can be paid nowhere, so it keeps nobody here either.
+    dead = {"unpaid_charges": owed_no_more(ids)}
     predicates = (
         ("unpaid_charges", "payments.Payment", {"status": "pending"}, "makerspace_id", "member"),
         ("refund_in_progress", "payments.Refund", {"status": "pending"}, "payment__makerspace_id", "payment__member"),
@@ -102,7 +106,8 @@ def open_obligations(ids, now):
     )
     totals = Counter()
     for code, label, filters, tenant, owner in predicates:
-        for (tenant_id, owner_id), count in _counts(label, ids, filters, tenant, owner).items():
+        for (tenant_id, owner_id), count in _counts(label, ids, filters, tenant, owner,
+                                                       leave_out=dead.get(code, ())).items():
             totals[code, tenant_id, owner_id] += count
     jobs = _counts("machines.MachineServiceRequest", ids,
                    {"status__in": ("pending", "accepted", "in_progress", "completed")},

@@ -44,6 +44,7 @@ New codes may appear in a later release (see [versioning](versioning.md)): treat
 | 400 | `consumable_recorder_not_allowed` | `jobs/{id}/report` | The type's profile does not let an adapter record that consumable | Leave it to staff |
 | 400 | `invalid_profile_consumption` | `jobs/{id}/report` | A quantity is not positive, a whole-unit quantity (sheet, piece, use) is fractional, or an attribute is not one of the offered choices | Fix the measurement |
 | 409 | `consumable_already_recorded` | `jobs/{id}/report` | That consumable already has a different recorded amount for this job (an identical repeat is a no-op) | Never replay a changed report |
+| 409 | `stale_version` | staff saves of a binding's safety settings or push profile | Someone else changed the stored settings after you read them; nothing was saved | Read them again, then save your change |
 | 409 | `job_not_active` | `jobs/{id}/file` | Files are served only for a live, acknowledged job | Lease again |
 | 400 | `external_job_id_reserved` | `jobs/{id}/ack` | The vendor job id starts with `pending-`, the prefix SpaceWorks uses for a job not yet acknowledged | Send the vendor's real job id |
 | 409 | `external_job_in_use`, `external_job_mismatch` | `jobs/{id}/ack` | The vendor job id is already used, or the job is bound to another one | Use one id per job |

@@ -41,6 +41,14 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     handle @internal {
         respond 403
     }
+    # Archive downloads can run for hours: the `live` service has no request time limit.
+    @archive_download path /api/v1/backups/download/* /api/v1/backups/selfhost-moves/* /api/v1/data-exports/download/*
+    handle @archive_download {
+        reverse_proxy live:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+
     handle /api/v1/live/* {
         reverse_proxy live:8000 {
             header_up -X-SpaceWorks-Control-Tunnel

@@ -14,15 +14,31 @@ def _addresses():
             reverse("selfhost-move-download", args=(UUID, "t"))]
 
 
+def _proxy_files():
+    """Every proxy file in the repository that sends API traffic on, found, not listed (review G3-1)."""
+    found = []
+    for folder in ("deploy", "docker", "frontend"):
+        for pattern in ("Caddyfile*", "*.caddy", "*.conf"):
+            found += [p for p in (ROOT / folder).rglob(pattern) if "node_modules" not in p.parts]
+    routes = re.compile(r"/api/v1/live|location /api/|path [^\n]*/api/\*")
+    return {p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8")
+            for p in found if routes.search(p.read_text(encoding="utf-8"))}
+
+
 def test_every_archive_download_address_matches_the_proxy_rules():
-    caddy = (ROOT / "deploy/Caddyfile").read_text(encoding="utf-8")
-    matcher = re.search(r"@archive_download path (.+)", caddy).group(1).split()
-    for address in _addresses():
-        assert any(address.startswith(prefix.rstrip("*")) for prefix in matcher), address
-        for name in ("frontend/nginx.conf", "deploy/nginx.api-only.conf"):
-            text = (ROOT / name).read_text(encoding="utf-8")
-            rule = re.search(r"location ~ (\S*data-exports/download\S*) \{(.*?)\n    \}", text, re.S)
-            assert re.match(rule.group(1), address) and "http://live:8000" in rule.group(2), (name, address)
+    proxies = _proxy_files()
+    assert {"deploy/Caddyfile", "deploy/Caddyfile.saas", "deploy/Caddyfile.saas-install",
+            "deploy/nginx.api-only.conf", "frontend/nginx.conf"} <= set(proxies)
+    for name, text in proxies.items():
+        for address in _addresses():
+            if name.endswith(".conf"):
+                rule = re.search(r"location ~ (\S*data-exports/download\S*) \{(.*?)\n    \}", text, re.S)
+                assert rule and re.match(rule.group(1), address) and "http://live:8000" in rule.group(2), name
+            else:
+                matcher = re.search(r"@archive_download path (.+)", text)
+                assert matcher, name
+                assert any(address.startswith(p.rstrip("*")) for p in matcher.group(1).split()), (name, address)
+                assert re.search(r"handle @archive_download \{\s*reverse_proxy live:8000", text), name
 
 
 @pytest.mark.parametrize("name", ["docker-compose.yml", "docker-compose.prod.yml", "docker-compose.cloud.yml"])

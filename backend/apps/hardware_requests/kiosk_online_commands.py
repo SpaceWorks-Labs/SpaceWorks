@@ -9,6 +9,7 @@ actor. No quantity math or transition logic lives here. One companion
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -18,6 +19,8 @@ from apps.accounts import pii_presentation, rbac
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.boxes.qr_lookup import scanned_or_404
 from apps.boxes.serializers import QrCodeSerializer, qr_target_payload
+from apps.core.closing_receipt import closing_receipt
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests import direct_loan_workflow, workflow
 from apps.hardware_requests.direct_loan_serializers import DirectLoanSerializer
 from apps.hardware_requests.issue_blocks import issue_blocked_reason
@@ -164,11 +167,22 @@ def execute(*, station, lease, user, kind, payload, operation_key=""):
     makerspace = station.makerspace
     if operation_key and kind in ("reviewed_return", "direct_return", "direct_handout"):
         payload = {**payload, "operation_key": operation_key}
+
+    def receipt_for(space, refs):
+        audit.record(
+            user, "kiosk.online_command_executed", makerspace=space, target=station,
+            meta=channel_meta(lease, kind, **refs),
+        )
+
+    if kind == "resolve_qr":  # nothing commits first: one lock holds the scan row and its receipt
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
+            result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
+            receipt_for(makerspace, refs)
+        return result
     result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
-    audit.record(
-        user, "kiosk.online_command_executed", makerspace=makerspace, target=station,
-        meta=channel_meta(lease, kind, **refs),
-    )
+    with closing_receipt(makerspace.pk) as receipt:  # the workflow has committed
+        receipt_for(receipt.space, refs)
     return result
 
 
@@ -229,10 +243,12 @@ def work_package(*, station, lease, user, kind, pk):
                        "requires_asset_qr": line["tracking_mode"] == TrackingMode.INDIVIDUAL} for line in return_lines[:100]],
         }
         refs = {"loan_id": loan.pk, "request_id": loan.request_id}
-    audit.record(
-        user, "kiosk.work_package_issued", makerspace=makerspace, target=station,
-        meta=channel_meta(lease, kind, **refs),
-    )
+    with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
+        audit.record(
+            user, "kiosk.work_package_issued", makerspace=makerspace, target=station,
+            meta=channel_meta(lease, kind, **refs),
+        )
     return {
         "kind": kind, "id": pk, "issue_blocked_reason": "", **data,
         "kit_components": components,

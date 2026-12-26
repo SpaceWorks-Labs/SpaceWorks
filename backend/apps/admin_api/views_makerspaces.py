@@ -21,6 +21,7 @@ from apps.admin_api.views_makerspace_images import (
     MakerspaceCoverImageView,
     MakerspaceLogoImageView,
 )
+from apps.admin_api.space_payload import space_payload
 from apps.audit import services as audit
 from apps.constants import PRIVATE_NO_STORE
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -39,15 +40,6 @@ _NOT_FOUND = OpenApiResponse(
         "the actor's scope for this method."
     )
 )
-
-
-def _space_payload(serializer, include_settings):
-    data = serializer.data
-    if not include_settings:
-        for field in ("smtp_host", "smtp_username", "domain_verification_token", "public_api_key",
-                      "domain_verification_record"):
-            data.pop(field, None)
-    return data
 
 
 @extend_schema_view(
@@ -133,7 +125,7 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
                 MakerspaceSerializer if can_view else MakerspaceSwitcherSerializer
             )
             include_settings = settings_scope is rbac.ALL or makerspace.pk in settings_scope
-            return _space_payload(serializer(makerspace, context=context), include_settings)
+            return space_payload(serializer(makerspace, context=context), include_settings)
 
         return Response([serialize(item) for item in self.filter_queryset(self.get_queryset())])
 
@@ -213,7 +205,7 @@ class MakerspaceDetailView(generics.RetrieveUpdateAPIView):
     def retrieve(self, request, *args, **kwargs):
         makerspace = self.get_object()
         include_settings = rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk)
-        return Response(_space_payload(self.get_serializer(makerspace), include_settings))
+        return Response(space_payload(self.get_serializer(makerspace), include_settings))
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):

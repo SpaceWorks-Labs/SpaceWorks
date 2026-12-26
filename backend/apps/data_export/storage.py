@@ -67,6 +67,7 @@ def _client(*, public=False):
         config=Config(
             signature_version=settings.AWS_S3_SIGNATURE_VERSION,
             s3={"addressing_style": settings.AWS_S3_ADDRESSING_STYLE},
+            read_timeout=60,  # large archives: longer than the default
         ),
     )
 

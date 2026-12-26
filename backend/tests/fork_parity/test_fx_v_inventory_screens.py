@@ -176,7 +176,7 @@ def test_container_move_rejects_stale_location_after_deactivation(staff_space):
     assert saved.status_code == 200, saved.content
     assert saved.json()["location"] == "Shelf B"
     assert saved.json()["is_active"] is False
-    assert AuditLog.objects.filter(makerspace=space, action="container.moved", target_id=str(container.pk)).count() == 2
+    assert AuditLog.objects.filter(makerspace=space, action="container.updated", target_id=str(container.pk)).count() == 2  # no new parent: not a move
 
 
 def test_inventory_export_filters_match_the_scoped_list(staff_space):

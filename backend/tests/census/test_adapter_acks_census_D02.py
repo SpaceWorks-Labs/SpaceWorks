@@ -390,11 +390,18 @@ def test_offline_key_on_unbound_target_is_concealed_in_both_lookups(monkeypatch,
     assert len(misses) == int(lookup == "unique_constraint")
     unchanged(before, signed=True)
 
+    # A malformed decision on a target the device does not hold keeps its field diagnostic (the adapter
+    # contract). It is concealed because the answer is the same for a removed binding, an unknown one, a used
+    # operation ID and a new one, and no receipt is read.
+    answers = set()
     for binding_id in (item["binding_id"], str(uuid4())):
-        before = effects(signed=True)
-        invalid = case["sim"].post(path, {"decisions": [{**item, "binding_id": binding_id, "allowed": "yes"}]})
-        assert (invalid.status_code, invalid.data.get("code"), invalid.content) == (404, "not_found", refused.content)
-        unchanged(before, signed=True)
+        for operation_id in (item["operation_id"], str(uuid4())):
+            before = effects(signed=True)
+            invalid = case["sim"].post(path, {"decisions": [{
+                **item, "binding_id": binding_id, "operation_id": operation_id, "allowed": "yes"}]})
+            answers.add((invalid.status_code, invalid.content))
+            unchanged(before, signed=True)
+    assert len(answers) == 1 and next(iter(answers))[0] == 400, answers
     assert len(misses) == int(lookup == "unique_constraint")
 
 
@@ -496,6 +503,9 @@ def test_adapter_session_takes_the_shared_pii_fence_before_the_tenant_row(operat
 
     if operation == "start":
         case = adapter_case("d02-session-start-fence", caps=("status", "access.authorize", "session.start"))
+        space = case["space"]
+        space.enabled_features = sorted(set(space.enabled_features) | {"machines.sessions"})
+        space.save(update_fields=["enabled_features"])
         path = "sessions/start"
         body = {"binding_id": case["binding_id"], "credential": {"type": "nfc", "value": "04A1B2C3D4"}}
         expected = {"allowed": False, "decision": "denied", "reason": "unknown_credential"}

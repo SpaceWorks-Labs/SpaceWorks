@@ -8,6 +8,7 @@ from django.db import transaction
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit.services import record
+from apps.makerspaces.member_unit_scope import is_narrowed, require_space_wide
 from apps.events import unit_scope
 from apps.events.credentials.boundary import advance, event_command, require_version
 from apps.events.credentials.errors import ProgrammeConflict
@@ -44,7 +45,7 @@ def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publis
     from apps.events import event_authority
     event = event_authority.get_event(actor, event_id, None)
     if (not isinstance(subjects, list) or not (0 if all_attended else 1) <= len(subjects) <= MAX_BATCH
-            or type(publish_event_details) is not bool):
+            or not isinstance(publish_event_details, (bool, type(None)))):
         raise ValidationError({"subjects": gettext("Choose 1–10000 certificate subjects.")})
     encoded = json.dumps(subjects, sort_keys=True, separators=(",", ":"))
     if len({json.dumps(row, sort_keys=True) for row in subjects}) != len(subjects):
@@ -72,7 +73,8 @@ def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publis
         _require_unit(actor, event, prepared, subjects)
         for item in subjects:
             require_subject(event, **item, prepared=prepared.recipient(item["subject_kind"], item["subject_id"]))
-        if publish_event_details:
+        publish = _publication(actor, event, publish_event_details)
+        if publish:
             policy, _ = EventCertificatePublicationPolicy.objects.get_or_create(event=event)
             policy.enabled, policy.version = True, policy.version + 1
             policy.save(update_fields=("enabled", "version", "changed_at"))
@@ -80,11 +82,11 @@ def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publis
                    target=policy, meta={"version": policy.version})
         batch = CertificateIssueBatch.objects.create(event=event, actor=actor,
                 operation_id=operation_id, request_sha256=digest, version=advance(event),
-                public_verification_enabled=publish_event_details)
+                public_verification_enabled=publish)
         for item in subjects:
             CertificateIssueBatchItem.objects.create(batch=batch, **item)
         record(actor, "event.certificate_batch_created", makerspace=event.makerspace,
-               target=batch, meta={"count": len(subjects), "publish_event_details": publish_event_details})
+               target=batch, meta={"count": len(subjects), "publish_event_details": publish})
         from .tasks import dispatch_batch
         transaction.on_commit(lambda: dispatch_batch(batch.pk), robust=True)
         return batch
@@ -150,6 +152,19 @@ def run_chunk(batch_id):
             batch.save(update_fields=("state", "completed_at"))
             record(actor, "event.certificate_batch_completed", makerspace=event.makerspace, target=batch)
         return batch
+
+
+def _publication(actor, event, requested):
+    """Whether this batch publishes. Switching verification on is event-wide (decision 2237): an explicit
+    request from unit-limited staff is refused, the default (None) issues without publishing."""
+    if requested is False:
+        return False
+    if (not is_narrowed(actor, event.makerspace_id, unit_scope.ACTION)
+            or EventCertificatePublicationPolicy.objects.filter(event=event, enabled=True).exists()):
+        return True
+    if requested:
+        require_space_wide(actor, event.makerspace_id, unit_scope.ACTION)
+    return False
 
 
 def _require_unit(actor, event, prepared, subjects):

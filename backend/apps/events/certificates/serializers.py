@@ -18,7 +18,9 @@ class CertificateSubjectSerializer(StrictSerializer):
 class BulkIssueSerializer(CredentialCommandSerializer):
     subjects = CertificateSubjectSerializer(many=True, max_length=10000, default=list)
     all_attended = serializers.BooleanField(default=False)
-    publish_event_details = serializers.BooleanField(default=True)
+    publish_event_details = serializers.BooleanField(required=False, help_text=(
+        "Leave out to publish where you may; true is refused (403 unit_scope_forbids) when verification is off "
+        "for the event and you are limited to a unit."))
     confirmed_count = serializers.IntegerField(min_value=1, max_value=10000)
 
     def validate(self, data):
@@ -49,6 +51,7 @@ class BatchSerializer(serializers.Serializer):
     completed = serializers.IntegerField()
     failed = serializers.IntegerField(help_text="All failed items; `failures` is one page of 100.")
     failures = BatchFailureSerializer(many=True)
+    notice = serializers.CharField(required=False, help_text="Issue answer only: publication was left off.")
 
 
 class PrintCreateSerializer(CredentialCommandSerializer):

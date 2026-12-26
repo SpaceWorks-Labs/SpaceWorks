@@ -20,7 +20,8 @@ const groupOptions = (): { value: IssueGroup; label: string; hint: string }[] =>
 export function BulkCertificates({ eventId }: { eventId: number }) {
   const [groups, setGroups] = useState<IssueGroup[]>(["attendance"]);
   const [plan, setPlan] = useState<IssuePlan | null>(null);
-  const [publish, setPublish] = useState(true);
+  // Left out until the person chooses, so the server can issue without publishing where they may not switch it on.
+  const [publish, setPublish] = useState<boolean>();
   const [confirmed, setConfirmed] = useState(false);
   const [batchId, setBatchId] = useState<number | null>(null);
   const [failuresPage, setFailuresPage] = useState(1);
@@ -56,7 +57,7 @@ export function BulkCertificates({ eventId }: { eventId: number }) {
           <button type="button" className="desk-button justify-self-start" disabled={sample.isPending} onClick={() => sample.mutate(plan.recipients[0],
             { onSuccess: (blob) => setSampleUrl(URL.createObjectURL(blob)) })}>{sample.isPending ? <><BoxArt size={16} mono />{t`Rendering…`}</> : t`Show ${ph({ recipientName: plan.recipients[0].name })}'s certificate`}</button>
           {sampleUrl ? <iframe className="h-96 w-full rounded-control border border-line" src={sampleUrl} title={t`Sample certificate for the first recipient`} /> : null}
-          <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
+          <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5" checked={publish ?? true} onChange={(event) => setPublish(event.target.checked)} />
             <span>{t`Let anyone with the link or QR code check these certificates (issuer, event, date, kind and status; names only if the holder chooses).`}</span></label>
           <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
             <span>{plural(ph({ recipientsCount: plan.recipients.length }), { one: "Issue # certificate as listed.", other: "Issue # certificates as listed." })}</span></label>
@@ -64,6 +65,7 @@ export function BulkCertificates({ eventId }: { eventId: number }) {
             onClick={() => issue.mutate({ plan, publish }, { onSuccess: (value) => { setBatchId(value.id); setFailuresPage(1); reset(); } })}>{t`Issue certificates`}</button>
         </> : null}
       </div> : null}
+      {issue.data?.notice ? <p role="status" className="text-sm text-ink">{issue.data.notice}</p> : null}
       {batch.data ? <LiveStatus className="text-sm text-ink">{batch.data.state === "completed"
         ? batch.data.failed ? t`Done: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued, ${ph({ failuresCount: batch.data.failed })} need review.` : t`Done: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued.`
         : batch.data.failed ? t`Issuing: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued, ${ph({ failuresCount: batch.data.failed })} need review.` : t`Issuing: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued.`}

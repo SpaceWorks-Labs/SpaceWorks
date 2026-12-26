@@ -46,8 +46,14 @@ class BulkIssueView(APIView):
         serializer = BulkIssueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
-        batch = batches.enqueue(pk, actor=request.user, **values)
-        return private(Response(batches.project(batch, viewer=request.user), status=202))
+        requested = values.pop("publish_event_details", None)
+        batch = batches.enqueue(pk, actor=request.user, publish_event_details=requested, **values)
+        body = batches.project(batch, viewer=request.user)
+        if requested is None and not batch.public_verification_enabled:
+            body["notice"] = gettext(
+                "The certificates are issued without public verification. Only staff who are not limited "
+                "to a unit can switch it on for this event.")
+        return private(Response(body, status=202))
 
 
 class BatchView(APIView):

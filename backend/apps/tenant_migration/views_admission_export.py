@@ -115,6 +115,8 @@ class DisclosureApprovalListCreateView(MigrationAPIView):
         space = self.makerspace
         serializer = ClosureApprovalCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # Opening the window adds the superadmin to the list (its audit row), so it comes before the approval.
+        require_export_window(request.user, space, "move")
         try:
             check_server_can_move(space)  # nobody approves a disclosure for a move that cannot start
             row = admission.approve_closure(

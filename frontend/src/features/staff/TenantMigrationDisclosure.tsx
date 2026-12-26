@@ -12,6 +12,7 @@ import {
 } from "./tenantMigrationApi";
 import { ActionControl, StatusPill } from "../../components/ui";
 import { ErrorText } from "./tenantMigrationUi";
+import { useMoveWindowClosed } from "./useMoveWindowClosed";
 import { BoxArt } from "../../components/BoxSpinner";
 
 export function TenantMigrationDisclosure({ makerspaceId, active = true }: { makerspaceId: number; active?: boolean }) {
@@ -47,6 +48,8 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
   const voidApprovals = approvals.data?.filter(
     (item) => !item.revoked_at && item.closure_digest !== closure.data?.digest,
   ) ?? [];
+  // Opening the window adds its opener to this list, so it has to be open before the approval.
+  const windowClosed = useMoveWindowClosed(makerspaceId, active && !activeApproval);
   const reviewMatches = review.digest === closure.data?.digest;
   const decisions = reviewMatches ? review.decisions : {};
   const acknowledged = reviewMatches && review.acknowledged;
@@ -128,7 +131,9 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
                   decisions: current.digest === closure.data!.digest ? current.decisions : {},
                 }))} />
                 {t`I reviewed every person and understand the approved fields leave this deployment.`}</label>
-              <button className="desk-button-primary mt-2" type="button" disabled={!acknowledged || approve.isPending} onClick={() => approve.mutate()}>
+              {windowClosed ? <p className="mt-2 text-sm text-warn-ink" id="migration-approve-window">{t`Open personal data access for this space first. The button is at the top of this page.`}</p> : null}
+              <button className="desk-button-primary mt-2" type="button" aria-describedby={windowClosed ? "migration-approve-window" : undefined}
+                disabled={windowClosed || !acknowledged || approve.isPending} onClick={() => approve.mutate()}>
                 {approve.isPending ? <><BoxArt size={16} mono />{t`Approving exact closure…`}</> : t`Approve exact closure`}
               </button>
             </div>

@@ -57,6 +57,9 @@ def test_an_approval_needs_the_current_closure_digest_and_a_decision_for_everyon
     root = superadmin()
     client = api(root)
     url = f"{BASE}/{lab.pk}/tenant-migration/disclosure-approvals"
+    early = client.post(url, {"digest": "0" * 64, "decisions": []}, format="json")
+    assert (early.status_code, early.json()["code"]) == (403, "pii_access_required")  # the window comes first
+    pii_access.open_grant(root, lab, "Exporting the space for its move")
     closure = admission.compute_pending_closure(lab)
     stale = client.post(url, {"digest": "0" * 64, "decisions": []}, format="json")
     # decisions 1133/1145: exact status and code (every TenantMigrationProtocolError is a typed 409)

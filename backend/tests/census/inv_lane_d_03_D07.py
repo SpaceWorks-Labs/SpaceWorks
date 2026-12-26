@@ -140,7 +140,12 @@ def tenant_migration_state(operation, world):
 def tenant_migration_facts(operation, world):
     name = operation.bare_name
     if name == "tenant-migration-disclosure-approvals" and operation.method == "POST":
+        from apps.accounts import pii_access
+        from apps.accounts.models import User
         from apps.tenant_migration import admission
+        root = User.objects.filter(username="d07-platform-super").first()
+        if root is not None:  # approving needs the window, and opening it adds the opener to the list
+            pii_access.open_grant(root, world.space, "Exporting the space for its move")
         closure = admission.compute_pending_closure(world.space)
         return {"digest": closure["digest"], "decisions": [{"user_id": item["id"], "approved": True} for item in closure["identities"]]}
     if name == "tenant-migration-exports" and operation.method == "POST":

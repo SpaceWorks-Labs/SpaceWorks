@@ -63,7 +63,7 @@ def attach_unit(imported, unit, verify):
 
 
 def _locked_pending(space, imported_id):
-    lock_makerspaces((space.pk,), role="write")
+    lock_makerspaces((space.pk,), role="write", serialize=True)  # the strength the invitation needs
     row = ImportedMemberUnit.objects.select_for_update().select_related("imported", "unit").filter(
         makerspace=space, imported_id=imported_id, review_status=REVIEW.PENDING).first()
     if row is None:

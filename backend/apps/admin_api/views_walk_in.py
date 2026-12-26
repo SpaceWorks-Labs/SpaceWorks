@@ -72,16 +72,17 @@ class WalkInMemberCreateView(APIView):
         _require(request.user, rbac.Action.ISSUE_DIRECT_LOAN, makerspace.id)
         payload = public_admission_payload(makerspace)
         from apps.makerspaces.walk_in_services import walk_in_creates_guest_pass
+        guest_pass = walk_in_creates_guest_pass(makerspace)
         if (not module_enabled(makerspace, "membership") or not settings_for(makerspace).configured
-                or walk_in_creates_guest_pass(makerspace)):
+                or guest_pass):
             # The core legacy path immediately creates a borrower; dormant admission
             # settings must not make the client block that still-authorized action. In guest-pass mode
             # the walk-in gets a pass, not a membership, so closed joining does not apply either
             # (persona-fx-borrowers F3; the service skips ensure_join_allowed there).
             payload.update(join_mode="open", application_schema=None, default_plan=None,
                            payment_timing="after_activation")
-            if not module_enabled(makerspace, "membership"):
-                payload["joining_fee"] = 0
+            if guest_pass or not module_enabled(makerspace, "membership"):
+                payload["joining_fee"] = 0  # nobody joins, so nobody owes it
         return Response(PublicAdmissionSerializer(payload).data)
 
     @extend_schema(

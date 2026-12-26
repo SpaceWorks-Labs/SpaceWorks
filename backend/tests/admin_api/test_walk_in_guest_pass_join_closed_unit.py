@@ -30,7 +30,8 @@ def get(monkeypatch):
 
 def test_guest_pass_mode_with_joining_closed_still_lets_the_desk_add_a_walk_in(get):
     assert get(True)["join_mode"] == "open" and get(True)["default_plan"] is None
+    assert get(True)["joining_fee"] == 0
 
 
 def test_membership_mode_with_joining_closed_still_says_closed(get):
-    assert get(False)["join_mode"] == "closed"
+    assert get(False)["join_mode"] == "closed" and get(False)["joining_fee"] == 5

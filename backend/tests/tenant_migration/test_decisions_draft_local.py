@@ -255,7 +255,8 @@ def test_a_file_saved_by_notepad_is_read(tmp_path, encoding):
 
 
 @pytest.mark.parametrize("data, words", [
-    (b'{"people": [\n  {"a": 1},\n]}', "at line 2"), (b"\xe4\xf6", "Save it as UTF-8"),
+    # Python 3.12 names the line after the extra comma, newer versions the comma itself; the words fit both.
+    (b'{"people": [\n  {"a": 1},\n]}', "at line [23], often a missing or extra comma there or just before it"), (b"\xe4\xf6", "Save it as UTF-8"),
 ])
 def test_a_file_that_cannot_be_read_says_why(tmp_path, data, words):
     (tmp_path / "decisions.json").write_bytes(data)

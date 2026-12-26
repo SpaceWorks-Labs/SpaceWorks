@@ -4,6 +4,7 @@ Two audited actions for `manage_members`, each with a required reason: prepare t
 and record an erasure request into the queue the member's own requests use. A member's file is never served
 here: it lands in their own Your data. Only a walk-in, who cannot sign in, is handed theirs by staff.
 """
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -28,6 +29,7 @@ from apps.data_export.subject_services import create_subject_export, signed_down
 from apps.data_export.subject_views import enqueue
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import membership_erasure
+from apps.makerspaces.guest_erasure import record_guest_erasure
 from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.makerspaces.models import GuestPass, MakerspaceMembership, MembershipErasureRequest
 from apps.makerspaces.platform import feature_enabled
@@ -56,7 +58,7 @@ class StaffDataExportStateSerializer(serializers.Serializer):
     person_link = serializers.CharField(allow_blank=True, help_text="Set only for a finished file in a paused space: "
                                         "the page where this person signs in and downloads it. Send it to them.")
     can_record_erasure = serializers.BooleanField(
-        help_text="Erasure requests are on here, the person has a membership and no request is waiting.")
+        help_text="Erasure requests are on here and no request of this person is waiting.")
 
 
 class RecordedErasureSerializer(serializers.Serializer):
@@ -76,15 +78,15 @@ def _person(actor, space, user_id):
 
 
 def _state(actor, space, user):
-    memberships = MakerspaceMembership.objects.filter(makerspace=space, user=user)
+    waiting = MembershipErasureRequest.objects.filter(
+        Q(membership__user=user) | Q(holder=user), makerspace=space, status="requested")
     latest = subject_jobs(actor, user, space.pk).filter(prepared_by_staff=True).first()
     ready = (latest is not None and latest.status == DataExportJob.Status.AVAILABLE and latest.expires_at > timezone.now()
              and not user.is_walk_in)
-    return {"can_record_erasure": feature_enabled(space, "membership.erasure") and memberships.exists()
-            and not MembershipErasureRequest.objects.filter(membership__in=memberships, status="requested").exists(),
+    return {"can_record_erasure": feature_enabled(space, "membership.erasure") and not waiting.exists(),
             "can_download": user.is_walk_in,
             "person_link": person_link(space, latest) if ready else "", "latest": latest,
-            "latest_reason": prepared_reason(space, latest)}
+            "latest_reason": prepared_reason(actor, space, latest)}
 
 
 class MemberDataExportView(APIView):
@@ -146,8 +148,10 @@ class MemberErasureRecordView(APIView):
     def post(self, request, makerspace_id, user_id):
         space = staff_space(request.user, makerspace_id, "erasure")
         user = _person(request.user, space, user_id)
-        membership = get_object_or_404(MakerspaceMembership.objects.all(), makerspace=space, user=user)
+        membership = MakerspaceMembership.objects.filter(makerspace=space, user=user).first()
         data = PrivacyRequestReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        row = membership_erasure.record_erasure(request.user, membership, data.validated_data["reason"])
+        reason = data.validated_data["reason"]
+        row = (membership_erasure.record_erasure(request.user, membership, reason) if membership
+               else record_guest_erasure(request.user, space, user, reason))  # decision 2363: `_person` admits walk-ins only
         return Response(RecordedErasureSerializer(row).data, status=201)

@@ -165,7 +165,7 @@ class ErasureQueueView(APIView):
                    responses={200: page_schema("PaginatedStaffErasureList", StaffErasureSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "erasure")
-        rows = MembershipErasureRequest.objects.filter(makerspace=space).select_related("membership__user")
+        rows = MembershipErasureRequest.objects.filter(makerspace=space).select_related("membership__user", "holder")
         rows = narrow_by_unit_lookup(rows, request.user, space.pk, "membership__unit_assignment__unit__path",
                                      rbac.Action.MANAGE_MEMBERS)
         rows = rows.order_by(Case(When(status=MembershipErasureRequest.Status.REQUESTED, then=0), default=1),

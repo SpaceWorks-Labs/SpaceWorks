@@ -220,11 +220,15 @@ def _histories(makerspace, archive, found):
 
 def _erased_memberships(makerspace, archive, found):
     """The space erased these memberships since. They come back ended, and ``erase_again`` empties them once more."""
-    if not archive.carries(ERASURE) or not archive.carries(MEMBERSHIP):
+    if not archive.carries(ERASURE):
         return
     before = {pk for pk, row in _written(archive, ERASURE).items() if row["status"] == "approved"}
     approved = stored_rows(ERASURE, makerspace.pk, Q(status="approved"))
-    erased = {int(record["fields"]["membership"]) for pk, record in approved.items() if pk not in before}
+    since = [record["fields"] for pk, record in approved.items() if pk not in before]
+    found.erased_guests |= {int(row["holder"]) for row in since if row["holder"]}  # a pass, never a membership (2363)
+    if not archive.carries(MEMBERSHIP):
+        return
+    erased = {int(row["membership"]) for row in since if row["membership"]}
     members = _written(archive, MEMBERSHIP)
     erased &= set(members)
     if not erased:
@@ -245,14 +249,16 @@ def _erased_memberships(makerspace, archive, found):
                     "printed_name", "revoked_at", "revoked_reason", "revoked_note")})
 
 
-def erase_again(makerspace, membership_ids):
-    """Blank what the restore brought back about memberships this space erased since; the same code as the erasure."""
+def erase_again(makerspace, membership_ids, guest_ids=()):
+    """Blank what the restore brought back about people this space erased since; the same code as the erasure."""
+    from apps.makerspaces.guest_erasure import scrub_guests
     from apps.makerspaces.membership_erasure import anonymise
     from apps.makerspaces.models import MakerspaceMembership
 
     rows = MakerspaceMembership._base_manager.filter(makerspace_id=makerspace.pk, pk__in=membership_ids)
     for membership in rows.select_related("user", "makerspace").order_by("pk"):
         anonymise(membership)
+    scrub_guests(makerspace.pk, guest_ids)
 
 
 def report(withdrawals, released):

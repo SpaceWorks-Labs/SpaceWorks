@@ -161,8 +161,8 @@ class ErasureBlockedSerializer(serializers.Serializer):
 
 class StaffErasureSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
     pii_account_fields = ("member_name", "member_email")
-    member_name = serializers.CharField(source="membership.user.display_name", read_only=True)
-    member_email = serializers.CharField(source="membership.user.email", read_only=True)
+    member_name = serializers.CharField(source="person.display_name", read_only=True)
+    member_email = serializers.CharField(source="person.email", read_only=True)
     blockers = serializers.SerializerMethodField(
         help_text="What is still open here and stops an approval. Empty once the request is decided.")
     recorded_by = serializers.SerializerMethodField(
@@ -172,7 +172,7 @@ class StaffErasureSerializer(PiiMaskingSerializerMixin, serializers.ModelSeriali
 
     @extend_schema_field(ErasureBlockerSerializer(many=True))
     def get_blockers(self, row):
-        return self.context.get("blockers", {}).get(row.membership.user_id, []) if row.status == row.Status.REQUESTED else []
+        return self.context.get("blockers", {}).get(row.person.pk, []) if row.status == row.Status.REQUESTED else []
 
     def _origin(self, row):
         return self.context.get("origins", {}).get(row.pk, {})

@@ -20,6 +20,7 @@ import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { useQueueParams } from "../../staff/useQueueParams";
 import { WalkInAccountLink } from "../../staff/WalkInAccountLink";
+import { GuestDataRequests } from "../../staff/memberActivity/GuestDataRequests";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const STATUSES = ["", "issued", "active", "expired", "revoked", "converted"];
@@ -138,5 +139,6 @@ function GuestPassRow({ makerspaceId, row, stamping, onStamp, onRevoke }: { make
     </div>
     {row.holder_is_walk_in && row.holder_email ? <div className="w-full border-t border-line">
       <WalkInAccountLink makerspaceId={makerspaceId} userId={row.holder_id} email={row.holder_email} /></div> : null}
+    {row.holder_is_walk_in ? <GuestDataRequests makerspaceId={makerspaceId} userId={row.holder_id} name={row.holder_name || row.holder_email} /> : null}
   </li>;
 }

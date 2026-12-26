@@ -38,6 +38,7 @@ class StaleRows:
     withdrawals: dict = field(default_factory=dict)  # label -> pks of what somebody withdrew since, and that stays so
     released: dict = field(default_factory=dict)  # label -> how many archived rows somebody gave up since
     erased_memberships: set = field(default_factory=set)  # memberships this space erased since
+    erased_guests: set = field(default_factory=set)  # accounts of guest-pass holders this space erased since
     no_manager_left: bool = False  # nobody could change the settings of the whole space after the restore
 
     def report(self):

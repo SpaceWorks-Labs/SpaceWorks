@@ -13,6 +13,8 @@ RULES = {
         REMAP, "The one-to-one invitation follows its imported request identity."),
     ("makerspaces.MembershipConsent", "uniq_membership_consent_open_purpose"): _policy(REMAP, _REMAP),
     ("makerspaces.MembershipErasureRequest", "uniq_membership_open_erasure"): _policy(REMAP, _REMAP),
+    ("makerspaces.MembershipErasureRequest", "uniq_guest_open_erasure"): _policy(
+        REMAP, "Keyed on the remapped space and account; duplicate tuples refuse."),
     ("makerspaces.MembershipRecord", "field:membership"): _policy(
         REMAP, "One record per membership: the remapped membership keeps it unique."),
     ("makerspaces.MembershipTitleAssignment", "uniq_membership_primary_title"): _policy(REMAP, _REMAP),

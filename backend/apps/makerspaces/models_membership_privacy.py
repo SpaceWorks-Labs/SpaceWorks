@@ -50,8 +50,13 @@ class MembershipErasureRequest(ScopedPiiModelMixin, models.Model):
         WITHDRAWN = "withdrawn", "Withdrawn"
 
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.CASCADE)
+    # Exactly one of the two is set: a member's request, or that of a walk-in who only ever held a guest pass here
+    # (decision 2363). An older release always writes the first and never the second.
     membership = models.ForeignKey(
-        "makerspaces.MakerspaceMembership", on_delete=models.CASCADE, related_name="erasure_requests",
+        "makerspaces.MakerspaceMembership", null=True, blank=True, on_delete=models.CASCADE, related_name="erasure_requests",
+    )
+    holder = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="guest_erasure_requests",
     )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.REQUESTED)
     # The member's own words (scoped PII); cleared when the erasure is carried out.
@@ -71,4 +76,13 @@ class MembershipErasureRequest(ScopedPiiModelMixin, models.Model):
         constraints = [
             models.UniqueConstraint(fields=["membership"], condition=Q(status="requested"),
                                     name="uniq_membership_open_erasure"),
+            models.UniqueConstraint(fields=["makerspace", "holder"], condition=Q(status="requested", holder__isnull=False),
+                                    name="uniq_guest_open_erasure"),
+            models.CheckConstraint(
+                condition=Q(membership__isnull=False, holder__isnull=True) | Q(membership__isnull=True, holder__isnull=False),
+                name="erasure_request_names_one_person"),
         ]
+
+    @property
+    def person(self):
+        return self.membership.user if self.membership_id else self.holder

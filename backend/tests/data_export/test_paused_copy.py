@@ -106,7 +106,7 @@ def test_the_operator_gets_the_link_only_for_a_finished_file_of_a_paused_space(m
     monkeypatch.setattr(paused_download, "operator_files", files)
     monkeypatch.setattr(staff_views, "feature_enabled", lambda *_: False)
     monkeypatch.setattr(staff_views, "prepared_reason", lambda *_: "")
-    monkeypatch.setattr(staff_views, "MakerspaceMembership", mock.MagicMock())
+    monkeypatch.setattr(staff_views, "MembershipErasureRequest", mock.MagicMock())
     link = f"https://makers.example.test/member/your-data/1/{JOB}"
 
     def state(*, status="available", walk_in=False, space=PAUSED, during=True, days=1):

@@ -96,7 +96,7 @@ def apply_space_restore(makerspace, archive):
     report["shop_sales_reapplied"] = reapply(sales)
     report["seats_reopened"] = reopen_cleared_seats(outcome.nulled.get("events.EventOrderSeat.registration", ()))
     report["removed"] = {label: len(pks) for label, pks in gone.items() if pks}
-    erase_again(makerspace, planned.stale.erased_memberships)
+    erase_again(makerspace, planned.stale.erased_memberships, planned.stale.erased_guests)
     report["accounts_rescrubbed"] = rescrub_deleted_accounts(makerspace, users.referenced)
     report["users_reattributed"] = users.reattributed
     report["merges_followed"] = users.followed_merges

@@ -24,7 +24,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 
 from apps.accounts import rbac
 from apps.audit import services as audit
-from apps.makerspaces.member_unit_scope import require_member_in_scope
+from apps.makerspaces.member_unit_scope import require_member_in_scope, require_user_in_scope
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import MakerspaceMembership, MembershipErasureRequest
 
@@ -47,7 +47,7 @@ class ErasureBlocked(APIException):
 def blockers_for(rows, makerspace_id):
     """`{user id: [{code, count}]}` for the undecided requests among `rows`."""
     from apps.accounts.account_deletion_blockers import obligations_in_space
-    return obligations_in_space([row.membership.user for row in rows if row.status == row.Status.REQUESTED], makerspace_id)
+    return obligations_in_space([row.person for row in rows if row.status == row.Status.REQUESTED], makerspace_id)
 
 
 def _lock(makerspace_id):
@@ -99,7 +99,7 @@ def withdraw(member, row):
     with transaction.atomic():
         space = _lock(row.makerspace_id)
         row = MembershipErasureRequest.objects.select_for_update().select_related("membership").get(pk=row.pk)
-        if row.membership.user_id != member.pk or row.status != row.Status.REQUESTED:
+        if row.person.pk != member.pk or row.status != row.Status.REQUESTED:
             raise ValidationError({"detail": gettext("This request can no longer be withdrawn.")})
         row.status, row.decided_at = row.Status.WITHDRAWN, timezone.now()
         row.save(update_fields=["status", "decided_at", "updated_at"])
@@ -112,9 +112,12 @@ def _open(actor, space, row):
     action = rbac.Action.MANAGE_MEMBERS
     if not rbac.can(actor, action, space.pk):
         raise PermissionDenied()
-    rows = MembershipErasureRequest.objects.select_for_update(of=("self",)).select_related("membership__user")
+    rows = MembershipErasureRequest.objects.select_for_update(of=("self",)).select_related("membership__user", "holder")
     row = get_object_or_404(rows, pk=row.pk, makerspace=space)
-    require_member_in_scope(actor, row.membership, action)
+    if row.membership_id:
+        require_member_in_scope(actor, row.membership, action)
+    else:
+        require_user_in_scope(actor, space.pk, row.holder_id, action)
     if row.status != row.Status.REQUESTED:
         raise ValidationError({"detail": gettext("This request has already been decided.")})
     return row
@@ -132,12 +135,21 @@ def reject(actor, row, note):
         row.save(update_fields=["status", "decision_note", "decided_by", "decided_at", "updated_at"])
         audit.record(actor, "membership.erasure_rejected", makerspace=space, target=row,
                      meta={"membership_id": row.membership_id, "request_id": row.pk})
-        from apps.makerspaces.notifications_l4 import notify_erasure_decision
-        notify_erasure_decision(row)
+        _tell(row)
     return row
 
 
+def _tell(row):
+    """The member reads the decision. A walk-in with only a guest pass has no sign-in: the desk tells them."""
+    if row.membership_id:
+        from apps.makerspaces.notifications_l4 import notify_erasure_decision
+        notify_erasure_decision(row)
+
+
 def approve(actor, row, note=""):
+    if not row.membership_id:
+        from apps.makerspaces.guest_erasure import approve_guest
+        return approve_guest(actor, row, note)
     with transaction.atomic():
         space = _lock(row.makerspace_id)
         row = _open(actor, space, row)
@@ -158,8 +170,7 @@ def approve(actor, row, note=""):
         row.save()
         audit.record(actor, "membership.erasure_approved", makerspace=space, target=row,
                      meta={"membership_id": membership.pk, "request_id": row.pk})
-        from apps.makerspaces.notifications_l4 import notify_erasure_decision
-        notify_erasure_decision(row)
+        _tell(row)
     return row
 
 

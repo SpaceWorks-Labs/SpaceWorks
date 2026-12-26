@@ -51,10 +51,6 @@ MEMBERSHIP_DEPENDENT_MODELS = {
         retained_by_import=True,
         reason="The consent ledger records what one membership agreed to; it travels with the membership.",
     ),
-    "makerspaces.MembershipErasureRequest": MembershipDependency(
-        retained_by_import=True,
-        reason="An erasure request is one membership's privacy history; it travels with the membership.",
-    ),
     "makerspaces.MembershipRecord": MembershipDependency(
         retained_by_import=True,
         reason="A membership's record fields belong to that membership; they travel with it.",

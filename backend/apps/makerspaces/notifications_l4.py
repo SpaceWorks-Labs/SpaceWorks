@@ -78,7 +78,7 @@ def _erasure_body(row, event):
 
 def _erasure_eligible(envelope):
     row = _load_erasure(envelope)
-    if row is None or row.membership.user_id != envelope.recipient_id:
+    if row is None or not row.membership_id or row.membership.user_id != envelope.recipient_id:
         return False
     if envelope.event == "erasure_recorded":  # nothing to withdraw once it is withdrawn or decided
         return row.status == row.Status.REQUESTED and envelope.revision == revision(row.pk, "recorded")

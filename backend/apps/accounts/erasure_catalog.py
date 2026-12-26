@@ -64,7 +64,7 @@ SCRUBBED = {
     "forms_quiz.QuizAttempt": (Blank(("membership__user",), {"answers": ""}),),
     "makerspaces.LostFoundItem": (Blank(("claim_requested_by",), {"claim_note": ""}),
                                   Blank(("claimed_by",), {"claimed_by_name": ""})),
-    "makerspaces.MembershipErasureRequest": (Blank(("membership__user",), {"member_note": "", "decision_note": ""}),),
+    "makerspaces.MembershipErasureRequest": (Blank(("membership__user", "holder"), {"member_note": "", "decision_note": ""}),),
     "makerspaces.MembershipFreeze": (Blank(("membership__user",), {"reason": ""}, "membership__makerspace"),),
     "makerspaces.PendingImportedMembership": (
         Blank(("adopted_membership__user",), {"email": "deleted+{pk}@invalid.invalid"}),),

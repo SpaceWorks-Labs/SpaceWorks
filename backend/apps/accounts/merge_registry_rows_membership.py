@@ -7,6 +7,8 @@ ROWS = (
     (K, "makerspaces.MembershipTermStatusEvent", "actor", "Append-only term history; actor_ids_for follows the alias."),
     (R, "makerspaces.MembershipRecord", "updated_by", MERGE_MUTABLE_ATTRIBUTION_REASON),
     (R, "makerspaces.MembershipTitleAssignment", "assigned_by", MERGE_MUTABLE_ATTRIBUTION_REASON),
+    (K, "makerspaces.MembershipErasureRequest", "holder",
+     "A walk-in's privacy request stays with the record it was made for; actor_ids_for follows the alias."),
     (R, "makerspaces.MembershipErasureRequest", "decided_by", MERGE_MUTABLE_ATTRIBUTION_REASON),
     (R, "makerspaces.MembershipImportBatch", "created_by", MERGE_MUTABLE_ATTRIBUTION_REASON),
     (R, "makerspaces.ImportedMember", "created_by", MERGE_MUTABLE_ATTRIBUTION_REASON),

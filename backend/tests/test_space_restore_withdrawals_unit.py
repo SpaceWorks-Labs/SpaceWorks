@@ -236,6 +236,21 @@ def test_an_erased_membership_comes_back_ended_and_is_emptied_again(restore):
     assert counts == {ERASURE: 2, MEMBER: 2}
 
 
+def test_a_guest_erased_since_the_backup_is_scrubbed_again(restore, monkeypatch):
+    from types import SimpleNamespace
+
+    from apps.backup import space_restore_withdrawals as withdrawals
+    asked = _row(ERASURE, holder=7)
+    known = _row(ERASURE, holder=8, status="approved", decided_at=THEN)
+    approved = {**asked, "status": "approved", "decided_at": NOW}
+    _back, counts, found = restore({ERASURE: {1: asked, 2: known}, MEMBER: {}}, {ERASURE: {1: approved, 2: known}, MEMBER: {}})
+    assert (found.erased_guests, found.erased_memberships, counts) == ({7}, set(), {ERASURE: 1})
+    scrubbed = []
+    monkeypatch.setattr("apps.makerspaces.guest_erasure.scrub_guests", lambda space_id, ids: scrubbed.append((space_id, ids)))
+    withdrawals.erase_again(SimpleNamespace(pk=4), set(), found.erased_guests)
+    assert scrubbed == [(4, {7})]
+
+
 def test_a_document_the_applicant_took_back_stays_away_and_no_answer_names_it(restore):
     ask, file = answers.REQUEST, answers.FILE
     asked = _row(ask, user=5, state="requested", application_answers="sealed:with-1", application_schema={"v": 1})

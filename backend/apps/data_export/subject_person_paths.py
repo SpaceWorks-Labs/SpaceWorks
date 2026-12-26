@@ -92,7 +92,7 @@ PATHS = {
     "makerspaces.MembershipRequestUnit": ("request__user",),
     "makerspaces.MembershipAdditionalRole": ("membership__user",),
     "makerspaces.MembershipConsent": ("membership__user",),
-    "makerspaces.MembershipErasureRequest": ("membership__user",),
+    "makerspaces.MembershipErasureRequest": ("membership__user", "holder"),
     "makerspaces.MembershipRecord": ("membership__user",),
     "makerspaces.MembershipSummaryOptOut": ("user",),
     "makerspaces.MembershipTermStatusEvent": ("membership__user",),

@@ -21,6 +21,7 @@ NOT_SHOWN = {
     "events/transfers.py": "event passes",
     "events/views_event_loans_passes.py": "event passes",
     "hardware_requests/guest_liability.py": "guests who borrowed",
+    "makerspaces/guest_erasure.py": "an approved erasure ends the walk-in's passes",
     "makerspaces/guest_pass_day.py": "day passes",
     "makerspaces/guest_pass_issue.py": "issuing",
     "makerspaces/guest_pass_lifecycle.py": "changes to one pass",

@@ -68,7 +68,7 @@ def _erasures(actor, space, now):
 
     rows = _scoped(actor, MembershipErasureRequest.objects.filter(makerspace=space, status="requested"))
     return narrow_by_unit_lookup(rows, actor, space.pk, "membership__unit_assignment__unit__path",
-                                 A.MANAGE_MEMBERS).select_related("membership__user")
+                                 A.MANAGE_MEMBERS).select_related("membership__user", "holder")
 
 
 ERASURE_REQUEST = Source(
@@ -76,7 +76,7 @@ ERASURE_REQUEST = Source(
     available=lambda actor, space: membership_feature_on(space, "erasure") and _members(actor, space),
     queryset=_erasures, requester="membership__user",
     project=lambda row, now: hub_row(ERASURE_REQUEST, row, title="", status=row.status,
-                                     created_at=row.created_at, requester=row.membership.user, now=now,
+                                     created_at=row.created_at, requester=row.person, now=now,
                                      tab="members", filters={"section": "tools"}),
 )
 

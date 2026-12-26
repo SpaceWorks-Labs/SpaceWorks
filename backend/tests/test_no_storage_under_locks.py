@@ -73,3 +73,31 @@ def test_the_gate_reads_the_time_after_it_holds_the_locks():
     text = (APPS / "tenant_migration/source_gate.py").read_text(encoding="utf-8")
     body = text[text.index("def claim("):]
     assert body.index("requested_now or timezone.now()") > body.index("acquire_exclusive(")
+
+
+def test_a_failed_revoke_of_the_old_stripe_account_never_fails_the_onboarding(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from apps.payments_rail import views_connect
+
+    def fail(*_args, **_kw):
+        raise RuntimeError("audit unavailable")
+
+    monkeypatch.setattr(views_connect, "deauthorize_account", lambda _account: None)
+    monkeypatch.setattr(views_connect.transaction, "atomic", lambda: nullcontext())
+    monkeypatch.setattr(views_connect.audit, "record", fail)
+    monkeypatch.setattr(views_connect, "log_provider_failure", lambda *_args, **_kw: None)
+    views_connect._revoke_previous(SimpleNamespace(pk=1), None, None, "acct_old")
+    text = (APPS / "payments_rail/views_connect.py").read_text(encoding="utf-8")
+    assert text.index("_revoke_previous(makerspace, actor, merchant, previous_mapping") > text.index("restrict_oauth_mapping(\n")
+
+
+def test_large_archive_clients_keep_a_minute_per_read():
+    assert '"read_timeout": 60' in (APPS / "backup/storage.py").read_text(encoding="utf-8")
+    assert "read_timeout=60" in (APPS / "data_export/storage.py").read_text(encoding="utf-8")
+
+
+def test_the_claim_of_a_kept_profile_photo_is_retired():
+    text = (APPS / "accounts/profile_photo_storage.py").read_text(encoding="utf-8")
+    assert "update(next_reconcile_at=DONE)" in text[text.index("def _attach("):]

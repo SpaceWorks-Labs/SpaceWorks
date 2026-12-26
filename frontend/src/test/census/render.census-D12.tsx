@@ -252,7 +252,8 @@ describe(`D12 every ${mode} production route, at the real fetch boundary`, () =>
         }
         const form = emptyFormFor(row);
         if (form && network.domain().every(exchange => exchange.status === 200)) {
-          expect(screen.getByRole(form.role, { name: form.name })).toBeVisible();
+          // The editor can be a part that loads after its data.
+          expect(await screen.findByRole(form.role, { name: form.name }, { timeout: PRESENT })).toBeVisible();
           expect(crashes).toEqual([]); return;
         }
         const emptyCopy = [...EMPTY_COPY, ...emptyCopyFor(row), ...stateCopyFor(row, "empty"), ...screenCopyFor(row, "empty")];

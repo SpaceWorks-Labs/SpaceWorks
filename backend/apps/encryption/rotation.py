@@ -19,8 +19,10 @@ DEK version, so an old archive still restores after the version is retired here.
 from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from rest_framework.exceptions import APIException
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 
 from .models import MakerspaceEncryptionKey
 from .models_rotation import KeyRotationJob
@@ -35,6 +37,11 @@ def running_job(makerspace):
 def _refuse_if_busy(makerspace):
     if running_job(makerspace) is not None:
         raise ValidationError(gettext("A key job is already running for this makerspace; wait for it to finish."))
+
+
+def _not_writable():
+    return ValidationError(gettext("This space takes no changes now, so its keys cannot be rotated. Try again "
+                                   "when it is open."))
 
 
 def _create_job(makerspace, **fields):
@@ -71,6 +78,8 @@ def start_dek_rotation(actor, makerspace, *, emergency=False):
             new = rotate_dek(makerspace.pk).key
         except PiiUnavailable as exc:
             raise ValidationError(gettext("Encryption is not available on this deployment; nothing to rotate.")) from exc
+        except APIException as exc:
+            raise _not_writable() from exc
         job = _create_job(makerspace, kind=kind, from_version=current.version, to_version=new.version)
         if emergency:
             audit.record(actor, "encryption.emergency_rekey_started", makerspace=makerspace, target=job,
@@ -94,6 +103,10 @@ def start_search_key_rotation(actor, makerspace):
         raise ValidationError(gettext("Scoped PII encryption is off on this deployment; there is no search index to rotate."))
     _refuse_if_busy(makerspace)
     with transaction.atomic():
+        try:
+            lock_makerspace(makerspace.pk, role="write")
+        except APIException as exc:
+            raise _not_writable() from exc
         key = start_building(makerspace.pk)
         job = _create_job(makerspace, kind=Kind.SEARCH_REINDEX, from_version=key.version - 1 or None,
                           to_version=key.version)

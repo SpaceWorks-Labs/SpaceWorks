@@ -168,7 +168,8 @@ def rotate_dek(makerspace_id):
     _require_enabled(allow_mandatory=True)
 
     with _lock_for(makerspace_id), transaction.atomic():
-        makerspace = lock_makerspace(makerspace_id, role="pii_write")
+        # A new key is a write to the space: never while a copy has it paused, or while it is closed.
+        makerspace = lock_makerspace(makerspace_id, role="write")
         current = MakerspaceEncryptionKey.objects.select_for_update().get(
             makerspace=makerspace, status=MakerspaceEncryptionKey.Status.ACTIVE
         )

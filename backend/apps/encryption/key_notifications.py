@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils.translation import gettext
 from config.locale_resolution import override_for
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspace
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
 
@@ -72,6 +73,7 @@ def notify(job):
     from apps.notifications.models import Notification
     try:
         with transaction.atomic(), override_for(makerspace=job.makerspace):
+            lock_makerspace(job.makerspace_id, role="write")  # no row in a space that takes no changes
             message = content(job)
             Notification.objects.create(
                 makerspace=job.makerspace, event=f"encryption.{EVENTS[job.status]}",

@@ -13,7 +13,7 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
 KEYS = {"operation_id", "idempotency_key", "client_command_id"}
-PROMISE = re.compile(r"idempoten|replay.safe|duplicate success|same request twice", re.I)
+PROMISE = re.compile(r"idempoten|replay.safe|duplicate success|same request twice|identify duplicate", re.I)
 WRITES = {"post", "put", "patch", "delete", "create", "update", "partial_update", "destroy"}
 
 

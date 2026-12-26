@@ -67,7 +67,7 @@ def test_api_only_install_renders_a_confirm_form_posting_one_click(settings):
     html = response.content.decode()
     assert '<form method="post" action="">' in html
     assert 'name="List-Unsubscribe" value="One-Click"' in html
-    assert response["Cache-Control"] == "no-store"
+    assert response["Cache-Control"] == "private, no-store"
     assert nothing_written(user)
     # The form's submission is exactly the RFC 8058 body the POST already accepts.
     assert client.post(path, "List-Unsubscribe=One-Click", content_type="application/x-www-form-urlencoded").status_code == 200

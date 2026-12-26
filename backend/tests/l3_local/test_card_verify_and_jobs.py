@@ -37,7 +37,7 @@ def test_valid_card_check_headers_and_minimal_body():
     assert body["holder"] == {"name": body["holder"]["name"], "photo_url": None} and body["holder"]["name"]
     assert body["issuer"]["kind"] == "space" and "blood_group" not in str(body)
     assert response["X-Robots-Tag"] == "noindex, nofollow, noarchive"
-    assert response["Cache-Control"] == "no-store" and response["Referrer-Policy"] == "no-referrer"
+    assert response["Cache-Control"] == "private, no-store" and response["Referrer-Policy"] == "no-referrer"
     assert CardVerifyCheckDay.objects.get(makerspace=space).count == 1
 
 

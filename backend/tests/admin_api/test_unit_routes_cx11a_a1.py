@@ -89,7 +89,7 @@ def test_unit_route_retains_assignments_and_refuses_fresh_and_replayed_commands(
                 review.refresh_from_db()
                 imported.refresh_from_db()
                 state = "approved" if name.endswith("approve") else "rejected"
-                assert data == {"id": imported.pk, "review_status": state}
+                assert data == {"id": imported.pk, "review_status": state, "invited": state == "approved"}
                 assert review.review_status == state
                 assert review.reviewed_at is not None
                 if state == "approved":

@@ -58,8 +58,9 @@ class SpaceInvoiceListView(GenericAPIView):
         space = _space(request, makerspace_id)
         rows = HostingInvoice.objects.filter(makerspace=space).prefetch_related("receipts").exclude(status="void")
         page = self.paginate_queryset(rows)
-        # Billing contacts are people of any unit, so a limited reader is offered none (decision 2297).
-        context = {} if reads_money(request.user, space) else {"billing_contact_options": {space.pk: []}}
+        # Billing contacts are people of any unit, so a limited reader is offered none, and reads no account ids (2297).
+        context = {} if reads_money(request.user, space) else {"billing_contact_options": {space.pk: []},
+                                                               "hide_billing_contacts": True}
         return self.get_paginated_response(
             s.SpaceHostingInvoiceSerializer(page, many=True, context=context).data)
 

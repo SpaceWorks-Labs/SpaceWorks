@@ -163,6 +163,8 @@ class SpaceHostingInvoiceSerializer(HostingInvoiceSerializer):
         data = super().to_representation(instance)
         for receipt in data["receipts"]:
             receipt.pop("recorded_by", None)
+        if self.context.get("hide_billing_contacts"):
+            data["billing_contact_ids"] = []
         return data
 
 

@@ -28,6 +28,18 @@ def rejected_at(space, since):
     return found
 
 
+def cancel_reason(registration):
+    """A second paid place of one person at one event (the 0.9.3 duplicate) is owed back in full; any
+    other cancelled or rejected registration follows the refund policy."""
+    paid = Payment.objects.filter(subject_type=SUBJECT.EVENT_REGISTRATION, status__in=PAID_PAYMENT_STATUSES)
+    live = ("pending_approval", "registered", "waitlisted", "attended")
+    other = registration.member_id and EventRegistration.objects.filter(
+        event_id=registration.event_id, member_id=registration.member_id, status__in=live,
+        pk__in=paid.values("subject_id")).exists()
+    twice = other and registration.status == EventRegistration.Status.CANCELLED
+    return RefundCase.ReasonCode.STAFF_CANCELLED if twice else RefundCase.ReasonCode.REGISTRATION_CANCELLED
+
+
 def places(space, *, since, rejected):
     """Places of paid ticket orders whose holder was cancelled or rejected and that never ended. A
     cancelled event pays back whole orders instead."""

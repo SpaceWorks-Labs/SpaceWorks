@@ -14,9 +14,7 @@ def backfill(apps, schema_editor):
     money = "payments_payment" in schema_editor.connection.introspection.table_names()
     with schema_editor.connection.cursor() as cursor:
         # 0.9.3 let a person register again once a place was attended; the new rule allows one.
-        cancelled = cancel_extra_places(cursor, money)
-        if cancelled:
-            logger.warning("Cancelled %s extra event place(s) of people who had two at one event.", cancelled)
+        cancel_extra_places(cursor, money)
         cursor.execute("""
             UPDATE events_eventattendancecertificate c
             SET event_id=r.event_id, recipient_member_id=r.member_id,
@@ -55,7 +53,8 @@ def reverse_backfill(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("events", "0042_events_programme_schema")]
+    # The refund sweep looks only at cancellations made after refund cases exist, so they exist first.
+    dependencies = [("events", "0042_events_programme_schema"), ("payments", "0023_refund_cases")]
     operations = [
         migrations.AlterField(model_name="eventbroadcast", name="status", field=models.CharField(max_length=10, default="draft", choices=[(s, s.title()) for s in ("draft", "scheduled", "queued", "sending", "sent", "cancelled", "failed")])),
         migrations.AddField(model_name='event', name='version', field=models.PositiveIntegerField(default=1)),

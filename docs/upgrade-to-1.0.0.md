@@ -135,12 +135,17 @@ The account split carries the fixed-role conversion's staff roles and machine-ty
 Before it stops the app, the updater names these if your server has them. Nothing here needs an action from you first.
 
 - **Two places for one person at one event.** 0.9.x let someone register again after being marked attended. The update
-  keeps one place (the attended one first) and cancels the other. Certificates, check-ins and charges are not touched;
-  if a charge is recorded on a cancelled place, the updater says so, and you check it after the update.
+  keeps one place and cancels the other: a paid place is kept before an unpaid one, then the attended one. The unpaid
+  charge of the cancelled place is cancelled; money paid on an open checkout page after that is flagged to staff as a
+  late payment. If both places were paid, the refund check offers the cancelled one back in full for staff to approve.
+  Certificates and check-in times stay on the record, but a cancelled place no longer shows as attended. The updater log
+  names each cancelled registration and charge by number.
 - **Records of per-space parts in old backup archives.** Those parts are inside the one encrypted archive file. Their
   records leave the server's list; no backup file is changed, and each archive is still deleted as a whole when it
   expires. Like every whole-server backup from 0.9.x, it cannot be restored on 1.0.0 (see
   [A backup from 0.9.x](runbooks/restore.md#a-backup-from-09x)).
+
+A backup that is being built while the update runs fails and can be started again afterwards.
 
 The update still stops before closing the app for a notification rule that sends to a custom role, and for two approved
 apps for the whole server on one platform: it names them and says what to change.

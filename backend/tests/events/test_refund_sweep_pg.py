@@ -87,6 +87,23 @@ def test_a_rejected_place_whose_step_failed_gets_its_case_from_the_sweep(paid_pl
     assert (order.seats.get().status, RefundCase.objects.get().due_amount) == ("void", Decimal("10"))
 
 
+def test_a_second_paid_place_left_by_the_upgrade_is_offered_back_in_full():
+    """events.0043 cancels the extra place; no refund policy exists yet, and it was paid twice."""
+    space, event, _staff, _ticket = ticketed_event(amount=0)
+    member = verified("paid-twice")
+    rows = [EventRegistration.objects.create(
+        event=event, member=member, name="Guest", email=member.email, phone="+919999999999", status=status,
+        cancelled_at=cancelled) for status, cancelled in (("attended", None), ("cancelled", timezone.now()))]
+    for row in rows:
+        charge(space, member, subject_id=row.pk)  # paid offline
+
+    _sweep(space)
+    _sweep(space)
+
+    case = RefundCase.objects.get()
+    assert (case.payment.subject_id, case.due_amount) == (rows[1].pk, case.payment.amount)
+
+
 def test_accepting_again_takes_the_offered_refund_back():
     space, event, staff, _ticket = ticketed_event(amount=0)
     member = verified("own-charge")

@@ -53,7 +53,7 @@ def missed_registration_cases(space, *, since):
     """`(registration, reason_code)` for cancelled and rejected registrations that paid something themselves: their own
     charge, a paid ticket change, or both. `still_owed` then says whether anything was missed."""
     from apps.events.models import Event, EventOrder, EventRegistration
-    from apps.events.refund_sweep import rejected_at
+    from apps.events.refund_sweep import cancel_reason, rejected_at
 
     single = EventRegistration.objects.filter(event__makerspace=space, order_seat__isnull=True).filter(
         Q(pk__in=Payment.objects.filter(
@@ -71,7 +71,7 @@ def missed_registration_cases(space, *, since):
     for row in rejected:
         row.cancelled_at = row.cancelled_at or times[row.pk]
     return [*((row, RefundCase.ReasonCode.EVENT_CANCELLED) for row in standing),
-            *((row, RefundCase.ReasonCode.REGISTRATION_CANCELLED) for row in (*member_cancelled, *rejected))]
+            *((row, cancel_reason(row)) for row in (*member_cancelled, *rejected))]
 
 
 def _in_turn(space, limit, counts, find):

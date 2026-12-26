@@ -116,7 +116,8 @@ class EventBadgeDesignRoleView(APIView):
             raise NotFound()
         data = BadgeRoleStartSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        lock_makerspaces((event.makerspace_id,), role="write")  # a design may be found, revived, started or saved
+        # A design may be found, revived, started or saved: take the strength saving needs, so it is never upgraded.
+        lock_makerspaces((event.makerspace_id,), role="write", serialize=True)
         studio = data.validated_data["engine"] == "studio"
         make = _studio_document if studio else _document
         defaults = badge_format.default_settings(event.title, _organisation_name(event))

@@ -152,7 +152,8 @@ def test_losing_promotion_after_attachment_and_staging_rewrite_keeps_the_winning
             sdk.resume.set()
         refused = future.result(timeout=20)
 
-    assert (refused.status_code, refused.data["code"]) == (400, "upload_limit")
+    assert (refused.status_code, refused.data["photos"].code) == (400, "invalid")
+    assert str(refused.data["photos"]) == "A photo is already attached."  # refused before any second charge
     assert sdk.values[row.object_key] == winner
     assert row.staging_key not in sdk.values
     assert sdk.attempts == [(row.object_key, "*", winner), (row.object_key, "*", replacement)]

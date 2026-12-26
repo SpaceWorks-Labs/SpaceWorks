@@ -137,7 +137,7 @@ def test_the_public_opt_in_refuses_an_expired_or_archived_link_and_a_repeat_acce
         assert again.status_code == 200 and again.data["consent"]["sms"] is True
         assert first_stamp is not None
         assert TechnicianContact.objects.get(pk=row.pk).channels.count("sms") == 1
-        assert _audits(w, "technician.opted_in") == 2
+        assert _audits(w, "technician.opted_in") == 1  # the repeat changes nothing, so it is not written down twice
     else:
         assert (response.status_code, response.data["code"]) == (404, "opt_in_invalid")
         assert after.sms_opted_in_at is None and _audits(w, "technician.opted_in") == 0

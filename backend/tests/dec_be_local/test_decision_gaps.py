@@ -192,13 +192,13 @@ def test_confirmation_emails_attach_an_ics_invite(monkeypatch):
                               calendar_updated_at=start - timedelta(days=1), status="confirmed")
     monkeypatch.setattr(invites, "_booking", lambda envelope: booking)
 
-    (invite,) = invites.attachments(SimpleNamespace(audience="requester", event="confirmed"))
+    (invite,) = invites.attachments(SimpleNamespace(audience="requester", event="confirmed", revision="3"))
     body = invite.content.decode()
     assert invite.filename == "booking.ics" and invite.mimetype.endswith("method=PUBLISH")
     assert "METHOD:PUBLISH" in body and "UID:booking-tok123@spaceworks" in body and "SEQUENCE:3" in body
     assert "STATUS:CONFIRMED" in body
 
-    (cancel,) = invites.attachments(SimpleNamespace(audience="requester", event="cancelled"))
+    (cancel,) = invites.attachments(SimpleNamespace(audience="requester", event="cancelled", revision="3"))
     assert "METHOD:CANCEL" in cancel.content.decode() and "STATUS:CANCELLED" in cancel.content.decode()
     assert invites.attachments(SimpleNamespace(audience="staff", event="confirmed")) == ()
 

@@ -7,6 +7,7 @@ from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.payments.models import PlatformStripeConnectSettings
 from tests.accounts.mfa_helpers import force_mfa_login
+from tests.accounts.reauth_helpers import force_recent_control_login
 from tests.return_helpers import make_user
 
 pytestmark = pytest.mark.django_db
@@ -19,7 +20,7 @@ def test_control_platform_credential_change_is_audited_without_secret_values(cli
     platform.stripe_connect_client_id = "ca_control"
     platform.save()
     superadmin = User.objects.create_superuser('platform-control-audit-admin', access_status=User.AccessStatus.ACTIVE, email='platform-control-audit-admin@e.com')
-    force_mfa_login(client, superadmin)
+    force_recent_control_login(client, superadmin)  # where money goes asks for the password again
 
     response = client.post(
         reverse(
@@ -49,7 +50,7 @@ def test_control_platform_credential_change_is_audited_without_secret_values(cli
 def test_control_cannot_delete_platform_connect_settings_singleton(client):
     platform = PlatformStripeConnectSettings.load()
     superadmin = User.objects.create_superuser('platform-control-delete-admin', access_status=User.AccessStatus.ACTIVE, email='platform-control-delete-admin@e.com')
-    force_mfa_login(client, superadmin)
+    force_recent_control_login(client, superadmin)  # where money goes asks for the password again
     delete_url = reverse(
         "admin:payments_platformstripeconnectsettings_delete",
         args=[platform.pk],
@@ -60,3 +61,14 @@ def test_control_cannot_delete_platform_connect_settings_singleton(client):
     assert PlatformStripeConnectSettings.objects.filter(pk=platform.pk).exists()
 
 
+def test_control_platform_credential_change_asks_for_the_password_again(client):
+    platform = PlatformStripeConnectSettings.load()
+    superadmin = User.objects.create_superuser('platform-control-stale-admin', access_status=User.AccessStatus.ACTIVE, email='platform-control-stale-admin@e.com')
+    force_mfa_login(client, superadmin)
+
+    response = client.post(reverse("admin:payments_platformstripeconnectsettings_change", args=[platform.pk]),
+                           {"stripe_connect_client_id": "ca_stale", "application_fee_bps": 0})
+
+    assert response.status_code == 302 and response.url.startswith("/mfa/reauth/")
+    platform.refresh_from_db()
+    assert platform.stripe_connect_client_id != "ca_stale"

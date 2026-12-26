@@ -29,7 +29,8 @@ from apps.integrations.models import EmailLog, MessagingConsent
 from apps.integrations.models_contract import NotificationEnvelope
 from apps.integrations.models_endpoints import ChannelConfiguration, NotificationEndpoint, NotificationEndpointChallenge
 from apps.notifications.models import MemberBroadcast, NotificationInboxRow
-from apps.makerspaces.models import InvitationRequest, Makerspace, MemberCard, MembershipRequest
+from apps.makerspaces.models import (GuestPassInvite, InvitationRequest, Makerspace, MemberCard,
+                                    MembershipRequest)
 from apps.devices.models import Device, DeviceCommand, PrinterJob
 from apps.machines.models import (
     Machine,
@@ -148,6 +149,10 @@ def _objects():
         "machines.MachineUsageEntry": MachineUsageEntry.objects.create(machine=machine, logged_by=user),
         "makerspaces.MemberCard": MemberCard.objects.create(makerspace=space, card_number=1, printed_name="Base"),
         "makerspaces.InvitationRequest": InvitationRequest.objects.create(makerspace=space, name="Base", email=f"invite-{stamp}@example.test", phone="1"),
+        # The typed address of a day's guest invitation is scoped personal data.
+        "makerspaces.GuestPassInvite": GuestPassInvite.objects.create(
+            makerspace=space, invited_by=user, origin=GuestPassInvite.Origin.MEMBER, invite_key=stamp,
+            day=now.date(), valid_until=now + timedelta(days=1)),
         "integrations.EmailLog": EmailLog.objects.create(makerspace=space, to_email=f"mail-{stamp}@example.test", subject="Base", text_body="", html_body=""),
         **_l3_objects(space, user, event, registration, now, stamp),
     }

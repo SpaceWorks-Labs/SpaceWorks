@@ -76,10 +76,11 @@ def test_request_submit_is_member_gated_and_snapshots_account_identity():
     url = f"/api/v1/public/{space.slug}/requests"
     assert APIClient().post(url, _request_body(product), format="json").status_code == 401
 
+    stranger = _client(User.objects.create_user(username="m4-stranger", access_status=User.AccessStatus.ACTIVE))
+    response = stranger.post(url, _request_body(product), format="json")
+    assert response.status_code == 403 and response.data["code"] == "membership_required"
+    # Asking is planning (decision 2132): no open check-in is needed to ask; taking still needs one.
     user = _member(space, "m4-requester")
-    response = _client(user).post(url, _request_body(product), format="json")
-    assert response.status_code == 403 and response.data["code"] == "presence_required"
-    staff_presence(user, space, 60)
     from apps.hardware_requests.models import HardwareRequest
 
     honeypot = _client(user).post(url, {"website": "bot"}, format="json")
@@ -97,7 +98,7 @@ def test_request_submit_is_member_gated_and_snapshots_account_identity():
     assert not set(_recursive_values(response.data)) & {user.email, user.phone, str(user.id)}
 
 
-def test_current_waiver_and_presence_are_required_before_member_request_mutates():
+def test_current_waiver_is_required_before_member_request_mutates_and_check_in_is_not():
     space = Makerspace.objects.create(name="M4 waiver", slug="m4-waiver")
     _check_in_required(space)
     product = InventoryProduct.objects.create(
@@ -109,9 +110,12 @@ def test_current_waiver_and_presence_are_required_before_member_request_mutates(
     url = f"/api/v1/public/{space.slug}/requests"
     waiver = _client(user).post(url, _request_body(product), format="json")
     assert waiver.status_code == 403 and waiver.data["code"] == "waiver_acceptance_required"
+    from apps.hardware_requests.models import HardwareRequest
+
+    assert not HardwareRequest.objects.exists()
     accept_waiver(membership)
-    absent = _client(user).post(url, _request_body(product), format="json")
-    assert absent.status_code == 403 and absent.data["code"] == "presence_required"
+    # Not checked in: the request is taken (decision 2132). The check-in is asked for when staff issue it.
+    assert _client(user).post(url, _request_body(product), format="json").status_code == 201
 
 
 def test_self_checkout_requires_member_gate_before_evidence_or_loan_creation():

@@ -4,8 +4,8 @@ Platform announcements, and the screens shown for a paused or removed space.
 
 ## Screens
 
-`PausedSpacePage`, `SpaceGoneScreen`, `PausedTenantGate`, `PlatformNoticeBanners`, `SuperadminSpaceGuard`, and `OperatorContact.tsx`
-(`PausedCopyHint`: a person can still have a copy of their data, and whom to ask; decision 2365).
+`PausedSpacePage`, `SpaceGoneScreen`, `PausedTenantGate`, `PlatformNoticeBanners`, `SuperadminSpaceGuard`, and
+`PausedCopyHint` (a person can still have a copy of their data, and whom to ask; decision 2365).
 
 ## Routes
 

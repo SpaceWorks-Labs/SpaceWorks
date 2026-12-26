@@ -20,6 +20,8 @@ export type CardJob = {
   state: "queued" | "running" | "succeeded" | "failed" | "cancelled"; total: number; done: number; failed: number;
   progress: number; error_code: string; download_ready: boolean; result_expires_at: string | null;
   created_at: string; started_at: string | null; finished_at: string | null;
+  /** Of `failed`: invitations whose mail got no answer, so they may have arrived. */
+  unconfirmed?: number;
 };
 
 export const JOB_LABELS: Record<CardJobKind, string> = {
@@ -73,8 +75,19 @@ function failureText({ error_code }: CardJob) {
 }
 
 /** "3 of 10 cards made": one message with named counts (line-web-02-r2 F7). */
-function jobProgressText({ done, total }: CardJob) {
+function jobProgressText({ kind, done, total }: CardJob) {
+  if (kind === "programme_invites") return plural(total, { one: `${done} of # invitation sent`, other: `${done} of # invitations sent` });
   return plural(total, { one: `${done} of # card made`, other: `${done} of # cards made` });
+}
+
+/** What did not go out. A mail that got no answer may have arrived, so it is never counted as not sent (decision 2257). */
+function jobFailedText({ kind, failed, unconfirmed = 0 }: CardJob) {
+  if (kind !== "programme_invites") return plural(ph({ failed }), { one: "# card could not be made", other: "# cards could not be made" });
+  const notSent = failed - unconfirmed;
+  return [
+    notSent ? plural(ph({ notSent }), { one: "# invitation not sent", other: "# invitations not sent" }) : "",
+    unconfirmed ? plural(ph({ unconfirmed }), { one: "# invitation not confirmed: it may have arrived", other: "# invitations not confirmed: they may have arrived" }) : "",
+  ].filter(Boolean).join(" · ");
 }
 
 /** The latest few jobs with their progress; the newest unfinished one first. */
@@ -101,7 +114,7 @@ export function CardJobList({ listPath }: { listPath: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-ink">{JOB_LABELS[job.kind as CardJobKind] ?? t`Card job`}</span>
         <span className="text-muted">{STATE_LABELS[job.state]}{job.total ? <>{" · "}{jobProgressText(job)}</> : null}
-          {job.failed ? <>{" · "}{plural(ph({ failed: job.failed }), { one: "# card could not be made", other: "# cards could not be made" })}</> : null}</span>
+          {job.failed ? <>{" · "}{jobFailedText(job)}</> : null}</span>
       </div>
       {!isTerminal(job) ? <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0}
         aria-valuemax={100} aria-valuenow={job.progress} aria-label={t`Progress`}>

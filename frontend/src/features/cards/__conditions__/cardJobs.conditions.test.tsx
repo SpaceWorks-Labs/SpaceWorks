@@ -102,3 +102,10 @@ it("guards a pending job download and shows a refusal without Retry", async () =
   expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 403, code: "permission_denied" });
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 });
+
+it("says which invitations were sent, not sent and not confirmed", async () => {
+  request.mockResolvedValue([{ ...queued, kind: "programme_invites", state: "succeeded", done: 7, failed: 3, unconfirmed: 1 }]);
+  mount(<CardJobList listPath={path} />);
+  expect(await screen.findByText(/7 of 10 invitations sent · 2 invitations not sent · 1 invitation not confirmed: it may have arrived/)).toBeVisible();
+  expect(screen.queryByText(/could not be made/)).not.toBeInTheDocument();
+});

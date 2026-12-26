@@ -96,3 +96,17 @@ it("shows a removable chip for each active filter and clears them", async () => 
   fireEvent.click(chip);
   await waitFor(() => expect(screen.queryByRole("button", { name: "Remove status: Failed" })).toBeNull());
 });
+
+it("shows an unanswered message as not confirmed and asks before sending it again", async () => {
+  const answer = request.getMockImplementation()!;
+  request.mockImplementation((url: string, options?: { method?: string }) => !options?.method && url.includes("/delivery-logs?")
+    ? Promise.resolve({ count: 1, results: [{ id: 9, kind: "email", channel: "email", feature: "", event: "programme_invite", destination_label: "Email", status: "failed", attempts: 1, retry_generation: 0, error: "email_not_confirmed", created_at: "2026-12-27T00:00:00Z" }] })
+    : answer(url, options));
+  open();
+  expect(await screen.findByText("Not confirmed")).toBeVisible();
+  const posts = () => request.mock.calls.filter(call => call[1]?.method === "POST");
+  fireEvent.click(screen.getByRole("button", { name: "Retry failed delivery" }));
+  expect(posts()).toHaveLength(0);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Send again" }));
+  await waitFor(() => expect(posts()).toHaveLength(1));
+});

@@ -1,7 +1,9 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { ListLayout } from "../../../components/layouts";
 import { emailLogStatusLabel } from "../lifecycleLabels";
-import { ErrorBlock, ListRow, RelativeTime, StatusPill } from "../../../components/ui";
+import { useState } from "react";
+import { ConfirmDialog, ErrorBlock, ListRow, RelativeTime, StatusPill } from "../../../components/ui";
+import { mayHaveArrived, notConfirmedLabel, notConfirmedText } from "../../notifications/notConfirmed";
 import { useUrlListState } from "../../../lib/useUrlListState";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useStaffGet, type Makerspace } from "./shared";
@@ -52,10 +54,11 @@ export function EmailLogPanel({ makerspace }: { makerspace: Makerspace }) {
       queryClient.invalidateQueries({ queryKey: ["email-logs", makerspace.id] });
     },
   });
+  const [asking, setAsking] = useState<number | null>(null);
   const updateStatus = (value: EmailLogStatus) => {
     list.setFilter("status", value);
   };
-  return <ListLayout header={{ title: t`Delivery log`, subtitle: t`See what reached people and retry deliveries that need attention.` }}
+  return <><ListLayout header={{ title: t`Delivery log`, subtitle: t`See what reached people and retry deliveries that need attention.` }}
     state={{ status: logs.isLoading ? "loading" : logs.error ? "error" : "ready", error: isRetryable(logs.error) ? (t`Couldn't load email logs. Try again.`) : (logs.error instanceof Error ? logs.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(logs.error) ? () => { void logs.refetch(); } : undefined }}
     isEmpty={logs.data?.results.length === 0} filtered={Boolean(status || list.values.recent_days)}
     empty={{ message: t`No email logs yet. Sent emails will appear here.` }}
@@ -68,11 +71,14 @@ export function EmailLogPanel({ makerspace }: { makerspace: Makerspace }) {
     body={{ kind: "rows", rows: <>{retry.error ? <ErrorBlock error={retry.error} /> : null}{logs.data?.results.map(log => <ListRow key={log.id}
       title={log.subject || log.event || t`Email`} identity={{ kind: "date", date: log.created_at }}
       meta={<span className="grid gap-1"><span className="[overflow-wrap:anywhere]">{log.to_email} · {log.event || t`Email`} · {log.stream || t`General`}</span>
-        <RelativeTime date={log.created_at} />{log.status === "failed" || log.status === "skipped" ? <span>{truncate(log.error)}</span> : null}</span>}
-      right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={emailLogStatusLabel(log.status)} tone={log.status === "failed" ? "danger" : log.status === "sent" ? "success" : "neutral"} />
+        <RelativeTime date={log.created_at} />{log.status === "failed" || log.status === "skipped" ? <span>{mayHaveArrived(log) ? notConfirmedText() : truncate(log.error)}</span> : null}</span>}
+      right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={mayHaveArrived(log) ? notConfirmedLabel() : emailLogStatusLabel(log.status)} tone={mayHaveArrived(log) ? "warn" : log.status === "failed" ? "danger" : log.status === "sent" ? "success" : "neutral"} />
         {(log.status === "failed" || log.status === "sending") && !(retry.variables === log.id && retry.error && !isRetryable(retry.error))
-          ? <button className="desk-button" disabled={retry.isPending} onClick={() => retry.mutate(log.id)}>{t`Retry`}</button> : null}</div>} />)}</> }}
-    pagination={{ page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage, query: logs, onGone: list.replacePage }} />;
+          ? <button className="desk-button" disabled={retry.isPending} onClick={() => mayHaveArrived(log) || log.status === "sending" ? setAsking(log.id) : retry.mutate(log.id)}>{t`Retry`}</button> : null}</div>} />)}</> }}
+    pagination={{ page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage, query: logs, onGone: list.replacePage }} />
+    <ConfirmDialog open={asking !== null} title={t({ id: "delivery.repeat.title", message: "Send this message again?" })} message={notConfirmedText()}
+      confirmLabel={t({ id: "delivery.repeat.confirm", message: "Send again" })} onCancel={() => setAsking(null)}
+      onConfirm={() => { if (asking !== null) retry.mutate(asking); setAsking(null); }} /></>;
 }
 
 function truncate(value: string) { return value.length > 140 ? `${value.slice(0, 137)}…` : value; }

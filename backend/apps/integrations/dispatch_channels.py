@@ -11,6 +11,7 @@ from apps.integrations.models import (
     NotificationDeliveryStatus,
 )
 from apps.makerspaces import limits
+from apps.transaction_guards import in_domain_transaction
 
 logger = logging.getLogger(__name__)
 
@@ -219,6 +220,10 @@ def dispatch_channel(
             continue
         from .mail_providers.outbox import enqueue_inline_allowed
         if not enqueue_inline_allowed(sync=sync):
+            logs.append(log)
+        elif sync and in_domain_transaction():
+            # Like mail: the provider is never called while the caller's space or row locks are held.
+            transaction.on_commit(lambda row=log: _deliver_notification(row), robust=True)
             logs.append(log)
         elif sync:
             logs.append(_deliver_notification(log))

@@ -73,8 +73,8 @@ def _claim_log(log_id):
                 or quota_refusal_is_terminal(log)):
             return None
         from .mail_providers.outbox import claim_due
-        from .mail_retry_policy import unresolved_acceptance
-        if unresolved_acceptance(log) or not claim_due(log):
+        from .mail_retry_policy import only_a_person_may_repeat, unresolved_acceptance
+        if unresolved_acceptance(log) or only_a_person_may_repeat(log) or not claim_due(log):
             return None
         from .broadcasts_delivery import attempt_limit
         from .broadcasts_registry import ADAPTERS

@@ -30,7 +30,7 @@ def test_the_view_adds_no_lock_around_it():
 
 
 def test_an_invite_takes_the_space_at_the_strength_its_mail_needs():
-    call, = [node for node in ast.walk(_function("id_programmes/invites.py", "_send_invite"))
+    call, = [node for node in ast.walk(_function("id_programmes/invites.py", "_claim_invite"))
              if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "lock_makerspaces"]
     assert {word.arg: ast.literal_eval(word.value) for word in call.keywords} == {
         "role": "write", "serialize": True, "for_pii": True}

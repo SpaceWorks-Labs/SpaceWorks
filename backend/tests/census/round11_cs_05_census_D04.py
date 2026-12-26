@@ -20,14 +20,21 @@ def invite_quota(invoke, case, patch):
     org = Organization.objects.create(name="Census", slug=world.space.slug)
     OrganizationMakerspace.objects.create(organization=org, makerspace=world.space, relationship="owner")
 
-    def deliver(**kwargs):
+    def reserve(**kwargs):
         return EmailLog.objects.create(
-            makerspace=kwargs["makerspace"], to_email=kwargs["to_email"], status="sent",
+            makerspace=kwargs["makerspace"], to_email=kwargs["to_email"], status="pending",
             source_kind=kwargs["source_kind"], source_id=kwargs["source_id"],
+            source_metadata=kwargs["source_metadata"],
         )
 
-    dispatch = Mock(side_effect=deliver)
+    def deliver(log):  # the mail server's part; the source writes the text and its secret as in a real delivery
+        assert invites._may_send(log)
+        log.status = "sent"
+        log.save(update_fields=["status"])
+
+    dispatch = Mock(side_effect=reserve)
     patch.setattr(dispatch_outbox, "dispatch_email", dispatch)
+    patch.setattr("apps.integrations.dispatch._deliver", deliver)
     patch.setattr(invites, "secrets", SimpleNamespace(token_urlsafe=lambda size: "census-invite"))
     expected_digest = sha256(b"id-programme-invite:census-invite").hexdigest()
     for index, (at, expected) in enumerate(zip(edges(case), ("daily_cap", "sent", "sent"), strict=True)):
@@ -56,7 +63,7 @@ def invite_quota(invoke, case, patch):
         else:
             assert dispatch.call_count == 1
             assert dispatch.call_args.kwargs["persist_body"] is False
-            assert dispatch.call_args.kwargs["sync"] is True
+            assert dispatch.call_args.kwargs["reserve_only"] is True
             assert card.invite_digest == expected_digest
             assert [(row.to_email, row.created_at) for row in logs] == [
                 ("previous@example.test", case.bounds[0]), ("invite@example.test", at),

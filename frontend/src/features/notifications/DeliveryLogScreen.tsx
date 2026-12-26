@@ -4,7 +4,7 @@ import { useInRouterContext, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListLayout } from "../../components/layouts";
-import { ErrorBlock, ListRow, Modal, RelativeTime, SegmentedControl, StatusPill } from "../../components/ui";
+import { ConfirmDialog, ErrorBlock, ListRow, Modal, RelativeTime, SegmentedControl, StatusPill } from "../../components/ui";
 import { toast } from "../../components/ui/toastStore";
 import { staffRequest } from "../../lib/api";
 import type { Page } from "./PersonalInbox";
@@ -13,6 +13,7 @@ import { SuppressionAdmin } from "./SuppressionAdmin";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { mayHaveArrived, notConfirmedLabel, notConfirmedText } from "./notConfirmed";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Delivery = {
@@ -57,6 +58,7 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
   const [testDestination, setTestDestination] = useState("");
   const [testOpen, setTestOpen] = useState(false);
   const [suppressOpen, setSuppressOpen] = useState(false);
+  const [asking, setAsking] = useState<Delivery | null>(null);
   const path = `/integrations/makerspace/${makerspaceId}`;
   const params = new URLSearchParams({ page: String(page) });
   Object.entries(filters).forEach(([key, value]) => { if (value) params.set(key, value); });
@@ -118,11 +120,11 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
       {logs.data?.results.map(row => <ListRow key={`${row.kind}:${row.id}`} title={`${FAMILIES()[row.feature] ?? words(row.feature)} · ${words(row.event)}`}
         identity={{ kind: "icon", icon: row.channel === "email" ? "ArrowUpRight" : "Info", tone: "accent" }}
         meta={<span className="grid gap-1"><span>{channelLabel(row.channel)} · {row.destination_label || t`Personal devices`} {t` · ${ph({ attempts: row.attempts })} attempts · `}<RelativeTime date={row.created_at} /></span>
-          {row.error ? <span className="break-words text-danger">{row.error}</span> : null}</span>}
-        right={<div className="flex items-center gap-3"><StatusPill label={statusLabel(row.status)} tone={row.status === "failed" ? "danger" : row.status === "sent" ? "success" : "neutral"} />
+          {mayHaveArrived(row) ? <span className="break-words text-warn-ink">{notConfirmedText()}</span> : row.error ? <span className="break-words text-danger">{row.error}</span> : null}</span>}
+        right={<div className="flex items-center gap-3"><StatusPill label={mayHaveArrived(row) ? notConfirmedLabel() : statusLabel(row.status)} tone={mayHaveArrived(row) ? "warn" : row.status === "failed" ? "danger" : row.status === "sent" ? "success" : "neutral"} />
           {row.status === "failed" && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
             && retry.variables.kind === row.kind && retry.variables.retry_generation === row.retry_generation)
-            ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
+            ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => mayHaveArrived(row) ? setAsking(row) : retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
     </> }} pagination={suppressed ? undefined : { page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage, query: logs }}
     detail={<><div className="mt-4 grid gap-3">
       {test.data ? <LiveStatus className="text-sm text-muted">{t`Test ${ph({ kind: test.data.kind })} #${ph({ id: test.data.id })}: ${ph({ statusLabel: statusLabel(test.data.status) })}. `}<a className="rounded-control font-semibold text-accent-ink underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href={viewHref("deliveries")}>{t`View in log`}</a></LiveStatus> : null}
@@ -131,6 +133,9 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
         else test.mutate();
       }} /> : null}
     </div>
+    <ConfirmDialog open={asking !== null} title={t({ id: "delivery.repeat.title", message: "Send this message again?" })} message={notConfirmedText()}
+      confirmLabel={t({ id: "delivery.repeat.confirm", message: "Send again" })} onCancel={() => setAsking(null)}
+      onConfirm={() => { if (asking) retry.mutate(asking); setAsking(null); }} />
     <Modal open={testOpen} title={t`Send a test to…`} onClose={() => { if (!test.isPending) setTestOpen(false); }}>
       <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!test.isPending) test.mutate(); }}>
         {target}{destinationState}{test.error ? <ErrorBlock error={test.error} onRetry={() => test.mutate()} /> : null}

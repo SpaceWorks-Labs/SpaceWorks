@@ -80,7 +80,7 @@ ENTRIES = (
     P("id_programme.cards_renewed", gettext_noop("ID cards renewed")),
     P("id_programme.cards_imported", gettext_noop("ID cards imported"), ("programme_id", "import_id", "count", "source")),
     P("id_programme.invites_processed", gettext_noop("ID programme invitations processed"),
-      ("programme_id", "import_id", "sent", "daily_cap", "failed", "skipped")),
+      ("programme_id", "import_id", "sent", "daily_cap", "failed", "skipped", "unconfirmed")),
     P("event_card.issued", gettext_noop("Event ID card issued"), ("card_id", "event_id", "registration_id")),
     P("event_card.revoked", gettext_noop("Event ID card revoked")),
     P("event_card.role_changed", gettext_noop("Event ID card role changed"), ("card_id", "event_id", "role")),

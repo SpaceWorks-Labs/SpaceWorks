@@ -127,6 +127,8 @@ def _do_chunk(job, kind, batch):
         from apps.id_programmes.invites import send_invites
         counts = send_invites(job.makerspace_id, job.scope_id, batch, import_id=job.params.get("import_id"))
         sent = counts.get("sent", 0)
+        for key, name in (("capped", "daily_cap"), ("unconfirmed", "unconfirmed")):
+            job.params[key] = job.params.get(key, 0) + counts.get(name, 0)
         return sent, len(batch) - sent
     if job.kind == "wallet_update":
         from .wallet.service import refresh

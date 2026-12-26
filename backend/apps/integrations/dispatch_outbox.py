@@ -9,6 +9,7 @@ from apps.core.lock_order import enter_pii_fence, lock_makerspaces
 from apps.integrations.models import DailyEmailCounter, EmailLog
 from apps.integrations.smtp_validation import sanitize_email_error
 from apps.makerspaces import limits
+from apps.transaction_guards import in_domain_transaction
 from .dispatch_policy import email_module_blocks
 from .delivery_sources import DeliverySource, register
 
@@ -166,6 +167,7 @@ def dispatch_email(
     source_id=None,
     source_metadata=None,
     recoverable=False,
+    reserve_only=False,
 ):
     from apps.integrations.dispatch import _deliver
 
@@ -179,6 +181,9 @@ def dispatch_email(
         raise ValueError("persist_body=False requires sync=True")
     if recoverable and (persist_body or not sync or source_kind != "events.ticket_claim"):
         raise ValueError("Recoverable transient mail requires a registered claim source")
+
+    if reserve_only and (persist_body or not source_kind):
+        raise ValueError("A reserved email is written again by its registered source")
 
     # persist_body=False keeps the rendered body OUT of the stored row (e.g. password
     # reset emails embed a live recovery token in the body - persisting it would leave a
@@ -218,6 +223,8 @@ def dispatch_email(
         log = _reserve_email(log_values)
     if log is None or getattr(log, "_deduplicated", False) or log.status in {EmailLog.Status.FAILED, EmailLog.Status.SKIPPED}:
         return log
+    if reserve_only:
+        return log  # admitted and counted; the caller claims and delivers the row after its commit
     if recoverable:
         # The body is reconstructed by the source, never serialized to a broker
         # or stored. Even eager delivery starts after the domain transaction.
@@ -245,6 +252,10 @@ def dispatch_email(
             from .transient_mail import queue_email
             if queue_email(log, to_email=to_email, subject=subject, text_body=text_body, html_body=html_body):
                 return log
+        if in_domain_transaction():
+            # The provider can take a minute: never while the caller's space or row locks are held.
+            transaction.on_commit(lambda: _deliver(log), robust=True)
+            return log
         return _deliver(log)
     transaction.on_commit(lambda lid=log.id: _enqueue(lid))
     return log

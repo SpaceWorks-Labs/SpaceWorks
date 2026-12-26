@@ -188,6 +188,8 @@ class CardJobSerializer(serializers.ModelSerializer):
     progress = serializers.SerializerMethodField()
     capped = serializers.SerializerMethodField()
     revoked_skips = serializers.SerializerMethodField()
+    unconfirmed = serializers.SerializerMethodField(
+        help_text="Of `failed`: invitations whose mail got no answer, so they may have arrived.")
     download_ready = serializers.SerializerMethodField()
     save_url = serializers.SerializerMethodField()
 
@@ -195,7 +197,7 @@ class CardJobSerializer(serializers.ModelSerializer):
         model = CardJob
         fields = ("id", "kind", "scope", "scope_id", "state", "total", "done", "failed", "progress", "error_code",
                   "download_ready", "result_expires_at", "save_url", "created_at", "started_at", "finished_at",
-                  "capped", "revoked_skips")
+                  "capped", "revoked_skips", "unconfirmed")
         read_only_fields = fields
 
     def get_capped(self, obj) -> int:
@@ -203,6 +205,9 @@ class CardJobSerializer(serializers.ModelSerializer):
 
     def get_revoked_skips(self, obj) -> int:
         return (obj.params or {}).get("revoked_skips", 0)
+
+    def get_unconfirmed(self, obj) -> int:
+        return (obj.params or {}).get("unconfirmed", 0)
 
     def get_progress(self, obj) -> int:
         return round(100 * (obj.done + obj.failed) / obj.total) if obj.total else 0

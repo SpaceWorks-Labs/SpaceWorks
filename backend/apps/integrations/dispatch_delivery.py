@@ -227,6 +227,12 @@ def _deliver(log):
         from apps.payments.document_delivery import DocumentDeliveryError
         log.status = EmailLog.Status.FAILED
         log.error = str(exc) if isinstance(exc, DocumentDeliveryError) else sanitize_email_error(exc)
+        from .delivery_sources import asks_before_repeat
+        if asks_before_repeat(log):
+            from .mail_providers.delivery import definite_nonacceptance
+            from .mail_retry_policy import note_acceptance
+            note_acceptance(log, definite_nonacceptance(exc))
+            lease_save(log, ["source_metadata", "updated_at"])
         if free_profile():
             from .mail_providers.outbox import failed_delivery
             failed_delivery(log, exc)

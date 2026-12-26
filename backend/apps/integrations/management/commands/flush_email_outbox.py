@@ -26,6 +26,7 @@ from django.utils import timezone
 from apps.integrations.delivery_sources import SOURCES
 from apps.integrations.models import EmailLog
 from apps.integrations.dispatch_admit import terminal_quota_refusals
+from apps.integrations.mail_retry_policy import only_a_person_may_repeat
 from apps.integrations.services import EmailRetryError, retry_email_log
 
 logger = logging.getLogger(__name__)
@@ -80,6 +81,9 @@ class Command(BaseCommand):
             if retried >= options["limit"] or scanned >= scan_limit:
                 break
             scanned += 1
+            if only_a_person_may_repeat(log):
+                skipped += 1
+                continue
             try:
                 retry_email_log(None, log)
             except EmailRetryError:

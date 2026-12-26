@@ -12,6 +12,26 @@ def unresolved_acceptance(log):
     return CloudEmailReservation.objects.filter(log_id=log.pk, state__in=["reserved", "uncertain"]).exists()
 
 
+NOT_CONFIRMED = "email_not_confirmed"
+
+
+def only_a_person_may_repeat(log):
+    """The mail may have arrived and its source asks first: no worker, sweep or cron sends it again.
+
+    A person's retry sets the row back to pending, so this no longer holds for that one attempt."""
+    from .delivery_sources import asks_before_repeat
+    return asks_before_repeat(log) and (
+        log.status == "sending" or log.status == "failed" and log.source_metadata.get("acceptance") == "unknown")
+
+
+def note_acceptance(log, refused):
+    """Record whether this failed attempt may have arrived. Once one may have, a later refusal does not undo it."""
+    unknown = not refused or log.source_metadata.get("acceptance") == "unknown"
+    log.source_metadata = {**log.source_metadata, "acceptance": "unknown" if unknown else "definite_nonacceptance"}
+    if unknown:
+        log.error = NOT_CONFIRMED
+
+
 def rearm_rejected_configuration(log):
     """Operator retry needs definite nonacceptance and a newer accepted test.
 

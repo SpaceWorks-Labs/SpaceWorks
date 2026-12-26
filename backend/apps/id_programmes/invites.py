@@ -4,6 +4,7 @@ An entry links to an account ONLY when the person opens their emailed invite whi
 signed in with a VERIFIED email equal to the entry's email. There is no silent linking
 on sign-in and no account is ever created here. Only the digest of the invite secret is
 stored; the mail body is never persisted (it carries the secret), so a retry mails a new secret.
+The mail leaves after the claim is committed, so no lock is held while the mail server answers.
 """
 from django.utils.translation import gettext
 import hashlib
@@ -18,6 +19,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.core.lock_order import enter_pii_fence, lock_audited_rows, lock_makerspaces
 from apps.audit import services as audit
+from apps.integrations.mail_retry_policy import note_acceptance, only_a_person_may_repeat
 
 from .models import IdProgramme, IdProgrammeCard
 
@@ -38,27 +40,46 @@ def queue_invites(actor, programme, card_ids, *, import_id=None):
 
 
 def send_invites(makerspace_id, programme_id, card_ids, *, import_id=None):
+    from apps.integrations.notification_cutover import CutoverClosed, sending_allowed
+    from apps.tenant_migration.gate_errors import SourceMigrationGateError
+
+    if not sending_allowed():
+        raise CutoverClosed()
     programme = IdProgramme.objects.select_related("makerspace").filter(
         pk=programme_id, makerspace_id=makerspace_id).first()
     if programme is None:
         return {}
-    counts = {"sent": 0, "daily_cap": 0, "failed": 0, "skipped": 0}
+    counts = {"sent": 0, "daily_cap": 0, "failed": 0, "skipped": 0, "unconfirmed": 0}
     for card_id in card_ids:
         try:
             outcome = _send_invite(makerspace_id, programme_id, card_id)
+        except SourceMigrationGateError:
+            raise  # paused: the job resumes with this card, and each mail row says what already left
         except Exception:
             logger.warning("id_programme_invite_failed", extra={"programme_id": programme_id, "card_id": card_id})
             outcome = "failed"
         counts[outcome] += 1
     audit.record(None, "id_programme.invites_processed", makerspace=programme.makerspace, target=programme,
                  meta={"programme_id": programme_id, "import_id": import_id, "sent": counts["sent"],
-                       "daily_cap": counts["daily_cap"], "failed": counts["failed"], "skipped": counts["skipped"]})
+                       "daily_cap": counts["daily_cap"], "failed": counts["failed"], "skipped": counts["skipped"],
+                       "unconfirmed": counts["unconfirmed"]})
     return counts
 
 
-@transaction.atomic
 def _send_invite(makerspace_id, programme_id, card_id):
+    """Claim under the locks and commit; then send with no lock held. The mail row keeps what happened."""
+    claimed = _claim_invite(makerspace_id, programme_id, card_id)
+    return claimed if isinstance(claimed, str) else _deliver_invite(claimed)
+
+
+@transaction.atomic
+def _claim_invite(makerspace_id, programme_id, card_id):
+    """The mail row to deliver, or the outcome when nothing is to be sent.
+
+    A resumed job meets the row of its first run: one still waiting never left and goes now, any other
+    already has its answer. So a crash neither sends an invite twice nor loses it."""
     from apps.card_designs.switches import programmes_on
+    from apps.integrations.dispatch_outbox import dispatch_email
     from apps.integrations.models import EmailLog
     from apps.makerspaces.local_time import local_day_bounds, to_local
     from apps.makerspaces.servability import is_servable
@@ -66,7 +87,7 @@ def _send_invite(makerspace_id, programme_id, card_id):
 
     assert_write_allowed(makerspace_id)
 
-    # Serialize quota admission and delivery for one programme. Only the worker can hold this lock during SMTP.
+    # Serialize quota admission for one programme.
     # The mail's quota needs the space at full strength, and a weaker lock cannot be upgraded afterwards.
     enter_pii_fence((makerspace_id,))
     lock_makerspaces((makerspace_id,), role="write", serialize=True, for_pii=True)
@@ -74,17 +95,71 @@ def _send_invite(makerspace_id, programme_id, card_id):
         "makerspace", "organization").filter(pk=programme_id, makerspace_id=makerspace_id).first()
     if programme is None or not is_servable(programme.makerspace) or not programmes_on(programme.makerspace):
         return "skipped"
+    mails = EmailLog.objects.filter(makerspace_id=makerspace_id, source_kind=SOURCE_KIND, source_id=programme_id)
+    earlier = mails.select_for_update(of=("self",)).filter(source_metadata__card_id=card_id).exclude(
+        status=EmailLog.Status.SKIPPED).order_by("-pk").first()
+    if earlier is not None:
+        _settle_broken_off(earlier)
+        return earlier if earlier.status == EmailLog.Status.PENDING else _outcome(earlier)
     card = IdProgrammeCard.objects.select_for_update().filter(
         pk=card_id, programme=programme, makerspace_id=makerspace_id, user__isnull=True, invite_digest="").first()
     if card is None or not card.email or card.status in ("revoked", "rejected"):
         return "skipped"
     space = programme.makerspace
     start, end = local_day_bounds(space, to_local(space, timezone.now()).date())
-    used = EmailLog.objects.filter(makerspace=space, source_kind=SOURCE_KIND, source_id=programme_id,
-                                   created_at__gte=start, created_at__lt=end).count()
-    if used >= programme.email_daily_cap:
+    if mails.filter(created_at__gte=start, created_at__lt=end).count() >= programme.email_daily_cap:
         return "daily_cap"
-    return _deliver_invite(programme, card)
+    # The text holds the secret, so it is written by ``_may_send`` at delivery and never stored.
+    log = dispatch_email(to_email=card.email, subject=_invite_subject(programme), text_body="", makerspace=space,
+                         stream="membership", event="programme_invite", audience="requester",
+                         persist_body=False, sync=True, reserve_only=True, source_kind=SOURCE_KIND,
+                         source_id=programme.pk, source_metadata={"card_id": card.pk})
+    if log is None:
+        return "failed"
+    return log if log.status == EmailLog.Status.PENDING else _outcome(log)
+
+
+def _settle_broken_off(log):
+    """Its worker stopped while the mail server was answering: show "not confirmed" instead of "sending" for ever."""
+    from apps.integrations.delivery_lease import new_token
+    from apps.integrations.services import sending_claim_is_stale
+
+    if log.status == "sending" and sending_claim_is_stale(log):
+        log.status, log.lease_token = "failed", new_token()  # the new token shuts out a worker that wakes up late
+        note_acceptance(log, refused=False)
+        log.save(update_fields=["status", "error", "lease_token", "source_metadata", "updated_at"])
+
+
+def _deliver_invite(log):
+    """One attempt with no lock held. ``_may_send`` checks the card and the space again just before it."""
+    from apps.integrations.dispatch import _deliver
+    from apps.integrations.tasks import _claim_log
+
+    claimed = _claim_log(log.pk)
+    if claimed is not None:
+        claimed._timing_ineligible = True  # an invite does not wait for quiet hours
+        try:
+            _deliver(claimed)
+        except Exception:
+            logger.warning("id_programme_invite_interrupted", extra={"email_log_id": log.pk})
+    log.refresh_from_db()
+    return _outcome(log)
+
+
+def _outcome(log):
+    """What the mail row proves. An attempt with no answer may have arrived, so it is never called failed."""
+    if log.status in ("sent", "pending"):  # pending: put off by the mail allowance, which sends it later
+        return "sent"
+    if log.status == "skipped":
+        return "skipped"
+    return "unconfirmed" if only_a_person_may_repeat(log) else "failed"
+
+
+def _invite_subject(programme):
+    from config.locale_resolution import override_for
+
+    with override_for(makerspace=programme.makerspace):
+        return gettext('Your {name} card from {name2}').format(name=programme.name, name2=programme.organization.name)
 
 
 def _invite_message(programme, card):
@@ -102,29 +177,14 @@ def _invite_message(programme, card):
                 "Sign in (or create your account) with this email address and open:\n%(link)s\n\n"
                 "Your card appears under My cards once you accept."
             ) % {"name": card.name, "org": programme.organization.name, "programme": programme.name, "link": link}
-        subject = gettext('Your {name} card from {name2}').format(name=programme.name, name2=programme.organization.name)
-    return subject, body, token
-
-
-def _deliver_invite(programme, card):
-    from apps.integrations.dispatch_outbox import dispatch_email
-    from apps.integrations.transient_mail import accepted
-
-    subject, body, token = _invite_message(programme, card)
-    log = dispatch_email(to_email=card.email, subject=subject, text_body=body, makerspace=programme.makerspace,
-                         stream="membership", event="programme_invite", audience="requester",
-                         persist_body=False, sync=True, source_kind=SOURCE_KIND, source_id=programme.pk,
-                         source_metadata={"card_id": card.pk})
-    if not accepted(log):
-        return "failed"
-    IdProgrammeCard.objects.filter(pk=card.pk).update(invite_digest=_digest(token))
-    return "sent"
+    return _invite_subject(programme), body, token
 
 
 def register():
     from apps.integrations.delivery_sources import DeliverySource, register as register_source
 
-    register_source(SOURCE_KIND, DeliverySource(_may_send, digestible=False, retry=_refuse_superseded))
+    register_source(SOURCE_KIND, DeliverySource(
+        _may_send, digestible=False, retry=_refuse_superseded, ask_before_repeat=True))
 
 
 def _superseded(log):
@@ -153,7 +213,7 @@ def _may_send(log):
         user__isnull=True, status__in=("pending", "approved")).first()
     if card is None or not is_servable(card.programme.makerspace) or not programmes_on(card.programme.makerspace):
         return False
-    if log.text_body:  # the first delivery: the copy is in memory or came from its sealed task
+    if log.text_body:  # a copy that is still in memory or came from its sealed task
         return True
     if _superseded(log) or (card.email or "").strip().lower() != (log.to_email or "").strip().lower():
         return False

@@ -10,6 +10,7 @@ class DeliverySource:
     finished: Callable = lambda log: None
     digestible: bool = True
     retry: Callable = lambda log, actor: None
+    ask_before_repeat: bool = False  # only a person sends again what may already have arrived (decision 2257)
 
 
 SOURCES = {}
@@ -29,6 +30,11 @@ def has_retry_content(log):
     # Registered sources rebuild content and recheck live authority at delivery.
     # Redacted credential mail has no source and must remain unretriable.
     return bool(log.text_body or log.html_body or SOURCES.get(log.source_kind))
+
+
+def asks_before_repeat(log):
+    source = SOURCES.get(getattr(log, "source_kind", ""))
+    return bool(source and source.ask_before_repeat)
 
 
 def digestible(log):

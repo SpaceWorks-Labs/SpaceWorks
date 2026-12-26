@@ -34432,3 +34432,6 @@ msgstr ""
 #, python-format
 msgid "It works once and expires in %(hours)s hours. Never share it."
 msgstr ""
+
+msgid "The server is busy with another change. Try again in a moment."
+msgstr ""

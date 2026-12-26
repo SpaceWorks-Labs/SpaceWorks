@@ -6,6 +6,7 @@ from rest_framework.views import exception_handler
 from drf_spectacular.utils import extend_schema_serializer
 
 from apps.accounts.tenant_refusal import outsider_refusal
+from apps.hardware_requests.busy_refusal import busy_refusal
 from apps.hardware_requests.exception_codes import add_error_code, bare_lookup_miss
 
 from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
@@ -273,4 +274,4 @@ def workflow_exception_handler(exc, context):
                 body["request_id"] = get_request_id()  # the reference the person can quote to support
             return outsider_refusal(Response(body, status=status_code), context)
 
-    return None
+    return busy_refusal(exc)

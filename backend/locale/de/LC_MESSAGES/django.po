@@ -38568,3 +38568,6 @@ msgstr "Anmelden"
 msgid "It works once and expires in %(hours)s hours. Never share it."
 msgstr ""
 "Er funktioniert einmal und läuft in %(hours)s Stunden ab. Gib ihn nie weiter."
+
+msgid "The server is busy with another change. Try again in a moment."
+msgstr "Der Server verarbeitet gerade eine andere Änderung. Versuchen Sie es gleich noch einmal."

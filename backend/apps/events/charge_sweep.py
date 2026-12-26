@@ -7,6 +7,7 @@ never raised. Every step reads the state again, so whoever was faster leaves it 
 from django.db import transaction
 from django.db.models import Q
 
+from apps.audit.constants import EVENT_TEAM_PAYMENT_DUE_ACTION
 from apps.audit.models import AuditLog
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 from apps.payments.models import Payment
@@ -15,7 +16,7 @@ from .models import Event, EventRegistration
 
 #: Written in the transaction that makes a team owe its fee. Only such a team is charged by the sweep: a fee or
 #: a switch turned on later never charges teams by itself (staff still can, "raise charge now").
-TEAM_DUE = "event.team.payment_due"
+TEAM_DUE = EVENT_TEAM_PAYMENT_DUE_ACTION
 
 
 def missed_steps(space, *, since):

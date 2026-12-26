@@ -11,6 +11,8 @@ There is no per-member mode. With `events.paid_teams` off nothing is charged and
 """
 
 from django.db import transaction
+
+from apps.audit.constants import EVENT_TEAM_PAYMENT_DUE_ACTION
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 CLOSED_COHORT = ("rejected", "declined", "expired", "withdrawn")
@@ -187,9 +189,8 @@ def _cohort_saved(sender, instance, **kwargs):
 def _mark_due(team):
     """Stored with the change, so the refund sweep can raise a charge the hook below failed to raise."""
     from apps.audit.services import record
-    from apps.events.charge_sweep import TEAM_DUE
     if team_fee(team.event):
-        record(None, TEAM_DUE, makerspace=team.event.makerspace, target=team, meta={"event_id": team.event_id})
+        record(None, EVENT_TEAM_PAYMENT_DUE_ACTION, makerspace=team.event.makerspace, target=team, meta={"event_id": team.event_id})
 
 
 def _apply(team_id, *, close, actor=None):

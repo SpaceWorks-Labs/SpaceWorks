@@ -128,10 +128,15 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 
 ## Security, resilience and sign-in
 
-- **Security review fixes.** An independent review of the 1.0.0 work found no critical issues. Every finding, high to low, is fixed: profile and directory privacy and the protection of minors; protection against server-side request forgery on Anthias, webhook and image-adapter calls (the connection is pinned to the checked address); display link secrets kept out of logs; stored adapter recordings now really deleted; uploads always land on the staging key first; machine access grants scoped to one space; machine scope and PIN attempt budgets on adapter routes; usernames no longer revealing which accounts exist; and several smaller hardening changes. See the [security summary](security-summary-0.12.0.md).
-- **Rate limits.** A generous deployment-wide ceiling now covers every route without its own limit (per account, per device or per client IP), and profile lookups, username checks, display claims, Anthias tests and adapter routes have their own. Every rate has an environment variable; see the [environment reference](environment-reference-delivery.md).
+- **Security fixes.** This release fixes security issues found in reviews of the code. Everybody on an earlier version should
+  update. Details follow after servers have had time to update. Report a suspected problem privately, as
+  [SECURITY.md](../.github/SECURITY.md) describes.
+- **Rate limits.** A deployment-wide ceiling (`THROTTLE_DEPLOYMENT_*`) and the other rates can each be set with an
+  environment variable; check them against your integrations. See the [environment
+  reference](environment-reference-delivery.md).
 - **Redis.** Installs use Redis by default, bundled (pinned to a patch release, with a persistent append-only volume and a memory cap that never evicts the job queue) or external; a small install can still choose "no Redis" (scheduled jobs run from cron) as an explicit opt-in. If Redis goes down the API stays up: rate-limit counters fall back to per-process memory, and single-use security checks refuse with a retry instead of passing. TLS (`rediss://`) is verified. See [Redis](architecture/redis.md).
-- **Sign-in methods.** One guide lists every method with its switch, throttle and lockout rules: [Sign-in methods](guide/sign-in-methods.md). Removing someone's last way to sign in (passkey, phone, social) is refused, linked identity providers are locked once linked, and claim codes sit behind the login IP guard.
+- **Sign-in methods.** One guide lists every method with its switch, throttle and lockout rules: [Sign-in
+  methods](guide/sign-in-methods.md).
 
 ## Notifications, refusals and money tracking
 

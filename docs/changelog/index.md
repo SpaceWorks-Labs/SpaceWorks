@@ -36,7 +36,10 @@ The first published release after 0.9.3. It also carries everything prepared for
 - **Machines.** Machine service covers every machine type (the Printing module is folded into it), with per-type consumable profiles, an "Add a machine type" setup, machine use logged with an event and a shelf pointer for staff. See [Machine consumables](../how-to/machine-consumables.md) and [Use a shelf pointer](../how-to/shelf-pointer.md).
 - **Display screens and Anthias.** Choose the panels each screen shows and run them on an Anthias player. See [Anthias](../how-to/anthias.md).
 - **Card Studio.** Rulers, print-ready PDF, more barcodes, version compare and a background-eraser opt-out. See [Design cards and certificates](../how-to/design-cards-and-certificates.md).
-- **Security and resilience.** Every finding of the 1.0.0 security reviews is fixed, rate limits cover every route, and Redis is pinned and survives an outage. See [Redis](../architecture/redis.md) and [Sign-in methods](../guide/sign-in-methods.md).
+- **Security and resilience.** This release fixes security issues found in reviews of the code. Everybody on an earlier version should
+  update. Details follow after servers have had time to update. Report a suspected problem privately, as
+  [SECURITY.md](../../.github/SECURITY.md) describes.
+  Redis is pinned and survives an outage. See [Redis](../architecture/redis.md).
 - **German, and help for every role.** Use the app in English or German, with a language switcher and a default per space. Text that has no German yet shows in English. See [Languages and translations](../i18n.md).
 
 **Upgrading notes**

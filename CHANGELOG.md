@@ -58,10 +58,10 @@ registry (no installation used it). A single-box install must move to standard c
   solid black dark theme.
 - **Front page changes** — the "Find a space near you" section is removed (the Spaces link and `/spaces` stay); the
   native Android and iOS apps are in development, with no release to download yet; each module has a `/features/<module>` page.
-- **Security review fixes** — every finding of the independent reviews fixed: profile and directory privacy, minors,
-  pinned outbound transport, display secrets out of logs, adapter recording deletion, staging-key presigns, per-space
-  machine access grants, PIN budgets, `card_qr` needs the member PIN, append-only adapter logs (`devices.0013`),
-  deployment-wide rate limits (`THROTTLE_DEPLOYMENT_*`). See the [security summary](docs/security-summary-0.12.0.md).
+- **Security fixes** — this release fixes security issues found in reviews of the code. Everybody on an earlier version should
+  update. Details follow after servers have had time to update. Report a suspected problem privately, as
+  [SECURITY.md](.github/SECURITY.md) describes.
+  New deployment-wide rate limits can be set with `THROTTLE_DEPLOYMENT_*`.
 - **Notifications everywhere** — hosting invoices to space managers, `card_issued` for staff-issued cards, refund approval announced only after the provider accepts, no self-notification of a maker-checker action, mandatory security mail with no opt-out, per-member quiet hours and event choices, failure alerts with an operator-set cooldown and escalation, quota warnings at 80% and 100%, operator-editable operational wording ([notes](docs/release-1.0.0.md#notifications-refusals-and-money-tracking)).
 - **Consistent refusals and Retry** — staff without the action get 403, no-standing callers 404, disallowed state changes `409 invalid_transition`, storage outages `503 storage_unavailable`; Retry is offered only after a 5xx, a 429 or no response.
 - **Events runtime fence** — every events route, native view and task is admitted per tenant, event and subject before any personal data is decrypted (`500 events_admission_required` otherwise).

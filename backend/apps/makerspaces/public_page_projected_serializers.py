@@ -48,6 +48,7 @@ class EventCard(s.Serializer):
     starts_at = s.DateTimeField()
     ends_at = s.DateTimeField()
     event_url = s.CharField()
+    timezone = s.CharField(help_text="The event's own time zone (IANA name).")
 
 
 class PublicUpcoming(Titled):

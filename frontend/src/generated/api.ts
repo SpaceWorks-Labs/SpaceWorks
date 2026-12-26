@@ -11861,6 +11861,7 @@ export type EventCard = {
   "starts_at": string;
   "ends_at": string;
   "event_url": string;
+  "timezone": string;
 };
 
 export type EventCardRoleEnum = "attendee" | "speaker" | "mentor" | "judge" | "volunteer" | "crew" | "organiser";

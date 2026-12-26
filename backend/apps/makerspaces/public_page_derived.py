@@ -26,7 +26,7 @@ def event_cards(kind, owner, *, page=1):
     if offset >= count:
         return [], count
     from .public_page_access import canonical_origin
-    return [{"title": row.title, "starts_at": row.starts_at, "ends_at": row.ends_at,
+    return [{"title": row.title, "starts_at": row.starts_at, "ends_at": row.ends_at, "timezone": row.timezone_name,
              "event_url": f"{canonical_origin(row.makerspace)}/e/{row.public_token}"}
             for row in rows[offset:offset + 24]], count
 
@@ -77,6 +77,7 @@ def derived_payload(kind, owner, key, payload, *, request=None):
         base = f"/api/v1/public/organizations/{owner.slug}/events/"
         return {"title": title, "upcoming": {"count": upcoming.count() if upcoming is not None else 0,
                 "results": [{"title": row.title, "starts_at": row.starts_at, "ends_at": row.ends_at,
+                             "timezone": row.timezone_name,
                              "event_url": f"{canonical_origin(row.makerspace)}/e/{row.public_token}"}
                             for row in (upcoming[:24] if upcoming is not None else [])], "collection_url": base + "?period=upcoming"},
                 "past": {"count": past.count() if past is not None else 0,

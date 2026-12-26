@@ -405548,12 +405548,17 @@
                     },
                     "event_url": {
                         "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string",
+                        "description": "The event's own time zone (IANA name)."
                     }
                 },
                 "required": [
                     "ends_at",
                     "event_url",
                     "starts_at",
+                    "timezone",
                     "title"
                 ]
             },

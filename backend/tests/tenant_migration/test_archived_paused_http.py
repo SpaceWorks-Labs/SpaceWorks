@@ -24,6 +24,7 @@ from tests.apiclients.test_staff_reads_lane_f import issue, read
 from tests.devices.adapter_named_mfin import call
 from tests.parity_0120.adapter_api.adapter_case import adapter_case
 from tests.r2_superadmin_local.helpers import api, manager, member, space, superadmin
+from tests.stage4.helpers import bearer_client
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -92,18 +93,31 @@ def test_a_signed_out_unsubscribe_finds_no_space():
     assert (list(NotificationPreference.objects.values()), _writes()) == before
 
 
+def _create_category(client, space_id, slug):
+    return client.post(reverse("admin-categories", args=[space_id]), {"name": slug, "slug": slug}, format="json")
+
+
 @pytest.mark.parametrize("who", ["superadmin", "staff"])
-def test_the_admin_api_refuses_the_superadmin_and_the_staff_member(who):
+def test_the_admin_api_answers_the_superadmin_and_the_staff_member_as_for_no_space(who):
+    """Decision 1672. Real bearer tokens: force_authenticate would skip the surface rules that conceal.
+
+    Staff: the gate's pause refusal is replayed, the archived space fails route admission (no staff role
+    there), so the missing-space answer is used. Superadmin: admitted past the pause, but the space lookup
+    in gate_local_space leaves archived spaces out, which is a 404 as well.
+    """
     lab = space(f"closed-{who}")
-    actor = superadmin("closed-root") if who == "superadmin" else manager(lab)
+    client = bearer_client(superadmin("closed-root") if who == "superadmin" else manager(lab), recent=True)
+    opened = _create_category(client, lab.pk, "before")
+    assert opened.status_code == 201, opened.content
     _close(lab)
     before = _writes()
 
-    response = api(actor).post(reverse("admin-categories", args=[lab.pk]),
-                               {"name": "Tools", "slug": "tools"}, format="json")
+    response = _create_category(client, lab.pk, "tools")
+    missing = _create_category(client, lab.pk + 1000, "tools")
 
-    assert response.status_code in (403, 404, 423), response.content
-    assert not Category.objects.filter(makerspace=lab).exists() and _writes() == before
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
+    assert (response.status_code, response.content) == (missing.status_code, missing.content)
+    assert list(Category.objects.values_list("slug", flat=True)) == ["before"] and _writes() == before
 
 
 def test_an_app_token_with_its_own_scope_is_refused(settings):

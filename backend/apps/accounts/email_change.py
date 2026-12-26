@@ -166,7 +166,7 @@ def confirm(user, token, request):
     with transaction.atomic():
         # Shared credential lock order: revoke before taking the account row.
         revoke_sessions_only(user, reason="account.email_changed", actor=user)
-        locked = User.objects.select_for_update().get(pk=user.pk)
+        locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)  # the lock the revocation took
         _require_own_account(locked)
         if (not locked.is_active or locked.deletion_requested_at is not None
                 or not constant_time_compare(proof, _proof(locked, locked.credential_generation - 1))):

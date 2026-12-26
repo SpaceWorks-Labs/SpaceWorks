@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.core.lock_order import lock_makerspace_rows
 from apps.audit.services import record
 from .models_storage_reservations import StorageQuotaReservation as Reservation
+from .purge_object_receipts import bytes_are_back
 from .purge_object_references import held_objects
 
 # Owner decision O2 (line-spaces-03-r2): receipts re-check every 360 minutes; a failed or
@@ -19,18 +20,25 @@ RECHECK_MINUTES = 360
 FAILURE_BACKOFF_MINUTES = 720
 
 
-def cleanup_upload(reservation_id, *, now=None, cancel=False):
-    """Claim in a short transaction, delete with no row lock held, then record the result under the lock."""
+def cleanup_upload(reservation_id, *, now=None, cancel=False, held=None):
+    """Claim in a short transaction, delete with no row lock held, then record the result under the lock.
+
+    ``held``: the sweep's one answer for all receipts of purged spaces. It is enough for a recheck without bytes.
+    """
     from apps.evidence import storage
     from apps.object_storage import delete_all_versions
 
     now = now or timezone.now()
-    claim = _claim_upload(reservation_id, now=now, cancel=cancel)
+    claim = _claim_upload(reservation_id, now=now, cancel=cancel, held=held)
     if claim is None:
         return False
     row, version, keys = claim
     try:
         client = storage._client()
+        if held is not None and row.released:
+            # Somebody can have put a file and its row back after that answer, as a space restore does.
+            back = {file for file in keys if bytes_are_back(client, *file)}
+            keys = keys - held_objects(back) if back else keys
         for bucket, key in sorted(keys):
             if not delete_all_versions(client, bucket=bucket, key=key).absence_confirmed:
                 raise storage.StorageUnavailable("Upload deletion was not confirmed.")
@@ -42,7 +50,7 @@ def cleanup_upload(reservation_id, *, now=None, cancel=False):
 
 
 @transaction.atomic
-def _claim_upload(reservation_id, *, now, cancel):
+def _claim_upload(reservation_id, *, now, cancel, held=None):
     from django.conf import settings
     from apps.evidence import storage
     from apps.evidence.models import EvidencePhoto, EvidenceObjectRetentionState, EvidenceUploadFinalization
@@ -84,7 +92,8 @@ def _claim_upload(reservation_id, *, now, cancel):
     if space is None:
         # The space was purged. Its receipt still names files that somebody else may use: a person's picture, for example,
         # keeps the key of the space it was uploaded through. Those stay; the next recheck asks again.
-        keys -= held_objects(keys)
+        # A first delete always takes bytes, so it never uses the older answer for the whole sweep.
+        keys -= held if held is not None and row.released else held_objects(keys)
     if photo is not None and not row.converted:
         # Committed before any byte is deleted. Same photo -> finalization -> retention lock order as
         # attachment; the retained sidecar fences a crashed promoter's late completion and every later

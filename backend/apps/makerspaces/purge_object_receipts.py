@@ -1,4 +1,4 @@
-"""Reconcile the exact storage keys retained by committed tenant purges."""
+"""Reconcile the exact storage keys retained by committed tenant purges, and single files whose last row went."""
 
 from datetime import timedelta
 import logging
@@ -18,6 +18,8 @@ from .purge_object_references import ObjectUseUnknown, held_objects
 from .models_storage_reservations import StorageQuotaReservation
 
 logger = logging.getLogger(__name__)
+# The space number of a receipt for single files. It ends once its file is gone; those of a purged space never end.
+NO_SPACE = 0
 
 
 def _one_purge_at_a_time():
@@ -57,6 +59,21 @@ def record_purge_object_receipts(makerspace_id, private_keys, public_keys):
     return len(locators)
 
 
+def record_released_files(*keys, public=False):
+    """Call it in the transaction that takes the last row naming a person's picture (servability-r4 L1).
+
+    The caller still deletes the file after its commit and gives the quota back. If storage refuses that, nothing
+    else would remember the file, so the hourly sweep tries again until it is gone. The few minutes let the caller go first.
+    """
+    bucket = settings.PUBLIC_IMAGE_BUCKET if public else settings.AWS_STORAGE_BUCKET_NAME
+    due = timezone.now() + timedelta(minutes=5)
+    TenantPurgeObjectReceipt.objects.bulk_create([
+        TenantPurgeObjectReceipt(source_makerspace_id_snapshot=NO_SPACE, storage_endpoint=settings.AWS_S3_ENDPOINT_URL or "",
+                                 bucket=bucket, object_key=key, next_reconcile_at=due)
+        for key in sorted({key for key in keys if key})
+    ])
+
+
 def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
     now = now or timezone.now()
     if not DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL).exists():
@@ -74,10 +91,10 @@ def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
         return 0
 
 
-def _bytes_are_back(client, row):
+def bytes_are_back(client, bucket, key):
     """Whether a file that was deleted before is there again. An unclear answer raises, so nothing is deleted."""
     try:
-        client.head_object(Bucket=row.bucket, Key=row.object_key)
+        client.head_object(Bucket=bucket, Key=key)
     except ClientError as exc:
         if is_missing_object(exc):
             return False
@@ -111,7 +128,7 @@ def _reconcile_one(pk, now, *, held):
             raise storage.StorageUnavailable("Purge receipt storage endpoint has changed.")
         client = storage._client()
         try:
-            back = repeat and _bytes_are_back(client, row)
+            back = repeat and bytes_are_back(client, row.bucket, row.object_key)
             if back and held_objects(file):
                 return _keep(row, now)
             # Without bytes a repeat only removes old versions, and a bucket that never kept any has nothing left.
@@ -129,6 +146,9 @@ def _reconcile_one(pk, now, *, held):
         row.next_reconcile_at = now + timedelta(minutes=60)
         row.save(update_fields=["next_reconcile_at"])
         return False
+    if row.source_makerspace_id_snapshot == NO_SPACE:
+        row.delete()
+        return True
     row.next_reconcile_at = now + timedelta(hours=6)
     row.last_reconciled_at = now
     row.save(update_fields=["next_reconcile_at", "last_reconciled_at"])

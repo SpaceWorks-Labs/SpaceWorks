@@ -43,10 +43,14 @@ ONE_ROW = ("The key column is unique on the whole server, or no move copies the 
            "a row or a receipt names. So the one row that names the file, or named it, is the one this function is about.")
 _ONE_ROW = """
 accounts/saved_details/lifecycle.py::run_object_cleanup
+bookings/services_website_assets.py::delete_asset
+bookings/services_website_assets.py::upload_asset
 card_designs/asset_library.py::delete_asset
 card_designs/org_default_home.py::_carry
 data_export/signals.py::release_export_archive.release
 data_export/tasks.py::_purge_expired_job
+devices/services_adapter_artifacts.py::_delete_bytes
+devices/services_adapter_recording.py::_purge_recording
 events/certificates/print_cleanup.py::cleanup_job
 events/certificates/print_custody.py::cleanup_receipt
 events/staged_forms/retention.py::_cleanup_receipt
@@ -84,6 +88,7 @@ backup/managed/staging.py::cleanup
 backup/offsite_client.py::probe
 backup/space_restore_objects.py::restore_objects
 bookings/services_images.py::cleanup_unattached_space_image
+card_designs/assets.py::finalize
 card_designs/cutouts.py::run
 card_designs/job_outputs.py::assemble
 card_designs/job_outputs.py::discard_part
@@ -91,6 +96,7 @@ card_designs/job_outputs.py::discard_parts
 card_designs/photo_cleanup.py::discard
 card_designs/photo_cleanup.py::_delete_consumed_candidate
 card_designs/photo_batch_files.py::consume_file
+card_designs/photos.py::finalize
 card_designs/templates_files.py::_store
 data_export/storage.py::delete_failed_upload
 events/certificate_artwork_storage.py::cleanup_staging
@@ -142,13 +148,35 @@ accounts/profile_photo_storage.py::_delete_detached_photo
 card_designs/erasure.py::erase_card
 card_designs/photos.py::attach_bytes
 card_designs/photos.py::remove
-makerspaces/account_profile_purge.py::purge_account_profile
 makerspaces/member_card_storage.py::_release
 makerspaces/profile_images.py::_release
 """
 
+OWN_ARCHIVE = ("A backup or move file, or its staged copy. Its key holds the number of its own archive, attempt or move, "
+               "no import brings such a row, and the function looks at that one row or made the file itself.")
+_OWN_ARCHIVE = """
+backup/archive_import.py::import_disaster_archive
+backup/archive_reencrypt.py::purge_archive
+backup/archive_reencrypt.py::reencrypt_archive
+backup/artifact_protocol.py::upload_verify_and_promote
+backup/offsite_restore.py::rehydrate_archive
+backup/offsite_retention.py::_prune_if_redundant
+backup/reconciliation.py::_reconcile_artifact_uploads
+backup/reconciliation.py::_reconcile_pending
+backup/reconciliation.py::_tombstone
+backup/restore_control_records.py::rehydrate_control_record
+backup/services_access.py::_purge_archive
+backup/services_archive_failures.py::_fail_archive
+backup/services_archives.py::_complete_archive
+backup/space_extract.py::_register
+tenant_migration/tenant_dump_cleanup.py::cleanup_refused_tenant_dump_artifacts
+tenant_migration/tenant_dump_publication.py::_delete_unpublished
+tenant_migration/tenant_dump_publication.py::_discard_failed_registration
+"""
+
 NO_QUESTION = {name: reason for names, reason in (
     (_LOW_LEVEL, LOW_LEVEL), (_ONE_ROW, ONE_ROW), (_JUST_MADE, JUST_MADE), (_OWN_PICTURE, OWN_PICTURE),
+    (_OWN_ARCHIVE, OWN_ARCHIVE),
 ) for name in names.split()} | {
     "card_designs/cutouts.py::release_deleted._release":
         "Also runs when a purge takes the row. No move or import copies a cut-out, so its random key has one row.",
@@ -179,6 +207,5 @@ NO_QUESTION = {name: reason for names, reason in (
         "A living space deletes one module: its own pictures. without_account_held takes out those a person still shows.",
     "makerspaces/public_page_asset_cleanup.py::clean_object":
         "_has_asset looks at every column that can hold such a key, in all spaces, under the lock right before the delete.",
-    "makerspaces/storage_reservation_uploads.py::cleanup_upload": "_claim_upload asks, and hands over only the free keys.",
     "tenant_migration/object_import.py::rollback_import_objects": "_named_by_another_import asks for the same key.",
 }

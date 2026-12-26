@@ -19,6 +19,7 @@ from apps.core.ascii_int import ascii_int
 from apps.core.lock_order import lock_makerspace_rows
 from apps.inventory import public_image_storage
 from apps.makerspaces import limits
+from apps.makerspaces.purge_object_receipts import record_released_files
 
 IMAGE_KIND = "member"
 # [auto, 243] A membership-less account has no home space to mint `member/<space_id>/...` in, so its
@@ -63,6 +64,7 @@ def home_space(user):
 
 
 def _release(old_key):
+    record_released_files(old_key, public=True)
     old_space = space_for_key(old_key)
     if old_space is not None:
         public_image_storage.release_public_image_on_commit(old_space, old_key)

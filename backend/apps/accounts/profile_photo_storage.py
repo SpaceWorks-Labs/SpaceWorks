@@ -18,6 +18,7 @@ from apps.accounts.models_profile_photo import AccountProfilePhoto
 from apps.audit import services as audit
 from apps.evidence import storage
 from apps.maker_formats import normalise_declared_mime
+from apps.makerspaces.purge_object_receipts import record_released_files
 
 # Decision 2099: the consent text version the web shows (`photoConsentVersion.ts`). A new text is a new version, added
 # here before any client sends it; an unknown version is refused, never stored. The earlier label `2026-11` names
@@ -113,6 +114,7 @@ def finalize(user, *, object_key, consent, crop=None, consent_version=PROFILE_PH
         existing.save()
         photo = existing
     if old_key:
+        record_released_files(old_key)
         transaction.on_commit(lambda: _delete_detached_photo(user.pk, old_key), robust=True)
     audit.record(user, "account.profile_photo_updated", target=user, meta={
         "replaced": bool(old_key), "consent_version": consent_version, "consent_locale": consent_locale})
@@ -126,6 +128,7 @@ def remove(user, *, audit_removal=True):
         return False
     key = photo.object_key
     photo.delete()
+    record_released_files(key)
     transaction.on_commit(lambda: _delete_detached_photo(user.pk, key), robust=True)
     if audit_removal:
         audit.record(user, "account.profile_photo_removed", target=user, meta={})

@@ -8,10 +8,12 @@ APPS_DIR = Path(apps.makerspaces.__file__).resolve().parent.parent
 # The functions that remove bytes, by name. `release_public_image_on_commit` is not here: what it schedules is, and
 # that asks again under the space's lock.
 DELETES = frozenset({
-    "delete_all_versions", "delete_exact_key", "delete_keys", "delete_object", "delete_object_strict", "delete_objects",
-    "delete_owned_prefix", "delete_public_image", "delete_quietly", "delete_receipt_keys", "delete_report_object",
-    "purge_object", "release_public_image",
+    "delete_all_versions", "delete_archive", "delete_archive_prefix", "delete_exact_key", "delete_keys", "delete_object", "delete_object_strict", "delete_objects",
+    "delete_owned_prefix", "delete_public_image", "delete_quietly", "delete_receipt_keys", "delete_remote",
+    "delete_report_object", "discard_staging_on_commit", "purge_object", "purge_upload", "release_public_image",
 })
+# Too common to stand alone: {name: how the module or object before it ends}.
+AFTER_A_STORE = {"delete": ("storage", "store"), "release": ("website_assets",)}
 
 
 def _bare_deletes(tree):
@@ -27,7 +29,7 @@ def _names_a_delete(node, bare):
     if not isinstance(node, ast.Attribute):
         return False
     owner = getattr(node.value, "id", getattr(node.value, "attr", ""))
-    return node.attr in DELETES or node.attr == "delete" and owner.endswith(("storage", "store"))
+    return node.attr in DELETES or owner.endswith(AFTER_A_STORE.get(node.attr, ()))
 
 
 def _calls(node):

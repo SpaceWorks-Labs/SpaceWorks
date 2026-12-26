@@ -10,6 +10,8 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.audit import services as audit
+from apps.makerspaces.limits_usage import add_storage, free_storage
+from apps.makerspaces.purge_object_receipts import record_released_files
 
 from .holders import spec_for
 from .cutout_variants import input_mime, may_send_photo, photo_variant_bytes
@@ -174,7 +176,6 @@ def timed_out(cutout_id):
 
 def run(cutout_id):
     """Run one attempt and return the retry delay in seconds, if any."""
-    from apps.makerspaces.limits_usage import add_storage, free_storage
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     pending = CardPhotoCutout.objects.filter(pk=cutout_id).first()
     if pending is None or not cutout_on(pending.makerspace, pending.holder_kind):
@@ -216,6 +217,7 @@ def run(cutout_id):
         fresh = _live(row.pk, locked=True, attempt=row.attempts)
         card = getattr(fresh, kind) if fresh else None
         if fresh is None or card is None or fresh.source_key != _current_key(kind, card):
+            record_released_files(key)
             transaction.on_commit(lambda: (delete_quietly(key), free_storage(space, len(png))))
             return None
         fresh.state, fresh.cutout_key, fresh.content_type = CardPhotoCutout.State.DONE, key, "image/png"
@@ -270,15 +272,15 @@ def purge_for_card(kind, card):
 
 def release_deleted(instance, **_kwargs):
     """post_delete on CardPhotoCutout (also fires on card, account and tenant purge cascades)."""
-    from apps.makerspaces.limits_usage import free_storage
     key, size, space_id = instance.cutout_key, instance.size_bytes, instance.makerspace_id
     if not key:
         return
+    record_released_files(key)
+
     def _release():
         from apps.makerspaces.models import Makerspace
         delete_quietly(key)
-        space = Makerspace.objects.filter(pk=space_id).first()
-        if space is not None:
+        if space := Makerspace.objects.filter(pk=space_id).first():
             free_storage(space, size)
     transaction.on_commit(_release)
 

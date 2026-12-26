@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_upload_size
+from apps.makerspaces.purge_object_receipts import record_released_files
 
 from .images import MAX_UPLOAD_BYTES, normalise
 from .models import CardPhotoRequest
@@ -104,6 +105,7 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
             audit.record(actor, "event_card.photo_updated", makerspace=row.makerspace, target=row,
                          meta={"card_id": row.pk, "consent_version": consent_version, "consent_locale": consent_locale})
         if old_key:
+            record_released_files(old_key)
             transaction.on_commit(lambda: (delete_quietly(old_key), free_storage(row.makerspace, old_size)))
     return row
 
@@ -168,6 +170,7 @@ def remove(actor, kind, card):
                                  "photo_consent_version", "updated_at"])
         from .cutouts import purge_for_card
         purge_for_card(kind, card)  # D314c: the derived cut-out goes with its original
+        record_released_files(key)
         # Bucket delete is an outbound call: run it after commit so the holder lock is not held across it.
         transaction.on_commit(lambda: delete_quietly(key))
         free_storage(card.makerspace, size)

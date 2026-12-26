@@ -97,9 +97,6 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.machines.type_documents.attach": "Runs inside the tenant-resolved machine type setup route.",
     "apps.machines.type_documents.presign": "Runs inside the tenant-resolved machine type setup route.",
     "apps.machines.type_documents.remove": "Runs inside the tenant-resolved machine type setup route.",
-    "apps.makerspaces.account_profile_purge.purge_account_profile": (
-        "Account-level purge of one person's own profile images; the account is global, not tenant-owned."
-    ),
     "apps.makerspaces.member_card_storage._write_photo": "Reached only through the member-card photo route and the join-photo copy, both tenant-resolved.",
     "apps.makerspaces.membership_join_fields.apply_join_photo": "Runs after commit inside the tenant-resolved join and card-issue routes.",
     "apps.makerspaces.membership_join_fields.presign_join_photo": "Called by the tenant-resolved admission route.",

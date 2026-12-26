@@ -19,6 +19,7 @@ from apps.evidence import storage
 from apps.makerspaces.limits_usage import add_storage, free_storage
 from apps.makerspaces import member_card_photo_review as photo_review
 from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_upload_size
+from apps.makerspaces.purge_object_receipts import record_released_files
 
 # Decision 2099: the consent text version the web shows (`photoConsentVersion.ts`); an unknown version is refused,
 # an absent one (mobile, older clients) records this one. The earlier label `2026-09` names the same wording.
@@ -104,6 +105,7 @@ def finalize_photo(actor, card, *, object_key, content_type, consent, source="up
         ]
     )
     if old_key:
+        record_released_files(old_key)
         transaction.on_commit(lambda: _release(card.makerspace, old_key, old_size))
     from apps.card_designs.photos import resolve_requests
     resolve_requests("member_card", card)
@@ -150,6 +152,7 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None):
         card.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes",
                                  "photo_consent_at", "photo_consent_version", *review_fields, "updated_at"])
         if old_key:
+            record_released_files(old_key)
             transaction.on_commit(lambda: _release(card.makerspace, old_key, old_size))
         audit.record(actor, "member_card.photo_updated", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
         return card
@@ -191,6 +194,7 @@ def delete_photo(card):
         lock_makerspace(card.makerspace_id, role="write", no_key=True)
         from apps.card_designs.cutouts import purge_for_card
         purge_for_card("member_card", card)  # D314c: the derived cut-out goes with its original
+        record_released_files(card.photo_object_key)
         _release(card.makerspace, card.photo_object_key, card.photo_size_bytes or 0)
 
 

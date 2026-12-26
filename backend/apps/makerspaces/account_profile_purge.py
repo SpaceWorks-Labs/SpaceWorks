@@ -1,9 +1,6 @@
 """Delete a purged account's global profile and its public images (decision 305)."""
 
-from django.db import transaction
 from django.utils import timezone
-
-from apps.inventory import public_image_storage
 
 from .models_account_profile import AccountProfile, AccountProject
 from .models_profiles import MemberProfile, MemberProject, PublicHandle
@@ -28,13 +25,9 @@ def purge_account_profile(user):
         lock_names(current.handle)
         _retire(current, timezone.now())
         current.delete()
-    for key in keys - {""}:
-        from .profile_images import space_for_key
-        space = space_for_key(key)  # None for an `account/<user_id>/` key: nothing was charged
-        if space is not None:
-            public_image_storage.release_public_image_on_commit(space, key)
-        else:
-            transaction.on_commit(lambda key=key: public_image_storage.delete_object(key))
+    from .profile_images import _release
+    for key in sorted(keys - {""}):
+        _release(key)
 
 
 def without_account_held(keys):

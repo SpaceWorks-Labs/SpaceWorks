@@ -6,9 +6,10 @@ import pytest
 from django.utils import timezone
 
 from apps.evidence.models import EvidencePhoto
-from apps.makerspaces import purge_object_references, storage_reservation_uploads
+from apps.makerspaces import purge_object_references, storage_reservation_cleanup, storage_reservation_uploads
 from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
 from apps.tenant_rls.context import Binding, bind, current, tenant_context
+from tests.purge_store_helpers import StoreClient
 
 KEY, STAGED = "member/7/face.png", "staging/public-images/member/7/face.png"
 EVERY_FILE = {("files", STAGED), ("pictures", KEY)}
@@ -21,10 +22,10 @@ def claim(monkeypatch, settings):
     settings.AWS_S3_ENDPOINT_URL = "http://store"
     now = timezone.now()
 
-    def run(*, converted=True, space=None):
+    def run(*, converted=True, space=None, released=False, held=None):
         row = StorageQuotaReservation(
             pk=1, makerspace_id=7, object_key=KEY, final_key=KEY, staging_key=STAGED, bucket="files",
-            final_bucket="pictures", storage_endpoint="http://store", size_bytes=1, converted=converted,
+            final_bucket="pictures", storage_endpoint="http://store", size_bytes=1, converted=converted, released=released,
             expires_at=now - timedelta(days=1))
         found = SimpleNamespace(get=lambda **_kw: row)
         nobody = SimpleNamespace(filter=lambda **_kw: SimpleNamespace(first=lambda: None))
@@ -35,7 +36,7 @@ def claim(monkeypatch, settings):
         monkeypatch.setattr(EvidencePhoto, "objects", SimpleNamespace(select_for_update=lambda **_kw: nobody))
         monkeypatch.setattr(storage_reservation_uploads, "lock_makerspace_rows",
                             lambda *_args, **_kw: SimpleNamespace(first=lambda: space))
-        return storage_reservation_uploads._claim_upload.__wrapped__(1, now=now, cancel=False)
+        return storage_reservation_uploads._claim_upload.__wrapped__(1, now=now, cancel=False, held=held)
 
     return run
 
@@ -78,3 +79,44 @@ def test_a_living_space_is_not_asked(claim, monkeypatch):
     monkeypatch.setattr(purge_object_references, "named_query", lambda *_args: pytest.fail("asked"))
     assert claim(space=object())[2] == {("files", STAGED)}
     assert claim(space=object(), converted=False)[2] == EVERY_FILE
+
+
+def test_the_sweep_asks_once_for_all_purged_spaces(monkeypatch, settings):
+    """servability-r4 L2: such receipts never end, and each question reads up to 47 columns."""
+    settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET = "files", "pictures"
+    asked = []
+    monkeypatch.setattr(purge_object_references, "named_query", lambda kind, keys: asked.append(kind) or ["7.png"])
+    monkeypatch.setattr(StorageQuotaReservation, "objects", SimpleNamespace(filter=lambda **_kw: SimpleNamespace(
+        values_list=lambda *_names: [("files", f"staging/{pk}.png", "pictures", f"{pk}.png", f"{pk}.png")
+                                     for pk in range(100)])))
+    assert storage_reservation_cleanup._held_by_others(range(100)) == {("pictures", "7.png"), ("files", "staging/7.png")}
+    assert sorted(asked) == ["private", "public_image"]
+    with bind(Binding(label="broken")):
+        assert storage_reservation_cleanup._held_by_others([1]) is None  # then each receipt asks for itself
+
+
+def test_a_recheck_uses_the_answer_of_the_sweep_and_a_first_delete_does_not(claim, monkeypatch):
+    held = {("pictures", KEY)}
+    monkeypatch.setattr(purge_object_references, "named_query", lambda *_args: pytest.fail("asked"))
+    assert claim(released=True, held=held)[2] == {("files", STAGED)}
+    assert claim(released=True, held=set())[2] == EVERY_FILE
+    _named(monkeypatch, ("public_image", KEY))
+    assert ("pictures", KEY) not in claim(released=False, held=set())[2]
+
+
+@pytest.mark.parametrize("back, named, deleted", [
+    (False, True, EVERY_FILE), (True, True, {("files", STAGED)}), (True, False, EVERY_FILE)])
+def test_a_recheck_asks_again_for_a_file_that_came_back(monkeypatch, settings, back, named, deleted):
+    """Without bytes nothing can be lost, so nothing is asked: only old versions go."""
+    settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET = "files", "pictures"
+    asked, gone = [], set()
+    monkeypatch.setattr(purge_object_references, "named_query", lambda kind, keys: asked.append(kind) or (
+        [KEY] if named and kind == "public_image" else []))
+    monkeypatch.setattr(storage_reservation_uploads, "_claim_upload", lambda *_args, **_kw: (
+        StorageQuotaReservation(pk=1, released=True), "1", set(EVERY_FILE)))
+    monkeypatch.setattr(storage_reservation_uploads, "_finish_upload", lambda *_args: None)
+    monkeypatch.setattr("apps.evidence.storage._client", lambda: StoreClient({("pictures", KEY)} if back else ()))
+    monkeypatch.setattr("apps.object_storage.delete_all_versions", lambda _client, *, bucket, key: (
+        gone.add((bucket, key)), SimpleNamespace(absence_confirmed=True))[1])
+    assert storage_reservation_uploads.cleanup_upload(1, held=set())
+    assert gone == deleted and bool(asked) is back

@@ -13,16 +13,28 @@ from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from apps.audit.services import record
 from .models import Makerspace
 from .models_storage_reservations import StorageQuotaReservation as Reservation
+from .purge_object_references import ObjectUseUnknown, held_objects
 from .storage_reservation_uploads import FAILURE_BACKOFF_MINUTES, RECHECK_MINUTES, cleanup_upload
 
 logger = logging.getLogger(__name__)
 
 
-def cleanup(reservation_id, *, now=None, cancel=False):
+def cleanup(reservation_id, *, now=None, cancel=False, held=None):
     found = Reservation.objects.get(pk=reservation_id)
     if found.object_key.startswith("adapter-artifacts/"):
         return cleanup_artifact(found, now=now)
-    return cleanup_upload(reservation_id, now=now, cancel=cancel)
+    return cleanup_upload(reservation_id, now=now, cancel=cancel, held=held)
+
+
+def _held_by_others(row_ids):
+    """One question for all these receipts of purged spaces: it reads up to 47 columns, and such receipts never end."""
+    rows = Reservation.objects.filter(pk__in=row_ids).values_list(
+        "bucket", "staging_key", "final_bucket", "object_key", "final_key")
+    files = {file for bucket, staged, final, key, other in rows for file in ((bucket, staged), (final, key), (final, other))}
+    try:
+        return held_objects(files) if files else set()
+    except ObjectUseUnknown:
+        return None  # each receipt asks for itself, gets no answer either and backs off
 
 
 RECHECKS_PER_SWEEP = 100
@@ -63,6 +75,9 @@ def sweep(limit=None):
         work = [*found.filter(released=False), *found.filter(released=True)[:RECHECKS_PER_SWEEP]]
     else:
         work = found[:limit]
+    work = list(work)
+    living = set(Makerspace.objects.filter(pk__in={space_id for _row_id, space_id in work}).values_list("pk", flat=True))
+    held = _held_by_others([row_id for row_id, space_id in work if space_id not in living])
     for row_id, space_id in work:
         try:
             if not Makerspace.objects.filter(pk=space_id).exists():
@@ -70,7 +85,7 @@ def sweep(limit=None):
                 # still owns exact-key deletion, retaining its original RLS id.
                 from apps.tenant_rls.context import tenant_context
                 with tenant_context(space_id, label="storage_upload_reservation_cleanup"):
-                    released += _attempt(row_id, now)
+                    released += _attempt(row_id, now, held=held)
                 continue
             with fanout_tenant_write(space_id, operation="public_page_asset_cleanup", counts=counts) as admitted:
                 if not admitted:
@@ -81,10 +96,10 @@ def sweep(limit=None):
     return released
 
 
-def _attempt(row_id, now):
+def _attempt(row_id, now, *, held=None):
     """One cleanup inside the caller's tenant context; a failed or skipped re-delete backs off."""
     try:
-        done = cleanup(row_id)
+        done = cleanup(row_id, held=held)
     except Exception:
         _back_off(row_id, now)
         raise

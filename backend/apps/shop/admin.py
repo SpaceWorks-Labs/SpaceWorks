@@ -32,6 +32,7 @@ class ShopOrderAdmin(ControlRecordAdmin):
     list_select_related = ("makerspace",)
     ordering = ("-created_at",)
     date_hierarchy = "created_at"
+    hidden_fields = ("close_reason",)
     status_label = status_badge("status")
 
 

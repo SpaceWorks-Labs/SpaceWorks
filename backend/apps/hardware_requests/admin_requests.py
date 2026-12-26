@@ -105,7 +105,7 @@ class HardwareRequestAdmin(
     fields = readonly_fields
     inlines = [HardwareRequestItemInline]
     pii_search_model = "hardware_requests.HardwareRequest"
-    pii_extra_fields = ("requester_identity", "requester")
+    pii_extra_fields = ("requester_identity", "requester", "requested_for", "rejection_reason")
     pii_search_fields = ("requester_name", "requester_contact_email")
 
     @admin.display(description=gettext_lazy("Requester"))

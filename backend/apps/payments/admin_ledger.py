@@ -68,6 +68,7 @@ class RefundAdmin(_PaymentChild):
                     "refunded_at", "created_at")
     list_filter = ("status", "provider", "method", "currency")
     search_fields = ("reference", "external_refund_id", "payment__makerspace__name")
+    hidden_fields = ("reason",)
     ordering = ("-created_at",)
     date_hierarchy = "created_at"
     status_label = status_badge("status")

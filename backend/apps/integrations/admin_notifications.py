@@ -2,6 +2,7 @@ from django.utils.translation import gettext_lazy
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
 from apps.integrations.models import NotificationDeliveryLog, NotificationPreference
 from config.admin_access import SuperuserOnlyModelAdmin
 
@@ -29,10 +30,11 @@ class NotificationPreferenceAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 @admin.register(NotificationDeliveryLog)
-class NotificationDeliveryLogAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class NotificationDeliveryLogAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     """Read-only durable delivery record for non-email channels. Celery owns retry; the one
     superadmin action re-queues rows that exhausted it (the dead-letter path)."""
 
+    pii_extra_fields = ("text_body", "payload")  # what was sent names people
     list_display = (
         "makerspace", "channel", "feature", "event", "status", "attempts",
         "created_at", "sent_at",

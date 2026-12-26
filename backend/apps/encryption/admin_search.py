@@ -1,6 +1,7 @@
 """Admin candidate adapter.  Mapped fields never reach Django's SQL SearchFilter."""
 
 from django.conf import settings
+from apps.accounts.pii_presentation import open_space_ids
 from apps.encryption.search import indexed_candidates, verified_ids
 
 
@@ -19,6 +20,9 @@ class ScopedPiiAdminSearchMixin:
         if settings.PII_ENCRYPTION_ENABLED:
             # Mapped fields must never reach Django's SQL SearchFilter over ciphertext.
             return tuple(field for field in fields if field not in self.pii_search_fields)
+        searches_personal = getattr(self, "searches_personal_fields", None)
+        if searches_personal is not None and not searches_personal(request):
+            return tuple(fields)  # config/admin_personal_search.py adds them inside an open window
         return tuple(fields) + tuple(
             f"{self.pii_search_relation}{name}" for name in self.pii_search_fields
         )
@@ -32,6 +36,12 @@ class ScopedPiiAdminSearchMixin:
             for relation in self.pii_search_relation.rstrip("__").split("__"):
                 source = source._meta.get_field(relation).related_model
         ids = set()
+        searches_personal = getattr(self, "searches_personal_fields", None)
+        window = None  # None: every space
+        if searches_personal is not None and not searches_personal(request):
+            window = open_space_ids(request.user)
+            if not window:
+                return queryset, may_have_duplicates
         # Admin is superadmin-only; source candidates are still partitioned by the
         # source's own persisted makerspace rather than queried globally.
         from rest_framework.exceptions import ValidationError
@@ -48,7 +58,7 @@ class ScopedPiiAdminSearchMixin:
                 path = path[:-3]
             spaces = source.objects.values_list(path, flat=True).distinct()
             for makerspace_id in spaces:
-                if not makerspace_id:
+                if not makerspace_id or window is not None and makerspace_id not in window:
                     continue
                 try:
                     candidate_ids = indexed_candidates(
@@ -61,7 +71,8 @@ class ScopedPiiAdminSearchMixin:
                 ids.update(verified_ids(candidate_rows, field_name=field.field_name, term=search_term, exact=exact))
             # Pre-backfill rows have no index during the dual-read rollout window.
             if dual_read:
-                ids.update(legacy_plaintext_candidates(source.objects.all(), field_name=field.field_name, term=search_term, exact=exact))
+                rows = source.objects.all() if window is None else source.objects.filter(**{f"{path}__in": window})
+                ids.update(legacy_plaintext_candidates(rows, field_name=field.field_name, term=search_term, exact=exact))
         if ids:
             key = f"{self.pii_search_relation}pk__in" if self.pii_search_relation else "pk__in"
             queryset = queryset | self.get_queryset(request).filter(**{key: ids})

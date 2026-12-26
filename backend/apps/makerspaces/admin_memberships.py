@@ -86,7 +86,7 @@ class MakerspaceWaiverAdmin(_NoDirectDeleteAdmin):
 
 @admin.register(MembershipRequest)
 class MembershipRequestAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
-    pii_extra_fields = ("invite_email",)
+    pii_extra_fields = ("invite_email", "changes_note", "decision_note", "hold_note")
     list_display = ("makerspace", "kind", "state", "user", "invite_email", "created_at")
     readonly_fields = tuple(field.name for field in MembershipRequest._meta.fields)
 
@@ -109,6 +109,7 @@ class AccountProfileAdmin(PiiMaskingAdminMixin, _NoDirectDeleteAdmin):
     """Read-only global profile (decision 305): a person's own words, visible here for reports only."""
 
     pii_extra_fields = (*_OWN_WORDS, "status_note")
+    pii_person_path = "user__"
 
     def pii_row_visible(self, viewer, obj):
         shared = obj.is_visible and all(getattr(obj, section) for section in _SECTIONS)

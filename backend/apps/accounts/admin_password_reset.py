@@ -13,6 +13,7 @@ class PasswordResetEnvelopeAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, 
     """Operational visibility without exposing digests or writable workflow state."""
 
     pii_extra_fields = ("email_normalized",)
+    pii_person_path = "user__"
     list_select_related = ("user",)  # each row asks whose it is
     list_display = (
         "email_normalized",

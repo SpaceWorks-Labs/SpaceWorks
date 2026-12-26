@@ -16,6 +16,7 @@ from config.admin_records import ControlRecordAdmin
 class MachineAccessGrantAdmin(ControlRecordAdmin):
     makerspace_lookup = "makerspace_id"
     ordering = ("-granted_at",)
+    hidden_fields = ("note",)
 
 
 class _HistoryAdmin(ControlRecordAdmin):
@@ -31,11 +32,14 @@ class CertificationTypeAdmin(_HistoryAdmin):
 @admin.register(CertificationGrant)
 class CertificationGrantAdmin(_HistoryAdmin):
     makerspace_lookup = "certification_type__makerspace_id"
+    hidden_fields = ("notes",)
 
 
 @admin.register(GuestCertificationGrant)
 class GuestCertificationGrantAdmin(_HistoryAdmin):
     """Read-only history."""
+
+    hidden_fields = ("notes",)
 
 
 @admin.register(EventInductionLink)

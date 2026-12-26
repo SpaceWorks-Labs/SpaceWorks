@@ -16,6 +16,7 @@ belongs to has an open window). Platform accounts are not tenant data and are no
 from django.utils.translation import gettext
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.platform_authority import is_platform_superadmin
@@ -65,6 +66,27 @@ def pii_visible(viewer, makerspace_id, *, subject=None):
     if subject is not None and getattr(subject, "pk", subject) in people:
         return True
     return makerspace_id is not None and int(makerspace_id) in spaces
+
+
+def open_space_ids(viewer):
+    return _scopes(viewer)[0]
+
+
+def visible_people_q(viewer, prefix=""):
+    """`person_pii_visible` as a condition on rows that reach an account through ``prefix`` ("user__")."""
+    from apps.accounts.models import User
+    from apps.accounts.staff_identity import platform_q
+    from apps.makerspaces.models import MakerspaceMembership
+    spaces, people = _scopes(viewer)
+    allowed = platform_q(prefix) | Q(**{f"{prefix}pk__in": people})
+    if not spaces:
+        return allowed
+    inside, outside = Q(), Q()
+    for track in (MakerspaceMembership.objects, MakerspaceMembership.staff_tracks):
+        rows = track.filter(user__isnull=False)
+        inside |= Q(pk__in=rows.filter(makerspace_id__in=spaces).values("user_id"))
+        outside |= Q(pk__in=rows.exclude(makerspace_id__in=spaces).values("user_id"))
+    return allowed | Q(**{f"{prefix}pk__in": User.objects.filter(inside).exclude(outside).values("pk")})
 
 
 def person_space_ids(person):

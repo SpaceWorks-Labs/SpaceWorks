@@ -37,4 +37,4 @@ class Notification(models.Model):
         ]
 
     def __str__(self):
-        return self.title
+        return f"{self.event or 'notice'} #{self.pk}"  # the title can name a person, and this is a page heading

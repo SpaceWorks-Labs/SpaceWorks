@@ -67,13 +67,12 @@ class RequestReviewAdminMixin:
         visible = self.pii_row_visible(request.user, obj)
         review = {
             field: getattr(obj, field) if visible else MASK
-            for field in ("requester_name", "requester_contact_email", "requester_contact_phone")
+            for field in ("requester_name", "requester_contact_email", "requester_contact_phone", "requested_for")
         }
         review.update(
             requester_contact_verified=obj.requester_contact_verified,
             makerspace=obj.makerspace,
             status=obj.status,
-            requested_for=obj.requested_for,
             created_at=obj.created_at,
         )
         return TemplateResponse(

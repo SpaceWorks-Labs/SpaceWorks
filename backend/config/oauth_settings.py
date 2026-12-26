@@ -31,6 +31,7 @@ def provider_settings(env):
         "COMPLIANT_BCP_RFC9700_PKCE_METHOD": True,
         "COMPLIANT_BCP_RFC9700_ACCESS_TOKEN_TRANSPORT": True,
         # /control/ shows credential rows read-only; revoking is the one write (R4).
+        "APPLICATION_ADMIN_CLASS": "apps.apiclients.admin_oauth.PersonSearchApplicationAdmin",
         "ACCESS_TOKEN_ADMIN_CLASS": "apps.apiclients.admin_oauth.ViewOnlyAccessTokenAdmin",
         "REFRESH_TOKEN_ADMIN_CLASS": "apps.apiclients.admin_oauth.ViewOnlyRefreshTokenAdmin",
         "GRANT_ADMIN_CLASS": "apps.apiclients.admin_oauth.ViewOnlyGrantAdmin",

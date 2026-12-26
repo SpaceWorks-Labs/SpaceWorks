@@ -78,6 +78,7 @@ class OrganizationMembershipForm(forms.ModelForm):
 @admin.register(OrganizationMembership)
 class OrganizationMembershipAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     form = OrganizationMembershipForm
+    pii_person_path = "user__"
     list_display = (
         "organization",
         "user",

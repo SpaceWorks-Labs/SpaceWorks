@@ -169,6 +169,7 @@ class MachineOperatorAdmin(_ReadOnlyMachineChildAdmin):
 
 @admin.register(MachineUsageEntry)
 class MachineUsageEntryAdmin(PiiMaskingAdminMixin, _ReadOnlyMachineChildAdmin):
+    pii_extra_fields = ("reason",)
     list_display = ("id", "machine", "hours", "source", "logged_by", "created_at")
     list_filter = ("source",)
     search_fields = ("machine__name",)
@@ -246,7 +247,9 @@ class MachineConsumableAdjustmentAdmin(_ReadOnlyMachineChildAdmin):
 
 @admin.register(MachineServiceRequest)
 class MachineServiceRequestAdmin(PiiMaskingAdminMixin, _ReadOnlyMachineChildAdmin):
-    pii_extra_fields = ("capability_payload",)  # answers to the space's own form
+    # Answers to the space's own form, and what the person and staff wrote to each other.
+    pii_extra_fields = ("capability_payload", "changes_message", "description", "material_note", "member_note",
+                        "reason", "source_link", "urgent_reason")
     list_display = ("title", "bucket", "assigned_machine", "status", "created_at")
     list_filter = ("status", "assigned_machine", "bucket__machine")
     search_fields = ("title", "requester_name", "contact_email")

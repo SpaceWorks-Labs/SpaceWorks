@@ -118,7 +118,7 @@ SHOWN = _table("""
     accounts.SocialIdentity: provider
     accounts.StaffInvitation: granted_actions limits_snapshot machine_ids_snapshot machine_scope_snapshot
     accounts.StaffInvitation: role_snapshot state()
-    accounts.User: SecurityAlertInline.delivery_state password restriction_reason
+    accounts.User: SecurityAlertInline.delivery_state password
     analytics.AnalyticsConnection: dashboards grafana_dashboards grafana_url login_role metabase_url
     analytics.PlatformAnalyticsConnection: dashboards grafana_dashboards grafana_url login_role metabase_url
     apiclients.ApiClient: allowed_origins client_id edit_baseline() label last_seen_ip makerspace_public_api_key()
@@ -156,7 +156,7 @@ SHOWN = _table("""
     backup.RestoreRollbackObject: source_key source_version_id
     bookings.BookableSpace: clone_key_fingerprint clone_payload_fingerprint custom_form description image_key location
     bookings.BookableSpace: name pass_template
-    bookings.Booking: decision_reason pricing_snapshot status_before_cancel
+    bookings.Booking: pricing_snapshot status_before_cancel
     boxes.Box: code description kit_components label location qr_preview()
     boxes.BoxScan: box_qr() scanned_by()
     boxes.QrCode: external_value payload qr_preview()
@@ -177,12 +177,9 @@ SHOWN = _table("""
     events.EventSeries: custom_form description last_generation_error_code location recurrence_rule
     events.EventSeries: recurrence_timezone status_label() title venue_address venue_map_url
     evidence.EvidencePhoto: content_type object_key photo_preview() thumb()
-    hardware_requests.HardwareRequest: rejection_reason requested_for review_link()
+    hardware_requests.HardwareRequest: review_link()
     hardware_requests.HardwareRequestItemAsset: asset_makerspace()
-    hardware_requests.PublicProblemReport: note
     hardware_requests.PublicToolLoan: asset_ids qr_ids target_label target_type
-    hardware_requests.RequesterAccountability: description
-    hardware_requests.ReturnEvent: remark
     hosting_requests.HostingRequest: access_token_digest changes_note create_makerspace_link() description invite_note
     hosting_requests.HostingRequest: invite_token_digest link_delivery_status() location new_organization_name
     hosting_requests.HostingRequest: owner_choice_summary() proposed_slug rejection_reason space_name
@@ -193,7 +190,7 @@ SHOWN = _table("""
     integrations.EmailSuppression: address_hash
     integrations.EmailTemplate: html_body key subject text_body
     integrations.MachineTypeEmailTemplate: html_body key subject text_body
-    integrations.NotificationDeliveryLog: error event payload text_body
+    integrations.NotificationDeliveryLog: error event
     integrations.NotificationDestination: credential_set() label new_webhook_url() signing_secret_set()
     integrations.NotificationDestination: telegram_chat_id
     integrations.NotificationRecipient: event
@@ -211,24 +208,21 @@ SHOWN = _table("""
     inventory.InventoryProduct: barcode borrowing_terms clear_image() cost_currency cost_unit description image_key
     inventory.InventoryProduct: image_preview() image_upload() kit_components manufacturer model name sku
     inventory.InventoryProduct: storage_location supplier
-    machines.CertificationGrant: notes
     machines.CertificationType: description
-    machines.GuestCertificationGrant: notes
     machines.Machine: camera_feed_url firmware_version image_key location name notes public_fields service_file_policy
     machines.Machine: type_payload
-    machines.MachineAccessGrant: note
     machines.MachineConsumable: label note
     machines.MachineConsumableAdjustment: reason
     machines.MachineConsumablePool: brand color color_hex cost_currency cost_unit label() lot_code material
     machines.MachineDocument: content_type object_key original_filename
     machines.MachineErrorLog: message
-    machines.MachineServiceRequest: changes_code changes_message description fail_code fail_fault
-    machines.MachineServiceRequest: failure_outcome material_note member_note payment_status pickup_code
-    machines.MachineServiceRequest: pickup_location quote_digest quote_snapshot reason reject_code
+    machines.MachineServiceRequest: changes_code fail_code fail_fault
+    machines.MachineServiceRequest: failure_outcome payment_status pickup_code
+    machines.MachineServiceRequest: pickup_location quote_digest quote_snapshot reject_code
     machines.MachineServiceRequest: run_consumable_color run_consumable_label run_consumable_material
-    machines.MachineServiceRequest: run_machine_model run_machine_name source_link title urgent_reason
+    machines.MachineServiceRequest: run_machine_model run_machine_name title
     machines.MachineType: capability_config icon intake_schema managing_action name slug
-    machines.MachineUsageEntry: outcome reason title
+    machines.MachineUsageEntry: outcome title
     machines.MembershipMachineScope: membership_ref() space()
     machines.MembershipMachineTypeScope: membership_ref() space()
     machines.PrintingCutoverRepair: detail legacy_model
@@ -254,8 +248,8 @@ SHOWN = _table("""
     makerspaces.MembershipAdditionalRole: membership_ref() space()
     makerspaces.MembershipPlan: application_schema currency description name payment_instructions reminder_days_after
     makerspaces.MembershipPlan: reminder_days_before renew_into sac_code slug
-    makerspaces.MembershipRequest: application_schema changes_note charge_currency decision_note held_from_state
-    makerspaces.MembershipRequest: hold_note vouch_code
+    makerspaces.MembershipRequest: application_schema charge_currency held_from_state
+    makerspaces.MembershipRequest: vouch_code
     makerspaces.PendingImportedMembership: archived_role_label source_membership_id unresolved_reason
     makerspaces.PendingImportedMembership: waiver_version_accepted witnessed_waiver_version
     makerspaces.SpacePackProfile: name pack
@@ -268,7 +262,7 @@ SHOWN = _table("""
     managed_hosting.PlatformThrottleRate: rate scope
     managed_hosting.SpaceHostingType: type_label()
     managed_hosting.SpacePlanAssignment: reminders_sent
-    notifications.Notification: body event title url_path
+    notifications.Notification: event url_path
     oauth2_provider.AccessToken: masked_token() resource scope token_checksum
     oauth2_provider.Application: allowed_origins client_id client_secret name post_logout_redirect_uris redirect_uris
     oauth2_provider.Grant: claims code_challenge masked_code() nonce redirect_uri resource scope
@@ -296,12 +290,12 @@ SHOWN = _table("""
     payments.PaymentDispute: currency payment_ref() provider provider_dispute_id provider_status reason status_label()
     payments.PlatformStripeConnectSettings: stripe_connect_client_id stripe_publishable_key stripe_secret_key
     payments.PlatformStripeConnectSettings: stripe_webhook_secret
-    payments.Refund: capture_payment_key currency external_refund_id payment_ref() reason reference space()
+    payments.Refund: capture_payment_key currency external_refund_id payment_ref() reference space()
     payments.Refund: status_label()
     payments.RefundCase: payment_ref() policy_snapshot space() status_label()
     procurement.ToBuyItem: link name vendor_name
     procurement.ToBuyReceipt: object_key
-    shop.ShopOrder: close_reason currency pricing_snapshot request_fingerprint status_label()
+    shop.ShopOrder: currency pricing_snapshot request_fingerprint status_label()
     shop.ShopOrderReturn: order_ref()
     shop.ShopProduct: category description hsn_code image_key name slug unit
     shop.ShopSettings: pickup_note policy_text

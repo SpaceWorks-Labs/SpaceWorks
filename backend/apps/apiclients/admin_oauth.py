@@ -5,10 +5,18 @@ lets an operator move a live token to another person or stretch its expiry, so t
 view-only here; revoking stays the one write (the "Revoke selected" action). DOT imports this
 module from inside ``oauth2_provider.admin`` once its own classes are defined.
 """
-from oauth2_provider.admin import AccessTokenAdmin, GrantAdmin, IDTokenAdmin, RefreshTokenAdmin
+from oauth2_provider.admin import AccessTokenAdmin, ApplicationAdmin, GrantAdmin, IDTokenAdmin, RefreshTokenAdmin
+
+from config.admin_personal_search import PersonalSearchMixin
 
 
-class _ViewOnly:
+class PersonSearchApplicationAdmin(PersonalSearchMixin, ApplicationAdmin):
+    pii_person_path = "user__"
+
+
+class _ViewOnly(PersonalSearchMixin):
+    pii_person_path = "user__"
+
     def has_change_permission(self, request, obj=None):
         return False
 

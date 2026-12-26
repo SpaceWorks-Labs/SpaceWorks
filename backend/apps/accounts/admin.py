@@ -1,6 +1,5 @@
 from django import forms
-from django.contrib import admin
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.utils import unquote
 from django.contrib.auth import update_session_auth_hash
@@ -58,6 +57,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
                 SuperuserOnlyModelAdmin, DjangoUserAdmin, ModelAdmin):
     actions = ["restrict_access", "restore_access", "reset_password_selected", "reset_two_step",
                "disable_account", "enable_account"]
+    pii_person_path, pii_extra_fields = "", ("restriction_reason",)
     form = AccountUserChangeForm
     add_form = PlatformUserCreationForm
     change_password_form = AdminPasswordChangeForm

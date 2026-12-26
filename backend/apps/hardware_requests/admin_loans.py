@@ -68,7 +68,7 @@ class PublicToolLoanAdmin(
 class PublicProblemReportAdmin(
     PiiMaskingAdminMixin, ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin
 ):
-    pii_extra_fields = ("requester",)
+    pii_extra_fields = ("requester", "note")
     list_display = (
         "id",
         "makerspace",
@@ -110,7 +110,8 @@ class PublicProblemReportAdmin(
 
 
 @admin.register(ReturnEvent)
-class ReturnEventAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+class ReturnEventAdmin(PiiMaskingAdminMixin, ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+    pii_extra_fields = ("remark",)
     list_display = ("id", "makerspace", "request", "box", "actor", "created_at")
     list_filter = ("makerspace", "created_at")
     search_fields = (
@@ -149,7 +150,7 @@ class ReturnEventAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, Model
 class RequesterAccountabilityAdmin(
     PiiMaskingAdminMixin, ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin
 ):
-    pii_extra_fields = ("requester",)
+    pii_extra_fields = ("requester", "description")
     list_display = (
         "id",
         "makerspace",

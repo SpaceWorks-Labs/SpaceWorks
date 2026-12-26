@@ -125,7 +125,7 @@ def test_every_catalogue_role_gets_exactly_its_authority_on_the_space_legal_page
     space = Makerspace.objects.get(pk=space.pk)
     if allowed:
         assert response.status_code == 200 and response.data["source"] == "space", response.data
-        assert space.branding_config["legal_pages"]["terms"] == "# Our terms"
+        assert space.branding_config["legal_pages"]["terms"]["markdown"] == "# Our terms"
         return
     # Makerspace-path route: `require_action` answers 403 to every caller without the action, member included.
     assert response.status_code == 403, (role.slug, response.data)

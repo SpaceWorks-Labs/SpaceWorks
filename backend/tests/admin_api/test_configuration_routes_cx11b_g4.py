@@ -51,10 +51,10 @@ def test_legal_page_route_effect_and_fallback_are_exact(native, name, method):
     def check(response):
         expected = "# Changed tenant terms" if method == "PUT" else "# Retained tenant terms"
         assert (response.data["source"], response.data["markdown"]) == ("space", expected)
-        assert Makerspace.objects.get(pk=space.pk).branding_config["legal_pages"]["terms"] == expected
+        assert Makerspace.objects.get(pk=space.pk).branding_config["legal_pages"]["terms"]["markdown"] == expected
 
     def off_check(response):
-        assert Makerspace.objects.get(pk=space.pk).branding_config["legal_pages"]["terms"] == "# Retained tenant terms"
+        assert Makerspace.objects.get(pk=space.pk).branding_config["legal_pages"]["terms"]["markdown"] == "# Retained tenant terms"
         if method == "GET":
             assert (response.data["source"], response.data["markdown"]) == ("platform", "# Retained platform terms")
     foreign = APIClient() if public else outsider(native)

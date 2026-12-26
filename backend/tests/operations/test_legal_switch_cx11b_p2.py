@@ -19,7 +19,7 @@ def test_legal_switch_preserves_space_copy_and_restores_writes(native):
     # Parentless policy: unrelated optional modules have no say in the fallback.
     def read():
         from apps.makerspaces.models import Makerspace
-        assert Makerspace.objects.get(pk=space.pk).branding_config["legal_pages"]["terms"] == "# Retained space terms"
+        assert Makerspace.objects.get(pk=space.pk).branding_config["legal_pages"]["terms"]["markdown"] == "# Retained space terms"
         page = resolve("terms", makerspace=space, language="en")
         return page["source"], page["markdown"]
     # Snapshot branding alone: enabled_features is intentionally changed by this test.
@@ -29,4 +29,4 @@ def test_legal_switch_preserves_space_copy_and_restores_writes(native):
         f"/api/v1/admin/makerspace/{space.pk}/legal-pages/terms", method="put",
         body={"markdown": "# Changed space terms"}, off=(404, "not_found"))
     space.refresh_from_db()
-    assert space.branding_config["legal_pages"]["terms"] == "# Changed space terms"
+    assert space.branding_config["legal_pages"]["terms"]["markdown"] == "# Changed space terms"

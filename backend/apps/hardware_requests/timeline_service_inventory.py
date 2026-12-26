@@ -8,6 +8,7 @@ from apps.accounts import rbac
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.hardware_requests.display import requester_label
 from apps.hardware_requests.models import HardwareRequestItem, HardwareRequestItemAsset, PublicToolLoan
+from apps.hardware_requests.timeline_service_names import hide_colleagues
 from apps.hardware_requests.timeline_service_requests import (
     DEFAULT_LIMIT,
     _accountability_events,
@@ -67,6 +68,7 @@ def build_inventory_chain_of_custody(product, *, limit=DEFAULT_LIMIT, actor=None
     ordered, truncated = _ordered(events, limit, newest=True, keep=lambda event: (
         event["detail"].get("request_id") in on_loan
         and (event["kind"] in ("request_accepted", "direct_loan") or event["detail"].get("outcome") == "issued")))
+    hide_colleagues(ordered, actor, product.makerspace_id)
     return {
         "product_id": product.pk,
         "product_name": product.name,

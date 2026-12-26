@@ -2,6 +2,9 @@
 
 ROWS = {
     "hardware_requests.contextual_equipment_views.ContextualStaffView.post": "person | window",
+    "hardware_requests.direct_loan_due_views.DirectLoanDueView.get": (
+        "person | unit", "Answers a due time and whether the pass is for on-site use, for a borrower the desk may hand items to; "
+        "`_borrower_for_makerspace` refuses a person outside the unit or group."),
     "hardware_requests.direct_loan_views.DirectLoanListCreateView.get": "person | unit,window",
     "hardware_requests.direct_loan_views.DirectLoanListCreateView.post": "money,person | unit,window",
     "hardware_requests.direct_loan_views.DirectLoanMemberListView.get": "money,person | unit,window",
@@ -25,6 +28,8 @@ ROWS = {
     "hardware_requests.replay_recovery_views.ReplayRecoveryResolveView.post": "person | window",
     "hardware_requests.review_views.AcceptRequestView.post": "person | window",
     "hardware_requests.review_views.RejectRequestView.post": "person | window",
-    "hardware_requests.timeline_views.InventoryChainOfCustodyView.get": "person | window",
-    "hardware_requests.timeline_views.RequestTimelineView.get": "person | window",
+    "hardware_requests.timeline_views.InventoryChainOfCustodyView.get": ("person | unit,window",
+        'Staff limited to one unit read the loans of its people only, and "A colleague" for staff they do not know.'),
+    "hardware_requests.timeline_views.RequestTimelineView.get": ("person | unit,window",
+        'A direct loan outside the unit is a 404. A reviewed loan opens for the area role (963), with "A colleague" for staff they do not know.'),
 }

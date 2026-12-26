@@ -46,7 +46,7 @@ class RequestTimelineView(APIView):
             "`evidence_retention` (`null` = no retention-state row, not proof the bytes "
             "exist). No object key or signed URL is ever returned; photo bytes stay behind "
             "the UPLOAD_EVIDENCE-gated evidence endpoint. Staff limited to one unit get 404 for "
-            "a direct loan of somebody outside it."
+            "a direct loan of somebody outside it, and read \"A colleague\" for staff they do not know."
         ),
         parameters=[LIMIT_PARAMETER],
         responses={200: RequestTimelineResponseSerializer, **ACTION_ERROR_RESPONSES},
@@ -75,7 +75,8 @@ class InventoryChainOfCustodyView(APIView):
     @extend_schema(
         tags=["Admin inventory"],
         summary="Read-only chain of custody for one inventory item",
-        description="Staff limited to one unit read the loans of people in that unit only.",
+        description="Staff limited to one unit read the loans of people in that unit only, "
+                    "and \"A colleague\" for staff they do not know.",
         parameters=[LIMIT_PARAMETER],
         responses={200: InventoryChainOfCustodyResponseSerializer, **ACTION_ERROR_RESPONSES},
     )

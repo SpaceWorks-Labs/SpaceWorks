@@ -13,6 +13,7 @@ from apps.hardware_requests.timeline_service_audit import (
     attach_evidence_retention,
     audit_events,
 )
+from apps.hardware_requests.timeline_service_names import hide_colleagues
 
 DEFAULT_LIMIT = 200
 MAX_LIMIT = 500
@@ -83,6 +84,7 @@ def build_request_timeline(hardware_request, *, limit=DEFAULT_LIMIT, actor=None)
     events.extend(_problem_report_events(hardware_request, limit=cap))
     events.extend(audit_events(hardware_request, _event, actor, limit=cap))
     response = _response("request_id", hardware_request.pk, events, limit)
+    hide_colleagues(response["events"], actor, hardware_request.makerspace_id, borrower_id=hardware_request.requester_id)
     attach_evidence_retention(response["events"])
     return response
 
@@ -92,9 +94,10 @@ def _event(kind, at, actor, source_id, detail, *, evidence_id=None):
 
 
 def _actor_payload(actor):
+    """`id` never leaves the page: `hide_colleagues` decides by it who is named, and takes it out."""
     if actor is None:
         return None
-    return {"username": actor.username, "role": actor.role}
+    return {"id": actor.pk, "username": actor.username, "role": actor.role}
 
 
 def _response(id_key, id_value, events, limit):

@@ -138,6 +138,8 @@ PRODUCTION_ALLOWLIST = {
     },
     ("tenant_migration/views_selfhost_moves_platform.py", "get", "INSERT", AUDIT_TABLE):
         "The signed archive download appends a source-only receipt while the source is quiesced.",
+    ("tenant_migration/selfhost_move_notifications.py", "notify_status", "INSERT", "notifications_notification"):
+        "The space is told how its move export ended while it is still frozen for the move.",
     ("tenant_migration/selfhost_move.py", "decide", "UPDATE", "tenant_migration_selfhostmoverequest"):
         "The platform's answer to a move request is source-only coordination, omitted from the export.",
     ("tenant_migration/selfhost_move.py", "discard_artifact", "UPDATE", "tenant_migration_selfhostmoverequest"):
@@ -310,7 +312,7 @@ PRODUCTION_ALLOWLIST = {
         "A platform restriction must be recorded in every space of the person, closed ones included, under their row locks.",
     ("makerspaces/lifecycle_archive.py", "unarchive", "UPDATE", ROOT_TABLE):
         "The superadmin's lifecycle operation brings an archived space back into servability under its row lock.",
-    ("space_controls/views_lifecycle.py", "run", "INSERT", AUDIT_TABLE):
+    ("space_controls/views_lifecycle.py", "_record_unarchive_cancel", "INSERT", AUDIT_TABLE):
         "Unarchiving cancels the leftover purge schedule; its receipt commits under the same row lock.",
     ("makerspaces/lifecycle_archive.py", "unarchive", "INSERT", AUDIT_TABLE):
         "Records the authorized unarchive in the same lifecycle transaction.",

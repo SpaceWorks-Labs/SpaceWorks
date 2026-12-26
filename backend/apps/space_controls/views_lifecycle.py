@@ -47,6 +47,13 @@ def _conflict(exc):
     return SpaceControlConflict(code, " ".join(exc.messages), **extra)
 
 
+def _record_unarchive_cancel(actor, space, state):
+    audit.record(actor, "space_control.schedule_cancelled", makerspace=space, target=space,
+                 meta={"reason_code": "space_unarchived", "scheduled_by_id": state.scheduled_by_id,
+                       **{field: getattr(state, field).isoformat() if getattr(state, field) else None
+                          for field in ("archive_on", "purge_due_at", "scheduled_at")}})
+
+
 class ArchiveNowView(_ControlView):
     def run(self, actor, pk, data):
         from apps.makerspaces import lifecycle
@@ -90,10 +97,7 @@ class UnarchiveView(_ControlView):
                 raise _conflict(exc) from exc
             if state is not None:
                 if state.has_schedule:
-                    audit.record(actor, "space_control.schedule_cancelled", makerspace=space, target=space,
-                                 meta={"reason_code": "space_unarchived", "scheduled_by_id": state.scheduled_by_id,
-                                       **{field: getattr(state, field).isoformat() if getattr(state, field) else None
-                                          for field in ("archive_on", "purge_due_at", "scheduled_at")}})
+                    _record_unarchive_cancel(actor, space, state)
                 clear_schedule_state(state)
 
     @extend_schema(tags=TAGS, summary="Unarchive a space", request=s.SpaceControlEmptySerializer,

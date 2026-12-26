@@ -2,6 +2,7 @@
 
 import ast
 import inspect
+import socket
 from datetime import timedelta
 from importlib import import_module
 from types import SimpleNamespace
@@ -45,7 +46,10 @@ def _switch(space, *, modules=(), features=(), off=()):
     space.save(update_fields=["enabled_modules", "enabled_features"])
 
 
-def test_create_makerspace_encrypts_every_integration_secret():
+def test_create_makerspace_encrypts_every_integration_secret(monkeypatch):
+    # Only the DNS answer is made up: the address check itself runs.
+    monkeypatch.setattr("apps.integrations.webhook_validation.socket.getaddrinfo", lambda *args, **kwargs: [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443))])
     root = make_user("ops03-root", User.Role.SUPERADMIN, access_status="active")
     response = authenticated_client(root).post(
         reverse("admin-makerspaces"),

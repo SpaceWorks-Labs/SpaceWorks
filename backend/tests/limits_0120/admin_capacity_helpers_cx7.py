@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
 
+from apps.accounts.pii_access import open_grant
 from apps.apiclients.models import ApiClient
 from apps.boxes.models import Box
 from apps.integrations.models_destinations import NotificationDestination
@@ -33,7 +34,10 @@ def row_for(key, space, label):
     raise AssertionError(key)
 
 
-def prepare(key, space):
+def prepare(key, space, actor=None):
+    if key == "webhook_endpoints" and actor is not None:
+        # The channel form holds personal data: /control/ opens it only inside the operator's own window.
+        open_grant(actor, space, "Set up the webhook of this space")
     if key == "assets":
         InventoryProduct.objects.create(makerspace=space, name="Asset parent", tracking_mode="individual")
     if key == "machines":

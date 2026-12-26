@@ -49,7 +49,7 @@ def test_registered_control_form_max_next_error_edit_and_override(key, suffix, s
     settings.MANAGED_PLANS_ENABLED = False
     space = make_space("cx7-control-capacity")
     actor = superadmin("cx7-control-root")
-    prepare(key, space)
+    prepare(key, space, actor)
     space.resource_limit_overrides = {key: 1}
     space.save(update_fields=["resource_limit_overrides"])
     first = row_for(key, space, "Last")
@@ -85,7 +85,7 @@ def test_two_control_creators_at_max_minus_one_admit_exactly_one(key, settings):
     settings.MANAGED_PLANS_ENABLED = False
     space = make_space("cx7-control-race")
     actor = superadmin("cx7-control-race-root")
-    prepare(key, space)
+    prepare(key, space, actor)
     space.resource_limit_overrides = {key: 1}
     space.save(update_fields=["resource_limit_overrides"])
     barrier = Barrier(2)

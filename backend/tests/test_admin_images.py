@@ -1,8 +1,11 @@
 """Control-panel image validation, replacement and cleanup."""
 
+from io import BytesIO
+
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from PIL import Image
 
 from apps.audit.models import AuditLog
 from apps.inventory.models import PublicAvailabilityMode
@@ -11,6 +14,12 @@ from tests.test_admin_custom_views import admin_client, make_superadmin
 from tests.accounts.reauth_helpers import force_recent_control_login
 
 pytestmark = pytest.mark.django_db
+
+
+def _picture(kind):
+    out = BytesIO()
+    Image.new("RGB", (1, 1)).save(out, format=kind)
+    return out.getvalue()
 
 
 def _product_admin_payload(product, **extra):
@@ -43,7 +52,8 @@ def _product_admin_payload(product, **extra):
 def test_admin_product_image_upload_validates_and_deletes_old_after_save(
     monkeypatch, settings, django_capture_on_commit_callbacks
 ):
-    settings.PUBLIC_IMAGE_MAX_BYTES = 5
+    picture = _picture("PNG")
+    settings.PUBLIC_IMAGE_MAX_BYTES = len(picture)
     space = make_space("admin-image-product")
     product = make_product(
         space,
@@ -73,7 +83,7 @@ def test_admin_product_image_upload_validates_and_deletes_old_after_save(
             reverse("admin:inventory_inventoryproduct_change", args=[product.pk]),
             _product_admin_payload(
                 product,
-                image_upload=SimpleUploadedFile("new.png", b"abc", content_type="image/png"),
+                image_upload=SimpleUploadedFile("new.png", picture, content_type="image/png"),
                 _save="Save",
             ),
         )
@@ -89,7 +99,7 @@ def test_admin_product_image_upload_validates_and_deletes_old_after_save(
         reverse("admin:inventory_inventoryproduct_change", args=[product.pk]),
         _product_admin_payload(
             product,
-            image_upload=SimpleUploadedFile("huge.png", b"too-large", content_type="image/png"),
+            image_upload=SimpleUploadedFile("huge.png", picture + b"x", content_type="image/png"),
             _save="Save",
         ),
     )
@@ -101,7 +111,7 @@ def test_admin_product_image_upload_validates_and_deletes_old_after_save(
         reverse("admin:inventory_inventoryproduct_change", args=[product.pk]),
         _product_admin_payload(
             product,
-            image_upload=SimpleUploadedFile("bad.jpg", b"abc", content_type="image/png"),
+            image_upload=SimpleUploadedFile("bad.jpg", picture, content_type="image/png"),
             _save="Save",
         ),
     )
@@ -162,8 +172,8 @@ def test_admin_makerspace_logo_and_cover_upload(monkeypatch):
             "public_landing_page": space.public_landing_page,
             "frontend_domain": space.frontend_domain or "",
             "default_loan_days": space.default_loan_days,
-            "logo_upload": SimpleUploadedFile("logo.png", b"abc", content_type="image/png"),
-            "cover_upload": SimpleUploadedFile("cover.jpg", b"abc", content_type="image/jpeg"),
+            "logo_upload": SimpleUploadedFile("logo.png", _picture("PNG"), content_type="image/png"),
+            "cover_upload": SimpleUploadedFile("cover.jpg", _picture("JPEG"), content_type="image/jpeg"),
             "memberships-TOTAL_FORMS": "0",
             "memberships-INITIAL_FORMS": "0",
             "memberships-MIN_NUM_FORMS": "0",

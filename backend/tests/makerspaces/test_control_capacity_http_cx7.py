@@ -21,7 +21,7 @@ def test_control_refuses_direct_creation_of_service_owned_rows(key, client):
     space = make_space("cx7-control-service-owned")
     actor = superadmin("cx7-control-service-owned-root")
     force_recent_control_login(client, actor)
-    prepare(key, space)
+    prepare(key, space, actor)
     prototype = row_for(key, space, "Service owned")
     _, _, _, data = bound_form(prototype, actor)
     label = prototype._meta
@@ -38,7 +38,7 @@ def test_control_add_post_at_max_returns_exact_form_error(key, client, settings,
     space = make_space("cx7-control-post")
     actor = superadmin("cx7-control-post-root")
     force_recent_control_login(client, actor)
-    prepare(key, space)
+    prepare(key, space, actor)
     space.resource_limit_overrides = {key: 1}
     space.save(update_fields=["resource_limit_overrides"])
     prototype = row_for(key, space, "Last")
@@ -81,7 +81,7 @@ def test_two_control_posts_at_last_slot_have_one_exact_form_refusal(key, client,
     space = make_space("cx7-control-http-race")
     actor = superadmin("cx7-control-http-race-root")
     force_recent_control_login(client, actor)
-    prepare(key, space)
+    prepare(key, space, actor)
     space.resource_limit_overrides = {key: 1}
     space.save(update_fields=["resource_limit_overrides"])
     prototype = row_for(key, space, "A")

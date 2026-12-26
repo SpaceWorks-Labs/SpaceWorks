@@ -1,9 +1,12 @@
 """The direct admin uploads share API limits, accounting, and failure behavior."""
+from io import BytesIO
+
 import pytest
 from django.contrib import admin
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.test import RequestFactory
+from PIL import Image
 from unfold.admin import ModelAdmin
 
 from apps.evidence.storage import StorageUnavailable
@@ -30,8 +33,14 @@ class SpaceImageForm(MakerspaceAdminForm):
         fields = ("name", "slug")
 
 
+SIZE = 200
+
+
 def upload(size):
-    return SimpleUploadedFile("photo.png", b"x" * size, content_type="image/png")
+    """A real picture of exactly ``size`` bytes: the form reads the content, not only the name."""
+    out = BytesIO()
+    Image.new("RGB", (1, 1)).save(out, format="PNG")
+    return SimpleUploadedFile("photo.png", out.getvalue().ljust(size, b"\0"), content_type="image/png")
 
 
 def image_form(space, surface, size):
@@ -48,12 +57,12 @@ def image_form(space, surface, size):
 def test_image_form_accepts_max_refuses_one_more_with_api_error(surface, key, code, settings):
     settings.PUBLIC_IMAGE_MAX_BYTES = 4096
     space = make_space("cx7-control-image-limit")
-    space.resource_limit_overrides = {key: 10}
+    space.resource_limit_overrides = {key: SIZE}
     space.save(update_fields=["resource_limit_overrides"])
     with transaction.atomic():
-        maximum = image_form(space, surface, 10)
+        maximum = image_form(space, surface, SIZE)
         assert maximum.is_valid(), maximum.errors
-    refused = image_form(space, surface, 11)
+    refused = image_form(space, surface, SIZE + 1)
     assert refused.is_valid() is False
     assert [item[0] for item in form_errors(refused)] == [code]
     space.refresh_from_db()
@@ -65,14 +74,14 @@ def test_image_form_accepts_max_refuses_one_more_with_api_error(surface, key, co
 def test_logo_and_cover_share_storage_but_each_has_its_own_file_cap(key, code, settings):
     settings.PUBLIC_IMAGE_MAX_BYTES = 4096
     space = make_space("cx7-control-two-images")
-    space.resource_limit_overrides = {key: 20, "upload_bytes": 10}
+    space.resource_limit_overrides = {key: 2 * SIZE, "upload_bytes": SIZE}
     space.save(update_fields=["resource_limit_overrides"])
     def form():
         return SpaceImageForm(data={"name": space.name, "slug": space.slug},
-                              files={"logo_upload": upload(10), "cover_upload": upload(10)}, instance=space)
+                              files={"logo_upload": upload(SIZE), "cover_upload": upload(SIZE)}, instance=space)
     maximum = form()
     assert maximum.is_valid(), maximum.errors
-    space.resource_limit_overrides[key] = 19
+    space.resource_limit_overrides[key] = 2 * SIZE - 1
     space.save(update_fields=["resource_limit_overrides"])
     refused = form()
     assert refused.is_valid() is False
@@ -82,12 +91,12 @@ def test_logo_and_cover_share_storage_but_each_has_its_own_file_cap(key, code, s
 @pytest.mark.parametrize("failure", [False, True])
 def test_inventory_image_save_charges_success_and_rolls_back_failed_storage(failure, monkeypatch):
     space = make_space("cx7-control-image-charge")
-    space.resource_limit_overrides = {"storage": 10, "upload_bytes": 10, "storage_public_images_bytes": 10}
+    space.resource_limit_overrides = {"storage": SIZE, "upload_bytes": SIZE, "storage_public_images_bytes": SIZE}
     space.save(update_fields=["resource_limit_overrides"])
     row = InventoryProduct.objects.create(makerspace=space, name="Image owner")
     actor = superadmin("cx7-image-root")
     form, model_admin, request, data = bound_form(row, actor, instance=row)
-    form = type(form)(data=data, files={"image_upload": upload(10)}, instance=row)
+    form = type(form)(data=data, files={"image_upload": upload(SIZE)}, instance=row)
     writes = []
     def put(key, data, content_type):
         if failure:
@@ -99,18 +108,18 @@ def test_inventory_image_save_charges_success_and_rolls_back_failed_storage(fail
         model_admin.save_model(request, form.save(commit=False), form, True)
     space.refresh_from_db()
     row.refresh_from_db()
-    assert space.storage_bytes_used == (0 if failure else 10)
+    assert space.storage_bytes_used == (0 if failure else SIZE)
     assert bool(row.image_key) is (not failure)
     assert len(writes) == (0 if failure else 1)
 
 
 def test_space_model_save_preserves_the_new_storage_charge(monkeypatch):
     space = make_space("cx7-control-space-image-charge")
-    space.resource_limit_overrides = {"storage": 20, "upload_bytes": 10}
+    space.resource_limit_overrides = {"storage": 2 * SIZE, "upload_bytes": SIZE}
     space.save(update_fields=["resource_limit_overrides"])
     monkeypatch.setattr(public_image_storage, "put_bytes", lambda *args: None)
     form = SpaceImageForm(data={"name": space.name, "slug": space.slug},
-                          files={"logo_upload": upload(10), "cover_upload": upload(10)}, instance=space)
+                          files={"logo_upload": upload(SIZE), "cover_upload": upload(SIZE)}, instance=space)
     # Exercise the production image mixin and Django's actual ModelAdmin.save_model.
     class ImageAdmin(MakerspaceImageAdminMixin, ModelAdmin):
         pass
@@ -121,7 +130,7 @@ def test_space_model_save_preserves_the_new_storage_charge(monkeypatch):
         assert form.is_valid(), form.errors
         model_admin.save_model(request, form.save(commit=False), form, True)
     space.refresh_from_db()
-    assert space.storage_bytes_used == 20
+    assert space.storage_bytes_used == 2 * SIZE
     assert space.logo_key != ""
     assert space.cover_image_key != ""
 
@@ -137,7 +146,7 @@ def test_replaced_image_ignores_a_reposted_makerspace(monkeypatch, django_captur
     actor = superadmin("cx7-image-move-root")
     form, model_admin, request, data = bound_form(row, actor, instance=row)
     data["makerspace"] = target.pk
-    form = type(form)(data=data, files={"image_upload": upload(10)}, instance=row)
+    form = type(form)(data=data, files={"image_upload": upload(SIZE)}, instance=row)
     monkeypatch.setattr(public_image_storage, "put_bytes", lambda *args: None)
     monkeypatch.setattr(public_image_storage, "object_size", lambda key: 5)
     monkeypatch.setattr(public_image_storage, "delete_object", lambda key: True)

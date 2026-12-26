@@ -573,6 +573,9 @@ def test_membership_expiry_scans_use_distinct_cursor_labels(monkeypatch):
         "membership-admissions:settlement",
         "membership-admissions:stranded",
         "membership-admissions:unhold",
+        "membership-charges:left",
+        "membership-payments:claim",
+        "membership-payments:confirmation",
     ]
 
 

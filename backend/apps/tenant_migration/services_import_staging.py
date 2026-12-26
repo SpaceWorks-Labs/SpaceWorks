@@ -153,13 +153,14 @@ def _publish_staging(job_id, token, output, manifest, source, source_identity, u
         job.source_deployment_id = str(source_identity["deployment_id"])
         job.source_deployment_identity = source_identity
         job.storage_mode = ",".join(sorted(manifest.get("storage_mode", {}).values()))
+        job.failure_code = job.failure_detail = ""  # a reason from an earlier run no longer holds
         job.status = (
             TenantImportJob.Status.AWAITING_IDENTITY if users else TenantImportJob.Status.READY
         )
         job.save(update_fields=(
             "source_makerspace_id", "source_makerspace_slug", "source_makerspace_name",
             "source_deployment_id", "source_deployment_identity", "storage_mode",
-            "status", "updated_at",
+            "failure_code", "failure_detail", "status", "updated_at",
         ))
         audit.record(
             actor, "tenant_migration.import_created", target=job,

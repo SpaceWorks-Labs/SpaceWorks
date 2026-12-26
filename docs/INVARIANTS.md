@@ -9224,11 +9224,13 @@ Rules that must hold:
   larger body on that route: a proxy stores it before anyone is signed in.
 - **One request to the app is at most 10 MiB (decision 2402).** `apps.core.request_limit.REQUEST_MAX_BYTES`;
   the middleware refuses more with 413 before reading, every shipped nginx, Caddy and chart setting says the same,
-  and each proxy takes in a whole body (and times out a slow sender) before the app sees it. Larger things go in
+  nginx takes in a whole body before the app sees it, and Caddy gives a body 5 minutes and buffers only its first 1 MiB
+  (memory per unauthenticated request; its remaining limits are written in `docs/self-hosting.md`). Larger things go in
   several requests (card photos, move archives) or straight to storage. Never add a route or proxy exception.
   A move upload is refused when the disk cannot take what is left, the same again to unpack and a reserve
   (`import_disk.require_room`), and a managed upload's parts are put together by the staging job, not by the
-  `complete` request.
+  `complete` request. A passing fault there (disk, storage) keeps the parts and leaves the job pending with the
+  reason, for the recovery sweep (`import_faults.py`); only a verdict on the archive fails it.
 - **One bounded parse before locking.** `PATCH .../imports/<id>/archive` accepts only
   `application/offset+octet-stream`. `OffsetChunkParser` requires an integer `Content-Length` in
   `1..8388608` and reads exactly that many bytes, refusing short reads. The view consumes

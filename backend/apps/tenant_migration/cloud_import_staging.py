@@ -1,5 +1,6 @@
 """Managed staging carries only encrypted, digest-bound locators between jobs."""
 from django.utils.translation import gettext
+import logging
 from pathlib import Path
 import tempfile
 
@@ -10,10 +11,13 @@ from apps.accounts.models import User
 from apps.backup.digests import sha256_file
 from apps.backup.managed import staging
 from .archive_stream import PortableArchive
+from .import_faults import hold_for_retry, passing_fault
 from .import_staging import decrypted_archive, seal_rows_sidecar
 from .models_import_job import TenantImportJob
 from .services_import_job import _require_superadmin
 from .target_encryption import require_target_encryption
+
+logger = logging.getLogger(__name__)
 
 
 def _assemble(job):
@@ -27,7 +31,9 @@ def _assemble(job):
 
 
 def stage(job_id, actor_id):
-    from .services_import_staging import _claim_staging_lease, _publish_staging, _persist_staging_failure
+    from .services_import_staging import (
+        _claim_staging_lease, _persist_staging_failure, _publish_staging, _staging_fence,
+    )
     from apps.operations.cloud_jobs.admission import admit_import
     if not admit_import(TenantImportJob.objects.filter(pk=job_id).first()):
         return TenantImportJob.objects.get(pk=job_id)
@@ -36,11 +42,13 @@ def stage(job_id, actor_id):
         return TenantImportJob.objects.filter(pk=job_id).first()
     token, job = claim
     actor = User.objects.filter(pk=actor_id).first()
+    fetching = True
     try:
         _require_superadmin(actor)
         if job.archive_path.startswith("cloud-upload:"):
             _assemble(job)
         with staging.materialize(job.archive_path) as local:
+            fetching = False
             if sha256_file(local) != job.source_archive_digest:
                 raise ValidationError(gettext("The encrypted archive digest does not match."))
             require_target_encryption()
@@ -61,5 +69,12 @@ def stage(job_id, actor_id):
                     locator = staging.store(path, owner=job.pk, label="rows", expires_at=job.expires_at)
         _publish_staging(job_id, token, None, manifest, source, identity, users, actor, locator=locator)
     except Exception as exc:
-        _persist_staging_failure(job_id, token, actor, exc, None)
+        fault = passing_fault(exc, fetching=fetching)
+        if fault is None:
+            _persist_staging_failure(job_id, token, actor, exc, None)
+        else:
+            logger.warning("tenant_import_staging_deferred", extra={"job_id": str(job_id), "error_type": type(exc).__name__})
+            with _staging_fence(job_id, token) as owned:
+                if owned is not None:
+                    hold_for_retry(*owned, actor, *fault)
     return TenantImportJob.objects.filter(pk=job_id).first()

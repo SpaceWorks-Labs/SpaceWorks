@@ -97,6 +97,8 @@ def portable_tree(tmp_path):
             "makerspace": {"id": "41", "slug": "source-lab", "name": "Source Lab"},
         },
         "storage_mode": {"private": "included", "public_image": "referenced"},
+        "row_counts": {PORTABLE_DATASETS[label].path: 1 for label in (
+            "accounts.User", "makerspaces.MakerspaceMembership", "makerspaces.Makerspace")},
     }
     (root / "migration-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     user = {

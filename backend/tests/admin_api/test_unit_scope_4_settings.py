@@ -172,7 +172,8 @@ def test_a_limited_manager_rotates_no_api_secret():
     from tests.bookings.staff_grant_helpers import client_for
     world, _lead, _boss, _unlimit = three("usw4-key")
     client, secret = ApiClient.issue(label="Site", makerspace=world.space, scopes=["legacy:v1"],
-                                     client_type="server", created_by=world.boss)
+                                     client_type="server", created_by=world.boss,
+                                     allowed_origins=["https://site.example.test"])
     rotate = reverse("admin-api-client-rotate-secret", kwargs={"pk": client.pk})
     assert forbids(client_for(world.lead).post(rotate))
     client.refresh_from_db()

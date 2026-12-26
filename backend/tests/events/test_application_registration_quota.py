@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.accounts import account_kind_guards
 from apps.events import registration_access, services_registration
 from apps.events import services_registration_admission as admission
+from apps.events.registration_quota import recount_on_reapply
 from apps.managed_hosting import extra_quota_counters, extra_quotas
 
 
@@ -53,3 +54,16 @@ def test_a_reused_row_is_counted_once_a_month(monkeypatch, settings, this_month,
     with pytest.raises(_PastTheQuota):
         _apply(monkeypatch, settings, existing=existing, quota=quota)
     assert quota.call_args.kwargs == {"adding": adding}
+
+
+@pytest.mark.parametrize("this_month,reason,adding,moved", [
+    (False, "participant_reapply", 1, ["created_at"]), (True, "participant_reapply", 0, []),
+    (False, "staff_cohort_reopen", None, [])])
+def test_reapplying_after_a_withdrawal_counts_in_the_new_month(monkeypatch, this_month, reason, adding, moved):
+    created = timezone.now() if this_month else extra_quota_counters.month_start() - timedelta(days=1)
+    row = SimpleNamespace(created_at=created)
+    quota = Mock()
+    monkeypatch.setattr(extra_quotas, "check_extra_quota", quota)
+    assert recount_on_reapply(SimpleNamespace(makerspace=object()), row, "cancelled", reason) == moved
+    assert (row.created_at != created) is bool(moved)
+    assert (quota.call_args.kwargs["adding"] if quota.called else None) == adding

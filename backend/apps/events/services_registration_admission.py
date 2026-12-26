@@ -7,7 +7,7 @@ from .capacity import registration_spots_left
 from .host_waivers import require_host_waiver, stamp_host_waiver
 from .models import EventRegistration
 from .programme_locks import assert_lock_context
-from .registration_quota import count_against_quota as _count_against_quota
+from .registration_quota import count_against_quota as _count_against_quota, recount_on_reapply
 from .registration_form_adapter import ValidatedRegistrationForm
 from .services_calendar import calendar_registration_changed
 from .services_core import _audit, _validate
@@ -190,7 +190,7 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
         record_cancellation(row, now=timezone.now())
     elif transition == "reopen":
         row.cancelled_at, row.status_before_cancel = None, ""
-    update_fields = ["status", "version", "cancelled_at", "status_before_cancel"]
+    update_fields = ["status", "version", "cancelled_at", "status_before_cancel", *recount_on_reapply(event, row, old, reason_code)]
     if transition == "cohort_reset":
         update_fields.append("waitlist_position_at")
     row.save(update_fields=update_fields)

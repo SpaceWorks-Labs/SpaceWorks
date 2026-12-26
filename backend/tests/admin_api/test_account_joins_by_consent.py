@@ -138,6 +138,23 @@ def test_a_new_unused_account_of_this_space_gets_a_temporary_password_more_than_
     assert person.security_alerts.filter(kind="password_changed").count() == 2  # told every time
 
 
+def test_the_notice_of_the_first_temporary_password_does_not_refuse_the_second(
+        world, monkeypatch, django_capture_on_commit_callbacks):
+    """The notice task runs between the two and notes its outcome under the person's own name."""
+    monkeypatch.setattr("apps.integrations.notification_cutover.sending_allowed", lambda: True)
+    space, _other, _manager, api = world
+    person = _created(api, space)
+    notes = AuditLog.objects.filter(actor=person, action__startswith="auth.security_alert_")
+    for told in (1, 2):
+        with django_capture_on_commit_callbacks(execute=True):
+            response = _reset(api, person)
+        assert (response.status_code, response.data["outcome"]) == (200, "temporary_password"), response.data
+        # Each reset has its own notice, handled once; without a confirmed address no mail can go out.
+        assert list(person.security_alerts.values_list("kind", "delivery_state")) == [("password_changed", "skipped")] * told
+        assert sorted(notes.values_list("action", flat=True)) == (
+            ["auth.security_alert_queued"] * told + ["auth.security_alert_skipped"] * told)
+
+
 def _former_staff(user, other):
     grant_staff_role(user, other, role_slug="inventory_manager", status="revoked")
 

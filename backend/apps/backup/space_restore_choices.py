@@ -72,7 +72,8 @@ LIVE_DECIDES = {
     "makerspaces.MemberProject": Kept(off=("public_visible",)),
     "makerspaces.MembershipSummaryOptOut": Kept(since=ALL, key=("user",)),
     ERASURE: Kept(states=(("status", ("approved", "rejected", "withdrawn"), "member_note", "decision_note",
-                           "decided_by", "decided_at"),), since=("status", ("requested", "approved"))),
+                           "decided_by", "decided_at"),), since=("status", ("requested", "approved")),
+                  ended=(("told_at", "told_by"),)),  # the message that proved it can be deleted since
     "member_answers.MemberAnswer": Kept(gone=(("value",),)),  # and ``_withdrawn_answers`` for a sealed "null"
     # Messages: a ledger of what the person said, and their own channel choices.
     "integrations.MessagingConsent": Kept(since=ALL),

@@ -292,3 +292,12 @@ def test_a_public_address_follows_its_person_and_a_space_its_backup(restore):
 
 def test_nothing_changes_for_a_type_the_backup_does_not_have(restore):
     assert restore({CARD: {}}, {"makerspaces.MembershipSummaryOptOut": {1: _row("makerspaces.MembershipSummaryOptOut", user=5)}})[1] == {}
+
+
+def test_that_a_person_was_told_of_a_request_is_not_undone_by_a_restore():
+    from apps.backup.space_restore_choices import ERASURE, LIVE_DECIDES
+    from apps.backup.space_restore_withdrawals import stricter
+    same = dict.fromkeys(("member_note", "decision_note", "decided_by", "decided_at"))
+    live = {**same, "status": "requested", "told_at": "yesterday", "told_by": "sms"}
+    assert stricter(LIVE_DECIDES[ERASURE], live, {**same, "status": "requested"}) == {"told_at": "yesterday", "told_by": "sms"}
+    assert stricter(LIVE_DECIDES[ERASURE], live, live) == {}

@@ -7,12 +7,18 @@ from django.db.migrations.exceptions import IrreversibleError
 
 
 def keep_guest_requests(apps, schema_editor):
-    """The older table has no place for a request that names a guest, and such a request is never dropped silently."""
+    """The older table has no place for a request that names a guest, nor for the only proof that a person was told of a
+    request (the message itself is deleted after a while). Neither is ever dropped silently."""
     rows = apps.get_model("makerspaces", "MembershipErasureRequest").objects.using(schema_editor.connection.alias)
     count = rows.filter(holder__isnull=False).count()
     if count:
         raise IrreversibleError(
             f"{count} data erasure request(s) name a guest, and the older table cannot hold them. "
+            "Restore the backup from before the update instead.")
+    count = rows.filter(told_at__isnull=False).count()
+    if count:
+        raise IrreversibleError(
+            f"{count} data erasure request(s) hold the time at which the person was told, and the older table cannot hold it. "
             "Restore the backup from before the update instead.")
 
 

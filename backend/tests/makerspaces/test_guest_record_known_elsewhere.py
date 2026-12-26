@@ -223,16 +223,18 @@ def test_a_file_another_space_still_names_is_not_released(monkeypatch):
     assert released == ["b.png"]
 
 
-@pytest.mark.parametrize("count", [0, 2])
-def test_undoing_the_migration_never_drops_a_guest_request(count):
+@pytest.mark.parametrize("counts, refusal", [
+    ({}, None), ({"holder__isnull": 2}, "2 data erasure.*name a guest"), ({"told_at__isnull": 3}, "3 data erasure.*was told")])
+def test_undoing_the_migration_never_drops_a_guest_request_or_the_proof_of_a_notice(counts, refusal):
     module = importlib.import_module("apps.makerspaces.migrations.0180_guest_erasure_requests")
-    rows = SimpleNamespace(filter=lambda **kw: SimpleNamespace(count=lambda: count if kw == {"holder__isnull": False} else 9))
+    rows = SimpleNamespace(filter=lambda **kw: SimpleNamespace(
+        count=lambda: 9 if list(kw.values()) != [False] else counts.get(*kw, 0)))
     registry = SimpleNamespace(get_model=lambda *_a: SimpleNamespace(objects=SimpleNamespace(using=lambda _alias: rows)))
     editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
     last = module.Migration.operations[-1]  # a reverse runs it first
     assert last.reversible and last.reverse_code is module.keep_guest_requests
-    if count:
-        with pytest.raises(IrreversibleError, match="2 data erasure"):
+    if refusal:
+        with pytest.raises(IrreversibleError, match=refusal):
             last.reverse_code(registry, editor)
     else:
         last.reverse_code(registry, editor)

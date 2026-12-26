@@ -101,16 +101,20 @@ def replay(rows, refunds):
 def place_refunds(payment, seat=None):
     """`(when, amount)` refunded by hand for this place. A charge that paid for one place only needs no
     name; on an order's charge the refund counts for the place it names, and an order of one ticket
-    and nothing else also counts a refund that was never tied to anything."""
+    and nothing else also counts a refund that was never tied to anything. `when` is the refund itself: a
+    corrected receipt is a new row, not newer money."""
     rows = Refund.objects.filter(
         payment=payment, status__in=Refund.COUNTED_STATUSES, amended_by__isnull=True, capture_payment_key="",
         refund_cases__isnull=True).exclude(amends__refund_cases__isnull=False).order_by("created_at", "pk")
-    if seat is None:
-        return [(row.created_at, row.amount) for row in rows]
     from apps.events.orders_returned import _chain, named_places, one_place_only
 
+    every = {pk: (amends_id, created_at) for pk, amends_id, created_at in Refund.objects.filter(
+        payment=payment).values_list("pk", "amends_id", "created_at")}
+    amends = {pk: amends_id for pk, (amends_id, _created_at) in every.items()}
+    when = {row.pk: every[_chain(row.pk, amends)[-1]][1] for row in rows}
+    if seat is None:
+        return [(when[row.pk], row.amount) for row in rows]
     names = named_places(payment)
-    amends = dict(Refund.objects.filter(payment=payment).values_list("pk", "amends_id"))
     alone = one_place_only(seat.order)
     found = []
     for row in rows:
@@ -120,7 +124,7 @@ def place_refunds(payment, seat=None):
         else:
             amount = sum((part for seat_id, part, *_ in said if seat_id == seat.pk), ZERO)
         if amount:
-            found.append((row.created_at, amount))
+            found.append((when[row.pk], amount))
     return found
 
 
@@ -157,8 +161,8 @@ def open_items(makerspace_id):
             continue
         unnamed = ZERO
         if seat is not None:
-            from apps.events.orders_returned import returned
-            unnamed = returned(seat.order, payment).unknown
+            from apps.events.orders_returned import one_place_only, returned
+            unnamed = ZERO if one_place_only(seat.order) else returned(seat.order, payment).unknown
         result.append({"registration_id": registration_id, "payment_id": payment_id,
                        "label": payment.subject_label or "", "amount": str(owed),
                        "currency": payment.currency, "since": rows[0].created_at,

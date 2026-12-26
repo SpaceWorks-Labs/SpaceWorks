@@ -22,7 +22,7 @@ def _setup(monkeypatch, status, *, balance=10, decided=False):
     monkeypatch.setattr(programme_charges, "raise_charge", raised)
     monkeypatch.setattr(promotion_fees, "entry_fee", lambda event: 10)
     monkeypatch.setattr(services_refund_cases, "void_reversed_due_case", voided)
-    monkeypatch.setattr(refund_policy, "refundable_balance", lambda row: balance)
+    monkeypatch.setattr(refund_policy, "unrefunded_balance", lambda row: balance)
     cases = Mock()
     cases.filter.return_value.exists.return_value = decided
     monkeypatch.setattr(RefundCase, "objects", cases)

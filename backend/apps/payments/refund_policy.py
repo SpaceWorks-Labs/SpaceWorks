@@ -3,7 +3,7 @@
 Computing a figure is all this does: it never opens a case, writes a row or moves
 money. The order is fixed so two staff screens can never disagree:
 
-1. the refundable balance (amount minus pending and succeeded refunds) caps everything;
+1. the refundable balance (amount minus counted refunds and lost disputes) caps everything;
 2. a space-cancelled event is owed in full (owner decision 60);
 3. otherwise the area's `RefundPolicy` picks a band -- for events and bookings from how
    long before the start the cancellation happened, for a membership term from how far
@@ -116,8 +116,21 @@ def _excess_already_refunded(payment, flag):
     return min(excess, earlier)
 
 
-def refundable_balance(payment, *, capture=None):
+def lost_to_dispute(payment):
+    """What the bank took back in lost disputes. The provider refuses to refund that money again."""
+    return sum((row.amount for row in payment.disputes.all() if row.status == "lost"), ZERO)
+
+
+def unrefunded_balance(payment, *, capture=None):
+    """What refunds left of the charge. Whether a ticket, fee or job still stands is asked here: a
+    dispute cancels nothing, also a lost one (decision 71)."""
     return max(refund_principal(payment, capture) - Refund.counted_total(payment, capture=capture), ZERO)
+
+
+def refundable_balance(payment, *, capture=None):
+    """The most that can still be given back (B25-r9 F7)."""
+    balance = unrefunded_balance(payment, capture=capture)
+    return balance if capture is not None or balance <= 0 else max(balance - lost_to_dispute(payment), ZERO)
 
 
 def case_capture(case):

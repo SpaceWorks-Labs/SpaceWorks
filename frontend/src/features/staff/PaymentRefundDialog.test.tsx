@@ -193,6 +193,21 @@ describe("a part refund of a ticket order with several places (decision 2265)", 
     expect(sent().seat_ids).toEqual([10]);
   });
 
+  it("B25-r9 F3: shows money that waits apart, and why it cannot also go back directly", async () => {
+    staffRequest.mockRejectedValueOnce(new StructuredApiError(409, { code: "refund_place_required", detail: "x",
+      places: [{ ...places[0], waiting: "10.00" }, places[1]] }));
+    renderDialog(order);
+    refundTen();
+    const group = await screen.findByRole("group", { name: "Which place is this money for?" });
+    expect(group).toHaveTextContent("$10.00 waits for a decision");
+    expect(group).not.toHaveTextContent("$10.00 already returned");
+    const why = "A refund of 10.00 USD for this place waits for a decision. Approve that one instead.";
+    staffRequest.mockRejectedValueOnce(new StructuredApiError(409, { code: "refund_waiting_for_place", detail: why, case_id: 4 }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Place 1/ }));
+    refundTen();
+    expect(await screen.findByText(why)).toBeVisible();
+  });
+
   it("lets staff say the money is for no place", async () => {
     staffRequest.mockRejectedValueOnce(new StructuredApiError(409, { code: "refund_place_required", detail: "x", places }));
     const { onClose } = renderDialog(order);

@@ -42,13 +42,13 @@ def team_payment_settled(team):
 
 def _team_balance_is_settled(payment):
     from apps.payments.models import Payment, RefundCase
-    from apps.payments.refund_policy import refundable_balance
+    from apps.payments.refund_policy import unrefunded_balance
 
     if payment is None:
         return False
     if payment.status == Payment.Status.WAIVED:
         return True
-    return payment.status in PAID_PAYMENT_STATUSES and refundable_balance(payment) == payment.amount and not RefundCase.objects.filter(
+    return payment.status in PAID_PAYMENT_STATUSES and unrefunded_balance(payment) == payment.amount and not RefundCase.objects.filter(
         payment=payment, reason_code="team_rejected",
         status__in=(RefundCase.Status.OPEN, RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED),
     ).exists()

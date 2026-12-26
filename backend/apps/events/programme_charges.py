@@ -95,7 +95,7 @@ def raise_charge(*, event, subject_type, subject_id, member, amount, actor, audi
 def _requires_new_charge(payment, actor):
     from django.utils.translation import gettext
     from apps.payments.models import Payment, RefundCase
-    from apps.payments.refund_policy import refund_principal, refundable_balance, succeeded_total
+    from apps.payments.refund_policy import refund_principal, succeeded_total, unrefunded_balance
     from apps.payments.services_refund_cases import void_reversed_due_case
     from .orders_errors import OrderRefused
 
@@ -105,7 +105,7 @@ def _requires_new_charge(payment, actor):
         return False
     if refund_principal(payment) == 0 or succeeded_total(payment) >= payment.amount:
         return True
-    if (refundable_balance(payment) < payment.amount or RefundCase.objects.filter(
+    if (unrefunded_balance(payment) < payment.amount or RefundCase.objects.filter(
         payment=payment, status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED),
     ).exists()):
         raise OrderRefused("programme_refund_in_progress", gettext("Resolve the previous refund before readmitting."))

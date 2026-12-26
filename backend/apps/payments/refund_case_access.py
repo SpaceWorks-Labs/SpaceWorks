@@ -87,6 +87,7 @@ def with_case_rows(queryset):
     """Everything `RefundCaseSerializer` reads, fetched for the page in bulk."""
     return queryset.select_related("payment__makerspace", "payment__member", "refund").prefetch_related(
         "payment__refunds__amended_by", "refund__amended_by", "capture_flags", "payment__capture_flags",
+        "payment__disputes",
     )
 
 

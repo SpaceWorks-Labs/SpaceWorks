@@ -2,12 +2,14 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
 import type {
-  RefundCase, RefundCaseListResponse, RefundCaseStatusEnum, RefundPolicy,
+  RefundCase as GeneratedRefundCase, RefundCaseListResponse, RefundCaseStatusEnum, RefundPolicy,
 } from "../../../generated/api";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { invalidatePaymentViews, type RefundReceipt } from "../paymentsApi";
 
-export type { RefundCase, RefundPolicy };
+export type { RefundPolicy };
+/** `lost_to_dispute`: what the bank took back; local until the generated client catches up (B25-r9 F7). */
+export type RefundCase = GeneratedRefundCase & { lost_to_dispute?: string };
 
 export function refundCaseCurrency(row: RefundCase) {
   const snapshot = row.policy_snapshot as { capture_currency?: unknown } | null;

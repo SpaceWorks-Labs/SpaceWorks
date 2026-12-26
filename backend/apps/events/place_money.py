@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from apps.payments.constants import PAID_PAYMENT_STATUSES
-from apps.payments.refund_policy import round_down
+from apps.payments.refund_policy import lost_to_dispute, round_down
 
 ZERO = Decimal("0")
 
@@ -57,7 +57,8 @@ class ChargeMoney:
         return max(self.left - self.declined, ZERO)
 
 
-def _declined(payment, registration, seat):
+def _declined(payment, registration, seat, approved=None):
+    """`approved`: `Returned.approved`, which part of a cut approval went to which place."""
     from apps.payments.models import RefundCase
     from apps.payments.price_drop import SOURCES
     from apps.payments.refund_case_dues import case_dues
@@ -79,6 +80,8 @@ def _declined(payment, registration, seat):
                             and share.get("registration_id") == registration.pk), ZERO)
         if case.status == RefundCase.Status.DECLINED:
             total += offered
+        elif seat is not None and case.pk in (approved or {}):
+            total += max(offered - approved[case.pk].get(seat.pk, ZERO), ZERO)
         elif case.approved_amount is not None:  # staff approved less than was due
             total += min(max(case.due_amount - case.approved_amount, ZERO), offered)
     return total
@@ -92,7 +95,7 @@ def _own_charge(payment):
     hand = open_items.hand_refunds(payment)
     waiting = sum((case.due_amount for case in payment.refund_cases.all()
                    if case.status in RefundCase.ACTIVE_STATUSES and not case.separate_capture), ZERO)
-    lost = sum((row.amount for row in payment.disputes.all() if row.status == "lost"), ZERO)
+    lost = lost_to_dispute(payment)
     return Refund.counted_total(payment) - hand + waiting, hand, lost
 
 
@@ -140,7 +143,7 @@ def place_money(registration=None, *, seat=None):
 
     from .models import EventOrder
     from .orders_pricing import _registration_payment
-    from .orders_returned import returned
+    from .orders_returned import one_place_only, returned
     from .orders_settlement import order_payment
     from .service_payments import registration_amount
 
@@ -148,7 +151,7 @@ def place_money(registration=None, *, seat=None):
     registration = registration or seat.registration
     charges = []
     if seat is not None:
-        charges.append((order_payment(seat.order), None, seat.order.seats.count() == 1))
+        charges.append((order_payment(seat.order), None, one_place_only(seat.order)))
     else:
         charges.append((_registration_payment(registration), Decimal(registration_amount(registration) or 0), True))
     if registration is not None:
@@ -162,11 +165,14 @@ def place_money(registration=None, *, seat=None):
     for index, (payment, part, own) in enumerate(charges):
         if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
             continue
-        unknown = ZERO
+        unknown, approved = ZERO, None
         if index == 0 and seat is not None:
             price, part = place_charged(seat, payment)
             back = returned(seat.order, payment)
             hand, case, unknown = back.by_hand(seat.pk), back.of(seat.pk) - back.by_hand(seat.pk), back.unknown
+            approved = back.approved
+            if own:  # nothing else was sold, so a refund nobody named is this place's
+                hand, unknown = hand + unknown, ZERO
             lost = _own_charge(payment)[2]
         else:
             price, part = part, as_charged(payment, part)
@@ -178,5 +184,5 @@ def place_money(registration=None, *, seat=None):
         result.append(ChargeMoney(
             payment=payment, payer_id=payment.member_id, paid=part, price=price, case=case, hand=hand, provider=provider,
             settled=standing.settled, open=standing.open,
-            declined=_declined(payment, registration, seat if index == 0 else None), unknown=unknown))
+            declined=_declined(payment, registration, seat if index == 0 else None, approved), unknown=unknown))
     return result

@@ -11,6 +11,7 @@ import pytest
 
 from apps.events import orders_give_back, orders_money_back, orders_refund_places, orders_returned, orders_settlement
 from apps.events import place_money
+from apps.payments.exceptions_refunds import RefundCaseConflict
 
 #: (name, tax rate, places at 100 each, steps)
 ROWS = [
@@ -122,3 +123,22 @@ def test_money_named_for_none_leaves_the_place_fillable(monkeypatch):
     shares, void = world.shares()
 
     assert not orders_money_back.place_is_back(1, world.returned(), shares, void, D(0), partly=True)
+
+
+@pytest.mark.parametrize("decided", [None, "declined", "approved"])
+def test_a_place_whose_money_waits_takes_no_direct_refund(monkeypatch, decided):
+    world = World(monkeypatch, "0", 2)
+    world._step("back", 1)
+    if decided:
+        world.cases[0].status = decided
+    back = world.returned()
+
+    orders_refund_places._refuse_waiting(world.payment, [2], back)  # another place goes through
+    if decided:
+        orders_refund_places._refuse_waiting(world.payment, [1], back)
+        return
+    with pytest.raises(RefundCaseConflict) as refused:
+        orders_refund_places._refuse_waiting(world.payment, [1], back)
+
+    assert refused.value.detail["code"] == "refund_waiting_for_place"
+    assert str(refused.value.detail["case_id"]) == "1"

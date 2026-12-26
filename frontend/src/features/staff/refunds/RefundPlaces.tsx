@@ -5,7 +5,7 @@ import { StructuredApiError } from "../../../lib/api/errors";
 import { formatMoney } from "../../../lib/money";
 
 type RefundPlace = { seat_id: number; number: number; ticket: string; status: "unclaimed" | "claimed" | "void";
-  attendee: string; price: string; returned: string };
+  attendee: string; price: string; returned: string; waiting?: string };
 
 const PLACE_STATUS = (): Record<RefundPlace["status"], string> => ({
   unclaimed: t`Not claimed yet`, claimed: t`Claimed`, void: t`Void` });
@@ -50,7 +50,8 @@ export function RefundPlaces({ state, currency, disabled }: {
       <span className="min-w-0 break-words">
         {t`Place ${ph({ number: place.number })}: ${ph({ ticket: place.ticket })}, ${ph({ price: formatMoney(place.price, currency) })}`}
         <span className="block text-muted">{[place.attendee || t`No email yet`, PLACE_STATUS()[place.status],
-          ...(Number(place.returned) > 0 ? [t`${ph({ returned: formatMoney(place.returned, currency) })} already returned`] : [])].join(" · ")}</span>
+          ...(Number(place.returned) > 0 ? [t`${ph({ returned: formatMoney(place.returned, currency) })} already returned`] : []),
+          ...(Number(place.waiting) > 0 ? [t`${ph({ waiting: formatMoney(place.waiting ?? "0", currency) })} waits for a decision`] : [])].join(" · ")}</span>
       </span>
     </label>)}
     <label className="flex min-h-11 items-center gap-2 text-sm">

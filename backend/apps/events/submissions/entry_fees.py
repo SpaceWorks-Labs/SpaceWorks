@@ -121,14 +121,14 @@ def _reinstated_fee(*, event, project, actor):
     was already refunded (or whose refund staff approved) is refused: it would stand submitted unpaid. An
     OPEN disqualification refund case is voided; a kept or waived fee needs nothing. True when voided."""
     from apps.payments.models import Payment, RefundCase
-    from apps.payments.refund_policy import refundable_balance
+    from apps.payments.refund_policy import unrefunded_balance
     from apps.payments.services_refund_cases import _lock_payment, void_reversed_due_case
     payment = Payment.objects.filter(makerspace=event.makerspace, subject_type="submission_fee",
                                      subject_id=project.pk).first()
     if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
         return False
     locked = _lock_payment(payment.pk)
-    if refundable_balance(locked) < locked.amount or RefundCase.objects.filter(
+    if unrefunded_balance(locked) < locked.amount or RefundCase.objects.filter(
             payment=locked, status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED)).exists():
         raise SubmissionError("fee_refunded", 409)
     return void_reversed_due_case(locked, reason_code="submission_disqualified", actor=actor,

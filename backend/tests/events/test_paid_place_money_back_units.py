@@ -23,7 +23,7 @@ def test_which_places_have_no_money_behind_them(monkeypatch, total, status, bala
     locks = []
     monkeypatch.setattr("apps.events.orders_settlement.order_payment",
                         lambda order, locked=False: locks.append(locked) or NS(status=status))
-    monkeypatch.setattr("apps.payments.refund_policy.refundable_balance", lambda payment: D(balance))
+    monkeypatch.setattr("apps.payments.refund_policy.unrefunded_balance", lambda payment: D(balance))
     monkeypatch.setattr(orders_money_back, "returned", lambda order, payment: _back(back))
     monkeypatch.setattr(orders_money_back, "_shares", lambda order, payment: ({1: D(10), 2: D(10)}, set()))
     monkeypatch.setattr(orders_money_back, "_kept_fee", lambda payment: D(0))

@@ -26,6 +26,13 @@ class Returned:
     lower: dict = field(default_factory=_amounts)
     #: The part of `places` refunded outside every refund case.
     hand: dict = field(default_factory=_amounts)
+    #: The part of `places` that still waits for a decision, and the case it waits in.
+    waiting: dict = field(default_factory=_amounts)
+    waiting_case: dict = field(default_factory=dict)
+    #: The part of `places` a provider has not confirmed yet.
+    on_way: dict = field(default_factory=_amounts)
+    #: What an approval gave each place, for each case: `{case_id: {seat_id: amount}}`.
+    approved: dict = field(default_factory=dict)
     #: Refunds staff said are for no place (an add-on, a gesture).
     no_place: Decimal = ZERO
     #: Refunds nobody tied to a place; only refunds made before 1.0.0 leave any.
@@ -94,6 +101,11 @@ def refund_parts(refund_id, *, names, amends, cases, by_registration, seen=()):
                                    seen=seen)]
 
 
+def _added(before, after):
+    return [(seat_id, total - before.get(seat_id, ZERO)) for seat_id, total in after.items()
+            if total > before.get(seat_id, ZERO)]
+
+
 def tally(refunds, cases, names, by_registration, *, without=None):
     """The count itself. `refunds`: every refund of the charge; `without`: a case being decided now."""
     from apps.payments.models import Refund, RefundCase
@@ -121,10 +133,25 @@ def tally(refunds, cases, names, by_registration, *, without=None):
             continue
         chain = _chain(row.pk, amends)
         hand = not any(case.refund_id in chain for case in cases)
+        before = dict(result.places)
         result.unknown += add(refund_parts(row.pk, **known), row.amount, hand=hand)
+        if row.status == Refund.Status.PENDING:
+            for seat_id, more in _added(before, result.places):
+                result.on_way[seat_id] += more
     for case in cases:
         if case.status in RefundCase.ACTIVE_STATUSES and case.pk != without:
+            before = dict(result.places)
             add(case_parts(case, **known), case.due_amount or ZERO, hand=False)
+            for seat_id, more in _added(before, result.places):
+                result.waiting[seat_id] += more
+                result.waiting_case.setdefault(seat_id, case.pk)
+        elif case.status == RefundCase.Status.APPROVED and getattr(case, "approved_amount", None) is not None:
+            parts = refund_parts(case.refund_id, **known) if case.refund_id else case_parts(case, **known)
+            rest, gave = case.approved_amount, result.approved.setdefault(case.pk, {})
+            for seat_id, amount, _lowered in parts:
+                took = min(amount, rest)
+                rest -= took
+                gave[seat_id] = gave.get(seat_id, ZERO) + took
     return result
 
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../lib/api", async (original) => ({ ...await original<object>(), staffRequest: vi.fn() }));
@@ -87,4 +87,12 @@ it("sends a decimal comma as the dot decimal the server takes (screens-01b F33)"
   await waitFor(() => expect(staffRequest).toHaveBeenCalled());
   const body = vi.mocked(staffRequest).mock.calls.map(([, init]) => init?.body).find(Boolean);
   expect(JSON.parse(String(body)).amount).toBe("12.50");
+});
+
+it("B25-r9 F7: names what the bank took back in a dispute, and says nothing without one", () => {
+  mount({ ...orderCase, refundable_balance: "0.00", lost_to_dispute: "30.00" }, false);
+  expect(screen.getByText(/^The bank already took .*30\.00 back in a dispute\./)).toBeVisible();
+  cleanup();
+  mount({ ...orderCase, lost_to_dispute: "0.00" }, false);
+  expect(screen.queryByText(/back in a dispute/)).toBeNull();
 });

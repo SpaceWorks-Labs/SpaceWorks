@@ -10,7 +10,9 @@ from apps.audit.models import AuditLog
 from apps.events.models import EventOrder, EventOrderDue, EventOrderSeat, EventRegistration
 from apps.events.orders_attendees import token_digest
 from apps.events.reminders_payments import sweep_order_checkouts_task
+from apps.payments.exceptions_refunds import RefundCaseConflict
 from apps.payments.models import Refund, RefundCase
+from apps.payments.services_refund_decisions import approve_case
 from apps.payments.services_refunds_offline import record_offline_refund
 from tests.events.collab_helpers import client_for
 from tests.events.orders_helpers import l6_space, make_staff, order_payment, place, settle_offline, ticketed_event, verified
@@ -201,6 +203,18 @@ def test_a_part_refund_of_two_places_asks_which_one(empty_place):
     named = AuditLog.objects.get(action="payment.refund_place_named")
     assert (named.meta["seat_id"], named.meta["refund_id"]) == (seat.pk, Refund.objects.get().pk)
     assert client_for(staff).post(url, {**body, "seat_ids": [seat.pk + 999]}, format="json").status_code == 400
+
+
+def test_money_that_waits_for_a_place_cannot_also_go_back_directly(empty_place):
+    """B25-r9 F3: place 1 is given back and its 10 waits; a direct refund for it is refused, so 10 is paid, not 20."""
+    _event, staff, order, seat = empty_place(verified("friend"))
+    assert _give_back(staff, order, seat).status_code == 200
+    case = RefundCase.objects.get()
+    with pytest.raises(RefundCaseConflict) as refused:
+        _refund(order, staff, "10.00", seat)
+    assert refused.value.detail["code"] == "refund_waiting_for_place"
+    approve_case(case, actor=staff, receipt={"method": "cash", "reference": "", "refunded_at": timezone.now()})
+    assert [row.amount for row in Refund.objects.all()] == [Decimal("10.00")]
 
 
 def test_a_place_whose_price_went_back_cannot_be_taken_though_the_fee_was_kept(empty_place):

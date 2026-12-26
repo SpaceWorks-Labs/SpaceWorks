@@ -26,6 +26,8 @@ class RefundCaseSerializer(serializers.ModelSerializer):
     payment = serializers.SerializerMethodField()
     refund = RefundSerializer(read_only=True, allow_null=True)
     refundable_balance = serializers.SerializerMethodField()
+    lost_to_dispute = serializers.SerializerMethodField(
+        help_text="What the bank already took back in a lost dispute; it is not in `refundable_balance`.")
     #: Lane L24: a price-difference case is decided by the Space Manager or a finance admin.
     needs_finance_approval = serializers.SerializerMethodField()
 
@@ -33,7 +35,7 @@ class RefundCaseSerializer(serializers.ModelSerializer):
         model = RefundCase
         fields = ("id", "payment", "kind", "area", "reason_code", "member_reason", "due_amount",
                   "policy_snapshot", "status", "approved_amount", "decision_note", "refund",
-                  "refundable_balance", "needs_finance_approval", "created_at", "decided_at")
+                  "refundable_balance", "lost_to_dispute", "needs_finance_approval", "created_at", "decided_at")
         read_only_fields = fields
 
     @extend_schema_field(RefundCasePaymentSerializer)
@@ -57,7 +59,7 @@ class RefundCaseSerializer(serializers.ModelSerializer):
         # Read from the prefetched refund lines (`refund_case_access.with_case_rows`), so
         # a page of cases costs no query per row. Same rule as `Refund.counted_total`.
         from apps.payments.models import Refund
-        from apps.payments.refund_policy import case_capture, refund_capture_keys, refund_principal
+        from apps.payments.refund_policy import case_capture, lost_to_dispute, refund_capture_keys, refund_principal
 
         capture = case_capture(case)
         if case.separate_capture and capture is None:
@@ -66,7 +68,13 @@ class RefundCaseSerializer(serializers.ModelSerializer):
         counted = sum((row.amount for row in case.payment.refunds.all()
                        if row.status in Refund.COUNTED_STATUSES and not hasattr(row, "amended_by")
                        and row.capture_payment_key in anchors), Decimal("0.00"))
-        return str(max(refund_principal(case.payment, capture) - counted, Decimal("0.00")))
+        lost = lost_to_dispute(case.payment) if capture is None else Decimal("0.00")
+        return str(max(refund_principal(case.payment, capture) - counted - lost, Decimal("0.00")))
+
+    @extend_schema_field(MoneyField(max_digits=13, decimal_places=3))
+    def get_lost_to_dispute(self, case):
+        from apps.payments.refund_policy import lost_to_dispute
+        return str(Decimal("0.00") if case.separate_capture else lost_to_dispute(case.payment))
 
 
 class RefundCaseListResponseSerializer(serializers.Serializer):

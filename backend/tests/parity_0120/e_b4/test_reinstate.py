@@ -97,7 +97,7 @@ def test_a_refunded_entry_fee_blocks_reinstatement(monkeypatch):
     monkeypatch.setattr("apps.payments.models.Payment", SimpleNamespace(
         Status=Payment.Status, objects=SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: payment))))
     monkeypatch.setattr("apps.payments.services_refund_cases._lock_payment", lambda pk: payment)
-    monkeypatch.setattr("apps.payments.refund_policy.refundable_balance", lambda p: 0)
+    monkeypatch.setattr("apps.payments.refund_policy.unrefunded_balance", lambda p: 0)
     with pytest.raises(SubmissionError) as raised:
         entry_fees.on_reinstated(event=SimpleNamespace(makerspace=object()), project=SimpleNamespace(pk=8), actor=object())
     assert raised.value.code == "fee_refunded"

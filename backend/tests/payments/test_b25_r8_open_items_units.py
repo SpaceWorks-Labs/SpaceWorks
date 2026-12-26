@@ -27,6 +27,7 @@ def _row(hour, action, amount):
     ([_row(2, RECORDED, 20)], [(_at(1), D(20))], 20, 0),  # a refund never eats a later record
     ([_row(1, RECORDED, 20), _row(2, SETTLED, 20), _row(4, RECORDED, 15)], [(_at(3), D(20))], 15, 0),
     ([_row(1, RECORDED, 20), _row(2, SETTLED, 20)], [], 0, 20),
+    ([_row(1, RECORDED, 25), _row(2, SETTLED, 5)], [(_at(3), D(8))], 17, 0),  # 5 of the 8 is the settled money
 ])
 def test_replay(rows, refunds, owed, settled):
     standing = open_items.replay(rows, refunds)
@@ -44,9 +45,25 @@ def test_replay(rows, refunds, owed, settled):
 def test_a_hand_refund_counts_for_the_place_it_is_about(monkeypatch, seats, named, counted):
     rows = MagicMock()
     rows.filter.return_value.exclude.return_value.order_by.return_value = [NS(pk=1, created_at=_at(1), amount=D(20))]
-    rows.filter.return_value.values_list.return_value = [(1, None)]
+    rows.filter.return_value.values_list.return_value = [(1, None, _at(1))]
     monkeypatch.setattr(Refund, "objects", rows)
     monkeypatch.setattr(orders_returned, "named_places", lambda _payment: named)
     seat = NS(pk=12, order=NS(seats=NS(count=lambda: seats), lines=MagicMock(**{"filter.return_value.exists.return_value": False})))
 
     assert open_items.place_refunds(NS(pk=5), seat) == counted
+
+
+@pytest.mark.parametrize("seat", [None, NS(pk=12, order=NS(
+    seats=NS(count=lambda: 1), lines=MagicMock(**{"filter.return_value.exists.return_value": False})))])
+def test_a_corrected_receipt_keeps_the_time_of_its_refund(monkeypatch, seat):
+    """20 refunded, 20 recorded as open, then only the receipt number is corrected: the 20 stays open."""
+    rows = MagicMock()
+    rows.filter.return_value.exclude.return_value.order_by.return_value = [NS(pk=2, created_at=_at(3), amount=D(20))]
+    rows.filter.return_value.values_list.return_value = [(1, None, _at(1)), (2, 1, _at(3))]
+    monkeypatch.setattr(Refund, "objects", rows)
+    monkeypatch.setattr(orders_returned, "named_places", lambda _payment: {})
+
+    refunds = open_items.place_refunds(NS(pk=5), seat)
+
+    assert refunds == [(_at(1), D(20))]
+    assert open_items.replay([_row(2, RECORDED, 20)], refunds).open == 20

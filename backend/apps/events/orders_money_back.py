@@ -66,7 +66,7 @@ def money_back(seat, *, partly=False):
     `partly` also counts a part of its money: a person may still take such a place, but nothing
     fills it by itself. A waived or free order has no money to give back and stays fillable.
     """
-    from apps.payments.refund_policy import refundable_balance
+    from apps.payments.refund_policy import unrefunded_balance
 
     from .orders_settlement import order_payment
     order = seat.order
@@ -75,7 +75,7 @@ def money_back(seat, *, partly=False):
     payment = order_payment(order, locked=True)
     if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
         return False
-    if refundable_balance(payment) <= 0:
+    if unrefunded_balance(payment) <= 0:
         return True
     return place_is_back(seat.pk, returned(order, payment), *_shares(order, payment), _kept_fee(payment), partly=partly)
 

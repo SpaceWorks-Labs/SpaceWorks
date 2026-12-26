@@ -11,7 +11,7 @@ from django.utils.translation import gettext
 from apps.audit.services import record
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 from apps.payments.models import Payment, RefundCase
-from apps.payments.refund_policy import refund_principal, refundable_balance
+from apps.payments.refund_policy import refund_principal, unrefunded_balance
 
 from .models import MachineServiceRequest
 from .service_errors import ServiceInvalidTransition
@@ -44,7 +44,7 @@ def money_still_held(payment):
         return False
     agreed = sum(case.due_amount or 0 for case in cases if case.status == RefundCase.Status.APPROVED
                  and case.reason_code in ADJUSTMENTS)
-    balance = refundable_balance(payment)
+    balance = unrefunded_balance(payment)
     return balance > 0 and refund_principal(payment) - balance <= agreed
 
 

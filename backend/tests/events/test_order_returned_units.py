@@ -62,6 +62,15 @@ def test_only_money_of_this_charge_that_still_counts_is_counted():
     assert (back.of(11), back.unknown) == (0, D(4))
 
 
+def test_an_approval_cut_below_what_was_due_says_what_each_place_got():
+    drops = [{"source": "price_drop", "item": f"registration:{pk}", "share": "20"} for pk in (77, 78)]
+    case = _case(5, refund=1, due=40, shares=drops)
+    case.approved_amount = D(20)
+    back = _count([_refund(1, 20, status="pending")], [case], registrations={77: 11, 78: 12})
+    assert back.approved == {5: {11: D(20), 12: 0}}
+    assert (back.on_way.get(11), back.on_way.get(12)) == (D(20), None)
+
+
 def test_the_case_being_decided_does_not_count_against_itself():
     waiting = _case(5, (11, 10, "seat_cancelled"), status="open", due=10)
     assert _count([], [waiting]).of(11) == D(10)
@@ -74,13 +83,16 @@ def order(monkeypatch):
     seats = [NS(pk=pk, status="claimed", attendee_email=mail, line=NS(label="General"))
              for pk, mail in ((11, "ana@example.test"), (12, ""))]
     row = NS(status="paid", event_id=1, event=NS(status="published"), seats=NS(
-        select_related=lambda *a: NS(order_by=lambda *a: seats)))
-    state = NS(back=Returned(), named=D(0), balance=D(21), seats=seats, row=row)
+        select_related=lambda *a: NS(order_by=lambda *a: seats), count=lambda: len(seats)),
+        lines=NS(filter=lambda **k: NS(exists=lambda: state.addon)))
+    for seat in seats:
+        seat.order = row
+    state = NS(back=Returned(), named=D(0), balance=D(21), addon=False, seats=seats, row=row)
     monkeypatch.setattr(orders_refund_places.EventOrder, "objects", NS(select_related=lambda *a: NS(
         filter=lambda **k: NS(first=lambda: row))))
     monkeypatch.setattr("apps.events.orders_returned.returned", lambda order, payment, without=None: state.back)
     monkeypatch.setattr("apps.events.orders_settlement.place_share", lambda seat, payment: D(10))
-    monkeypatch.setattr("apps.payments.refund_policy.refundable_balance", lambda payment: state.balance)
+    monkeypatch.setattr("apps.payments.refund_policy.unrefunded_balance", lambda payment: state.balance)
     monkeypatch.setattr(orders_refund_places, "_named_by_case", lambda order, payment, case: state.named)
     return state
 
@@ -99,9 +111,9 @@ def test_a_part_refund_of_several_places_asks_which_one(order):
     assert asked.value.detail["code"] == "refund_place_required"
     assert asked.value.detail["places"] == [
         {"seat_id": 11, "number": 1, "ticket": "General", "status": "claimed", "attendee": "a***@example.test",
-         "price": "10", "returned": "0"},
+         "price": "10", "returned": "0", "waiting": "0"},
         {"seat_id": 12, "number": 2, "ticket": "General", "status": "claimed", "attendee": "", "price": "10",
-         "returned": "0"}]
+         "returned": "0", "waiting": "0"}]
     with pytest.raises(RefundCaseConflict):
         _places(10, case=CASE)  # somebody asked for a refund without saying for whom
 
@@ -126,6 +138,9 @@ def test_nobody_is_asked_what_is_already_known(order):
     order.row.event = NS(status="published")
     del order.seats[1]
     assert _places(4) == [(11, D(4))]
+    order.addon = True
+    with pytest.raises(RefundCaseConflict):
+        _places(4)  # the money may be for the add-on
 
 
 def test_a_charge_without_places_is_left_alone():

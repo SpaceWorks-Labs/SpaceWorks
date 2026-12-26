@@ -24,7 +24,9 @@ def _choices(seats, payment, back):
     from .place_money import place_charged
     return [{"seat_id": seat.pk, "number": number, "ticket": seat.line.label, "status": seat.status,
              "attendee": masked_email(seat.attendee_email) if seat.attendee_email else "",
-             "price": str(place_charged(seat, payment)[1]), "returned": str(back.of(seat.pk))}
+             "price": str(place_charged(seat, payment)[1]),
+             "returned": str(back.of(seat.pk) - back.waiting.get(seat.pk, ZERO)),
+             "waiting": str(back.waiting.get(seat.pk, ZERO))}
             for number, seat in enumerate(seats, 1)]
 
 
@@ -41,6 +43,19 @@ def _spread(amount, seats, payment, back):
     return [*parts, (None, amount)] if amount > 0 else parts
 
 
+def _refuse_waiting(payment, seat_ids, back):
+    """Money that already waits for this place must not also go back directly: it would be paid twice."""
+    from apps.payments.exceptions_refunds import RefundCaseConflict
+
+    for seat_id in seat_ids:
+        waiting = back.waiting.get(seat_id, ZERO)
+        if waiting > 0:
+            raise RefundCaseConflict(gettext(
+                "A refund of %(amount)s for this place waits for a decision. Approve that one instead.")
+                % {"amount": f"{waiting} {payment.currency.upper()}"},
+                "refund_waiting_for_place", case_id=back.waiting_case[seat_id])
+
+
 def _over(order, seats, case):
     """Nobody can take or keep a place of it any more, so nothing depends on the answer."""
     from apps.payments.refund_case_dues import case_dues
@@ -54,7 +69,7 @@ def places_for(payment, amount, *, seat_ids=None, case=None, cancel_tickets=Fals
     """`[(seat_id or None, amount), ...]` to keep with the refund; empty when the ledger already tells."""
     from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
     from apps.payments.models import Payment
-    from apps.payments.refund_policy import refundable_balance
+    from apps.payments.refund_policy import unrefunded_balance
 
     from .orders_returned import one_place_only, returned
     order = None
@@ -68,10 +83,12 @@ def places_for(payment, amount, *, seat_ids=None, case=None, cancel_tickets=Fals
         return []
     back = returned(order, payment, without=getattr(case, "pk", None))
     if seat_ids is not None:
+        if case is None:
+            _refuse_waiting(payment, seat_ids, back)
         return _spread(amount, [seat for seat in seats if seat.pk in seat_ids], payment, back)
     if case is not None and _named_by_case(order, payment, case) >= amount:
         return []
-    if cancel_tickets or amount >= refundable_balance(payment) or one_place_only(order):
+    if cancel_tickets or amount >= unrefunded_balance(payment) or one_place_only(order):
         return _spread(amount, seats, payment, back)
     if _over(order, seats, case):
         return []

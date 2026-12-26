@@ -401,6 +401,9 @@ After readiness succeeds it writes `.spaceworks-version` and removes successfull
 containers. Failed jobs remain available for inspection. Database dumps are retained for 14 days and
 contain rows, not uploaded object bytes; keep separate object-storage backups.
 
+The updater stops the web, worker, beat and live services before `migrate` and starts them afterwards. A
+migration that deadlocks is rolled back and can be run again.
+
 A failed update never starts the old release on a changed database. If it failed before any migration ran,
 the updater puts the old server files back, starts the previous release and restores the version marker.
 If a migration had already run, the site stays closed and the updater prints the one command that continues

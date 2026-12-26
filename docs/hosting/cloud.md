@@ -31,6 +31,10 @@ the role and environment files, then run the finite release job to completion be
 [environment and setup](../deploy/cloud-environment.md), [hosting contracts](../deploy/cloud-overview.md) and
 [recovery](../deploy/cloud-recovery.md).
 
+Stop the web, worker, beat and live services before `migrate` (the release job) and start them afterwards,
+also on every upgrade; pause a scheduler or external tick for the same time. A migration that deadlocks is
+rolled back and can be run again.
+
 ## Recipes
 
 | Recipe | Page | Notes |

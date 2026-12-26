@@ -14,6 +14,9 @@ Examples/contracts are in deploy/cloud/. Rendering prepares configuration; boots
 probes, actual inbox confirmation and deployment-bound acceptance. Bootstrap uses the pre-settings secret
 materializer and the same fixed role interface as runtime. The exact release invocation is:
 `--role migrate python -m scripts.run_cloud_role release`. Only that finite job receives maintenance credentials.
+Stop the web, worker, beat and live services before `migrate` (the release job) and start them afterwards,
+also on every upgrade; pause a scheduler or external tick for the same time. A migration that deadlocks is
+rolled back and can be run again.
 Existing databases require explicit adoption; changing one environment variable is insufficient.
 
 The output names the files to copy off this computer (`copy_off_this_computer`). Keep them in a password

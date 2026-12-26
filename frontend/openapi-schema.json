@@ -378478,6 +378478,12 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "custom_form_notice": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Why part of the registration form is not asked on this server, else null."
+                    },
                     "broadcasts_enabled": {
                         "type": "boolean",
                         "readOnly": true
@@ -378658,6 +378664,7 @@
                     "approval_mode",
                     "booking_lead_time_minutes",
                     "broadcasts_enabled",
+                    "custom_form_notice",
                     "buffer_after_minutes",
                     "buffer_before_minutes",
                     "can_copy_booking_rules",
@@ -404319,6 +404326,12 @@
                         },
                         "readOnly": true
                     },
+                    "custom_form_notice": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Why part of the registration form is not asked on this server, else null."
+                    },
                     "broadcasts_enabled": {
                         "type": "boolean",
                         "readOnly": true
@@ -404589,6 +404602,7 @@
                     "audience_organizations",
                     "badge_sensitive_fields_allowed",
                     "broadcasts_enabled",
+                    "custom_form_notice",
                     "can_duplicate",
                     "can_manage_staff",
                     "cancellation_cutoff_hours",
@@ -404706,6 +404720,12 @@
                             "type": "string"
                         },
                         "readOnly": true
+                    },
+                    "custom_form_notice": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Why part of the registration form is not asked on this server, else null."
                     },
                     "broadcasts_enabled": {
                         "type": "boolean",
@@ -404985,6 +405005,7 @@
                     "audience_organizations",
                     "badge_sensitive_fields_allowed",
                     "broadcasts_enabled",
+                    "custom_form_notice",
                     "can_duplicate",
                     "can_manage_staff",
                     "cancellation_cutoff_hours",

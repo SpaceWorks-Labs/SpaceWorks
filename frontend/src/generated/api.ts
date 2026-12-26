@@ -5597,6 +5597,7 @@ export type BookableSpaceAdmin = {
   "recurring_enabled": boolean;
   "staff_grants_enabled": boolean;
   "broadcasts_enabled": boolean;
+  "custom_form_notice": string | null;
   "staff_permissions": Array<string>;
   "can_manage_grants": boolean;
   "report_features": Array<string>;
@@ -11617,6 +11618,7 @@ export type EventAdmin = {
   "makerspace_slug": string;
   "ticketing_features": Array<string>;
   "broadcasts_enabled": boolean;
+  "custom_form_notice": string | null;
   "report_features": Array<string>;
   "badge_sensitive_fields_allowed": boolean;
   "series_summary": {
@@ -11682,6 +11684,7 @@ export type EventAdminWithOffers = {
   "makerspace_slug": string;
   "ticketing_features": Array<string>;
   "broadcasts_enabled": boolean;
+  "custom_form_notice": string | null;
   "report_features": Array<string>;
   "badge_sensitive_fields_allowed": boolean;
   "series_summary": {

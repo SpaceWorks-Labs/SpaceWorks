@@ -54,7 +54,7 @@ export function payloadFor(values: EventFormValues): EventPayload {
   };
 }
 
-export function EventFields({ values, setValues, disabled = false, approvalLocked = false, settings = false, canEditDetails = true, canEditSchedule = true, canEditPrice = true, organizationAudienceEnabled = false, onlineEnabled = false, layout = "all", moreExtras }: {
+export function EventFields({ values, setValues, disabled = false, approvalLocked = false, settings = false, canEditDetails = true, canEditSchedule = true, canEditPrice = true, organizationAudienceEnabled = false, onlineEnabled = false, layout = "all", moreExtras, formError, formNotice }: {
   values: EventFormValues; setValues: (values: EventFormValues) => void;
   disabled?: boolean; approvalLocked?: boolean; settings?: boolean;
   canEditDetails?: boolean; canEditSchedule?: boolean; canEditPrice?: boolean; organizationAudienceEnabled?: boolean;
@@ -64,9 +64,13 @@ export function EventFields({ values, setValues, disabled = false, approvalLocke
   layout?: "all" | "split" | "essentials";
   /** Extra create-time steps (partners, organizers) that belong behind "More options". */
   moreExtras?: ReactNode;
+  /** The server's refusal of the registration form, shown under its builder. */
+  formError?: string;
+  /** What the server says about the stored registration form. */
+  formNotice?: string | null;
 }) {
   // Event staff grants split editing three ways: details, schedule (publish) and price (manager).
-  const group = { values, setValues, settings, organizationAudienceEnabled, onlineEnabled, approvalLocked,
+  const group = { values, setValues, settings, formError, formNotice, organizationAudienceEnabled, onlineEnabled, approvalLocked,
     details: disabled || !canEditDetails, schedule: disabled || !canEditSchedule, price: disabled || !canEditPrice };
   const grid = settings ? "divide-y divide-line" : "grid gap-4 sm:grid-cols-2";
   if (layout === "essentials") return <div className={grid}><EventEssentialFields {...group} /></div>;
@@ -75,7 +79,7 @@ export function EventFields({ values, setValues, disabled = false, approvalLocke
     <div className={grid}><EventEssentialFields {...group} /></div>
     {moreExtras && values.registration_audience === "participating_organizations" ? <p role="note" className="text-sm text-muted">{t`Choose the participating organizations under More options.`}</p> : null}
     {/* A required control inside a closed disclosure cannot take focus, so a failed submit opens it. */}
-    <details className="rounded-xl border border-line bg-panel" onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
+    <details className="rounded-xl border border-line bg-panel" open={formError ? true : undefined} onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
       <summary className="flex min-h-11 cursor-pointer items-center px-4 py-3 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{t`More options`}</summary>
       <div className="grid gap-4 border-t border-line p-4">
         <p className="text-sm text-muted">{t`Description, price, cutoffs, approval, the registration form and partners. Every option can be changed later in the event's settings.`}</p>

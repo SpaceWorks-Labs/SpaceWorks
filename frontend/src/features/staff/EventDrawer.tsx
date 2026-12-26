@@ -35,6 +35,7 @@ import {
   useUpdateEvent,
 } from "./eventsApi";
 import type { EventPatch } from "./eventsApi";
+import { fieldErrors } from "../../lib/api/errors";
 import { eventErrorText } from "./eventUi";
 import { ChangedElsewhereNote, useServerDraft } from "./useServerDraft";
 import { EventProgrammePanel } from "./eventProgramme/EventProgrammePanel";
@@ -141,6 +142,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
           {tabs.active === "overview" ? <>
             {/* F10: the cancel confirmation promises refund cases; once cancelled, link straight to them. */}
             {event.status === "cancelled" ? <EventRefundsLink eventId={event.id} /> : null}
+            {event.custom_form_notice ? <p role="note" className="text-sm text-warn">{event.custom_form_notice}</p> : null}
             <EventReadinessPanel eventId={eventId} />
             {access.checkIn ? <EventDayPanel eventId={eventId} /> : null}
             <EventOverview event={event} onRegistrations={access.registrations ? () => tabs.select("registrations") : undefined} />
@@ -163,7 +165,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
           {surfaces.checkInTab ? <EventCheckInTab event={event} makerspaceId={makerspaceId} active={tabs.active === "checkin"} checkable={checkable} canManageStation={access.manager} /> : null}
           <EventDrawerMore event={event} makerspaceId={makerspaceId} access={access} surfaces={surfaces} section={tabs.section} sectionTabs={tabs.sectionTabs}
             hub={{ open: tabs.active === "more" && !tabs.section, links: tabs.links, group: tabs.group, href: tabs.hubHref }} readOnly={readOnly} onWebsitePublication={setWebsitePublication} onDeleted={onClose}
-            settings={{ values, setValues, save: () => { void saveOccurrence(); }, pending: update.isPending, invalidate: invalidateEvent, resetField: field => update.mutate({ inherit_fields: [field] }), complete: () => setConfirm("complete") }} />
+            settings={{ values, setValues, formError: fieldErrors(update.error).custom_form, save: () => { void saveOccurrence(); }, pending: update.isPending, invalidate: invalidateEvent, resetField: field => update.mutate({ inherit_fields: [field] }), complete: () => setConfirm("complete") }} />
           {tabs.section && sections[tabs.section] ? <EventProgrammePanel event={event} makerspaceId={makerspaceId} section={tabs.section} access={access} features={enabledFeatures} /> : null}
           {(tabs.section === "stage-forms" || tabs.section === "reimbursements") && sections[tabs.section]
             ? <EventAddonPanel key={`${event.id}:${tabs.section}`} event={event} makerspaceId={makerspaceId} section={tabs.section} access={access}

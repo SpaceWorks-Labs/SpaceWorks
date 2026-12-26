@@ -44,7 +44,7 @@ export function EventDrawerMore({ event, makerspaceId, access, surfaces, section
   onWebsitePublication: (value: WebsitePublication) => void;
   /** Close the drawer after an empty draft is deleted (B9). */
   onDeleted?: () => void;
-  settings: { values: EventFormValues; setValues: (value: EventFormValues) => void; save: () => void; pending: boolean;
+  settings: { values: EventFormValues; setValues: (value: EventFormValues) => void; save: () => void; pending: boolean; formError?: string;
     invalidate: () => void; resetField: (field: string) => void; complete: () => void };
 }) {
   const eventId = event.id;

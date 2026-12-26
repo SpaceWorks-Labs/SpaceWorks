@@ -17,10 +17,10 @@ const overrideFieldLabel = (field: string) => ({ title: t`title`, description: t
   timezone_name: t`time zone`, registration_audience: t`who can register`, image_key: t`image` } as Record<string, string>)[field]
   ?? field.replace(/_/g, " ");
 
-export function EventSettings({ event, makerspaceId, values, setValues, save, pending, invalidate, resetField, complete }: {
+export function EventSettings({ event, makerspaceId, values, setValues, save, pending, invalidate, resetField, complete, formError }: {
   event: StaffEvent; makerspaceId: number; values: EventFormValues;
   setValues: (value: EventFormValues) => void; save: () => void; pending: boolean;
-  invalidate: () => void; resetField: (field: string) => void; complete: () => void;
+  invalidate: () => void; resetField: (field: string) => void; complete: () => void; formError?: string;
 }) {
   const readOnly = event.status === "cancelled" || event.status === "completed";
   // Event staff grants: details/photo need edit, dates need publish, price and category need a full manager.
@@ -37,7 +37,8 @@ export function EventSettings({ event, makerspaceId, values, setValues, save, pe
         <EventFields values={values} setValues={setValues} disabled={readOnly} approvalLocked={event.status !== "draft"} settings
           organizationAudienceEnabled={event.ticketing_features?.includes("events.organization_audience")}
           onlineEnabled={event.ticketing_features?.includes("events.online_delivery")}
-          canEditDetails={access.edit} canEditSchedule={access.publish} canEditPrice={access.manager} />
+          canEditDetails={access.edit} canEditSchedule={access.publish} canEditPrice={access.manager}
+          formError={formError} formNotice={event.custom_form_notice} />
         {!readOnly ? <div className={pageStickyActions}>
           <button type="button" className="desk-button" disabled={pending} onClick={() => setValues(valuesFor(event))}>{t`Discard`}</button>
           <button type="submit" className="desk-button-primary" disabled={pending}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save changes`}</button>

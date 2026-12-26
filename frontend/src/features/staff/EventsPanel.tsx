@@ -16,7 +16,7 @@ import { EventDrawer } from "./EventDrawer";
 import { EventRegistrationQueue } from "./EventRegistrationQueue";
 import { EventSeriesDrawer } from "./EventSeriesDrawer";
 import { EventSeriesFields, SERIES_SCHEDULE_FIELDS, emptySeriesForm, seriesPayload, useStaffSpaceZone } from "./EventSeriesForm";
-import { placeFieldErrors } from "../../lib/api/errors";
+import { placeFieldErrors, fieldErrors } from "../../lib/api/errors";
 import { eventErrorText } from "./eventUi";
 import {
   EventFields,
@@ -183,6 +183,7 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
   if (creating) return <FormPageLayout state={{ status: "ready" }} header={{ title: creationMode === "single" ? t`New event` : t`New series`, subtitle: t`Start with a draft. Publish when every detail is ready.` }}
     back={{ label: t`All events`, onClick: () => setCreating(false) }} cancel={{ label: t`Cancel`, onClick: () => setCreating(false) }}
     form={<EventTimeZone.Provider value={newValues.timezone_name}><div data-create-event>{creationMode === "single" ? <><EventFields layout="split" organizationAudienceEnabled={organizationAudience} onlineEnabled={enabledFeatures.includes("events.online_delivery")} values={newValues} setValues={(next) => { if (next.registration_audience !== newValues.registration_audience) setAudienceEdited(true); setValues(next); }}
+        formError={fieldErrors(singleError).custom_form}
         moreExtras={<EventPartnersSection values={partners} setValues={setPartners} hostId={makerspaceId} audienceSelected={newValues.registration_audience === "participating_organizations"} />} />
         {creationMode === "single" && enabledModules.includes("bookings") ? <div className="mt-4"><EventRoomStep makerspaceId={makerspaceId} start={formInstant(newValues.starts_at, newValues.timezone_name) ?? ""} end={formInstant(newValues.ends_at, newValues.timezone_name) ?? ""} capacity={Number(newValues.capacity) || 0} value={room} onChange={setRoom} /></div> : null}</>
       : <EventSeriesFields organizationAudienceEnabled={organizationAudience} values={newSeriesValues} error={createSeries.error} setValues={(next) => { if (next.registration_audience !== newSeriesValues.registration_audience) setSeriesAudienceEdited(true); setSeriesValues(next); }} />}

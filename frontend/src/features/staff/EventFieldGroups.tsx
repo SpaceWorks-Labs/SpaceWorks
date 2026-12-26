@@ -13,6 +13,8 @@ import { useStaffChargesOn } from "./useStaffChargesOn";
 import { NumberInput, OptionalNumberInput } from "../../components/ui/NumberInput";
 
 export type EventFieldGroupProps = {
+  formError?: string;
+  formNotice?: string | null;
   values: EventFormValues; setValues: (values: EventFormValues) => void; settings: boolean;
   /** Each flag is already resolved against `disabled` and the viewer's event staff grant. */
   details: boolean; schedule: boolean; price: boolean; approvalLocked: boolean; organizationAudienceEnabled: boolean;
@@ -46,7 +48,7 @@ export function EventEssentialFields({ values, setValues, settings, details, sch
 }
 
 /** Everything else: description, price, cutoffs, approval and the registration form. */
-export function EventMoreFields({ values, setValues, settings, details, price, approvalLocked }: EventFieldGroupProps) {
+export function EventMoreFields({ values, setValues, settings, details, price, approvalLocked, formError, formNotice }: EventFieldGroupProps) {
   const set = <K extends keyof EventFormValues>(key: K, value: EventFormValues[K]) => setValues({ ...values, [key]: value });
   // #184: with event charges off the price is not asked for (the stored value is left untouched).
   const chargesOn = useStaffChargesOn("events");
@@ -65,6 +67,8 @@ export function EventMoreFields({ values, setValues, settings, details, price, a
     {cutoffMode === "lead" ? <EventField label={t`Minutes before start`} settings={settings}><NumberInput className="desk-input w-full" min="0" value={values.registration_cutoff_lead_minutes ?? 0} onChange={next => set("registration_cutoff_lead_minutes", next)} disabled={details} /></EventField> : null}
     <label className={checkRow}><input type="checkbox" checked={values.registration_requires_approval} onChange={(e) => set("registration_requires_approval", e.target.checked)} disabled={details || approvalLocked} />{t`Organizer approves each registration`}</label>
     <label className={checkRow}><input type="checkbox" checked={values.show_registration_count ?? true} onChange={(e) => set("show_registration_count", e.target.checked)} disabled={details} />{t`Show registration count publicly`}</label>
-    <div className="sm:col-span-2"><CustomFormBuilder badge value={values.custom_form} onChange={(value) => set("custom_form", value)} disabled={details} /></div>
+    <div className="sm:col-span-2"><CustomFormBuilder badge value={values.custom_form} onChange={(value) => set("custom_form", value)} disabled={details} />
+      {formNotice ? <p role="note" className="mt-2 text-sm text-warn">{formNotice}</p> : null}
+      {formError ? <p role="alert" className="mt-2 text-sm text-danger">{formError}</p> : null}</div>
   </>;
 }

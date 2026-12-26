@@ -61,6 +61,8 @@ class MakerspaceMutationMixin:
         provider_values = {key: validated_data.pop(key) for key in ("email_provider", "email_provider_config") if key in validated_data}
         secrets = _pop_integration_secrets(validated_data)
         instance = super().create(validated_data)
+        # The setup steps below lock the space again. Take its fence and row once, in order, before the first update.
+        lock_makerspace(instance.pk, role="write", no_key=True)
         from apps.integrations.email_provider_serializers import apply_provider_update
         apply_provider_update(instance, provider_values)
         _set_integration_secrets(instance, secrets)

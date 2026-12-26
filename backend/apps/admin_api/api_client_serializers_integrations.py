@@ -96,10 +96,10 @@ class ApiIntegrationSettingsSerializer(EmailProviderFields, serializers.ModelSer
         return attrs
 
     def update(self, instance, validated_data):
-        # Re-read the Makerspace row FOR UPDATE: a settings PUT must not write a stale full-row copy over a
-        # concurrent change (plan, quota, another settings group) made since the serializer loaded it.
+        # Re-read the Makerspace row under the lock the view already holds: a settings PUT must not write a stale
+        # full-row copy over a concurrent change (plan, quota, another settings group) made since it was loaded.
         with transaction.atomic():
-            instance = lock_makerspace(instance.pk, role="write")
+            instance = lock_makerspace(instance.pk, role="write", no_key=True)
             require_password_for_smtp_host_change(validated_data, instance)
             apply_provider_update(instance, validated_data)
             missing = object()

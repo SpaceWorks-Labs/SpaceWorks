@@ -105,7 +105,8 @@ def assign_owner_organization(actor, makerspace_id, *, organization_id=None, new
     # Match change_link: visibility, shared migration gate, tenant root, then org.
     get_object_or_404(visible_spaces(actor), pk=makerspace_id)
     assert_write_allowed(makerspace_id)
-    space = get_object_or_404(lock_makerspace_rows((makerspace_id,), role="write", rows=visible_spaces(actor)))
+    space = get_object_or_404(lock_makerspace_rows(
+        (makerspace_id,), role="write", no_key=True, rows=visible_spaces(actor)))
     return _link_owner(actor, space, organization_id=organization_id, new_name=new_name)
 
 
@@ -120,5 +121,5 @@ def bootstrap_owner_organization(actor, makerspace_id, *, new_name):
     """
     _, new_name = _validated_choice(None, new_name)
     assert_write_allowed(makerspace_id)
-    space = lock_makerspace(makerspace_id, role="write")
+    space = lock_makerspace(makerspace_id, role="write", no_key=True)
     return _link_owner(actor, space, organization_id=None, new_name=new_name)

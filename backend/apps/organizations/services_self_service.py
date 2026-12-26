@@ -11,6 +11,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.core.lock_order import enter_pii_fence
 from apps.organizations import governance
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.services_console import OrganizationConflict
@@ -39,6 +40,7 @@ def creation_policy(actor):
 
 @transaction.atomic
 def create_self_service(actor, *, name, slug, description="", website=""):
+    enter_pii_fence(())  # The review notice below writes e-mail rows; their fence comes before the account lock.
     # One account lock serializes simultaneous attempts, including across workers.
     locked_actor = User.objects.select_for_update().get(pk=actor.pk)
     policy = creation_policy(locked_actor)

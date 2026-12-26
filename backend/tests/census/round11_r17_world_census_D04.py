@@ -95,7 +95,9 @@ def admission_world(case, patch):
                     subject=("census",), capabilities=("census",))
 
     @contextmanager
-    def fences(**kwargs):
+    def fences(*, tenant_ids, **kwargs):
+        from apps.core.lock_order import enter_pii_fence
+        enter_pii_fence(tenant_ids)  # the production port's order: privacy fences before any space row
         admit()
         yield
 

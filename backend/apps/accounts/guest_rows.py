@@ -2,14 +2,36 @@
 
 The erasure blanks rows and leaves them, because loans, payments and passes stay as history. Told by when a row was made and
 never by empty text: a guest who gave no name is still known. A row that carries no time of its own is judged by the row
-that names the person; when neither has one, the space knows the person.
+that names the person; when neither has one, the space knows the person. A deadline or an expiry says nothing about when a
+row was made, so a model without a creation time is named in ``MADE`` (test_guest_rows_dates checks that none is missing).
 """
 
 from django.db.models import DateTimeField, Q
 from django.utils import timezone
 
-#: The other times of these rows can lie in the future of an old visit.
-MADE = {"presence.PresenceSession": ("started_at",)}
+#: Models without a creation time: the columns that say when it happened.
+MADE = {
+    "event_reimbursements.ClaimAppeal": ("submitted_at",),
+    "event_reimbursements.ClaimDecision": ("decided_at",),
+    "event_reimbursements.ClaimRevision": ("submitted_at",),
+    "events.ApplicationDecision": ("sent_at",),
+    "events.EventAttendanceReply": ("asked_at", "replied_at"),
+    "events.EventMemberPresentation": ("consented_at",),
+    "events.EventRoleAssignment": ("submitted_at", "approved_at"),
+    "events.EventShiftAttendance": ("checked_in_at",),
+    "events.EventStageMilestone": ("published_at",),
+    "events.HackathonPrizeClaim": ("submitted_at",),
+    "events.HackathonTeamMember": ("joined_at",),
+    "events.ParticipantSponsorResumeConsent": ("consented_at",),
+    "events.StageFormAssignment": ("triggered_at",),
+    "events.StageFormResponseRevision": ("submitted_at",),
+    "machines.SupervisedParticipant": ("added_at",),
+    "machines.SupervisedUse": ("started_at",),
+    "makerspaces.GuardianConsent": ("signed_at",),
+    "makerspaces.ImportedMemberUnit": ("reviewed_at",),
+    "makerspaces.MembershipConsent": ("given_at",),
+    "presence.PresenceSession": ("started_at",),
+}
 
 
 def _made(model):
@@ -18,10 +40,7 @@ def _made(model):
         return MADE[model._meta.label]
     times = [field for field in model._meta.concrete_fields if isinstance(field, DateTimeField)]
     made = [field for field in times if field.auto_now_add or field.default is timezone.now]
-    for chosen in (made, [field for field in times if field.auto_now], times):
-        if chosen:
-            return tuple(field.name for field in chosen)
-    return ()
+    return tuple(field.name for field in made or [field for field in times if field.auto_now])
 
 
 def _since(model, path, when):

@@ -77,7 +77,7 @@ export function PriceOverrideRow({ row, currency, editable, pending, onSave }: {
         {pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save ${ph({ label: row.label.toLowerCase() })}`}
       </button>
       <button className="desk-button-ghost" type="button" disabled={pending}
-        onClick={() => { setMode(row.mode); setAmount(row.amount ?? ""); setCap(row.cap ?? ""); }}>{t`Discard`}</button>
+        onClick={() => { setMode(row.mode); setAmount(boxAmount(row.amount, currency)); setCap(boxAmount(row.cap, currency)); }}>{t`Discard`}</button>
     </div> : null}
   </fieldset>;
 }

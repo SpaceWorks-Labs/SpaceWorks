@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { typedToMinor } from "../../../lib/decimalAmount";
 import { currencyExponent, formatMinorMoney } from "../../../lib/money";
 import type { LineDraft, PricingDraft } from "./pricingDraft";
 
@@ -50,19 +51,19 @@ export type WorkedExample = { lead: string; notes: string[] };
 /** The live example under the rates, from the unsaved form values. */
 export function workedExample(domain: string, draft: PricingDraft, currency: string): WorkedExample | null {
   const free = draft.mode === "free";
-  const amount = (line?: LineDraft) => toCents(line?.amount, currency) ?? 0;
-  const cap = (line?: LineDraft) => (line?.cap.trim() ? toCents(line.cap, currency) : null);
+  const amount = (line?: LineDraft) => typedToMinor(line?.amount ?? "", currency) ?? 0;
+  const cap = (line?: LineDraft) => (line?.cap.trim() ? typedToMinor(line.cap ?? "", currency) : null);
   const step = chargeStep(currency);
   if (domain === "loans") {
     const notes: string[] = [];
     const lending = draft.lending;
-    if (!free && lending?.deposit_mode === "fixed" && (toCents(lending.deposit_amount, currency) ?? 0) > 0) {
-      const deposit = money(toCents(lending.deposit_amount, currency) ?? 0, currency);
+    if (!free && lending?.deposit_mode === "fixed" && (typedToMinor(lending.deposit_amount ?? "", currency) ?? 0) > 0) {
+      const deposit = money(typedToMinor(lending.deposit_amount ?? "", currency) ?? 0, currency);
       notes.push(t`Plus a refundable deposit of ${deposit} per loan.`);
     } else if (!free && lending?.deposit_mode === "per_product") notes.push(t`Plus each item's own refundable deposit.`);
-    const late = toCents(lending?.late_per_day, currency) ?? 0;
+    const late = typedToMinor(lending?.late_per_day ?? "", currency) ?? 0;
     if (!free && late > 0) {
-      const lateCap = toCents(lending?.late_cap, currency) ?? 0;
+      const lateCap = typedToMinor(lending?.late_cap ?? "", currency) ?? 0;
       const graceDays = whole(lending?.grace_days), perDay = money(late, currency), upTo = money(lateCap, currency);
       notes.push(lateCap > 0 ? t`Each day late after ${graceDays} grace days adds ${perDay}, up to ${upTo}.`
         : t`Each day late after ${graceDays} grace days adds ${perDay}.`);

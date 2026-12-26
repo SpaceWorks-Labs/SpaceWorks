@@ -12,6 +12,8 @@ import { SessionMemberSelect } from "./SessionMemberSelect";
 import { ChargeSettle } from "../../../areaPayments/ChargeSettle";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { useUnsavedWork } from "../../../../../lib/unsavedWork";
+import { parseIntegerDraft } from "../../../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../../../lib/typedNumber";
 
 type Mode = "idle" | "correct" | "assign";
 
@@ -27,6 +29,7 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
   const client = useQueryClient();
   const [mode, setMode] = useState<Mode>("idle");
   const [minutes, setMinutes] = useState(String(session.minutes));
+  const corrected = parseIntegerDraft(minutes, 0, 1440);
   const [reason, setReason] = useState("");
   useUnsavedWork(mode !== "idle" && reason !== "");
   const [member, setMember] = useState("");
@@ -56,12 +59,13 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
       {statusPill(session)}
     </div>
     {mode === "correct" ? <form className="grid gap-2 sm:grid-cols-[8rem_1fr_auto] sm:items-end" onSubmit={event => {
-      event.preventDefault(); action.mutate({ name: "amend", body: { minutes: Number(minutes), reason: reason.trim() } }); }}>
+      event.preventDefault(); if (corrected.value !== null) action.mutate({ name: "amend", body: { minutes: corrected.value, reason: reason.trim() } }); }}>
       <label className="eyebrow grid gap-1">{t`Minutes`}<input className="desk-input" type="number" min={0} max={1440} required
-        value={minutes} onChange={event => setMinutes(event.target.value)} /></label>
+        value={shownBoxText(minutes)} onChange={event => setMinutes(boxText(event.target))} />
+        {corrected.error ? <span className="font-normal normal-case text-danger">{corrected.error}</span> : null}</label>
       <label className="eyebrow grid gap-1">{t`Reason`}<input className="desk-input" required maxLength={500} value={reason}
         onChange={event => setReason(event.target.value)} placeholder={t`Why the time changes`} /></label>
-      <button className="desk-button-primary" disabled={busy}>{busy ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save correction`}</button>
+      <button className="desk-button-primary" disabled={busy || corrected.value === null}>{busy ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save correction`}</button>
     </form> : null}
     {mode === "assign" ? <form className="grid gap-2" onSubmit={event => {
       event.preventDefault(); action.mutate({ name: "assign", body: { member_id: Number(member), reason: reason.trim() } }); }}>

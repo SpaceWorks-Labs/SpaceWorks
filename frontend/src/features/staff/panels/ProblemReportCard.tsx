@@ -4,6 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 
 import { Field, ListRow, RelativeTime } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 import type { Makerspace } from "./shared";
 import { OUTCOME_OPTIONS, type ProblemReport, type TriageOutcome } from "./AccountabilityTypes";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -17,11 +19,11 @@ export function ProblemReportCard({ row, makerspace, onTriaged }: { row: Problem
   const [note, setNote] = useState("");
   const sent = useUnsavedForm([outcome, quantities, note]);
   const actionable = outcome !== null && outcome !== "no_issue";
-  const resolutions = actionable
-    ? row.items
-        .map((item) => ({ item_id: item.id, quantity: Number(quantities[item.id] || 0) }))
-        .filter((resolution) => resolution.quantity > 0)
-    : [];
+  // An empty box means none of that item; an unreadable or too large count stops the save, it is never left out (line-web-04b r6).
+  const counts = row.items.map((item) => ({ item_id: item.id, typed: quantities[item.id] ?? "", ...parseIntegerDraft(quantities[item.id] ?? "", 0, item.issued_quantity) }));
+  const countProblem = (id: number) => { const count = counts.find((one) => one.item_id === id); return count?.typed.trim() ? count.error : null; };
+  const countsValid = !actionable || counts.every((count) => !countProblem(count.item_id));
+  const resolutions = actionable ? counts.flatMap(({ item_id, value }) => value ? [{ item_id, quantity: value }] : []) : [];
   const triage = useMutation({
     mutationFn: (chosen: TriageOutcome) => staffRequest(`/admin/makerspace/${makerspace.id}/problem-reports/${row.id}/triage`, {
       method: "POST",
@@ -57,10 +59,12 @@ export function ProblemReportCard({ row, makerspace, onTriaged }: { row: Problem
                 type="number"
                 min={0}
                 max={item.issued_quantity}
-                value={quantities[item.id] ?? ""}
-                onChange={(event) => setQuantities((current) => ({ ...current, [item.id]: event.target.value }))}
+                value={shownBoxText(quantities[item.id] ?? "")}
+                aria-invalid={countProblem(item.id) !== null || undefined}
+                onChange={(event) => { const text = boxText(event.target); setQuantities((current) => ({ ...current, [item.id]: text })); }}
                 placeholder="0"
               />
+              {countProblem(item.id) ? <span className="font-normal normal-case text-danger">{countProblem(item.id)}</span> : null}
             </label>
           ))}
         </div>
@@ -69,7 +73,7 @@ export function ProblemReportCard({ row, makerspace, onTriaged }: { row: Problem
       {actionable && resolutions.length === 0 ? <p className="text-sm text-muted">{t`Choose at least one item quantity to save this outcome.`}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {triage.error ? <p role="alert" className="text-sm text-danger">{lendingRefusalText(triage.error)}</p> : <span />}
-        <button className="desk-button-primary" type="button" disabled={outcome === null || triage.isPending || (actionable && resolutions.length === 0)}
+        <button className="desk-button-primary" type="button" disabled={outcome === null || triage.isPending || !countsValid || (actionable && resolutions.length === 0)}
           onClick={() => { if (outcome !== null) triage.mutate(outcome, { onSuccess: sent }); }}>
           {triage.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save triage`}
         </button>

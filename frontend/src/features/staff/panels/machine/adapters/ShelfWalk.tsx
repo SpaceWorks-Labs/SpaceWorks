@@ -13,6 +13,8 @@ import { COMMAND_WAIT_SECONDS, usePointerLight } from "./usePointerLight";
 import { useStopCheck } from "./useStopCheck";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { NumberInput } from "../../../../../components/ui/NumberInput";
+import { parseIntegerDraft } from "../../../../../lib/integerDraft";
 
 const SECONDS = 60;
 type Aim = { target_type: TargetType; target_id: string };
@@ -86,6 +88,7 @@ export function ShelfIndicate({ makerspaceId, adapterId, binding }: { makerspace
   const [target, setTarget] = useState("");
   const [mode, setMode] = useState<IndicateMode>("point");
   const [seconds, setSeconds] = useState(30);
+  const secondsError = parseIntegerDraft(Number.isNaN(seconds) ? "" : String(seconds), 1, 600).error;
   const [done, setDone] = useState("");
   // What may still be lit. It outlives a change of type or target, so Stop always reaches it (screens-02b F16).
   const [pointed, setPointed] = useState<Aim | null>(null);
@@ -108,13 +111,13 @@ export function ShelfIndicate({ makerspaceId, adapterId, binding }: { makerspace
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`How`}><select className="desk-input" value={mode} onChange={event => setMode(event.target.value as IndicateMode)}>
         <option value="point">{t`Point at it`}</option><option value="light">{t`Light it up`}</option></select></Field>
-      <Field label={t`For how long (seconds)`}><input className="desk-input" type="number" min={1} max={600} value={seconds} onChange={event => setSeconds(Math.min(600, Math.max(1, Number(event.target.value) || 1)))} /></Field>
+      <Field label={t`For how long (seconds)`} error={secondsError ?? undefined}><NumberInput min={1} max={600} step={1} value={seconds} onChange={setSeconds} /></Field>
     </div>
     {stopError ? <StopFailed what="pointer" error={stopError} button={t`Stop pointing`} /> : <StopNotice check={check} button={t`Stop pointing`} />}
     {run.isError && run.variables.next !== "clear" ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
     {done && !run.isError ? <LiveStatus className="text-sm text-muted">{done}</LiveStatus> : null}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="desk-button-primary" disabled={!target || run.isPending} onClick={() => { setDone(""); check.moveOn(); run.mutate({ next: mode, at: { target_type: type, target_id: target } }); }}>{t`Indicate`}</button>
+      <button type="button" className="desk-button-primary" disabled={!target || secondsError !== null || run.isPending} onClick={() => { setDone(""); check.moveOn(); run.mutate({ next: mode, at: { target_type: type, target_id: target } }); }}>{t`Indicate`}</button>
       <button type="button" className="desk-button" disabled={!stopAt} onClick={() => { setDone(""); if (stopAt) run.mutate({ next: "clear", at: stopAt }); }}>{t`Stop pointing`}</button>
     </div>
   </section>;

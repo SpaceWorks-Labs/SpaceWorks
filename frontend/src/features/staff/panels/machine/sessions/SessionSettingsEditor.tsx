@@ -9,6 +9,8 @@ import { errorCode } from "../machineJobsApi";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../../../lib/typedNumber";
 
 const READ_ONLY = (): Record<string, string> => ({
   setting_not_delegated: t`Only the Space Manager, or a manager they have handed this setting to, can change it.`,
@@ -24,6 +26,7 @@ export function SessionSettingsEditor({ makerspaceId, machineTypeId, visible = t
   const save = useMutation({ mutationFn: (minutes: number) => saveSessionSettings(makerspaceId, machineTypeId, minutes),
     onSuccess: data => client.setQueryData(sessionKeys.settings(makerspaceId, machineTypeId), data) });
   const { value: minutes, set: setMinutes, saved } = useServerDraft(query.data ? String(query.data.session_max_minutes) : "");
+  const longest = parseIntegerDraft(minutes, 5, 1440);
   const limited = useUnitLimited(makerspaceId, visible); // the limit holds for the machines of every unit
   if (!visible) return null;
   const lock = READ_ONLY()[errorCode(save.error) ?? ""];
@@ -32,10 +35,11 @@ export function SessionSettingsEditor({ makerspaceId, machineTypeId, visible = t
     <p className="my-2 text-sm text-muted">{t`A session nobody stops ends by itself after this long, at check-out or at closing time, and waits for a staff check.`}</p>
     {limited ? <UnitLimitNote /> : null}
     {query.isLoading ? <LogoLoader label={t`Loading session settings…`} size={48} className="min-h-16 py-3" /> : null}
-    {query.data ? <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); save.mutate(Number(minutes), { onSuccess: () => saved(minutes) }); }}>
-      <label className="grid gap-1 text-sm">{t`Longest session (minutes)`}<input className="desk-input w-40" type="number" min={5} max={1440} required value={minutes}
-          onChange={event => setMinutes(event.target.value)} disabled={save.isPending || Boolean(lock) || limited} /></label>
-      {!lock && !limited ? <button className="desk-button-primary" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button> : null}
+    {query.data ? <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); if (longest.value !== null) save.mutate(longest.value, { onSuccess: () => saved(minutes) }); }}>
+      <label className="grid gap-1 text-sm">{t`Longest session (minutes)`}<input className="desk-input w-40" type="number" min={5} max={1440} required value={shownBoxText(minutes)}
+          onChange={event => setMinutes(boxText(event.target))} disabled={save.isPending || Boolean(lock) || limited} />
+        {longest.error ? <span className="text-danger">{longest.error}</span> : null}</label>
+      {!lock && !limited ? <button className="desk-button-primary" disabled={save.isPending || longest.value === null}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button> : null}
     </form> : null}
     {save.isSuccess ? <LiveStatus className="mt-2 text-sm">{t`Session setting saved.`}</LiveStatus> : null}
     {lock ? <LiveStatus className="mt-2 text-sm">{lock}</LiveStatus> : null}

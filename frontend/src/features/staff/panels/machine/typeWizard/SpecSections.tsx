@@ -1,18 +1,19 @@
 import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 
+import { OptionalNumberInput } from "../../../../../components/ui/NumberInput";
 import type { TemplateSpec } from "./templatesApi";
 
 type Part<K extends keyof TemplateSpec> = { value: NonNullable<TemplateSpec[K]>; onChange: (next: NonNullable<TemplateSpec[K]>) => void };
 
 const Check = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) =>
   <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} />{label}</label>;
-/** An optional whole number: empty means "not set" and is left out of the spec. */
+/** An optional whole number: empty means "not set" and is left out of the spec; unreadable text stays `NaN`, which `validateSpec` refuses. */
 const Num = ({ label, value, onChange }: { label: string; value: number | undefined; onChange: (value: number | undefined) => void }) =>
-  <label className="grid gap-1 text-sm">{label}<input className="desk-input tabular-nums" inputMode="numeric" value={value ?? ""} placeholder={t`Not set`}
-    onChange={event => onChange(event.target.value.trim() === "" ? undefined : Number(event.target.value))} /></label>;
+  <label className="grid gap-1 text-sm">{label}<OptionalNumberInput className="desk-input tabular-nums" min={0} step={1} value={value ?? null} placeholder={t`Not set`}
+    onChange={next => onChange(next ?? undefined)} /></label>;
 const Grid = ({ children }: { children: ReactNode }) => <div className="grid gap-3 sm:grid-cols-2">{children}</div>;
-const strip = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined && !Number.isNaN(entry))) as T;
+const strip = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 
 export function SpecBasics({ value, onChange }: Part<"basics">) {
   const units: [TemplateSpec["basics"]["metering_unit"], string][] = [["minutes", t`Minutes`], ["weight", t`Weight (grams)`], ["volume", t`Volume (millilitres)`], ["length", t`Length (millimetres)`], ["count", t`Count`]];

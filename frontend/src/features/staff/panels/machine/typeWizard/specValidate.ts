@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 
+import { hasBlankNumber } from "../../../../../components/ui/NumberInput";
 import type { TemplateSpec } from "./templatesApi";
 
 export const SPEC_SECTIONS = ["basics", "consumables", "intake_fields", "pricing", "access", "bookings", "safety", "maintenance", "job", "notifications", "documents"] as const;
@@ -29,6 +30,7 @@ export function validateSpec(spec: TemplateSpec): SpecProblems {
   if (spec.intake_fields.length > 20) problems.intake_fields = t`A template holds at most 20 intake fields.`;
   else if (spec.intake_fields.some(field => !field.label.trim())) problems.intake_fields = t`Every field needs a label.`;
   else if (spec.intake_fields.some(field => field.type === "choice" && !field.choices?.length)) problems.intake_fields = t`A choice field needs at least one choice.`;
+  else if (spec.intake_fields.some(field => hasBlankNumber([field.min, field.max]))) problems.intake_fields = t`The smallest and largest allowed value must be one number each, or empty.`;
   else problems.intake_fields = keyProblem(spec.intake_fields.map(field => field.key), t`field`) || undefined;
   if (spec.maintenance.length > 20) problems.maintenance = t`A template holds at most 20 maintenance items.`;
   else if (spec.maintenance.some(item => !item.title.trim())) problems.maintenance = t`Every maintenance item needs a title.`;

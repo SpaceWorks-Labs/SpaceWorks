@@ -39,9 +39,9 @@ export function ConsumableProfileEditor({ makerspaceId, typeId, currency, readOn
     {profile.isError ? <p role="alert" className="text-sm text-danger">{message(profile.error)}</p> : null}
     {profile.isSuccess && !rows.length ? <EmptyState message={t`No consumables yet. Add the first one below.`} /> : null}
     <ul className="grid gap-2">{rows.map((row, index) => <li key={row.id} className={`grid gap-2 rounded-lg border border-line p-3 ${row.is_active ? "" : "opacity-60"}`}>
-      {editing === row.id ? <ConsumableRowEditor makerspaceId={makerspaceId} typeId={typeId} initial={draftFromRow(row)} isNew={false} unitLocked={row.in_use === true} currency={currency}
+      {editing === row.id ? <ConsumableRowEditor makerspaceId={makerspaceId} typeId={typeId} initial={draftFromRow(row, currency)} storedPrice={row.unit_price} isNew={false} unitLocked={row.in_use === true} currency={currency}
         saving={update.isPending} error={message(update.error)} onCancel={() => setEditing(null)}
-        onSave={draft => update.mutate({ id: row.id, body: draftBody(draft, index) }, done)} /> : <>
+        onSave={draft => update.mutate({ id: row.id, body: draftBody(draft, index, currency, row.unit_price) }, done)} /> : <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong className="min-w-0 break-words">{row.name}</strong>
           <span className="flex flex-wrap gap-1">{row.required ? <Badge tone="warn">{t`Required`}</Badge> : null}{row.is_active ? null : <Badge tone="neutral">{t`Off`}</Badge>}</span></div>
@@ -55,7 +55,7 @@ export function ConsumableProfileEditor({ makerspaceId, typeId, currency, readOn
     </li>)}</ul>
     {notice ? <LiveStatus className="text-sm text-muted">{notice}</LiveStatus> : null}
     {!readOnly && editing === "new" ? <ConsumableRowEditor makerspaceId={makerspaceId} typeId={typeId} isNew takenKeys={rows.map(row => row.key)} currency={currency} saving={create.isPending} error={message(create.error)}
-      onCancel={() => setEditing(null)} onSave={draft => create.mutate(draftBody(draft, rows.length), done)} /> : null}
+      onCancel={() => setEditing(null)} onSave={draft => create.mutate(draftBody(draft, rows.length, currency), done)} /> : null}
     {!readOnly && editing === null ? <div><button type="button" className="desk-button min-h-11" onClick={() => { create.reset(); setEditing("new"); }}>{t`Add a custom consumable`}</button></div> : null}
     {remove.error ? <p role="alert" className="text-sm text-danger">{message(remove.error)}</p> : null}
     <ConfirmDialog open={removing !== null} title={t`Remove this consumable?`} tone="danger" confirmLabel={t`Remove`} pending={remove.isPending}

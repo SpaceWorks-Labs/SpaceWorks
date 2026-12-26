@@ -39,7 +39,8 @@ describe("validateDiscount", () => {
   it.each(["0.01", "100", "33.33"])("accepts the percentage %s", (value) => expect(validateDiscount(form({ value }))).toEqual({}));
   it.each(["", "0", "0.000", "abc", "5.1234", "12345678901"])("refuses the amount %j", (value) => expect(validateDiscount(form({ kind: "amount", value }))).toEqual({
     value: "Enter an amount above 0, with no more decimals than the currency has." }));
-  it.each(["1", "5.5", "5.123", "1234567890"])("accepts the amount %s", (value) => expect(validateDiscount(form({ kind: "amount", value }))).toEqual({}));
+  it.each(["1", "5.5", "5.123", "1234567890"])("accepts the amount %s", (value) => expect(validateDiscount(form({ kind: "amount", value }), "KWD")).toEqual({}));
+  it("refuses 5.123 while the currency is not known: it may be thousands (decision 2326)", () => expect(validateDiscount(form({ kind: "amount", value: "5.123" })).value).toBeTruthy());
   it("requires the end to be after the start, and only when both are set", () => {
     expect(validateDiscount(form({ starts_at: "2026-05-02T10:00", ends_at: "2026-05-02T10:00" }))).toEqual({ ends_at: "The end must be after the start." });
     expect(validateDiscount(form({ starts_at: "2026-05-02T10:00", ends_at: "2026-05-01T10:00" }))).toEqual({ ends_at: "The end must be after the start." });

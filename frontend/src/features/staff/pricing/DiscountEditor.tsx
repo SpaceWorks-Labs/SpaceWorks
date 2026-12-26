@@ -11,6 +11,7 @@ import { pricingApi, pricingError, type PriceDiscount, type PricingDomain } from
 import { DateBox } from "../../../components/ui/DateBox";
 import { knownZone, unreadableDate } from "../../../lib/format";
 import { StaffListContext } from "../StaffListContext";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 export const discountRules = () => t`Only the single best automatic discount applies, then an event promo code. Deposits, late, damage and lost fees are never discounted unless you name them.`;
 
@@ -22,12 +23,13 @@ export function DiscountEditor({ makerspaceId, rule, currency, domains, membersh
   const client = useQueryClient();
   // The window is typed on the space's clock (space-clock-r2 F5).
   const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
-  const [loaded] = useState<DiscountForm>(() => (rule ? toForm(rule, spaceZone) : EMPTY_DISCOUNT));
+  const [loaded] = useState<DiscountForm>(() => (rule ? toForm(rule, spaceZone, currency) : EMPTY_DISCOUNT));
   const [form, setForm] = useState<DiscountForm>(loaded);
+  useUnsavedForm(form);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const save = useMutation({
-    mutationFn: () => rule ? pricingApi.updateDiscount(makerspaceId, rule.id, toBody(form, spaceZone, rule, loaded))
-      : pricingApi.createDiscount(makerspaceId, toBody(form, spaceZone)),
+    mutationFn: () => rule ? pricingApi.updateDiscount(makerspaceId, rule.id, toBody(form, spaceZone, rule, loaded, currency))
+      : pricingApi.createDiscount(makerspaceId, toBody(form, spaceZone, null, undefined, currency)),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["pricing-discounts", makerspaceId] }); onDone(); },
   });
   const set = (patch: Partial<DiscountForm>) => {
@@ -35,7 +37,7 @@ export function DiscountEditor({ makerspaceId, rule, currency, domains, membersh
     setProblems(current => { const next = { ...current }; Object.keys(patch).forEach(key => delete next[key]); return next; });
   };
   const submit = () => {
-    const next = validateDiscount(form);
+    const next = validateDiscount(form, currency, rule);
     setProblems(next);
     if (!Object.keys(next).length) save.mutate();
   };

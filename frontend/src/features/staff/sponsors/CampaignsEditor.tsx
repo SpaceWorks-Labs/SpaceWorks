@@ -1,5 +1,8 @@
 import { formatDate } from "../../../lib/format";
-import { formatMoney } from "../../../lib/money";
+import { currencyExponent, formatMoney } from "../../../lib/money";
+import { amountProblem, typedAmount } from "../../../lib/decimalAmount";
+import { readTypedAmount } from "../../../lib/typedNumber";
+import { useSpaceCurrency } from "../../../lib/useSpaceCurrency";
 import { fieldErrors } from "../../../lib/api/errors";
 import { useTenantPath } from "../../../lib/tenant";
 import { ph, t } from "@lingui/core/macro";
@@ -17,10 +20,17 @@ const blank: CampaignInput = { kind: "campaign", name: "", slug: "", description
 
 function CampaignForm({ makerspaceId, campaign, onClose }: { makerspaceId: number; campaign?: StaffCampaign; onClose: () => void }) {
   const client = useQueryClient();
-  const [form, setForm] = useState<CampaignInput>(campaign ? { ...campaign } : blank);
+  const spaceCurrency = useSpaceCurrency(makerspaceId, !campaign).currency;
+  const currency = campaign ? campaign.currency : spaceCurrency;
+  const [form, setForm] = useState<CampaignInput>(campaign ? { ...campaign,
+    goal_amount: campaign.goal_amount && typedAmount(campaign.goal_amount, currencyExponent(campaign.currency)) } : blank);
+  // "5.000" is refused in a dollar space, never saved as 5.00; an empty goal means none (line-web-04b r6 F2).
+  const goal = readTypedAmount(form.goal_amount ?? "", currency, campaign?.goal_amount);
+  const goalProblem = goal.state === "unreadable" || (goal.state === "number" && goal.value < 0) ? amountProblem(currency) : undefined;
+  const sent = () => ({ ...form, goal_amount: goal.state === "number" ? goal.exact : null });
   const save = useMutation({
-    mutationFn: () => campaign ? donationStaffApi.updateCampaign(makerspaceId, campaign.id, form)
-      : donationStaffApi.createCampaign(makerspaceId, form),  // the server names the link
+    mutationFn: () => campaign ? donationStaffApi.updateCampaign(makerspaceId, campaign.id, sent())
+      : donationStaffApi.createCampaign(makerspaceId, sent()),  // the server names the link
     onSuccess: () => { void client.invalidateQueries({ queryKey: donationStaffKeys.campaigns(makerspaceId) }); onClose(); },
   });
   const set = (patch: Partial<CampaignInput>) => setForm(current => ({ ...current, ...patch }));
@@ -28,7 +38,7 @@ function CampaignForm({ makerspaceId, campaign, onClose }: { makerspaceId: numbe
   const general = save.error && !["name", "slug", "goal_amount", "starts_at", "ends_at", "description"].some(key => problems[key])
     ? fundraisingError(save.error) : "";
   return <Modal open onClose={onClose} title={campaign ? t`Edit campaign` : t`New campaign or fund`}>
-    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
+    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!goalProblem) save.mutate(); }}>
       <Field label={t`Kind`}><select className="desk-input" value={form.kind} onChange={event => set({ kind: event.target.value as CampaignInput["kind"] })}>
         <option value="campaign">{t`Campaign (a goal and a window)`}</option><option value="fund">{t`Fund (always open)`}</option></select></Field>
       <Field label={t`Name`} error={problems.name ?? problems.slug}><input className="desk-input" required maxLength={120} value={form.name}
@@ -36,7 +46,7 @@ function CampaignForm({ makerspaceId, campaign, onClose }: { makerspaceId: numbe
       <Field label={t`Description`}><textarea className="desk-input" rows={3} value={form.description}
         onChange={event => set({ description: event.target.value })} /></Field>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={t`Goal (optional)`} error={problems.goal_amount}><input className="desk-input tabular-nums" inputMode="decimal" value={form.goal_amount ?? ""}
+        <Field label={t`Goal (optional)`} error={goalProblem ?? problems.goal_amount}><input className="desk-input tabular-nums" inputMode="decimal" value={form.goal_amount ?? ""}
           onChange={event => set({ goal_amount: event.target.value || null })} /></Field>
         <EventTimeInput label={t`Opens`} value={form.starts_at} error={problems.starts_at} onChange={starts_at => set({ starts_at })} />
         <EventTimeInput label={t`Closes`} value={form.ends_at} error={problems.ends_at} onChange={ends_at => set({ ends_at })} />
@@ -47,7 +57,7 @@ function CampaignForm({ makerspaceId, campaign, onClose }: { makerspaceId: numbe
         onChange={event => set({ is_public: event.target.checked })} />{t`Shown on the donation page`}</label>
       {general ? <p role="alert" className="text-sm text-danger">{general}</p> : null}
       <div className="flex justify-end gap-2"><button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
-        <button type="submit" className="desk-button" disabled={save.isPending}>{save.isPending ? t`Saving…` : t`Save`}</button></div>
+        <button type="submit" className="desk-button" disabled={save.isPending || Boolean(goalProblem)}>{save.isPending ? t`Saving…` : t`Save`}</button></div>
     </form>
   </Modal>;
 }

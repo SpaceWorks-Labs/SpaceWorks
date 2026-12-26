@@ -9,8 +9,9 @@ import {
 } from "./loanChargesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { useUnsavedForm } from "../../../lib/unsavedWork";
-
-const AMOUNT = /^\d+(\.\d{1,3})?$/;
+import { typedAmount } from "../../../lib/decimalAmount";
+import { currencyExponent } from "../../../lib/money";
+import { readTypedAmount } from "../../../lib/typedNumber";
 
 export function rowTitle(row: Pick<LoanAccountabilityRow, "issue_type" | "quantity" | "item_label">) {
   const label = row.item_label || t`Item`;
@@ -30,24 +31,25 @@ export function AccountabilityChargeForm({ makerspaceId, requestId, currency, ro
   const ids = useId();
   const canCharge = row.has_return_photo;
   const [noCharge, setNoCharge] = useState(!canCharge || !(Number(row.suggested_amount) > 0));
-  const [amount, setAmount] = useState(row.suggested_amount);
+  const [amount, setAmount] = useState(() => typedAmount(row.suggested_amount, currencyExponent(currency)));
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const sent = useUnsavedForm([noCharge, amount, note]);
+  // The shared reader (line-web-04b r6): "1.000" dollars is refused, never charged as 1; the suggestion is always fine.
+  const read = readTypedAmount(amount, currency, row.suggested_amount);
   const mutation = useMutation({
-    mutationFn: () => chargeAccountability(makerspaceId, requestId, row.id, noCharge ? "0" : amount.trim(), note.trim()),
+    mutationFn: () => chargeAccountability(makerspaceId, requestId, row.id, noCharge ? "0" : read.state === "number" ? read.exact : "", note.trim()),
     onSuccess: (result) => { invalidateLoanCharges(queryClient, makerspaceId, requestId); onDone?.(result); },
     onError: () => invalidateLoanCharges(queryClient, makerspaceId, requestId),
   });
   const save = () => {
-    const value = amount.trim();
-    const found = noCharge ? null : !AMOUNT.test(value) ? t`Enter an amount like 12.50, or choose No charge.`
-      : Number(value) <= 0 ? t`Choose No charge instead of a zero amount.` : null;
+    const found = noCharge ? null : read.state !== "number" ? t`Enter an amount like 12.50, or choose No charge.`
+      : read.value <= 0 ? t`Choose No charge instead of a zero amount.` : null;
     setProblem(found);
     if (!found) mutation.mutate(undefined, { onSuccess: sent });
   };
   const error = problem ?? (mutation.error ? chargeErrorMessage(mutation.error) : null);
-  const shown = formatMoney(amount.trim() || "0", currency);
+  const shown = formatMoney(read.state === "number" ? read.exact : "0", currency);
   const saveLabel = noCharge ? t`Save: no charge` : t`Save charge of ${shown}`;
 
   return <form aria-label={rowTitle(row)} className="grid gap-3 rounded-xl border border-line p-4"

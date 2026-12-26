@@ -43,6 +43,15 @@ class JobSettingsSerializer(serializers.ModelSerializer):
         model = MakerspaceMachineTypePolicy
         fields = list(SETTING_KEYS)
 
+    def validate(self, attrs):
+        """Quotes "above an amount" need the amount (line-web-04b-r6 F2): without one the rule read as "above 0"."""
+        if attrs.keys() & {"quote_mode", "quote_above_amount"}:
+            mode = attrs.get("quote_mode", self.instance.quote_mode)
+            amount = attrs.get("quote_above_amount", self.instance.quote_above_amount)
+            if mode == MakerspaceMachineTypePolicy.QuoteMode.ABOVE and amount is None:
+                raise serializers.ValidationError({"quote_above_amount": ["Enter the amount above which a job needs a quote."]})
+        return attrs
+
 
 class BoardLaneSerializer(serializers.Serializer):
     machine_id = serializers.IntegerField()

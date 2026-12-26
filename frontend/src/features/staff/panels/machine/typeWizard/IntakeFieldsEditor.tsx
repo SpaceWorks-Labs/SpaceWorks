@@ -11,11 +11,15 @@ import { freeKey } from "./freeKey";
 import type { IntakeFieldSpec } from "./templatesApi";
 import { useReportUnsaved } from "./unsavedStep";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { hasBlankNumber, OptionalNumberInput } from "../../../../../components/ui/NumberInput";
 
 export const TYPES = (): [IntakeFieldSpec["type"], string][] => [["text", t`Text`], ["number", t`Number`], ["integer", t`Whole number`], ["choice", t`Choice`], ["boolean", t`Yes or no`]];
 export type Row = IntakeFieldSpec & { choicesText: string };
 export const toRow = (field: IntakeFieldSpec): Row => ({ ...field, choicesText: (field.choices ?? []).join(", ") });
 const keyFrom = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 40);
+
+/** A limit that cannot be read is refused, never saved as "no limit" (line-web-04b r6). */
+const unreadableLimit = (field: Pick<IntakeFieldSpec, "min" | "max">) => hasBlankNumber([field.min, field.max]);
 
 /** A problem with the field list in words, or empty. Keys must be unique and a choice field needs choices. */
 export function intakeProblem(rows: Row[]): string {
@@ -24,6 +28,7 @@ export function intakeProblem(rows: Row[]): string {
     if (!row.label.trim() || !/^[a-z][a-z0-9_]*$/.test(row.key)) return t`Every field needs a label and a key made of lowercase letters, digits and underscores.`;
     if (keys.has(row.key)) return t`Two fields use the key ${ph({ key: row.key })}.`;
     keys.add(row.key);
+    if (unreadableLimit(row)) return t`The smallest and largest allowed value of ${ph({ label: row.label })} must be one number each, or empty.`;
     if (row.type === "choice" && !row.choicesText.split(",").some(choice => choice.trim())) return t`The choice field ${ph({ label: row.label })} needs at least one choice.`;
   }
   return "";
@@ -41,13 +46,13 @@ export function IntakeRows({ rows, setRows, extra }: { rows: Row[]; setRows: (up
       <label className="grid gap-1 text-sm">{t`Label`}<input className="desk-input" value={row.label} maxLength={80}
         onChange={event => patch(index, { label: event.target.value, ...(row.key === autoKey(row.label, index) ? { key: autoKey(event.target.value, index) } : {}) })} /></label>
       <label className="grid gap-1 text-sm">{t`Key`}<input className="desk-input code-text" value={row.key} onChange={event => patch(index, { key: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm">{t`Type`}<select className="desk-input" value={row.type} onChange={event => patch(index, { type: event.target.value as Row["type"] })}>
+      <label className="grid gap-1 text-sm">{t`Type`}<select className="desk-input" value={row.type} onChange={event => patch(index, { type: event.target.value as Row["type"], ...(unreadableLimit(row) ? { min: undefined, max: undefined } : {}) })}>
         {TYPES().map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={!!row.required} onChange={event => patch(index, { required: event.target.checked })} />{t`Required`}</label>
       {row.type === "choice" ? <label className="grid gap-1 text-sm sm:col-span-2">{t`Choices, separated by commas`}<input className="desk-input" value={row.choicesText} onChange={event => patch(index, { choicesText: event.target.value })} /></label> : null}
       {row.type === "number" || row.type === "integer" ? <>
-        <label className="grid gap-1 text-sm">{t`Smallest allowed`}<input className="desk-input" type="number" value={row.min ?? ""} onChange={event => patch(index, { min: event.target.value === "" ? undefined : Number(event.target.value) })} /></label>
-        <label className="grid gap-1 text-sm">{t`Largest allowed`}<input className="desk-input" type="number" value={row.max ?? ""} onChange={event => patch(index, { max: event.target.value === "" ? undefined : Number(event.target.value) })} /></label></> : null}
+        <label className="grid gap-1 text-sm">{t`Smallest allowed`}<OptionalNumberInput step="any" value={row.min ?? null} onChange={next => patch(index, { min: next ?? undefined })} /></label>
+        <label className="grid gap-1 text-sm">{t`Largest allowed`}<OptionalNumberInput step="any" value={row.max ?? null} onChange={next => patch(index, { max: next ?? undefined })} /></label></> : null}
       <div className="sm:col-span-2"><button type="button" className="desk-button-danger min-h-11" onClick={() => setRows(current => current.filter((_, at) => at !== index))}>{t`Remove field`}</button></div>
     </div>)}
     <div className="flex flex-wrap gap-2">

@@ -1,4 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
+import { amountProblem, typedAmount } from "../../../lib/decimalAmount";
+import { currencyExponent } from "../../../lib/money";
+import { readTypedAmount, readTypedNumber, typedNumberOrNaN } from "../../../lib/typedNumber";
 import { dateProblem } from "../../../lib/dateProblem";
 import { isoToWallTime, knownZone, typedInstant, unreadableDate } from "../../../lib/format";
 import { formatMoney } from "../paymentsApi";
@@ -21,28 +24,30 @@ export function toLocalInput(iso: string | null | undefined, timeZone?: string) 
   return isoToWallTime(iso, knownZone(timeZone));
 }
 
-export function toForm(rule: PriceDiscount, timeZone?: string): DiscountForm {
+export function toForm(rule: PriceDiscount, timeZone?: string, currency?: string): DiscountForm {
   const percent = rule.percent_bps !== null && rule.percent_bps !== undefined;
   return {
     name: rule.name, audience: rule.audience, plan: rule.plan ?? null,
     member: rule.member ? { id: rule.member, label: rule.member_name ?? t`Member ${ph({ member: rule.member })}` } : null,
-    kind: percent ? "percent" : "amount", value: percent ? String((rule.percent_bps ?? 0) / 100) : rule.amount_off ?? "",
+    kind: percent ? "percent" : "amount", value: percent ? String((rule.percent_bps ?? 0) / 100) : rule.amount_off && currency ? typedAmount(rule.amount_off, currencyExponent(currency)) : rule.amount_off ?? "",
     domains: rule.domains ?? [], components: rule.components ?? [], starts_at: toLocalInput(rule.starts_at, timeZone),
     ends_at: toLocalInput(rule.ends_at, timeZone), is_active: rule.is_active ?? true,
   };
 }
 
-export function validateDiscount(form: DiscountForm): Record<string, string> {
+/** The amount off in the space's own currency: "1.000" is refused in a dollar space, never saved as 1.00 (line-web-04b r6 F2). */
+const amountOff = (form: DiscountForm, currency?: string, stored?: PriceDiscount | null) => readTypedAmount(form.value, currency || undefined, stored?.amount_off);
+
+export function validateDiscount(form: DiscountForm, currency?: string, stored?: PriceDiscount | null): Record<string, string> {
   const problems: Record<string, string> = {};
   if (!form.name.trim()) problems.name = t`Give the discount a name.`;
   if (form.audience === "plan" && !form.plan) problems.plan = t`Choose the plan whose members get this discount.`;
   if (form.audience === "member" && !form.member) problems.member = t`Choose the member who gets this discount.`;
-  const value = form.value.trim();
+  const read = form.kind === "percent" ? readTypedNumber(form.value, 2) : amountOff(form, currency, stored);
   if (form.kind === "percent") {
-    const percent = Number(value);
-    if (!/^\d+(\.\d{1,2})?$/.test(value) || percent <= 0 || percent > 100) problems.value = t`Enter a percentage above 0 and up to 100.`;
-  } else if (!/^\d{1,10}(\.\d{1,3})?$/.test(value) || Number(value) <= 0) {
-    problems.value = t`Enter an amount above 0, with no more decimals than the currency has.`;
+    if (read.state !== "number" || read.value <= 0 || read.value > 100) problems.value = t`Enter a percentage above 0 and up to 100.`;
+  } else if (read.state !== "number" || read.value <= 0 || read.value >= 1e10) {
+    problems.value = read.state === "unreadable" && currency ? amountProblem(currency) : t`Enter an amount above 0, with no more decimals than the currency has.`;
   }
   for (const key of ["starts_at", "ends_at"] as const) if (unreadableDate(form[key])) problems[key] = dateProblem(form[key]);
   if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) {
@@ -54,15 +59,15 @@ export function validateDiscount(form: DiscountForm): Record<string, string> {
 /** `stored`: the rule being edited. A time left as it was keeps its stored moment (decision 2339). */
 /** `loaded`: the form as first opened. Untouched means the same text as then, not as the stored time reads in a
  *  zone that arrived later (space-clock-r3 F4). */
-export function toBody(form: DiscountForm, timeZone?: string, stored?: PriceDiscount | null, loaded?: DiscountForm): Partial<PriceDiscount> {
-  const value = form.value.trim();
+export function toBody(form: DiscountForm, timeZone?: string, stored?: PriceDiscount | null, loaded?: DiscountForm, currency?: string): Partial<PriceDiscount> {
+  const off = amountOff(form, currency, stored);
   const zone = knownZone(timeZone);
   const instant = (typed: string, kept?: string | null, first?: string) => kept && typed === (first ?? toLocalInput(kept, zone)) ? kept : typedInstant(typed, zone);
   return {
     name: form.name.trim(), audience: form.audience,
     plan: form.audience === "plan" ? form.plan : null, member: form.audience === "member" ? form.member?.id ?? null : null,
-    percent_bps: form.kind === "percent" ? Math.round(Number(value) * 100) : null,
-    amount_off: form.kind === "amount" ? value : null,
+    percent_bps: form.kind === "percent" ? Math.round(typedNumberOrNaN(form.value, 2) * 100) : null,
+    amount_off: form.kind === "amount" ? off.state === "number" ? off.exact : "" : null,
     domains: form.domains, components: form.components,
     starts_at: instant(form.starts_at, stored?.starts_at, loaded?.starts_at),
     ends_at: instant(form.ends_at, stored?.ends_at, loaded?.ends_at),

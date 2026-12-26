@@ -38,6 +38,7 @@ it("leaves the link name to the server (EV-F34)", async () => {
   fireEvent.click(screen.getByRole("button", { name: "New campaign" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "ലേസർ ഫണ്ട്" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(staffRequest).toHaveBeenCalled());
-  expect(JSON.parse(String(staffRequest.mock.calls[0][1].body))).toMatchObject({ name: "ലേസർ ഫണ്ട്", slug: "" });
+  const posts = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "POST");
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(JSON.parse(String(posts()[0][1].body))).toMatchObject({ name: "ലേസർ ഫണ്ട്", slug: "" });
 });

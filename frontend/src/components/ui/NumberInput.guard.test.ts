@@ -131,7 +131,7 @@ export function unreadNumberBoxes(source: string): { line: number; key: string }
     const plain = shownValue(bound);
     if (!converted && /^[\w.[\]]+$/.test(plain)) {
       const x = escape(plain);
-      converted = new RegExp(`\\b(?:Number|parseInt|parseFloat)\\(\\s*${x}(?![\\w.[])|(?:^|[^\\w)\\].])\\+${x}(?![\\w.[])|${x}(?:\\.trim\\(\\))?\\)?\\s*(?:\\|\\||\\?\\?)\\s*(?:0|"0"|'0')(?![\\w.])`, "m").test(source);
+      converted = new RegExp(`\\b(?:Number|parseInt|parseFloat)\\(\\s*${x}(?![\\w.[])|(?:^|[^\\w)\\].])\\+${x}(?![\\w.[])|(?<![\\w.])${x}(?:\\.trim\\(\\))?\\)?\\s*(?:\\|\\||\\?\\?)\\s*(?:0|"0"|'0')(?![\\w.])`, "m").test(source);
     }
     if (converted) found.push({ line: source.slice(0, match.index).split("\n").length, key: bound });
   }
@@ -173,21 +173,7 @@ const OPEN_FOR_REVIEW: Record<string, string> = {
   "features/staff/mentorDesk/VolunteerManager.tsx#minutes": "value converted elsewhere",
   "features/staff/notificationDestinations/RotateSigningSecret.tsx#grace": "value converted elsewhere",
   "features/staff/OrganizationHoursBankEditor.tsx#hours": "value converted elsewhere",
-  "features/staff/panels/machine/adapters/ShelfWalk.tsx#seconds": "handler converts",
-  "features/staff/panels/machine/BatchDialogs.tsx#plan.estimated_minutes": "value converted elsewhere",
-  "features/staff/panels/machine/BatchDialogs.tsx#minutes": "value converted elsewhere",
-  "features/staff/panels/machine/BatchDialogs.tsx#quantity": "value converted elsewhere",
-  "features/staff/panels/machine/CertificationTypeForm.tsx#value.validity_days ?? \"\"": "handler converts",
-  "features/staff/panels/machine/MachineReminderPolicy.tsx#draft[field] ?? \"\"": "handler converts",
-  "features/staff/panels/machine/MaintenanceMeterFields.tsx#value.job_count ?? \"\"": "handler converts",
-  "features/staff/panels/machine/sessions/SessionSettingsEditor.tsx#minutes": "value converted elsewhere",
-  "features/staff/panels/machine/sessions/StaffSessionCard.tsx#minutes": "value converted elsewhere",
   "features/staff/panels/machine/SharedConsumablesSection.tsx#quantityDelta": "value converted elsewhere",
-  "features/staff/panels/machine/typeWizard/IntakeFieldsEditor.tsx#row.min ?? \"\"": "handler converts",
-  "features/staff/panels/machine/typeWizard/IntakeFieldsEditor.tsx#row.max ?? \"\"": "handler converts",
-  "features/staff/panels/machine/typeWizard/SpecMaintenance.tsx#Number.isNaN(item.interval) ? \"\" : item.interval": "handler converts",
-  "features/staff/panels/machine/typeWizard/SpecSections.tsx#value ?? \"\"": "handler converts",
-  "features/staff/panels/ProblemReportCard.tsx#quantities[item.id] ?? \"\"": "value converted elsewhere",
   "features/staff/platformConsole/offsite/OffsiteDestinationForm.tsx#form.retention_days": "value converted elsewhere",
   "features/staff/platformParity/DrillSettingsForm.tsx#days": "value converted elsewhere",
   "features/staff/platformSpaces/BillingSettingsSection.tsx#grace": "value converted elsewhere",
@@ -240,9 +226,9 @@ it("r4: every number box reads typed text through lib/typedNumber.ts (decision 2
 /** Each QuantityStepper caller and why an emptied box (which a browser also gives for unreadable text) is safe. */
 const STEPPER_CALLERS: Record<string, string> = {
   "features/kiosk/KioskReturnLines.tsx": "countedReturn (kioskReturns.ts) reads an empty count line as NaN and returns null, so nothing is sent",
-  "features/staff/DirectLoanIssueFields.tsx": "OPEN (r5): not yet reviewed",
+  "features/staff/DirectLoanIssueFields.tsx": "parseIntegerDraft names an empty count at the line and quantitiesValid (DirectLoans.tsx) stops the handout (r6)",
   "features/staff/DirectLoanReturnModal.tsx": "updateQty holds NaN (typedNumberOrNaN) and itemsValid refuses it",
-  "features/staff/handover/DirectHandoverWizard.tsx": "OPEN (r5): not yet reviewed",
+  "features/staff/handover/DirectHandoverWizard.tsx": "parseIntegerDraft reads every picked tool; an empty count keeps Next and Confirm off (r6)",
   "features/staff/handover/HandoverItems.tsx": "an empty box is held as NaN and the resolutions check refuses it",
   "features/staff/panels/InventoryWorkspace.tsx": "parseIntegerDraft reads both counts; an empty one disables Add and Move to fix (r6)",
   "features/staff/panels/NeedsFixShelf.tsx": "typedNumberOrNaN; valid() refuses NaN, so Repaired and Scrap stay disabled (r6)",

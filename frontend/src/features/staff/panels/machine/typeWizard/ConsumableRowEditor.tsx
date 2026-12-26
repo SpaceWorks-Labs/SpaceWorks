@@ -12,8 +12,8 @@ import { StockLinkPicker } from "./StockLinkPicker";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 /** One profile row's form: used for a new custom row and for editing an existing one (the key and a used row's unit are fixed). */
-export function ConsumableRowEditor({ makerspaceId = 0, typeId = 0, initial, isNew, unitLocked = false, currency, templateMode = false, takenKeys = [], saving, error, onSave, onCancel }: {
-  makerspaceId?: number; typeId?: number; initial?: ProfileDraft; isNew: boolean; unitLocked?: boolean; currency?: string;
+export function ConsumableRowEditor({ makerspaceId = 0, typeId = 0, initial, storedPrice, isNew, unitLocked = false, currency, templateMode = false, takenKeys = [], saving, error, onSave, onCancel }: {
+  makerspaceId?: number; typeId?: number; initial?: ProfileDraft; /** The saved price, so an untouched box always holds it. */ storedPrice?: string | null; isNew: boolean; unitLocked?: boolean; currency?: string;
   /** A template row: no price, stock link or ids, just the shape a new type starts with. */
   templateMode?: boolean;
   /** Keys the other rows already use. */
@@ -26,7 +26,7 @@ export function ConsumableRowEditor({ makerspaceId = 0, typeId = 0, initial, isN
   const [keyTouched, setKeyTouched] = useState(Boolean(initial));
   const stock = useConsumableStock(makerspaceId, typeId, "", !templateMode);
   const set = (patch: Partial<ProfileDraft>) => setDraft(current => ({ ...current, ...patch }));
-  const problem = draftProblem(draft, isNew);
+  const problem = draftProblem(draft, isNew, currency, storedPrice);
   const toggleRecord = (value: RecordBy, on: boolean) => set({ record_by: on ? [...draft.record_by, value] : draft.record_by.filter(item => item !== value) });
   const priceLabel = currency ? t`Price per unit (${currency})` : t`Price per unit`;
   return <form className="grid gap-3 rounded-xl border border-line bg-bg p-3" onSubmit={event => { event.preventDefault(); if (!problem) onSave(draft); }}>

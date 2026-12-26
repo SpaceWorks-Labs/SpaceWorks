@@ -31,13 +31,18 @@ describe("validateDraft", () => {
     draft.lines.push({ component: "unknown", amount: "abc", cap: "", grace_units: "0", billing_increment: "0", minimum: "0" });
     expect(validateDraft(card(), draft)).toEqual({ "line.rental_per_day.amount": MONEY_PROBLEM });
   });
-  it.each(["", "-1", "1.2345", "12345678901", "1,5", ".5"])("refuses the amount %j", (amount) => {
+  it.each(["", "-1", "1.2345", "12345678901", "1.000", "1e3"])("refuses the amount %j", (amount) => {
     const draft = valid(); draft.lines[0].amount = amount;
     expect(validateDraft(card(), draft)).toEqual({ "line.rental_per_day.amount": MONEY_PROBLEM });
   });
-  it.each(["0", "0.5", "1234567890", "1.234"])("accepts the amount %s", (amount) => {
+  it.each(["0", "0.5", "1234567890", "1,5", ".5"])("accepts the amount %s", (amount) => {
     const draft = valid(); draft.lines[0].amount = amount;
     expect(validateDraft(card(), draft)).toEqual({});
+  });
+  it("takes three decimals where the card's currency has them (decision 2326)", () => {
+    const dinar = card({ currency: "KWD" }); const draft = valid(dinar); draft.lines[0].amount = "1.234";
+    expect(validateDraft(dinar, draft)).toEqual({});
+    expect(toWrite(dinar, draft).lines![0].amount).toBe("1.234");
   });
   it("checks the cap only for lines that take one, and lets it be empty", () => {
     const draft = valid(); draft.lines[0].cap = "x"; draft.lines[1].cap = "x";

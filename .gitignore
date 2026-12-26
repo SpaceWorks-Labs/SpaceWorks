@@ -130,6 +130,8 @@ LANE-*
 research/
 docs/design-revamp/
 !frontend/src/help-content/**/*.md
+# Windows ignores case, so HANDOVER*.md would hide this guide there.
+!docs/user-guides/handover-desk.md
 
 # Test-tree junk that must never ship (decision 244 un-ignored backend/tests/).
 # Vendored PIL/reportlab copy used by one lane to render offline; not a fixture.

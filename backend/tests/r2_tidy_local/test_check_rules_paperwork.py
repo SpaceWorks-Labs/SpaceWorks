@@ -60,6 +60,7 @@ PRODUCT = [
     "docs/member-account-renewals.md",
     "docs/report-infrastructure.md",
     "docs/KIOSK-RECOVERY.md",
+    "docs/user-guides/handover-desk.md",
     "docs/decisions/product.md",
     "docs/brand/DESIGN.md",
     "frontend/src/help-content/en/handover/job-handover.md",
@@ -109,6 +110,13 @@ def test_check_passes_a_clean_tree_and_annotates_failures_on_ci(monkeypatch, cap
 def _git_works():  # R3: a linked worktree's .git file points at a host path the test container cannot see
     return shutil.which("git") is not None and subprocess.run(
         ["git", "rev-parse", "--git-dir"], cwd=REPO, capture_output=True).returncode == 0
+
+
+@pytest.mark.skipif(not _git_works(), reason="needs a usable git checkout")
+def test_product_files_are_not_ignored_on_a_system_that_ignores_case():
+    found = subprocess.run(["git", "-c", "core.ignorecase=true", "check-ignore", "--no-index", *PRODUCT],
+                           cwd=REPO, capture_output=True, text=True)
+    assert found.stdout.split() == [], "git add would skip these product files on Windows"
 
 
 @pytest.mark.skipif(not _git_works(), reason="needs a usable git checkout (host check: scripts/ci/check_rules.py passes)")

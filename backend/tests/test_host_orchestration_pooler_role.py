@@ -41,9 +41,9 @@ def test_wire_login_maps_to_the_sql_role_the_grants_target(orchestration, url, r
     assert credentials(orchestration)(url) == (role, "secret")
 
 
-def test_pooler_login_without_a_project_suffix_is_kept_as_is(orchestration):
-    role, _ = credentials(orchestration)(f"postgres://spaceworks_app:secret@{POOLER}:5432/postgres")
-    assert role == "spaceworks_app"
+def test_pooler_login_without_a_project_suffix_is_refused_before_any_grant(orchestration):
+    with pytest.raises(RuntimeError, match="project suffix"):
+        credentials(orchestration)(f"postgres://spaceworks_app:secret@{POOLER}:5432/postgres")
 
 
 def test_percent_encoded_password_is_decoded_and_the_login_still_maps(orchestration):

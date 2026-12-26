@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
-import { logout, memberRequest } from "../../lib/api";
+import { memberRequest } from "../../lib/api";
+import { signOut } from "./signOut";
 import { sessionUnknownState, useSessionCheck } from "./sessionCheck";
 import { StructuredApiError } from "../../lib/api/errors";
 import { useOptionalTenant } from "../../lib/tenant";
@@ -52,7 +53,7 @@ export function StaffInvitationAcceptPage() {
   const mismatch = error instanceof StructuredApiError && error.code === "invite_email_mismatch";
   const proofFailed = error instanceof StructuredApiError && error.code === "proof_failed";
   const codeReady = !send.isPending && !confirm.isPending && /^\d{6}$/.test(code);
-  const signOut = () => { void logout("person").catch(() => undefined).finally(() => { client.clear(); setSession("out"); send.reset(); }); };
+  const switchAccount = () => { void signOut("person", { clear: () => client.clear(), done: () => { setSession("out"); send.reset(); } }); };
   return <CenteredCardLayout width={480} state={session === "unknown" ? sessionUnknownState(() => setSession("checking")) : { status: session === "checking" ? "loading" : "ready" }}
     media={{ avatars: [{ kind: "icon", icon: "Building2", tone: "accent" }, { kind: "icon", icon: "ShieldCheck", tone: "info" }] }}
     title={done ? t`You're on the team` : t`Accept your staff invitation`}
@@ -61,7 +62,7 @@ export function StaffInvitationAcceptPage() {
       : send.data ? t`We emailed a 6-digit code to the invitation address. Enter it to accept.`
       : t`The staff role is added to the account you're signed in to. We'll email a code to the invited address to confirm it's yours.`}
     primary={done ? { label: t`Open the staff console`, href: consoleHref }
-      : mismatch ? { label: t`Sign out and use another account`, onClick: signOut }
+      : mismatch ? { label: t`Sign out and use another account`, onClick: switchAccount }
       : !send.data ? { label: t`Email me a code`, pending: send.isPending, disabled: !link.get("token") || !link.get("space"),
         disabledReason: t`Open the complete invitation link from your email.`, onClick: () => send.mutate() }
       : { label: t`Accept invitation`, pending: confirm.isPending, disabled: !codeReady,

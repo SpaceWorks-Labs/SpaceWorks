@@ -2,7 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { logout, memberRequest } from "../../../lib/api";
+import { memberRequest } from "../../../lib/api";
+import { signOut } from "../../auth/signOut";
 import { trapDialogFocus } from "../../../components/ui/dialogFocus";
 import { hasSessionIdentity } from "../../../lib/api/sessionTokens";
 import { fieldError } from "../edit/profileEditApi";
@@ -53,7 +54,7 @@ function Step({ me, blocking, onDone }: { me: UsernameAccount; blocking: boolean
       onDone?.();
     },
   });
-  const signOut = () => { void logout("person").catch(() => undefined).finally(() => { client.clear(); }); };
+  const leave = () => { void signOut("person", { clear: () => client.clear() }); };
   const handle = value.trim().toLowerCase();
   const title = blocking ? t`Choose your username` : t`Your username is @${ph({ handle: me.handle ?? "" })}`;
   return <div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-ink/60 p-4">
@@ -73,7 +74,7 @@ function Step({ me, blocking, onDone }: { me: UsernameAccount; blocking: boolean
         {claim.error ? <p role="alert" className="text-sm text-danger">{fieldError(claim.error, "handle")}</p> : null}
         <button type="submit" className="desk-button-primary w-full" disabled={!handle || !usernameUsable(status) || claim.isPending}>
           {claim.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : handle ? t`Use @${handle}` : t`Continue`}</button>
-        {blocking ? <button type="button" className="desk-button w-full" onClick={signOut}>{t`Sign out`}</button>
+        {blocking ? <button type="button" className="desk-button w-full" onClick={leave}>{t`Sign out`}</button>
           : <button type="button" className="desk-button w-full" onClick={onDone}>{t`Keep @${ph({ handle: me.handle ?? "" })}`}</button>}
       </form> : <div className="mt-4 grid gap-3">
         <button type="button" className="desk-button-primary w-full" onClick={onDone}>{t`Keep @${ph({ handle: me.handle ?? "" })}`}</button>

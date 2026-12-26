@@ -16,6 +16,7 @@ import { PausedSpacePage } from "./features/platformNotices/PausedSpacePage";
 import { isAccountUtilityPath } from "./lib/accountUtilityPaths";
 import { useTenant } from "./lib/tenant";
 import { DeskSignOutGate } from "./features/kiosk/DeskSignOutGate";
+import { SignOutGate } from "./features/auth/SignOutGate";
 import { PublicDeskIdleReset } from "./features/kiosk/PublicDeskIdleReset";
 import { LandingGate } from "./features/hub/LandingGate";
 // The hub front page is its own chunk: single-tenant installs never download it.
@@ -28,7 +29,7 @@ const ChartTestPage = import.meta.env.DEV && import.meta.env.MODE === "chart-tes
 
 // Outside every route branch: a person who left the shared desk for any page is still signed out when idle.
 export default function App() {
-  return <DeskSignOutGate><PublicDeskIdleReset /><AppContent /></DeskSignOutGate>;
+  return <DeskSignOutGate><PublicDeskIdleReset /><SignOutGate><AppContent /></SignOutGate></DeskSignOutGate>;
 }
 
 function AppContent() {

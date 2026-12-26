@@ -82,7 +82,7 @@ Everything you owe is under **Payments**: bookings, event places, machine jobs, 
 3. **Payment documents**, **Show documents**, **Download PDF** for receipts.
 4. **Request refund**, give a reason, **Send request**. Staff decide every refund. A loan deposit is returned when the loan closes.
 
-"Nothing to pay. You are all settled." means you are clear. If your account was restricted because of an unpaid or lost-item charge you can still see and pay your own charges.
+"Nothing to pay. You are all settled." means you are clear. After your membership has ended, the page no longer lists the charges from that time; it says that you may still owe something, and **Contact the space** shows whom to ask. If your account was restricted because of an unpaid or lost-item charge you can still see and pay your own charges.
 
 ## How do I give to the space?
 

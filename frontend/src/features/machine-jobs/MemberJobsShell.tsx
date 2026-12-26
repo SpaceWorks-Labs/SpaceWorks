@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
 import type { TenantBootstrap } from "../../lib/api";
-import { logout } from "../../lib/api";
+import { signOut } from "../auth/signOut";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
@@ -46,7 +46,7 @@ export function MemberJobsShell({ children }: { children: (context: MemberJobsCo
       workspace={bootstrap ? { name: bootstrap.makerspace.name, subtitle: t`Member area`,
         avatar: logo ? { kind: "image", src: logo } : { kind: "avatar", name: bootstrap.makerspace.name, seed: makerspaceSlug }, locked: true } : undefined}
       user={{ name: member.identity.data?.username || t`Your account`, menu: [{ label: t`Account & two-step sign-in`, href: "/mfa" }, { label: t`API access & connected apps`, href: "/account/api-access" }],
-        onSignOut: () => { void logout("person").catch(() => undefined).finally(() => { forgetOfflineMemberData(); client.clear(); window.location.assign(memberHome); }); } }}>
+        onSignOut: () => { void signOut("person", { clear: () => { forgetOfflineMemberData(); client.clear(); }, done: () => window.location.assign(memberHome) }); } }}>
       {children({ slug: makerspaceSlug, makerspaceId: bootstrap?.makerspace.id, path, ready: !member.loading && Boolean(bootstrap),
         bootstrapError: Boolean(bootstrapFailure), bootstrapFailure,
         onRetryBootstrap: isRetryable(bootstrapFailure) ? () => {

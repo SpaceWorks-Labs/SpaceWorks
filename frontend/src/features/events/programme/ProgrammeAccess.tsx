@@ -7,7 +7,8 @@ import { reloadOnVersionConflict } from '../../../lib/queryClient'
 import { AppShell } from '../../../components/shell'
 import { CenteredCardLayout } from '../../../components/layouts'
 import { CalendarDays, UserRound } from 'lucide-react'
-import { getAccessToken, logout, memberRequest, StructuredApiError } from '../../../lib/api'
+import { getAccessToken, memberRequest, StructuredApiError } from '../../../lib/api'
+import { signOut } from '../../auth/signOut'
 import { onSessionCleared } from '../../../lib/api/sessionContext'
 import { browserSessionIdentity } from '../../../lib/api/reauthentication'
 import type { AuthUserPayload as User } from '../../../generated/api'
@@ -39,7 +40,7 @@ function AccountScreen({ slug, children, onAuthenticated }: { slug: string; chil
     { key: 'programme', label: t`Events`, href: `${home}/events`, icon: CalendarDays },
     { key: 'saved-details', label: t`Saved details`, href: `${home}/member/account/saved-details`, icon: UserRound },
   ] }]} user={{ menu: [{ label: t`Account`, href: `${home}/member/account` }], name: account.data?.display_name || account.data?.username || t`Your account`,
-    onSignOut: () => { void logout().catch(() => undefined).finally(onAuthenticated) } }}>
+    onSignOut: () => { void signOut('person', { done: onAuthenticated }) } }}>
     <div className="mb-4 flex justify-end"><ProgrammeMakerToggle /></div>
     {denied ? <MemberAuthPanel makerspaceSlug={slug} onAuthenticated={onAuthenticated} /> : account.isPending
       ? <BrandLoader label={t`Opening your event programme`} />

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { accountStatusRefusal, apiError } from "../../lib/api/errors";
 import { stopBeforeSignOut } from "../../lib/stopsBeforeSignOut";
+import { SignOutGate } from "../auth/SignOutGate";
 import { AccountLimitedPage } from "./AccountLimitedPage";
 import { useConsoleSession } from "./useConsoleSession";
 
@@ -67,6 +68,21 @@ describe("restricted and suspended staff accounts", () => {
     await act(async () => { await result.current.signOut(); });
     forget();
     expect(order).toEqual(["stop", "logout"]);
+  });
+
+  it("clears the console and says so when the server did not confirm the sign-out (screens-08-r4 F2)", async () => {
+    api.refreshAccessToken.mockResolvedValue(false);
+    api.logout.mockRejectedValueOnce(apiError(503, { detail: "Unavailable" })).mockResolvedValue(undefined);
+    client.setQueryData(["staff", "private"], ["row"]);
+    const { result } = renderHook(() => useConsoleSession(false), { wrapper });
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    await act(async () => { await result.current.signOut(); });
+    expect(client.getQueryData(["staff", "private"])).toBeUndefined();
+    render(<MemoryRouter><SignOutGate><p>Console sign-in</p></SignOutGate></MemoryRouter>);
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't confirm the sign-out.");
+    act(() => { screen.getByRole("button", { name: "Try again" }).click(); });
+    expect(await screen.findByText("Console sign-in")).toBeInTheDocument();
+    expect(api.logout.mock.calls).toEqual([["person"], ["person"]]);
   });
 
   it("explains the state and offers the member payments and sign-out", () => {

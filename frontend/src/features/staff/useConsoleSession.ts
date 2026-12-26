@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
-  addAuthExpiredListener, clearAccessToken, fetchMe, logout, setAccessToken, staffRequest,
+  addAuthExpiredListener, clearAccessToken, fetchMe, setAccessToken, staffRequest,
   type PasswordLoginResponse, type StaffAuthUser,
 } from "../../lib/api";
 import { contextForRoute, consoleSessionHref } from "../../lib/api/sessionContext";
@@ -11,6 +11,7 @@ import { sendStopsBeforeSignOut } from "../../lib/stopsBeforeSignOut";
 import { useTenant } from "../../lib/tenant";
 import { accountStatusRefusal, isRetryable } from "../../lib/api/errors";
 import { checkSession } from "../auth/sessionCheck";
+import { signOut as endSession } from "../auth/signOut";
 import { useLiveUpdates } from "../../lib/useLiveUpdates";
 import { isMfaChallenge, type MfaChallenge, type MfaCompleted } from "../auth/mfaApi";
 import { consoleSpaceIds, isSuperadminUser } from "./consoleAccess";
@@ -177,11 +178,10 @@ export function useConsoleSession(guestOnly: boolean) {
   const signOut = async () => {
     // First, while the session may still do it: a pointer light, a microphone or a camera that this console has on.
     await sendStopsBeforeSignOut();
-    try { await logout(context); }
-    finally {
+    await endSession(context, { clear: async () => {
       await clearOfflineAttendees(context);
       setUser(null); setSelected(null); setAccountLimited(null); setSessionUnknown(false); queryClient.clear();
-    }
+    } });
   };
 
   return {

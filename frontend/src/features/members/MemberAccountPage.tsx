@@ -7,7 +7,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { CenteredCardLayout, SettingsLayout } from "../../components/layouts";
 import { MemberPortalTabs } from "./MemberPortalTabs";
-import { bootstrapTenant, logout } from "../../lib/api";
+import { bootstrapTenant } from "../../lib/api";
+import { signOut } from "../auth/signOut";
 import { checkSession, sessionUnknownState } from "../auth/sessionCheck";
 import { hasClaimSession } from "./MemberClaimSession";
 import { MemberAuthPanel } from "./MemberAuthPanel";
@@ -91,7 +92,7 @@ export function MemberAccountPage() {
   // Organization self-creation is account-wide, so it rides on the default section rather than a gated tab.
   const showSelfCreation = selfCreationVisible && section === defaultSection;
   if (deleted) return <CenteredCardLayout state={{ status: "ready" }} title={t`Your account`} body={t`Deletion request received.`} content={<AccountDeletionReceipt result={deleted} />} primary={{ label: t`Return home`, href: "/" }} />;
-  return <MemberPortalTabs modules={data?.modules ?? []} features={data?.features} active="account" space={data ? { id: data.makerspace.id, slug } : undefined} user={{ name: t`Your account`, menu: [{ label: t`Member area`, href: home }], onSignOut: () => { void logout("person").catch(() => undefined).finally(() => { forgetOfflineMemberData(); client.clear(); setSignIn(true); }); } }}
+  return <MemberPortalTabs modules={data?.modules ?? []} features={data?.features} active="account" space={data ? { id: data.makerspace.id, slug } : undefined} user={{ name: t`Your account`, menu: [{ label: t`Member area`, href: home }], onSignOut: () => { void signOut("person", { clear: () => { forgetOfflineMemberData(); client.clear(); }, done: () => setSignIn(true) }); } }}
     workspace={data ? { name: data.makerspace.name || "Space Works", subtitle: t`Your account`, avatar: data.branding?.logo_url || data.makerspace.logo_url ? { kind: "image", src: data.branding?.logo_url || data.makerspace.logo_url || "" } : { kind: "avatar", name: data.makerspace.name || "Space Works", seed: slug }, locked: true } : undefined}>
     <MemberSectionNavigation>{!restoring && !hasClaimSession() && data ? <MemberHistoryLinks slug={slug} modules={data.modules} features={data.features} /> : null}<nav aria-label={t`Personal account tools`} className="mb-5 flex flex-wrap gap-3"><Link className="desk-button" to={`${home}/account/saved-details`}>{t`Saved details`}</Link><Link className="desk-button" to={`${home}/account/security-activity`}>{t`Security activity`}</Link><Link className="desk-button" to="/account/api-access">{t`API access & connected apps`}</Link><Link className="desk-button" to={`${home}/event-payouts`}>{t`Event reimbursements`}</Link>{data?.features?.includes("events.prize_claims") ? <Link className="desk-button" to={`${home}/prizes`}>{t`My prizes`}</Link> : null}</nav><SettingsLayout header={{ title: t`Account`, subtitle: t`Your personal profile and sign-in security.`, secondary: { label: t`Profile & card →`, href: `${home}/account-portal` } }}
       state={restoring || membershipUnknown || (bootstrap.isLoading && !["security", "deletion"].includes(section)) ? { status: "loading" } : bootstrap.error && !["security", "deletion"].includes(section) ? { status: "error", error: isRetryable(bootstrap.error) ? (t`Couldn't load your account. Try again.`) : (bootstrap.error instanceof Error ? bootstrap.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(bootstrap.error) ? () => void bootstrap.refetch() : undefined } : { status: "ready" }}

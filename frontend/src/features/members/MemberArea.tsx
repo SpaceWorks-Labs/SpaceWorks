@@ -17,8 +17,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { ArchivedPaymentSummary, MembershipPolicyEnum } from "../../generated/api";
-import { bootstrapTenant, expireStaffAuthSession, logout, memberRequest, StructuredApiError } from "../../lib/api";
+import { bootstrapTenant, expireStaffAuthSession, memberRequest, StructuredApiError } from "../../lib/api";
 import { checkSession, sessionUnknownState } from "../auth/sessionCheck";
+import { signOut } from "../auth/signOut";
+import { FormerMemberCharges } from "./FormerMemberCharges";
 import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 import { ChangePasswordGate } from "../staff/ChangePasswordGate";
@@ -149,6 +151,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   const memberActivity = activityEnabled && !activity.error ? activity.data : undefined; // Disabled queries retain cached data.
   const payments = usePaymentHistory(makerspaceId, ["member", resolvedSlug, "payments"], makerspaceId >= 0 && !claimSession && !restoring);
   const paymentsNotApplicable = membership?.membership_status !== "active" && payments.error instanceof StructuredApiError && payments.error.status === 403 && payments.error.code === "permission_denied";
+  const formerMember = Boolean(membership && membership.membership_status !== "active");
   const { checkout: generatePaymentLink, blockedWebPayments } = useMemberCheckout(makerspaceId, resolvedSlug);
   const paymentRows = unauthenticated || payments.error ? undefined : payments.data?.results?.map(payment =>
     payment.status === "pending" && blockedWebPayments.has(payment.id) ? { ...payment, continue_in_app: true } : payment);
@@ -181,7 +184,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
   });
   if (recheck) return <CenteredCardLayout title={t`Your makerspace access`} body={null} primary={{ label: t`Back to home`, href: slug ? `/m/${encodeURIComponent(slug)}` : "/" }}
     state={recheck === "asking" ? { status: "loading" } : sessionUnknownState(() => { setRecheck("asking"); afterPasswordChange(); })} />;
-  if (profile.data?.must_change_password) return <ChangePasswordGate username={profile.data.username ?? ""} onChanged={afterPasswordChange} onSignOut={() => { void logout("person").catch(() => undefined).finally(() => { client.clear(); setShowSignIn(true); }); }} />;
+  if (profile.data?.must_change_password) return <ChangePasswordGate username={profile.data.username ?? ""} onChanged={afterPasswordChange} onSignOut={() => { void signOut("person", { clear: () => client.clear(), done: () => setShowSignIn(true) }); }} />;
   if (isRestrictedAccount(memberships.error)) return <RestrictedPayments makerspaceId={makerspaceId} name={spaceName} slug={slug} accessError={memberships.error} />;
   if (claimSession && bootstrap.data) return <div style={brandStyle}><MemberClaimSession slug={resolvedSlug} makerspaceId={makerspaceId} modules={bootstrap.data.modules} geofenceEnabled={bootstrap.data.makerspace.geofence_enabled} name={spaceName} logoUrl={spaceLogo} /></div>;
   if (showSignIn) return <div style={brandStyle}><MemberAuthPanel tenantBrand={bootstrap.data ? { name: spaceName, logo: spaceLogo } : undefined} makerspaceSlug={resolvedSlug} initialMode={search.get("mode") === "signup" ? "signup" : "login"} onAuthenticated={() => { const target = afterSignIn(); if (target) { window.location.assign(target); return; } setShowSignIn(false); void client.invalidateQueries({ queryKey: ["member"] }); }} /><div className="px-5 pb-5"><SupportContact branding={bootstrap.data?.branding} /></div></div>;
@@ -192,7 +195,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
       // A signed-out visitor gets a way in, not "Your account" and "Sign out".
       user={unauthenticated ? { name: t`Not signed in`, menu: [{ label: t`Sign in`, onClick: () => setShowSignIn(true) }] }
         : { name: profile.data?.username || t`Your account`, menu: [{ label: t`Account & two-step sign-in`, href: "/mfa" }, { label: t`API access & connected apps`, href: "/account/api-access" }, { label: t`Delete account`, href: `${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account?section=deletion` }],
-        onSignOut: () => { void logout("person").catch(() => undefined).finally(() => { forgetOfflineMemberData(); client.clear(); window.location.assign(slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"); }); } }}>
+        onSignOut: () => { void signOut("person", { clear: () => { forgetOfflineMemberData(); client.clear(); }, done: () => window.location.assign(slug ? `/m/${encodeURIComponent(slug)}/member` : "/member") }); } }}>
     <MemberSectionNavigation>{/* Each failed read has its own Retry (D12). Payments and account channels show their errors inline. */}<QueryErrors queries={[archivedPayments, ...(activeTab === "payments" || paymentsNotApplicable ? [] : [payments]), admission, invitations, waiver, presence, ...(messagingNotApplicable || (activeTab === "account" && messagingEnabled) ? [] : [messaging])].filter(query => !(query.error instanceof StructuredApiError && (query.error.status === 401 || query === archivedPayments && archivedRemoved)))} />
     {activityEnabled && activity.error ? <ErrorText message={message(activity.error)} onRetry={isRetryable(activity.error) && !(activity.error instanceof StructuredApiError && activity.error.status === 429) ? () => void activity.refetch() : undefined} /> : null}
     <MemberScreenLayout tab={activeTab} section={section} hasPartnerEvents={hasPartnerEvents} accountSections={accountSections} accountSelfService={accountSelfService} canRefer={Boolean(membershipModuleOn && membership?.membership_status === "active" && membership.can_refer && membership.referrals_enabled)} member={membership?.membership_status === "active"} status={membership?.membership_status} requested={requested}
@@ -215,7 +218,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {activeTab === "overview" && canReadApplication && ownApplication.error ? <p className="text-sm text-danger" role="alert">{ownApplication.error.message}</p> : null}
     {unauthenticated && resolvedSlug ? <MemberClaimRedemption slug={resolvedSlug} onRedeemed={() => setClaimSession(true)} /> : null}
     {!membership ? presencePanel : null}{/* An applicant reads the waiver they will be asked to accept. */}{activeTab === "overview" && requestRecord && membership?.membership_status !== "active" && waiver.data?.has_waiver ? <MemberWaiverCard waiver={waiver.data} /> : null}
-    {activeTab === "account" && !claimSession ? <nav aria-label={t`Personal account tools`} className="flex flex-wrap gap-3"><Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account/saved-details`}>{t`Saved details`}</Link><Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account/security-activity`}>{t`Security activity`}</Link></nav> : null}
+    {activeTab === "account" && !claimSession ? <nav aria-label={t`Personal account tools`} className="flex flex-wrap gap-3"><Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account/saved-details`}>{t`Saved details`}</Link><Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account/security-activity`}>{t`Security activity`}</Link>{membership && membershipModuleOn && bootstrap.data?.modules.includes("member_accounts") ? <Link className="desk-button" to={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/your-data`}>{t`Your data`}</Link> : null}</nav> : null}
     {membership ? <>{activeTab === "overview" ? <section className={`desk-panel ${membership.membership_status === "active" ? "border-success" : "border-warn"} p-5`}><h2 className="title-panel">{t`Membership`}</h2><div className="mt-2 flex flex-wrap items-center gap-3"><StatusPill label={membershipStatusLabel(membership.membership_status)} tone={membership.membership_status === "active" ? "success" : "warn"} /><p className="text-sm text-muted">{membership.makerspace.name} · {membershipRoleLabel(membership.role)}</p></div></section> : null}
       {activeTab === "account" && accountSelfService ? <Link className="desk-button-brand inline-flex" to={`${slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"}/account`}>{t`Manage your account`}</Link> : null}
       {activeTab === "overview" && membership.membership_status === "active" && waiver.data?.has_waiver ? <MemberWaiverCard waiver={waiver.data} required={membership.waiver_acceptance_required} pending={accept.isPending} error={accept.error} onAccept={() => accept.mutate()} /> : null}
@@ -225,7 +228,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
       {presencePanel}
       {/* Notices first: they are the reason to open a dashboard at all. */}
       {(activeTab === "overview" || activeTab === "inbox" && section === "notices") && memberActivity ? <MemberNotices notices={memberActivity.notices} membershipHref={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account?section=membership`} /> : null}{activeTab === "overview" && memberActivity ? <MemberComingUp timeZone={bootstrap.data?.makerspace.timezone} activity={memberActivity} modules={bootstrap.data?.modules ?? []} features={bootstrap.data?.features ?? []} memberBase={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"} /> : null}
-      {activeTab === "account" && section === "machine-access" && membership?.membership_status === "active" && (bootstrap.data?.modules ?? []).includes("machines") ? <MemberMachineAccess key={makerspaceId} makerspaceId={makerspaceId} /> : null}
+      {activeTab === "account" && section === "machine-access" && membership?.membership_status === "active" && (bootstrap.data?.modules ?? []).includes("machines") ? <MemberMachineAccess key={makerspaceId} makerspaceId={makerspaceId} timeZone={bootstrap.data?.makerspace.timezone} /> : null}
       {activeTab === "inbox" && membership.membership_status === "active" && bootstrap.data?.modules.includes("notifications") ? <MemberNotifications makerspaceId={makerspaceId} features={bootstrap.data.features ?? []} /> : null}
       {(["overview", "events", "bookings"].includes(activeTab) && section !== "partners" && !ownBookings || activeTab === "loans" && section !== "history") && memberActivity ? <MemberActivityPanel timeZone={bootstrap.data?.makerspace.timezone} modules={bootstrap.data?.modules ?? []} features={bootstrap.data?.features ?? []} section={activeTab === "overview" ? "overview" : activeTab as "loans" | "bookings" | "events"} activity={memberActivity} eventPeriod={section === "past" ? "past" : "going"} makerspaceId={makerspaceId} makerspaceSlug={resolvedSlug} makerspaceName={spaceName} /> : null}
       {activeTab === "overview" && memberActivity ? <><MemberTerm term={memberActivity.membership_term} membershipHref={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/account?section=membership`} /><MemberIncludedHours rows={memberActivity.included_hours} /><MemberAllowances makerspaceId={makerspaceId} /></> : null}
@@ -278,7 +281,8 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {activeTab === "inbox" && section === "notices" && memberActivity && !memberActivity.notices?.length && !(bootstrap.data?.modules.includes("notifications") && bootstrap.data.features?.includes("notifications.member_inbox")) ? <EmptyState message={t`No notices need your attention.`} /> : null}
     {["loans", "bookings", "events", "inbox"].includes(activeTab) && activity.isLoading ? <LogoLoader label={t`Loading your activity...`} size={48} className="min-h-16 py-3" /> : null}
     {activeTab === "payments" && payments.isLoading ? <LogoLoader label={t`Loading payments...`} size={48} className="min-h-16 py-3" /> : null}
-    {activeTab === "payments" && !unauthenticated && (payments.isSuccess || paymentsNotApplicable) && !paymentRows?.length ? <EmptyState message={t`Nothing to pay. You are all settled.`} /> : null}
+    {activeTab === "payments" && formerMember && (payments.isSuccess || paymentsNotApplicable) ? <FormerMemberCharges slug={slug} /> : null}
+    {activeTab === "payments" && !unauthenticated && !formerMember && (payments.isSuccess || (paymentsNotApplicable && memberAccess)) && !paymentRows?.length ? <EmptyState message={t`Nothing to pay. You are all settled.`} /> : null}
     {activeTab === "payments" && payments.error && !paymentsNotApplicable && !unauthenticated ? <div className="grid justify-items-start gap-2"><p role="alert" className="text-sm text-danger">{message(payments.error)}</p>{isRetryable(payments.error) ? <button type="button" className="desk-button" onClick={() => void payments.refetch()}>{t`Retry`}</button> : null}</div> : null}
     <SupportContact branding={bootstrap.data?.branding} />
     </MemberScreenLayout>

@@ -67,6 +67,8 @@ def test_superadmin_can_grant_the_full_scope_vocabulary():
         access_status=User.AccessStatus.ACTIVE, is_superuser=True,
     )
     scopes = sorted(SCOPE_VOCABULARY)
+    from apps.accounts.pii_access import open_grant
+    open_grant(actor, makerspace, "Creating an integration with personal scopes")  # asked since the PII window
 
     response = _create(actor, makerspace, scopes, client_type="server")
 

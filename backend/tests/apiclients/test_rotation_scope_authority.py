@@ -29,6 +29,8 @@ def test_rotation_checks_existing_scope_authority(settings, scope, authority):
     else:
         actor = make_user("rotation-operator", role=User.Role.SUPERADMIN,
                           access_status=User.AccessStatus.ACTIVE)
+        from apps.accounts.pii_access import open_grant
+        open_grant(actor, space, "Rotating the integration secret")  # personal scopes need the window
     assert rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, space.pk)
     # Fixed roles: a tenant Space Manager holds every domain action, yet superadmin-only
     # scopes stay refused below -- domain authority never conveys them.

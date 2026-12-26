@@ -91,6 +91,28 @@ def test_import_dispatches_without_smtp_and_worker_audits_the_programme_cap(
     sent.assert_called_once()
 
 
+def test_an_invite_leaves_through_the_real_mail_path_and_only_while_the_card_waits(settings, mailoutbox):
+    """Every other test puts its own ``dispatch_email`` in place, so the unregistered sender was never seen."""
+    from apps.integrations.delivery_sources import prepare
+
+    settings.CELERY_TASK_ALWAYS_EAGER = True
+    w = _world("import-invite-mail")
+    result = send(w.sm, "admin-id-programme-import", {"pk": w.prog.pk},
+                  {"content": "Name,Email\nOne,one@example.test\n", "mapping": {"name": 0, "email": 1}})
+    assert pair(result) == (200, None)
+    card = w.prog.cards.exclude(pk=w.card.pk).get()
+    assert invites.send_invites(w.space.pk, w.prog.pk, [card.pk])["sent"] == 1
+    card.refresh_from_db()
+    assert card.invite_digest and [message.to for message in mailoutbox] == [["one@example.test"]]
+    log = EmailLog.objects.get(source_kind=invites.SOURCE_KIND, source_id=w.prog.pk)
+    assert log.status == "sent" and log.text_body == ""
+    assert prepare(log) is False  # the stored row holds no link, so a retry has nothing to send
+    log.text_body = "the link"
+    assert prepare(log) is True
+    w.prog.cards.update(status="revoked")
+    assert prepare(log) is False
+
+
 def test_import_rejects_invalid_csv_structure_and_excess_body_columns():
     w = _world("import-csv-structure")
     for csv in ('Name,Email\n"unclosed', "Name,Email\n" + ",".join(["x"] * 41)):

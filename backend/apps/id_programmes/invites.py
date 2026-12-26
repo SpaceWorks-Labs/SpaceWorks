@@ -104,11 +104,31 @@ def _deliver_invite(programme, card):
         subject = gettext('Your {name} card from {name2}').format(name=programme.name, name2=programme.organization.name)
         log = dispatch_email(to_email=card.email, subject=subject, text_body=body, makerspace=space,
                              stream="membership", event="programme_invite", audience="requester",
-                             persist_body=False, sync=True, source_kind=SOURCE_KIND, source_id=programme.pk)
+                             persist_body=False, sync=True, source_kind=SOURCE_KIND, source_id=programme.pk,
+                             source_metadata={"card_id": card.pk})
     if not accepted(log):
         return "failed"
     IdProgrammeCard.objects.filter(pk=card.pk).update(invite_digest=_digest(token))
     return "sent"
+
+
+def register():
+    from apps.integrations.delivery_sources import DeliverySource, register as register_source
+
+    register_source(SOURCE_KIND, DeliverySource(_may_send, digestible=False))
+
+
+def _may_send(log):
+    """Only a copy still in memory or in its sealed task can go, and only while its card still waits for a holder."""
+    from apps.card_designs.switches import programmes_on
+    from apps.makerspaces.servability import is_servable
+
+    if not log.text_body:
+        return False
+    card = IdProgrammeCard.objects.select_related("programme__makerspace").filter(
+        pk=log.source_metadata.get("card_id"), programme_id=log.source_id, makerspace_id=log.makerspace_id,
+        user__isnull=True, status__in=("pending", "approved")).first()
+    return card is not None and is_servable(card.programme.makerspace) and programmes_on(card.programme.makerspace)
 
 
 @transaction.atomic

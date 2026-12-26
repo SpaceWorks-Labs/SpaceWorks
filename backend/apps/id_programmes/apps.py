@@ -19,3 +19,5 @@ class IdProgrammesConfig(AppConfig):
         if not app_is_tombstoned("id_programmes"):
             from .holders import register
             register()
+            from .invites import register as register_invites
+            register_invites()

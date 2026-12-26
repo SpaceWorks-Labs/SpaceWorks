@@ -53,6 +53,7 @@ export function SpaceBackupSection({ makerspaceId }: { makerspaceId: number }) {
     {active ? <ListRow title={t`Restore in progress`} identity={{ kind: "date", date: active.created_at }}
       meta={<StatusPill label={spaceRestoreStageLabel(active.stage)} tone="warn" />}
       right={<button className="desk-button" type="button" onClick={() => setOpenRestore(active.id)}>{t`Open`}</button>} /> : null}
+    {restores.isError ? <ErrorText resource={t`the restores of this space`} onRetry={isRetryable(restores.error) ? () => { void restores.refetch(); } : undefined} /> : null}
     {backups.isError ? <ErrorText resource={t`restore points`} onRetry={isRetryable(backups.error) ? () => { void backups.refetch(); } : undefined} /> : null}
     {backups.isSuccess && !points.length ? <EmptyState message={t`No restore points for this space yet. Back it up now, or wait for tonight's backup.`} /> : null}
     <ul className="grid gap-3" aria-label={t`Restore points`}>{points.map(row => <li key={row.id}><ListRow
@@ -60,7 +61,7 @@ export function SpaceBackupSection({ makerspaceId }: { makerspaceId: number }) {
       meta={<><RelativeTime date={row.completed_at ?? row.created_at} /> · {row.size_bytes ? `${(row.size_bytes / 1024 / 1024).toFixed(1)} MB` : "—"}</>}
       right={backingUp(row) ? <StatusPill tone="warn" label={backupArchiveStatusLabel(row.status)} />
         : row.restorable_in_app
-        ? <button className="desk-button-danger-outline" type="button" disabled={Boolean(active) || restore.isPending}
+        ? <button className="desk-button-danger-outline" type="button" disabled={!restores.data || Boolean(active) || restore.isPending}
             onClick={() => restore.mutate(row.id)}>{t`Restore…`}</button>
         : <span className="text-sm text-muted">{t`Not restorable here`}</span>} /></li>)}</ul>
     {restore.error ? <ErrorText message={restore.error.message} /> : null}

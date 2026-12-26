@@ -233,3 +233,16 @@ describe("one-space backup and restore", () => {
     expect(staffRequest).not.toHaveBeenCalledWith("/admin/platform/backup-schedule");
   });
 });
+
+it("starts no restore while nobody knows whether one is already running", async () => {
+  const answer = staffRequest.getMockImplementation()!;
+  let down = true;
+  staffRequest.mockImplementation((path: string, options?: RequestInit) =>
+    down && path === "/admin/makerspace/7/restores" ? Promise.reject(new Error("offline")) : answer(path, options));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SpaceBackupSection makerspaceId={7} /></QueryClientProvider>);
+  expect(await screen.findByText(/Couldn't load the restores of this space/)).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Restore…" })).toBeDisabled();
+  down = false;
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Restore…" })).toBeEnabled());
+});

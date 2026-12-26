@@ -5,6 +5,7 @@ import pytest
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
+from apps.encryption.services import get_or_create_active_dek
 from apps.events.answer_derivations.models import EventAnswerDerivation
 from apps.events.models import EventRegistration
 from tests.answer_contracts.event_forms import AGE, FORM
@@ -27,6 +28,7 @@ def world():
     from apps.forms_schema.validation import validate_form_schema
     space = make_space("answers-v2")
     event = make_event(space, custom_form=validate_form_schema({**FORM, "questions": [*FORM["questions"], AGE]}))
+    get_or_create_active_dek(space.pk)  # staff publishing an event provisions the space's key; this row skips that
     member = make_member(space, "answers-v2-member")
     client = client_for(member)
     from apps.events.hackathons.api_context import event_context

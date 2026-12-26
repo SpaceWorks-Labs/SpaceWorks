@@ -70,6 +70,15 @@ def cheaper_ticket(registration, difference, *, actor):
     return opened
 
 
+def _accepted_again(registration, case):
+    """Staff declined this case and then accepted the person again, so it answers an end that no longer stands."""
+    from apps.audit.models import AuditLog
+
+    return case.status == "declined" and case.decided_at is not None and AuditLog.objects.filter(
+        makerspace_id=registration.event.makerspace_id, action="event.registration_reaccepted",
+        meta__registration_id=registration.pk, created_at__gt=case.decided_at).exists()
+
+
 def _cancelled_before(charge, registration, reason_code):
     """This cancellation was already offered on this charge. A price drop or a cheaper ticket also opens
     a due case, but it only lowered the price, so the rest stays owed (backend-B14-r7 F1)."""
@@ -79,6 +88,8 @@ def _cancelled_before(charge, registration, reason_code):
         if case.reason_code == reason_code or any(
                 share.get("reason_code") == reason_code and share.get("registration_id") in (None, registration.pk)
                 for share in (case.policy_snapshot or {}).get("shares", [])):
+            if _accepted_again(registration, case):
+                continue
             return True
     return False
 

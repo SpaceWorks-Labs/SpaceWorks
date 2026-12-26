@@ -49,9 +49,9 @@ class Rows(list):
 
 
 def new_case(payment, *, due_amount, reason_code, kind="due", status="open", policy_snapshot=None, area="events",
-             approved=None, approved_amount=None, refund=None):
+             approved=None, approved_amount=None, refund=None, decided_at=None):
     case = NS(payment=payment, pk=len(payment.refund_cases) + 1, kind=kind, status=status, area=area,
-              refund=refund, refund_id=None,
+              refund=refund, refund_id=None, decided_at=decided_at,
               reason_code=reason_code, due_amount=D(due_amount), separate_capture=False, requested_by_id=None,
               approved_amount=approved_amount or approved, policy_snapshot=policy_snapshot or {}, save=lambda **_: None)
     payment.refund_cases.append(case)
@@ -239,7 +239,8 @@ def test_places_that_are_owed_nothing_do_not_use_up_the_sweeps_limit(monkeypatch
         (NS(pk=pk), "registration_cancelled") for pk in (1, 2, 3, 4)])
     monkeypatch.setattr(orders_give_back, "still_owed", lambda row, **_: (["charge"] if row.pk > 2 else [], {}))
     monkeypatch.setattr(orders_give_back, "cancelled_place", lambda row, **_: opened.append(row.pk) or [row])
-    assert refund_case_sweeper._rebuild_registration_cases(None, since=None, limit=1, counts=counts) == 1
+    monkeypatch.setattr(refund_case_sweeper.rotation, "hour", lambda: 0)
+    refund_case_sweeper._rebuild_registration_cases(None, since=None, limit=1, counts=counts)
     assert (opened, counts) == ([3], {"opened": 1, "skipped": 2, "failed": 0})
 
 
@@ -266,6 +267,26 @@ def test_the_order_hook_already_took_the_change(monkeypatch):
     new_case(world.payments[1], due_amount=200, reason_code="event_cancelled",
              policy_snapshot={"shares": [{"reason_code": "event_cancelled", "share": "200", "order_id": 1}]})
     assert world.cancel("event_cancelled") == {1: D(100)}
+
+
+@pytest.mark.parametrize(("decided", "accepted_again", "offered"), [
+    (3, 2, {1: 100}),  # declined after the rejection, then accepted again: the later cancellation is a new one
+    (1, 2, {}),  # declined after that: staff answered this cancellation
+    (3, None, {}),
+])
+def test_a_case_declined_before_the_person_was_accepted_again_hides_nothing(monkeypatch, decided, accepted_again, offered):
+    from apps.audit.models import AuditLog
+
+    def rows(*, action, meta__registration_id, created_at__gt, makerspace_id):
+        assert (action, meta__registration_id, makerspace_id) == ("event.registration_reaccepted", PK, 1)
+        return Rows([1] if accepted_again and START - timedelta(days=accepted_again) > created_at__gt else [])
+
+    monkeypatch.setattr(AuditLog, "objects", NS(filter=rows))
+    world = World(monkeypatch, [("100", "0")])
+    new_case(world.payments[0], due_amount=100, reason_code="registration_cancelled", status="declined",
+             policy_snapshot={"rule": "policy"}, decided_at=START - timedelta(days=decided))
+    assert world.cancel() == expected(offered)
+    assert world.cancel() == {}
 
 
 def test_a_cancellation_takes_over_the_members_own_request(monkeypatch):

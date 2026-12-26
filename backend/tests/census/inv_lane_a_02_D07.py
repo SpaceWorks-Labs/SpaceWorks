@@ -21,11 +21,11 @@ CASES = [
      "where": "body", "expect": "retired", "pair": "row:machines.MachineType",
      "relation": ("apps.admin_api.serializers_certifications.CertificationTypeSerializer", "machine_type"), "scalar": []},
     {"id": "volunteer-hours-member-id", "op": "admin-volunteer-hours", "method": "GET", "field": "member_id", "where": "query",
-     "expect": "filter", "pair": "actor", "relation": None,
+     "expect": "filter", "pair": "volunteer", "relation": None,
      "scalar": [("apps/admin_api/views_community_volunteer.py", 50, "member_id"),
                 ("apps/admin_api/views_community_volunteer.py", 51, "member_id")]},
     {"id": "volunteer-credits-member-id", "op": "admin-volunteer-credits", "method": "GET", "field": "member_id",
-     "where": "query", "expect": "filter", "pair": "actor", "relation": None,
+     "where": "query", "expect": "filter", "pair": "volunteer", "relation": None,
      "scalar": [("apps/admin_api/views_community_volunteer.py", 113, "member_id"),
                 ("apps/admin_api/views_community_volunteer.py", 114, "member_id")]},
     {"id": "guest-passes-id", "op": "admin-guest-passes", "method": "GET", "field": "id", "where": "query",
@@ -72,6 +72,9 @@ def local_foreign(case):
             return home.space.pk, away.space.pk
         if kind == "actor":
             return home.actor.pk, away.actor.pk
+        if kind == "volunteer":  # staff never log their own hours (2187), so the witness rows are a second member's
+            from tests.census.inv_lane_a_01_D07 import _other_member
+            return _other_member(home).pk, _other_member(away).pk
         if kind == "smartgroup":
             from apps.groupings.models import SmartGroup
             return tuple(SmartGroup.objects.create(makerspace=world.space, name="D07 lane A group").pk for world in (home, away))

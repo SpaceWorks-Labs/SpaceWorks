@@ -24,7 +24,7 @@ from tests.events.programme.mentoring.helpers import led_team
 from tests.events.test_join_funnel_223 import _attended, _world
 from tests.events.test_nested_switch_commands_cx11a import command, request, world as staff_world
 from tests.events.test_notice_proofs_d15_teams import led, world  # noqa: F401
-from tests.events.test_prize_switch_session_order_cx11a import encrypted_pii  # noqa: F401
+from tests.events.test_prize_switch_session_order_cx11a import encryption_on
 from tests.l3_local.helpers import client, manager
 from tests.l3_local.test_event_cards import _event, _registration
 from tests.makerspaces.test_guest_passes import _sponsor
@@ -145,9 +145,9 @@ def test_an_explicit_empty_event_card_selection_has_no_targets():
 
 def test_mentor_card_role_uses_crew_kind_when_the_label_includes_a_custom_title(monkeypatch):
     monkeypatch.setattr(crew_reads, "crew_labels", lambda event, ids: {1: "Mentor - Electronics"})
-    monkeypatch.setattr(crew_reads, "crew_kind_for", lambda event, pk: "mentor")
+    monkeypatch.setattr(crew_reads, "crew_kinds", lambda event, ids: {1: "mentor"})
     monkeypatch.setattr(id_cards_roles, "role_badges_enabled", lambda event: False)
-    assert id_cards_roles.detect_role(object(), SimpleNamespace(pk=1)) == EventIdCard.Role.MENTOR
+    assert id_cards_roles.detect_role(object(), SimpleNamespace(pk=1, member_id=None)) == EventIdCard.Role.MENTOR
 
 
 @pytest.mark.django_db
@@ -234,6 +234,13 @@ def test_published_choice_omits_a_winner_who_leaves_the_live_gallery(withdrawal)
     assert response_pair(public) == (200, None)
     assert public.data["award"]["winners"] == []
     assert public.data["award"]["total_votes"] == 1
+
+
+@pytest.fixture
+def encrypted_pii(transactional_db, settings):
+    """Only the test that asks for it runs with encryption on."""
+    with encryption_on(settings) as preparation:
+        yield preparation
 
 
 @pytest.mark.django_db(transaction=True)

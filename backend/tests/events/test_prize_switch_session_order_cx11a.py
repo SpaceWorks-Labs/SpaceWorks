@@ -1,5 +1,5 @@
 """Session-only prize money refuses native credentials before revealing switch state (224c/517)."""
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from decimal import Decimal
 from functools import partial
 from uuid import uuid4
@@ -19,14 +19,20 @@ from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
 
 
-@pytest.fixture(autouse=True)
-def encrypted_pii(transactional_db, settings):
+@contextmanager
+def encryption_on(settings):
     from tests.encryption.conftest import enabled_encryption
     with enabled_encryption(), ExitStack() as preparation:
         settings.ACCOUNT_SAVED_DETAILS_ENABLED = True
         settings.ACCOUNT_PII_KEY_BROKER = "local"
         settings.ACCOUNT_PII_MASTER_KEY = settings.PII_MASTER_KEY
         settings.ACCOUNT_PII_MASTER_KEY_PREVIOUS = ""
+        yield preparation
+
+
+@pytest.fixture(autouse=True)
+def encrypted_pii(transactional_db, settings):
+    with encryption_on(settings) as preparation:
         yield preparation
 
 

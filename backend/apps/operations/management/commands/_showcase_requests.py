@@ -12,6 +12,10 @@ from django.utils import timezone
 
 from apps.hardware_requests import workflow
 from apps.hardware_requests.request_workflow import RequesterSnapshot
+from apps.makerspaces.platform import module_enabled
+from apps.presence import services as presence
+from apps.presence.guest_guard import open_session
+from apps.presence.policy import presets
 
 from ._showcase_evidence import issue_photo, return_photo
 
@@ -66,11 +70,17 @@ class RequestSeeder:
         request = workflow.accept_request(self.staff.inventory, request)
         desk = self.staff.desk
         request = workflow.assign_box(desk, request, self.stock.boxes[box_index].code)
+        self._check_in(self.members[username])
         photo = issue_photo(self.space, desk, lines[0][0], self._next_photo())
         return workflow.issue_request(
             desk, request, photo.pk, "Checked condition with the member at the desk.",
             asset_qr_payloads=asset_payloads,
         )
+
+    def _check_in(self, member):
+        """The issue needs the borrower to be here (decision 2132), so the desk checks them in."""
+        if module_enabled(self.space, "presence") and open_session(member, self.space) is None:
+            presence.staff_check_in(self.staff.manager, member, self.space, presets(self.space)[-1])
 
     def give_back(self, request, outcomes, remark):
         desk = self.staff.desk

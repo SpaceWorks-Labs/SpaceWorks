@@ -190,7 +190,8 @@ def restore(root, user):
     """Mirror of the superadmin restore endpoint, for a member left restricted by a
     previous showcase run (members are global accounts and survive the purge)."""
     with transaction.atomic():
-        user = User.objects.select_for_update().get(pk=user.pk)
+        # no_key: no key column changes, and `create_members` already holds this row that way.
+        user = User.objects.select_for_update(no_key=True).get(pk=user.pk)
         if user.access_status == User.AccessStatus.ACTIVE:
             return user
         require_user_access_mutation(root, user)

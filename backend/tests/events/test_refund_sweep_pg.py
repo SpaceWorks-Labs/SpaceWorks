@@ -14,7 +14,7 @@ from apps.events.models import Event, EventOrder, EventOrderDue, EventRegistrati
 from apps.events.orders_errors import OrderRefused
 from apps.makerspaces.migration_support.duplicate_places import open_refund_cases
 from apps.payments import refund_case_sweeper, refund_step_notice
-from apps.payments.models import Payment, RefundCase
+from apps.payments.models import Payment, RefundCase, RefundPolicy
 from apps.payments.services_refund_decisions import approve_case, decline_case
 from tests.events.orders_helpers import order_payment, place, settle_offline, ticketed_event, verified
 from tests.payments.refund_case_helpers import charge, policy, receipt
@@ -28,10 +28,16 @@ def _installed_long_ago(monkeypatch):
     monkeypatch.setattr(refund_case_sweeper, "deploy_watermark", lambda: timezone.now() - timedelta(days=30))
 
 
+def _full_refund_policy(space):
+    """Without a policy a cancellation owes nothing by itself; this one owes the whole price until the start."""
+    policy(space, full=0, partial=0)
+
+
 @pytest.fixture
 def paid_place():
     buyer = verified("sweep-buyer")
     space, event, staff, ticket = ticketed_event(amount=10)
+    _full_refund_policy(space)
     assert place(buyer, event, [{"ticket_type_id": ticket.pk, "quantity": 1}]).status_code == 201
     order = EventOrder.objects.get()
     settle_offline(order_payment(order), staff)
@@ -77,6 +83,17 @@ def test_a_rejected_place_is_owed_its_money(paid_place):
     assert refused.value.detail["code"] == "place_refunded"
 
 
+def test_without_a_refund_policy_a_rejected_place_ends_and_opens_no_case(paid_place):
+    space, _event, staff, order, registration = paid_place
+    RefundPolicy.objects.filter(makerspace=space).delete()
+    EventRegistration.objects.filter(pk=registration.pk).update(status="pending_approval")
+
+    states.reject_registration(registration, actor=staff)
+    _sweep(space)
+
+    assert order.seats.get().status == "void" and not RefundCase.objects.exists()
+
+
 def test_a_rejected_place_whose_step_failed_gets_its_case_from_the_sweep(paid_place, broken_step):
     space, _event, staff, order, registration = paid_place
     EventRegistration.objects.filter(pk=registration.pk).update(status="pending_approval")
@@ -93,7 +110,7 @@ def test_a_rejected_place_whose_step_failed_gets_its_case_from_the_sweep(paid_pl
 def test_the_case_the_upgrade_opens_is_the_only_one_after_staff_answer_it(answer):
     """events.0043 cancelled the second paid place; payments.0067 asks staff once, whatever they say."""
     space, event, staff, _ticket = ticketed_event(amount=0)
-    policy(space)  # the refund policy alone would offer this money too
+    _full_refund_policy(space)  # the refund policy alone would offer this money too
     member = verified("paid-twice")
     rows = [EventRegistration.objects.create(
         event=event, member=member, name="Guest", email=member.email, phone="+919999999999", status=status,
@@ -117,6 +134,7 @@ def test_the_case_the_upgrade_opens_is_the_only_one_after_staff_answer_it(answer
 
 def test_accepting_again_takes_the_offered_refund_back():
     space, event, staff, _ticket = ticketed_event(amount=0)
+    _full_refund_policy(space)
     member = verified("own-charge")
     registration = EventRegistration.objects.create(
         event=event, member=member, name="Guest", email=member.email, phone="+919999999999", status="pending_approval")
@@ -137,6 +155,7 @@ def test_accepting_again_takes_the_offered_refund_back():
 def test_a_declined_refund_of_a_rejection_does_not_hide_a_later_cancellation():
     """T1: the declined case answered the rejection, and staff took that back."""
     space, event, staff, _ticket = ticketed_event(amount=0)
+    _full_refund_policy(space)
     member = verified("declined-then-back")
     registration = EventRegistration.objects.create(
         event=event, member=member, name="Guest", email=member.email, phone="+919999999999", status="pending_approval")

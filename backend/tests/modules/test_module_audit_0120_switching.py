@@ -9,15 +9,18 @@ and nothing changes.
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.test import RequestFactory
 from django.urls import reverse
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.admin_capabilities import MakerspaceAdminForm, MakerspaceCapabilityAdminMixin
 from apps.makerspaces.module_install import install_module
 from apps.makerspaces.module_registry import core_module_keys
 from apps.makerspaces.role_catalog import ROLE_CATALOG
+from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from tests.fixed_roles.helpers import staff_account
 from tests.module_helpers import disable_module
 from tests.return_helpers import authenticated_client, make_space, make_user
@@ -108,7 +111,9 @@ def test_a_control_plane_matrix_save_is_audited_with_platform_authority():
     request = RequestFactory().post("/control/")
     request.user = root
 
-    _ControlAdmin().save_model(request, space, form, change=True)
+    with boundary_tenant_write(space.pk), transaction.atomic():  # as changeform_view does
+        lock_makerspace(space.pk, role="write", no_key=True)
+        _ControlAdmin().save_model(request, space, form, change=True)
 
     row = _last(space, "makerspace.capabilities_changed")
     assert row.actor_id == root.pk and "machine_service" in row.meta["after"]["modules"]

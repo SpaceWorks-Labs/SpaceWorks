@@ -143,7 +143,7 @@ def test_job_flow_sweep_never_selects_an_off_space(monkeypatch):
         space.enabled_features = sorted(features)
         space.save(update_fields=["enabled_modules", "enabled_features"])
     monkeypatch.setattr(job_sweeps.rbac, "scope_for_scheduled_work", fake_scope)
-    list(job_sweeps._rows(MachineServiceRequest.objects.all()))
+    list(job_sweeps._rows(MachineServiceRequest.objects.all(), "quote_expired"))
     ids = live_space_ids("machines.job_requests")
     assert on.pk in ids and off.pk not in ids
 

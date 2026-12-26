@@ -149,7 +149,7 @@
     "backup": "0045_rollback_defaults",
     "operations": "0029_rollback_defaults",
     "integrations": "0067_rollback_defaults",
-    "makerspaces": "0179_rollback_defaults"
+    "makerspaces": "0180_guest_erasure_requests"
   },
   "activation": "no managed identity seeded; no free profile selected; no jobs enqueued by migration"
 }

@@ -50,13 +50,20 @@ def release_unnamed(keys):
     """Delete the files that no profile row, of an account or of a space, names any more.
 
     A moved space brings profile rows without their account rows, so the row that is dropped or
-    repointed can be the only one that ever named the file.
+    repointed can be the only one that ever named the file. The rows of every space are asked, whatever
+    space the caller is bound to; while they cannot all be seen, no file is deleted.
     """
+    from apps.events.profile_photos.purge_scope import purge_dependency_scope
+    from apps.tenant_rls.context import current
     keys = set(without_account_held(keys))
     if not keys:
         return
-    keys -= set(MemberProfile.objects.filter(avatar_key__in=keys).values_list("avatar_key", flat=True))
-    keys -= set(MemberProject.objects.filter(image_key__in=keys).values_list("image_key", flat=True))
+    with purge_dependency_scope():
+        binding = current()
+        if binding is not None and not binding.capability:
+            return
+        keys -= set(MemberProfile.objects.filter(avatar_key__in=keys).values_list("avatar_key", flat=True))
+        keys -= set(MemberProject.objects.filter(image_key__in=keys).values_list("image_key", flat=True))
     from .profile_images import _release
 
     for key in sorted(keys):

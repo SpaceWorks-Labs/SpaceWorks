@@ -1,8 +1,9 @@
 """Erasure requests of a walk-in who holds or held a guest pass and was never a member here (decision 2363).
 
 Nothing new deletes data: approval runs the per-space scrub of account deletion, and hands the person's record to the
-account purge only when it is a walk-in contact without a sign-in that no other space or organization knows. Payments
-and the audit log stay, as they do for a member.
+account purge only when it is a walk-in contact without a sign-in that no other space or organization knows. The purge
+asks again (`accounts/guest_record.py`). When the record stays, this space's own data is erased all the same, and nobody
+is told about the other space. Payments and the audit log stay, as they do for a member.
 """
 from uuid import uuid4
 
@@ -61,14 +62,13 @@ def approve_guest(actor, row, note=""):
         own, label = OwnAddresses(holder), "deleted_" + uuid4().hex
         end_repeating(aliases, (space.pk,), actor=actor, own=own)
         scrub_tenant(holder, space.pk, username=label, own=own)
-        gone = _only_known_here(holder, space.pk)
+        gone, now = _only_known_here(holder, space.pk), timezone.now()
         if gone:
-            now = timezone.now()
             holder.is_active, holder.deletion_username = False, label
-            holder.deletion_requested_at = holder.deletion_purge_after = now  # the next daily purge finishes the record
+            holder.deletion_requested_at = holder.deletion_purge_after = now  # the daily purge asks again, then finishes it
             holder.save(update_fields=["is_active", "deletion_username", "deletion_requested_at", "deletion_purge_after"])
         row.status, row.decision_note, row.member_note = row.Status.APPROVED, (note or "").strip()[:500], ""
-        row.decided_by, row.decided_at = actor, timezone.now()
+        row.decided_by, row.decided_at = actor, now
         row.save()
         audit.record(actor, "membership.erasure_approved", makerspace=space, target=row,
                      meta={"request_id": row.pk, "record_removed": gone})
@@ -85,10 +85,6 @@ def scrub_guests(makerspace_id, holder_ids):
 
 
 def _only_known_here(holder, makerspace_id):
-    """A walk-in contact without a sign-in that nothing outside this space refers to. In doubt the record stays."""
-    from apps.accounts.account_deletion_discovery import alias_tenant_ids, organization_ids
-    from apps.accounts.models import SocialIdentity
-    return bool(holder.is_walk_in and holder.account_kind == "member" and not holder.has_usable_password()
-                and not holder.email_verified_at and not holder.deletion_requested_at
-                and not SocialIdentity.objects.filter(user=holder).exists()
-                and not organization_ids(holder) and alias_tenant_ids(holder) <= {makerspace_id})
+    """Asked over the rows of every space; the request itself sees only its own. In doubt the record stays."""
+    from apps.accounts.guest_record import only_known_to
+    return not holder.deletion_requested_at and only_known_to(holder, {makerspace_id})

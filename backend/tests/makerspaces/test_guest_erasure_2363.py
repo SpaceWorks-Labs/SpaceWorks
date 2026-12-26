@@ -41,7 +41,7 @@ def test_the_record_goes_only_when_nothing_else_refers_to_it(monkeypatch, change
                              email_verified_at=facts["email_verified_at"], has_usable_password=lambda: facts["signs_in"])
     monkeypatch.setattr("apps.accounts.account_deletion_discovery.alias_tenant_ids", lambda _: facts["spaces"])
     monkeypatch.setattr("apps.accounts.account_deletion_discovery.organization_ids", lambda _: facts["organizations"])
-    monkeypatch.setattr("apps.accounts.models.SocialIdentity.objects", SimpleNamespace(
+    monkeypatch.setattr("apps.accounts.guest_record.SocialIdentity.objects", SimpleNamespace(
         filter=lambda **_: SimpleNamespace(exists=lambda: facts["social"])))
     assert guest_erasure._only_known_here(holder, 4) is gone
 

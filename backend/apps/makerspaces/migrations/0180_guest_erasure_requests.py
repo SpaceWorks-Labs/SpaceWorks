@@ -3,6 +3,17 @@
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
+from django.db.migrations.exceptions import IrreversibleError
+
+
+def keep_guest_requests(apps, schema_editor):
+    """The older table has no place for a request that names a guest, and such a request is never dropped silently."""
+    rows = apps.get_model("makerspaces", "MembershipErasureRequest").objects.using(schema_editor.connection.alias)
+    count = rows.filter(holder__isnull=False).count()
+    if count:
+        raise IrreversibleError(
+            f"{count} data erasure request(s) name a guest, and the older table cannot hold them. "
+            "Restore the backup from before the update instead.")
 
 
 class Migration(migrations.Migration):
@@ -31,4 +42,6 @@ class Migration(migrations.Migration):
             model_name='membershiperasurerequest',
             constraint=models.CheckConstraint(condition=models.Q(models.Q(('holder__isnull', True), ('membership__isnull', False)), models.Q(('holder__isnull', False), ('membership__isnull', True)), _connector='OR'), name='erasure_request_names_one_person'),
         ),
+        # Last, so a reverse asks this first, before it changes anything.
+        migrations.RunPython(migrations.RunPython.noop, keep_guest_requests),
     ]

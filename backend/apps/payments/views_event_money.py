@@ -93,7 +93,8 @@ class EventMoneySettingsView(APIView):
         values = EventMoneySettingsInput(data=request.data)
         values.is_valid(raise_exception=True)
         data = values.validated_data
-        lock_makerspaces((space.pk,), role="write")
+        # serialize: before the first save there is no settings row to lock, so two first saves would both insert.
+        lock_makerspaces((space.pk,), role="write", serialize=True)
         row = EventMoneySettings.objects.select_for_update().filter(makerspace=space).first()
         require((row.version if row else 0) == data["expected_version"], "stale_version")
         row = row or EventMoneySettings(makerspace=space, version=0)

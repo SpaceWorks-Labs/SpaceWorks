@@ -29,13 +29,15 @@ def test_every_field_in_the_live_model_graph_has_a_disposition():
 
 def test_import_coordination_fields_have_exact_snapshot_and_current_catalog_digest():
     from apps.tenant_migration.models import TenantImportJob
-    from apps.tenant_migration.tenant_dump_catalog import CATALOG_SCHEMA_SHA256, schema_digest
+    from apps.tenant_migration.tenant_dump_catalog import (
+        CATALOG_SCHEMA_SHA256, DIGEST_DRIFT_HELP, schema_digest,
+    )
     from apps.tenant_migration.tenant_dump_field_snapshot import FIRST_PARTY_FIELD_NAMES
 
     names = FIRST_PARTY_FIELD_NAMES[TenantImportJob._meta.label]
     assert {"upload_total_bytes", "upload_received_bytes", "run_request", "run_attempt"} <= names
     assert names == {field.name for field in TenantImportJob._meta.fields}
-    assert schema_digest() == CATALOG_SCHEMA_SHA256
+    assert schema_digest() == CATALOG_SCHEMA_SHA256, f"actual={schema_digest()}. {DIGEST_DRIFT_HELP}"
     validate_catalog()
 
 

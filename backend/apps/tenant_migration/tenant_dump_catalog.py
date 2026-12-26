@@ -108,7 +108,15 @@ class TenantDumpCatalogError(AssertionError):
 # Report export tickets: both the ticket map and the previous image's compatibility slot are deployment-local.
 # Check-in intent: events 0106 EventCheckInEvent.intent_sha256 (classified, in the field snapshot); re-pinned.
 # Audit round 2: +consent_locale (and MemberCard.photo_consent_locale, makerspaces 0172), next_attempt_at, export_attempt, PlatformAnnouncementEmailClaim (old pin reproduced without them).
-CATALOG_SCHEMA_SHA256 = "6c2aa8fc1d2d061c5582ec74cd7aeecdf9ae3078054456dfaa6d551a36041bb4"
+# G3-8: +SelfHostMoveRequest.heartbeat_at (tenant_migration 0024), a DROP row; the old pin reproduced without it.
+CATALOG_SCHEMA_SHA256 = "4cfdb24f647e8d6875c263546f61e6706c5a7a93709bf7d4e286b8cd6ab30d2e"
+
+
+DIGEST_DRIFT_HELP = (
+    "Every portable dump is refused until this is fixed: a model or field was added, renamed or removed. "
+    "Classify it (data_export classification, tenant_migration catalog field snapshot), check that it "
+    "travels or is dropped as intended, then set CATALOG_SCHEMA_SHA256 in tenant_dump_catalog.py to the actual value."
+)
 
 
 def catalog_models(apps_registry=apps):
@@ -273,7 +281,7 @@ def validate_catalog(
     if expected_schema_digest != actual_digest:
         raise TenantDumpCatalogError(
             "Lane D schema/catalog digest drifted; "
-            f"expected={expected_schema_digest}, actual={actual_digest}"
+            f"expected={expected_schema_digest}, actual={actual_digest}. {DIGEST_DRIFT_HELP}"
         )
 
 

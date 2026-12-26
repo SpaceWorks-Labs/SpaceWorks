@@ -114,6 +114,7 @@ export const publicRoutes: readonly Screen[] = [
   publicScreen("Account restoration entry", "/account/restore", { state: "utility" }),
   publicScreen("Unrecognized sign-in entry", "/security/not-me", { state: "utility" }),
   publicScreen("E-mail change confirmation entry", "/security/email", { state: "utility" }),
+  publicScreen("Loan reminder confirmation entry", "/confirm-contact", { state: "utility" }),
   publicScreen("Staff invitation entry", "/staff-invitations/accept", { state: "utility" }),
   publicScreen("Booking staff invitation entry", "/staff/booking-invite", { state: "utility" }),
   publicScreen("Event staff invitation entry", "/staff/event-invite", { state: "utility" }),

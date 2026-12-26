@@ -73,6 +73,19 @@ def test_label_result_changed_outcome_under_the_same_key_is_a_typed_conflict():
         unchanged(before, signed=True)
 
 
+def _refusals():
+    return AuditLog.objects.filter(action="machine_service.agent_report_refused").count()
+
+
+def only_refusal_audit(before, refusals):
+    """A refused agent report with a readable body changes nothing but its one refusal audit row."""
+    after = effects(signed=True)
+    assert after["audit.AuditLog"][0] == before["audit.AuditLog"][0] + 1
+    assert _refusals() == refusals + 1
+    before["audit.AuditLog"] = after["audit.AuditLog"]
+    unchanged(before, signed=True)
+
+
 def _printer(*, auto=False):
     from tests.devices.printer_helpers import printer_case, result_payload, signed_post
     case = printer_case("d02-printer-result-" + uuid4().hex[:6], auto=auto, leased=True)
@@ -356,16 +369,17 @@ def test_agent_terminal_replay_conceals_the_previous_machine_after_rebinding():
                                          name="Replacement printer")
     delete_binding(case["actor"], case["binding"].pk)
     create_binding(case["actor"], case["space"].pk, device_id=case["device"].pk, machine_id=replacement.pk)
-    before = effects(signed=True)
+    # No run of this device is in the new binding, so the report reads as one whose start was never reported.
+    before, refusals = effects(signed=True), _refusals()
     refused = send(body)
-    assert (refused.status_code, refused.data.get("code")) == (404, "not_found")
+    assert (refused.status_code, refused.data.get("code")) == (409, "job_not_reported_started")
     assert "id" not in refused.data
-    unchanged(before, signed=True)
-    before = effects(signed=True)
+    only_refusal_audit(before, refusals)
+    before, refusals = effects(signed=True), _refusals()
     missing = case["agent"].report(row.pk + 90_000, **body)
-    assert (missing.status_code, missing.data.get("code")) == (404, "not_found")
+    assert (missing.status_code, missing.data.get("code")) == (409, "job_not_reported_started")
     assert missing.content == refused.content
-    unchanged(before, signed=True)
+    only_refusal_audit(before, refusals)
 
 
 def test_agent_start_retry_after_completion_returns_the_original_acknowledgement():
@@ -411,10 +425,10 @@ def test_first_agent_start_after_direct_printer_completion_is_inert():
     assert not MachineSession.objects.filter(service_request=row).exists()
     assert _applied(case) == []
 
-    before = effects(signed=True)
+    before, refusals = effects(signed=True), _refusals()
     refused = send({"event": "started", "external_job_id": job.external_job_id})
     assert (refused.status_code, refused.data.get("code")) == (409, "job_not_started")
-    unchanged(before, signed=True)
+    only_refusal_audit(before, refusals)
 
     completion = send({**body, "event": "completed"})
     assert (completion.status_code, completion.data.get("code"), completion.data["state"]) == (200, None, "applied")
@@ -430,13 +444,13 @@ def test_agent_terminal_key_conceals_an_unknown_external_run_without_audit():
     body = _start_terminal(send)
     first = send(body)
     assert (first.status_code, first.data.get("code"), first.data["state"]) == (200, None, "needs_review")
-    before = effects(signed=True)
+    before, refusals = effects(signed=True), _refusals()
     refused = send({**body, "external_job_id": "run-2"})
-    assert (refused.status_code, refused.data.get("code")) == (404, "not_found")
-    unchanged(before, signed=True)
+    assert (refused.status_code, refused.data.get("code")) == (409, "job_not_reported_started")
+    only_refusal_audit(before, refusals)
 
 
-@pytest.mark.parametrize("event,status,code", [("started", 409, "job_conflict"), ("completed", 404, "not_found")])
+@pytest.mark.parametrize("event,status,code", [("started", 400, None), ("completed", 409, "job_not_reported_started")])
 def test_agent_wrong_run_refuses_before_looking_up_the_key(event, status, code):
     from tests.devices.sim_agent import started_request
 
@@ -449,16 +463,24 @@ def test_agent_wrong_run_refuses_before_looking_up_the_key(event, status, code):
     attached = agent.report(second.pk, event="started", external_job_id="run-2")
     assert (attached.status_code, attached.data.get("code"), attached.data["state"]) == (200, None, "awaiting")
     report = {**body, "event": event} if event == "completed" else {"event": event, "operation_id": body["operation_id"]}
+    # A started report with an operation_id is refused for its body (400, unaudited); a terminal one for its run.
+    check = only_refusal_audit if event == "completed" else lambda before, _refusals: unchanged(before, signed=True)
     for run_id in ("unknown-run", "run-1", 123):
         wrong_run = {**report, "external_job_id": run_id}
-        before = effects(signed=True)
+        before, refusals = effects(signed=True), _refusals()
         unused = agent.report(second.pk, **{**wrong_run, "operation_id": str(uuid4())})
         assert (unused.status_code, unused.data.get("code")) == (status, code)
-        unchanged(before, signed=True)
-        before = effects(signed=True)
+        check(before, refusals)
+        before, refusals = effects(signed=True), _refusals()
         refused = agent.report(second.pk, **wrong_run)
         assert (refused.status_code, refused.data.get("code"), refused.content) == (status, code, unused.content)
-        unchanged(before, signed=True)
+        check(before, refusals)
+        if event == "started":
+            before = effects(signed=True)
+            conflict = agent.report(second.pk, event="started", external_job_id=run_id)
+            assert (conflict.status_code, conflict.data.get("code")) == (409, "job_conflict")
+            unchanged(before, signed=True)
+
 
 
 def test_agent_terminal_retry_is_write_free_after_auto_apply_returns(monkeypatch):
@@ -595,30 +617,31 @@ def test_terminal_key_reuse_after_a_command_scope_change_is_concealed(scope_chan
 
     second_request = started_request(case)
     assert second_request.pk != first_request.pk
-    before = effects(signed=True)
+    before, refusals = effects(signed=True), _refusals()
     missing_start = agent.report(second_request.pk + 90_000, event="started", external_job_id="run-1")
-    assert (missing_start.status_code, missing_start.data.get("code")) == (404, "not_found")
-    unchanged(before, signed=True)
-    before = effects(signed=True)
+    assert (missing_start.status_code, missing_start.data.get("code")) == (409, "job_unknown")
+    only_refusal_audit(before, refusals)
+    before, refusals = effects(signed=True), _refusals()
     refused = agent.report(second_request.pk, event="started", external_job_id="run-1")
-    assert (refused.status_code, refused.data.get("code"), refused.content) == (404, "not_found", missing_start.content)
-    unchanged(before, signed=True)
+    # A request the device may serve answers the used run identity as missing; an unserved one has no job.
+    assert (refused.status_code, refused.data.get("code")) == (404, "not_found")
+    only_refusal_audit(before, refusals)
     started = agent.report(second_request.pk, event="started", external_job_id="run-2")
     assert (started.status_code, started.data.get("code"), started.data["state"]) == (200, None, "awaiting")
     direct_target = f"/api/v1/device/printer-jobs/{started.data['id']}/result"
     body = {**body, "external_job_id": "run-2"}
-    before = effects(signed=True)
+    before, refusals = effects(signed=True), _refusals()
     missing_request = agent.report(second_request.pk + 90_000, **body)
-    assert (missing_request.status_code, missing_request.data.get("code")) == (404, "not_found")
+    assert (missing_request.status_code, missing_request.data.get("code")) == (409, "job_not_reported_started")
+    only_refusal_audit(before, refusals)
+    before, refusals = effects(signed=True), _refusals()
+    refused = agent.report(second_request.pk, **body)
+    assert (refused.status_code, refused.data.get("code")) == (404, "not_found")
+    only_refusal_audit(before, refusals)
+    before = effects(signed=True)
+    refused = agent.post(direct_target, {**direct_body, "external_job_id": "run-2"})
+    assert (refused.status_code, refused.data.get("code"), refused.content) == (404, "not_found", missing_job.content)
     unchanged(before, signed=True)
-    for send_reused_key, missing in (
-        (lambda: agent.report(second_request.pk, **body), missing_request),
-        (lambda: agent.post(direct_target, {**direct_body, "external_job_id": "run-2"}), missing_job),
-    ):
-        before = effects(signed=True)
-        refused = send_reused_key()
-        assert (refused.status_code, refused.data.get("code"), refused.content) == (404, "not_found", missing.content)
-        unchanged(before, signed=True)
     if scope_change == "credential":
         refusals = []
         for key in (body["operation_id"], str(uuid4())):
@@ -644,7 +667,7 @@ def test_terminal_key_reuse_after_a_command_scope_change_is_concealed(scope_chan
                 .values_list("service_request_id", flat=True)) == [first_request.pk]
     assert PrinterJob.objects.get(pk=started.data["id"]).reported_at is None
     assert _applied(case) == ["started", "completed", "started"]
-    assert not AuditLog.objects.filter(action="machine_service.agent_report_refused", makerspace=case["space"]).exists()
+    assert _refusals() == 4  # the four refused integration reports above
 
     new_key = str(uuid4())
     claimed = agent.report(second_request.pk, **{**body, "operation_id": new_key})
@@ -681,21 +704,21 @@ def test_agent_report_after_rotation_conceals_a_historical_run_like_an_unknown_r
     rotated, case["agent"].private, _public = enroll(grant.data)
     assert (rotated.status_code, rotated.data.get("code")) == (200, None)
 
-    for known, unknown in (
+    for known, unknown, code in (
         ({"event": "started", "external_job_id": "run-1"},
-         {"event": "started", "external_job_id": "unknown-run"}),
-        (body, {**body, "external_job_id": "unknown-run", "operation_id": str(uuid4())}),
+         {"event": "started", "external_job_id": "unknown-run"}, "job_not_started"),
+        (body, {**body, "external_job_id": "unknown-run", "operation_id": str(uuid4())}, "job_not_reported_started"),
     ):
-        before = effects(signed=True)
+        before, refusals = effects(signed=True), _refusals()
         missing = case["agent"].report(row.pk, **unknown)
-        assert (missing.status_code, missing.data.get("code")) == (404, "not_found")
-        unchanged(before, signed=True)
-        before = effects(signed=True)
+        assert (missing.status_code, missing.data.get("code")) == (409, code)
+        only_refusal_audit(before, refusals)
+        before, refusals = effects(signed=True), _refusals()
         refused = case["agent"].report(row.pk, **known)
-        assert (refused.status_code, refused.data.get("code"), refused.content) == (404, "not_found", missing.content)
-        unchanged(before, signed=True)
+        assert (refused.status_code, refused.data.get("code"), refused.content) == (409, code, missing.content)
+        only_refusal_audit(before, refusals)
     assert _applied(case) == ["started", "completed"]
-    assert not AuditLog.objects.filter(action="machine_service.agent_report_refused", makerspace=case["space"]).exists()
+    assert _refusals() == 4
 
 
 def test_agent_start_replay_uses_the_immutable_ip_shaped_printer_label():
@@ -974,7 +997,7 @@ def test_first_integration_start_on_an_acknowledged_attachment_validates_the_ful
     view.request = view.initialize_request(APIRequestFactory().post("/"))
     schema.view, schema.method = view, "POST"
     assert schema.get_response_serializers()[409].description == (
-        "Report conflicts with the job: job_conflict, job_not_started, "
+        "Report conflicts with the job: job_unknown, job_not_reported_started, job_conflict, job_not_started, "
         "or printer_conflict for extra fields on a start replay, reuse of the run's terminal key on a start, "
         "or a changed terminal payload.")
 
@@ -1058,8 +1081,12 @@ def test_label_replay_conceals_unavailable_command_like_an_unknown_command(scope
     unchanged(before, signed=True)
     before = effects(signed=True)
     malformed = signed_call(case, route, body={})
-    assert (malformed.status_code, malformed.data.get("code"), malformed.content) == (
-        404, "not_found", missing.content)
+    # A body is judged before the lookup is answered, so it reads the same whether or not the command exists.
+    assert (malformed.status_code, set(malformed.data)) == (400, {"operation_id", "outcome", "result_code"})
+    unchanged(before, signed=True)
+    before = effects(signed=True)
+    unknown = signed_call(case, route, body={}, pk=uuid4())
+    assert (unknown.status_code, unknown.content) == (400, malformed.content)
     unchanged(before, signed=True)
 
 
@@ -1081,6 +1108,12 @@ def test_fresh_label_result_validates_before_cancelling_an_archived_batch():
     assert (label.command.status, label.result) == ("acknowledged", "pending")
 
     body = {"operation_id": str(uuid4()), "outcome": "succeeded", "result_code": "ok"}
+    before = effects(signed=True)
+    concealed = signed_call(case, route, body=body)  # an archived batch reads as missing and cancels nothing
+    assert (concealed.status_code, concealed.data.get("code")) == (404, "not_found")
+    unchanged(before, signed=True)
+
+    case["batch"].delete()  # only a removed batch is reported gone
     refused = signed_call(case, route, body=body)
     assert (refused.status_code, refused.data.get("code")) == (410, "label_gone")
     label.refresh_from_db()
@@ -1284,25 +1317,26 @@ def test_integration_target_admission_precedes_scope_reservation_and_body_valida
 
     report = ({"event": event, "external_job_id": job.external_job_id} if event == "started"
               else {**terminal, "event": event, "external_job_id": ""})
+    # The body is judged before the job's state is answered, so both states refuse these two reports alike.
+    field = "non_field_errors" if event == "started" else "external_job_id"
+    code = "invalid" if event == "started" else "blank"
     before = effects(signed=True)
     reserved = case["agent"].report(second.pk, **{**report, "operation_id": terminal["operation_id"]})
-    if not acknowledged:
-        assert (reserved.status_code, reserved.data.get("code")) == (409, "job_not_started")
-    elif event == "started":
-        assert (reserved.status_code, reserved.data["non_field_errors"][0].code) == (400, "invalid")
-    else:
-        assert (reserved.status_code, reserved.data["external_job_id"][0].code) == (400, "blank")
+    assert (reserved.status_code, reserved.data[field][0].code) == (400, code)
     unchanged(before, signed=True)
 
     before = effects(signed=True)
     fresh = case["agent"].report(second.pk, **{**report, "operation_id": str(uuid4())})
-    if not acknowledged:
-        assert (fresh.status_code, fresh.data.get("code"), fresh.content) == (409, "job_not_started", reserved.content)
-    else:
-        field = "non_field_errors" if event == "started" else "external_job_id"
-        code = "invalid" if event == "started" else "blank"
-        assert (fresh.status_code, fresh.data[field][0].code, fresh.content) == (400, code, reserved.content)
+    assert (fresh.status_code, fresh.data[field][0].code, fresh.content) == (400, code, reserved.content)
     unchanged(before, signed=True)
+
+    if not acknowledged:
+        clean = ({"event": event, "external_job_id": job.external_job_id} if event == "started"
+                 else {**report, "external_job_id": job.external_job_id, "operation_id": str(uuid4())})
+        before, refusals = effects(signed=True), _refusals()
+        refused = case["agent"].report(second.pk, **clean)
+        assert (refused.status_code, refused.data.get("code")) == (409, "job_not_started")
+        only_refusal_audit(before, refusals)
 
 
 @pytest.mark.parametrize("event", ["completed", "failed"])
@@ -1324,11 +1358,11 @@ def test_integration_unclaimed_finished_target_refuses_before_scope_reservation(
     report = {**terminal, "event": event, "external_job_id": "run-b"}
     refusals = []
     for key in (terminal["operation_id"], str(uuid4())):
-        before = effects(signed=True)
+        before, audited = effects(signed=True), _refusals()
         refused = agent.report(second.pk, **{**report, "operation_id": key})
         assert (refused.status_code, refused.data, refused.data[0].code) == (
             400, ["Printer request must be in progress."], "invalid")
-        unchanged(before, signed=True)
+        only_refusal_audit(before, audited)
         refusals.append(refused.content)
     assert refusals[0] == refusals[1]
 

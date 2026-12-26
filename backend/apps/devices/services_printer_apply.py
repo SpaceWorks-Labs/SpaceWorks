@@ -200,7 +200,8 @@ def _direct_acknowledgement(job, **fields):
     acknowledgement["consumptions"] = [
         {**claim, "machine_consumable": claim["machine_consumable_id_snapshot"]} for claim in claims
     ]
-    return acknowledgement
+    # A replay must have the field order of a fresh serialization, byte for byte.
+    return {name: acknowledgement[name] for name in JobSerializer.Meta.fields}
 
 
 def approve_report(actor, job_id, *, waive_material=False):

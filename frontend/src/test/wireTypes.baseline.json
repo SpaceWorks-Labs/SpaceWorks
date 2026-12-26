@@ -249,7 +249,7 @@
     "features/staff/CommandPalette.tsx": 1,
     "features/staff/DirectLoanIssueFields.tsx": 1,
     "features/staff/DirectLoanList.tsx": 1,
-    "features/staff/DirectLoans.tsx": 3,
+    "features/staff/DirectLoans.tsx": 2,
     "features/staff/EquipmentSubjectReport.tsx": 1,
     "features/staff/EventAudienceOptions.tsx": 1,
     "features/staff/EventDefaultsSettings.tsx": 2,

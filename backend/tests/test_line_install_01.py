@@ -62,17 +62,17 @@ def test_catalogue_compile_propagates_msgfmt_failure(tmp_path):
     assert (result.returncode, result.stderr) == (1, "invalid catalogue\n")
 
 
-def test_pr_concurrency_includes_head_repository_and_empty_slice_has_its_number():
+def test_pr_concurrency_includes_head_repository_and_an_empty_part_cannot_run_everything():
     workflow = yaml.safe_load(read(".github/workflows/tests.yml"))
     assert workflow["concurrency"]["group"] == (
         "tests-${{ github.event.pull_request.head.repo.full_name || github.event.pull_request.number || github.repository }}:"
-        "${{ github.head_ref || github.ref_name }}"
+        "${{ github.head_ref || github.ref_name }}-${{ github.event_name }}"
     )
-    slice_step, = (
-        step for job in workflow["jobs"].values() for step in job["steps"]
-        if "has no rewind files" in step.get("run", "")
-    )
-    assert slice_step["env"]["SLICE"] == "${{ matrix.slice }}"
+    # Every @file job writes its list through test_parts.py, which refuses an empty one (decision 1528).
+    for job in workflow["jobs"].values():
+        runs = [step.get("run", "") for step in job["steps"]]
+        if any(" @.ci-" in run for run in runs):
+            assert any("scripts/ci/test_parts.py write backend/.ci-" in run for run in runs)
 
 
 def test_dependency_audit_uses_production_lockfile_and_weekly_grouped_updates():

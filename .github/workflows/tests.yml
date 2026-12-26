@@ -1,21 +1,33 @@
 name: Tests
 
 # The committed test suites (decision 244: "CI runs the committed backend and frontend suites").
-# Checks (checks.yml) stays the fast required gate; this workflow runs the full suites.
+# Checks (checks.yml) stays the fast required gate; this workflow runs the test suites.
+#
+# What runs (decision 2385; docs/TESTING-BY-AREA.md):
+#   push to dev, pull request into dev or main: quick (the affected tests and the always-run guards)
+#   nightly schedule (on dev), pull request labelled `full-tests`, run by hand without areas: full
+# The `plan` job (scripts/ci/plan_tests.py) decides and hands every other job its matrix.
+# `tests result` always reports. `full suite` exists only in a full run and is the proof for a merge into main.
 #
 # Backend: the same isolated runner as local work (`scripts/dev.sh test`): it builds the backend image
 # (version-matched pg 16/17 clients, fonts, render deps) and starts a throwaway Postgres 16, Redis and
-# object store per shard on a private Docker network. The suite is split into shards by test file.
-# Frontend: the whole vitest suite.
+# object store per part on a private Docker network.
+# Frontend: vitest, the whole suite or `vitest related` on what changed.
 
 on:
   pull_request:
     branches:
       - main
       - dev
+    # `labeled` so that adding `full-tests` starts the full run without a new commit.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches:
       - dev
+  # GitHub reads schedule and workflow_dispatch from the default branch: both start working once this
+  # file is on main. 20:30 UTC is 02:00 IST.
+  schedule:
+    - cron: "30 20 * * *"
   workflow_dispatch:
     inputs:
       areas:
@@ -25,18 +37,64 @@ on:
         type: string
 
 concurrency:
-  # The push to dev and the dev->main pull request test the same commit; one shared group keeps a single run
-  # (decision 1492), since both runs' checks land on the same head SHA.
-  group: tests-${{ github.event.pull_request.head.repo.full_name || github.event.pull_request.number || github.repository }}:${{ github.head_ref || github.ref_name }}
+  # One group per branch and event (decision 1492 amended by 2385): a push and a pull request no longer
+  # run the same set, so a quick push run must not cancel a pull request's full run.
+  group: tests-${{ github.event.pull_request.head.repo.full_name || github.event.pull_request.number || github.repository }}:${{ github.head_ref || github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Reads earlier runs of this workflow: the base of a push, and whether dev already passed a full run.
+      actions: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      reason: ${{ steps.plan.outputs.reason }}
+      summary: ${{ steps.plan.outputs.summary }}
+      ref: ${{ steps.plan.outputs.ref }}
+      tree: ${{ steps.plan.outputs.tree }}
+      backend: ${{ steps.plan.outputs.backend }}
+      rewinds: ${{ steps.plan.outputs.rewinds }}
+      heavy: ${{ steps.plan.outputs.heavy }}
+      tombstone: ${{ steps.plan.outputs.tombstone }}
+      web: ${{ steps.plan.outputs.web }}
+    steps:
+      # The nightly run tests dev, not the default branch it is scheduled from.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      # Every value from the event goes through the environment, never into the shell text.
+      - name: Choose what runs
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          INPUT_AREAS: ${{ inputs.areas }}
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/ci/plan_tests.py
+
   backend:
-    if: ${{ !inputs.areas }}
-    name: backend tests (${{ matrix.shard }}/24)
+    needs: plan
+    if: ${{ needs.plan.outputs.backend != '[]' }}
+    name: backend tests (${{ matrix.label }})
     runs-on: ubuntu-latest
     # Shard 7 reached only 45% in 240 min on f76629bd3 (one file ran ~10 min per percent; decision 1508). 350 stays
     # under the hosted runner's 6 h cap while that file is found and moved.
@@ -44,40 +102,34 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+        include: ${{ fromJSON(needs.plan.outputs.backend) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
 
-      - name: Pick this shard's test files
-        shell: bash
+      # Full run: shard INDEX of the files on disk. Quick run: the files the plan listed.
+      - name: Pick this part's test files
         env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          cd backend
-          # Tests that drive MigrationExecutor rewind the schema across dozens of migrations (Django rebuilds
-          # the project state per step: minutes and gigabytes each), so they run in their own job below.
-          grep -rl --include='test_*.py' MigrationExecutor tests | LC_ALL=C sort > .ci-deep-tests.txt
-          find tests -name 'test_*.py' -not -path '*/__pycache__/*' -not -path 'tests/tombstone/*' | LC_ALL=C sort \
-            | grep -v -x -F -f .ci-deep-tests.txt \
-            | grep -v -x -F -e tests/census/test_role_matrix_census_D07.py -e tests/census/test_factory_census_D02.py \
-            | awk -v shard="$SHARD" -v total=24 '(NR - 1) % total == shard - 1' > .ci-shard-tests.txt
-          echo "Shard $SHARD: $(wc -l < .ci-shard-tests.txt) test files"
+          KIND: ${{ matrix.kind }}
+          INDEX: ${{ matrix.index }}
+          FILES: ${{ matrix.files }}
+        run: python3 scripts/ci/test_parts.py write backend/.ci-shard-tests.txt
 
-      # -v names every test with its file and --durations lists the slowest, so a shard that runs long or is
+      # -v names every test with its file and --durations lists the slowest, so a part that runs long or is
       # cancelled shows which file to rebalance (decision 1508).
-      - name: Run the shard in the isolated test runner
+      - name: Run the part in the isolated test runner
         run: bash scripts/dev.sh test -v --durations=40 @.ci-shard-tests.txt
 
   backend-heavy:
-    if: ${{ !inputs.areas }}
+    needs: plan
+    if: ${{ needs.plan.outputs.heavy == 'true' }}
     name: backend tests (heavy ${{ matrix.slice }}/2)
     runs-on: ubuntu-latest
     # The two slowest files run alone (decision 1589): round-robin put the role-matrix census (~3-4 h by itself)
-    # in one shard, which crossed the 350-minute cap on a slow runner. Keep this list in step with the
-    # `grep -v -e` in the shard step above, or a file runs twice or not at all.
+    # in one shard, which crossed the 350-minute cap on a slow runner. Keep this list in step with HEAVY in
+    # scripts/ci/test_parts.py, or a file runs twice or not at all (tests/test_areas_ci_plan.py checks it).
     timeout-minutes: 350
     strategy:
       fail-fast: false
@@ -91,6 +143,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
 
       - name: Run the file in the isolated test runner
         env:
@@ -98,31 +151,33 @@ jobs:
         run: bash scripts/dev.sh test -v --durations=40 "$TEST_FILE"
 
   backend-migrations:
-    if: ${{ !inputs.areas }}
-    name: backend tests (migration rewinds ${{ matrix.slice }}/12)
+    needs: plan
+    if: ${{ needs.plan.outputs.rewinds != '[]' }}
+    name: backend tests (migration rewinds ${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        include: ${{ fromJSON(needs.plan.outputs.rewinds) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
 
-      # One file per job: a rewind replays the whole migration graph and its in-memory state grows per test,
-      # so three files in one process were OOM-killed (exit 137) on the hosted runner (decision 1486).
+      # Tests that drive MigrationExecutor rewind the schema across dozens of migrations (Django rebuilds the
+      # project state per step: minutes and gigabytes each). One file per job: a rewind replays the whole
+      # migration graph and its in-memory state grows per test, so three files in one process were OOM-killed
+      # (exit 137) on the hosted runner (decision 1486).
+      # The plan makes no empty slice, and test_parts.py refuses one: pytest given an empty @file collects the
+      # WHOLE suite, which ran for the full job timeout and was cancelled (decision 1528).
       - name: Pick this slice's migration-rewind test files
-        shell: bash
         env:
-          SLICE: ${{ matrix.slice }}
-        run: |
-          set -euo pipefail
-          cd backend
-          grep -rl --include='test_*.py' MigrationExecutor tests | LC_ALL=C sort \
-            | awk -v slice="$SLICE" -v total=12 '(NR - 1) % total == slice - 1' > .ci-deep-slice.txt
-          echo "Slice $SLICE: $(wc -l < .ci-deep-slice.txt) test files"
+          KIND: ${{ matrix.kind }}
+          INDEX: ${{ matrix.index }}
+          FILES: ${{ matrix.files }}
+        run: python3 scripts/ci/test_parts.py write backend/.ci-deep-slice.txt
 
       # Unapplying a migration copies the whole project state once per migration still to unapply and keeps every
       # copy (django MigrationExecutor._migrate_all_backwards), so even one rewind file outgrew the hosted runner's
@@ -138,20 +193,12 @@ jobs:
 
       # One rewind (DB build + full-graph replay) can pass the 50-min faulthandler_timeout in pytest.ini, and the
       # stack dump itself segfaulted the process (exit 139, decision 1495); the job's own timeout bounds it instead.
-      # Fewer rewind files than slices leaves some slices empty, and pytest given an empty @file collects the
-      # WHOLE suite, which ran for the full job timeout and was cancelled (decision 1528). An empty slice is done.
       - name: Run the slice in the isolated test runner
-        env:
-          SLICE: ${{ matrix.slice }}
-        run: |
-          if [ ! -s backend/.ci-deep-slice.txt ]; then
-            echo "Slice $SLICE has no rewind files; nothing to run."
-            exit 0
-          fi
-          bash scripts/dev.sh test -q -o faulthandler_timeout=0 @.ci-deep-slice.txt
+        run: bash scripts/dev.sh test -q -o faulthandler_timeout=0 @.ci-deep-slice.txt
 
   backend-tombstone:
-    if: ${{ !inputs.areas }}
+    needs: plan
+    if: ${{ needs.plan.outputs.tombstone == 'true' }}
     name: backend tests (tombstone profile)
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -159,6 +206,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
 
       # tests/tombstone is a separate pytest process with apps actually removed (see its conftest.py), so it
       # cannot share a shard with the all-active suite. The variable must be set before Django imports settings.
@@ -168,8 +216,9 @@ jobs:
         run: bash scripts/dev.sh test -q tests/tombstone
 
   frontend:
-    if: ${{ !inputs.areas }}
-    name: frontend tests (${{ matrix.shard }}/3)
+    needs: plan
+    if: ${{ needs.plan.outputs.web != '[]' }}
+    name: frontend tests (${{ matrix.label }})
     runs-on: ubuntu-latest
     # The whole suite (~1900 files) reached 99% of its files in 60 min on one runner and was cancelled twice
     # (decision 1516); three vitest shards keep each well inside the limit.
@@ -177,7 +226,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        include: ${{ fromJSON(needs.plan.outputs.web) }}
     defaults:
       run:
         working-directory: frontend
@@ -185,6 +234,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -195,10 +245,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Vitest (shard ${{ matrix.shard }} of 3)
+      # Full run: a shard of the whole suite. Quick run: the tests related to the listed files.
+      - name: Vitest (${{ matrix.label }})
+        shell: bash
         env:
           SHARD: ${{ matrix.shard }}
-        run: npx vitest run --maxWorkers=2 --shard="$SHARD/3"
+          TOTAL: ${{ matrix.total }}
+          FILES: ${{ matrix.files }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$FILES" ]]; then
+            npx vitest run --maxWorkers=2 --shard="$SHARD/$TOTAL"
+          else
+            read -r -a files <<<"$FILES"
+            npx vitest related --run --passWithNoTests --maxWorkers=2 --shard="$SHARD/$TOTAL" "${files[@]}"
+          fi
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         if: ${{ matrix.shard == 1 }}
@@ -212,7 +273,8 @@ jobs:
 
   areas:
     name: selected area tests
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.areas != '' }}
+    needs: plan
+    if: ${{ needs.plan.outputs.mode == 'areas' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
@@ -221,6 +283,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -264,3 +327,50 @@ jobs:
             *" frontend_shell "*|*" platform "*|*" api_contract "*)
               node --test frontend/scripts/verify-website-serving.test.mjs backend/tests/docs/documentation.test.cjs ;;
           esac
+
+  result:
+    name: tests result
+    needs: [plan, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
+
+      - name: Verdict and summary
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          REASON: ${{ needs.plan.outputs.reason }}
+          SUMMARY: ${{ needs.plan.outputs.summary }}
+        run: python3 scripts/ci/tests_result.py
+
+  # Named `full suite` only in a full run, so a quick run leaves no check of that name (a skipped
+  # required check would count as passed).
+  full-suite:
+    name: ${{ needs.plan.outputs.mode == 'full' && 'full suite' || 'full suite not requested' }}
+    needs: [plan, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
+
+      - name: Every job of the full run ran and passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          REASON: ${{ needs.plan.outputs.reason }}
+          SUMMARY: ${{ needs.plan.outputs.summary }}
+        run: python3 scripts/ci/tests_result.py --full
+
+      # The nightly run reads this step's name to skip files that already passed (plan_tests.py).
+      - name: Full suite passed on tree ${{ needs.plan.outputs.tree }}
+        if: ${{ needs.plan.outputs.mode == 'full' }}
+        run: echo "Recorded."

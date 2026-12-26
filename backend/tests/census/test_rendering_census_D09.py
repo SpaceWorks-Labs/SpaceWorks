@@ -20,6 +20,7 @@ BACKEND = Path(__file__).resolve().parents[2]
 CASES = {
     ("apps/boxes/admin.py", "BoxAdmin.qr_preview"): "segno",
     ("apps/boxes/admin.py", "QrCodeAdmin.qr_preview"): "qr",
+    ("apps/integrations/sandbox_templates.py", "render_tenant"): "space-template",
     ("apps/inventory/admin_assets.py", "InventoryAssetAdmin.qr_preview"): "qr-label",
 }
 EXEMPTIONS = {}
@@ -79,6 +80,19 @@ def test_asset_qr_labels_escape_persisted_text_before_mark_safe(text):
     assert MARKUP not in rendered
     assert [(key, value) for node in root.iter() for key, value in node.attrib.items()
             if key.lower().startswith("on")] == []
+
+
+@pytest.mark.parametrize("text", [MARKUP, '\"><svg onload=alert(1)>', UNICODE])
+def test_values_in_a_space_written_mail_are_escaped_before_the_shipped_frame(text):
+    from apps.integrations.sandbox_templates import render_tenant
+
+    source = '{% extends "email/base.html" %}{% block body %}<p title="{{ name }}">{{ name }}</p>{% endblock %}'
+    tags = Tags()
+    tags.feed(render_tenant(source, {"name": text}, autoescape=True))
+    plain = Tags()
+    plain.feed(render_tenant(source, {"name": "x"}, autoescape=True))
+    assert [name for name, _attrs in tags.tags] == [name for name, _attrs in plain.tags]
+    assert ("p", {"title": text}) in tags.tags
 
 
 @pytest.mark.parametrize("payload", [MARKUP, UNICODE, "../../etc/passwd"])

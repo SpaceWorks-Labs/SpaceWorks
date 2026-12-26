@@ -66,6 +66,24 @@ def _wrapped_name(outer, inner_name):
     return names
 
 
+def _local_collections(outer):
+    """Names that only ever hold a set or dict made inside the decorator; `.update` on one is no ORM write."""
+    made, other = set(), {item.arg for item in ast.walk(outer) if isinstance(item, ast.arg)}
+    for node in ast.walk(outer):
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            split = isinstance(target, ast.Tuple) and isinstance(node.value, ast.Tuple) and (
+                len(target.elts) == len(node.value.elts))
+            for name, value in zip(target.elts, node.value.elts) if split else ((target, node.value),):
+                if isinstance(name, ast.Name):
+                    literal = isinstance(value, (ast.Dict, ast.Set)) or (
+                        isinstance(value, ast.Call) and ast.unparse(value.func) in {"set", "dict"})
+                    (made if literal else other).add(name.id)
+    stores = [node.id for node in ast.walk(outer) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)]
+    return {name for name in made - other if stores.count(name) == 1}
+
+
 def derive(outer, inner_name):
     """Return a Shape, or a str naming the construct that keeps this decorator outside the reviewed shape."""
     names = _wrapped_name(outer, inner_name)
@@ -92,10 +110,12 @@ def derive(outer, inner_name):
         if len(group) > 1 and (len(loose) > 1 or any(site.lineno > loose[0].lineno for site in returns if loose)):
             return f"{outer.name} may call {name} more than once on one path"
     last = max(site.lineno for site in sites)
-    effects = []
+    effects, local = [], _local_collections(outer)
     for node in ast.walk(outer):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             verb = node.func.attr
+            if verb == "update" and isinstance(node.func.value, ast.Name) and node.func.value.id in local:
+                continue
             if verb in WRITE_VERBS:
                 return f"{outer.name} writes directly ({verb})"
             if verb in HOOK_VERBS:

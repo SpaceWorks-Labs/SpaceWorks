@@ -52,6 +52,14 @@ def test_the_reference_shape_is_admitted_and_post_call_hooks_are_listed():
     assert derive(outer(after), "wrapped").post_effects == (("on_commit", 5),)
 
 
+def test_filling_a_set_made_in_the_decorator_is_no_write_but_any_other_update_is():
+    seen = GOOD.replace("check(args)", "seen, rest = set(), {}\n        seen.update(args)")
+    assert derive(outer(seen), "wrapped") == Shape("function", 1, ())
+    for changed in ("rows = find(args)\n        rows.update(done=True)", "args.update(done=True)",
+                    "rows = set()\n        rows = find(args)\n        rows.update(done=True)"):
+        assert derive(outer(GOOD.replace("check(args)", changed)), "wrapped") == "deco writes directly (update)"
+
+
 @pytest.mark.parametrize("source,fact", (
     (GOOD.replace("@wraps(function)\n    ", ""), "does not declare exactly one wrapped function"),
     (GOOD.replace("return function(*args, **kwargs)", "return None"), "never calls the function it wraps"),

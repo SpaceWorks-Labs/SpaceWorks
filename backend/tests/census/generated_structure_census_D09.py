@@ -3,8 +3,8 @@
 `prove(function)` re-reads the helper's CURRENT source and admits its recursion only when ALL hold:
 
 * effect-free: every call is a pure builtin, an exception constructor, a pure stdlib module function, a
-  safe read/format method on a plain name, a table-of-lambdas lookup, or a same-module helper that is itself
-  effect-free and does not call back (depth <= 3); no ORM verb, no global/nonlocal, no attribute receiver chain;
+  safe read/format method on a plain name, a table-of-lambdas lookup, or a same-module (or SHARED_HELPERS) helper
+  that is itself effect-free and does not call back (depth <= 3); no ORM verb, no global/nonlocal, no attribute receiver chain;
 * shrinking: some parameter position p is passed, by EVERY recursive call, a value structurally derived from
   parameter p of that invocation (a subscript / `.get` / `.values()` / `.items()` of it, a loop variable over
   such a value, or a local assigned once from one), and p is never rebound. A finite (JSON) tree has no
@@ -22,7 +22,9 @@ PURE_BUILTINS = frozenset({"isinstance", "len", "set", "next", "iter", "str", "t
                            "zip", "frozenset", "repr", "sum"})
 PURE_MODULES = frozenset({"uuid", "math", "re", "unicodedata", "json"})
 SAFE_METHODS = frozenset({"get", "values", "items", "keys", "append", "extend", "search", "match", "fullmatch", "join",
-                          "format", "startswith", "endswith", "lower", "upper", "strip", "split"})
+                          "format", "startswith", "endswith", "lower", "upper", "strip", "split", "encode"})
+# A helper of another module may be called when this same proof holds for its current source too.
+SHARED_HELPERS = frozenset({("apps.devices.input_safety", "storable_text")})
 WRITE_VERBS = frozenset({"save", "create", "delete", "update", "bulk_create", "bulk_update", "get_or_create",
                          "update_or_create", "execute", "executemany", "raw"})
 DERIVE_METHODS = frozenset({"get", "values", "items", "keys"})
@@ -75,8 +77,9 @@ def check_call(call, function, name, seen, depth):
         if is_exception(target) or func.id in {"gettext", "_"} and getattr(target, "__module__", "").startswith(
                 "django.utils.translation"):
             return
-        need(inspect.isfunction(target) and target.__module__ == function.__module__ and depth < HELPER_DEPTH
-             and target not in seen, f"{name}: call {func.id} is not a reviewed pure helper")
+        need(inspect.isfunction(target) and (target.__module__ == function.__module__
+                                             or (target.__module__, target.__name__) in SHARED_HELPERS)
+             and depth < HELPER_DEPTH and target not in seen, f"{name}: call {func.id} is not a reviewed pure helper")
         prove_pure(target, (*seen, function), depth + 1)
     elif isinstance(func, ast.Attribute):
         need(func.attr not in WRITE_VERBS, f"{name}: persistence verb {func.attr}")
@@ -100,8 +103,11 @@ def check_call(call, function, name, seen, depth):
 
 def prove_pure(function, seen, depth):
     node = parse(function)
+    # A plain `yield value` only hands results out; a yield whose own value is used takes state in from outside.
+    given = {id(item.value) for item in ast.walk(node) if isinstance(item, ast.Expr)}
     for item in ast.walk(node):
-        need(not isinstance(item, (ast.Global, ast.Nonlocal, ast.Await, ast.Yield, ast.YieldFrom)),
+        need(not isinstance(item, (ast.Global, ast.Nonlocal, ast.Await))
+             and (not isinstance(item, (ast.Yield, ast.YieldFrom)) or id(item) in given),
              f"{node.name}: global/async/generator state")
         if isinstance(item, ast.Call):
             check_call(item, function, node.name, seen, depth)

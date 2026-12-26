@@ -8,13 +8,14 @@ gap the real race exploits, then asserts a 403 and that nothing was written.
 from threading import Thread
 
 import pytest
-from django.db import connections
+from django.db import connections, transaction
 from django.test import override_settings
 from django.urls import reverse
 
 from apps.accounts.models import User
 from apps.accounts.rbac import Action
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.machines import service_workflow
 from apps.machines.models import Machine, MachineOperator, MachineServiceRequest, MachineType, ServiceBucket
 from apps.machines.models_membership_scope import MembershipMachineTypeScope
@@ -37,6 +38,13 @@ pytestmark = pytest.mark.django_db
 
 def _revoke(user, space):
     MakerspaceMembership.all_tracks.filter(user=user, makerspace=space).update(status="revoked")
+
+
+def _as_writer(space, write):
+    """The injected write takes the space write lock, as the real role or scope writer does."""
+    with transaction.atomic():
+        lock_makerspace(space.pk, role="write", no_key=True)
+        write()
 
 
 def _revoke_committed(user, space):
@@ -132,7 +140,7 @@ def _collect(actor, row):
 
 def test_collect_refuses_when_membership_is_revoked_after_lookup(monkeypatch):
     space, row, actor, _ = _completed_laser_job("race-collect-member")
-    _revoking(monkeypatch, service_workflow, "collect", lambda: _revoke(actor, space))
+    _revoking(monkeypatch, service_workflow, "collect", lambda: _as_writer(space, lambda: _revoke(actor, space)))
 
     response = _collect(actor, row)
 
@@ -145,7 +153,7 @@ def test_collect_refuses_when_machine_scope_is_narrowed_after_lookup(monkeypatch
     space, row, actor, membership = _completed_laser_job("race-collect-scope")
     _revoking(
         monkeypatch, service_workflow, "collect",
-        lambda: MembershipMachineTypeScope.objects.filter(membership=membership).delete(),
+        lambda: _as_writer(space, MembershipMachineTypeScope.objects.filter(membership=membership).delete),
     )
 
     response = _collect(actor, row)
@@ -169,7 +177,7 @@ def test_asset_warranty_put_refuses_when_manager_is_revoked_after_lookup(monkeyp
     space = make_space("race-asset-warranty")
     asset = make_asset(space)
     manager = make_member("race-asset-warranty-manager", space)
-    _revoking(monkeypatch, warranty_views, "upsert_warranty", lambda: _revoke(manager, space))
+    _revoking(monkeypatch, warranty_views, "upsert_warranty", lambda: _as_writer(space, lambda: _revoke(manager, space)))
 
     response = authenticated_client(manager).put(
         reverse("admin-asset-warranty", kwargs={"pk": asset.pk}), warranty_payload(), format="json",
@@ -192,7 +200,7 @@ def test_machine_warranty_put_refuses_when_operator_row_is_removed_after_lookup(
     assert client.get(url).status_code == 200
     _revoking(
         monkeypatch, warranty_views, "upsert_warranty",
-        lambda: MachineOperator.objects.filter(machine=machine, user=operator).delete(),
+        lambda: _as_writer(space, MachineOperator.objects.filter(machine=machine, user=operator).delete),
     )
 
     response = client.put(url, warranty_payload(), format="json")
@@ -211,7 +219,7 @@ def _document_case(monkeypatch, slug):
 
 def test_document_presign_refuses_when_manager_is_revoked_after_lookup(monkeypatch):
     space, warranty, manager, client = _document_case(monkeypatch, "race-doc-presign")
-    _revoking(monkeypatch, warranty_services, "presign_document", lambda: _revoke(manager, space))
+    _revoking(monkeypatch, warranty_services, "presign_document", lambda: _as_writer(space, lambda: _revoke(manager, space)))
 
     response = client.post(
         reverse("admin-warranty-document-presign", kwargs={"pk": warranty.pk}),
@@ -224,7 +232,7 @@ def test_document_presign_refuses_when_manager_is_revoked_after_lookup(monkeypat
 
 def test_document_finalize_refuses_when_manager_is_revoked_after_lookup(monkeypatch):
     space, warranty, manager, client = _document_case(monkeypatch, "race-doc-finalize")
-    _revoking(monkeypatch, warranty_services, "finalize_document", lambda: _revoke(manager, space))
+    _revoking(monkeypatch, warranty_services, "finalize_document", lambda: _as_writer(space, lambda: _revoke(manager, space)))
 
     response = client.post(
         reverse("admin-warranty-documents", kwargs={"pk": warranty.pk}),
@@ -242,7 +250,7 @@ def test_document_delete_refuses_when_manager_is_revoked_after_lookup(monkeypatc
         warranty=warranty, object_key=f"warranty/{space.pk}/kept.pdf", original_filename="kept.pdf",
         content_type="application/pdf", size_bytes=1, uploaded_by=manager,
     )
-    _revoking(monkeypatch, warranty_services, "delete_document", lambda: _revoke(manager, space))
+    _revoking(monkeypatch, warranty_services, "delete_document", lambda: _as_writer(space, lambda: _revoke(manager, space)))
 
     response = client.delete(reverse("admin-warranty-document-detail", kwargs={"pk": document.pk}))
 

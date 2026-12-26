@@ -19,6 +19,7 @@ may be what is being deleted.
 import functools
 import json
 
+from django.db import transaction
 from django.contrib import admin
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.db.models.signals import post_save
@@ -70,14 +71,30 @@ def audit_control_log_entry(sender, instance, created, raw, **kwargs):
                      meta={"via": "control", "model": label})
 
 
+def _admit_spaces(modeladmin, queryset):
+    """Lock the spaces whose rows a bulk delete removes, as any other tenant write does."""
+    from apps.core.lock_order import lock_makerspace_rows
+    from apps.makerspaces.models import Makerspace
+
+    resolve = getattr(modeladmin, "resolve_hidden_lookup", None)
+    lookup = resolve() if resolve else None
+    if lookup is None or modeladmin.model is Makerspace:  # a space's own purge takes its locks
+        return
+    ids = set(queryset.order_by().values_list(lookup, flat=True).distinct()) - {None}
+    if ids:  # an archived space's rows may still be cleared, as before
+        list(lock_makerspace_rows(ids, role="write", no_key=True, archived_cleanup=tuple(ids)))
+
+
 def _audited(action):
     @functools.wraps(action)
+    @transaction.atomic
     def delete_selected(modeladmin, request, queryset):
         label = modeladmin.model._meta.label_lower
         confirmed = request.POST.get("post")
         if confirmed:
             object_ids = list(queryset.order_by("pk").values_list("pk", flat=True)[:200])
             count = queryset.count()
+            _admit_spaces(modeladmin, queryset)
         response = action(modeladmin, request, queryset)
         if response is None and confirmed:  # Confirmed and deleted.
             audit.record(request.user, "control.objects_deleted", target_type=label,

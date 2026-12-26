@@ -146,10 +146,10 @@
   },
   "replaces_step1_provisional_names": true,
   "migration_heads": {
-    "backup": "0039_plain_admin_names",
-    "operations": "0026_reportrollupcursor_bucket_zones",
-    "integrations": "0063_room_delivery_quota_reserved_at",
-    "makerspaces": "0173_loan_policy_overdue_block"
+    "backup": "0045_rollback_defaults",
+    "operations": "0029_rollback_defaults",
+    "integrations": "0067_rollback_defaults",
+    "makerspaces": "0179_rollback_defaults"
   },
   "activation": "no managed identity seeded; no free profile selected; no jobs enqueued by migration"
 }

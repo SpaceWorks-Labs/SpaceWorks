@@ -37,3 +37,14 @@ it("sends nothing and says so at the field when a link's end is no date (space-c
   expect(await screen.findByText("Enter a valid date")).toBeVisible();
   expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
 });
+
+it("says that the plans for a link could not be loaded", async () => {
+  request.mockReset().mockImplementation(async (path: string) => {
+    if (String(path).includes("membership-plans")) throw new Error("offline");
+    return [];
+  });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <InviteLinksManager makerspaceId={9} slug="lab" /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText(/Couldn't load the membership plans/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+});

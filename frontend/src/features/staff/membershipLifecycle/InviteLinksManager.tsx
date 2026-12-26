@@ -83,6 +83,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
       <div className="flex items-end"><button className="desk-button-primary" type="submit"
         disabled={create.isPending || uses.value === null}>{t`Create link`}</button></div>
     </form>
+    {!plans.data && plans.error ? <ErrorBlock error={plans.error} resource={t`the membership plans`} onRetry={() => { void plans.refetch(); }} /> : null}
     {failure ? <p role="alert" className="mt-2 text-sm text-danger">{failure}</p> : null}
     {/* UX-PRO M3: revoking stops a link other people may already hold, so it asks first. */}
     <ConfirmDialog open={revoking !== null} tone="danger" title={revoking?.label ? t`Revoke ${ph({ revokingLabel: revoking.label })}?` : t`Revoke this link?`}

@@ -4,7 +4,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ActionControl, Field, StatusPill } from "../../components/ui";
+import { ActionControl, ErrorBlock, Field, StatusPill } from "../../components/ui";
 import { DetailLayout } from "../../components/layouts/DetailLayout";
 import {
   cancelTerm,
@@ -88,7 +88,7 @@ export function MemberTermsDialog({
             disabled={!activePlans.length}
             onChange={(event) => setPlanId(Number(event.target.value))}
           >
-            <option value="">{plans.isLoading ? t`Loading plans…` : activePlans.length ? t`Choose a plan` : t`No active plans`}</option>
+            <option value="">{plans.isLoading ? t`Loading plans…` : activePlans.length || !plans.data ? t`Choose a plan` : t`No active plans`}</option>
             {activePlans.map((plan) => (
               <option key={plan.id} value={plan.id}>
                 {plan.name} · {planIntervalLabel(plan)}{chargesOn ? ` · ${formatMoney(plan.amount, plan.currency)}` : ""}
@@ -100,6 +100,7 @@ export function MemberTermsDialog({
           {start.isPending ? <><BoxArt size={16} mono />{t`Starting…`}</> : t`Start term`}
         </button>
       </form>
+      {!plans.data && plans.error ? <ErrorBlock error={plans.error} resource={t`the membership plans`} onRetry={() => void plans.refetch()} /> : null}
       {terms.isLoading ? <LogoLoader label={t`Loading terms…`} size={48} className="min-h-16 py-3" /> : null}
       {terms.data?.length === 0 ? <EmptyState message={t`No terms yet.`} /> : null}
       {terms.data?.length ? (

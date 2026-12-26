@@ -222,3 +222,15 @@ it("hides the plan SAC field when billing.plan_sac is off", async () => {
   wrap(show(["billing.tax", "billing.plan_sac"]));
   expect(await screen.findByRole("textbox", { name: "SAC code (optional)" })).toBeVisible();
 });
+
+it("does not say that a space has no plans when they could not be loaded", async () => {
+  let down = true;
+  staffRequest.mockImplementation((path: string, options?: RequestInit) =>
+    down && path.endsWith("/membership-plans") ? Promise.reject(new Error("offline")) : route(path, options));
+  wrap(<MemberTermsDialog makerspaceId={7} membershipId={11} memberName="Ada Lovelace" onClose={vi.fn()} />);
+  expect(await screen.findByText(/Couldn't load the membership plans/)).toBeVisible();
+  expect(screen.queryByText("No active plans")).toBeNull();
+  down = false;
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("option", { name: /Monthly maker/ })).toBeInTheDocument();
+});

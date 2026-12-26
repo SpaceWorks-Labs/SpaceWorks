@@ -2,6 +2,7 @@ import pytest
 
 from apps.audit.models import AuditLog
 from apps.integrations.models import EmailLog, NotificationDeliveryLog, NotificationDestination
+from apps.tenant_migration.gate_runtime import tenant_write
 from tests.return_helpers import authenticated_client, make_member, make_space
 
 pytestmark = pytest.mark.django_db
@@ -41,7 +42,8 @@ def test_retry_generation_prevents_repeated_clicks_even_if_enqueue_fails_again(m
     calls = []
     def enqueue(pk):
         calls.append(pk)
-        NotificationDeliveryLog.objects.filter(pk=pk).update(status="failed")
+        with tenant_write(space.pk):  # the stand-in worker writes as the real one does
+            NotificationDeliveryLog.objects.filter(pk=pk).update(status="failed")
     monkeypatch.setattr("apps.integrations.dispatch_channels._enqueue_notification", enqueue)
     path = f"{base(space)}/delivery-logs/channel/{log.pk}/retry"
     client = authenticated_client(actor)

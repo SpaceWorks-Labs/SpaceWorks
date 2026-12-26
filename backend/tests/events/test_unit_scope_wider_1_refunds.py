@@ -36,7 +36,7 @@ def test_a_price_drop_that_refunds_people_needs_whole_space_staff(limited, area,
 def test_whole_space_staff_still_preview_the_refunds(limited, monkeypatch, narrowed, held):
     monkeypatch.setattr(hook, "is_narrowed", lambda *a: narrowed)
     monkeypatch.setattr(hook, "holds_space_wide", lambda *a: held)
-    collector, item = preview.Collector(), object()
+    collector, item = preview.Collector(), SimpleNamespace(uncovered=False)
     token = preview._ACTIVE.set(collector)
     try:
         hook.on_price_change(ACTOR, EVENT.makerspace, "events", target=None, find=lambda: [item])

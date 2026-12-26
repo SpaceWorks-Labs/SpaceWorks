@@ -44,7 +44,7 @@ def prepared():
 
 def member_payload(registration, member):
     """The member's own payload through the member read admission the ticket/QR views use."""
-    return owner_ticket_read(registration, actor=member, project=lambda: owner_payload(registration, actor=member))
+    return owner_ticket_read(registration, actor=member, project=lambda live: owner_payload(live, actor=member))
 
 
 def check_in_admission(event, operator):

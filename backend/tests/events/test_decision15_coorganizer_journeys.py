@@ -23,6 +23,7 @@ from apps.events.contributions import ports as contributor_ports
 from apps.events.contributions.models_roles import EventGrantEntitlement, EventRoleAssignment
 from apps.events.contributions.runtime import ContributorPorts
 from apps.events.models import EventStaffGrant, EventStaffGrantInvite
+from apps.makerspaces.models import MakerspaceMembership
 from tests.events.collab_helpers import client_for, make_staff
 from tests.events.staff_grant_helpers import set_grant_permissions
 from tests.events.ticketing_helpers import account, event_space, open_event
@@ -42,6 +43,13 @@ def production_ports(monkeypatch, settings):
 
 def person(name):
     return account(f"d15-{name}-{uuid4().hex[:8]}")
+
+
+def space_member(w, name):
+    """Staff may only name an account that already belongs to the space or the event (aud-security F1)."""
+    user = person(name)
+    MakerspaceMembership.objects.create(user=user, makerspace=w.space, status="active")
+    return user
 
 
 def granted(event, manager, permissions, name="co"):
@@ -196,7 +204,7 @@ def test_co_organizer_cannot_delegate_into_another_tenants_event():
 @pytest.mark.parametrize("role", sorted(HELPERS))
 def test_programme_role_wire_lets_a_co_organizer_appoint_each_helper_kind(role):
     w = world()
-    helper = person(f"role-{role}")
+    helper = space_member(w, f"role-{role}")
     client = client_for(w.co)
     base = f"/api/v1/admin/events/{w.event.pk}/roles/"
     extra = {"delegated_permissions": HELPERS[role]} if role == "volunteer" else {}
@@ -216,7 +224,7 @@ def test_programme_role_wire_refuses_permissions_or_roles_the_co_organizer_does_
     w = world()
     narrow, _ = granted(w.event, w.manager, ["check_in", "manage_team"], name="narrow")
     client, base = client_for(narrow), f"/api/v1/admin/events/{w.event.pk}/roles/"
-    judge = person("unheld-judge")
+    judge = space_member(w, "unheld-judge")
     proposed = command(client, base, member_id=judge.pk, role="judge")
     assert proposed.status_code == 201, proposed.content
     refused = command(client, f"{base}{proposed.data['id']}/approve/", proposed.data["version"])
@@ -225,17 +233,17 @@ def test_programme_role_wire_refuses_permissions_or_roles_the_co_organizer_does_
     assert not EventGrantEntitlement.objects.filter(role_assignment_id=proposed.data["id"]).exists()
     assert not event_authority.can(judge, w.event, "judge")
     # A co-organizer can never appoint another co-organizer (full manager authority only).
-    escalation = command(client, base, member_id=person("second-co").pk, role="co_organizer")
+    escalation = command(client, base, member_id=space_member(w, "second-co").pk, role="co_organizer")
     assert escalation.status_code == 403, escalation.content
     # Without manage_volunteers, a volunteer appointment cannot be approved either.
-    volunteer = command(client, base, member_id=person("vol").pk, role="volunteer", delegated_permissions=["check_in"])
+    volunteer = command(client, base, member_id=space_member(w, "vol").pk, role="volunteer", delegated_permissions=["check_in"])
     assert volunteer.status_code == 201, volunteer.content
     assert command(client, f"{base}{volunteer.data['id']}/approve/", volunteer.data["version"]).status_code == 403
 
 
 def test_appointed_judge_authority_follows_the_hackathons_switch():
     w = world()
-    judge = person("switch-judge")
+    judge = space_member(w, "switch-judge")
     client, base = client_for(w.co), f"/api/v1/admin/events/{w.event.pk}/roles/"
     proposed = command(client, base, member_id=judge.pk, role="judge")
     assert command(client, f"{base}{proposed.data['id']}/approve/", proposed.data["version"]).status_code == 200

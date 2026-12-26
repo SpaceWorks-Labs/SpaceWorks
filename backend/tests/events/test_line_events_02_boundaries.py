@@ -353,6 +353,9 @@ def test_queued_leadership_notice_requires_live_leader(world):
     from apps.events.hackathons import team_notifications
     from tests.events.test_notice_proofs_d15_teams import led
 
+    # The admission world stands in for the switch; the notice asks the space itself.
+    world.space.enabled_features = [*world.space.enabled_features, "events.hackathons"]
+    world.space.save(update_fields=["enabled_features"])
     team, _, outgoing = led(world)
     envelope = SimpleNamespace(event="team_leadership_transferred", recipient_id=world.owner.pk,
                                source_id=team.pk, makerspace_id=world.space.pk, context={"event_id": team.event_id})

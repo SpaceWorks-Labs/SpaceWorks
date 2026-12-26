@@ -201,7 +201,7 @@ def test_maintenance_refuses_disabled_admission_without_writing(hackathon_world,
 def test_admission_sweep_task_expires_due_offer_without_logging_failure(hackathon_world, caplog):
     w = hackathon_world
     offer = submitted(w)
-    set_rsvp_deadline(offer, days=-1)
+    set_rsvp_deadline(offer, days=-1 / 1440)  # just now: an offer nobody swept for longer is renewed first (2316)
 
     with caplog.at_level(logging.ERROR, logger="apps.events.tasks_programme"):
         processed = sweep_admission_deadlines_task()

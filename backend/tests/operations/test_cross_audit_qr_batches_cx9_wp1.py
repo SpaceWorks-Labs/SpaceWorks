@@ -87,8 +87,8 @@ def test_batch_methods_have_exact_role_authority_and_no_denied_effect(native, op
                 if operation == "item" else client.get(target_url))
     allowed = bool(set(slug.split("+")) & {"space_manager", "inventory_manager"})
     if not allowed:
-        # 733 conceals batch IDs from web members. 734/1231 retain the native member's route-level 403.
-        conceals_batch = slug == "member" and not native and operation in {"detail", "item", "download"}
+        # 733/1080: a web member gets the uniform 404 on batch and space IDs. 734/1231 retain the native member's 403.
+        conceals_batch = slug == "member" and not native
         with no_domain_writes():
             response = call(url)
             if conceals_batch:

@@ -97,9 +97,9 @@ def test_transfer_methods_distinguish_inventory_read_edit_and_platform_authority
                 missing_pk = row.pk + 100_000
                 assert not StockTransfer.objects.filter(pk=missing_pk).exists()
                 missing = client.get(reverse("stock-transfer-detail", args=[missing_pk]), format="json")
-        # 733 conceals the object for web members. 734/1231 retain the uniform native member 403.
+        # 733/1080: a web member gets the uniform 404. 734/1231 retain the uniform native member 403.
         # 593 governs staff with standing who lack the action.
-        expected = (404, "not_found") if member_detail and not native else (403, "permission_denied")
+        expected = (404, "not_found") if slug == "member" and not native else (403, "permission_denied")
         assert response_pair(response) == expected
         if member_detail:
             assert response_pair(missing) == expected

@@ -7,9 +7,11 @@ With every module on and ONLY that capability (plus whatever requires it) off, t
 import pytest
 
 from apps.makerspaces.capabilities import FEATURES
+from apps.makerspaces.models import MakerspaceMembership
 from tests.modules.switch_matrix_helpers import (
     LIVE_FEATURES, MODULE_KEYS, case_id, feature_cases, fill, live_space, probe, root_client, route_map,
 )
+from tests.return_helpers import authenticated_client, make_user
 
 pytestmark = pytest.mark.django_db
 CASES = feature_cases(1, 2)
@@ -33,6 +35,10 @@ def test_capability_off_refuses_the_route_and_on_restores_it(case):
     assert key in LIVE_FEATURES
     space = live_space("sx-fcase", MODULE_KEYS, features=set(LIVE_FEATURES) - off_set)
     url = fill(route[1], space)
+    if key == "membership.self_export":  # decision 2362: only the person's own membership opens their export
+        owner = make_user("sx-own-data")
+        MakerspaceMembership.objects.create(user=owner, makerspace=space, role="custom")
+        client = authenticated_client(owner)
     status, code, named = probe(client, route[0], url)
     assert (status, code) == (404, "feature_disabled") and named in off_set, (route, status, code, named)
     space.enabled_features = sorted(set(space.enabled_features) | off_set)

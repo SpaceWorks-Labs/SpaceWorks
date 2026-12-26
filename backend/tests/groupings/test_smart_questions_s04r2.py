@@ -24,18 +24,15 @@ def test_only_questions_a_rule_can_match_are_listed():
 
 @pytest.mark.django_db
 def test_a_member_manager_reads_them_and_other_staff_do_not():
-    from apps.accounts import rbac
-    from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
+    from tests.return_helpers import make_member
     space, other = live_space("sq-space", MODULE_KEYS), live_space("sq-other", MODULE_KEYS)
     boss = make_staff(space, username="sq-boss")
     policy = settings_for(space)
     policy.application_schema = SCHEMA
     policy.save()
-    role = MakerspaceRole.objects.create(makerspace=space, name="Members desk", slug="sq-desk", granted_actions=[rbac.Action.MANAGE_MEMBERS])
-    desk = make_staff(space, username="sq-desk")
-    MakerspaceMembership.staff_tracks.filter(user=desk).update(assigned_role=role, role="custom")
+    desk = make_member("sq-desk", space, "inventory_manager")  # fixed roles: no member-management action
     path = reverse("admin-smart-questions", args=[space.pk])
     assert [row["id"] for row in authenticated_client(boss).get(path).json()] == ["q_trade"]
-    assert [row["label"] for row in authenticated_client(desk).get(path).json()] == ["Your trade"]
+    assert authenticated_client(desk).get(path).status_code == 403
     assert authenticated_client(desk).get(reverse("admin-membership-admission", args=[space.pk])).status_code == 403
     assert authenticated_client(make_staff(other, username="sq-away")).get(path).status_code == 404

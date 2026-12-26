@@ -99,7 +99,7 @@ def test_source_projection_uses_lane_e_raw_guard_and_never_decrypts():
             "apps.encryption.crypto.decrypt_with_key_loader",
             "apps.encryption.services.get_dek",
             "apps.encryption.services.unwrap_dek",
-            "apps.encryption.mappers.decrypt_with_key_loader",
+            "apps.encryption.look_alikes.decrypt_with_key_loader",
             "apps.encryption.mappers.get_dek",
         )
         with ExitStack() as stack:

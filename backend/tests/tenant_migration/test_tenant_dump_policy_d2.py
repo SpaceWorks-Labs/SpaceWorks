@@ -103,7 +103,7 @@ def test_sanitization_preserves_encrypted_raw_digest_without_dek_access():
             "apps.encryption.crypto.decrypt_with_key_loader",
             "apps.encryption.services.get_dek",
             "apps.encryption.services.unwrap_dek",
-            "apps.encryption.mappers.decrypt_with_key_loader",
+            "apps.encryption.look_alikes.decrypt_with_key_loader",
             "apps.encryption.mappers.get_dek",
         )
         with ExitStack() as stack, no_decrypt_guard():

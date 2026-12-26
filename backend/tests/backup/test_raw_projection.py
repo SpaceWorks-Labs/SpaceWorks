@@ -14,7 +14,7 @@ from apps.backup.raw_projection import (
     no_decrypt_guard, raw_records,
 )
 from apps.backup.tenant_projection import project_raw_dataset
-from apps.encryption import crypto, mappers, services
+from apps.encryption import crypto, look_alikes, mappers, services
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace
 from tests.encryption.conftest import enabled_encryption
@@ -105,7 +105,7 @@ def test_encrypted_tenant_projection_never_loads_a_dek_and_emits_ciphertext(tmp_
             "apps.encryption.crypto.decrypt_with_key_loader",
             "apps.encryption.services.get_dek",
             "apps.encryption.services.unwrap_dek",
-            "apps.encryption.mappers.decrypt_with_key_loader",
+            "apps.encryption.look_alikes.decrypt_with_key_loader",
             "apps.encryption.mappers.get_dek",
         )
         with ExitStack() as stack:
@@ -157,7 +157,7 @@ def test_guard_patches_defining_functions_mapper_aliases_and_legacy_paths():
         ),
         lambda: services.get_dek(1, 1),
         lambda: services.unwrap_dek(None),
-        lambda: mappers.decrypt_with_key_loader(
+        lambda: look_alikes.decrypt_with_key_loader(
             "value",
             makerspace_id=1,
             table="t",

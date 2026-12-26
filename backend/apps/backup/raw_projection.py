@@ -14,7 +14,7 @@ from django.db.models import Q
 from django.db.models.fields.composite import CompositePrimaryKey
 from django.utils.encoding import is_protected_type
 
-from apps.encryption import crypto, mappers, services
+from apps.encryption import crypto, look_alikes, mappers, services
 from apps.encryption.registry import field_for
 
 
@@ -192,8 +192,8 @@ def no_decrypt_guard():
                     (crypto, "decrypt_with_key_loader", "decrypt_with_key_loader"),
                     (services, "get_dek", "get_dek"),
                     (services, "unwrap_dek", "unwrap_dek"),
-                    # Patch the names captured by ``from ... import`` in mappers too.
-                    (mappers, "decrypt_with_key_loader", "mappers.decrypt_with_key_loader"),
+                    # Patch the names captured by ``from ... import`` in the model readers too.
+                    (look_alikes, "decrypt_with_key_loader", "look_alikes.decrypt_with_key_loader"),
                     (mappers, "get_dek", "mappers.get_dek"),
                     (serializers, "serialize", "Django serialization"),
                     (tenant_projection, "project_dataset", "legacy project_dataset"),

@@ -2,11 +2,13 @@
 from pathlib import PurePath
 from unicodedata import normalize
 from urllib.parse import quote
+from django.db import transaction
 from django.http import HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.accounts.models import User
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.private_upload_transport import ObjectLocator, resolve_range, stream_private, bounded_not_after, PrivateTransportError
 from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
@@ -76,7 +78,8 @@ def response(*, request, makerspace_id, asset_id, storage=None):
     bucket_name = asset_bucket(row.pk)
     storage = storage or FinanceStorage(bucket_name=bucket_name)
     # Audit is a write with the same source boundary, even for GET and HEAD.
-    with boundary_tenant_write(makerspace_id):
+    with boundary_tenant_write(makerspace_id), transaction.atomic():
+        lock_makerspaces((row.makerspace_id,), role="write")
         authorized(request, makerspace_id=makerspace_id, asset_id=asset_id)
         record(request.user, "finance.attachment.opened", makerspace=row.makerspace, target=row,
                meta={"asset_id": row.pk, "purpose": PURPOSES[row.purpose].value, "generation": row.generation})

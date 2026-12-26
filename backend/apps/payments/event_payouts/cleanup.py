@@ -53,7 +53,7 @@ def delete_one(cleanup_id, *, storage=None):
         from .attachment_workflow import mark_deleted_locked
         try:
             if FinanceAttachment.objects.filter(pk=row.asset_id, state__in=("expired", "deleting")).exists():
-                with locked_asset(row.asset_id) as (asset, obligation):
+                with locked_asset(row.asset_id, retention=True) as (asset, obligation):
                     mark_deleted_locked(asset, now=timezone.now(), cleanup_id=row.pk)
         except Exception:
             pass

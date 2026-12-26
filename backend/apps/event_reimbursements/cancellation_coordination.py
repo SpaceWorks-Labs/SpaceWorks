@@ -26,7 +26,7 @@ class CancellationPrefix:
     reservation: object = None
 
     def lock_before_obligation(self, *, request, seed):
-        space = lock_makerspace(seed.makerspace_id, role="lock_only")
+        space = lock_makerspace(seed.makerspace_id, role="write")
         tenants = (space.pk,)
         if self.series_id:
             lock_domain_parent(tenants, EventSeries.objects.all(), role="lock_only").get(pk=self.series_id)

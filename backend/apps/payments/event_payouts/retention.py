@@ -8,7 +8,7 @@ from .worker_boundary import locked_asset, locked_obligation
 
 def expire_asset(asset_id, *, now=None):
     now = now or timezone.now()
-    with locked_asset(asset_id) as (row, obligation):
+    with locked_asset(asset_id, retention=True) as (row, obligation):
         abandoned = row.attached_at is None and row.created_at + timedelta(hours=24) <= now
         if not abandoned and (row.expires_at is None or row.expires_at > now):
             return False
@@ -20,7 +20,7 @@ def purge_payees(obligation_id, *, now=None):
     from .eligibility_workflow import retention_held
     from .queries import paid
     now, count = now or timezone.now(), 0
-    with locked_obligation(obligation_id) as obligation:
+    with locked_obligation(obligation_id, retention=True) as obligation:
         from .annual_review import mark_locked
         mark_locked(obligation, now=now)
         if retention_held(obligation):

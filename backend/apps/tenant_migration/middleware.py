@@ -9,11 +9,9 @@ from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.origin_scope_routes import authoritative_route_resolution
 from apps.makerspaces.servability import servable_queryset
 from apps.space_controls.errors import SpaceSuspended
+from apps.space_controls.personal_rights import refusal_detail
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
-from apps.tenant_migration.gate_locks import (
-    shared_boundary,
-    unscoped_writer_shared_boundary,
-)
+from apps.tenant_migration.gate_locks import shared_boundary, unscoped_writer_shared_boundary
 from apps.tenant_migration.gate_policy import HTTP_EXEMPTIONS, PROVIDER_INGRESS_ROUTES
 from apps.tenant_migration.gate_policy_http import SELF_LOCKING_HTTP_ROUTES
 from apps.tenant_migration.gate_runtime import has_tenant_lock_key
@@ -165,7 +163,7 @@ class SourceMigrationGateMiddleware:
             if match is not None and exception.code == SourceMigrationGateClosed.code:
                 targets, recognized = authoritative_route_resolution(request)
                 exception = _lifecycle_refusal(exception, _makerspace_ids(request, match, targets, recognized))
-            return _locked_response(exception)
+            return _locked_response(exception, getattr(match, "view_name", ""))
         except SourceMigrationGateUnavailable as exc:
             return _unavailable_response(exc)
 
@@ -195,7 +193,8 @@ def _api_refusal(request, match, targets, exc, *, original=None):
     from apps.tenant_migration.locked_request import locked_api_response
 
     try:
-        return locked_api_response(request, match, targets, exc, _lock_payload(exc) if exc else None, original=original)
+        return locked_api_response(request, match, targets, exc, _lock_payload(exc, match.view_name) if exc else None,
+                                   original=original)
     except SourceMigrationGateUnavailable as unavailable:
         return _unavailable_response(unavailable)
 
@@ -285,15 +284,15 @@ def _public_identifier_makerspace_id(identifier):
         return None
 
 
-def _lock_payload(exc):
-    payload = {"detail": str(exc), "code": exc.code}
+def _lock_payload(exc, view_name=""):
+    payload = {"detail": refusal_detail(exc, view_name), "code": exc.code}
     if getattr(exc, "purpose", None):
         payload["purpose"] = exc.purpose
     return payload
 
 
-def _locked_response(exc):
-    return JsonResponse(_lock_payload(exc), status=423)
+def _locked_response(exc, view_name=""):
+    return JsonResponse(_lock_payload(exc, view_name), status=423)
 
 
 def _unavailable_response(exc):

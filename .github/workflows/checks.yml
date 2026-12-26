@@ -68,8 +68,9 @@ jobs:
           set -uo pipefail
           npx tsc -b > "$RUNNER_TEMP/tsc.log" 2>&1 & tsc=$!
           npm run lint > "$RUNNER_TEMP/lint.log" 2>&1 & lint=$!
-          wait "$tsc"; tsc_status=$?
-          wait "$lint"; lint_status=$?
+          # `|| x=$?`: the step shell runs with -e, so a bare failing wait would end it before the logs print.
+          tsc_status=0; wait "$tsc" || tsc_status=$?
+          lint_status=0; wait "$lint" || lint_status=$?
           echo "::group::tsc -b (exit $tsc_status)"; cat "$RUNNER_TEMP/tsc.log"; echo "::endgroup::"
           echo "::group::eslint (exit $lint_status)"; cat "$RUNNER_TEMP/lint.log"; echo "::endgroup::"
           ((tsc_status == 0 && lint_status == 0))

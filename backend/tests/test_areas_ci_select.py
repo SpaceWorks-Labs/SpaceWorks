@@ -132,6 +132,7 @@ def test_shared_code_and_the_test_setup_mean_the_full_run(path):
     (["frontend/package.json"], ["ALL"]),
     (["frontend/vite.config.ts"], ["ALL"]),
     (["frontend/src/test/setup.ts"], ["ALL"]),
+    (["frontend/src/assets/illustrations/box.svg"], ["ALL"]),
     (["backend/apps/events/services.py"], []),
 ])
 def test_web_inputs_for_shared_config_and_backend_only_changes(changed, expected):

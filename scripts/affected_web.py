@@ -57,6 +57,9 @@ def frontend(changed: list[str], root: Path = REPO / "frontend") -> list[str]:
     if any(f.startswith("frontend/src/") and WEB_SOURCE.match(f) and ".test." not in f
            and not (root / f[len("frontend/"):]).is_file() for f in changed):
         return ["ALL"]
+    # A picture or font has no import graph that vitest follows; tests read those folders.
+    if any(f.startswith("frontend/src/") and not WEB_SOURCE.match(f) for f in changed):
+        return ["ALL"]
     inputs = {f[len("frontend/"):] for f in changed
               if WEB_SOURCE.match(f) and (root / f[len("frontend/"):]).is_file()}
     # Everything else may be read by a web test: backend fixtures, documentation, deploy files.

@@ -10,7 +10,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.audit import services as audit
-from apps.makerspaces.limits_usage import add_storage, free_storage
+from apps.makerspaces import limits_usage
 from apps.makerspaces.purge_object_receipts import record_released_files
 
 from .holders import spec_for
@@ -204,12 +204,12 @@ def run(cutout_id):
     try:
         if _live(row.pk, attempt=row.attempts) is None:
             return None
-        add_storage(space, len(png))
+        limits_usage.add_storage(space, len(png))
         charged = True
         put_bytes(key, png, "image/png")
     except Exception:
         if charged:
-            free_storage(space, len(png))
+            limits_usage.free_storage(space, len(png))
             delete_quietly(key)
         logger.warning("cutout_store_failed")
         return _fail(row, "storage_unavailable")
@@ -218,7 +218,7 @@ def run(cutout_id):
         card = getattr(fresh, kind) if fresh else None
         if fresh is None or card is None or fresh.source_key != _current_key(kind, card):
             record_released_files(key)
-            transaction.on_commit(lambda: (delete_quietly(key), free_storage(space, len(png))))
+            transaction.on_commit(lambda: (delete_quietly(key), limits_usage.free_storage(space, len(png))))
             return None
         fresh.state, fresh.cutout_key, fresh.content_type = CardPhotoCutout.State.DONE, key, "image/png"
         fresh.size_bytes, fresh.width, fresh.height = len(png), width, height
@@ -281,7 +281,7 @@ def release_deleted(instance, **_kwargs):
         from apps.makerspaces.models import Makerspace
         delete_quietly(key)
         if space := Makerspace.objects.filter(pk=space_id).first():
-            free_storage(space, size)
+            limits_usage.free_storage(space, size)
     transaction.on_commit(_release)
 
 def resume_stuck(limit=50):

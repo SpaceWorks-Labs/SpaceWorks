@@ -9,11 +9,11 @@ actor/tenant-bound ``*Receipt`` row:
 * ``EventPayoutCommandReceipt`` of ``payee.file.create`` stores ``asset_id`` and replays the documented
   ``FileCreated`` response (asset_id, generation, state, transient presign ``upload``).
 * ``PayoutExportBatch`` is the durable receipt of ``export.create`` (``exports.create``): a replay answers the
-  stored batch identity ``{id, expires_at}``; ``MaskedPayoutBatchDetail.preview`` is documented optional.
+  stored batch identity ``{id, expires_at, allowed_actions}``; ``MaskedPayoutBatchDetail.preview`` is documented optional.
 """
 from django.utils.dateparse import parse_datetime
 
-BATCH_REPLAY = {"id", "expires_at"}
+BATCH_REPLAY = {"id", "expires_at", "allowed_actions"}
 FILE_CREATED = {"asset_id", "generation", "state", "upload"}
 
 

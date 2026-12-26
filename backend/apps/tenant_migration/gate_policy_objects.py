@@ -1,7 +1,9 @@
 """Explicit source-gate objects participation declarations."""
 
 LIFECYCLE_EXEMPTIONS = {
-    "apps.encryption.services.rotate_dek": "DEK rotation is expressly excluded from source quiescence.",
+    "apps.encryption.services.rotate_dek": (
+        "DEK rotation does not join source quiescence itself: the console holds the gate (encryption/rotation_gate)."
+    ),
     "apps.encryption.services.disable_dek": "DEK lifecycle is expressly excluded from source quiescence.",
     "apps.encryption.services.rewrap_dek": "DEK rotation is expressly excluded from source quiescence.",
     "apps.makerspaces.lifecycle_purge.purge": "Tenant purge is expressly excluded from source quiescence.",

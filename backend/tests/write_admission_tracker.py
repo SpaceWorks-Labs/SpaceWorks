@@ -99,7 +99,7 @@ PRODUCTION_ALLOWLIST = {
         "Records the invitation that securing an account ended in the same locked transaction.",
     **{
         ("accounts/security_not_me_links.py", "_revoke", "UPDATE", table):
-            "Securing an account ends what it left behind. A space being moved may refuse: logged, and that row stays."
+            "Securing an account ends what it left behind, row by row; a refused one is kept dead by security_not_me_left."
         for table in (
             "events_membercalendarfeed", "events_personalcalendarfeed", "bookings_bookingcalendarfeed",
             "maintenance_maintenancecalendarfeed", "notifications_browseralertsubscription",
@@ -175,6 +175,21 @@ PRODUCTION_ALLOWLIST = {
              "A download of a space archive is recorded whatever state the space is in."),
             ("data_export/subject_services.py", "record_failure", "INSERT", AUDIT_TABLE,
              "A person's own export works in a paused space (decision 2365), so its failure is recorded there."),
+        )
+    },
+    **{
+        (path, function, operation, table): (
+            "A superadmin replaces a key also in a suspended, archived or paused space; encryption/rotation_gate "
+            "holds the source gate and refuses it during a copy.")
+        for path, function, operation, table in (
+            ("encryption/rotation.py", "start_dek_rotation", "UPDATE", "encryption_makerspaceencryptionkey"),
+            ("encryption/rotation.py", "start_dek_rotation", "INSERT", "encryption_makerspaceencryptionkey"),
+            ("encryption/rotation.py", "start_dek_rotation", "INSERT", "encryption_keyrotationjob"),
+            ("encryption/rotation.py", "start_dek_rotation", "INSERT", AUDIT_TABLE),
+            ("encryption/rotation.py", "start_search_key_rotation", "INSERT", "encryption_makerspacesearchkey"),
+            ("encryption/rotation.py", "start_search_key_rotation", "INSERT", "encryption_keyrotationjob"),
+            ("encryption/rotation.py", "start_search_key_rotation", "INSERT", AUDIT_TABLE),
+            ("encryption/key_notifications.py", "notify", "INSERT", "notifications_notification"),
         )
     },
     ("encryption/signals.py", "remove_deleted_source_indexes", "DELETE", "encryption_piiblindindex"):

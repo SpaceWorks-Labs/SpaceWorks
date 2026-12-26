@@ -32,6 +32,8 @@ def _world(state="published"):
     event.save(update_fields=["starts_at", "ends_at"])
     role.availability = [{"starts_at": event.starts_at.isoformat(), "ends_at": event.ends_at.isoformat()}]
     role.save(update_fields=["availability"])
+    # The mentor profile holds its own copy of the windows, which must lie inside the moved event.
+    model("MentorProfile").objects.filter(assignment=role).update(availability=role.availability)
     help_.expires_at, help_.state = now + timedelta(hours=1), "open"
     help_.save(update_fields=["expires_at", "state"])
     return space, client, rows, event, help_, role

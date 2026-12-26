@@ -40,7 +40,12 @@ def assert_rejection(call, status, code, count=1):
 def assert_root(serializer, value):
     with pytest.raises(ERRORS) as failure:
         serializer.to_internal_value(value)
-    assert_error(failure.value, rejection_contract(serializer))
+    status, expected, wire_code = rejection_contract(serializer)
+    if isinstance(value, str) and inherits(serializer, "apps.devices.serializers_input.StorableSerializer"):
+        # The storage check of the device serializers reports its refusal of the text beside the wrong type.
+        expected += (("max_length",) if len(value) > 1_000_000 else ()) + (
+            ("null_characters_not_allowed",) if "\x00" in value else ())
+    assert_error(failure.value, (status, expected, wire_code))
 
 
 def roots(operation, schemas):

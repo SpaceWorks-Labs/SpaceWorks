@@ -73,6 +73,8 @@ class Standing:
     open: Decimal = ZERO
     #: Marked settled and not entered as a refund since (that refund is the same money).
     settled: Decimal = ZERO
+    #: Refunded by hand against an item: price-drop money like the other two (decision 2377).
+    closed: Decimal = ZERO
 
 
 def replay(rows, refunds):
@@ -84,7 +86,7 @@ def replay(rows, refunds):
     the settled amount. Refund cases, price drops and other lines of an order close nothing."""
     events = [(row.created_at, row.action, Decimal(row.meta.get("amount") or 0)) for row in rows]
     events += [(when, "refund", amount) for when, amount in refunds]
-    owed = settled = unmatched = matched = ZERO
+    owed = settled = unmatched = matched = closed = ZERO
     for _when, kind, amount in sorted(events, key=lambda event: event[0]):
         if kind == RECORDED:
             owed += amount
@@ -94,8 +96,9 @@ def replay(rows, refunds):
         else:
             same = min(amount, unmatched)
             unmatched, matched, amount = unmatched - same, matched + same, amount - same
+            closed += same + min(amount, owed)
         owed -= min(amount, owed)
-    return Standing(open=owed, settled=settled - matched)
+    return Standing(open=owed, settled=settled - matched, closed=closed)
 
 
 def place_refunds(payment, seat=None):
@@ -176,7 +179,7 @@ def settle(actor, makerspace, registration_id, payment_id, amount=None):
     saw: when it no longer is what is owed, nothing is settled."""
     from apps.core.lock_order import lock_makerspaces
 
-    lock_makerspaces([makerspace.pk], role="write")
+    lock_makerspaces([makerspace.pk], role="write", serialize=True)  # one settle at a time reads what is owed
     item = next((row for row in open_items(makerspace.pk)
                  if (row["registration_id"], row["payment_id"]) == (registration_id, payment_id)), None)
     if item is None:

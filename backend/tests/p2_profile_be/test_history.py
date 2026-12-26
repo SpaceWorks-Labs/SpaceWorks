@@ -28,7 +28,7 @@ def test_hosted_spoke_attended_badges_deduplicate_collaborative_event(published,
     assert event_history(published)[0]["badge"] == "ATTENDED"
     response = public_get("events")
     assert response.status_code == 200 and response.data["count"] == 1
-    assert set(response.data["results"][0]) == {"title", "starts_at", "ends_at", "badge", "host"}
+    assert set(response.data["results"][0]) == {"title", "starts_at", "ends_at", "badge", "host", "timezone_name"}
 
 
 def test_host_grant_is_personal_and_live(published, moment, other_user):

@@ -28,11 +28,12 @@ def _assessed(payment):
 
 
 def _paid_for_a_later_job(job):
-    """Whether a later re-run on the same charge is still open or was finished: the money pays for that one."""
+    """Whether a later re-run on the same charge is still open or was finished: the money pays for that one.
+    A re-run without `prepay` is charged by itself, so it says nothing about this charge."""
     Status = MachineServiceRequest.Status
     root = job.reprint_of_id or job.pk
     return MachineServiceRequest.objects.filter(
-        Q(pk=root) | Q(reprint_of_id=root), makerspace_id=job.makerspace_id, pk__gt=job.pk,
+        Q(pk=root) | Q(reprint_of_id=root), makerspace_id=job.makerspace_id, pk__gt=job.pk, prepay=True,
     ).exclude(status__in=(Status.CANCELLED, Status.REJECTED, Status.FAILED)).exists()
 
 

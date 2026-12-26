@@ -68,6 +68,14 @@ def test_a_charge_that_pays_for_a_later_re_run_opens_no_case(world):
     assert _steps() == []
 
 
+def test_only_a_re_run_that_the_same_charge_pays_for_counts(monkeypatch):
+    asked = {}
+    monkeypatch.setattr(job_refund_sweep.MachineServiceRequest, "objects", NS(
+        filter=lambda *_a, **found: asked.update(found) or _Rows()))
+    assert job_refund_sweep._paid_for_a_later_job(NS(pk=5, makerspace_id=1, reprint_of_id=3)) is False
+    assert (asked["prepay"], asked["pk__gt"], asked["makerspace_id"]) == (True, 5, 1)
+
+
 @pytest.mark.parametrize(("status", "previous", "found"), [
     ("pending", "accepted", 1), ("pending", "in_progress", 0), ("paid_online", "in_progress", 1),
     ("waived", "accepted", 0), ("canceled", "accepted", 0)])

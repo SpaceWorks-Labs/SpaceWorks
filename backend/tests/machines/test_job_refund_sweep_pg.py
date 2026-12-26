@@ -44,10 +44,11 @@ def test_the_sweep_opens_the_missed_case_once(monkeypatch, by_owner):
     assert RefundCase.objects.filter(payment=payment).count() == 1
 
 
-@pytest.mark.parametrize(("later", "cases"), [("completed", 0), ("in_progress", 0), ("cancelled", 1), (None, 1)])
-def test_a_stopped_re_run_opens_no_case_when_a_later_one_uses_the_money(monkeypatch, later, cases):
+@pytest.mark.parametrize(("later", "prepay", "cases"), [
+    ("completed", True, 0), ("in_progress", True, 0), ("cancelled", True, 1), (None, True, 1), ("completed", False, 1)])
+def test_a_stopped_re_run_opens_no_case_when_a_later_one_uses_the_money(monkeypatch, later, prepay, cases):
     monkeypatch.setattr(refund_case_sweeper, "deploy_watermark", lambda: timezone.now() - timedelta(days=30))
-    w = world(f"job-rerun-{later}".lower())
+    w = world(f"job-rerun-{later}-{prepay}".lower().replace("_", "-"))
     features(w.space, ("machines.job_requests", "charges.enabled", "charges.machines"))
     rows = MachineServiceRequest.objects
     root = job(w)
@@ -64,7 +65,7 @@ def test_a_stopped_re_run_opens_no_case_when_a_later_one_uses_the_money(monkeypa
     monkeypatch.setattr(job_refunds, "refund_stopped_job", real)
     if later:
         third = job(w, "Third try", member=root.member)
-        rows.filter(pk=third.pk).update(prepay=True, reprint_of=root, status=later)
+        rows.filter(pk=third.pk).update(prepay=prepay, reprint_of=root, status=later)
 
     refund_case_sweeper.rebuild_missed_refund_cases(makerspace_id=w.space.pk)
 

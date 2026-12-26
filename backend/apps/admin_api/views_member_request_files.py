@@ -4,6 +4,7 @@ Same authority chain as every other action on a request: it must be visible thro
 inside the actor's unit scope (404 outside it), the membership module on, and the file must belong to THIS request and
 be attached. The answer is a short-lived signed URL, never the bytes; every open is audited (question key only).
 """
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
@@ -13,6 +14,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import ERRORS, _makerspace
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.evidence import storage
 from apps.evidence.responses import storage_unavailable_response
 from apps.makerspaces import application_files_serve as serve
@@ -42,6 +44,8 @@ class AdminRequestFileView(APIView):
             link = serve.signed_link(row)
         except storage.StorageUnavailable:
             return storage_unavailable_response()
-        audit.record(request.user, "membership.application_file_viewed", makerspace=makerspace, target=item,
-                     meta={"question": row.question_id})
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
+            audit.record(request.user, "membership.application_file_viewed", makerspace=makerspace, target=item,
+                         meta={"question": row.question_id})
         return Response(link)

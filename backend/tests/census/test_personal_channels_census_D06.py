@@ -1,6 +1,7 @@
 """Personal transports return exact provider outcomes; ORM access is forbidden."""
 from types import SimpleNamespace
 from unittest.mock import Mock
+from urllib.error import URLError
 from urllib.request import Request
 
 import pytest
@@ -46,7 +47,8 @@ def test_telegram_transport_failure(site, method, fault, monkeypatch, caplog):
     code = {"timeout": "timeout", "connection": "unavailable", "http_503": "unavailable",
             "malformed": "provider_error" if method == "getMe" else "timeout"}[fault]
     retryable = fault != "malformed" or method != "getMe"
-    ambiguous = method != "getMe"
+    # "connection" here is a REFUSED connection: nothing left this server, so a send is retried, not held (52b24946b).
+    ambiguous = method != "getMe" and fault != "connection"
     _assert_result(result, code, retryable, ambiguous)
     assert data is None
     send.assert_called_once()
@@ -54,6 +56,16 @@ def test_telegram_transport_failure(site, method, fault, monkeypatch, caplog):
     if fault == "malformed":
         assert reply.closed is True
     _assert_diagnostic(caplog, code)
+
+
+@pytest.mark.parametrize("method", ("sendMessage", "sendDocument"))
+def test_telegram_connection_lost_mid_send_stays_ambiguous(method, monkeypatch):
+    lost = Mock(side_effect=URLError(ConnectionResetError("reset")))
+    monkeypatch.setattr(telegram.request, "urlopen", lost)
+    monkeypatch.setattr(telegram.request, "build_opener", Mock(return_value=Mock(open=lost)))
+    payload = {"chat_id": "123", "text" if method == "sendMessage" else "caption": "Test"}
+    result, _data = telegram.call("123:token", method, payload, filename="test.pdf", pdf_bytes=b"%PDF-1.4\n")
+    _assert_result(result, "unavailable", True, True)
 
 
 @pytest.mark.parametrize("site", sites_for("chat_api"), ids=site_id)

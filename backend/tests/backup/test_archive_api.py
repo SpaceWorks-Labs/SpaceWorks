@@ -113,3 +113,23 @@ def test_archive_download_token_is_bound_short_lived_and_single_use(monkeypatch)
     assert issue.data["purge_warning"] == ARCHIVE_PURGE_WARNING
     assert APIClient().get(path).status_code == 200
     assert APIClient().get(path).status_code == 404
+
+
+def test_a_paused_space_backup_can_still_be_downloaded():
+    """Review G2-3: a paused space is backed up, so the file must be reachable."""
+    import hashlib
+
+    from apps.backup.services_access import consume_download_token
+    from apps.makerspaces.models import Makerspace
+
+    admin = User.objects.create_superuser(username="paused-download", password="secret")
+    space = Makerspace.objects.create(name="Paused backup", slug="paused-backup")
+    archive = BackupArchive.objects.create(
+        scope=BackupArchive.Scope.MAKERSPACE, makerspace=space, requested_by=admin,
+        status=BackupArchive.Status.AVAILABLE, object_key="backup-archives/makerspace/paused.tar.age",
+        age_encrypted=True, expires_at=timezone.now() + timedelta(days=1),
+        download_token_digest=hashlib.sha256(b"raw-token").hexdigest(),
+        download_token_expires_at=timezone.now() + timedelta(minutes=5),
+    )
+    Makerspace.objects.filter(pk=space.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+    assert consume_download_token(archive.pk, "raw-token").download_token_consumed_at is not None

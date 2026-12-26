@@ -25,6 +25,7 @@ from apps.backup.models import (
 )
 from apps.backup.restore_services import TERMINAL_RESTORE_STAGES
 from apps.backup.retention import is_usable, superseded_archives
+from apps.space_controls.write_policy import BOTH, permitted
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 
 
@@ -69,7 +70,8 @@ def _claim_download(archive_id, raw, opener):
     archive = query.first()
     _validate_token(archive, expected, timezone.now())
     gate = http_boundary_tenant_write(archive.makerspace_id) if archive.makerspace_id else nullcontext()
-    with gate, transaction.atomic():
+    # A paused or read-only space is still backed up, so its backup can be fetched; a copy or move still refuses.
+    with permitted(BOTH), gate, transaction.atomic():
         lock_makerspaces((archive.makerspace_id,), role="lock_only")
         archive = query.select_for_update().first()
         now = timezone.now()

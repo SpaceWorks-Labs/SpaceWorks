@@ -1,5 +1,6 @@
 """Category admin serializer, split out of serializers_inventory_products.py (300-line ceiling)."""
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from django.utils.translation import gettext
 from rest_framework import serializers
@@ -45,9 +46,10 @@ class CategoryAdminSerializer(serializers.ModelSerializer):
         if provided_slug:
             slug = provided_slug
         elif self.instance is not None and self.instance.slug:
-            # PATCH that omits slug: keep the existing (possibly custom) slug
-            # instead of silently re-deriving it from the name.
-            slug = self.instance.slug
+            # PATCH that omits slug: the existing (possibly custom) one stays. It is not written back:
+            # this copy was read before the lock, and another edit may have changed it since.
+            attrs.pop("slug", None)
+            return attrs
         else:
             slug = slugify(name or "")
         if not slug:
@@ -73,7 +75,9 @@ class CategoryAdminSerializer(serializers.ModelSerializer):
         # same category is not overwritten by stale columns. The list annotation is carried over for the response.
         with transaction.atomic():
             lock_makerspaces((instance.makerspace_id,), role="write")
-            locked = Category.objects.select_for_update().get(pk=instance.pk)
+            locked = get_object_or_404(Category.objects.select_for_update(), pk=instance.pk)
+            if not (locked.slug or validated_data.get("slug")):
+                validated_data["slug"] = slugify(validated_data.get("name", locked.name))
             updated = super().update(locked, validated_data)
         updated.product_count = getattr(instance, "product_count", 0)
         return updated

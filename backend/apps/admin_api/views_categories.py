@@ -1,7 +1,6 @@
 from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
@@ -98,9 +97,6 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
             rbac.Action.EDIT_INVENTORY,
             serializer.instance.makerspace_id,
         )
-        # The instance was read before the lock and save() writes every column: take the row and read it again.
-        get_object_or_404(Category.objects.select_for_update(), pk=serializer.instance.pk)
-        serializer.instance.refresh_from_db()
         try:
             with transaction.atomic():
                 instance = serializer.save()

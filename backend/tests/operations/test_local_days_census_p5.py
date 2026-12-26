@@ -80,6 +80,35 @@ def test_term_ending_at_monday_midnight_belongs_to_the_week_before(monkeypatch, 
     assert [row["week_start"] for row in rows if row["terms_ending"]] == ["2026-10-26"]
 
 
+def _matches(q, **row):
+    """Evaluate a Q of ``starts_at``/``ends_at`` comparisons against one row."""
+    if not hasattr(q, "children"):
+        field, op = q[0].split("__")
+        return {"lt": row[field] < q[1], "gt": row[field] > q[1], "gte": row[field] >= q[1]}[op]
+    results = [_matches(child, **row) for child in q.children]
+    return (all if q.connector == "AND" else any)(results)
+
+
+@pytest.mark.parametrize("zone", ["Asia/Kolkata", "America/New_York", "Europe/London"])
+def test_an_event_without_a_length_at_midnight_is_in_the_month_it_starts(monkeypatch, zone):
+    from apps.makerspaces.local_time import local_day_bounds
+    from apps.presence import public_feed as module
+
+    seen = []
+    listed = MagicMock()
+    listed.return_value.filter.side_effect = lambda *args, **kwargs: seen.append(args) or MagicMock()
+    monkeypatch.setattr(module, "listed_events", listed)
+    monkeypatch.setattr(module, "module_enabled", lambda *_: True)
+    space, now = _space(zone), datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
+    midnight = local_day_bounds(space, date(2027, 1, 1))[0]
+    module.calendar_events(space, "2026-12", now=now)
+    module.calendar_events(space, "2027-01", now=now)
+    (december,), (january,) = seen
+    for month, at_midnight, ended_at_midnight in ((december, False, True), (january, True, False)):
+        assert _matches(month, starts_at=midnight, ends_at=midnight) is at_midnight
+        assert _matches(month, starts_at=midnight - timedelta(hours=2), ends_at=midnight) is ended_at_midnight
+
+
 def _allow_dashboard(monkeypatch):
     from apps.operations import dashboard_attention as module
 
@@ -107,7 +136,9 @@ def test_what_ended_at_local_midnight_is_not_today(monkeypatch, zone):
     space, now = _space(zone), datetime(2026, 11, 1, 15, 0, tzinfo=UTC)
     midnight = local_day_bounds(space, date(2026, 11, 1))[0]
     module.events(None, space, now)
-    assert events.filter.call_args.kwargs["ends_at__gt"] == midnight
+    today_events = events.filter.call_args.args[0]
+    assert not _matches(today_events, starts_at=midnight - timedelta(hours=4), ends_at=midnight)
+    assert _matches(today_events, starts_at=midnight, ends_at=midnight)
     module.bookings(None, space, now)
     today = bookings.filter.return_value.filter.call_args_list
     assert any(call.kwargs.get("ends_at__gt") == midnight for call in today)
@@ -153,22 +184,16 @@ def test_two_first_saves_of_event_money_settings_are_serialised(monkeypatch):
     assert taken == {"role": "write", "serialize": True}
 
 
-def test_category_edit_reads_the_row_again_under_its_lock(monkeypatch):
-    from apps.admin_api import views_categories as module
+@pytest.mark.parametrize("sent", [{"name": "Hand tools"}, {"name": "Hand tools", "slug": ""}])
+def test_category_edit_does_not_write_back_a_slug_it_was_not_sent(monkeypatch, sent):
+    from apps.admin_api import serializers_inventory_categories as module
 
-    order = []
-    monkeypatch.setattr(module, "lock_makerspaces", lambda *a, **k: order.append("space"))
-    monkeypatch.setattr(module, "require_action", lambda *_: None)
-    monkeypatch.setattr(module, "get_object_or_404", lambda *a, **k: order.append("row"))
-    monkeypatch.setattr(module.Category, "objects", MagicMock())
-    monkeypatch.setattr(module.transaction, "atomic", lambda: nullcontext())
-    monkeypatch.setattr(module.audit, "record", lambda *a, **k: None)
-    instance = SimpleNamespace(pk=3, makerspace_id=1, makerspace=None,
-                               refresh_from_db=lambda: order.append("reread"))
-    serializer = SimpleNamespace(instance=instance, save=lambda: order.append("save") or instance)
-    view = SimpleNamespace(request=SimpleNamespace(user=None))
-    module.CategoryDetailView.perform_update.__wrapped__(view, serializer)
-    assert order == ["space", "row", "reread", "save"]
+    manager = MagicMock()
+    manager.filter.return_value.exclude.return_value.exists.return_value = False
+    monkeypatch.setattr(module.Category, "objects", manager)
+    read_before_the_lock = SimpleNamespace(pk=3, makerspace_id=1, name="Tools", slug="tools")
+    serializer = SimpleNamespace(context={}, instance=read_before_the_lock)
+    assert module.CategoryAdminSerializer.validate(serializer, dict(sent)) == {"name": "Hand tools"}
 
 
 def test_offline_snapshot_reads_the_clock_after_the_lock(monkeypatch):
@@ -199,3 +224,34 @@ def test_offline_snapshot_reads_the_clock_after_the_lock(monkeypatch):
     monkeypatch.setattr(module, "sign", lambda _: ("k", "s"))
     assert module.build(None, 1)["version"] == int(clock[0].timestamp())
     assert cache.update_or_create.call_args.kwargs["defaults"]["issued_at"] == clock[0]
+
+
+@pytest.mark.parametrize("zone,made,day", [
+    ("Asia/Kolkata", datetime(2026, 12, 26, 20, 0, tzinfo=UTC), date(2026, 12, 27)),
+    ("America/New_York", datetime(2026, 11, 2, 4, 30, tzinfo=UTC), date(2026, 11, 1)),
+])
+def test_mailed_report_link_is_named_after_the_spaces_day(monkeypatch, zone, made, day):
+    from apps.integrations import delivery_content
+    from apps.operations import report_delivery_mail as module
+    from apps.operations import report_delivery_storage, report_schedule_reach, report_schedule_rules
+    from apps.operations import report_schedule_services
+
+    seen = []
+    monkeypatch.setattr(report_delivery_storage, "signed_download_url", lambda key, when: seen.append(when) or "url")
+    monkeypatch.setattr(delivery_content, "render", lambda *a, **k: None)
+    monkeypatch.setattr(report_schedule_reach, "reach_matches", lambda *_: True)
+    monkeypatch.setattr(report_schedule_rules, "recipient_emails", lambda *_: ["a@b.test"])
+    monkeypatch.setattr(report_schedule_services, "_skip_reason", lambda *_: "")
+    monkeypatch.setattr(module, "_title", lambda _: "Report")
+    monkeypatch.setattr(module, "override_for", lambda **_: nullcontext())
+    monkeypatch.setattr(module, "REPORT_REGISTRY", {})
+    space = _space(zone)
+    space.name = "Workshop"
+    schedule = SimpleNamespace(report_key="r", is_active=True, created_by=None, makerspace=space, format="csv")
+    manager = MagicMock()
+    manager.select_related.return_value.filter.return_value.exclude.return_value.first.return_value = (
+        SimpleNamespace(pk=1, object_key="k", created_at=made, schedule=schedule))
+    monkeypatch.setattr(module.ReportDelivery, "objects", manager)
+    log = SimpleNamespace(source_id=1, makerspace_id=1, to_email="a@b.test", subject="s")
+    assert module.prepare(log) is True
+    assert seen == [day]

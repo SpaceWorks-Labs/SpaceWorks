@@ -57,7 +57,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
     },
   });
   const toggle = useMutation({
-    mutationFn: (schedule: ReportSchedule) => updateSchedule(schedule.id, { is_active: !schedule.is_active }),
+    mutationFn: ({ id, input }: { id: number; input: Partial<ReportScheduleInput> & { is_active?: boolean } }) => updateSchedule(id, input),
     onSuccess: refresh,
   });
   const remove = useMutation({
@@ -93,6 +93,11 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
 
   const roomLimit = useUnitLimited(makerspaceId)
     ? t`Your role is limited to one unit, so you can't send reports to a chat room of the whole space.` : "";
+  /** What is posted to a room is the whole space's: only pausing the schedule and taking the room out stay open. */
+  const roomLocked = (schedule: ReportSchedule) => Boolean(roomLimit && schedule.destination);
+  const toggling = (schedule: ReportSchedule) => toggle.isPending && toggle.variables?.id === schedule.id;
+  const hasOtherRecipient = (schedule: ReportSchedule) =>
+    Boolean(schedule.recipient_emails.length || schedule.recipient_roles?.length || schedule.recipient_actions?.length);
 
   return (
     <Panel title={t`Scheduled reports`}>
@@ -125,7 +130,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               ) : withheldText(schedule.last_delivery?.download_withheld) ? (
                 <p className="text-xs text-muted">{withheldText(schedule.last_delivery?.download_withheld)}</p>
               ) : null}
-              {roomLimit && schedule.destination ? <p className="text-xs text-muted">{roomLimit}</p> : null}
+              {roomLocked(schedule) ? <p className="text-xs text-muted">{roomLimit}</p> : null}
               {schedule.blocked_reason ? <p className="text-xs text-ink">{pausedReasonText(schedule.blocked_reason)}</p> : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -134,11 +139,15 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               {schedule.can_take_over ? (
                 <button className="desk-button" type="button" onClick={() => { takeOver.reset(); setTakingOver(schedule); }}>{t`Take over`}</button>
               ) : null}
-              <button className="desk-button" type="button" disabled={(run.isPending && run.variables === schedule.id) || Boolean(roomLimit && schedule.destination)} onClick={() => run.mutate(schedule.id)}>{run.isPending && run.variables === schedule.id ? t`Running…` : t`Run now`}</button>
+              <button className="desk-button" type="button" disabled={(run.isPending && run.variables === schedule.id) || roomLocked(schedule)} onClick={() => run.mutate(schedule.id)}>{run.isPending && run.variables === schedule.id ? t`Running…` : t`Run now`}</button>
               <OverflowMenu label={t`Actions for ${ph({ title: title(schedule.report_key) })}`} actions={[
-                { label: t`Edit`, disabled: save.isPending, onClick: () => { save.reset(); setCreating(false); setEditing(schedule); } },
-                { label: schedule.is_active ? t`Pause` : t`Resume`, disabled: toggle.isPending && toggle.variables?.id === schedule.id,
-                  disabledReason: toggle.isPending && toggle.variables?.id === schedule.id ? t`Updating this schedule.` : undefined, onClick: () => toggle.mutate(schedule) },
+                { label: t`Edit`, disabled: save.isPending || roomLocked(schedule), disabledReason: roomLocked(schedule) ? roomLimit : undefined, onClick: () => { save.reset(); setCreating(false); setEditing(schedule); } },
+                { label: schedule.is_active ? t`Pause` : t`Resume`, disabled: toggling(schedule) || (roomLocked(schedule) && !schedule.is_active),
+                  disabledReason: toggling(schedule) ? t`Updating this schedule.` : roomLocked(schedule) && !schedule.is_active ? roomLimit : undefined,
+                  onClick: () => toggle.mutate({ id: schedule.id, input: { is_active: !schedule.is_active } }) },
+                ...(roomLocked(schedule) ? [{ label: t`Stop posting to the room`, disabled: toggling(schedule) || !hasOtherRecipient(schedule),
+                  disabledReason: hasOtherRecipient(schedule) ? undefined : t`Nobody else receives this report. Pause or delete the schedule instead.`,
+                  onClick: () => toggle.mutate({ id: schedule.id, input: { destination: null } }) }] : []),
                 { label: t`Delete`, tone: "danger", onClick: () => { remove.reset(); setDeleting(schedule); } },
               ]} />
             </div>

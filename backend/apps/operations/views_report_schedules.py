@@ -31,6 +31,8 @@ from apps.payments.payout_session import is_payout_report, require_full_session
 
 ROOM_RULE = ("Staff limited to one unit receive 403 unit_scope_forbids for a room (`destination`) they newly choose; "
              "e-mail, role and action recipients stay open to them.")
+ROOM_CHANGE_RULE = (" The same answer to every change of a schedule that has a room. Pausing it (`is_active: false`) and "
+                    "taking the room out (`destination: null`) stay open.")
 ERROR_RESPONSES = {
     400: OpenApiResponse(ReportErrorSerializer, description="Invalid schedule."),
     401: OpenApiResponse(ReportErrorSerializer, description="Authentication required."),
@@ -39,6 +41,13 @@ ERROR_RESPONSES = {
     423: OpenApiResponse(ReportErrorSerializer, description="Tenant writes are frozen."),
     503: OpenApiResponse(ReportErrorSerializer, description="Tenant write gate unavailable."),
 }
+
+
+def _require_room_change(user, schedule, changes):
+    """What a room receives, and when, is decided for the whole space (sensitive-routes L4). `schedule`: the locked row."""
+    stops = {"is_active": False, "destination": None}  # these two only take posts away
+    if schedule.destination_id and any(name not in stops or value is not stops[name] for name, value in changes.items()):
+        require_space_wide(user, schedule.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
 
 
 def _scoped_schedule(user, pk):
@@ -138,7 +147,7 @@ class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
 
     @extend_schema(
         tags=["Reports"], summary="Update report schedule", request=ReportScheduleSerializer,
-        description=ROOM_RULE,
+        description=ROOM_RULE + ROOM_CHANGE_RULE,
         responses={200: ReportScheduleSerializer, **ERROR_RESPONSES},
     )
     def patch(self, request, pk, *args, **kwargs):
@@ -156,6 +165,7 @@ class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
         with transaction.atomic():  # fix839: apply the validated changes to a locked, fresh row
             lock_makerspaces((schedule.makerspace_id,), role="write")
             serializer.instance = ReportSchedule.objects.select_for_update().get(pk=schedule.pk)
+            _require_room_change(request.user, serializer.instance, serializer.validated_data)
             schedule = serializer.save()
             audit.record(
                 request.user, "report_schedule.updated", makerspace=schedule.makerspace, target=schedule,

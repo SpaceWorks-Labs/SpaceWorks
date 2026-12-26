@@ -70,6 +70,27 @@ beforeEach(() => {
 });
 
 describe("ReportSchedules", () => {
+  it.each([[true, "Pause"], [false, "Resume"]])(
+    "staff limited to one unit only pause a schedule with a room or take the room out (active: %s)", async (active, name) => {
+      staffRequest.mockImplementation((path: string, options?: RequestInit) =>
+        path.includes("/member-units") ? Promise.resolve({ units: [], scoped: true })
+          : path.includes("/report-schedules?") ? Promise.resolve({ count: 1, next: null, previous: null, results: [{ ...schedule, is_active: active }] })
+            : route(path, options));
+      renderPanel();
+      await screen.findByText(/can't send reports to a chat room/);
+      fireEvent.click(screen.getByRole("button", { name: /Actions for/ }));
+      await screen.findByRole("menuitem", { name: new RegExp(name) });
+      const off = (label: RegExp) => {
+        const item = screen.getByRole("menuitem", { name: label });
+        return item.hasAttribute("disabled") || item.getAttribute("aria-disabled") === "true";
+      };
+      expect(off(new RegExp(name))).toBe(!active);
+      expect(off(/Edit/)).toBe(true);
+      fireEvent.click(screen.getByRole("menuitem", { name: /Stop posting to the room/ }));
+      await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/report-schedules/3", {
+        method: "PATCH", body: JSON.stringify({ destination: null }) }));
+    });
+
   it("lets staff limited to one unit choose no room and run nothing into a room", async () => {
     staffRequest.mockImplementation((path: string, options?: RequestInit) =>
       path.includes("/member-units") ? Promise.resolve({ units: [], scoped: true }) : route(path, options));

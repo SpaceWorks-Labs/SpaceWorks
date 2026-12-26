@@ -62,6 +62,22 @@ def test_run_now_asks_again_when_the_schedule_has_a_room(room, narrow, runs, lim
     assert ran == ([5] if runs else [])
 
 
+@pytest.mark.parametrize("changes, passes", [
+    ({"report_key": "summary"}, False), ({"cadence": "daily"}, False), ({"filters": {"window_days": 9}}, False),
+    ({"condition": {}}, False), ({"next_run_at": 2}, False), ({"is_active": True}, False),
+    ({"destination": None, "report_key": "summary"}, False),
+    ({"is_active": False}, True), ({"destination": None}, True), ({"is_active": False, "destination": None}, True)])
+def test_a_schedule_with_a_room_is_changed_for_the_whole_space(changes, passes, limits):  # noqa: F811
+    with_room, without = (NS(makerspace_id=SPACE.pk, destination_id=room) for room in (21, None))
+    views._require_room_change(ACTOR, with_room, changes)
+    limits.narrow = {A.MANAGE_MAKERSPACE}
+    views._require_room_change(ACTOR, without, changes)
+    if passes:
+        views._require_room_change(ACTOR, with_room, changes)
+    else:
+        assert refused(views._require_room_change, ACTOR, with_room, changes)
+
+
 @pytest.mark.django_db(transaction=True)
 def test_the_routes_refuse_a_room_to_a_limited_manager_only():
     from apps.integrations.models_destinations import NotificationDestination
@@ -82,6 +98,12 @@ def test_the_routes_refuse_a_room_to_a_limited_manager_only():
     assert kept.status_code == 201, kept.json()
     ReportSchedule.objects.filter(pk=made.json()["id"]).update(destination=room)
     assert forbids(lead.post(f"{own}/run-now"))
-    assert lead.patch(own, {"is_active": False}, format="json").status_code == 200  # what is set stays editable
+    assert lead.patch(own, {"is_active": False}, format="json").status_code == 200  # pausing stays open
+    for change in ({"is_active": True}, {"cadence": "weekly"}, {"next_run_at": "2030-01-01T00:00:00Z"},
+                   {"report_key": KEY}, {"filters": {"window_days": 9}}, {"condition": {"non_empty": True}}):
+        assert forbids(lead.patch(own, change, format="json")), change
+    assert ReportSchedule.objects.get(pk=made.json()["id"]).is_active is False
+    assert lead.patch(own, {"destination": None}, format="json").status_code == 200  # so does taking the room out
+    assert ReportSchedule.objects.get(pk=made.json()["id"]).destination_id is None
     unlimit()
     assert lead.post(url, with_room, format="json").status_code == 201

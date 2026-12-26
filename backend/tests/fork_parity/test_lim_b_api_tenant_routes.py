@@ -175,7 +175,8 @@ def test_tenant_route_dispatch_uses_early_gate(route, name, method, declaration,
     monkeypatch.setattr(middleware, "boundary_tenant_write", frozen)
 
     def dispatch(request):
-        response = gate.process_view(request, match.func, (), {})
+        # The refusal is rendered by the second middleware, after the sign-in IP guard.
+        response = middleware.SourceMigrationRefusalMiddleware(dispatch).process_view(request, match.func, (), {})
         if response is None:
             response = match.func(request)
         return response.render()

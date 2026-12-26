@@ -40,7 +40,10 @@ class Colleagues:
         return not self.limited or user_id is None or user_id in self._ids
 
     def q(self, lookup):
-        """The rows whose `lookup` (an account id) the reader may know, so that a search tells no hidden name."""
+        """The rows whose `lookup` (an account id) the reader may know, so that a search tells no hidden name.
+
+        Empty for an unlimited reader: join it with `&` only, because Django drops an empty side of `|`.
+        """
         if not self.limited:
             return Q()
         return Q(**{f"{lookup}__in": self._ids}) if self._hidden is None else ~Q(**{f"{lookup}__in": self._hidden})

@@ -41,7 +41,9 @@ def known_actor_q(reader, makerspace_id=None):
     """The rows whose actor the reader may know, for a filter or a search by who did it: it must tell no hidden name."""
     query = Q()
     for space_id in _confinable_spaces(reader, makerspace_id):
-        query &= ~Q(makerspace_id=space_id) | known_actors({"actor": reader}, space_id).q("actor_id")
+        known = known_actors({"actor": reader}, space_id)
+        if known.limited:  # for an unlimited reader `q` is empty, and `x | Q()` is `x`: it would drop the whole space
+            query &= ~Q(makerspace_id=space_id) | known.q("actor_id")
     return query
 
 

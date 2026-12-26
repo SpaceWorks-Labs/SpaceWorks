@@ -13,6 +13,11 @@ def _name(user):
     return (getattr(user, "display_name", "") or user.get_full_name() or user.username) if user else ""
 
 
+def _known(context, space_id):
+    """An instructor may be a member, who stays named (963); staff of another unit are not (decision 2375)."""
+    return on_page(context, space_id, (Action.MANAGE_MACHINES,), members_named=True)
+
+
 class InductionLinkCreateSerializer(serializers.Serializer):
     certification_type_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
@@ -102,6 +107,12 @@ class SupervisedUseSerializer(serializers.ModelSerializer):
         fields = ["id", "user", "instructor", "started_at", "ended_at", "note"]
         read_only_fields = fields
 
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if not _known(self.context, obj.session.makerspace_id).knows(obj.instructor_id):
+            data["instructor"] = None  # the account id tells as much as the name (decision 2375)
+        return data
+
 
 class SupervisedSessionSerializer(serializers.ModelSerializer):
     machine_name = serializers.CharField(source="machine.name", read_only=True)
@@ -123,13 +134,8 @@ class SupervisedSessionSerializer(serializers.ModelSerializer):
 
     def to_representation(self, obj):
         data = super().to_representation(obj)
-        # An instructor may be a member, who stays named (963); staff of another unit are not (decision 2375).
-        known = on_page(self.context, obj.makerspace_id, (Action.MANAGE_MACHINES,), members_named=True)
-        if not known.knows(obj.instructor_id):
+        if not _known(self.context, obj.makerspace_id).knows(obj.instructor_id):
             data.update(instructor=None, instructor_name=gettext("A colleague"))
-        for use in data["uses"]:
-            if not known.knows(use["instructor"]):
-                use["instructor"] = None
         return data
 
 

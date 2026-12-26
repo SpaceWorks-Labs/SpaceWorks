@@ -172,7 +172,7 @@ class SupervisedUseStartView(_Base):
         serializer.is_valid(raise_exception=True)
         use = supervised.start_use(session, _user(session, serializer.validated_data["user_id"]), actor=request.user,
                                    note=serializer.validated_data["note"])
-        return Response(SupervisedUseSerializer(use).data, status=status.HTTP_201_CREATED)
+        return Response(SupervisedUseSerializer(use, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class SupervisedUseEndView(_Base):
@@ -184,7 +184,8 @@ class SupervisedUseEndView(_Base):
             raise NotFound()
         _session(request, use.session_id)
         SupervisedActionSerializer(data=request.data).is_valid(raise_exception=True)
-        return Response(SupervisedUseSerializer(supervised.end_use(use, actor=request.user)).data)
+        ended = supervised.end_use(use, actor=request.user)
+        return Response(SupervisedUseSerializer(ended, context={"request": request}).data)
 
 
 class SupervisedSessionCloseView(_Base):

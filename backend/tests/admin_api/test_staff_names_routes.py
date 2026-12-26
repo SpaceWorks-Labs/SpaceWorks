@@ -5,6 +5,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.makerspaces import minors
 from apps.makerspaces.models import GuardianConsent
@@ -40,3 +41,23 @@ def test_a_limited_lead_reads_a_consent_without_the_recorder():
     row = authenticated_client(world.lead).get(url).json()[0]
     assert (row["signer"], row["recorded_by_name"]) == ("Guardian", HIDDEN)
     assert authenticated_client(world.boss).get(url).json()[0]["recorded_by_name"] not in ("", HIDDEN)
+
+
+def test_a_full_manager_and_a_superadmin_find_who_did_it_and_a_limited_lead_does_not():
+    world = World("names-find")
+    root = User.objects.create_superuser(username="names-find-root", email="root@example.test", password="x")
+    audit.record(world.boss, "makerspace.features_updated", makerspace=world.space, target=world.space)
+    feed, people = world.url("admin-activity"), world.url("admin-activity-people")
+    log = reverse("admin-audit-logs")
+
+    def finds(reader):
+        client = authenticated_client(reader)
+        def rows(url, **params):
+            return [row["id"] for row in client.get(url, params).json()["results"]]
+        return [bool(rows(log, makerspace=world.space.pk, actor=world.boss.pk)),
+                bool(rows(log, makerspace=world.space.pk, person="names-find-boss")),
+                bool(rows(feed, actor=world.boss.pk)),
+                world.boss.pk in rows(people, q="names-find-boss")]
+    assert finds(world.boss) == [True] * 4
+    assert finds(root) == [True] * 4
+    assert finds(world.lead) == [False] * 4

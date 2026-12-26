@@ -6,7 +6,9 @@ people are the reader, one colleague of the same unit (NEAR) and one of another 
 from types import SimpleNamespace as NS
 
 import pytest
+from django.db.models import Q
 
+from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api import views_lending_history as lending
 from apps.admin_api.minor_consent_rows import _consent_row
@@ -15,11 +17,13 @@ from apps.admin_api.serializers_machine_access import MachineAccessGrantSerializ
 from apps.audit import area_scope
 from apps.audit.member_scope import known_actor_q
 from apps.audit.models import AuditLog
+from apps.audit.person_filter import filter_person
 from apps.bookings.serializers_departure import BookingDepartureSerializer
 from apps.events import views_checkin_history as checkins
 from apps.hardware_requests.direct_loan_serializers import DirectLoanSerializer
 from apps.hardware_requests.replay_recovery_serializers import ReplayRecoverySerializer
-from apps.machines.models import Machine, SupervisedSession
+from apps.machines import views_supervised
+from apps.machines.models import Machine, SupervisedSession, SupervisedUse
 from apps.machines.serializers_machines import MachineOperatorSerializer
 from apps.machines.serializers_sessions import SessionAmendmentSerializer
 from apps.machines.serializers_workshop import SupervisedSessionSerializer
@@ -118,8 +122,8 @@ def test_a_supervised_session_gives_no_name_and_no_id_of_an_unknown_instructor(u
     def shown(pk):
         row = SupervisedSession(pk=1, makerspace_id=7, instructor=_user(pk), opened_at=NOW)
         row.machine = Machine(name="Lathe", pk=2, makerspace_id=7)
-        row._prefetched_objects_cache = {"participants": [], "uses": [NS(
-            id=1, pk=1, user=NS(pk=8), user_id=8, instructor_id=pk, started_at=NOW, ended_at=None, note="")]}
+        row._prefetched_objects_cache = {"participants": [], "uses": [
+            SupervisedUse(pk=1, user_id=8, instructor_id=pk, started_at=NOW, session=row)]}
         data = SupervisedSessionSerializer(row, context={"request": NS(user=ACTOR)}).data
         return data["instructor"], data["instructor_name"], data["uses"][0]["instructor"]
     assert shown(FAR) == (FAR, "user9", FAR)
@@ -184,15 +188,59 @@ def test_an_audit_entry_stays_and_hides_only_who_did_it(unit, monkeypatch):  # n
     assert shown(_entry(FAR, space=None)) == (FAR, "user9"), "the platform's own entry, read by the superadmin only"
 
 
-def test_a_filter_by_who_did_it_tells_no_hidden_name(unit, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(area_scope, "audit_reader_spaces", lambda actor: {7})
-    rows = AuditLog.objects.all()
+@pytest.fixture
+def spaces(unit, monkeypatch):  # noqa: F811
+    """The reader reads the audit log of spaces 7 and 8; `spaces.limited` are those where they reach one unit only."""
+    unit.limited = set()
+    monkeypatch.setattr(area_scope, "audit_reader_spaces", lambda actor: {7, 8})
+    monkeypatch.setattr(colleague_names, "visible_user_ids",
+                        lambda actor, space_id, action: {NEAR} if space_id in unit.limited else None)
+    return unit
 
-    def sql(filters):
-        return str(apply_audit_filters(rows, filters, lambda: known_actor_q(ACTOR)).query)
-    assert " IN (" not in sql({"actor": FAR})
-    unit.narrow = {A.MANAGE_MEMBERS}
-    assert "IN (3, 4)" in sql({"actor": FAR}) or "IN (4, 3)" in sql({"actor": FAR})
-    unit.asked.clear()
-    assert " IN (" not in sql({"action": "request.issued"})
-    assert unit.asked == [], "only a filter by person asks"
+
+@pytest.mark.parametrize("space_id", [None, 7])  # the audit list, and the feed of one space, which a superadmin reads too
+def test_an_unlimited_reader_finds_everybody_who_did_something(spaces, space_id):
+    """The filter adds no condition at all: `~Q(space) | Q()` once became `~Q(space)` and dropped every row."""
+    assert known_actor_q(ACTOR, space_id) == Q()
+    rows = AuditLog.objects.filter(makerspace_id=7)
+    found = apply_audit_filters(rows, {"actor": FAR}, lambda: known_actor_q(ACTOR, space_id))
+    assert str(found.query) == str(rows.filter(actor_id=FAR).query)
+
+
+def test_an_unlimited_reader_finds_who_did_it_by_name(spaces, monkeypatch):
+    monkeypatch.setattr("apps.audit.person_filter.open_windows", lambda actor: None)
+    monkeypatch.setattr(rbac, "makerspaces_for_action", lambda actor, action: {7})
+    sql = str(filter_person(ACTOR, AuditLog.objects.filter(makerspace_id=7), "Ana").query)
+    assert "%ANA%" in sql.upper() and "NOT (" not in sql
+    spaces.limited = {7}
+    assert "NOT (" in str(filter_person(ACTOR, AuditLog.objects.filter(makerspace_id=7), "Ana").query)
+
+
+@pytest.mark.parametrize("space_id", [None, 7])
+def test_a_limited_reader_finds_only_who_they_may_know(spaces, space_id):
+    spaces.limited = {7}
+    assert known_actor_q(ACTOR, space_id) == ~Q(makerspace_id=7) | Q(actor_id__in={ACTOR.pk, NEAR})  # space 8 stays open
+
+
+def test_only_a_filter_by_person_asks_who_is_known(spaces):
+    apply_audit_filters(AuditLog.objects.all(), {"action": "request.issued"}, lambda: pytest.fail("nobody asked"))
+
+
+@pytest.mark.parametrize("view, step", [(views_supervised.SupervisedUseStartView, "start_use"),
+                                        (views_supervised.SupervisedUseEndView, "end_use")])
+def test_starting_or_ending_a_supervised_use_gives_no_id_of_an_unknown_instructor(view, step, unit, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(colleague_names, "_staff_ids", lambda space_id: {ACTOR.pk, NEAR, FAR})
+    use = SupervisedUse(pk=1, user_id=8, instructor_id=FAR, started_at=NOW,
+                        session=SupervisedSession(pk=2, makerspace_id=7, instructor_id=FAR))
+    monkeypatch.setattr(views_supervised, "_session", lambda *a: use.session)
+    monkeypatch.setattr(views_supervised, "_user", lambda *a: None)
+    monkeypatch.setattr(views_supervised.supervised, step, lambda *a, **k: use)
+    monkeypatch.setattr(SupervisedUse, "objects", NS(select_related=lambda *a: NS(filter=lambda **k: NS(first=lambda: use))))
+
+    def shown():
+        return view().post(NS(user=ACTOR, data={"user_id": 8}), 1).data["instructor"]
+    assert shown() == FAR
+    unit.narrow = {A.MANAGE_MACHINES}
+    assert shown() is None
+    use.instructor_id = NEAR
+    assert shown() == NEAR

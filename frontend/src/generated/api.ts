@@ -5369,6 +5369,7 @@ export type Batch = {
   "completed": number;
   "failed": number;
   "failures": Array<BatchFailure>;
+  "notice"?: string;
 };
 
 export type BatchApply = {
@@ -7837,6 +7838,7 @@ export type CertificateSignatory = {
   "member_name": string | null;
   "signature_artwork_id": number | null;
   "version": number;
+  "can_change": boolean;
 };
 
 export type CertificateSignatoryCandidate = {

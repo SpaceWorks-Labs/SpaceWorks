@@ -179,7 +179,7 @@ COMMAND_CAPABILITIES = {
     'views_member_events.project_collaborative_registration': ('@authority:complete_source', 'events',),
     'views_public.project_registration': ('@authority:complete_source', 'events',),
     'hackathons.api_context.owner_application': ('@authority:complete_source', 'events', '@programme:events.hackathons|events.applications'),
-    'member_ticket_read.open_transfer_offer': ('@authority:complete_source', 'events',),
+    'member_ticket_read.open_transfer_offer': ('@authority:complete_source', 'events',), 'loan_context_services._participant_name': ('@authority:complete_source', 'events',),
     'member_ticket_read.owner_ticket_read': ('@authority:complete_source', 'events',), 'registration_answers_read.owner_answers': ('@authority:complete_source', 'events'),
     'views_participation.AttendanceMemberView.project': ('@authority:complete_source', 'events', 'events.attendance_confirmation'),
     'mentoring.import_export.export_role_owner': ('@authority:complete_source', 'events', '@feature'),

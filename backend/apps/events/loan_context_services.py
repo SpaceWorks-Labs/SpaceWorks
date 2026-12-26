@@ -60,6 +60,18 @@ def _generation(space):
     return space.loan_context_generations["events"]
 
 
+def _participant_name(actor, event, registration_id):
+    """The linked person's name is private events data: read it in its own live admission."""
+    from .services_write_boundary import read_boundary
+
+    def standing(fresh):
+        if fresh.makerspace_id != event.makerspace_id or not event_authority.can(
+                actor, fresh, event_permissions.MANAGE_REGISTRATIONS):
+            raise NotFound()
+    with read_boundary(event, actor=actor, command="loan_context_services._participant_name", revalidate=standing):
+        return get_or_bare_404(EventRegistration.objects.filter(event_id=event.pk), pk=registration_id).name
+
+
 def _view(actor, req, row, intended):
     if row is not None and row.makerspace_id != req.makerspace_id:
         raise NotFound()
@@ -82,7 +94,7 @@ def _view(actor, req, row, intended):
                   "may_view_participant": may_participant, "can_write": may_participant}
         if may_participant:
             result["participant_registration_id"] = safe_id(row.participant_registration_id) if row.participant_registration_id else None
-            result["participant_name"] = participant.name if participant else None
+            result["participant_name"] = _participant_name(actor, old, participant.pk) if participant else None
         return result
     if intended is not None:
         target = _event(actor, req.makerspace_id, intended, event_permissions.VIEW)

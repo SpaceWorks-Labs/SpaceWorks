@@ -1,6 +1,7 @@
 import { formatDate } from "../../../lib/format";
 import { formatMoney } from "../../../lib/money";
 import { fieldErrors } from "../../../lib/api/errors";
+import { useTenantPath } from "../../../lib/tenant";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -80,12 +81,13 @@ function CampaignPill({ row }: { row: StaffCampaign }) {
 /** The address to send supporters, or why there is none to send. */
 function CampaignLink({ makerspaceSlug, row }: { makerspaceSlug: string; row: StaffCampaign }) {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
+  const spacePath = useTenantPath(makerspaceSlug, "central");
   if (!row.is_public || campaignStatus(row) !== "open") {
     return <p className="text-sm text-muted">{!row.is_public
       ? t({ id: "fundraising.campaign.linkHidden", message: "No public link: not shown on the donation page." })
       : t({ id: "fundraising.campaign.linkClosed", message: "No public link while it is not taking gifts." })}</p>;
   }
-  const url = `${window.location.origin}/m/${encodeURIComponent(makerspaceSlug)}/donate/campaign/${encodeURIComponent(row.slug)}`;
+  const url = `${window.location.origin}${spacePath(`donate/campaign/${encodeURIComponent(row.slug)}`)}`;
   return <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
     <a className="min-w-0 break-all underline" href={url} target="_blank" rel="noreferrer">{url}</a>
     <button type="button" className="desk-button-ghost min-h-11" onClick={() => void Promise.resolve()

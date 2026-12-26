@@ -93,16 +93,17 @@ rollback_menu_clean() {
 
 capture_new_columns() { release_columns "$1" > "$LOGS/new-columns.txt"; }
 
-legacy_rollback_snapshot_keeps_staff() {
+update_backup_keeps_staff() {
   local dump="$1"
   python3 - "$dump" <<'PY'
+import gzip
 import json
 from pathlib import Path
 import sys
 
 dump = Path(sys.argv[1])
-with dump.open("rb") as archive:
-    assert archive.read(5) == b"PGDMP"
+with gzip.open(dump, "rb") as archive:
+    assert b"PostgreSQL database dump" in archive.read(200)
 state = json.loads(dump.with_name(dump.name + ".state.json").read_text())
 assert (state["schema"], state["backup"]) == (2, dump.name)
 marks = {tuple(table["relation"]): table["marks"] for table in state["tables"]}
@@ -117,9 +118,9 @@ rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by u
   local dir="$1" old_rows="$2" dump
   check 'OPS-S8: capture the upgraded column inventory' capture_new_columns "$dir"
   check 'OPS-S8: all old tables can omit newly added columns' check_release_columns
-  dump="$(find "$dir/backups" -maxdepth 1 -type f -name 'pre-h1-*.dump' -print -quit)"
-  check 'rollback: selected-release tooling took a legacy dump and captured existing staff authority' \
-    legacy_rollback_snapshot_keeps_staff "$dump"
+  dump="$(find "$dir/backups" -maxdepth 1 -type f -name 'pre-update-*.sql.gz' -print -quit)"
+  check 'rollback: the update backed up the 0.9.3 database with its staff authority' \
+    update_backup_keeps_staff "$dump"
   if [[ -n "$dump" ]]; then
     cp -p -- "$dump" "$LOGS/original.dump"
     printf 'corrupt' >> "$dump"
@@ -130,10 +131,10 @@ rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by u
     cp -p -- "$LOGS/original.dump" "$dump"
     rm -- "$LOGS/original.dump"
   else
-    check 'rollback: pre-H1 backup exists' test -n "$dump"
+    check 'rollback: the pre-update backup exists' test -n "$dump"
   fi
 
-  check 'rollback: option 8 restores the clean legacy database' rollback_menu_clean "$dir"
+  check 'rollback: option 8 restores the clean 0.9.3 database' rollback_menu_clean "$dir"
   check "rollback: version marker is $OLD_VERSION" version_is "$dir" "$OLD_VERSION"
   check 'rollback: old backend and website images are pinned' old_image_is_pinned "$dir"
   check 'rollback: restores the old users and their staff grants' \
@@ -144,7 +145,7 @@ rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by u
   check 'rollback: the old image can insert a record' old_dirs manage_py "$dir" \
     'from django.contrib.auth import get_user_model as U; U().objects.create(username="after-rollback"); assert U().objects.filter(username="after-rollback").exists()'
   check 'rollback: the deployment log names both versions and the backup' grep -Eq \
-    "rollback_complete $NEW_VERSION -> $OLD_VERSION backups/pre-h1-.*\.dump$" "$dir/deployment.log"
+    "rollback_complete $NEW_VERSION -> $OLD_VERSION backups/pre-update-.*\.sql\.gz$" "$dir/deployment.log"
 
   check 'rollback: upgrade the restored 0.9.3 installation again' pipe_install rollback-upgrade "$dir" --non-interactive
   check 'rollback: revoke the previously granted staff role' manage_py "$dir" \

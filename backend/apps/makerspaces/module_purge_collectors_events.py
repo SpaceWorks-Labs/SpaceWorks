@@ -61,7 +61,8 @@ def events_delete(makerspace, cursor):
             registered_via_makerspace=makerspace,
         ).exclude(event__makerspace=makerspace).update(registered_via_makerspace=None)
     station_ids = list(
-        (EventStationBinding.objects.all() if previewing() else EventStationBinding.objects.select_for_update())
+        (EventStationBinding.objects.all() if previewing() else
+         EventStationBinding.objects.select_for_update(of=("self",)))  # the events are locked before the actor
         .filter(event__makerspace=makerspace)
         .values_list("station_id", flat=True)
     )

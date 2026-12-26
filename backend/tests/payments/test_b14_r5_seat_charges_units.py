@@ -162,6 +162,7 @@ def test_an_open_item_is_less_what_was_settled_and_refunded_by_hand(monkeypatch)
     monkeypatch.setattr(open_items, "_rows", lambda *a, **k: rows)
     monkeypatch.setattr(open_items.Payment, "objects",
                         SimpleNamespace(filter=lambda **_: [charge(1, "300")]))
+    monkeypatch.setattr("apps.payments.refund_case_money.free_to_give", lambda _payment: Decimal(300))
     monkeypatch.setattr(open_items, "place_refunds", lambda *a: [(start + timedelta(hours=1), Decimal(8))])
     assert [item["amount"] for item in open_items.open_items(1)] == ["12"]
     monkeypatch.setattr(open_items, "place_refunds", lambda *a: [(start + timedelta(hours=1), Decimal(20))])

@@ -146,22 +146,27 @@ def _place(registration_id, payment):
 
 
 def open_items(makerspace_id):
-    """Everything still owed, oldest first. `given_back` and `charged` are set when the charge returned
-    money nobody tied to a place, so staff check before they pay more."""
+    """Everything still owed, oldest first, never more than the charge still holds beside what waits in its
+    refund case. `given_back` and `charged` are set when the charge returned money nobody tied to a
+    place, so staff check before they pay more."""
+    from apps.payments.refund_case_money import free_to_give
+
     found = {}
     for row in _rows(makerspace_id):
         found.setdefault((row.meta.get("registration_id"), row.meta.get("payment_id")), []).append(row)
     payments = {row.pk: row for row in Payment.objects.filter(
         makerspace_id=makerspace_id, pk__in=[payment_id for _, payment_id in found])}
-    result = []
+    result, room = [], {}
     for (registration_id, payment_id), rows in found.items():
         payment = payments.get(payment_id)
         if payment is None:
             continue
         seat = _place(registration_id, payment)
-        owed = outstanding(payment, rows, seat).open
+        room.setdefault(payment_id, free_to_give(payment))
+        owed = min(outstanding(payment, rows, seat).open, room[payment_id])
         if owed <= 0:
             continue
+        room[payment_id] -= owed
         unnamed = ZERO
         if seat is not None:
             from apps.events.orders_returned import one_place_only, returned

@@ -21,11 +21,11 @@ Entry points for other apps: `notification_outbox.emit`, `notification_sources.r
 | --- | --- | --- |
 | `/api/v1/admin/platform` | 9 | superadmin |
 | `/api/v1/integrations/makerspace/{makerspace_id}/personal` | 6 | decided in the view, by space, record or role: see [notification_api_delivery.py](notification_api_delivery.py), [notification_api_personal.py](notification_api_personal.py) |
-| `/api/v1/integrations/makerspace/{makerspace_id}/whatsapp` | 4 | differs per route: see [notification_wa_meta_views.py](notification_wa_meta_views.py), [notification_wa_twilio_views.py](notification_wa_twilio_views.py) |
+| `/api/v1/integrations/makerspace/{makerspace_id}/whatsapp` | 4 | decided in the view, by space, record or role: see [notification_wa_meta_views.py](notification_wa_meta_views.py), [notification_wa_twilio_views.py](notification_wa_twilio_views.py) |
 | `/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates` | 3 | decided in the view, by space, record or role: see [views_templates.py](messaging/views_templates.py) |
 | `/api/v1/integrations/makerspace/{makerspace_id}/discord` | 3 | decided in the view, by space, record or role: see [notification_discord_urls.py](notification_discord_urls.py), [notification_slack_views.py](notification_slack_views.py) |
 | `/api/v1/integrations/makerspace/{makerspace_id}/mattermost` | 3 | decided in the view, by space, record or role: see [notification_mattermost_urls.py](notification_mattermost_urls.py), [notification_slack_views.py](notification_slack_views.py) |
-| `/api/v1/integrations/makerspace/{makerspace_id}/slack` | 3 | differs per route: see [notification_slack_views.py](notification_slack_views.py) |
+| `/api/v1/integrations/makerspace/{makerspace_id}/slack` | 3 | decided in the view, by space, record or role: see [notification_slack_views.py](notification_slack_views.py) |
 | `/api/v1/integrations/messaging` | 3 | public |
 | `/api/v1/admin/makerspace/{makerspace_id}/chat-templates` | 2 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/makerspace/{makerspace_id}/messaging-settings` | 2 | staff with `MANAGE_MAKERSPACE` |

@@ -42,7 +42,7 @@ FACTS = {
         "staff with `MANAGE_MAKERSPACE`",
     ("integrations", "/api/v1/admin/makerspace/{makerspace_id}/chat-templates"): "staff with `MANAGE_MAKERSPACE`",
     # A public callback beside a Space Manager's button.
-    ("integrations", "/api/v1/integrations/makerspace/{makerspace_id}/slack"): "differs per route: see [",
+    ("integrations", "/api/v1/integrations/makerspace/{makerspace_id}/slack"): "decided in the view, by space, record or role: see [",
 }
 
 
@@ -199,15 +199,15 @@ def test_made_up_names_are_refused():
     row = "| `{}` | {} | {} |".format
     tools, exports = "/api/v1/public/{makerspace_slug}/tools", "/api/v1/admin/makerspace/{makerspace_id}/data-exports"
     grafana = "/api/v1/admin/makerspaces/{makerspace_id}/grafana"
-    slack = "/api/v1/integrations/makerspace/{makerspace_id}/slack/install/start"
+    channels = "/api/v1/integrations/makerspace/{makerspace_id}/channels"
     assert route_problems("hardware_requests", row(tools, 1, "public"))
     assert route_problems("hardware_requests", row("/api/v1/admin/makerspaces/{makerspace_id}/requests/issue", 1, "staff"))
     assert route_problems("data_export", row(exports, 999, "staff with `MANAGE_MAKERSPACE`"))
     assert route_problems("data_export", row(exports, 1, "staff with `MANAGE_MACHINES`"))
     assert not route_problems("data_export", row(exports, 1, "staff with `MANAGE_MAKERSPACE`"))
     assert route_problems("analytics", row(grafana, 1, "superadmin"))
-    assert route_problems("integrations", row(slack, 1, "signed-in person"))
-    assert not route_problems("integrations", row(slack, 1, "Space Manager"))
+    assert route_problems("integrations", row(channels, 1, "signed-in person"))
+    assert not route_problems("integrations", row(channels, 1, "Space Manager"))
     assert "delete" in task_problems("payments", "## Background tasks and schedules\n\n| `delete` | daily |\n")
     assert entry_point_problems("payments", "Entry points for other apps: `services.refunds`.\n\n") == ["services.refunds"]
     assert screen_problems(FEATURES / "finance", "## Screens\n\n`MadeUpPage`.\n") == ["MadeUpPage"]

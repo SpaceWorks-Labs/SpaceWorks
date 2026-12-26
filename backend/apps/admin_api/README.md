@@ -26,7 +26,7 @@ Entry points for other apps: none; other apps reuse its permission classes `IsAc
 | `/api/v1/admin/makerspaces/{makerspace_id}/staff-roles` | 5 | decided in the view, by space, record or role: see [views_staff_bulk.py](views_staff_bulk.py), [views_staff_roles.py](views_staff_roles.py) |
 | `/api/v1/admin/makerspaces/{makerspace_id}/guest-passes` | 4 | decided in the view, by space, record or role: see [views_guest_invitations.py](views_guest_invitations.py), [views_guest_passes.py](views_guest_passes.py) |
 | `/api/v1/admin/makerspaces/{makerspace_id}/join-requests` | 4 | decided in the view, by space, record or role: see [views_join_hold.py](views_join_hold.py), [views_member_register_bulk.py](views_member_register_bulk.py), [views_membership_desk.py](views_membership_desk.py) |
-| `/api/v1/admin/makerspaces/{makerspace_id}/members` | 4 | decided in the view, by space, record or role: see [views_member_activity.py](views_member_activity.py), [views_membership_erasure_import.py](views_membership_erasure_import.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/members` | 4 | decided in the view, by space, record or role: see [views_member_activity.py](views_member_activity.py), [views_member_privacy_requests.py](views_member_privacy_requests.py), [views_membership_erasure_import.py](views_membership_erasure_import.py) |
 | `/api/v1/admin/makerspaces/{makerspace_id}/memberships` | 4 | decided in the view, by space, record or role: see [views_member_scope.py](views_member_scope.py), [views_member_unit_links.py](views_member_unit_links.py), [views_memberships.py](views_memberships.py) |
 
 201 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at

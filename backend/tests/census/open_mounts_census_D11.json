@@ -2833,28 +2833,28 @@
 "control/password_change/",
 "admin:password_change",
 "DELETE",
-"unfold.sites.UnfoldAdminSite.password_change",
+"apps.accounts.control_password.password_change",
 "function view needs method classification"
 ],
 [
 "control/password_change/",
 "admin:password_change",
 "PATCH",
-"unfold.sites.UnfoldAdminSite.password_change",
+"apps.accounts.control_password.password_change",
 "function view needs method classification"
 ],
 [
 "control/password_change/",
 "admin:password_change",
 "POST",
-"unfold.sites.UnfoldAdminSite.password_change",
+"apps.accounts.control_password.password_change",
 "function view needs method classification"
 ],
 [
 "control/password_change/",
 "admin:password_change",
 "PUT",
-"unfold.sites.UnfoldAdminSite.password_change",
+"apps.accounts.control_password.password_change",
 "function view needs method classification"
 ],
 [
@@ -2973,7 +2973,7 @@
 "control/accounts/platformpiiaccessgrant/",
 "admin:accounts_platformpiiaccessgrant_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3050,7 +3050,7 @@
 "control/accounts/ipautoblock/",
 "admin:accounts_ipautoblock_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3085,7 +3085,7 @@
 "control/makerspaces/subdomainrequest/",
 "admin:makerspaces_subdomainrequest_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3281,7 +3281,7 @@
 "control/boxes/qrcode/",
 "admin:boxes_qrcode_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3316,7 +3316,7 @@
 "control/inventory/inventoryproduct/",
 "admin:inventory_inventoryproduct_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3365,7 +3365,7 @@
 "control/integrations/notificationdeliverylog/",
 "admin:integrations_notificationdeliverylog_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"apps.accounts.admin_pii_masking.PiiMaskingAdminMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3400,14 +3400,14 @@
 "control/operations/stocktakesession/",
 "admin:operations_stocktakesession_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
 "control/operations/qrprintbatch/",
 "admin:operations_qrprintbatch_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3442,7 +3442,7 @@
 "control/backup/backupdestination/",
 "admin:backup_backupdestination_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3505,7 +3505,7 @@
 "control/machines/machine/",
 "admin:machines_machine_changelist",
 "POST",
-"config.admin_source_gate.AdminSourceGateMixin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
@@ -3617,14 +3617,14 @@
 "control/oauth2_provider/accesstoken/",
 "admin:oauth2_provider_accesstoken_changelist",
 "POST",
-"django.contrib.admin.options.ModelAdmin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [
 "control/oauth2_provider/refreshtoken/",
 "admin:oauth2_provider_refreshtoken_changelist",
 "POST",
-"django.contrib.admin.options.ModelAdmin.changelist_view",
+"config.admin_personal_search.PersonalSearchMixin.changelist_view",
 "function view needs method classification"
 ],
 [

@@ -162,3 +162,15 @@ def test_rerunning_all_jobs_accepts_its_own_tag_only(tmp_path, tags, status):
     result = subprocess.run([bash(), "-c", f"{stub}bash '{script}'"], cwd=tmp_path,
                             capture_output=True, text=True, timeout=60)
     assert result.returncode == status, result.stdout + result.stderr
+
+
+def test_the_failed_update_rehearsal_reaches_the_container_and_parses():
+    main = (ROOT / "scripts/ci/install-rehearsal.sh").read_text(encoding="utf-8")
+    name = "install-rehearsal-failure.sh"
+    assert re.search(rf"cp .*{re.escape(name)}", main) and f"source /rehearsal/{name}" in main
+    assert "failure) failure_scenario" in main
+    scenario = (ROOT / "scripts/ci" / name).read_text(encoding="utf-8")
+    for stage in ("registry stop", "migration", "health", "good"):
+        assert stage in scenario
+    for path in ("scripts/ci/install-rehearsal.sh", f"scripts/ci/{name}"):
+        assert subprocess.run([bash(), "-n", path], cwd=ROOT, timeout=30).returncode == 0

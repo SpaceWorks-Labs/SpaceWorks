@@ -15,7 +15,8 @@
 #      owner's public proxy (edge, storage) fail; API health; no website container;
 #   4. installs the old release (0.9.3) exactly as its own installer finished, records data and a staff
 #      grant, upgrades with the release installer, checks both survived and that install.sh/update.sh
-#      --version <old> refuse the downgrade, then verifies the old images, data and full schema after rollback.
+#      --version <old> refuse the downgrade, then verifies the old images, data and full schema after rollback;
+#   5. failure: breaks an update at the pull, a migration and the health check, then retries.
 # The default 8g rehearsal container needs a Docker VM with at least 10 GiB.
 # On an 8 GiB VM use REHEARSAL_MEMORY=6g and one scenario per invocation:
 #   REHEARSAL_OLD_REF=v0.9.3-main.29.c1f9518a5eed REHEARSAL_MEMORY=6g REHEARSAL_SCENARIOS=full \
@@ -46,13 +47,13 @@ host_main() {
   tar -C "$root" --null -T "$work/local.list" -czf "$work/local.tar.gz"
   git -C "$root" ls-files -s > "$work/local.modes"
   git -C "$root" archive --format=tar.gz -o "$work/old.tar.gz" "$OLD_REF"
-  cp "$root/scripts/ci/"{install-rehearsal.sh,install-rehearsal-rollback.sh,install_rehearsal_fixture.py} "$work/"
+  cp "$root/scripts/ci/"{install-rehearsal.sh,install-rehearsal-rollback.sh,install-rehearsal-failure.sh,install_rehearsal_fixture.py} "$work/"
   mount="$work"
   if command -v cygpath >/dev/null 2>&1; then mount="$(cygpath -w "$work")"; export MSYS_NO_PATHCONV=1; fi
   docker run --rm --privileged --name spaceworks-rehearsal --memory "${REHEARSAL_MEMORY:-8g}" \
     -v "$mount:/rehearsal:ro" -v spaceworks-rehearsal-docker:/var/lib/docker \
     -e REHEARSAL_OLD_VERSION="$OLD_VERSION" -e REHEARSAL_OLD_IMAGES="${REHEARSAL_OLD_IMAGES:-pull}" \
-    -e REHEARSAL_SCENARIOS="${REHEARSAL_SCENARIOS:-full api upgrade}" \
+    -e REHEARSAL_SCENARIOS="${REHEARSAL_SCENARIOS:-full api upgrade failure}" \
     ubuntu:24.04 bash /rehearsal/install-rehearsal.sh inside || status=$?
   [[ "${REHEARSAL_CLEAN:-0}" != 1 ]] || docker volume rm spaceworks-rehearsal-docker >/dev/null
   exit "$status"
@@ -141,7 +142,8 @@ start_release_fixture() {
   update-ca-certificates >/dev/null
   echo '127.0.0.1 api.github.com raw.githubusercontent.com github.com' >> /etc/hosts
   python3 "$FIXTURE" serve --cert "$tls/leaf.crt" --key "$tls/leaf.key" --repo "$REPO" \
-    --release "$NEW_SPEC" --release "$OLD_SPEC" > "$LOGS/fixture.log" 2>&1 &
+    --release "$NEW_SPEC" --release "$OLD_SPEC" "$@" > "$LOGS/fixture.log" 2>&1 &
+  FIXTURE_PID=$!
   wait_http "https://api.github.com/repos/$REPO/releases" || { tail -n 30 "$LOGS/fixture.log"; echo 'Release fixture did not start.'; exit 1; }
 }
 
@@ -240,22 +242,8 @@ print("KEPT" if k.exists() else "LOST %s" % list(q.values_list("track", "status"
 }
 
 upgrade_scenario() {
-  local dir=/opt/sw-upgrade before after key old_rows
-  mkdir -m 700 "$dir"
-  tar -C "$dir" -xzf /rehearsal/old.tar.gz
-  # The 0.9.3 installer copied its release, ran setup.sh on confirmed answers, then wrote the marker.
-  (umask 077; for key in HOSTING_MODEL=1 RUN_FRONTEND=1 SITE_ORIGINS= PLATFORM_DOMAIN= PUBLIC_DOMAIN= TLS_EMAIL= \
-      HTTPS_MODE=1 SHAPE=1 STORAGE=1 WEBHOST=localhost MSNAME=Rehearsal\ Space MS_SUBDOMAIN=rehearsal-space \
-      SPACEWORKS_EDITION=makerspace MSPROFILE=recommended REQUEST_ACCESS=accounts ADMINUSER=admin \
-      ADMINEMAIL=owner@example.org ADMINPASS=Rehearsal-Pass-1234 GEN_PASS=0 GOOGLE_WEB_CLIENT_ID= \
-      STRIPE_SECRET_KEY= STRIPE_WEBHOOK_SECRET= STRIPE_DEFAULT_CURRENCY=usd SPACEWORKS_REPOSITORY="$REPO" \
-      INSTALL_RUNNER=N S3_ENDPOINT= S3_REGION=us-east-1 PRIVATE_BUCKET=evidence IMAGE_BUCKET=public-images \
-      S3_ACCESS_KEY= S3_SECRET_KEY= IMAGE_BASE_URL= PRESIGN_METHOD=post ANSWERS_CONFIRMED=yes; do
-    printf '%s=%q\n' "${key%%=*}" "${key#*=}"; done > "$dir/.spaceworks-answers")
-  check "upgrade: $OLD_VERSION installed" logged install-old env SPACEWORKS_OPS_HOST_DIR=/var/lib/sw-sw-upgrade/ops \
-    SPACEWORKS_HOST_STATE_DIR=/var/lib/sw-sw-upgrade/host SPACEWORKS_INSTALL_REPOSITORY_PINNED=1 \
-    SPACEWORKS_REPOSITORY="$REPO" MAKERSPACE_IMAGE_TAG="$OLD_VERSION" bash -c "cd '$dir' && bash setup.sh" < /dev/null
-  rm -f -- "$dir/.spaceworks-answers"; printf '%s\n' "$OLD_VERSION" > "$dir/.spaceworks-version"
+  local dir=/opt/sw-upgrade before after old_rows
+  install_old upgrade "$dir"
   check "upgrade: old API health (0.9.3's nginx kept a recreated backend's old IP: restart it)" eval "old_dirs compose_in '$dir' restart frontend >/dev/null 2>&1; wait_http http://127.0.0.1/api/v1/health/"
   before="$(old_dirs snapshot "$dir")"; echo "      data before: ${before:-none}"
   check "upgrade: seed a $OLD_VERSION staff grant" old_dirs seed_staff "$dir"
@@ -282,12 +270,13 @@ upgrade_scenario() {
 
 inside_main() {
   source /rehearsal/install-rehearsal-rollback.sh
+  source /rehearsal/install-rehearsal-failure.sh
   prepare_host
   publish_images
   start_release_fixture
   local scenario
-  for scenario in ${REHEARSAL_SCENARIOS:-full api upgrade}; do
-    clear_stacks; case "$scenario" in full|api) fresh_scenario "$scenario" ;; upgrade|rollback) upgrade_scenario ;; esac
+  for scenario in ${REHEARSAL_SCENARIOS:-full api upgrade failure}; do
+    clear_stacks; case "$scenario" in full|api) fresh_scenario "$scenario" ;; upgrade|rollback) upgrade_scenario ;; failure) failure_scenario ;; esac
   done
   ((FAILURES == 0)) && echo 'Rehearsal passed.' || echo "Rehearsal FAILED: $FAILURES check(s); logs in $LOGS."
   ((FAILURES == 0))

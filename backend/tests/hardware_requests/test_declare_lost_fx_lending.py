@@ -114,7 +114,8 @@ def test_staff_of_another_space_get_404_and_nothing_changes(lost_loan):
 
 def test_a_role_without_return_request_cannot_declare_lost(lost_loan):
     space, _staff, product, request = lost_loan
-    viewer = custom_role_member(space, "lost-viewer", [rbac.Action.VIEW_INVENTORY, rbac.Action.ACCEPT_REQUEST])
+    viewer = custom_role_member(space, "lost-viewer", [rbac.Action.MANAGE_EVENTS, rbac.Action.MANAGE_MACHINES])
+    assert not rbac.can(viewer, rbac.Action.RETURN_REQUEST, space.pk)  # every fixed role that accepts also takes back
     assert _declare(viewer, request).status_code in (403, 404)
     _unchanged(request, product)
 

@@ -169,7 +169,48 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - Linked mutations (event/booking loan context, the loan repair handoff and the Shop pickup move) are session-only; their reads remain available to API bearer clients. The event booking link is session-only for reads and writes.
 - New settings are listed in the [upgrade guide](upgrade-to-1.0.0.md#new-environment-variables). The Django settings that govern device adapters (offline-list key rotation, artifact retention, telemetry rollups, TURN) are listed in the [environment reference](environment-reference-delivery.md#device-adapters), next to `CERTIFICATE_SHARED_RENDERER`. None is required.
 - **API change:** `GET /api/v1/public/{slug}/spaces/` (a space's public list of bookable spaces) now returns the standard paginated shape `{count, next, previous, results}`, 24 per page, instead of a bare array. Clients that read it directly must follow `next`; the bundled web client already does.
-- The API schema advertises version 1.0.0 with 2,313 paths. See the [upgrade guide](upgrade-to-1.0.0.md) for the new migrations, including one non-atomic concurrent index build, and the [security verification summary](security-summary-0.12.0.md) for completed and pending checks.
+- The API schema advertises version 1.0.0 with more than 2,300 paths. See the [upgrade guide](upgrade-to-1.0.0.md) for the new migrations, including one non-atomic concurrent index build, and the [security verification summary](security-summary-0.12.0.md) for completed and pending checks.
+
+## Short list for administrators
+
+### Needs your action
+
+- **Read the [upgrade guide](upgrade-to-1.0.0.md) first.** It has the steps, the settings to check and what cannot be undone.
+- **Reload open check-in pages.** A check-in page that was left open during the update must be reloaded before the next event.
+- **Open a personal data window before you look for a person in `/control/`.** Without one, the search leaves out names,
+  addresses and phone numbers and says so, and notes about one person are hidden. The help article "Work inside a space" shows how.
+- **API clients that change machine job settings:** the choice "quotes above an amount" now needs the amount. Without it the
+  answer is `400` on `quote_above_amount`.
+- **An update that was interrupted** asks before it keeps settings or server files that somebody changed in between. If nobody
+  can answer, it stops and names the changes. See [update and recovery](update-recovery.md#an-update-that-was-interrupted).
+
+### How it works now
+
+- **Staff limited to one unit.** They read "A colleague" for staff they do not know. Whole-space staff keep the settings that
+  every unit shares: machine types, the public print queue, the free hours of organizations, and scheduled reports that post
+  to a shared room. Limited staff may open a machine to all members, or change its required test, only when their own unit
+  added that machine.
+- **Personal data requests.** Messages about a person's own data (a copy that is ready, an erasure request that was recorded,
+  approved or rejected) are mailed to a confirmed address whatever channels the space chose. The person's own opt-out still
+  counts.
+- **A copy of one's data from a paused space.** The platform operator prepares it, and the person downloads it with a link.
+- **Restoring one space.** People who left after the backup stay out, and renewals they stopped stay stopped. For hackathon
+  projects, event feedback and quizzes the answers from the backup come back. The preview says so before you start.
+- **Walk-ins.** The desk can send a walk-in a link to make their own account. Their loans stay with them.
+- **Profile pictures.** Changing or removing one is refused for as long as one of the person's spaces is being copied for a
+  backup or a move. Try again when the copy is done.
+
+### Fixed
+
+- **Dates and numbers.** A date that cannot be read is refused; before, it could be saved as "no end date". Number boxes refuse
+  unclear text such as `1e3`, or `1.000` where it could mean a thousand.
+- **Typed text.** More forms ask before you leave them with unsaved text.
+- **Saved once.** Pressing Save again after a lost connection no longer books the same thing twice: ledger entries, cash
+  hand-overs, gifts at the desk, sponsorship charges, maintenance, machine use and repair parts.
+- **Machines.** Offline, starting a machine fails at once and does not happen later. The power off at the end of a session is
+  repeated until it is done.
+- **Member import.** Somebody imported with an end date in the past joins as lapsed.
+- **Settings file.** Lists in `.env` may have spaces after the commas.
 
 ## Verification status
 

@@ -60,6 +60,7 @@ def website(tmp_path, values):
         "WEB_ANALYTICS_SCRIPT_URL", "WEB_ANALYTICS_COLLECT_URL", "WEB_ANALYTICS_DOMAIN",
         "WEB_ANALYTICS_EXTRA_CONNECT_ORIGINS", "WEB_TELEMETRY_ALLOWED_ORIGINS", "TURNSTILE_SITE_KEY",
         "WEB_TELEMETRY_MIXPANEL_TOKEN", "WEB_TELEMETRY_MIXPANEL_API_HOST", "WEB_TELEMETRY_MIXPANEL_SDK_HOST",
+        "AWS_S3_PUBLIC_ENDPOINT_URL", "TENANT_API_URL",  # the script adds these origins; CI sets one
     ), ""), **values, "WEB_ANALYTICS_HEADERS_PATH": str(tmp_path / "headers.conf"),
         "TENANT_CONFIG_PATH": str(tmp_path / "config.js")}
     (tmp_path / "config.js").write_text("", encoding="utf-8")

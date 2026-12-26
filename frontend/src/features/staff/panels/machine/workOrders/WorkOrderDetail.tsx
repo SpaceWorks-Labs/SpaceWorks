@@ -11,12 +11,13 @@ import {
 } from "./workOrdersApi";
 import { costBody, EMPTY_COST, MaintenanceCostInput, type CostValue } from "../MaintenanceCostInput";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { useSpaceCurrency } from "../../../../../lib/useSpaceCurrency";
 import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 const date = (iso: string | null) => iso ? formatDateTime(iso) : t`Not yet`;
 
 /** One work order: what it is, who has it, and the next step (start, hold, close or cancel). */
-export function WorkOrderDetail({ order, state, onBack }: { order: WorkOrder | undefined; state: QueryState; onBack: () => void }) {
+export function WorkOrderDetail({ makerspaceId, order, state, onBack }: { makerspaceId?: number; order: WorkOrder | undefined; state: QueryState; onBack: () => void }) {
   const move = useMoveWorkOrder();
   const [closing, setClosing] = useState(false);
   const open = order ? OPEN_STATUSES.includes(order.status) : false;
@@ -45,21 +46,22 @@ export function WorkOrderDetail({ order, state, onBack }: { order: WorkOrder | u
         ...(order.resolution ? [{ label: t`Resolution`, value: order.resolution }] : []),
         ...(order.log_id ? [{ label: t`Maintenance log`, value: t`Logged as entry #${ph({ entry: order.log_id })}` }] : []),
       ]} />
-      {closing ? <CloseDialog order={order} onClose={() => setClosing(false)} /> : null}
+      {closing ? <CloseDialog makerspaceId={makerspaceId} order={order} onClose={() => setClosing(false)} /> : null}
     </div> : null} />;
 }
 
-function CloseDialog({ order, onClose }: { order: WorkOrder; onClose: () => void }) {
+function CloseDialog({ makerspaceId, order, onClose }: { makerspaceId?: number; order: WorkOrder; onClose: () => void }) {
   const move = useMoveWorkOrder();
   const [resolution, setResolution] = useState("");
   const [cost, setCost] = useState<CostValue>(EMPTY_COST);
+  const currency = useSpaceCurrency(makerspaceId ?? 0, Boolean(makerspaceId && cost.cost)).currency;
   const [parts, setParts] = useState("");
   useUnsavedWork([resolution, parts].some(Boolean));
   return <Modal open title={t`Close work order`} onClose={onClose}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault();
-      move.mutate({ id: order.id, status: "done", resolution: resolution.trim(), ...costBody(cost), parts_note: parts.trim() }, { onSuccess: onClose }); }}>
+      move.mutate({ id: order.id, status: "done", resolution: resolution.trim(), ...costBody(cost, currency), parts_note: parts.trim() }, { onSuccess: onClose }); }}>
       <label className="eyebrow grid gap-1">{t`What was done`}<textarea className="desk-input min-h-24" value={resolution} onChange={event => setResolution(event.target.value)} autoFocus /></label>
-      <MaintenanceCostInput value={cost} onChange={setCost} />
+      <MaintenanceCostInput currency={currency} value={cost} onChange={setCost} />
       <label className="eyebrow grid gap-1">{t`Parts and notes (optional)`}<textarea className="desk-input min-h-20" value={parts} onChange={event => setParts(event.target.value)} /></label>
       <p className="text-sm text-muted">{order.takes_machine_down ? t`Closing logs this as maintenance on the machine and returns it to idle.` : t`Closing logs this as maintenance on the machine.`}</p>
       {move.error ? <p role="alert" className="text-sm text-danger">{move.error.message}</p> : null}

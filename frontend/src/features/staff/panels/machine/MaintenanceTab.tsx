@@ -3,6 +3,7 @@ import { MaintenanceFeedControl } from "./MaintenanceFeedControl";
 import { useState } from "react";
 
 import { EmptyState, ErrorBlock, ListRow, Modal, Pagination, RelativeTime } from "../../../../components/ui";
+import { DateBox } from "../../../../components/ui/DateBox";
 import { MaintenanceDocuments } from "./MaintenanceDocuments";
 import { MaintenanceSchedules } from "./MaintenanceSchedules";
 import { DowntimePanel, LockoutNotice } from "./DowntimePanel";
@@ -15,9 +16,11 @@ import {
   type LogInput,
   type MaintenanceSchedule,
 } from "./maintenanceApi";
+import { useSpaceCurrency } from "../../../../lib/useSpaceCurrency";
 import { costBody, EMPTY_COST, MaintenanceCostInput, type CostValue } from "./MaintenanceCostInput";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { instantOrText } from "../../../../lib/format";
 import { formatMoney } from "../../../../lib/money";
 import { isRetryable } from "../../../../lib/api/errors";
 import { useStepBackPage } from "../../../../lib/useStepBackPage";
@@ -137,6 +140,7 @@ function ScheduleCompletionForm({ makerspaceId, machineId, schedule, onCancel, o
   const [summary, setSummary] = useState(schedule.description);
   const [performedAt, setPerformedAt] = useState("");
   const [cost, setCost] = useState<CostValue>(EMPTY_COST);
+  const currency = useSpaceCurrency(makerspaceId, Boolean(cost.cost)).currency;
   const [partsNote, setPartsNote] = useState("");
   useUnsavedWork([performedAt, partsNote].some(Boolean));
   const [setIdle, setSetIdle] = useState(false);
@@ -151,8 +155,8 @@ function ScheduleCompletionForm({ makerspaceId, machineId, schedule, onCancel, o
           event.preventDefault();
           complete.mutate({
             summary: summary.trim(),
-            performed_at: performedAt ? new Date(performedAt).toISOString() : undefined,
-            ...costBody(cost),
+            performed_at: performedAt ? instantOrText(performedAt) : undefined,
+            ...costBody(cost, currency),
             parts_note: partsNote.trim(),
             set_idle: setIdle,
             schedule_id: schedule.id,
@@ -164,10 +168,10 @@ function ScheduleCompletionForm({ makerspaceId, machineId, schedule, onCancel, o
             onChange={(event) => setSummary(event.target.value)} required />
         </label>
         <label className="eyebrow grid gap-1">
-          {t`Performed at (optional)`}<input className="desk-input w-full min-w-0" type="datetime-local" value={performedAt}
+          {t`Performed at (optional)`}<DateBox className="desk-input w-full min-w-0" type="datetime-local" value={performedAt}
             onChange={(event) => setPerformedAt(event.target.value)} />
         </label>
-        <MaintenanceCostInput value={cost} onChange={setCost} />
+        <MaintenanceCostInput currency={currency} value={cost} onChange={setCost} />
         <label className="eyebrow grid gap-1 sm:col-span-2">
           {t`Parts and notes (optional)`}<textarea className="desk-input min-h-20" value={partsNote}
             onChange={(event) => setPartsNote(event.target.value)} />
@@ -199,6 +203,7 @@ function MaintenanceLogForm({ makerspaceId, machineId }: {
   const [summary, setSummary] = useState("");
   const [performedAt, setPerformedAt] = useState("");
   const [cost, setCost] = useState<CostValue>(EMPTY_COST);
+  const currency = useSpaceCurrency(makerspaceId, Boolean(cost.cost)).currency;
   const [partsNote, setPartsNote] = useState("");
   useUnsavedWork([summary, performedAt, partsNote].some(Boolean));
   const [setIdle, setSetIdle] = useState(false);
@@ -222,8 +227,8 @@ function MaintenanceLogForm({ makerspaceId, machineId }: {
           event.preventDefault();
           const input: LogInput = {
             summary: summary.trim(),
-            performed_at: performedAt ? new Date(performedAt).toISOString() : undefined,
-            ...costBody(cost),
+            performed_at: performedAt ? instantOrText(performedAt) : undefined,
+            ...costBody(cost, currency),
             parts_note: partsNote.trim(),
             set_idle: setIdle,
           };
@@ -235,10 +240,10 @@ function MaintenanceLogForm({ makerspaceId, machineId }: {
             onChange={(event) => setSummary(event.target.value)} required />
         </label>
         <label className="eyebrow grid gap-1">
-          {t`Performed at (optional)`}<input className="desk-input w-full min-w-0" type="datetime-local" value={performedAt}
+          {t`Performed at (optional)`}<DateBox className="desk-input w-full min-w-0" type="datetime-local" value={performedAt}
             onChange={(event) => setPerformedAt(event.target.value)} />
         </label>
-        <MaintenanceCostInput value={cost} onChange={setCost} />
+        <MaintenanceCostInput currency={currency} value={cost} onChange={setCost} />
         <label className="eyebrow grid gap-1 sm:col-span-2">
           {t`Parts and notes (optional)`}<textarea className="desk-input min-h-20" value={partsNote}
             onChange={(event) => setPartsNote(event.target.value)} />

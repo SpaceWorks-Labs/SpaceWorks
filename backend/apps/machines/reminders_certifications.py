@@ -80,4 +80,7 @@ def build(makerspace, reminder, now, local_tz):
 
 def dispatch(makerspace, reminder, message):
     grant = eligible_grants(makerspace).get(pk=reminder.subject)
-    notify_certification(grant, message.event, include_staff=False)
+    result = notify_certification(grant, message.event, include_staff=False)
+    if result is None:  # the adapter failed and rolled back: the step stays due
+        raise RuntimeError("Certification reminder was not handed over.")
+    return result

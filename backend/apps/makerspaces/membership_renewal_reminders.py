@@ -56,8 +56,13 @@ def _steps(space, term):
     return steps
 
 
-def _key(space, term):
-    return f"{term.pk}:{to_local(space, term.ends_at).date().isoformat()}"
+# Their text speaks about the end including grace, so more grace is a new, later round.
+GRACE_KINDS = ("grace_started", "lapsed", "grace_ending")
+
+
+def _key(space, term, kind=""):
+    end = grace_end(term) if kind in GRACE_KINDS else term.ends_at
+    return f"{term.pk}:{to_local(space, end).date().isoformat()}"
 
 
 def _term_pk(subject):
@@ -69,8 +74,8 @@ def _speaks_about(space, term, subject, due_at, kind, at):
     """Whether a row is this step of the term's present end. Rows from before the date was in the
     key (a bare term id) are matched by the moment they were planned for."""
     if ":" in subject:
-        return subject == _key(space, term)
-    return due_at == at or (kind == "lapsed" and due_at >= term.ends_at)
+        return subject == _key(space, term, kind)
+    return due_at == at or (kind == "lapsed" and due_at >= at)
 
 
 def _due_now(space, term, now):
@@ -99,12 +104,12 @@ def discover(space, now, limit, local_tz):
         if due is None:
             continue
         kind, at = due
-        rows = _schedules(space).filter(Q(subject=str(term.pk)) | Q(subject=_key(space, term)),
+        rows = _schedules(space).filter(Q(subject=str(term.pk)) | Q(subject=_key(space, term, kind)),
                                         source=SOURCE, kind=kind).values_list("subject", "due_at")
         if any(_speaks_about(space, term, subject, due_at, kind, at) for subject, due_at in rows):
             continue
         taken += 1
-        yield ReminderSubject(_key(space, term), kind, at)
+        yield ReminderSubject(_key(space, term, kind), kind, at)
 
 
 def _current(space, reminder, now):

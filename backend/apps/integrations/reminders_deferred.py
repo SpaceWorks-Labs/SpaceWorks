@@ -191,4 +191,5 @@ def _digest(space, row, now):
 # Decision 254: not `request_workflow` -- that module answers off while the Inventory switch is off, which would
 # strand every deferred (quiet-hours, digest) email in a space that does not lend.
 DEFERRED_SOURCE = ReminderSource('notifications.deferred', 'staff_admin', discover, build,
-                                 dispatch=dispatch, requires_notifications=False)
+                                 dispatch=dispatch, requires_notifications=False,
+                                 hands_over_in_claim=False, failure_is_final=True)

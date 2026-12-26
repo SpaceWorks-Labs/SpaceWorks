@@ -1,7 +1,8 @@
-"""Idempotent schedule/claim/complete primitives. Never reclaim a committed claim.
+"""Idempotent schedule/claim/complete primitives.
 
-A notification may have escaped before a worker died. Automatic claim expiry
-would violate at-most-once dispatch. Claims therefore have no lease or retry.
+A notification may have escaped before a worker died, so no claim is ever repeated blindly. The sweeper commits a
+claim together with its handover (``reminder_handover``); only a source whose own outbox key stops a second mail
+claims first and has that claim taken over when its lease ends.
 """
 
 from django.utils.translation import gettext

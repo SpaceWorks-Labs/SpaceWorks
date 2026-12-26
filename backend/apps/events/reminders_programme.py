@@ -55,7 +55,8 @@ def dispatch(makerspace, schedule, message, now, local_tz, *, kind):
 
 PROGRAMME_REMINDER_SOURCES = tuple(
     ReminderSource(key, "events", partial(discover, kind=kind), partial(build, kind=kind),
-        feature, partial(dispatch, kind=kind), requires_notifications=False)
+        feature, partial(dispatch, kind=kind), requires_notifications=False,
+        hands_over_in_claim=False)  # deliver_one leases its own notice
     for key, kind, feature in (
         ("events.volunteer_shift", "shift", "events.volunteering"),
         ("events.office_hours", "booking", "events.mentoring"),

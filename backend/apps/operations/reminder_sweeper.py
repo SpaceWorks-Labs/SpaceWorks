@@ -4,7 +4,6 @@ from apps.operations.cloud_jobs.contracts import JobsUnavailable
 
 
 import logging
-from dataclasses import asdict
 from datetime import tzinfo
 from itertools import islice
 from zoneinfo import ZoneInfo
@@ -17,8 +16,7 @@ from apps.accounts import rbac
 from apps.makerspaces.local_time import to_local
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled, module_enabled
-from apps.notifications.emit import emit_notification
-from apps.operations import reminder_registry
+from apps.operations import reminder_handover as handover, reminder_registry
 from apps.operations.reminder_services import (
     claim_reminders, complete_reminder, schedule_reminders, utc_time,
 )
@@ -136,36 +134,48 @@ def _run_source(makerspace, source, now, local_tz, limit, counts):
         counts["skipped"] += 1
         return
     makerspace = current
+    if source.hands_over_in_claim:
+        for row_id in bounded.items(handover.due_ids(makerspace, source, now, limit)):
+            _one_step(makerspace, source, row_id, now, local_tz, counts)
+        return
+    handover.take_over(makerspace, source, now)
     for row in bounded.items(claim_reminders(makerspace=makerspace, source=source.key, now=now, limit=limit,
                               normalize_claim=source.normalize_claim)):
-        failed = False
         try:
-            message = source.build(makerspace, row, now, local_tz)
-            current = _current_tenant(makerspace)
-            if message is None or not _source_enabled(current, source):
-                counts["skipped"] += 1
-            else:
-                if source.dispatch is None:
-                    emit_notification(current, **asdict(message))
-                    # The staff emitter has no delivery receipt.
-                    counts["dispatched"] += 1
-                else:
-                    result = source.dispatch(current, row, message, now, local_tz)
-                    failed = bool(result and result.failed_counts)
-                    if result is None or result.delivered_counts or result.scheduled:
-                        counts["dispatched"] += 1
-                    elif not failed:
-                        counts["skipped"] += 1
-                    if failed:
-                        counts["failed"] += 1
+            outcome = handover.deliver(makerspace, source, row, now, local_tz,
+                                       current=_current_tenant, enabled=_source_enabled)
+        except handover.SourceOff:
+            outcome = "skipped"
         except Exception as exc:
-            failed = True
-            counts["failed"] += 1
-            logger.error("reminder_dispatch_failed", extra={
-                "makerspace_id": makerspace.pk, "reminder_id": row.pk,
-                "source": source.key, "failure_type": type(exc).__name__,
-            })
+            _record_step_failure(counts, source, makerspace, row.pk, exc)
+            handover.keep_due(makerspace, source, row.pk, now, claim_token=row.claim_token)
+            continue
+        counts[outcome] += 1
         complete_reminder(
             makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
-            now=now, failed=failed,
+            now=now, failed=outcome == "failed",
         )
+
+
+def _one_step(makerspace, source, row_id, now, local_tz, counts):
+    try:
+        outcome = handover.hand_over(makerspace, source, row_id, now, local_tz,
+                                     current=_current_tenant, enabled=_source_enabled)
+    except handover.SourceOff:
+        outcome = "skipped"
+    except JobsUnavailable:
+        raise
+    except Exception as exc:
+        _record_step_failure(counts, source, makerspace, row_id, exc)
+        handover.keep_due(makerspace, source, row_id, now)
+        return
+    if outcome:
+        counts[outcome] += 1
+
+
+def _record_step_failure(counts, source, makerspace, reminder_id, exc):
+    counts["failed"] += 1
+    logger.error("reminder_dispatch_failed", extra={
+        "makerspace_id": makerspace.pk, "reminder_id": reminder_id,
+        "source": source.key, "failure_type": type(exc).__name__,
+    })

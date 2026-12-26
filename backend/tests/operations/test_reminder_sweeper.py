@@ -6,9 +6,10 @@ import pytest
 from django.db import connection
 from django.utils import timezone
 
+from apps.audit.models import AuditLog
 from apps.bookings.models import BookableSpace, Booking
 from apps.notifications.models import Notification
-from apps.operations import reminder_registry, reminder_services, reminder_sweeper
+from apps.operations import reminder_handover, reminder_registry, reminder_services, reminder_sweeper
 from apps.operations.models import ReminderSchedule
 from apps.operations.reminder_services import schedule_reminders
 from apps.operations.tasks_reminders import run_reminder_sweep_task
@@ -54,17 +55,18 @@ def test_discovery_batches_do_not_starve_later_subjects():
     assert Notification.objects.filter(makerspace=space).count() == 2
 
 
-def test_emitter_runs_after_the_claim_transaction_commits(monkeypatch):
+def test_claim_and_handover_share_one_transaction(monkeypatch):
     now = timezone.now()
-    space = make_space("sweep-io-autocommit")
+    space = make_space("sweep-one-transaction")
     _booking(space, now)
 
     def emit(makerspace, **payload):
-        assert not connection.in_atomic_block
+        assert connection.in_atomic_block
         assert ReminderSchedule.objects.get(makerspace=makerspace).state == ReminderSchedule.State.CLAIMED
 
-    monkeypatch.setattr(reminder_sweeper, "emit_notification", emit)
+    monkeypatch.setattr(reminder_handover, "emit_notification", emit)
     assert reminder_sweeper.run_reminder_sweep(now=now)["dispatched"] == 1
+    assert ReminderSchedule.objects.get(makerspace=space).state == ReminderSchedule.State.COMPLETED
 
 
 def test_sweep_reuses_its_tenant_boundary_without_reacquiring_on_another_connection(monkeypatch):
@@ -184,7 +186,7 @@ def test_one_failing_tenant_does_not_stop_the_sweep(monkeypatch):
     }
 
 
-def test_dispatch_failure_is_terminal_and_does_not_retry(monkeypatch):
+def test_a_failed_handover_stays_due_and_gives_up_visibly(monkeypatch):
     now = timezone.now()
     space = make_space("sweep-dispatch-fails")
     _booking(space, now)
@@ -194,10 +196,16 @@ def test_dispatch_failure_is_terminal_and_does_not_retry(monkeypatch):
         calls.append(True)
         raise RuntimeError("emitter unavailable")
 
-    monkeypatch.setattr(reminder_sweeper, "emit_notification", fail)
+    monkeypatch.setattr(reminder_handover, "emit_notification", fail)
     assert reminder_sweeper.run_reminder_sweep(now=now)["failed"] == 1
-    assert reminder_sweeper.run_reminder_sweep(now=now)["failed"] == 0
-    assert calls == [True]
+    assert reminder_sweeper.run_reminder_sweep(now=now)["failed"] == 0  # not before the retry time
+    row = ReminderSchedule.objects.get(makerspace=space)
+    assert (row.state, row.claim_token, row.remind_at) == ("pending", None, now + reminder_handover.RETRY)
+    assert AuditLog.objects.filter(makerspace=space, action="operations.failure_opened").count() == 1
+    later = now + reminder_handover.GIVE_UP
+    assert reminder_sweeper.run_reminder_sweep(now=later)["failed"] == 1
+    assert reminder_sweeper.run_reminder_sweep(now=later + timedelta(days=1))["failed"] == 0
+    assert calls == [True, True]
     assert ReminderSchedule.objects.get(makerspace=space).state == ReminderSchedule.State.FAILED
 
 

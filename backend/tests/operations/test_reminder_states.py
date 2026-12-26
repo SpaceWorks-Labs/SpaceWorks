@@ -6,8 +6,8 @@ from uuid import uuid4
 
 import pytest
 
+from apps.integrations.models_contract import NotificationEnvelope
 from apps.integrations.models_timing import NotificationTimingPolicy
-from apps.integrations.notify import NotificationResult
 from apps.makerspaces.membership_renewal_reminders import _steps
 from apps.operations.models_reminders import ReminderSchedule
 from apps.operations.reminder_services import schedule_reminders
@@ -54,7 +54,9 @@ RENEWAL = {
                                        run("lapsed", "lapsed")],
     "corrected_to_an_earlier_end": [run("day:-7", "day:-7"), ("move", -3), run("day:-1", "day:-1")],
     "grace_raised": [run("day:2", "day:2"), ("grace", 10), run("day:2", after=1), run("lapsed", "lapsed")],
-    "grace_raised_after_the_lapse": [run("lapsed", "lapsed"), ("grace", 10), run("lapsed")],
+    # More grace after the lapse notice is a new, later round: the text names a new date.
+    "grace_raised_after_the_lapse": [run("lapsed", "lapsed"), ("grace", 10), run("lapsed", "lapsed"),
+                                     run("lapsed", after=1)],
     "grace_lowered": [run("day:1", "day:1"), ("grace", 1), run("lapsed", "lapsed"), run("lapsed", after=1)],
     "module_off_for_months": [("off",), run("day:-7"), run("lapsed"), ("on",), run("lapsed", after=24 * 90)],
     "module_back_within_the_month": [("off",), run("lapsed"), ("on",), run("lapsed", "lapsed", after=48)],
@@ -69,21 +71,17 @@ RENEWAL = {
 @pytest.mark.parametrize("lines", RENEWAL.values(), ids=RENEWAL)
 def test_renewal_notices(lines, renewal_setup):  # noqa: F811
     space, _, _, _, term = renewal_setup
-    sent = []
-
-    def handed(_term, _event, *, reminder=None):
-        if reminder is not None:
-            sent.append(reminder.kind)
-        return NotificationResult(True)
-
-    with patch("apps.makerspaces.membership_renewal_notifications.notify_term", handed):
+    seen = set()
+    with patch("django.core.mail.backends.locmem.EmailBackend.send_messages", lambda self, mails: len(mails)):
         for number, (action, *given) in enumerate(lines):
             if action == "run":
                 step, after, expected = given
                 term.refresh_from_db()
-                sent.clear()
-                run_reminder_sweep(now=dict(_steps(space, term))[step] + after)
-                assert sent == expected, (number, step)
+                moment = dict(_steps(space, term))[step] + after
+                # The clock is the pass's: the outbox checks a notice's window against it.
+                with patch("django.utils.timezone.now", return_value=moment):
+                    run_reminder_sweep(now=moment)
+                assert _new_in_outbox(space, seen) == expected, (number, step)
                 continue
             if action == "move":
                 type(term).objects.filter(pk=term.pk).update(
@@ -99,6 +97,19 @@ def test_renewal_notices(lines, renewal_setup):  # noqa: F811
             else:
                 _toggle(space, "membership.lifecycle_mail", action == "on")
             term.refresh_from_db()
+
+
+def _new_in_outbox(space, seen):
+    """The renewal steps whose notice reached the member's outbox since the last look."""
+    kinds = []
+    rows = NotificationEnvelope.objects.filter(makerspace=space, audience="requester").order_by("pk")
+    for envelope in rows.exclude(pk__in=seen):
+        seen.add(envelope.pk)
+        step = ReminderSchedule.objects.filter(
+            pk=envelope.context.get("reminder_id"), source="membership.renewal").first()
+        if step is not None:
+            kinds.append(step.kind)
+    return kinds
 
 
 def _quiet(space):

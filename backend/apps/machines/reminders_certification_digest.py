@@ -55,4 +55,7 @@ def build(makerspace, reminder, now, local_tz):
 
 def dispatch(makerspace, reminder, message):
     from .notifications_p2_certifications import notify_digest
-    return notify_digest(makerspace, reminder, message)
+    result = notify_digest(makerspace, reminder, message)
+    if result is None:  # the adapter failed and rolled back: the step stays due
+        raise RuntimeError("Certification digest was not handed over.")
+    return result

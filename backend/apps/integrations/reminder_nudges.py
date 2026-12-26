@@ -57,7 +57,13 @@ def _grace_window(term):
 
 def _grace_key(space, term):
     from apps.makerspaces.membership_renewal_reminders import _key
-    return _key(space, term)
+    return _key(space, term, "grace_ending")
+
+
+def _outranked(space, source, pk, now):
+    """The renewal mail wins over the grace nudge, a due-payment mail over the pending one (one per item and pass)."""
+    from apps.operations.reminder_handover import handed_today
+    return handed_today(space, source, pk, now)
 
 
 def _grace_term(space, subject):
@@ -67,8 +73,8 @@ def _grace_term(space, subject):
 
 
 def _grace_covers(space, term, subject, due_at, start):
-    """This end's nudge: by key, or a row from before the date was in the key (planned after the end)."""
-    return subject == _grace_key(space, term) if ":" in subject else due_at == start or due_at > term.ends_at
+    """This last day's nudge: by key, or a row from before the date was in the key."""
+    return subject == _grace_key(space, term) if ":" in subject else due_at >= start
 
 
 def _grace_current(space, reminder, now):
@@ -76,7 +82,7 @@ def _grace_current(space, reminder, now):
         return None
     term = _grace_term(space, reminder.subject)
     window = _grace_window(term) if term else None
-    if window is None or not window[0] <= now < window[1]:
+    if window is None or not window[0] <= now < window[1] or _outranked(space, "membership.renewal", term.pk, now):
         return None
     if ":" in reminder.subject:
         if reminder.subject != _grace_key(space, term):
@@ -102,6 +108,8 @@ def discover_grace(space, now, limit, local_tz):
         rows = _scoped(ReminderSchedule, space, source="membership.grace_ending", kind="grace_ending").filter(
             Q(subject=str(term.pk)) | Q(subject=_grace_key(space, term))).values_list("subject", "due_at")
         if any(_grace_covers(space, term, subject, due_at, window[0]) for subject, due_at in rows):
+            continue
+        if _outranked(space, "membership.renewal", term.pk, now):
             continue
         taken += 1
         yield ReminderSubject(_grace_key(space, term), "grace_ending", window[0])
@@ -143,6 +151,8 @@ def discover_payments(space, now, limit, local_tz):
         return
     after = timedelta(hours=hours)
     rows = _payments(space).filter(created_at__lte=now - after, created_at__gte=now - LOOKBACK)
+    from apps.operations.reminder_handover import without_handed_today
+    rows = without_handed_today(rows, space, "payments.due", now)  # before the limit: they never fill a batch
     for payment in _unscheduled(rows, space, "membership.payment_pending", "payment_pending").order_by(
             "created_at", "pk")[:limit]:
         yield ReminderSubject(str(payment.pk), "payment_pending", payment.created_at + after)
@@ -154,6 +164,8 @@ def _payment_current(space, reminder, now):
         return None
     payment = _payments(space).select_related("member").filter(pk=int(reminder.subject)).first()
     if payment is None or payment.created_at + timedelta(hours=hours) != reminder.due_at or now < reminder.due_at:
+        return None
+    if _outranked(space, "payments.due", payment.pk, now):
         return None
     return payment if _owner_live(payment.member) else None
 

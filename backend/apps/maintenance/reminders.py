@@ -82,4 +82,7 @@ def build(makerspace, reminder, now, local_tz):
 def dispatch(makerspace, reminder, message):
     schedule = _reminder_schedule(makerspace, reminder.subject)
     if schedule:
-        notify_maintenance_lifecycle(schedule, message.event)
+        result = notify_maintenance_lifecycle(schedule, message.event)
+        if result is None:  # the adapter failed and rolled back: the step stays due
+            raise RuntimeError("Maintenance reminder was not handed over.")
+        return result

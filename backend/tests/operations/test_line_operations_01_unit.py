@@ -99,7 +99,8 @@ class SchedulerTests(TestCase):
         tenant_rows = Mock()
         tenant_rows.order_by.return_value = (space,)
         failed = SimpleNamespace(key="bad", discover=Mock(side_effect=ValueError("bad source")))
-        good = SimpleNamespace(key="good", discover=Mock(return_value=()), normalize_claim=None)
+        good = SimpleNamespace(key="good", discover=Mock(return_value=()), hands_over_in_claim=True,
+                               waits_for_quiet_hours=False)
         with patch.object(sweeper.reminder_registry, "registered_sources", return_value=(failed, good)), \
              patch.object(sweeper.transaction, "get_connection", return_value=SimpleNamespace(in_atomic_block=False)), \
              patch.object(sweeper.transaction, "get_autocommit", return_value=True), \
@@ -107,10 +108,10 @@ class SchedulerTests(TestCase):
              patch.object(sweeper, "fanout_tenant_write", return_value=nullcontext(True)), \
              patch.object(sweeper, "_source_enabled", return_value=True), \
              patch.object(sweeper, "_current_tenant", return_value=space), \
-             patch.object(sweeper, "claim_reminders", return_value=()) as claim:
+             patch.object(sweeper.handover, "due_ids", return_value=()) as due:
             counts = sweeper.run_reminder_sweep(source_keys=("bad", "good"), tz_resolver=lambda _: "UTC")
         self.assertEqual(counts, {"dispatched": 0, "skipped": 0, "failed": 1})
-        self.assertEqual(claim.call_args.kwargs["source"], "good")
+        self.assertIs(due.call_args.args[1], good)
 
 
 class ReportTests(TestCase):

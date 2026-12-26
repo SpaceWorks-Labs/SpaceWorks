@@ -84,11 +84,17 @@ def test_the_installer_mirror_names_the_same_reasons_and_minimum():
     for reason in (hash_key.NOT_ASCII, hash_key.TOO_SHORT, hash_key.HAS_BACKSLASH):
         assert f"echo '{reason}'" in body
     assert f"< {hash_key.RECIPIENT_HASH_KEY_MIN_LENGTH} ))" in body
-    # Both installer paths that write an operator-supplied key go through it before env_setting.
+    # Both installer paths that write an operator-supplied key check all of them before the first write.
     text = INSTALLER.read_text(encoding="utf-8")
-    for function in ("write_continuity_keys", "backfill_absent_continuity_keys"):
-        source = re.search(rf"^{function}\(\) \{{\n.*?^\}}\n", text, re.S | re.M).group(0)
-        assert source.index("refuse_malformed_recipient_hash_key") < source.index('env_setting "$name"')
+
+    def source(function):
+        return re.search(rf"^{function}\(\) \{{\n.*?^\}}\n", text, re.S | re.M).group(0)
+
+    assert 'refuse_malformed_recipient_hash_key "$name" "${!name}"' in source("check_supplied_continuity_keys")
+    for function, write in (("write_continuity_keys", 'env_setting "$name"'),
+                            ("backfill_absent_continuity_keys", "env_settings_append")):
+        body = source(function)
+        assert body.index("check_supplied_continuity_keys") < body.index(write)
 
 
 def _bash():

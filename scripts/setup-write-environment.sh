@@ -170,12 +170,30 @@ refuse_malformed_recipient_hash_key() {
     || die "$1 $problem; use at least 32 ASCII characters without a backslash (it can never be changed once STOPs are stored)."
 }
 
+CONTINUITY_KEY_NAMES=(PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY MESSAGING_RECIPIENT_HASH_KEY
+  EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS)
+
+# Every key the operator gave, before the first one is written: a refused run must leave the settings as they
+# were. A stored key is never replaced, and never silently kept when another one was given.
+check_supplied_continuity_keys() {
+  local file="$1" name stored ENV_QUOTED
+  for name in "${CONTINUITY_KEY_NAMES[@]}"; do
+    [[ -n "${!name:-}" ]] || continue
+    refuse_malformed_recipient_hash_key "$name" "${!name}" || return
+    env_quote "$name" "${!name}" || return
+    env_file_has "$name" "$file" || continue
+    stored="$(env_file_value "$name" "$file")" || return
+    [[ "$stored" == "${!name}" ]] || die "$name: $file already holds another value than the one you gave. Nothing was changed, \
+because data may be saved under the stored key. To keep the stored key, run the command again without $name. To use yours, \
+first make sure that the app never ran with the stored key, then replace it in that file by hand."
+  done
+}
+
 write_continuity_keys() {
   local target="$1" name value
-  for name in PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY MESSAGING_RECIPIENT_HASH_KEY \
-      EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS; do
+  check_supplied_continuity_keys "$target"
+  for name in "${CONTINUITY_KEY_NAMES[@]}"; do
     value="${!name:-$(continuity_key_value "$name")}"
-    refuse_malformed_recipient_hash_key "$name" "$value"
     env_setting "$name" "$value" "$target"
     [[ "$name" != EVENT_REGISTRATION_CREDENTIAL_KEYS || -n "${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-}" ]] \
       || env_setting EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION 1 "$target"
@@ -185,22 +203,20 @@ write_continuity_keys() {
 # Upgrades never regenerate or replace a key. A key that was never declared cannot
 # have protected anything (each consumer refuses without it), so it is added once.
 backfill_absent_continuity_keys() {
-  local name broker value
+  local name broker value added=()
+  check_supplied_continuity_keys "$ROOT/.env" || return
   broker="$(deployment_value ACCOUNT_PII_KEY_BROKER)"
-  for name in PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY MESSAGING_RECIPIENT_HASH_KEY \
-      EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS; do
+  for name in "${CONTINUITY_KEY_NAMES[@]}"; do
     env_file_has "$name" "$ROOT/.env" && continue
     [[ -n "${!name:-}" || "$name" != ACCOUNT_PII_MASTER_KEY || "${broker:-local}" == local ]] || continue
     # MESSAGING_RECIPIENT_HASH_KEY is its own random secret, never a copy of SECRET_KEY: suppressions
     # stored under SECRET_KEY (or SECRET_KEY_FALLBACKS) still match through protections._keys().
-    value="${!name:-$(continuity_key_value "$name")}"
-    refuse_malformed_recipient_hash_key "$name" "$value" || return
-    env_setting "$name" "$value" "$ROOT/.env" || return
-    if [[ "$name" == EVENT_REGISTRATION_CREDENTIAL_KEYS ]] \
-        && ! env_file_has EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION "$ROOT/.env"; then
-      env_setting EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION 1 "$ROOT/.env" || return
-    fi
+    value="${!name:-$(continuity_key_value "$name")}" || return
+    added+=("$name=$value")
+    [[ "$name" != EVENT_REGISTRATION_CREDENTIAL_KEYS ]] || env_file_has EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION "$ROOT/.env" \
+      || added+=(EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=1)
   done
+  env_settings_append "$ROOT/.env" ${added[@]+"${added[@]}"} || return
   chmod 600 "$ROOT/.env"
 }
 

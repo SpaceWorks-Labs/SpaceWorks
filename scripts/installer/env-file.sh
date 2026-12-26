@@ -178,6 +178,30 @@ env_setting() {
   [[ -z "${SETTINGS_FILE:-}" ]] || SETTINGS_LINES+=("$ENV_QUOTED")
 }
 
+# Append KEY=VALUE... to FILE in one rename: all of them, or the file stays as it was. The first settings
+# file is private until it is complete, so there each one is simply added.
+env_settings_append() {
+  local file="$1" entry temporary ENV_QUOTED lines=()
+  shift
+  (($#)) || return 0
+  for entry; do
+    env_quote "${entry%%=*}" "${entry#*=}" || return
+    lines+=("$ENV_QUOTED")
+  done
+  if [[ -n "${SETTINGS_FILE:-}" ]]; then
+    for entry; do env_setting "${entry%%=*}" "${entry#*=}" "$file" || return; done
+    return
+  fi
+  [[ -f "$file" && ! -L "$file" ]] || { echo 'The settings file must be a regular file; it was not changed.' >&2; return 1; }
+  temporary="$(umask 077; mktemp "$file.new.XXXXXX")" || return
+  if ! { cat -- "$file" && { [[ ! -s "$file" || -z "$(tail -c 1 "$file")" ]] || printf '\n'; } \
+      && printf '%s\n' "${lines[@]}"; } > "$temporary" || ! env_file_publish "$temporary" "$file"; then
+    rm -f -- "$temporary"
+    echo 'The settings file could not be rewritten. The previous file is unchanged.' >&2
+    return 1
+  fi
+}
+
 # Our scripts end a temporary name with six random characters from mktemp, or 16 hexadecimal ones from
 # root-files.py. A word ("backup", "Before") or a number ("251225") there was given by a person and stays.
 has_random_end() {

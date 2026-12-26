@@ -3,7 +3,12 @@
 # operation lock and the caller's exact configuration snapshot/rollback boundary.
 plan_key_backfill() {
   SEED_PII_MASTER=0; SEED_PII_SEARCH=0
-  local master search previous broker proof
+  local master search previous broker proof INSTALLER_ADDED
+  # Everything given on the command line is checked here too, before the first new key is saved.
+  source "$(dirname "${BASH_SOURCE[0]}")/../setup-write-environment.sh"
+  source "$(dirname "${BASH_SOURCE[0]}")/environment-continuity.sh"
+  check_supplied_continuity_keys "$ROOT/.env" || die 'A supplied key was refused; the settings are unchanged.'
+  plan_installer_environment || die 'A supplied setting was refused; the settings are unchanged.'
   master="$(deployment_value PII_MASTER_KEY)"
   search="$(deployment_value PII_SEARCH_HASH_KEY)"
   previous="$(deployment_value PII_MASTER_KEY_PREVIOUS)"

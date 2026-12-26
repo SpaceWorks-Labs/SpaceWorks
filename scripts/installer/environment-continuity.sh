@@ -37,13 +37,15 @@ preserve_installer_environment() {
   INSTALLER_PRESERVED_NAMES="$result"
 }
 
-forward_installer_environment() {
-  local name value file="${SETTINGS_FILE:-$ROOT/.env}"
+# Check every setting given on the command line and collect the new ones in INSTALLER_ADDED; writes nothing.
+plan_installer_environment() {
+  local name value ENV_QUOTED file="${SETTINGS_FILE:-$ROOT/.env}"
   [[ -f "$file" && ! -L "$file" ]] || return 1
   [[ "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" == full ]] || {
     echo 'VPS installer accepts the full profile only.' >&2; return 1;
   }
   [[ "$(deployment_value SPACEWORKS_DEPLOYMENT_PROFILE)" != free ]] || return 1
+  INSTALLER_ADDED=()
   while IFS= read -r name; do
     env_file_has "$name" "$file" && continue
     [[ -v "$name" ]] || continue
@@ -51,8 +53,15 @@ forward_installer_environment() {
     [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]] || {
       echo 'Installer setting contains a forbidden line break; environment retained.' >&2; return 1;
     }
-    env_setting "$name" "$value" "$file" || return
+    env_quote "$name" "$value" || return
+    INSTALLER_ADDED+=("$name=$value")
   done < <(installer_environment_names)
+}
+
+forward_installer_environment() {
+  local name file="${SETTINGS_FILE:-$ROOT/.env}" INSTALLER_ADDED
+  plan_installer_environment || return
+  env_settings_append "$file" ${INSTALLER_ADDED[@]+"${INSTALLER_ADDED[@]}"} || return
   # Compose gives exported shell values precedence over --env-file. Clearing the
   # allowlist prevents an ambient key from overriding the retained installed key.
   while IFS= read -r name; do unset "$name"; done < <(installer_environment_names)

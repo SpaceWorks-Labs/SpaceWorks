@@ -65,8 +65,8 @@ def test_escrow_contract_and_vps_installer_carry_the_key():
     keys = json.loads((ROOT / "deploy/contracts/continuity.json").read_text(encoding="utf-8"))["keys"]
     assert NAME in keys and NAME in cloud_secrets.CONTINUITY_EXTRA
     script = (ROOT / "scripts/setup-write-environment.sh").read_text(encoding="utf-8")
-    loops = re.findall(r"for name in ([A-Z0-9_\s\\]+?); do", script)
-    assert len(loops) == 2  # fresh write and upgrade backfill
-    for loop in loops:
-        names = set(re.findall(r"[A-Z][A-Z0-9_]+", loop))
-        assert NAME in names and names <= set(keys)
+    (listed,) = re.findall(r"^CONTINUITY_KEY_NAMES=\(([A-Z0-9_\s]+)\)$", script, re.M)
+    names = set(listed.split())
+    assert NAME in names and names <= set(keys)
+    # The check of supplied keys, the fresh write and the upgrade backfill.
+    assert script.count('for name in "${CONTINUITY_KEY_NAMES[@]}"; do') == 3

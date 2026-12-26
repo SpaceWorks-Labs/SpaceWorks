@@ -133,6 +133,8 @@ fi
 source "$ROOT/scripts/setup-first-run.sh"
 source "$ROOT/scripts/setup-write-environment.sh"
 source "$ROOT/scripts/installer/key-backfill.sh"
+# Everything that can refuse comes before the first change of the settings.
+configure_release_repository || die 'Invalid GitHub repository.'
 plan_key_backfill
 apply_key_backfill
 backfill_absent_continuity_keys || die 'Could not add the missing encryption keys.'
@@ -140,7 +142,6 @@ source "$ROOT/scripts/retire-update-tombstone.sh"
 retire_update_tombstone
 source "$ROOT/scripts/retire-update-polling.sh"
 retire_update_polling
-configure_release_repository || die 'Invalid GitHub repository.'
 if ! env_file_has SPACEWORKS_REPOSITORY .env; then
   env_file_update .env "SPACEWORKS_REPOSITORY=$SPACEWORKS_REPOSITORY"
 fi

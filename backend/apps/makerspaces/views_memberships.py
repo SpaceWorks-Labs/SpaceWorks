@@ -156,7 +156,7 @@ class MemberWaiverView(APIView):
 
 class WaiverAcceptRequestSerializer(serializers.Serializer):
     # The version the member was shown; a newer published one is refused with 409.
-    version = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    version = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=64)
 
 
 class MemberWaiverAcceptView(APIView):

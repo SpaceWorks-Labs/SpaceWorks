@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.devices.adapters.registry import CAPABILITIES
 from apps.devices.models import AdapterBinding, AdapterCommand, AdapterCredential, AdapterEvent, AdapterPose, AdapterWatch
 from apps.devices.serializers_identity import StrictSerializer
-from apps.core.input_bounds import MaxItemsValidator
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 CAPABILITY_CHOICES = sorted(CAPABILITIES)
 TARGET_CHOICES = [value for value, _label in AdapterBinding.TargetType.choices]
@@ -183,8 +183,8 @@ class BindingConfigSerializer(StrictSerializer):
     auto_apply_terminal = serializers.BooleanField(required=False)  # a clean terminal report skips staff review
     laser_max_power_pct = serializers.IntegerField(min_value=1, max_value=100, required=False)  # shelf pointer cap
     max_on_seconds = serializers.IntegerField(min_value=1, max_value=600, required=False)  # shelf pointer cap
-    expected_config = serializers.DictField(
-        required=False, help_text="The `config` you read. 409 `stale_version` when it is no longer the stored one.")
+    expected_config = bounded_json_dict(
+        50, required=False, help_text="The `config` you read. 409 `stale_version` when it is no longer the stored one.")
 
 
 class TypeProfileSerializer(StrictSerializer):

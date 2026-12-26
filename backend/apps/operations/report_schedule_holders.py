@@ -27,10 +27,11 @@ LACKS_ACTION = "creator_lacks_action"
 class ReportScheduleTakeOverSerializer(serializers.Serializer):
     """What the new owner confirmed. Anything not named here stops receiving the report."""
 
-    recipient_emails = serializers.ListField(child=serializers.EmailField(), required=False, max_length=100)
+    recipient_emails = serializers.ListField(child=serializers.EmailField(max_length=254), required=False, max_length=100)
     recipient_roles = serializers.ListField(child=serializers.SlugField(max_length=80), required=False, max_length=20)
     recipient_actions = serializers.ListField(child=serializers.CharField(max_length=80), required=False, max_length=20)
-    destination = serializers.IntegerField(required=False, allow_null=True, help_text="The room to keep, or null.")
+    destination = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=2**63 - 1,
+                                           help_text="The room to keep, or null.")
 
 
 def holds_names(definition):

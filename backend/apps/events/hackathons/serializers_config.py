@@ -36,7 +36,10 @@ class ConfigInput(CommandInput):
 
     def validate_review_rubric(self, rubric):
         if rubric:
-            validate_rubric(rubric, allow_empty=True)
+            try:
+                validate_rubric(rubric, allow_empty=True)
+            except serializers.ValidationError as refused:  # the field adds its own name; do not name it twice
+                raise serializers.ValidationError(refused.detail["review_rubric"]) from refused
         return rubric
 
 

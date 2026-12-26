@@ -14,6 +14,9 @@ class FirstStaffInviteSerializer(serializers.Serializer):
 
 class CreationProfileSerializer(MakerspaceProfileSerializer):
     """Explicit fields override a pack; omitted fields keep its configuration."""
+    support_email = None  # settings only: creation refuses both, so its schema must not offer them
+    confirm_reprice = None
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():

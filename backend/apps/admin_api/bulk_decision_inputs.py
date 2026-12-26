@@ -2,6 +2,8 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.core.input_bounds import MaxItemsValidator
+
 MAX_IDS = 50
 
 
@@ -21,6 +23,6 @@ class RefundBulkIds(BulkIds):
 
 class RegistrationBulkIds(BulkIds):
     versions = serializers.DictField(
-        child=serializers.IntegerField(min_value=1), required=False,
+        child=serializers.IntegerField(min_value=1), required=False, validators=[MaxItemsValidator(MAX_IDS)],
         help_text="The `version` of each registration as the caller saw it, by id. When approving, one that changed "
                   "since then refuses the batch with the cause `stale_version`.")

@@ -108,10 +108,11 @@ def canonical(binding_id, kid, version, issued, expires, digests):
 
 
 def build(principal, binding_id):
-    now = timezone.now()
     gate = partial(require_adapters, child=OFFLINE_SWITCH)
     with signed_read_admission(principal, gate=gate, source_guard=True, writes=True) as device:
         binding = locked_report_binding(device, "access.cache", binding_id=binding_id)
+        # Read the clock after the locks: a request that waited must not store an older version last.
+        now = timezone.now()
         issued = int(now.timestamp())
         digests, expires = bounded(allowed_entries(binding, now), issued, issued + ttl_seconds(binding))
         version = issued

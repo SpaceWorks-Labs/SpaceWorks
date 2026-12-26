@@ -6,7 +6,11 @@ from django.db import DatabaseError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext, ngettext
 
-from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
+from apps.tenant_migration.gate_errors import (
+    SourceMigrationGateClosed,
+    SourceMigrationGateUnavailable,
+    SourceMigrationOwnershipError,
+)
 from apps.tenant_migration.gate_locks import acquire_shared, is_tenant_lock_key, shared_boundary
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from apps.transaction_guards import in_domain_transaction
@@ -276,6 +280,12 @@ def source_archive_write(makerspace_id, owner_id, fencing_token):
     )
     try:
         with tenant_write(makerspace_id):
+            # An open gate admits anybody: the run's freeze must still be there (review G2-8).
+            frozen = SourceMigrationGate.objects.filter(
+                makerspace_id=makerspace_id, owner_id=owner_id, fencing_token=fencing_token,
+            ).exclude(state=SourceMigrationGate.State.OPEN)
+            if not frozen.exists():
+                raise SourceMigrationOwnershipError("The freeze of this export has ended.")
             yield
     finally:
         _archive_authority.reset(token)

@@ -13,7 +13,9 @@ from apps.data_export import storage
 from apps.data_export.models import DataExportJob
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import selfhost_move, services_export_job, source_gate
+from apps.tenant_migration.gate_errors import SourceMigrationOwnershipError
 from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE, _new_lock_connection
+from apps.tenant_migration.gate_runtime import source_archive_write
 from apps.tenant_migration.models import SourceMigrationGate, TenantDumpCapture
 from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 from apps.tenant_migration.models_protocol import DisclosureClosureApproval, TenantMigrationExportJob
@@ -112,6 +114,16 @@ def test_a_wait_as_long_as_the_copy_deadline_still_finishes(monkeypatch, setting
     job.refresh_from_db()
     assert waited[0] >= timedelta(seconds=900)
     assert job.status == DataExportJob.Status.AVAILABLE
+
+
+def test_a_finished_freeze_gives_no_authority_to_record_the_export():
+    """Review G2-8: once an operator reopened the space, the run may not be recorded as available."""
+    space, actor = make_space("reopened-run"), make_actor()
+    lease = source_gate.claim(space, actor)
+    source_gate.reopen_after_verified_abort(space, actor)
+    with pytest.raises(SourceMigrationOwnershipError):
+        with source_archive_write(space.pk, lease.owner_id, lease.fencing_token):
+            pytest.fail("An ended freeze still gave write authority")
 
 
 def test_a_stale_worker_never_ends_a_newer_freeze():

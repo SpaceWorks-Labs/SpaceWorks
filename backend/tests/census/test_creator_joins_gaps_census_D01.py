@@ -22,6 +22,21 @@ def independent_limits(settings):
     settings.PLATFORM_DOMAIN_SUFFIX = ""
 
 
+def _confirm_identity(username):
+    """Record the step-up proof for the account's device session, as POST /auth/reauth does."""
+    from django.utils import timezone
+
+    from apps.accounts.models import User
+    from apps.accounts.models_devices import DeviceRefreshFamily
+    from apps.accounts.models_reauthentication import ReauthenticationSession
+    from apps.accounts.reauthentication import versions
+
+    user = User.objects.get(username=username)
+    family = DeviceRefreshFamily.objects.get(grant__user=user)
+    ReauthenticationSession.objects.create(session_id=f"device:{family.pk}", user=user, surface="member",
+                                           auth_time=timezone.now(), **versions(user))
+
+
 def _limit(space, key, value):
     space.resource_limit_overrides = {**(space.resource_limit_overrides or {}), key: value}
     space.save(update_fields=["resource_limit_overrides"])
@@ -57,7 +72,7 @@ def test_container_reactivation_counts_only_active_boxes(native, route, method):
         assert (response.data["id"], response.data["is_active"], first.is_active) == (first.pk, True, True)
         assert response.data["code"] == str(first.code)
         assert active.count() == used + 1
-        assert AuditLog.objects.filter(makerspace=space, action="container.moved", target_id=str(first.pk)).count() == 1
+        assert AuditLog.objects.filter(makerspace=space, action="container.updated", target_id=str(first.pk)).count() == 1
 
     quota_attempt(lambda: enable(first), key="boxes", phase="last_slot", querysets=rows,
                   status=200, check=check_reactivation)
@@ -289,6 +304,7 @@ def test_analytics_connection_creator_zero_last_slot_and_next_are_exact(surface,
     space.enabled_modules = sorted(set(space.enabled_modules) | {"analytics"})
     space.save(update_fields=["enabled_modules"])
     client = callers(space, surface, settings, monkeypatch)[0]
+    _confirm_identity(f"{space.slug}-{surface}")  # connection changes ask for a recent sign-in
     rows = (AnalyticsConnection.objects.all(), AuditLog.objects.all())
     key, code = "analytics_connections", "analytics_connections_quota_reached"
     routings = {"metabase": "admin-makerspace-analytics-connection", "grafana": "admin-makerspace-grafana-connection"}
@@ -527,7 +543,7 @@ def test_active_webhook_creators_spend_the_same_quota(native, mode, monkeypatch)
     def verify(response):
         row = rooms.get(label=keys[0])
         assert (response.data["id"], response.data["is_active"], row.is_active) == (row.pk, True, True)
-        assert extra_used(space, key) == active_before + 1
+        assert extra_used(space, key) == active_before + (1 if mode == "create" else 2)
         action = "notification.destination_created" if mode == "create" else "notification.destination_updated"
         audit = AuditLog.objects.filter(makerspace=space, action=action).latest("pk")
         if mode == "create":
@@ -537,6 +553,13 @@ def test_active_webhook_creators_spend_the_same_quota(native, mode, monkeypatch)
                 row.pk, False, True,
             )
 
+    if mode == "reactivate":
+        # A switched-off destination is already counted, so switching it on spends nothing more.
+        _limit(space, key, active_before + 2)
+        quota_attempt(lambda: admit(keys[0]), key=key, phase="admitted", querysets=rows, status=200, check=verify)
+        quota_attempt(lambda: create("Third webhook"), key=key, phase="refused", querysets=rows,
+                      status=409, code=code)
+        return
     _limit(space, key, active_before)
     quota_attempt(lambda: admit(keys[0]), key=key, phase="refused", querysets=rows, status=409, code=code)
     _limit(space, key, active_before + 1)

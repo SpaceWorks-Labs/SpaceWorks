@@ -71,11 +71,13 @@ def test_with_nothing_ever_read_and_everything_down_there_is_no_default(monkeypa
     assert limit_defaults.platform_default("products") is None
 
 
-def test_a_write_is_seen_by_the_next_read():
+def test_a_write_is_seen_by_the_next_read(django_capture_on_commit_callbacks):
     root = superadmin("lk-root")
-    limit_services.set_platform_defaults(root, {"products": 4})
+    with django_capture_on_commit_callbacks(execute=True):  # the kept map is dropped once the write is saved
+        limit_services.set_platform_defaults(root, {"products": 4})
     assert limit_defaults.platform_default("products") == 4
-    limit_services.set_platform_defaults(root, {"products": None})
+    with django_capture_on_commit_callbacks(execute=True):
+        limit_services.set_platform_defaults(root, {"products": None})
     assert limit_defaults.platform_default("products") is None
 
 

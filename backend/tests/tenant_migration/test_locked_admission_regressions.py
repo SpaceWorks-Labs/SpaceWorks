@@ -18,6 +18,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from oauth2_provider.models import get_access_token_model
 from psycopg2 import OperationalError
+from rest_framework.request import Request
 
 from apps.accounts import channel_usage
 from apps.accounts.models import DeviceGrant, User
@@ -36,6 +37,7 @@ from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace, VolunteerHourEntry
 from apps.tenant_migration import gate_locks, gate_runtime, locked_request
+from apps.tenant_migration import middleware as gate_middleware
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from tests.accounts.account_factories import device_grant, make_membership
 from tests.api_r2.test_person_credentials import _bearer
@@ -64,6 +66,7 @@ FROZEN = {
     "code": "tenant_migration_quiesced", "purpose": "migration",
 }
 NOT_FOUND = {"detail": "Not found.", "code": "not_found"}
+OTHER_SPACE = {"detail": "Makerspace target does not match the selected makerspace.", "code": "permission_denied"}
 
 
 def _assert_post_response(response, status, body, *, allow="POST, OPTIONS"):
@@ -79,8 +82,22 @@ def _qr_post(client, space_id, product_id):
     return client.post("/api/v1/admin/qr/tools", {"makerspace_id": space_id, "product_id": product_id}, format="json")
 
 
-@pytest.mark.parametrize("space_id", [0, -1, 2**31], ids=["zero", "negative", "int32-overflow"])
-def test_qr_tool_out_of_range_makerspace_keeps_superadmin_missing_space_response(space_id, monkeypatch):
+def _hide_target_from_the_first_check(monkeypatch):
+    """Let only the sign-in find the target: the later gate stands behind the check before dispatch."""
+    resolve = gate_middleware._http_route_targets
+
+    def after_parsing(request, match):
+        return resolve(request, match) if isinstance(request, Request) else (set(), True)
+
+    monkeypatch.setattr(gate_middleware, "_http_route_targets", after_parsing)
+    monkeypatch.setattr(gate_middleware, "tenant_target_absent", lambda *args: False)
+
+
+@pytest.mark.parametrize("space_id,taken", [
+    (0, [gate_locks.UNSCOPED_WRITER_LOCK_KEY]), (-1, [gate_locks.UNSCOPED_WRITER_LOCK_KEY]),
+    (2**31, []),  # A well-formed number of no space is refused before dispatch, so nothing needs a lock.
+], ids=["zero", "negative", "int32-overflow"])
+def test_qr_tool_out_of_range_makerspace_keeps_superadmin_missing_space_response(space_id, taken, monkeypatch):
     root = make_user("locked-qr-range-root", role=User.Role.SUPERADMIN)
     client = bearer_client(root)
     acquire = gate_locks._BoundarySharedLock.acquire
@@ -96,7 +113,7 @@ def test_qr_tool_out_of_range_makerspace_keeps_superadmin_missing_space_response
 
     _assert_post_response(missing, 404, NOT_FOUND)
     _assert_same_refusal(out_of_range, missing, 404, "not_found")
-    assert keys == [gate_locks.UNSCOPED_WRITER_LOCK_KEY]
+    assert keys == taken
 
 
 def test_existing_makerspace_above_int32_refuses_path_and_body_writes():
@@ -123,8 +140,9 @@ def test_missing_makerspace_above_int32_keeps_ordinary_path_refusal():
     _assert_same_refusal(missing, ordinary, 404, "not_found")
 
 
+@pytest.mark.parametrize("late", [False, True], ids=["before-dispatch", "at-sign-in"])
 @pytest.mark.parametrize("kind", ["jwt", "pat", "oauth"])
-def test_late_tenant_lock_acquisition_failure_returns_typed_503(kind, monkeypatch):
+def test_late_tenant_lock_acquisition_failure_returns_typed_503(kind, late, monkeypatch):
     space = world("late-qr-lock-unavailable", {"qr_management"})
     actor = make_member("late-qr-lock-manager", space)
     session = bearer_client(actor, recent=True)
@@ -135,10 +153,12 @@ def test_late_tenant_lock_acquisition_failure_returns_typed_503(kind, monkeypatc
 
     def fail_tenant_lock_connection():
         attempts.append(True)
-        if len(attempts) == 1:
+        if late and len(attempts) == 1:
             return connect()  # The unresolved HTTP request still acquires the global writer key.
         raise OperationalError("injected late gate connection failure")
 
+    if late:
+        _hide_target_from_the_first_check(monkeypatch)
     monkeypatch.setattr(gate_locks, "_new_lock_connection", fail_tenant_lock_connection)
     response = _qr_post(client, space.pk, item.pk)
 
@@ -146,7 +166,7 @@ def test_late_tenant_lock_acquisition_failure_returns_typed_503(kind, monkeypatc
     assert response.json() == {
         "detail": "The source migration write gate is unavailable.", "code": "tenant_migration_gate_unavailable",
     }
-    assert len(attempts) == 2
+    assert len(attempts) == (2 if late else 1)
     assert not QrCode.objects.filter(makerspace=space).exists()
 
 
@@ -167,6 +187,7 @@ def test_late_body_refusal_releases_global_writer_key_before_replay(monkeypatch)
         replayed.append(targets)
         return replay(request, match, targets, refusal, payload, original=original)
 
+    _hide_target_from_the_first_check(monkeypatch)
     monkeypatch.setattr(locked_request, "locked_api_response", check_writer_key)
     _assert_post_response(_qr_post(client, space.pk, item.pk), 423, FROZEN)
     assert replayed == [(space.pk,)]
@@ -234,9 +255,11 @@ def test_valid_member_sessions_receive_the_exact_missing_response(native, state)
     _lock(space, state)
 
     response = _member_post(client, space.pk)
-    _assert_same_refusal(response, _member_post(client, MISSING), 404, "not_found")
-    _assert_post_response(response, 404, NOT_FOUND, allow="GET, POST, HEAD, OPTIONS")
-    assert response.content == json.dumps(NOT_FOUND, separators=(",", ":")).encode()
+    # The phone app names its space in a header, so any other space number is refused by that choice.
+    status, body = (403, OTHER_SPACE) if native else (404, NOT_FOUND)
+    _assert_same_refusal(response, _member_post(client, MISSING), status, body["code"])
+    _assert_post_response(response, status, body, allow="GET, POST, HEAD, OPTIONS")
+    assert response.content == json.dumps(body, separators=(",", ":")).encode()
     assert not VolunteerHourEntry.objects.filter(makerspace=space, member=actor).exists()
 
 
@@ -264,22 +287,24 @@ def test_nested_report_uses_a_missing_object_and_a_missing_space():
     assert (report.outcome, report.resolved_at) == ("", None)
 
 
-def test_qr_scan_without_manage_qr_preserves_the_handlers_refusal():
+def test_locked_qr_scan_without_manage_qr_answers_like_an_unknown_code():
     space = world("locked-qr-scan", {"qr_management"})
     actor = make_member("locked-qr-scan-event-manager", space, membership_role="event_manager")
     token = _token("pat", actor, space, ["staff:write"], session=bearer_client(actor, recent=True))
     client = _bearer(token)
     qr = QrCode.objects.create(makerspace=space, target_type="product", target_id=make_product(space).pk)
 
-    def scan():
-        return client.post("/api/v1/admin/qr/scan", {"payload": qr.payload, "context": "issue"},
+    def scan(payload):
+        return client.post("/api/v1/admin/qr/scan", {"payload": payload, "context": "issue"},
                            format="json", HTTP_X_REQUEST_ID="qr-scan-parity")
 
-    ordinary = scan()
+    _assert_post_response(scan(qr.payload), 403, {
+        "detail": "You do not have permission to perform this action.", "code": "permission_denied"})
     _lock(space, "frozen")
-    locked = scan()
-    _assert_same_refusal(locked, ordinary, 403, "permission_denied")
-    assert dict(locked.headers) == dict(ordinary.headers)
+    locked, unknown = scan(qr.payload), scan(uuid4().hex)
+    # Decision 1672: without the right to scan, neither the lock nor the code itself is confirmed.
+    _assert_same_refusal(locked, unknown, 403, "permission_denied")
+    assert dict(locked.headers) == dict(unknown.headers)
     assert not QrScanEvent.objects.filter(qr_code=qr).exists()
 
 
@@ -354,7 +379,7 @@ def test_frozen_request_submission_throttles_native_member_without_recording_act
     space = make_space("locked-native-throttle")
     actor = make_user("locked-native-throttle-actor")
     make_membership(actor, space)
-    client, grant = _native_member(actor, selected=space)
+    client, grant = _native_member(actor)
     grant.refresh_from_db()
     last_used_at = grant.last_used_at
     _lock(space, "frozen")
@@ -383,7 +408,7 @@ def test_frozen_signed_public_write_does_not_publish_last_seen(settings, monkeyp
     space = make_space("locked-signed-observation")
     actor = make_user("locked-signed-member")
     make_membership(actor, space)
-    client = bearer_client(actor)
+    manager = make_member("locked-signed-manager", space)
     api_client, secret = ApiClient.issue(
         label="Signed integration", makerspace=space, client_type="server",
         scopes=["public:write"], allowed_origins=["http://localhost:5000"],
@@ -399,12 +424,15 @@ def test_frozen_signed_public_write_does_not_publish_last_seen(settings, monkeyp
     message = b"\n".join([b"POST", url.encode(), timestamp.encode(), body])
     signature = hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
-    response = client.generic(
-        "POST", url, body, content_type="application/json",
-        HTTP_X_CLIENT_ID=api_client.client_id, HTTP_X_TIMESTAMP=timestamp, HTTP_X_SIGNATURE=signature,
-    )
+    def signed(person):
+        return bearer_client(person).generic(
+            "POST", url, body, content_type="application/json",
+            HTTP_X_CLIENT_ID=api_client.client_id, HTTP_X_TIMESTAMP=timestamp, HTTP_X_SIGNATURE=signature,
+        )
 
-    _assert_post_response(response, 423, FROZEN)
+    _assert_post_response(signed(manager), 423, FROZEN)
+    concealed = signed(actor)  # Decision 1672: an ordinary member is not told about the lock.
+    assert (concealed.status_code, concealed.json()) == (404, NOT_FOUND)
     assert fake_redis.hashes == {}
     assert fake_redis.expiries == {}
     assert telemetry.flush_usage_observations(now=timezone.now() + timedelta(minutes=2), redis_client=fake_redis) == 0
@@ -579,11 +607,18 @@ def test_suspension_notice_requires_valid_local_native_authority(also_frozen):
     inventory = staff.post(reverse("admin-inventory", args=[space.pk]), {"name": "Paused item"}, format="json")
     allow = "GET, POST, HEAD, OPTIONS"
     _assert_post_response(inventory, 423, PAUSED, allow=allow)
-    _assert_same_refusal(_member_post(native_member, space.pk), _member_post(native_member, MISSING), 404, "not_found")
+    # The paused space can no longer be chosen in the app, whichever space number the address names.
+    _assert_same_refusal(_member_post(native_member, space.pk), _member_post(native_member, MISSING),
+                         403, "permission_denied")
     _assert_post_response(_member_post(native_outsider, space.pk), 404, NOT_FOUND, allow=allow)
-    for client in delegated:
-        _assert_post_response(_member_post(client, space.pk), 404, NOT_FOUND, allow=allow)
-    for client in readers:
+    pat, oauth = delegated
+    _assert_post_response(_member_post(pat, space.pk), 404, NOT_FOUND, allow=allow)
+    pat_reader, oauth_reader = readers
+    for client in (oauth, oauth_reader):  # An app of the paused space is cut off for every target alike.
+        response = _member_post(client, space.pk)
+        _assert_same_refusal(response, _member_post(client, MISSING), 401, "authentication_failed")
+        assert response.json()["detail"] == "This app connection is no longer active."
+    for client in (pat_reader,):
         response = _member_post(client, space.pk)
         _assert_same_refusal(response, _member_post(client, MISSING), 403, "permission_denied")
         _assert_post_response(response, 403, {
@@ -644,17 +679,22 @@ def test_lock_admission_spends_one_credential_budget_and_records_only_ordinary_r
     before = activity()
     if credential is None:
         url = reverse("hardware_requests:request-submit", args=[space.slug])
-        _assert_post_response(client.post(url, {}, format="json"), 423, FROZEN)
-        assert activity() == before
+        missing = reverse("hardware_requests:request-submit", args=["no-such-activity-space"])
+        # #162: a phone member session holds no staff right, so it is not told about the lock.
+        _assert_post_response(client.post(url, {}, format="json"), *((423, FROZEN) if grant is None else (404, NOT_FOUND)))
+        _assert_post_response(client.post(missing, {}, format="json"), 404, NOT_FOUND)
         outsider = make_user("locked-auth-activity-outsider")
         outsider_client = bearer_client(outsider) if grant is None else _native_member(outsider)[0]
-        missing = reverse("hardware_requests:request-submit", args=["no-such-activity-space"])
         _assert_same_refusal(outsider_client.post(url, {}, format="json"),
                              outsider_client.post(missing, {}, format="json"), 404, "not_found")
-        assert WebSessionActivityDay.objects.filter(user=outsider).count() == (grant is None)
-        assert DeviceActivityDay.objects.filter(grant__user=outsider).count() == (grant is not None)
-        _assert_post_response(client.post(missing, {}, format="json"), 404, NOT_FOUND)
-        assert sum(usage.values()) == 3
+        # A locked and a missing space are both refused before dispatch and leave the same trace: none.
+        assert activity() == before
+        assert not WebSessionActivityDay.objects.filter(user=outsider).exists()
+        assert not DeviceActivityDay.objects.filter(grant__user=outsider).exists()
+        SourceMigrationGate.objects.filter(makerspace=space).delete()
+        ordinary = client.post(url, {}, format="json")
+        assert 400 <= ordinary.status_code < 429, ordinary.content
+        assert sum(usage.values()) == 1
         if grant is None:
             assert WebSessionActivityDay.objects.filter(user=actor, makerspace=space).count() == 1
         else:

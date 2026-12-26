@@ -223,7 +223,10 @@ def test_community_member_delegated_write_conceals_each_lock(kind, state):
         _lock(space, state)
 
     refused = _member_post(client, space.pk)
-    _assert_same_refusal(refused, _member_post(client, MISSING), 404, "not_found")
+    # An app connection belongs to its space: while that is paused it answers every target alike.
+    cut_off = kind == "oauth" and state.startswith("suspended")
+    _assert_same_refusal(refused, _member_post(client, MISSING),
+                         *((401, "authentication_failed") if cut_off else (404, "not_found")))
     assert VolunteerHourEntry.objects.filter(makerspace=space, member=actor).count() == 1
 
 

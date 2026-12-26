@@ -16,18 +16,19 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import RequesterBlocked
 from apps.hardware_requests.workflow_utils import lock_active_borrower, require_active_borrower
 from apps.inventory import availability
-from apps.presence.guard import PresenceRequired
+from apps.presence.guard import PresenceRequired, WaiverAcceptanceRequired
 
 DEPOSIT_DUE = "deposit_due"
 GUEST_PASS = "guest_pass"
+WAIVER_MISSING = "waiver_missing"
 NOT_CHECKED_IN = "not_checked_in"
 BORROWER_BLOCKED = "borrower_blocked"
 OVERDUE = "overdue"
 BORROW_LIMIT = "borrow_limit"
 
 # The three moments of an issue: before the evidence is read, with the request locked, and with the quantities known.
-BEFORE_EVIDENCE = (DEPOSIT_DUE, GUEST_PASS, NOT_CHECKED_IN)
-WITH_LOCKS = (BORROWER_BLOCKED, GUEST_PASS, NOT_CHECKED_IN, OVERDUE)
+BEFORE_EVIDENCE = (DEPOSIT_DUE, GUEST_PASS, WAIVER_MISSING, NOT_CHECKED_IN)
+WITH_LOCKS = (BORROWER_BLOCKED, GUEST_PASS, WAIVER_MISSING, NOT_CHECKED_IN, OVERDUE)
 WITH_QUANTITIES = (BORROW_LIMIT,)
 ISSUE_BLOCKS = tuple(dict.fromkeys(BEFORE_EVIDENCE + WITH_LOCKS + WITH_QUANTITIES))
 
@@ -59,6 +60,10 @@ def _guest(request, actor, lines):
             raise IssueBlocked(DEPOSIT_DUE)
 
 
+def _waiver(request, actor, lines):
+    guest_lending.require_member_waiver(request)
+
+
 def _checked_in(request, actor, lines):
     guest_lending.require_checked_in(request)
 
@@ -78,7 +83,7 @@ def _limit(request, actor, lines):
     availability.enforce_request_borrow_limits(request, lines=lines)
 
 
-_GATES = {DEPOSIT_DUE: _deposit, GUEST_PASS: _guest, NOT_CHECKED_IN: _checked_in, BORROWER_BLOCKED: _borrower,
+_GATES = {DEPOSIT_DUE: _deposit, GUEST_PASS: _guest, WAIVER_MISSING: _waiver, NOT_CHECKED_IN: _checked_in, BORROWER_BLOCKED: _borrower,
           OVERDUE: _overdue, BORROW_LIMIT: _limit}
 
 
@@ -97,6 +102,6 @@ def issue_blocked_reason(request):
             require_issue_gates(request, None, (reason,))
         except IssueBlocked as blocked:
             return blocked.reason
-        except (APIException, RequesterBlocked, PresenceRequired):
+        except (APIException, RequesterBlocked, PresenceRequired, WaiverAcceptanceRequired):
             return reason
     return ""

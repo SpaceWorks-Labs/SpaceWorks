@@ -15,7 +15,7 @@ from apps.hardware_requests.loan_eligibility import OverdueLoanBlock
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.payments.models import MakerspacePaymentSettings, Payment
-from apps.presence.guard import PresenceRequired
+from apps.presence.guard import PresenceRequired, WaiverAcceptanceRequired
 
 
 def _raise(error):
@@ -39,6 +39,7 @@ def test_each_refusal_of_the_issue_is_named_in_the_workflows_order(monkeypatch):
     monkeypatch.setattr(lending, "require_deposit_possible", lambda *_: None)
     monkeypatch.setattr(lending, "pass_entitlements", lambda _: SimpleNamespace(borrow=state["borrow"]))
     monkeypatch.setattr(lending, "require_checked_in", lambda _: None)
+    monkeypatch.setattr(lending, "require_member_waiver", lambda _: None)
     reason = issue_blocks.issue_blocked_reason
 
     assert reason(request) == ""
@@ -60,6 +61,8 @@ def test_each_refusal_of_the_issue_is_named_in_the_workflows_order(monkeypatch):
     assert reason(request) == "overdue"
     monkeypatch.setattr(lending, "require_checked_in", _raise(PresenceRequired()))
     assert reason(request) == "not_checked_in"
+    monkeypatch.setattr(lending, "require_member_waiver", _raise(WaiverAcceptanceRequired()))
+    assert reason(request) == "waiver_missing"
     monkeypatch.setattr(lending, "guest_issue_pass", _raise(GuestPassError("guest_pass_required", "x", status_code=403)))
     assert reason(request) == "guest_pass"
     state["blocking"] = True

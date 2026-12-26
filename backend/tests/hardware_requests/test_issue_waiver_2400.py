@@ -1,0 +1,55 @@
+"""A waiver published between the asking and the handover is asked for again at issue (decision 2400)."""
+import pytest
+from django.utils import timezone
+
+from apps.hardware_requests import handover_workflow
+from apps.hardware_requests.issue_blocks import issue_blocked_reason
+from apps.hardware_requests.models import HardwareRequest
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
+from apps.presence.guard import WaiverAcceptanceRequired
+from tests.accounts.account_factories import make_membership
+from tests.hardware_requests.test_borrow_from_home_f9 import _presence_session, _space, _submit
+from tests.makerspaces.test_membership_j1 import user
+from tests.return_helpers import make_product
+
+pytestmark = pytest.mark.django_db
+
+
+def _accepted(tag):
+    space = _space()
+    borrower = user(f"issue-waiver-{tag}")
+    make_membership(borrower, space)
+    assert _submit(space, borrower, make_product(space, "Planned lathe")).status_code == 201
+    HardwareRequest.objects.update(status="accepted")
+    _presence_session(borrower, space)
+    return space, borrower, HardwareRequest.objects.get()
+
+
+def _publish(space, version):
+    MakerspaceWaiver.objects.filter(makerspace=space).update(is_active=False)
+    return MakerspaceWaiver.objects.create(makerspace=space, version=version, body="Rules", is_active=True)
+
+
+def _accept(space, borrower, waiver):
+    MakerspaceMembership.objects.filter(makerspace=space, user=borrower).update(
+        accepted_waiver=waiver, waiver_version_accepted=waiver.version, waiver_accepted_at=timezone.now())
+
+
+def test_a_new_waiver_stops_the_issue_until_it_is_accepted():
+    space, borrower, request = _accepted("new")
+    assert issue_blocked_reason(request) == ""  # a space without a waiver has no gate
+    _accept(space, borrower, _publish(space, 1))
+    assert issue_blocked_reason(request) == ""
+    newer = _publish(space, 2)
+    assert issue_blocked_reason(request) == "waiver_missing"
+    with pytest.raises(WaiverAcceptanceRequired, match="accept the current waiver"):
+        handover_workflow.issue_request(None, request, 0)
+    _accept(space, borrower, newer)
+    assert issue_blocked_reason(request) == ""
+
+
+def test_without_a_membership_there_is_no_waiver_to_ask_for():
+    space, borrower, request = _accepted("gone")
+    _publish(space, 1)
+    MakerspaceMembership.objects.filter(makerspace=space, user=borrower).update(status="revoked")
+    assert issue_blocked_reason(request) != "waiver_missing"

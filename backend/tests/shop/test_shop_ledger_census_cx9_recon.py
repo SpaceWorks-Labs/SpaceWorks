@@ -2,7 +2,8 @@
 
 * Writer census (drift-guarded): every source line under backend/apps that assigns ``on_hand``/``held``
   or writes a ``ShopStockMovement`` row lives in ``inventory/availability_shop.py`` (the inventory
-  module owns all quantity math; CLAUDE.md rule 2). Staff serializers keep both counters read-only.
+  module owns all quantity math; CLAUDE.md rule 2). Its restore sibling may only drop the holds of a
+  variant it unlinks, and only ``apps.backup`` may import it (decision 2239). Staff serializers keep both counters read-only.
 * Append-only: raw UPDATE of history columns is refused (cited DB guard proof). A raw DELETE or an
   ORM queryset delete of a recorded movement is NOT refused (the guard is BEFORE UPDATE only, and the
   model only guards save()): pinned CENSUS-D14-4.
@@ -21,6 +22,8 @@ from tests.census.cited_proofs_cx9_recon import assert_cited
 pytestmark = [pytest.mark.area_shop]
 APPS = Path(__file__).resolve().parents[2] / "apps"
 OWNER = "inventory/availability_shop.py"
+RESTORE = "inventory/availability_shop_restore.py"
+SLOTS = "operations/download_slots.py"  # its `held` is a flag of an in-memory download slot
 CITED = (
     ("tests/shop/test_cross_audit_order_conditions_cx9_wp5.py::test_stock_movement_database_guard_rejects_bulk_history_rewrite",
      ("shop stock movements are append-only",)),
@@ -59,10 +62,24 @@ def _stock_writers():
 
 def test_only_the_inventory_shop_module_moves_shop_stock_and_proofs_are_cited():
     from apps.shop.serializers_staff import ShopStaffVariantSerializer
-    assert _stock_writers() == {OWNER}, "a shop stock writer outside availability_shop bypasses the quantity owner"
+    assert _stock_writers() - {SLOTS} == {OWNER, RESTORE}, "a shop stock writer outside availability_shop bypasses the quantity owner"
+    slots = (APPS / SLOTS).read_text(encoding="utf-8").lower()
+    assert "shop" not in slots and "variant" not in slots and "models" not in slots
     assert {"on_hand", "held"} <= set(ShopStaffVariantSerializer.Meta.read_only_fields)
     for citation, oracles in CITED:
         assert_cited(citation, *oracles)
+
+
+def test_the_restore_sibling_only_drops_holds_and_only_the_backup_uses_it():
+    tree = ast.parse((APPS / RESTORE).read_text(encoding="utf-8"))
+    counters = [(k.arg, ast.unparse(k.value)) for node in ast.walk(tree) if isinstance(node, ast.Call)
+                for k in node.keywords if k.arg in {"on_hand", "held"}]
+    assert counters == [("held", "0")]
+    assert not any(isinstance(node, ast.Attribute) and node.attr in {"on_hand", "held"} for node in ast.walk(tree))
+    assert "ShopStockMovement" not in {getattr(node, "id", getattr(node, "name", None)) for node in ast.walk(tree)}
+    users = {path.relative_to(APPS).as_posix() for path in APPS.rglob("*.py")
+             if "availability_shop_restore" in path.read_text(encoding="utf-8")}
+    assert users and all(user.startswith("backup/") for user in users)
 
 
 def _movement():

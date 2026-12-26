@@ -17,7 +17,7 @@ Guidance for Claude Code (claude.ai/code) when working with code in this reposit
 > - **`docs/INVARIANTS.md`** — the long-form load-bearing "do not regress" rules, read **per area, on
 >   demand**. The "Invariants" section below is the index of which section to open.
 > - **`docs/SOURCE-MAP.md`** — what each backend app and frontend directory owns.
-> - **`docs/DEV-WORKFLOW.md`** — program state, who does the work (Claude agents; Codex is off), worktrees,
+> - **`docs/DEV-WORKFLOW.md`** — program state, worktrees,
 >   the test harness and the dev stack and isolated test runner. Read it **before starting a build**.
 > - **`docs/PROJECT-STATUS.md`** — what exists today: control plane, security posture, installer, releases.
 > - **`docs/PROJECT-HISTORY.md`** — the condensed changelog.
@@ -379,7 +379,7 @@ The goal is not just to ship code, but to understand why each production-quality
 
 ## Working in this repo — the standing rules
 
-**The full account — program state, who does the work, worktrees, the dev stack, the isolated test runner
+**The full account — program state, worktrees, the dev stack, the isolated test runner
 and every trap that has already cost a session — is in `docs/DEV-WORKFLOW.md`. Read it before starting
 a build.** These are the rules you must not violate without having read it:
 
@@ -387,7 +387,7 @@ a build.** These are the rules you must not violate without having read it:
   switch: every build, plan review, code review and fix is done by Claude agents, and no Codex run is
   started unless the owner asks for it again. Where `~/.claude/CLAUDE.md` sends Stage 1, 2 or 4 to
   `/run-codex`, a Claude agent does that stage instead. If the owner turns Codex back on, check
-  `codex doctor` first and read the Codex notes in `docs/DEV-WORKFLOW.md`.
+  `codex doctor` first.
 - **Name Codex in a `Co-Authored-By` trailer only on work Codex actually wrote.** Attribution, not
   ceremony: this overrides the unconditional three-trailer rule in the global config, and the trailer set
   is decided per commit by who really wrote the code. With Codex off, commits carry the Claude trailer

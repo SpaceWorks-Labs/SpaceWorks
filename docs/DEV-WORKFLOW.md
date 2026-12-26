@@ -1,12 +1,8 @@
 # SpaceWorks dev workflow — program state and build conventions
 
-> **This is the how-we-build half of `CLAUDE.md` / `AGENTS.md`.** It was split out when that file
-> crossed the harness's memory-file size warning; nothing was dropped in the move. It has no
-> `AGENTS.md`-style twin — both names of that document point at this one path, so edit it in place.
->
-> Read it before starting a build: it carries who does the work, the worktree and test-harness
-> conventions, the dev stack and the isolated test runner. The non-negotiable one-liners are quoted in
-> `CLAUDE.md`; everything else (the *why*, and every trap that has already cost a session) is here.
+> How we build and test SpaceWorks: worktrees, the test harness, the dev stack and the isolated test runner.
+> Read it before you start a build. The rules that must never be broken are quoted in `CLAUDE.md` and
+> `AGENTS.md`, one document under two names; the reasons and the known traps are here.
 
 ## Where the program stands
 
@@ -14,12 +10,6 @@
   [PROJECT-STATUS.md](PROJECT-STATUS.md). Do not keep a second copy of either list here.
 - **Commits, pushes and merges.** Work lands on `dev`. Pushing and merging are the owner's call, as
   `CLAUDE.md` states. Ask `git rev-list --count origin/dev..dev` for the unpushed count.
-- **Who does the work (Claude or Codex) is stated in one place:** "Working in this repo — the standing rules"
-  in `CLAUDE.md`. Run `codex doctor` before relying on Codex.
-- **Commit trailers are attribution, not ceremony.** Name Codex in a `Co-Authored-By` trailer only on work
-  Codex wrote. This overrides the three-trailer rule in the global config.
-- **Scope a review prompt to the delta once a plan is large.** Two reviewers handed a full 900-line plan with
-  "verify every claim" ran for over six hours. The same reviewers approved a 48-line diff in minutes.
 
 ## Standing build conventions for this program
 
@@ -30,15 +20,6 @@
   and verify the proposed merge, report exactly what would land, then hand it to the owner. **Only the
   owner merges and pushes.** Keep the worktree until the owner has merged; remove it and its dedicated
   test DB only after that handoff is complete.
-- **Codex gotchas (only when Codex is in use).** Run Codex with skill-free prompts that skip reading this file, in the **background**
-  (`run_in_background:true`) — the 10-min foreground ceiling is too short. Stage-4 = `codex exec review
-  --uncommitted` (no `--sandbox`, no custom prompt; findings at the literal tail). If Codex dies with
-  Windows `-1073741502` / "host exited during handshake", it's desktop-heap exhaustion — kill **only** codex
-  PIDs (never `node.exe` = harness/MCP); a reboot clears it. **Never `git add`/stage before a Codex
-  workspace-write run** — a non-empty staged index makes Codex's `apply_patch` silently fail with a
-  misleading "workspace/tests/ is read-only" error and no files written. Keep the index clean during
-  implementation; only `git add` right before the Stage-4 `codex review` (so it sees new untracked files),
-  then `git reset` before the next Codex build.
 - **Test harness.** Run `./scripts/dev.sh test [pytest args]`: every invocation creates a unique
   network and disposable Postgres 16 (tmpfs), Redis and MinIO, with no host ports or shared ops mounts.
   The current repository is mounted at `/workspace`, with pytest in `/workspace/backend`; explicit
@@ -48,7 +29,7 @@
   force with `SPACEWORKS_TEST_REBUILD=1`), because the source itself is bind-mounted.
   Cleanup removes all run-labelled containers and the network, including on interruption.
   **Never run two `pytest` procs against one DB** (TRUNCATE-FK teardown races + false concurrency
-  failures) and **never run the full suite concurrently with `codex review`** (it runs its own pytest).
+  failures) and **never run two full suites at once** (a review tool that runs its own pytest counts as one).
   If the full suite is too much for one run, split it by area: `./scripts/dev.sh test --area <name>`,
   or `--area-affected <ref>` for the areas a change touches ([Testing by area](TESTING-BY-AREA.md)).
   **The baseline is ZERO reds** —

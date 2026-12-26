@@ -139,17 +139,32 @@ def presign_document(actor, warranty, data):
     return {"object_key": object_key, "upload": upload}
 
 
-@transaction.atomic
 def finalize_document(actor, warranty, data):
-    locked = _locked_warranty(actor, warranty)
+    """Storage runs outside the locks: authority first, then the bytes, then authority again with the row.
+    A crash before the row leaves the upload's reservation, whose expiry sweep deletes the object."""
+    from apps.makerspaces.storage_reservations import object_operation
     object_key = data["object_key"]
+    with transaction.atomic():
+        _require_new_document(_locked_warranty(actor, warranty), object_key)
+    with object_operation(object_key):
+        size = storage.finalize_upload(object_key, settings.WARRANTY_DOC_MAX_BYTES)
+        if size is not None:
+            storage.validate_warranty_size(size)
+        result = storage.validate_warranty_object(object_key)
+        with transaction.atomic():
+            return _attach_document(actor, warranty, data, result)
+
+
+def _require_new_document(locked, object_key):
     storage.assert_warranty_object_key_for_warranty(locked, object_key)
     if WarrantyDocument.objects.filter(object_key=object_key).exists():
         raise ValidationError({"object_key": gettext("This warranty document is already attached.")})
-    size = storage.finalize_upload(object_key, settings.WARRANTY_DOC_MAX_BYTES)
-    if size is not None:
-        storage.validate_warranty_size(size)
-    result = storage.validate_warranty_object(object_key)
+
+
+def _attach_document(actor, warranty, data, result):
+    locked = _locked_warranty(actor, warranty)
+    object_key = data["object_key"]
+    _require_new_document(locked, object_key)
     from apps.makerspaces.limits import charge_upload
     charge_upload(locked.makerspace, result.size, object_key=object_key)
     document = WarrantyDocument.objects.create(

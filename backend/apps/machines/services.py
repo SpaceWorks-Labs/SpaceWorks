@@ -45,9 +45,9 @@ def log_usage(machine, actor, hours, note="", *, member=None, started_at=None):
     _retired(machine)
     if hours <= 0:
         raise ValidationError({"hours": gettext("Hours must be greater than zero.")})
-    machine = lock_audited_rows(Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id), role="write").get()
+    from .usage_attribution import lock_machine_for_usage, validate_attribution
+    machine = lock_machine_for_usage(machine, member)
     _retired(machine)
-    from .usage_attribution import validate_attribution
     member = validate_attribution(machine, member, started_at)
     entry = MachineUsageEntry.objects.create(
         member=member, started_at=started_at,

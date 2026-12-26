@@ -13,6 +13,7 @@ from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 
+from apps.machines.usage_attribution import lock_attributed_member, validate_attribution
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.audit.command_retry import booked_before, intent
@@ -24,13 +25,14 @@ from apps.machines.services import _retired
 from apps.payments.money import trim_money
 
 
-def _locked_link(service_request, machine):
+def _locked_link(service_request, machine, member=None):
     from apps.encryption.write_fence import assert_mapped_write_allowed
     makerspace_id = MachineServiceRequest.objects.filter(pk=service_request.pk).values_list("makerspace_id", flat=True).first()
     if makerspace_id is None:
         raise ValidationError({"service_request": gettext("Service request was not found.")})
     lock_makerspaces((makerspace_id, machine.makerspace_id), role="write", serialize=True)
     assert_mapped_write_allowed(makerspace_id)
+    lock_attributed_member(member)
     request = MachineServiceRequest.objects.select_for_update(no_key=True, of=("self",)).select_related(
         "queue", "bucket").get(pk=service_request.pk)
     locked = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related("makerspace").get(pk=machine.pk)
@@ -76,9 +78,10 @@ def log_typed_manual_usage(machine, actor, *, duration_minutes, outcome, percent
                            note="", member=None, started_at=None, price=None, idempotency_key=""):
     from apps.machines.service_consumable_pools import _apply, _grams, _locked_pool, _validate_pool
     if service_request is not None:
-        service_request, machine = _locked_link(service_request, machine)
+        service_request, machine = _locked_link(service_request, machine, member)
     else:
         lock_makerspaces((machine.makerspace_id,), role="write", serialize=True)
+        lock_attributed_member(member)
         machine = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related("makerspace").get(pk=machine.pk)
     prior, retry = booked_before(
         MachineUsageEntry.objects, machine, actor=actor, key=idempotency_key, area="machine-usage",
@@ -112,7 +115,6 @@ def log_typed_manual_usage(machine, actor, *, duration_minutes, outcome, percent
         raise ValidationError({"metering_unit": gettext("Unsupported metering unit.")})
     if pool is not None and metering_unit_for_pool(pool.unit) != usage_unit:
         raise ValidationError({"metering_unit": gettext("Consumable pool unit is incompatible with this metering unit.")})
-    from apps.machines.usage_attribution import validate_attribution
     member = validate_attribution(machine, member, started_at)
     minutes = Decimal(duration_minutes) * percent_complete / 100
     price = _usage_price(machine, member, price, pool=pool, minutes=minutes, quantity=quantity, unit=usage_unit)

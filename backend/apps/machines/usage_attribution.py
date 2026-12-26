@@ -8,6 +8,25 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts.staff_identity import person_q
 from apps.accounts.models import User
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
+from apps.machines.models import Machine
+
+
+def lock_attributed_member(member):
+    """Lock the named account before any machine row: users come first in the lock order.
+
+    It decides nothing; ``validate_attribution`` still checks the person afterwards."""
+    member_id = member.pk if isinstance(member, User) else member
+    if type(member_id) is int and member_id > 0:
+        User.objects.select_for_update(of=("self",), no_key=True).filter(pk=member_id).first()
+
+
+def lock_machine_for_usage(machine, member):
+    """The space, then the named account, then the machine row."""
+    lock_makerspaces((machine.makerspace_id,), role="write")
+    lock_attributed_member(member)
+    rows = Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id)
+    return lock_audited_rows(rows, role="write").get()
 
 
 def validate_attribution(machine, member=None, started_at=None):

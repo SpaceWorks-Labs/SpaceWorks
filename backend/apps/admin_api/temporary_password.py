@@ -52,6 +52,8 @@ def _has_records_outside(target, space_id):
         rows = model._base_manager.filter(**{name: target.pk})
         if label == "accounts.SecurityAlert":
             rows = rows.exclude(kind=ALERT_PASSWORD_CHANGED)  # an earlier reset told the person
+        if label == "audit.AuditLog":  # and noted that it did, under the person's own name
+            rows = rows.exclude(action="auth.security_alert_queued", meta__kind=ALERT_PASSWORD_CHANGED)
         spaces = [field.name for field in model._meta.concrete_fields
                   if field.related_model is Makerspace]
         if "makerspace" in spaces:

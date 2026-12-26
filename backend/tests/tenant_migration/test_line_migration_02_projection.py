@@ -129,7 +129,10 @@ def test_dump_reloads_event_revision_slot_after_its_shared_profile_is_removed():
     assert projected_slot["revision_id"] == revision.pk
     assert projected_slot["slot"] == slot_key
 
-    slot.delete()
+    with connection.cursor() as cursor:  # published history goes only under a purge authorization
+        cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
+        slot.delete()
+        cursor.execute("SET LOCAL app.allow_immutable_delete = ''")
     profile.delete()
     sanitized = sanitize_record(EventPageRevisionMember, projected_slot)
     assert insert_rows("default", (sanitized,)) == 1

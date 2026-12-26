@@ -1,7 +1,8 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../../../lib/api/errors";
 import { createQueryClient } from "../../../../../lib/queryClient";
 import { AdapterWebhook } from "./AdapterWebhook";
 
@@ -28,4 +29,15 @@ it("a saved webhook address stays on screen, and is sent again, when the reload 
   fireEvent.submit(screen.getByRole("form", { name: "Webhook settings" }));
   await waitFor(() => expect(puts()).toHaveLength(2));
   expect(puts()[1]).toMatchObject({ url: "https://new.example/hook" });
+});
+
+it("does not say that nothing was sent when the deliveries could not be loaded", async () => {
+  staffRequest.mockReset().mockImplementation(async (path: string) => {
+    if (String(path).includes("deliveries")) throw new StructuredApiError(403, { detail: "No." });
+    return { url: "https://old.example/hook", enabled: true, include_data: false, secret_version: 1 };
+  });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AdapterWebhook makerspaceId={1} adapterId="a1" /></QueryClientProvider>);
+  await screen.findByDisplayValue("https://old.example/hook");
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByText("Nothing has been sent yet.")).toBeNull();
 });

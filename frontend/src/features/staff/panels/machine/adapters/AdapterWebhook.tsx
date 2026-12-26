@@ -85,6 +85,8 @@ export function AdapterWebhook({ makerspaceId, adapterId, locked = false }: { ma
         <div className="min-w-0 flex-1"><p className="font-semibold">{row.type}</p>
           <p className="text-sm text-muted"><RelativeTime date={row.created_at} />{` · ${row.attempts === 1 ? t`1 attempt` : t`${ph({ attempts: row.attempts })} attempts`}`}{row.last_status_code ? ` · ${t`HTTP ${ph({ lastStatusCode: row.last_status_code })}`}` : ""}{row.last_error ? ` · ${row.last_error}` : ""}</p></div>
         <StatusPill label={row.status === "delivered" ? t`Delivered` : row.status === "dead" ? t`Gave up` : t`Pending`} tone={row.status === "delivered" ? "success" : row.status === "dead" ? "danger" : "warn"} /></li>)}</ul>
+        : !deliveries.data && deliveries.error ? <ErrorText message={adapterErrorMessage(deliveries.error)} resource={isRetryable(deliveries.error) ? t`the deliveries` : undefined}
+          onRetry={isRetryable(deliveries.error) ? () => { void deliveries.refetch(); } : undefined} />
         : <p className="text-sm text-muted">{deliveries.isLoading ? t`Loading…` : t`Nothing has been sent yet.`}</p>}
     </section> : null}
     <ConfirmDialog open={asking === "rotate"} tone="danger" title={t`Rotate the signing secret?`} message={t`The old secret stops working at once. Put the new one on the bridge right after.`}

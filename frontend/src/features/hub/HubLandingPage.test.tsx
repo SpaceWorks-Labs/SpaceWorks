@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -17,9 +18,10 @@ vi.mock("../organizations/publicDirectoryApi", () => ({ useOrganizationDirectory
 
 function Where() { const location = useLocation(); return <p data-testid="where">{location.pathname}{location.search}</p>; }
 function renderLanding() {
-  return render(<MemoryRouter initialEntries={["/"]}><Routes>
+  // The footer asks whether the operator published an imprint.
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><MemoryRouter initialEntries={["/"]}><Routes>
     <Route path="/" element={<HubLandingPage />} /><Route path="/docs" element={<Where />} />
-  </Routes></MemoryRouter>);
+  </Routes></MemoryRouter></QueryClientProvider>);
 }
 
 describe("HubLandingPage", () => {

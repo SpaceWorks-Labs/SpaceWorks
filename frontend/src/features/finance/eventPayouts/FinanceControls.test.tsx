@@ -44,11 +44,11 @@ describe("server-driven finance actions", () => {
     expect(screen.getByRole("button", { name: "Verify inspected routing" })).toBeDisabled();
     fireEvent.click(screen.getByLabelText("I inspected this payee revision and confirmed its routing."));
     fireEvent.click(screen.getByRole("button", { name: "Verify inspected routing" }));
-    expect(mutate).toHaveBeenCalledWith({ expected_version: 3, payee_revision_id: "payee", expected_payee_version: 1 });
+    expect(mutate).toHaveBeenCalledWith({ expected_version: 3, payee_revision_id: "payee", expected_payee_version: 1 }, expect.anything());
     fireEvent.change(screen.getByLabelText("Payee review reason code"), { target: { value: "routing_mismatch" } });
     fireEvent.change(screen.getByLabelText("Correction explanation"), { target: { value: "Please review the receiving account" } });
     fireEvent.click(screen.getByRole("button", { name: "Request owner correction" }));
-    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ reason_code: "routing_mismatch", note: "Please review the receiving account" }));
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ reason_code: "routing_mismatch", note: "Please review the receiving account" }), expect.anything());
   });
   it("confirms closing a partially paid obligation only when the server offers that action", () => {
     const row = { ...payout, effective_paid_minor: 400, remaining_minor: 600, coordination_state: "attached" as const,
@@ -72,12 +72,12 @@ describe("server-driven finance actions", () => {
     fireEvent.change(ack.getByLabelText("Acknowledgement reason code"), { target: { value: "evidence_reviewed" } });
     fireEvent.click(ack.getByLabelText("I reviewed the corrected evidence."));
     fireEvent.click(ack.getByRole("button", { name: "Acknowledge eligibility" }));
-    expect(mutate).toHaveBeenCalledWith({ expected_version: 3, eligibility_revision: 2, reason_code: "evidence_reviewed" });
+    expect(mutate).toHaveBeenCalledWith({ expected_version: 3, eligibility_revision: 2, reason_code: "evidence_reviewed" }, expect.anything());
     const release = within(screen.getByRole("form", { name: `Release hold ${holds[0].id}` }));
     fireEvent.change(release.getByLabelText("Hold reason code"), { target: { value: "fresh_venue_proof" } });
     fireEvent.click(release.getByLabelText("I confirm this finance release."));
     fireEvent.click(release.getByRole("button", { name: "Release hold" }));
-    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ hold_id: holds[0].id, kind: "eligibility", eligibility_revision: 2 }));
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ hold_id: holds[0].id, kind: "eligibility", eligibility_revision: 2 }), expect.anything());
     await expectNoA11yViolations(container);
   });
   // Line-web-02-r2 F13 (decision 2092): reasons are chosen from the server's codes for each command.

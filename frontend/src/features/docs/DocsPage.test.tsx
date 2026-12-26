@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -25,7 +26,8 @@ beforeAll(() => {
 
 function Where() { const location = useLocation(); return <p data-testid="where">{location.pathname}{location.hash}</p>; }
 function renderAt(path: string) {
-  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/docs/*" element={<><DocsPage /><Where /></>} /></Routes></MemoryRouter>);
+  // The footer asks whether the operator published an imprint.
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><MemoryRouter initialEntries={[path]}><Routes><Route path="/docs/*" element={<><DocsPage /><Where /></>} /></Routes></MemoryRouter></QueryClientProvider>);
 }
 
 const install = allDocs.find(entry => entry.id === "install-and-update")!;

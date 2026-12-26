@@ -548,7 +548,7 @@ export const registry: AreaRegistry = {
           "features/staff/panels/machine/adapters/AdapterBindings.states.test.tsx > warns that cancel can stop work in progress and sends nothing until confirmed"
         ],
         "confirmed control": [
-          "features/staff/panels/machine/adapters/AdaptersScreen.test.tsx > shows status with progress, temperature and errors, and confirms a control before sending it"
+          "features/staff/panels/machine/adapters/stopConfirmed.screens02b.test.tsx > Pause acts on the first press; cancelling and cutting the power ask, and the question never waits (decision 2352)"
         ],
         "door unlock": [
           "features/staff/panels/machine/adapters/AdapterExtras.test.tsx > unlocks a door only after a confirmation that names the seconds"
@@ -647,6 +647,20 @@ export const registry: AreaRegistry = {
         ],
         "revoked adapter": [
           "features/staff/panels/machine/adapters/AdapterAccess.states.test.tsx > disables sending on a revoked adapter"
+        ]
+      }
+    },
+    "features/staff/panels/machine/adapters/JobCancel.tsx": {
+      "flow": "Call one job back from a bridge",
+      "states": {
+        "asks first": [
+          "features/staff/panels/machine/adapters/AdapterBindings.states.test.tsx > warns that cancel can stop work in progress and sends nothing until confirmed"
+        ],
+        "never fetched": [
+          "features/staff/panels/machine/adapters/stopConfirmed.screens02b.test.tsx > a job that no bridge ever fetched is cancelled at once"
+        ],
+        "maybe started": [
+          "features/staff/panels/machine/adapters/stopConfirmed.screens02b.test.tsx > a job the bridge may have started counts as cancelled only when the bridge says so"
         ]
       }
     },

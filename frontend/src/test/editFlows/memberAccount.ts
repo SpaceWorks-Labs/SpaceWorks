@@ -22,6 +22,7 @@ export const registry: AreaRegistry = {
     "features/members/MemberClaimRedemption.tsx",
     "features/members/MemberPhoneVerification.tsx",
     "features/members/MemberVerifierPanel.tsx",
+    "features/members/PreparedCopyPage.tsx",
     "features/members/wallet/api.ts",
     "features/members/wallet/PhotoCleanup.tsx",
     "features/members/wallet/WalletPage.tsx",

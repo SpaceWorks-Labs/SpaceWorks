@@ -71,10 +71,11 @@ describe.each([["jpy", "0.00", "1500.00", "0", "1500"], ["jpy", "0", "1500", "0"
 });
 
 it("starts a new plan in yen from an amount it accepts", async () => {
-  staffRequest.mockImplementation(async (_path: string, options?: RequestInit) => options?.method === "POST" ? { id: 2 } : []);
+  staffRequest.mockImplementation(async (path: string, options?: RequestInit) => options?.method === "POST" ? { id: 2 }
+    : path.endsWith("/currency") ? { default_currency: "jpy" } : []);
   show(<MembershipPlansSection makerspaceId={7} />);
   fireEvent.change(await screen.findByRole("textbox", { name: "Plan name" }), { target: { value: "Free" } });
-  fireEvent.change(screen.getByRole("textbox", { name: "Currency" }), { target: { value: "jpy" } });
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Currency" })).toHaveValue("jpy"));
   fireEvent.click(screen.getByRole("button", { name: "Create plan" }));
   await waitFor(() => expect(staffRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1));
 });

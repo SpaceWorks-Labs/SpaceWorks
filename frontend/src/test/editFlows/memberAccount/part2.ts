@@ -139,6 +139,15 @@ export const flows: Readonly<Record<string, EditFlow>> = {
       destructive: { na: "Downloading a card produces a file without changing the card." },
     },
   },
+  "features/members/PreparedCopyPage.tsx": {
+    flow: "Download the one copy of personal data that the operator prepared.",
+    states: {
+      ready: ["features/members/PreparedCopyPage.test.tsx > downloads the one file the link names and asks the space for nothing else"],
+      refusedOrSignedOut: ["features/members/PreparedCopyPage.test.tsx > shows why the server refuses a file, and asks for a sign-in first"],
+      fields: { na: "The page asks for a download link by the job in its address and has no form fields." },
+      version: { na: "A finished file has no revision." },
+    },
+  },
   "features/members/wallet/PhotoCleanup.tsx": {
     flow: "Preview a cleaned card photo and choose it or keep the original.",
     states: {

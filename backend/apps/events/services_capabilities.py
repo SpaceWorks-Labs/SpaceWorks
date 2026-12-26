@@ -174,7 +174,7 @@ COMMAND_CAPABILITIES = {
     'views_integration.IntegrationEventParticipantsView.get': ('@authority:complete_source', 'events', 'events.api_read'),
     'views_ticketing_claims.TicketClaimView.get': ('@authority:complete_source', 'events', 'events.orders'),
     'views_ticketing_claims.TicketTransferAcceptView.get': ('@authority:complete_source', 'events', 'events.transfers'),
-    'views_ticketing_orders.project_order': ('@authority:complete_source', 'events',),
+    'views_ticketing_orders.project_order': ('@authority:complete_source', 'events',), 'views_ticketing_staff.series_places_read': ('@authority:complete_source', 'events',),
     'services_capabilities.authority_read': ('@authority:complete_source', 'events',),
     'views_member_events.project_collaborative_registration': ('@authority:complete_source', 'events',),
     'views_public.project_registration': ('@authority:complete_source', 'events',),

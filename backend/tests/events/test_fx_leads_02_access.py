@@ -125,8 +125,12 @@ def test_occurrence_staff_only_see_their_pass_seats():
     assert detail.status_code == 200, detail.data
     assert [seat["event_id"] for seat in detail.data["seats"]] == [scoped_event.pk]
 
+    # The manager reads the places of every occurrence, on the list of one event and on the order.
+    manager_list = client_for(manager).get(list_url)
+    assert manager_list.status_code == 200, manager_list.content
+    assert len(manager_list.data["results"][0]["seats"]) == 2 + len(other_events)
     manager_detail = client_for(manager).get(detail_url)
-    assert manager_detail.status_code == 200, manager_detail.data
+    assert manager_detail.status_code == 200, manager_detail.content
     assert {seat["event_id"] for seat in manager_detail.data["seats"]} == {
         event.pk for event in [first, scoped_event, *other_events]
     }

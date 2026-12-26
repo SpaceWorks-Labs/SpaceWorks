@@ -5,6 +5,8 @@ order list. Money policy -- the per-event refund override and venue fees -- stay
 space's event staff (`manage_events` in the makerspace), never an outside organiser.
 """
 
+from contextlib import contextmanager
+
 from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound
@@ -138,8 +140,9 @@ class EventOrderListView(APIView):
         rows = unit_scope.narrow(rows, request.user, event.makerspace_id, "buyer_id")
         seats = unit_scope.narrow(seats, request.user, event.makerspace_id, "registration__member_id")
         rows = rows.select_related("buyer", "event", "series").prefetch_related("lines", Prefetch("seats", queryset=seats))
-        return paginated(request, rows.order_by("-created_at", "-pk"), StaffOrderSerializer,
-                         context={"request": request})
+        with series_places_read(request.user, event.series, event.makerspace_id):
+            return paginated(request, rows.order_by("-created_at", "-pk"), StaffOrderSerializer,
+                             context={"request": request})
 
 
 def _can_manage_series_orders(actor, series, makerspace_id):
@@ -147,8 +150,28 @@ def _can_manage_series_orders(actor, series, makerspace_id):
                 and event_authority.can(actor, series, MANAGE_REGISTRATIONS))
 
 
+@contextmanager
+def series_places_read(actor, series, makerspace_id):
+    """A pass has a place at every occurrence, so series staff read them under the series, not under one event."""
+    if not _can_manage_series_orders(actor, series, makerspace_id):
+        yield
+        return
+    from .services_preflight import fresh_actor
+    from .services_write_boundary import read_boundary
+
+    def standing(fresh):
+        event_authority.require(fresh_actor(actor), fresh, MANAGE_REGISTRATIONS)
+    with read_boundary(series, actor=actor, command="views_ticketing_staff.series_places_read", revalidate=standing):
+        yield
+
+
 class _StaffOrderView(APIView):
     permission_classes = [IsActiveStaff]
+
+    def answer(self, request, pk):
+        order = self.order(request, pk)
+        with series_places_read(request.user, order.series, order.makerspace_id):
+            return Response(StaffOrderDetailSerializer(order, context={"request": request}).data)
 
     def order(self, request, pk):
         """The order with the places this caller may see; refuses like a missing one otherwise."""
@@ -184,7 +207,7 @@ class _StaffOrderView(APIView):
 class EventOrderDetailView(_StaffOrderView):
     @extend_schema(summary="Get an event order", tags=["Admin events"], request=None, responses={200: StaffOrderDetailSerializer, **ERRORS})
     def get(self, request, pk):
-        return Response(StaffOrderDetailSerializer(self.order(request, pk), context={"request": request}).data)
+        return self.answer(request, pk)
 
 
 class EventOrderSeatGiveBackView(_StaffOrderView):
@@ -199,7 +222,7 @@ class EventOrderSeatGiveBackView(_StaffOrderView):
         if seat is None:
             raise NotFound()
         give_back_place(seat.event, actor=request.user, seat_id=seat.pk)
-        return Response(StaffOrderDetailSerializer(self.order(request, pk), context={"request": request}).data)
+        return self.answer(request, pk)
 
 
 class EventRegistrationCollectPaymentView(APIView):

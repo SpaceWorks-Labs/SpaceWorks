@@ -6,8 +6,9 @@ import { join, resolve } from "node:path";
 
 const LIMIT = 500 * 1000; // bytes, the unit Vite reports kB in
 // Chunk base names (hash stripped) that are lazy and cannot be split further. Each is a third-party engine or viewer,
-// except "messages": the German catalogue, one file that only German pages load (decision 2372).
-const ALLOWED = new Set(["elk", "chunk-NGNAAXSQ", "three.module", "EventDrawer", "preview.worker", "_spaceworks-api_virtual_spaceworks-api-index", "messages"]);
+// except "messages": the German catalogue, one file that only German pages load (decision 2372), and "admin-events":
+// the API reference page of that name (166 operations as text), which only its readers load.
+const ALLOWED = new Set(["elk", "chunk-NGNAAXSQ", "three.module", "EventDrawer", "preview.worker", "_spaceworks-api_virtual_spaceworks-api-index", "messages", "admin-events"]);
 
 async function* walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {

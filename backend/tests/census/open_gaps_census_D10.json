@@ -831,7 +831,7 @@
 "apps.payments.offline_claims.submit_claim",
 "apps.payments.online_settlement.settle_capture",
 "apps.payments.pricing.waiver_refunds.open_waiver_case",
-"apps.payments.refund_reversal._return_to_staff",
+"apps.payments.refund_reversal._open_failed_case",
 "apps.payments.refund_reversal.record_late_failure",
 "apps.payments.refund_reversal.reopen_voided_cases",
 "apps.payments.services.create_payment",

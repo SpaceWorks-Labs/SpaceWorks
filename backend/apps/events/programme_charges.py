@@ -124,11 +124,18 @@ def settled_or_free(event, subject_type, subject_id):
     return payment is None or payment.status in (*PAID_OR_WAIVED_PAYMENT_STATUSES, "canceled")
 
 
+#: Why a programme charge is owed back. A charge is put before staff once, whichever of these came first.
+CLOSING_REASONS = {"event_cancelled", "registration_cancelled", "team_rejected", "submission_disqualified",
+                   "submission_withdrawn", "not_shortlisted", "deposit_returned"}
+
+
 def _has_due_case(payment):
+    """A standing case owes this charge back. After a voided one, the next is stored as a request with a share."""
     from apps.payments.models import RefundCase
-    return RefundCase.objects.filter(payment=payment, kind=RefundCase.Kind.DUE, separate_capture=False).exclude(
-        status=RefundCase.Status.VOID,
-    ).exists()
+    from apps.payments.refund_case_money import shares_of
+    cases = RefundCase.objects.filter(payment=payment, separate_capture=False).exclude(status=RefundCase.Status.VOID)
+    return any(case.kind == RefundCase.Kind.DUE or case.reason_code in CLOSING_REASONS
+               or any(share.get("reason_code") in CLOSING_REASONS for share in shares_of(case)) for case in cases)
 
 
 @transaction.atomic
@@ -149,22 +156,21 @@ def close_charge(*, event, subject_type, subject_id, actor, reason_code, audit_a
         return None  # Already assessed once (a disqualification, a closed team): staff own that case.
     if payment.status in PAID_PAYMENT_STATUSES:
         case = add_due_share(payment, amount=payment.amount, reason_code=reason_code, actor=actor,
-                             snapshot={"event_id": event.pk})
+                             snapshot={"event_id": event.pk}, take_over=True)
+        if case is None:
+            return None  # Nothing is left on the charge.
     record(actor, audit_action, makerspace=event.makerspace, target=payment,
            meta={"event_id": event.pk, "payment_id": payment.pk, "status": payment.status,
                  "refund_case_id": case.pk if case else None})
     return case
 
 
-def close_for_cancelled_event(event, actor):
-    """Hack-money G1: a cancelled hackathon closes every entry fee and team charge it raised.
+CLOSE_ACTIONS = {"submission_fee": "event.submission.fee_closed", "team_registration": "event.team.payment_closed",
+                 "event_deposit": "event.deposit.closed"}
 
-    Called inside the cancelling transaction; the work runs after commit, one charge per
-    transaction, because voiding a pending charge may expire a live provider checkout and
-    provider I/O never runs under the event lock. Pending charges are voided; a settled one
-    opens a full-amount DUE case (`event_cancelled`, decision 60) for staff to decide.
-    A charge a cohort signal or a disqualification already closed is left alone.
-    """
+
+def cancelled_event_charges(event):
+    """`[(payment_id, subject_type, subject_id)]`: every open or paid charge a cancelled hackathon must close."""
     from apps.events.models import EventRegistration, HackathonSubmission, HackathonTeam
     from apps.payments.models import Payment
     owned = {"submission_fee": HackathonSubmission.objects.filter(event_id=event.pk).values("pk"),
@@ -176,10 +182,21 @@ def close_for_cancelled_event(event, actor):
         rows += list(Payment.objects.filter(
             makerspace=event.makerspace, subject_type=subject_type, subject_id__in=subjects,
             status__in=(Payment.Status.PENDING, *PAID_PAYMENT_STATUSES)).values_list("pk", "subject_type", "subject_id"))
+    return rows
+
+
+def close_for_cancelled_event(event, actor):
+    """Hack-money G1: a cancelled hackathon closes every entry fee and team charge it raised.
+
+    Called inside the cancelling transaction; the work runs after commit, one charge per
+    transaction, because voiding a pending charge may expire a live provider checkout and
+    provider I/O never runs under the event lock. Pending charges are voided; a settled one
+    opens a full-amount DUE case (`event_cancelled`, decision 60) for staff to decide.
+    A charge a cohort signal or a disqualification already closed is left alone.
+    """
+    rows = cancelled_event_charges(event)
     if not rows:
         return
-    actions = {"submission_fee": "event.submission.fee_closed", "team_registration": "event.team.payment_closed",
-               "event_deposit": "event.deposit.closed"}
     event_id = event.pk
 
     def close_all():
@@ -189,7 +206,7 @@ def close_for_cancelled_event(event, actor):
             try:
                 close_charge(event=cancelled, subject_type=subject_type, subject_id=subject_id, actor=actor,
                              payment_id=payment_id,
-                             reason_code="event_cancelled", audit_action=actions[subject_type])
+                             reason_code="event_cancelled", audit_action=CLOSE_ACTIONS[subject_type])
             except Exception:  # one provider outage never strands the others; the refund sweep recovers it
                 logger.exception("Programme charge close failed", extra={"subject_id": subject_id})
 

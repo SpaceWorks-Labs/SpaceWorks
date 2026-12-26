@@ -19,7 +19,7 @@ from apps.audit.models import AuditLog
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, RefundCase
 from apps.payments.refund_case_dues import case_dues
-from apps.payments.refund_case_money import cancellation_assessed, shares_of
+from apps.payments.refund_case_money import about, cancellation_assessed, shares_of
 from apps.payments.refund_policy import area_for, assess, refundable_balance, round_down
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
@@ -275,17 +275,24 @@ def void_exhausted_cases(locked, *, actor, reason="balance_exhausted", refund=No
 
 @transaction.atomic
 def void_reversed_due_case(payment, *, reason_code, actor, reason):
-    """Close the OPEN due case a now-reversed cause opened (a reinstated project). Returns the case, or None.
+    """Close the OPEN case a now-reversed cause opened or joined (a reinstated project). Returns the case, or None.
 
+    A member's own request that the cause joined closes with it; the member can ask again. Other money in
+    the case, such as a price drop, stays owed.
     Only a case still awaiting staff is voided; one already approved (or failed after approval) is staff's
     to decline, so the caller refuses the reversal instead of overriding a decision.
     """
     lock_makerspaces((payment.makerspace_id,), role="write")
     locked = _lock_payment(payment.pk, makerspace_id=payment.makerspace_id)
     case = RefundCase.objects.select_for_update().filter(
-        payment=locked, kind=RefundCase.Kind.DUE, reason_code=reason_code, status=RefundCase.Status.OPEN).first()
+        about(reason_code), payment=locked, status=RefundCase.Status.OPEN).first()
     if case is None:
         return None
+    from apps.payments.refund_case_reversal import take_off
+    if take_off(case, reason_code) > 0:
+        case.save(update_fields=["reason_code", "due_amount", "policy_snapshot", "updated_at"])
+        record_case(actor, "payment.refund_case_updated", case, due_amount=str(case.due_amount), reason=reason)
+        return case
     case.status, case.decided_at = RefundCase.Status.VOID, timezone.now()
     case.save(update_fields=["status", "decided_at", "updated_at"])
     record_case(actor, "payment.refund_case_voided", case, reason=reason)

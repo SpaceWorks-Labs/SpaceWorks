@@ -37,7 +37,6 @@ UNREAD = {
     ("events/judging/scoring_workflow.py", "run"): "event.programme.judge_recuse",
     ("events/machine_use_services.py", "manage"): "machine_event.cleared machine_event.changed",
     ("events/programme/broadcast_schedule.py", "release_due"): "event.broadcast.queued",
-    ("events/programme_charges.py", "close_all"): "event.submission.fee_closed event.team.payment_closed",
     ("events/services_calendar_feeds.py", "issue_or_rotate_feed"): "event.calendar_feed_created event.calendar_feed_rotated",
     ("events/staged_forms/transactions.py", "audit"): "event.stage_form.configured event.stage_file.uploaded",
     ("events/views_broadcasts.py", "post"): "event.broadcast.queued event.broadcast.cancelled",

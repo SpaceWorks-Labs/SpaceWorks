@@ -42,6 +42,7 @@ def team_payment_settled(team):
 
 def _team_balance_is_settled(payment):
     from apps.payments.models import Payment, RefundCase
+    from apps.payments.refund_case_money import about
     from apps.payments.refund_policy import unrefunded_balance
 
     if payment is None:
@@ -49,7 +50,7 @@ def _team_balance_is_settled(payment):
     if payment.status == Payment.Status.WAIVED:
         return True
     return payment.status in PAID_PAYMENT_STATUSES and unrefunded_balance(payment) == payment.amount and not RefundCase.objects.filter(
-        payment=payment, reason_code="team_rejected",
+        about("team_rejected"), payment=payment,
         status__in=(RefundCase.Status.OPEN, RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED),
     ).exists()
 
@@ -97,8 +98,8 @@ def _closed_teams(event):
 
 
 def charges_to_close(event):
-    from apps.events.programme_charges import find_charge
-    from apps.payments.models import Payment, RefundCase
+    from apps.events.programme_charges import _has_due_case, find_charge
+    from apps.payments.models import Payment
     from apps.payments.refund_policy import refundable_balance
 
     for team in _closed_teams(event).order_by("pk"):
@@ -107,9 +108,7 @@ def charges_to_close(event):
             continue
         if payment.status == Payment.Status.PENDING or (
             payment.status in PAID_PAYMENT_STATUSES
-            and refundable_balance(payment) > 0 and not RefundCase.objects.filter(
-                payment=payment, kind=RefundCase.Kind.DUE, separate_capture=False,
-            ).exclude(status=RefundCase.Status.VOID).exists()
+            and refundable_balance(payment) > 0 and not _has_due_case(payment)
         ):
             yield team, payment
 

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.apps import apps
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.backup import space_restore_refunds as refunds
@@ -53,20 +54,27 @@ class Table(list):
 
     def _keep(self, row, name, value):
         path, _, test = name.rpartition("__")
-        if test not in ("in", "isnull", "gt"):
+        if test not in ("in", "isnull", "gt", "contains"):
             path, test = name, ""
         for part in path.split("__"):
-            row = getattr(row, part, None)
+            row = row.get(part) if isinstance(row, dict) else getattr(row, part, None)
         return {"in": lambda: row in value, "isnull": lambda: (row is None) == value,
+                "contains": lambda: all(any(want.items() <= have.items() for have in row or []) for want in value),
                 "gt": lambda: row > value, "": lambda: row == value}[test]()
 
-    def filter(self, **where):
-        return Table(row for row in self if all(self._keep(row, *item) for item in where.items()))
+    def _fits(self, row, given):
+        if not isinstance(given, Q):
+            return self._keep(row, *given)
+        found = [self._fits(row, child) for child in given.children]
+        return (any(found) if given.connector == Q.OR else all(found)) != given.negated
 
-    def exclude(self, **where):
-        return Table(row for row in self if not all(self._keep(row, *item) for item in where.items()))
+    def filter(self, *given, **where):
+        return Table(row for row in self if self._fits(row, Q(*given, **where)))
 
-    select_related = lambda self, *_names: self  # noqa: E731
+    def exclude(self, *given, **where):
+        return Table(row for row in self if not self._fits(row, Q(*given, **where)))
+
+    select_related = select_for_update = lambda self, *_names: self  # noqa: E731
     order_by = lambda self, *_names: Table(sorted(self, key=lambda row: row.pk))  # noqa: E731
     exists = lambda self: bool(self)  # noqa: E731
     all = lambda self: self  # noqa: E731

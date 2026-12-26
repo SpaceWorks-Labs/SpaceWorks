@@ -52,7 +52,7 @@ ENTRIES = (
     P("payment.settlement_amended", gettext_noop("Payment settlement amended"),
       ("amends_id", "method", "previous_method", "settlement_id")),
     P(PAYMENT_WAIVED_ACTION, gettext_noop("Payment waived")),
-    P("payments.connect_account_mapped", gettext_noop("Payments connect account mapped"), ("provider",)),
+    P("payments.connect_account_mapped", gettext_noop("Payments connect account mapped")),
     P("payments.connect_authorization_revoked", gettext_noop("Payments connect authorization revoked")),
     P("payments.connect_callback_consumed", gettext_noop("Payments connect callback consumed")),
     P("payments.connect_deauthorization_ignored", gettext_noop("Payments connect deauthorization ignored")),

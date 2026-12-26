@@ -1,5 +1,8 @@
 """Keys can be replaced in a closed space, never while its data is being copied or after it has moved."""
 
+from datetime import timedelta
+from uuid import uuid4
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -34,7 +37,9 @@ def _read_only(space):
 
 
 def _gate(state):
-    return lambda space: SourceMigrationGate.objects.update_or_create(makerspace=space, defaults={"state": state})
+    return lambda space: SourceMigrationGate.objects.update_or_create(makerspace=space, defaults={
+        "state": state, "owner_id": uuid4(), "heartbeat_at": timezone.now(),
+        "lease_expires_at": timezone.now() + timedelta(hours=1)})
 
 
 @pytest.mark.parametrize("close", [_suspended, _archived, _read_only], ids=["suspended", "archived", "read_only"])

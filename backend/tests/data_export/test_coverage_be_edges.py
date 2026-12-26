@@ -202,7 +202,9 @@ def test_purge_skips_a_tenant_whose_write_gate_is_closed(monkeypatch):
     owner = make_staff(s, username="purge-gate-owner")
     job = _job(s, owner, expires_in=timedelta(seconds=-5), suffix="gated")
     from apps.tenant_migration.models import SourceMigrationGate
-    SourceMigrationGate.objects.create(makerspace=s, state=SourceMigrationGate.State.MIGRATED_OUT)
+    SourceMigrationGate.objects.create(makerspace=s, state=SourceMigrationGate.State.MIGRATED_OUT,
+                                       owner_id=SourceMigrationGate.new_owner_id(), heartbeat_at=timezone.now(),
+                                       lease_expires_at=timezone.now() + timedelta(hours=1))
     type(s).objects.filter(pk=s.pk).update(archived_at=timezone.now())  # as the switch-over leaves it
 
     @contextmanager

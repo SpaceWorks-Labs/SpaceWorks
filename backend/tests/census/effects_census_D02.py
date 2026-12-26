@@ -59,9 +59,8 @@ def effects(*, signed=False, native_grant=None, telemetry=None, device_heartbeat
     exact selected-row +1 assertion per call before normalizing only its count.
     No domain, money, audit or provider-webhook row is excluded.
     """
-    telemetry_row = telemetry.row_id if telemetry is not None else None
     if telemetry is not None:
-        assert telemetry_row is not None, "Observe the successful first request before taking its snapshot"
+        telemetry.observe()
     telemetry_rows = tuple(sorted(telemetry.observed_calls)) if telemetry is not None else ()
     result, sql = Snapshot(), statements(signed, native_grant, telemetry_rows, device_heartbeat)
     with connection.cursor() as cursor:

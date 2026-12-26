@@ -24,6 +24,19 @@ class CallTelemetry:
     flow: str | None = None
     observed_calls: dict = field(default_factory=dict)
 
+    def observe(self):
+        """Choose the counter row before the first request, so that request's +1 is measured like any other."""
+        from apps.accounts.models_activity import ChannelUsageDay
+        from django.utils import timezone
+        from datetime import UTC
+
+        if self.row_id is None:
+            row, _created = ChannelUsageDay.objects.get_or_create(
+                channel=self.channel, area=self.area, makerspace_id=self.space_id,
+                day=timezone.now().astimezone(UTC).date(), defaults={"count": 0})
+            self.row_id = row.pk
+            self.observed_calls.setdefault(row.pk, 0)
+
     def send(self, sender):
         from apps.apiclients.telemetry import get_redis_client
         from apps.accounts.channel_usage import flush_local_buffer

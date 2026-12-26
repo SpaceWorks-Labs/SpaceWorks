@@ -160,6 +160,10 @@ def test_transferred_stage_draft_reopens_for_the_current_registration(
         removed.append((cancelled.pk, "cancelled"))
     active = register(event, member=actor, actor=actor)
     assert active.status == "registered"
+    # Decision 2246: a ticket is transferred only when nothing is owed on it.
+    from apps.payments.models import Payment
+    settle_offline(Payment.objects.get(makerspace=space, subject_type="event_registration",
+                                       subject_id=active.pk, status="pending"), actor)
     world = replace(replay_world, objects={**replay_world.objects, "event": event})
     finish = Context.finish
 
@@ -777,7 +781,8 @@ def test_virtual_stage_draft_linked_to_an_unsubmitted_application_rechecks_signu
     other = replace(changed, prepared=replace(changed.prepared, url=other_url))
     before = other.effects()
     conflict = other.send()
-    assert (conflict.status_code, conflict.data.get("code")) == (409, "idempotency_conflict")
+    # A draft's creation key belongs to its stage form; reusing it on another form is an operation conflict.
+    assert (conflict.status_code, conflict.data.get("code")) == (409, "operation_conflict")
     unchanged(before)
 
     w.config.application_closes_at = timezone.now()
@@ -834,6 +839,7 @@ def _hold_deadline_worker_locks(monkeypatch, assignment):
 def test_optional_virtual_draft_follows_its_application_signup(canonical_world, first_draft_request, monkeypatch):
     from types import SimpleNamespace
 
+    from django.db import OperationalError
     from django.utils import timezone
 
     from apps.accounts.channel_usage import flush_local_buffer
@@ -897,16 +903,21 @@ def test_optional_virtual_draft_follows_its_application_signup(canonical_world, 
     attempts = (fresh, original) if first_draft_request == "fresh" else (original, fresh)
     worker_locks = (_hold_deadline_worker_locks(monkeypatch, assignment)
                     if first_draft_request == "deadline-worker" else nullcontext())
-    with worker_locks:
-        for attempt in attempts:
-            before = attempt.effects()
-            ack = attempt.send()
-            assert (ack.status_code, ack.data.get("code")) == (201, None)
-            if attempt is original:
-                assert ack.content == opened.content
-            else:
-                assert ack.data == expected_fresh
-            unchanged(before)
+    if first_draft_request == "deadline-worker":
+        # A retry waits for the worker's space lock instead of answering from data that is about to change;
+        # the two replays after the worker has finished are checked below.
+        with worker_locks, pytest.raises(OperationalError, match="lock timeout"):
+            original.send()
+        attempts = ()
+    for attempt in attempts:
+        before = attempt.effects()
+        ack = attempt.send()
+        assert (ack.status_code, ack.data.get("code")) == (201, None)
+        if attempt is original:
+            assert ack.content == opened.content
+        else:
+            assert ack.data == expected_fresh
+        unchanged(before)
 
     assignment.refresh_from_db()
     if first_draft_request == "deadline-worker":

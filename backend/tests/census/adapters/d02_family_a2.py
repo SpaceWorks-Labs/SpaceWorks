@@ -30,8 +30,8 @@ def _post(world, tail, body):
 def programme(world):
     """D07's programme rows (config, the actor's team, the published stage form) now, not after this hook.
 
-    A draft application has no ``submitted_at`` and the 'application' stage triggers on it, so the stage preview in
-    ``staged`` is empty for it; it carries a submission time only while that stage is made, then returns to a draft.
+    A draft application has not passed the 'application' stage trigger, so the stage preview in ``staged`` is empty
+    for it; it is submitted only while that stage is made, then returns to the draft it was.
     """
     if "d07_programme" in world.objects:
         return
@@ -39,14 +39,14 @@ def programme(world):
     from tests.census.adapters.d07_workflow_rows import programme_rows
     from django.utils import timezone
     event, actor = world.objects["event"], world.actor
-    held = HackathonApplication.objects.filter(event=event, member=actor, submitted_at__isnull=True).first()
+    held = HackathonApplication.objects.filter(event=event, member=actor, state="draft").first()
     if held is not None:
-        HackathonApplication.objects.filter(pk=held.pk).update(submitted_at=timezone.now())
+        HackathonApplication.objects.filter(pk=held.pk).update(state="submitted", submitted_at=timezone.now())
     try:
         programme_rows(world)
     finally:
         if held is not None:
-            HackathonApplication.objects.filter(pk=held.pk).update(submitted_at=None)
+            HackathonApplication.objects.filter(pk=held.pk).update(state="draft", submitted_at=held.submitted_at)
     for key in ("application", "hackathon_application"):
         if key in world.objects:
             world.objects[key].refresh_from_db()

@@ -93,6 +93,11 @@ def contributions(operation, world):
     shifts.transition(actor=actor, event_id=event.pk, signup_id=signup.pk,
                       payload=envelope(signup.version), action="approve", staff=True)
     signup.refresh_from_db()
+    if name.endswith("no-show"):
+        # A no-show is recorded only after the shift has ended; signup needed it open first.
+        now = timezone.now()
+        type(shift).objects.filter(pk=shift.pk).update(starts_at=now - timedelta(minutes=90),
+            ends_at=now - timedelta(minutes=30), signup_deadline=now - timedelta(minutes=91))
     if action in {"check_out", "verify_hours", "adjust_hours"} or verification:
         attendance.command(actor=actor, event_id=event.pk, signup_id=signup.pk,
                            payload=envelope(signup.version), action="check_in", staff=True)

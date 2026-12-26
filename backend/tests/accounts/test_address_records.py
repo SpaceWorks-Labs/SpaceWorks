@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from cryptography.fernet import Fernet
+from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts import account_deletion
@@ -163,7 +164,8 @@ def test_an_erased_persons_receipt_and_restored_rows_never_reach_the_next_holder
     assert not any(address_counts(later).values())
     assert not subject_query(Donation, later, space.pk).exists() and not subject_query(DonorTaxDetail, later, space.pk).exists()
     theirs = _gift(space, address)
-    assert rescrub_deleted_accounts(space, set()) == 1  # nothing but the address leads to the erased account
+    with transaction.atomic():  # as the restore calls it: inside its own transaction
+        assert rescrub_deleted_accounts(space, set()) == 1  # nothing but the address leads to the erased account
     _fresh({"back": back, "theirs": theirs})
     assert (back.donor_name, back.donor_email, theirs.donor_name) == ("", "", "Private")
     assert set(subject_query(Donation, later, space.pk).values_list("pk", flat=True)) == {theirs.pk}

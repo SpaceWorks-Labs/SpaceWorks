@@ -1,0 +1,58 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [documentation](https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/README.md) answers many questions. Discussions are public: leave out personal data, passwords and keys.
+
+        Found a security problem? Do not write it here: [report it privately](https://github.com/SpaceWorks-Labs/SpaceWorks/security/advisories/new).
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What do you want to do?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Pages you read, settings you changed, and what happened.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Inventory and lending
+        - Machines, printing and maintenance
+        - Events and hackathons
+        - Bookings and presence
+        - Members, plans and sign-in
+        - Payments, shop and donations
+        - Notifications and messaging
+        - Reports and analytics
+        - Roles, settings and organizations
+        - Installing, updating and backups
+        - API, webhooks and devices
+        - Documentation or translation
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: hosting
+    attributes:
+      label: How is Space Works hosted?
+      description: See [Choose your hosting](https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/choose-your-hosting.md) if you are not sure.
+      options:
+        - My own server, installed with install.sh
+        - API on my server, website on another host
+        - Cloud provider services (for example render.yaml)
+        - Free profile
+        - Hosted for me by somebody else
+        - Development setup (scripts/dev.sh)
+        - I do not know
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release number or the commit. On your own server it is in the file `.spaceworks-version` in the install folder.
+      placeholder: 1.0.0

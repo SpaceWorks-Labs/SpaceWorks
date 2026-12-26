@@ -1,0 +1,37 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An idea does not have to be finished. When it is clear what to build, it can become a feature request.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Who would it help, and how?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Inventory and lending
+        - Machines, printing and maintenance
+        - Events and hackathons
+        - Bookings and presence
+        - Members, plans and sign-in
+        - Payments, shop and donations
+        - Notifications and messaging
+        - Reports and analytics
+        - Roles, settings and organizations
+        - Installing, updating and backups
+        - API, webhooks and devices
+        - Documentation or translation
+        - Something else
+    validations:
+      required: true

@@ -1,0 +1,98 @@
+name: Install or update problem
+description: The installer, an update, a backup or a restore stops or fails
+title: "[Install]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at [My site is broken](https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/my-site-is-broken.md) and [Install and update](https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/install-and-update.md) first: most messages are explained there.
+
+        Never paste your `.env` file, a restore key or a backup. Issues are public. Remove names, e-mail addresses, phone numbers, passwords, keys and tokens from text, logs and screenshots.
+
+        Found a security problem? Do not write it here: [report it privately](https://github.com/SpaceWorks-Labs/SpaceWorks/security/advisories/new).
+  - type: dropdown
+    id: step
+    attributes:
+      label: What were you doing?
+      options:
+        - Installing for the first time
+        - Updating to a newer release
+        - Going back after a failed update
+        - Making or restoring a backup
+        - Changing settings, the web address or HTTPS
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      description: Without passwords or keys.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What it printed
+      description: The last 30 lines or so, from the first line that looks wrong.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: from-version
+    attributes:
+      label: Version before
+      description: Only for an update. Leave it empty for a first install.
+  - type: dropdown
+    id: hosting
+    attributes:
+      label: How is Space Works hosted?
+      description: See [Choose your hosting](https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/choose-your-hosting.md) if you are not sure.
+      options:
+        - My own server, installed with install.sh
+        - API on my server, website on another host
+        - Cloud provider services (for example render.yaml)
+        - Free profile
+        - Hosted for me by somebody else
+        - Development setup (scripts/dev.sh)
+        - I do not know
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release number or the commit. On your own server it is in the file `.spaceworks-version` in the install folder.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Server
+      description: Operating system, memory, and the output of `docker --version`.
+      placeholder: Ubuntu 24.04, 4 GB, Docker 28.5
+    validations:
+      required: true
+  - type: dropdown
+    id: running
+    attributes:
+      label: Does the site still work?
+      options:
+        - "Yes"
+        - Partly
+        - "No"
+        - It was never running
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send this
+      options:
+        - label: I searched the existing issues and did not find this one.
+          required: true
+        - label: I removed personal data, passwords, keys and tokens.
+          required: true

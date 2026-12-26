@@ -133,3 +133,25 @@ def test_export_writes_are_refused_to_everyone_else(surface, monkeypatch):
         space.save(update_fields=["enabled_modules"])
         assert _queue(owner, surface, args).status_code == 404
         assert owner.post(ticket).status_code == 404
+
+
+@pytest.mark.parametrize("surface", list(SURFACES))
+def test_a_ticket_issued_before_the_right_ended_downloads_nothing(surface, monkeypatch):
+    _space, actor, args = _world(surface, monkeypatch)
+    client = _client(actor)
+    queued = _queue(client, surface, args)
+    assert queued.status_code == 202, queued.data
+    job_id = queued.data["id"]
+    report_export_jobs.run_export_job(job_id)
+    _, ticket_name, download_name = SURFACES[surface]
+    ticket = client.post(reverse(ticket_name, args=[*args, job_id]))
+    assert ticket.status_code == 200, ticket.data
+    browser = APIClient(**({"HTTP_ORIGIN": _origin()} if actor.is_superuser and _origin() else {}))
+
+    type(actor).objects.filter(pk=actor.pk).update(is_active=False)
+    refused = browser.post(reverse(download_name, args=[*args, job_id]), urlencode({"ticket": ticket.data["ticket"]}),
+                           content_type="application/x-www-form-urlencoded")
+
+    assert refused.status_code in {401, 403, 404}, refused.status_code
+    assert not refused.streaming
+    assert not AuditLog.objects.filter(action="report.downloaded", target_id=str(job_id)).exists()

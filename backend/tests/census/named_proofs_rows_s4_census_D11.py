@@ -22,6 +22,8 @@ _TICKET_ENDS = (
 )
 PROOFS.update({(name, "POST"): (_OK, _NO + _TICKET_ENDS) for name in (
     "report-export-job-download", "platform-tenant-report-download", "report-export-job-download-aggregate")})
+PROOFS[("platform-tenant-report-download", "POST")] = (
+    _OK, _NO + _TICKET_ENDS + (_EXPORT + "test_a_ticket_issued_before_the_right_ended_downloads_nothing",))
 _MOVE_ROLES = "tests/tenant_migration/test_tenant_migration_role_conditions_246.py::" \
     "test_no_built_in_role_reaches_a_tenant_migration_route"
 PROOFS.update({

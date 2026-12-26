@@ -48,7 +48,7 @@ def owed(monkeypatch):
     monkeypatch.setattr(left, "MakerspaceMembership", MagicMock())
     monkeypatch.setattr(left, "over", Mock())
     monkeypatch.setattr(left, "ended_at", lambda _payment: state.ended)
-    monkeypatch.setattr(left, "_first_entry", lambda *_args: state.settled)
+    monkeypatch.setattr(left, "settled_at", lambda _payment: state.settled)
     monkeypatch.setattr(lock_order, "lock_makerspaces", Mock())
     monkeypatch.setattr(gate_runtime, "tenant_write", lambda _space: nullcontext())
     monkeypatch.setattr(refund_policy_membership, "term_for_payment", lambda _payment: None)
@@ -76,6 +76,7 @@ def test_late_money_opens_one_case_however_often_it_is_asked(owed, kind, policy)
         assert owed.by_policy.call_args.kwargs["cancelled_at"] == owed.ended
     else:
         assert owed.in_full.call_args.kwargs["amount"] == 20
+        assert owed.in_full.call_args.kwargs["take_over"], "withdrawing their own request must not drop it"
 
 
 @pytest.mark.parametrize("change", [
@@ -85,6 +86,43 @@ def test_no_case_otherwise(owed, change):
     vars(owed).update(change)
     assert left.open_case_for_late_money(3) is None
     assert not owed.by_policy.called and not owed.in_full.called
+
+
+class _Entries(list):
+    """Audit rows as (action, meta, created_at), read the way `scoped(AuditLog, ...)` is."""
+
+    def filter(self, *, action__in, **_target):
+        return _Entries(row for row in self if row[0] in action__in)
+
+    def order_by(self, _field):
+        return self
+
+    def values_list(self, *fields, flat=False):
+        places = [("action", "meta", "created_at").index(field) for field in fields]
+        return _Entries(row[places[0]] if flat else tuple(row[place] for place in places) for row in self)
+
+    def first(self):
+        return self[0] if self else None
+
+
+AFTER = "payment.paid_after_terminal"
+
+
+@pytest.mark.parametrize("rows, late", [
+    ([("payment.paid_online", {}, 1)], True),
+    ([("payment.paid_offline", {}, -1)], False),
+    ([(AFTER, {"prior_status": "waived"}, 1)], True),
+    ([(AFTER, {"prior_status": "waived"}, -1)], False),
+    ([("payment.paid_offline", {}, -1), (AFTER, {"prior_status": "paid_offline"}, 1)], False),
+    ([(AFTER, {"prior_status": "paid_offline"}, 1)], False),
+], ids=["late", "before", "waived-then-paid-late", "waived-then-paid-before", "second-capture",
+        "second-capture-of-an-imported-charge"])
+def test_when_the_money_was_recorded(monkeypatch, rows, late):
+    """A waived charge can still be paid on an open checkout page; that writes its own audit action (P2)."""
+    entries = _Entries((action, meta, NOW + timedelta(days=days)) for action, meta, days in rows)
+    monkeypatch.setattr("apps.operations.notifications_p2.scoped", lambda *_args: entries)
+    monkeypatch.setattr(left, "ended_at", lambda _payment: NOW)
+    assert left.late_end(SimpleNamespace(pk=3, makerspace_id=1)) == (NOW if late else None)
 
 
 @pytest.mark.parametrize("status, asked", [("paid_online", True), ("paid_offline", True), ("waived", False),

@@ -35,13 +35,12 @@ def over():
             | Q(subject_type=Subject.MEMBERSHIP_REQUEST, subject_id__in=admissions.values("pk")))
 
 
-def _first_entry(payment, target_type, target_id, *actions):
+def _entries(payment, target_type, target_id, *actions):
     from apps.audit.models import AuditLog
     from apps.operations.notifications_p2 import scoped
 
     return scoped(AuditLog, payment.makerspace_id).filter(
-        action__in=actions, target_type=target_type, target_id=str(target_id),
-    ).order_by("pk").values_list("created_at", flat=True).first()
+        action__in=actions, target_type=target_type, target_id=str(target_id)).order_by("pk")
 
 
 def ended_at(payment):
@@ -52,7 +51,8 @@ def ended_at(payment):
     if term is None and payment.subject_type == Subject.MEMBERSHIP_TERM:  # the next term never opened
         term = MembershipTerm.objects.filter(pk=payment.subject_id).first()
     if term is not None and term.status == CANCELLED:
-        at = _first_entry(payment, "makerspaces.membershipterm", term.pk, "membership.term_cancelled")
+        at = _entries(payment, "makerspaces.membershipterm", term.pk, "membership.term_cancelled").values_list(
+            "created_at", flat=True).first()
         if at is not None:
             return at
     return MakerspaceMembership.objects.filter(
@@ -60,14 +60,22 @@ def ended_at(payment):
     ).values_list("revoked_at", flat=True).first()
 
 
+def settled_at(payment):
+    """When the money was first recorded. A waived charge can still be paid on an open checkout page, which
+    writes an action of its own; for any other charge that action is a second capture, not this money."""
+    from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION
+
+    after_terminal = "payment.paid_after_terminal"
+    rows = _entries(payment, "payments.payment", payment.pk, "payment.paid_online", PAYMENT_PAID_OFFLINE_ACTION,
+                    after_terminal).values_list("action", "meta", "created_at")
+    return next((at for action, meta, at in rows
+                 if action != after_terminal or (meta or {}).get("prior_status") == Payment.Status.WAIVED), None)
+
+
 def late_end(payment):
     """The end, when the money was recorded only after it; else None. What was paid before leaving is
     settled by the leaving itself (`cancel_or_hold`), and dues paid by then stay a member's request."""
-    from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION
-
-    ended = ended_at(payment)
-    settled = _first_entry(payment, "payments.payment", payment.pk, "payment.paid_online",
-                           PAYMENT_PAID_OFFLINE_ACTION)
+    ended, settled = ended_at(payment), settled_at(payment)
     return ended if ended and settled and settled >= ended else None
 
 
@@ -104,7 +112,7 @@ def open_case_for_late_money(payment_id):
         if (payment.subject_type in (Subject.MEMBERSHIP_TERM, Subject.MEMBERSHIP_TERM_START)
                 and membership_policy(payment, term_for_payment(payment)) is not None):
             return open_due_case(payment, reason_code=reason, actor=None, cancelled_at=end)
-        return add_due_share(payment, amount=payment.amount, reason_code=reason, actor=None,
+        return add_due_share(payment, amount=payment.amount, reason_code=reason, actor=None, take_over=True,
                              snapshot={"late_money": True, "ended_at": end.isoformat()})
 
 

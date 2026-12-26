@@ -345,18 +345,23 @@ def test_adapter_ack_audits_proven_disabled_or_lapsed_commands(lapsed):
         case["space"].enabled_features.remove(DIAGNOSTICS_SWITCH)
         case["space"].save(update_fields=["enabled_features"])
 
-    before = effects(signed=True)
+    def refused(target, payload):
+        # One signed request at a time: each admits its own nonce and changes nothing else.
+        before = effects(signed=True)
+        response = case["sim"].post(target, payload)
+        unchanged(before, signed=True)
+        return response
+
     wrong = {**body, "lease_token": "x" * 40}
-    invalid = case["sim"].post(path, wrong)
+    invalid = refused(path, wrong)
     assert (invalid.status_code, invalid.data.get("code")) == (409, "lease_mismatch")
-    unknown = case["sim"].post(f"commands/{uuid4()}/ack", wrong)
+    unknown = refused(f"commands/{uuid4()}/ack", wrong)
     assert (unknown.status_code, unknown.data.get("code")) == (404, "not_found")
     for payload in ({**wrong, "extra": True}, {"outcome": "succeeded"}, {}):
-        unknown = case["sim"].post(f"commands/{uuid4()}/ack", payload)
-        invalid = case["sim"].post(path, payload)
+        unknown = refused(f"commands/{uuid4()}/ack", payload)
+        invalid = refused(path, payload)
         assert (unknown.status_code, unknown.data.get("code")) == (400, "invalid_payload")
         assert (invalid.status_code, invalid.data.get("code"), invalid.content) == (400, "invalid_payload", unknown.content)
-    unchanged(before, signed=True)
     response = case["sim"].post(path, body)
     row.refresh_from_db()
     if lapsed:

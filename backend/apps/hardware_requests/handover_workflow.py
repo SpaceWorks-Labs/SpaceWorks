@@ -95,7 +95,13 @@ def issue_request(
     actor, request, evidence_id, remark="", asset_qr_payloads=None, rejects=None, kit_checklist=None,
     *, issue_quantities=None, short_reason="", expected_box_id=None,
 ):
-    # Payment gate FIRST, then the QR/evidence Hard Rules: an unpaid blocking deposit is
+    # A request that is no longer accepted says so first: its borrower may have left the space already.
+    if request.status != HardwareRequest.Status.ACCEPTED:
+        raise InvalidTransition(
+            gettext("Cannot issue hardware request with status {status}.").format(
+                status=gettext(request.get_status_display()).lower()), replay_code="request_state_changed",
+        )
+    # Then the payment gate, then the QR/evidence Hard Rules: an unpaid blocking deposit is
     # reported before a missing photo, so staff are not asked for evidence of a handover
     # that cannot happen yet. It never refuses unless the makerspace opted into blocking.
     # The kiosk asks the same gates before it goes offline: `issue_blocks.py`.
@@ -107,11 +113,6 @@ def issue_request(
     ).first()
     if evidence is None:
         raise RequestValidationError(gettext("Invalid issue evidence."), replay_code="evidence_invalid")
-    if request.status != HardwareRequest.Status.ACCEPTED:
-        raise InvalidTransition(
-            gettext("Cannot issue hardware request with status {status}.").format(
-                status=gettext(request.get_status_display()).lower()), replay_code="request_state_changed",
-        )
 
     try:
         finalized = storage.finalize_upload(evidence, settings.EVIDENCE_MAX_BYTES)

@@ -7,7 +7,9 @@ from types import SimpleNamespace
 import pytest
 
 from apps.accounts.models import User
-from apps.hardware_requests import guest_lending, issue_blocks
+from apps.hardware_requests import guest_lending, handover_workflow, issue_blocks
+from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.presence.guard import PresenceRequired
 
 
@@ -46,3 +48,15 @@ def test_a_contact_borrower_has_no_account_to_check_in(desk, requester):
 def test_the_issue_asks_before_the_photo_is_used_and_again_under_the_lock():
     assert issue_blocks.NOT_CHECKED_IN in issue_blocks.BEFORE_EVIDENCE
     assert issue_blocks.NOT_CHECKED_IN in issue_blocks.WITH_LOCKS
+
+
+@pytest.mark.parametrize("status", [s for s in HardwareRequest.Status.values if s != "accepted"])
+def test_a_request_that_is_not_accepted_says_so_before_anything_is_asked_of_the_borrower(status, monkeypatch):
+    """The borrower of a returned loan has left; a second click must name the state, not a missing check-in."""
+    def asked(*_args, **_kwargs):
+        raise PresenceRequired()
+
+    monkeypatch.setattr(handover_workflow, "require_issue_gates", asked)
+    with pytest.raises(InvalidTransition) as refused:
+        handover_workflow.issue_request(object(), HardwareRequest(status=status, makerspace_id=1), 4)
+    assert refused.value.replay_code == "request_state_changed"

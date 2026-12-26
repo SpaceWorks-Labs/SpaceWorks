@@ -6,6 +6,7 @@ import { useTenantPath } from "../../lib/tenant";
 import { useEffect, useState } from "react";
 
 import { EmptyState, ListRow, StatusPill, RelativeTime, Modal, TicketCard } from "../../components/ui";
+import type { MemberEventRegistrationActivity, MemberPresenceActivity } from "../../generated/api";
 import { staffRequestBlob } from "../../lib/api";
 import { MemberEventFeedback } from "./MemberEventFeedback";
 import { CertificateApprovals } from "./certificates/CertificateApprovals";
@@ -25,25 +26,14 @@ import { LogoLoader } from "../../components/LogoLoader";
 type Loan = { request_id?: number; can_renew?: boolean; renewal_count?: number; renewal_refusal?: string | null; label: string; checked_out_at: string; due_at: string | null; overdue: boolean };
 type MachineServiceRequest = MemberServiceRequest;
 type Booking = { space_name: string; starts_at: string; ends_at: string; status: string };
-type Registration = {
-  registration_id: number;
-  event_title: string;
-  starts_at: string;
-  ends_at?: string;
-  /** The event's own zone: its times read on that clock everywhere (screens-01a-r4 F1). */
-  timezone_name?: string;
-  status: string;
-  waitlist_position: number | null;
-  cancellation_cutoff_at?: string;
-  can_cancel?: boolean;
-  // Non-null only for a REGISTERED row: a waitlisted registration has nothing confirmable
-  // behind it, and a QR that scans and then fails is worse than no QR at all.
-  checkin_token: string | null;
-  feedback_available: boolean;
-  feedback_path: string | null;
+type LaterRegistrationFields = "ends_at" | "timezone_name" | "cancellation_cutoff_at" | "can_cancel";
+/** `checkin_token` is non-null only for a REGISTERED row: a waitlisted registration has nothing confirmable behind it,
+ *  and a QR that scans and then fails is worse than no QR at all.
+ *  `timezone_name`: the event's own zone; its times read on that clock everywhere (screens-01a-r4 F1). */
+type Registration = Omit<MemberEventRegistrationActivity, "certificate" | LaterRegistrationFields> & Partial<Pick<MemberEventRegistrationActivity, LaterRegistrationFields>> & {
   certificate: { id: number; status: string; revision: number } | null;
 };
-type Presence = { started_at: string; expires_at: string; active: boolean };
+type Presence = Pick<MemberPresenceActivity, "started_at" | "expires_at" | "active">;
 
 export type MemberNotice = { level: string; event: string; title: string; body: string };
 export type MemberLoanHistoryRow = {

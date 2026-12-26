@@ -35,7 +35,7 @@ describe("admission join conditions", () => {
   });
   it("offers listed plans and lets an invite link open an invite-only space (X8, X11)", () => {
     const join = vi.fn();
-    const plans = [{ id: 4, slug: "student", name: "Student", description: "", plan_type: "rolling", interval: "monthly",
+    const plans = [{ id: 4, slug: "student", name: "Student", description: "", plan_type: "rolling" as const, interval: "monthly" as const,
       custom_days: null, fixed_end_date: null, amount: "5.00", renewal_price: "5.00", currency: "usd", joining_fee: null,
       join_mode: "open" as const, sort_order: 0 }];
     render(<AdmissionJoin settings={{ ...settings, join_mode: "invite_only", application_schema: [] }} signedIn pending={false}

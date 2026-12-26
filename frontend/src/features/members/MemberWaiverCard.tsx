@@ -3,9 +3,10 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 
 import { ErrorBlock } from "../../components/ui";
+import type { MemberWaiverResponse } from "../../generated/api";
 import { formatDate } from "../../lib/format";
 
-export type Waiver = { has_waiver: boolean; body?: string; version?: string; accepted_at?: string };
+export type Waiver = MemberWaiverResponse;
 
 /** The current waiver text. `onAccept` is absent for an applicant who only reads it before joining. */
 export function MemberWaiverCard({ waiver, required, pending, error, onAccept }: {

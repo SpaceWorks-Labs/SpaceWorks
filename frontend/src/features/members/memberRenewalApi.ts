@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 
+import type { MemberRenewalStatus } from "../../generated/api";
 import { memberRequest } from "../../lib/api";
 import type { CustomFormSchema } from "../forms/customFormTypes";
 import type { PhotoPresign } from "./membershipAdmissionApi";
@@ -7,24 +8,11 @@ import { uploadToStorage } from "../../lib/storageUpload";
 import { photoConsentRecord } from "./memberCard/photoConsentVersion";
 
 // Mirrors `apps/makerspaces/views_renewal_self_service.py`.
-export type PaymentMode = "free" | "online_or_hand" | "hand_only";
-export type RenewalStatus = {
-  term_id: number;
-  plan_name: string;
-  ends_at: string;
-  target_plan_name: string;
-  waiting_for: "staff_approval" | "you" | null;
-  /** The plan asks for details but no application is on file: only staff can renew this membership. */
-  ask_staff?: boolean;
-  asks_answers: boolean;
-  asks_photo: boolean;
-  /** Join package (decision 10): a required question on the join form has no answer yet. */
-  details_incomplete?: boolean;
-  application_schema: CustomFormSchema;
-  payment_mode: PaymentMode;
-  payment_instructions: string;
-  renewal_payment_id: number | null;
-};
+export type PaymentMode = MemberRenewalStatus["payment_mode"];
+/** `ask_staff`: the plan asks for details but no application is on file, so only staff can renew this membership.
+ *  `details_incomplete`: a required question on the join form has no answer yet (decision 10). */
+export type RenewalStatus = Omit<MemberRenewalStatus, "application_schema" | "ask_staff" | "details_incomplete">
+  & Partial<Pick<MemberRenewalStatus, "ask_staff" | "details_incomplete">> & { application_schema: CustomFormSchema };
 export type RenewalPhoto = { object_key: string; content_type: string; consent: true; consent_version?: string; consent_locale?: string };
 export type RenewalConfirm = { answers?: unknown; photo?: RenewalPhoto };
 

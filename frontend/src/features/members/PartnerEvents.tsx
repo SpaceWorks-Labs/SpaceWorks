@@ -21,16 +21,8 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const EVENT_TONES = ["border-accent", "border-brand", "border-success", "border-warn"] as const;
 type CollaborativeEventWithPolicy = CollaborativeEvent & {
-  registration_audience?: "members" | "accounts" | "invite" | "participating_organizations";
   ticket_types?: EventTicket[]; ticket_selection_required?: boolean; promo_codes_enabled?: boolean;
-  payment_amount?: string; currency?: string;
-  registration_requires_approval: boolean;
-  effective_registration_cutoff_at: string | null;
-  registration_open: boolean;
-  my_registration_status?: string | null;
   series: { public_token: string; title: string } | null;
-  /** The host event's own zone (hand-typed until the client is regenerated). */
-  timezone_name?: string;
 };
 
 /** When registration closes or closed, on the event's own clock. Silent when that time does not explain the state: seats

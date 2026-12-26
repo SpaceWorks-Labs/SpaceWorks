@@ -110,7 +110,7 @@ _READABLE = {
     "makerspaces.MemberProject": "description links subtitle tags title",
     "makerspaces.MembershipApplicationFile": "canonical_mime declared_mime question_id scan_status",
     "makerspaces.MembershipConsent": "notice_version purpose",
-    "makerspaces.MembershipErasureRequest": "decision_note member_note",
+    "makerspaces.MembershipErasureRequest": "decision_note member_note told_by",
     "makerspaces.MembershipRecord": "gstin state_code",
     "makerspaces.MembershipRequest": (
         "application_answers application_schema changes_note charge_currency held_from_state hold_note "

@@ -22,7 +22,7 @@ def recorded(monkeypatch):
     people = {1: _user(ACTOR.pk), 2: _user(NEAR), 3: _user(FAR), 4: None}
     monkeypatch.setattr(AuditLog, "objects", Rows(NS(target_id=str(pk), actor=who) for pk, who in people.items()))
     monkeypatch.setattr(NotificationDelivery, "objects", Rows([("3", "yesterday")]))
-    return [NS(pk=pk) for pk in people]
+    return [NS(pk=pk, told_at=None) for pk in people]
 
 
 def test_the_recorder_is_named_only_to_who_may_know_them(unit, recorded):  # noqa: F811
@@ -40,3 +40,9 @@ def test_the_recorder_is_named_only_to_who_may_know_them(unit, recorded):  # noq
 def test_an_empty_page_asks_nothing(unit):  # noqa: F811
     assert recorded_origins([], 7, ACTOR) == {}
     assert unit.asked == []
+
+
+def test_the_kept_time_answers_when_the_delivery_is_gone(unit, recorded):  # noqa: F811
+    recorded[0].told_at, recorded[2].told_at = "last year", "a week ago"
+    found = recorded_origins(recorded, 7, ACTOR)
+    assert [found[pk]["told_at"] for pk in (1, 2, 3)] == ["last year", None, "a week ago"]  # the earlier of the two

@@ -200,3 +200,19 @@ def test_registered_in_both_schedulers_and_the_fanout_gate():
     assert ("canonical-messaging-retention", task, 60) in SCHEDULED_TASKS
     assert task in TASK_INTERNAL_PARTICIPANTS
     assert "apps.integrations.notification_retention.run_canonical_retention" in FANOUT_GATE_PARTICIPANTS
+
+
+@pytest.mark.parametrize("state, told", [("sent", True), ("failed", False)])
+def test_that_a_person_was_told_of_an_erasure_request_outlives_the_delivery(tenant, user, state, told):
+    from apps.makerspaces.models import MembershipErasureRequest
+    from apps.makerspaces.notifications_l4 import ERASURE_SOURCE
+    from tests.accounts.account_factories import make_membership
+    request = MembershipErasureRequest.objects.create(makerspace=tenant, membership=make_membership(user, tenant))
+    row = leg(tenant, user, state=state, age=366)
+    when = timezone.now() - timedelta(days=366)
+    NotificationDelivery.objects.filter(pk=row.pk).update(sent_at=when)
+    NotificationEnvelope.objects.filter(pk=row.envelope_id).update(
+        source_kind=ERASURE_SOURCE, source_id=str(request.pk), event="erasure_recorded")
+    assert run_canonical_retention()["failed"] == 0 and not exists(row)
+    request.refresh_from_db()
+    assert (request.told_at, request.told_by) == ((when, row.channel) if told else (None, ""))

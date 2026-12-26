@@ -42,6 +42,16 @@ class Migration(migrations.Migration):
             model_name='membershiperasurerequest',
             constraint=models.CheckConstraint(condition=models.Q(models.Q(('holder__isnull', True), ('membership__isnull', False)), models.Q(('holder__isnull', False), ('membership__isnull', True)), _connector='OR'), name='erasure_request_names_one_person'),
         ),
+        migrations.AddField(
+            model_name='membershiperasurerequest',
+            name='told_at',
+            field=models.DateTimeField(blank=True, null=True),
+        ),
+        migrations.AddField(
+            model_name='membershiperasurerequest',
+            name='told_by',
+            field=models.CharField(blank=True, db_default='', default='', max_length=20),
+        ),
         # Last, so a reverse asks this first, before it changes anything.
         migrations.RunPython(migrations.RunPython.noop, keep_guest_requests),
     ]

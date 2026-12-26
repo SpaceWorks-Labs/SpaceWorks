@@ -103,6 +103,8 @@ def _delete_delivery_candidates(rows, limit):
     ids = _locked_batch_ids(rows.filter(envelope_id__in=locked, envelope__makerspace_id=F("makerspace_id")), limit)
     deleting = NotificationDelivery.objects.filter(pk__in=ids)
     preserve_whatsapp_settlement(deleting)
+    from apps.makerspaces.erasure_origins import keep_told
+    keep_told(deleting)
     deleting.delete()
     return len(ids)
 

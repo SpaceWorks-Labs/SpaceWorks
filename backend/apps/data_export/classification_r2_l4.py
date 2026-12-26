@@ -20,7 +20,7 @@ EXPORTED_FIELDS = {
     "makerspaces.MembershipTitle": "id makerspace name colour sort_order archived_at created_at updated_at",
     "makerspaces.MembershipTitleAssignment": "id makerspace membership title is_primary assigned_by created_at",
     "makerspaces.MembershipConsent": "id makerspace membership purpose notice_version source given_at withdrawn_at",
-    "makerspaces.MembershipErasureRequest": "id makerspace membership holder status member_note decision_note decided_by created_at updated_at decided_at",
+    "makerspaces.MembershipErasureRequest": "id makerspace membership holder status member_note decision_note decided_by created_at updated_at decided_at told_at told_by",
     "makerspaces.MembershipImportBatch": "id makerspace file_name file_kind counts created_by created_at",
     "makerspaces.ImportedMember": "id makerspace batch status name email phone external_number plan starts_on ends_on state_code gstin staff_notes invitation membership created_by created_at updated_at accepted_at",
     "makerspaces.MembershipSummaryOptOut": "id makerspace user created_at",

@@ -70,6 +70,10 @@ class MembershipErasureRequest(ScopedPiiModelMixin, models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     decided_at = models.DateTimeField(null=True, blank=True)
+    # That the person was told of a request staff recorded, and through which channel. Written before the delivery that
+    # proves it is deleted (`erasure_origins.keep_told`); never what the message said.
+    told_at = models.DateTimeField(null=True, blank=True)
+    told_by = models.CharField(max_length=20, blank=True, default="", db_default="")
 
     class Meta:
         ordering = ["-created_at", "-pk"]

@@ -124,6 +124,16 @@ it("purge schedule: an emptied grace period says what to enter", () => {
   expect(screen.getByText("Enter a number.")).toBeInTheDocument();
 });
 
+it("purge schedule: a moved space asks first where it went (backend-B07-r8 P4)", () => {
+  const moved_out = { server: "s-2", fingerprint: "ab:cd", moved_at: "2026-12-01T00:00:00Z" };
+  wrap(<ScheduleDialog card={{ id: 3, name: "Zeta", slug: "zeta", archived_at: "2026-12-01T00:00:00Z", moved_out } as unknown as HealthCard} onClose={vi.fn()} />);
+  type(screen.getByLabelText(/to confirm/), "zeta");
+  expect(screen.getByText(/this may be the only complete copy/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Schedule purge" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(screen.getByRole("button", { name: "Schedule purge" })).toBeEnabled();
+});
+
 it("security limit: unreadable text is refused", () => {
   const onChange = vi.fn();
   render(<SecurityValueControl id="x" disabled={false} onChange={onChange} setting={{ key: "security.staff_session_max_hours", kind: "int", value: 30, choices: [], lock: null } as never} />);

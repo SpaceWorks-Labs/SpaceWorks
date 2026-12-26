@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { StructuredApiError } from "../../../lib/api/errors";
-import { formatDate } from "../../../lib/format";
 import { formatMinorMoney } from "../../../lib/money";
 import { ActionDialog } from "./ActionDialog";
+import { MovedOutNotice, movedOut } from "./MovedOutNotice";
 import { useSpaceAction, type HealthCard } from "./spacesApi";
 import { ConfirmWordInput } from "../../../components/ui/ConfirmWordInput";
 
@@ -25,14 +25,6 @@ function importPurge(card: object): { unsettled?: unknown; peopleRecorded: boole
   const told = "import_purge" in card ? card.import_purge : null;
   if (!told || typeof told !== "object") return { peopleRecorded: true };
   return { unsettled: "unsettled" in told ? told.unsettled : null, peopleRecorded: !("people_recorded" in told) || told.people_recorded !== false };
-}
-
-/** Where a moved space went. Read as unknown until the API types name it. */
-function movedOut(card: object): { server: string; fingerprint: string; date: string } | null {
-  const told = "moved_out" in card ? card.moved_out : null;
-  if (!told || typeof told !== "object") return null;
-  const { server, fingerprint, moved_at: at } = told as Record<string, unknown>;
-  return { server: String(server ?? ""), fingerprint: String(fingerprint ?? ""), date: typeof at === "string" ? formatDate(at) : "" };
 }
 
 /** Purge deletes an archived space, or an aborted import, for good, so the slug must be typed out to confirm. */
@@ -57,10 +49,7 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
         ? <Trans>People who came only with this import are deleted too.</Trans>
         : <Trans>This import has no record of the people it created, so they stay.</Trans>}</> : null}</>}
     onSubmit={() => mutation.mutate({ confirm_slug: slug.trim() })}>
-    {moved ? <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-3 text-sm text-warn-ink">
-      <p className="break-words">{t`This space moved to another server on ${ph({ date: moved.date })}: ${ph({ server: moved.server })}, fingerprint ${ph({ fingerprint: moved.fingerprint })}. First make sure that it is switched on there. Until then this may be the only complete copy.`}</p>
-      <label className="flex min-h-11 items-start gap-2"><input type="checkbox" className="mt-1" checked={runsThere} onChange={event => setRunsThere(event.target.checked)} />{t`The space is switched on there, or nobody needs it any more.`}</label>
-    </div> : null}
+    {moved ? <MovedOutNotice moved={moved} checked={runsThere} onChange={setRunsThere} /> : null}
     {copied.length ? <div role="note" className="grid gap-1 text-sm text-muted">
       <ul className="list-disc pl-5">{copied.map(line => <li key={line}>{line}</li>)}</ul>
       <p>{t`This money is settled on the old server. Make sure that server has the space back before you delete this copy.`}</p>

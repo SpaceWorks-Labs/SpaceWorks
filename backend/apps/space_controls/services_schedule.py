@@ -151,11 +151,28 @@ def schedule_purge_after_archive(state, actor, *, now):
                                                "purge_due_at": state.purge_due_at.isoformat()})
 
 
+def _dropped_for_move(space, state):
+    """Clear a schedule that was set before the space moved: nobody said this copy may go (backend-B07-r8 P4).
+
+    A schedule set after the move was confirmed in the dialog, which says where the space went.
+    """
+    from apps.tenant_migration.moved_out_notice import moved_out
+    told = moved_out(space)
+    if told is None or (state.scheduled_at is not None and state.scheduled_at >= told["moved_at"]):
+        return False
+    _clear(state)
+    audit.record(None, "space_control.schedule_cleared", makerspace=space, target=space,
+                 meta={"reason_code": "space_moved"})
+    return True
+
+
 def run_archive(state_id, now=None):
     now = now or timezone.now()
     with transaction.atomic(), control_context():
         space, state = _locked_pair(state_id)
         if state is None or state.archive_on is None or state.archive_on > now:
+            return False
+        if _dropped_for_move(space, state):
             return False
         actor = _runner(state, now)
         if actor is None:
@@ -200,6 +217,8 @@ def run_purge(state_id, now=None):
             _clear(state)
             audit.record(None, "space_control.schedule_cleared", makerspace=space, target=space,
                          meta={"reason_code": "space_not_archived"})
+            return False
+        if _dropped_for_move(space, state):
             return False
         actor = _runner(state, now)
         if actor is None:

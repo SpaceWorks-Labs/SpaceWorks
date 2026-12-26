@@ -61,6 +61,26 @@ def make_user(username, role=User.Role.REQUESTER, **overrides):
     return _create_test_user(username=username, role=role, **defaults)
 
 
+def capture_purge_deletes(monkeypatch):
+    """The keys a purge really removes from storage: it keeps receipts and deletes them after its commit."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from apps.backup.models import DeploymentRecoveryState
+    from apps.makerspaces import purge_object_receipts
+
+    DeploymentRecoveryState.objects.get_or_create(pk=1)
+    deleted = []
+
+    def delete(client, *, bucket, key):
+        deleted.append(key)
+        return SimpleNamespace(absence_confirmed=True)
+
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", Mock)
+    monkeypatch.setattr(purge_object_receipts, "delete_all_versions", delete)
+    return deleted
+
+
 def make_superadmin(username="lifecycle-superadmin"):
     return make_user(
         username,
@@ -595,8 +615,7 @@ def test_comprehensive_purge_removes_entire_makerspace_graph_and_preserves_survi
     space_id = makerspace.id
     survivor_id = survivor.id
     survivor_adjustment_id = refs["survivor_adjustment"].id
-    deleted_keys = []
-    monkeypatch.setattr(lifecycle, "_delete_storage_keys", deleted_keys.extend)
+    deleted_keys = capture_purge_deletes(monkeypatch)
 
     archived = archive_space(makerspace, actor)
     lifecycle.purge(archived, actor)
@@ -632,8 +651,7 @@ def test_comprehensive_purge_under_managed_postgres(monkeypatch):
     space_id = makerspace.id
     survivor_id = survivor.id
     survivor_adjustment_id = refs["survivor_adjustment"].id
-    deleted_keys = []
-    monkeypatch.setattr(lifecycle, "_delete_storage_keys", deleted_keys.extend)
+    deleted_keys = capture_purge_deletes(monkeypatch)
 
     archived = archive_space(makerspace, actor)
     lifecycle.purge(archived, actor)
@@ -910,8 +928,7 @@ def test_purge_deletes_protect_sidecars_keeps_receipts_and_collects_both_receipt
         with connection.cursor() as cursor:
             cursor.execute("SET LOCAL app.evidence_abandoned_delete_id = %s", [str(cleaned.pk)])
         EvidencePhoto.objects.filter(pk=cleaned.pk).delete()
-    deleted_keys = []
-    monkeypatch.setattr(lifecycle, "_delete_storage_keys", deleted_keys.extend)
+    deleted_keys = capture_purge_deletes(monkeypatch)
     space_id = makerspace.pk
 
     # Object deletion runs after the purge commits (lifecycle_purge.py on_commit).

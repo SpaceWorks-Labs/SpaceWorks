@@ -43,6 +43,9 @@ def test_member_help_and_office_hours_keep_owned_rows_across_each_switch(operati
     slot.save(update_fields=["kind", "mentor_assignment"])
     rows["role"].availability = [{"starts_at": event.starts_at.isoformat(), "ends_at": event.ends_at.isoformat()}]
     rows["role"].save(update_fields=["availability"])
+    if operation == "office-hours-booking-create":  # the mentor's own profile hours come before the role's
+        rows["profile"].availability = rows["role"].availability
+        rows["profile"].save(update_fields=["availability"])
     kwargs = {"makerspace_id": space.pk, "pk": event.pk}
     name, _, verb = operation.partition(":")
     method = verb or ("post" if name.endswith(("cancel", "reopen", "create")) else "get")

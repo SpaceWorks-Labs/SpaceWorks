@@ -42,14 +42,18 @@ pytestmark = pytest.mark.skipif(
     reason="host-only: needs the repository root and a git that can read it",
 )
 
-# `exec "$ROOT/scripts/x.sh"` and friends: a direct execution, not `bash <script>`.
+# A script named where a command starts: a line, `exec`, `$(...)`, after `&&`, `||`, `;` or `|`, or a command
+# array such as COMPOSE=("$ROOT/scripts/x.sh" ...). `bash <script>` needs no executable bit and does not match.
 _DIRECT_EXECUTION = re.compile(
-    r'exec\s+"\$(?:ROOT|INSTALL_DIR|SCRIPT_DIR)/(scripts/[A-Za-z0-9_-]+\.sh)"'
+    r'(?:^\s*|\bexec\s+|\$\(\s*|\b[A-Z_]*COMPOSE=\(\s*|(?:&&|\|\|?|;)\s+)'
+    r'"\$(?:ROOT|INSTALL_DIR|SCRIPT_DIR)/(scripts/[A-Za-z0-9_/-]+\.sh)"(?!\|)',
+    re.MULTILINE,
 )
 
 
 def _shipped_shell_scripts():
-    return sorted(ROOT.glob("scripts/*.sh")) + [ROOT / "setup.sh", ROOT / "install.sh"]
+    return sorted([*ROOT.glob("scripts/*.sh"), *ROOT.glob("scripts/installer/*.sh")]) + [
+        ROOT / "setup.sh", ROOT / "install.sh"]
 
 
 # The executable bit must be read from GIT, not the working tree. This repository has

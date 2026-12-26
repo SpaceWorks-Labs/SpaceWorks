@@ -18,7 +18,7 @@ import {
   AccountRestorePage, HostedIdpCallbackPage, EventCheckInStationPage, PublicStatsPage, PublicStatsTvPage,
   PublicHandlePage, PublicEventCodePage, PayLinkPage, PresenceNowPage, SpaceDisplayPage, PublicWebsiteDetailPage, HostingRequestPage,
   HostingInvitePage, HostingRequestStatusPage, PublicShopPage, PublicShopProductPage, ShopOrderStatusPage,
-  MemberShopOrdersPage, MfaAccountPage, ConfirmEmailPage, NotMePage, StaffInvitationAcceptPage, BookingStaffInvitePage, EventStaffInvitePage,
+  MemberShopOrdersPage, MfaAccountPage, ConfirmContactPage, ConfirmEmailPage, NotMePage, StaffInvitationAcceptPage, BookingStaffInvitePage, EventStaffInvitePage,
   ProgrammeRoutes, CardRoutes, MemberEventAddonRoutes, DonationRoutes, HelpPage, DocsPage,
   TechnicianOptInPage, MyMachineJobsPage, AttendanceReplyPage, CrewSignupPage, ApplicationReviewsPage,
   MachineJobPage, UseMachinePage, MySessionsPage, SupervisedSessionsPage, OAuthConsentPage, PersonalApiAccessPage,
@@ -96,6 +96,8 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
     routes = <Routes><Route path="/mfa" element={<MfaAccountPage />} /></Routes>;
   } else if (path === "/security/not-me" || path === "/security/email") {
     routes = <Routes><Route path="/security/not-me" element={<NotMePage />} /><Route path="/security/email" element={<ConfirmEmailPage />} /></Routes>;
+  } else if (path === "/confirm-contact") {
+    routes = <Routes><Route path="/confirm-contact" element={<ConfirmContactPage />} /></Routes>;
   } else if (path === "/staff-invitations/accept") {
     routes = <Routes><Route path="/staff-invitations/accept" element={<StaffInvitationAcceptPage />} /></Routes>;
   } else if (path === "/staff/booking-invite") {

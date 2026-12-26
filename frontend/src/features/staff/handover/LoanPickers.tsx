@@ -17,7 +17,7 @@ export function useBorrower(makerspaceId: number, userId: string): DirectLoanMem
   return memberRows(query.data).find(member => String(member.user_id) === userId);
 }
 
-/** UX-PRO R1 (+ UX-PRO-FIX-2): choose the borrower by typing a name, username or email. The
+/** UX-PRO R1 (+ UX-PRO-FIX-2): choose the borrower by typing a name, username, email or a walk-in's phone number. The
  * server searches every eligible borrower (`q`), so nobody past the first page is out of reach.
  * `walkIn` limits it to walk-in members (claim codes). */
 export function BorrowerPicker({ makerspaceId, label, value, onChange, walkIn = false, disabled = false }: {
@@ -31,7 +31,7 @@ export function BorrowerPicker({ makerspaceId, label, value, onChange, walkIn = 
   const chosen = useBorrower(makerspaceId, value);
   const zone = useContext(StaffListContext).makerspace?.timezone;
   const option = (member: DirectLoanMember) => ({ id: member.user_id, label: borrowerOptionLabel(member, zone), detail: member.username });
-  return <AsyncSearchPicker label={label} placeholder={t`Type a name, username or email`}
+  return <AsyncSearchPicker label={label} placeholder={t`Type a name, email or walk-in phone number`}
     helper={memberCount(query.data) > rows.length ? t`Showing the first ${ph({ rowsCount: rows.length })}. Type to narrow the list.` : undefined}
     selected={chosen ? [option(chosen)] : []} options={rows.map(option)} loading={query.isLoading}
     error={query.error instanceof Error ? query.error.message : null}

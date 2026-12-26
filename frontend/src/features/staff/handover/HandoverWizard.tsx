@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatZonedDateTime } from "../../../lib/format";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import type { HardwareRequest } from "../panels/Queues";
 import type { Makerspace } from "../panels/shared";
 import { ScanCardBox } from "../panels/memberCards/ScanCardBox";
 import { HandoverBoxScan } from "./HandoverBoxScan";
+import { LoanReceipt } from "./LoanReceipt";
 import { HandoverItems, initialResolutions, validResolutions } from "./HandoverItems";
 import { DamageChargeStep, needsDamageCharges } from "../loanCharges/DamageChargeStep";
 import { issueErrorMessage } from "../issueErrors";
@@ -45,6 +46,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
   const [repeated, setRepeated] = useState(false);
   const [boxAssigned, setBoxAssigned] = useState(false);
   const [receiptAt, setReceiptAt] = useState("");
+  const [due, setDue] = useState<string | null>(null);
   // persona-fx-lending-r2 F8: a tool that is not coming back has no container to scan; offer declare-lost from here.
   const [declaring, setDeclaring] = useState(false);
   const finalResolutions = resolutions.filter(value => value.returned + value.damaged + value.missing > 0);
@@ -59,17 +61,17 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       if (!ready && !check) throw new Error(t`Complete the scan, borrower, items and photo steps first.`);
       if (mode === "issue") {
         // After a lost answer: a request that is out on loan was issued by the first try (decision 2282).
-        if (check && await isOutOnLoan(makerspace.id, row.id)) return;
+        if (check && await isOutOnLoan(makerspace.id, row.id)) return null;
         await staffRequest(`/admin/requests/${row.id}/assign-box`, { method: "POST", body: JSON.stringify({ box_code: boxCode }) });
         setBoxAssigned(true);
-        await staffRequest(`/admin/requests/${row.id}/issue`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, remark: remark.trim(), asset_qr_payloads: assets, kit_checklist: kits.counts }) });
+        return staffRequest<{ return_due_at?: string | null }>(`/admin/requests/${row.id}/issue`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, remark: remark.trim(), asset_qr_payloads: assets, kit_checklist: kits.counts }) });
       } else {
         await staffRequest(`/admin/requests/${row.id}/return`, { method: "POST", headers: keyHeader(requestReturnKey(row)), body: JSON.stringify({ evidence_id: evidence, box_code: boxCode, capture_source: captureSource, remark: remark.trim(), resolutions: finalResolutions, kit_checklist: kits.counts }) });
       }
+      return null;
     },
-    onSuccess: () => {
-      const now = new Date();
-      setReceiptAt(formatDateTime(now)); setStep(4);
+    onSuccess: issued => {
+      setReceiptAt(formatZonedDateTime(new Date(), makerspace.timezone)); setDue(issued?.return_due_at ?? row.return_due_at); setStep(4);
       invalidateRequestQueues(client, makerspace.id, { inventory: true, needsFix: true, ledger: true }, row);
     },
     onError: () => { void client.invalidateQueries(); },
@@ -98,6 +100,12 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
   // While the outcome is unknown the entry stays as it was sent; the only way on is to check it.
   const lost = answerLost(mutation.error);
   const send = () => mutation.mutate({ check: lost });
+  const receiptLine = (item: HardwareRequest["items"][number]) => {
+    const resolution = finalResolutions.find(value => value.item_id === item.id);
+    const outcome = mode === "issue" ? plural(ph({ acceptedQuantity: item.accepted_quantity }), { one: "# issued", other: "# issued" })
+      : resolution ? t`${ph({ returned: resolution.returned })} returned, ${ph({ damaged: resolution.damaged })} damaged, ${ph({ missing: resolution.missing })} missing` : t`No return recorded in this handover`;
+    return `${item.product_name}: ${outcome}`;
+  };
   return <><FlowLayout presentation="dialog" open={!declaring} title={mode === "issue" ? t`Issue request #${ph({ id: row.id })}` : t`Return request #${ph({ id: row.id })}`}
     subject={row.requester_display || row.requester_username} state={{ status: "ready" }} compact={compact}
     current={String(step)} steps={stepLabels.map((label, index) => ({ key: String(index), label,
@@ -110,11 +118,10 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
         disabled: step < 3 && !compact ? !nextReady : !ready && !lost, disabledReason: blockedReason,
         onClick: () => { if (step < 3 && !compact) setStep(step + 1); else send(); } } }}
     result={step === 4 ? { tone: "success", title: mode === "issue" ? t`Issued to ${ph({ requesterDisplay: row.requester_display || row.requester_username })}` : t`Return recorded`,
-      summary: <><p>{t`Request #${ph({ id: row.id })} · ${receiptAt}`}</p><p>{t`Evidence photo #`}{evidence} {t` · Container ${boxCode}`}</p>{row.items.map(item => {
-        const resolution = finalResolutions.find(value => value.item_id === item.id);
-        return <p key={item.id}>{item.product_name}: {mode === "issue" ? plural(ph({ acceptedQuantity: item.accepted_quantity }), { one: "# issued", other: "# issued" }) : resolution ? t`${ph({ returned: resolution.returned })} returned, ${ph({ damaged: resolution.damaged })} damaged, ${ph({ missing: resolution.missing })} missing` : t`No return recorded in this handover`}</p>;
-      })}{remark ? <p>{remark}</p> : null}<button className="desk-button mt-4" type="button" onClick={() => window.print()}>{t`Print receipt`}</button></>,
-      children: mode === "return" && needsDamageCharges(makerspace, finalResolutions) ? <DamageChargeStep makerspaceId={makerspace.id} requestId={row.id} /> : undefined,
+      summary: t`Request #${ph({ id: row.id })} · ${receiptAt}`,
+      children: <><LoanReceipt makerspace={makerspace} title={t`Request #${ph({ id: row.id })}`} borrower={row.requester_display || row.requester_username} at={receiptAt}
+        lines={[...row.items.map(receiptLine), ...assets.map(payload => scanned[payload] ?? payload), t`Container ${boxCode}`]} due={mode === "issue" ? due : null} remark={remark.trim()} />
+        {mode === "return" && needsDamageCharges(makerspace, finalResolutions) ? <DamageChargeStep makerspaceId={makerspace.id} requestId={row.id} /> : null}</>,
       next: { label: t`Done`, onClick: onClose } } : undefined}
     error={lost ? lostAnswerCallout(send) : mutation.error ? { size: "panel", tone: "danger", lead: boxAssigned && mode === "issue" ? t`Box assigned, but issue failed.` : mode === "issue" ? t`Couldn't confirm the issue.` : t`Couldn't confirm the return.`,
       body: `${issueErrorMessage(mutation.error)}${boxAssigned && mode === "issue" && !isStaleLendingConflict(mutation.error) ? ` ${t`The request still needs the issue step; retry with the assigned box.`}` : ""}`,
@@ -128,14 +135,10 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       {(compact || step === 1) ? <><ListRow title={row.requester_display || row.requester_username} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }} meta={t`Borrower · Request #${ph({ id: row.id })}`} />{canScanCards ? <ScanCardBox makerspaceId={makerspace.id} /> : null}<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={borrowerChecked} onChange={event => setBorrowerChecked(event.target.checked)} />{t`I checked the borrower against this request`}</label></> : null}
       {(compact || step === 2) ? <><HandoverItems row={row} mode={mode} resolutions={resolutions} onChange={setResolutions} />{mode === "issue" && requiredAssets > 0 ? <>
         <p>{t`Individual assets: ${ph({ assetsCount: assets.length })} / ${requiredAssets}`}</p><button className="desk-button" type="button" onClick={() => setScanner(true)}>{t`Scan items continuously`}</button>
-        <label className="grid gap-1">{t`Asset QR payload`}<input className="desk-input w-full" autoComplete="off" value={assetInput} onChange={event => setAssetInput(event.target.value)} /></label><button className="desk-button" disabled={!assetInput.trim()} type="button" onClick={() => void scanAsset(assetInput)}>{t`Check asset QR`}</button>
+        <label className="grid gap-1">{t`Type the tool code instead`}<input className="desk-input w-full" autoComplete="off" value={assetInput} onChange={event => setAssetInput(event.target.value)} /></label><button className="desk-button" disabled={!assetInput.trim()} type="button" onClick={() => void scanAsset(assetInput)}>{t`Check asset QR`}</button>
         <ul>{assets.map(payload => <li key={payload} className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{scanned[payload] ?? payload}<button className="desk-button-ghost" type="button" aria-label={t`Remove ${ph({ name: scanned[payload] ?? payload })}`} onClick={() => setAssets(assets.filter(value => value !== payload))}>{t`Remove`}</button></li>)}</ul>{scanError ? <p role="alert">{scanError}</p> : null}
       </> : null}{!itemsReady ? <LiveStatus>{t`Check all quantities and required asset scans before continuing.`}</LiveStatus> : null}</> : null}
-      {(compact || step === 3) ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType={mode} onUploaded={setEvidence} />{evidence ? <p>{t`Uploaded photo #${evidence}`}</p> : null}<label className="grid gap-1">{mode === "return" ? t`Return remark (required)` : t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /><p className="[overflow-wrap:anywhere]">{t`Request #${ph({ id: row.id })} · Container ${boxCode}. Confirm only after checking the photo and all items.`}</p></> : null}
-      {step === 4 ? <LiveStatus as="div"><h3 className="title-section">{mode === "issue" ? t`Issue recorded` : t`Return recorded`}</h3><p>{t`Request #${ph({ id: row.id })} · ${receiptAt}`}</p><p>{t`Evidence photo #`}{evidence} {t` · Container ${boxCode}`}</p>{row.items.map(item => {
-        const resolution = finalResolutions.find(value => value.item_id === item.id);
-        return <p key={item.id}>{item.product_name}: {mode === "issue" ? plural(ph({ acceptedQuantity: item.accepted_quantity }), { one: "# issued", other: "# issued" }) : resolution ? t`${ph({ returned: resolution.returned })} returned, ${ph({ damaged: resolution.damaged })} damaged, ${ph({ missing: resolution.missing })} missing` : t`No return recorded in this handover`}</p>;
-      })}{remark ? <p>{remark}</p> : null}</LiveStatus> : null}
+      {(compact || step === 3) ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType={mode} onUploaded={setEvidence} />{evidence ? <p>{t`Photo uploaded.`}</p> : null}<label className="grid gap-1">{mode === "return" ? t`Return remark (required)` : t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /><p className="[overflow-wrap:anywhere]">{t`Request #${ph({ id: row.id })} · Container ${boxCode}. Confirm only after checking the photo and all items.`}</p></> : null}
     </fieldset>
     {scanner ? <QrScanner feedback={<><LiveStatus>{t`Individual assets: ${ph({ assetsCount: assets.length })} / ${requiredAssets}`}{repeated ? ` ${t`This tool is already in the list.`}` : ""}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => void scanAsset(payload)} onClose={() => setScanner(false)} /> : null}
     </>} />

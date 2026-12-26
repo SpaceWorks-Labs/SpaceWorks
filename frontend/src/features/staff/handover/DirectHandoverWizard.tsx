@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatZonedDateTime, typedInstant } from "../../../lib/format";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,8 +8,7 @@ import type { ReactNode } from "react";
 import QrScanner from "../../../components/ui/QrScanner";
 import { staffRequest } from "../../../lib/api";
 import { featureEnabled } from "../../../lib/features";
-import { eligibilityMessage } from "../../../lib/eligibilityCopy";
-import { lendingRefusalText } from "../lendingRefusals";
+import { handoutRefusalText } from "../lendingRefusals";
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
 import { StaffListContext } from "../StaffListContext";
 import { useResolveCard } from "../panels/memberCards/api";
@@ -19,6 +18,8 @@ import { scannedToolName, type DirectLoanMemberResponse, type ProductOption, typ
 import { answerLost, keyHeader, lostAnswerCallout, lostAnswerLeaveText, useHandoutKey } from "./lostAnswer";
 import { DirectLoanBorrowerExtras, DirectLoanContainerField } from "../DirectLoanIssueFields";
 import { BorrowerPicker, ProductSearchPicker, useBorrower } from "./LoanPickers";
+import { HandoutDueField } from "./HandoutDueField";
+import { LoanReceipt } from "./LoanReceipt";
 import { useDirectLoanContainer } from "../useDirectLoanContainer";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { QuantityStepper } from "../QuantityStepper";
@@ -43,13 +44,15 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   const [payloads, setPayloads] = useState<string[]>([]);
   // What each scanned code is, so the desk can check the tool in hand against the list and the receipt.
   const [scanned, setScanned] = useState<Record<string, string>>({});
+  const [targets, setTargets] = useState<Record<string, string>>({});
+  const [due, setDue] = useState("");
   const [qrInput, setQrInput] = useState("");
   const [selected, setSelected] = useState<Record<number, string>>({});
   const [evidence, setEvidence] = useState<number | null>(null);
   const [remark, setRemark] = useState("");
   const [scanError, setScanError] = useState("");
   const [repeated, setRepeated] = useState(false);
-  const [receipt, setReceipt] = useState<{ id: number; at: string; borrower: string; labels: string[] } | null>(null);
+  const [receipt, setReceipt] = useState<{ id: number; at: string; borrower: string; labels: string[]; due?: string | null } | null>(null);
   // Tools are found by a server search (UX-PRO R1); the ones picked here carry their quantity steppers.
   const [productRows, setProductRows] = useState<ProductOption[]>([]);
   const chosen = useBorrower(makerspace.id, borrower);
@@ -65,10 +68,10 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   const issue = useMutation({
     mutationFn: ({ check }: { check?: boolean }) => {
       if (!ready && !check) throw new Error(t`Choose a borrower and eligible tools, then upload an issue photo.`);
-      return staffRequest<{ id: number }>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", headers: keyHeader(handoutKey.current()), body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts }) });
+      return staffRequest<{ id: number; due_at?: string | null }>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", headers: keyHeader(handoutKey.current()), body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts, ...(due ? { due_at: typedInstant(due, makerspace.timezone) } : {}) }) });
     },
     onError: error => { handoutKey.settle(error); if (answerLost(error)) void client.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] }); },
-    onSuccess: result => { handoutKey.settle(); setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${ph({ containerLabel: container.label })}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`), ...payloads.map(payload => scanned[payload] ?? payload)] }); setStep(3); void invalidateInventoryViews(client, makerspace.id, makerspace.slug);
+    onSuccess: result => { handoutKey.settle(); setReceipt({ id: result.id, due: result.due_at, at: formatZonedDateTime(new Date(), makerspace.timezone), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${ph({ containerLabel: container.label })}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`), ...payloads.map(payload => scanned[payload] ?? payload)] }); setStep(3); void invalidateInventoryViews(client, makerspace.id, makerspace.slug);
       void client.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
     },
   });
@@ -94,12 +97,13 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       if (result.qr?.makerspace !== makerspace.id) throw new Error(t`Scan a tool from this makerspace.`);
       if (result.target.type === "box") throw new Error(t`Scan a tool or asset QR in this flow.`);
       if (!result.allowed_actions?.includes("direct_handout")) throw new Error(t`This tool is unavailable for direct handout.`);
+      setTargets(previous => ({ ...previous, [value]: `${result.target.type}_id=${result.target.id}` }));
       setScanned(previous => ({ ...previous, [value]: scannedToolName(result.target, value) }));
       setPayloads(previous => previous.includes(value) ? previous : [...previous, value]); setScanError("");
     } catch (cause) { setScanError(cause instanceof Error ? cause.message : t`Tool QR could not be checked.`); }
   }
   // leave-guard-r3 F2: each step leaves the screen, so the dialog cannot see what was entered before; this does.
-  const entered = Boolean(borrower || cardPayload.trim() || payloads.length || qrInput.trim() || productRows.length || containerId || remark.trim());
+  const entered = Boolean(borrower || cardPayload.trim() || payloads.length || qrInput.trim() || productRows.length || containerId || remark.trim() || due);
   const stepKeys = ["borrower", "tools", "photo", "receipt"];
   return <FlowLayout presentation="dialog" open standalone={false} title={t`Guided direct handout`}
     subject={t`Record who borrowed the tools and the evidence of handover.`}
@@ -112,7 +116,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       next: compact && compactAction ? compactAction : step < 2 ? { label: t`Next`, disabled: step === 0 ? !borrower : !itemsReady, onClick: () => { setStep(step + 1); setScanError(""); } } : { label: t`Confirm handout`, disabled: (!ready && !lost) || issue.isPending, pending: issue.isPending, pendingLabel: t`Saving…`, onClick: () => issue.mutate({ check: lost }) } }}
     error={lost ? lostAnswerCallout(() => issue.mutate({ check: true })) : undefined}
     result={receipt ? { tone: "success", title: t`Handout #${ph({ receiptId: receipt.id })} recorded`, summary: `${receipt.borrower} · ${receipt.at}`,
-      children: <><div>{receipt.labels.map((label, index) => <p key={index}>{label}</p>)}<p>{t`Evidence photo #${ph({ evidenceId: evidence ?? "" })}`}</p>{remark ? <p>{remark}</p> : null}</div><button className="desk-button" onClick={() => window.print()}>{t`Print receipt`}</button></>, next: { label: t`Close receipt`, onClick: onClose } } : undefined}
+      children: <LoanReceipt makerspace={makerspace} title={t`Handout #${ph({ receiptId: receipt.id })}`} borrower={receipt.borrower} at={receipt.at} lines={receipt.labels} due={receipt.due} remark={remark.trim()} />, next: { label: t`Close receipt`, onClick: onClose } } : undefined}
     work={<>
       {compactWork ? <button className="desk-button mb-4" onClick={() => { setCompact(!compact); storeCompact(!compact); }}>{compact ? t`Guided view` : t`Compact view`}</button> : null}
       {compact ? compactWork : <>
@@ -132,10 +136,11 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
         {productRows.map(row => <div key={row.id} className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 break-words">{row.name}<QuantityStepper label={row.name} max={row.available_quantity} value={selected[row.id] ?? ""} onValueChange={value => setSelected({ ...selected, [row.id]: value })} /></label>
           <button type="button" className="desk-button-ghost" onClick={() => { setProductRows(productRows.filter(item => item.id !== row.id)); setSelected(Object.fromEntries(Object.entries(selected).filter(([id]) => Number(id) !== row.id))); }}>{t`Remove ${ph({ name: row.name })}`}</button></div>)}
       </> : null}
-      {step === 2 ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType="issue" onUploaded={setEvidence} />{evidence ? <p>{t`Uploaded photo #${evidence}`}</p> : null}<label className="grid gap-1">{t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /></> : null}
+      {step === 2 ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType="issue" onUploaded={setEvidence} />{evidence ? <p>{t`Photo uploaded.`}</p> : null}<label className="grid gap-1">{t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} />
+        <HandoutDueField makerspace={makerspace} value={due} onChange={setDue} query={{ borrowerId: borrower, productIds: items.map(item => item.product_id), targets: payloads.flatMap(value => targets[value] ?? []), containerId: container.containerId }} /></> : null}
     </fieldset>
       </>}
-      {!lost && (issue.error || scanError) ? <div role="alert"><Callout size="inline" tone="danger" lead={scanError || (issue.error ? eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error) : "") || t`Couldn't issue handout. Try again.`} /></div> : null}
+      {!lost && (issue.error || scanError) ? <div role="alert"><Callout size="inline" tone="danger" lead={scanError || (issue.error ? handoutRefusalText(issue.error) : "") || t`Couldn't issue handout. Try again.`} /></div> : null}
     {container.scanning ? <QrScanner feedback={null} onScan={payload => void container.scan(payload)} onClose={container.closeScanner} /> : null}
     {scanning ? <QrScanner feedback={<><LiveStatus>{scanning === "items" ? <>{plural(ph({ payloadsCount: payloads.length }), { one: "# tool scanned", other: "# tools scanned" })}{repeated ? ` ${t`This tool is already in the list.`}` : ""}</> : t`Check borrower card`}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => { if (scanning !== "card") void scanItem(payload); else if (card.isPending) return false; else void scanCard(payload); }} onClose={() => setScanning(null)} /> : null}
     </>}

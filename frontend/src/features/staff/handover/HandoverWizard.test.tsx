@@ -42,6 +42,14 @@ it("cannot issue without verified box scan and photo; receipt follows both workf
   expect(request.mock.calls.map(call => call[0])).toEqual(["/admin/qr/resolve", "/admin/requests/7/assign-box", "/admin/requests/7/issue"]);
   expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({ evidence_id: 4 });
 });
+it("puts the due date and the tools on the issue receipt, not a photo number (persona-fx-borrowers F2)", async () => {
+  request.mockImplementation((path: string) => Promise.resolve(path === "/admin/qr/resolve" ? { qr: { makerspace: 1 }, target: { type: "box", code: "BX01" } }
+    : path.endsWith("/issue") ? { return_due_at: "2027-01-05T12:00:00Z" } : {}));
+  mount("issue"); await advanceToPhoto(); fireEvent.click(screen.getByText("Upload photo")); fireEvent.click(screen.getByText("Confirm issue"));
+  const receipt = (await screen.findByText(/^Due back: Jan 5, 2027/)).closest(".loan-receipt")!;
+  expect(receipt).toHaveTextContent(/Lab.*Request #7.*Ada.*Drill: 1 issued.*Container BX01/);
+  expect(document.body).not.toHaveTextContent("Evidence photo #");
+});
 it("cannot return without both a photo and remark", async () => {
   mount("return"); await advanceToPhoto();
   fireEvent.click(screen.getByText("Upload photo")); blocked(screen.getByText("Confirm return"));

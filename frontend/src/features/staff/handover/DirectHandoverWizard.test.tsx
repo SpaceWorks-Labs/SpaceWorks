@@ -28,8 +28,8 @@ async function addTool(name: string) {
 // A blocked step with a reason stays focusable (aria-disabled) and ignores clicks (P5-F2).
 const blocked = (label: string) => expect(screen.getByText(label)).toHaveAttribute("aria-disabled", "true");
 const chosenBorrower = () => screen.queryByRole("list", { name: "Selected: Borrower" });
-function mount() {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StaffListContext.Provider value={{ ownerName: "desk", canShare: false, actions: ["scan_member_cards"] }}><DirectHandoverWizard makerspace={{ id: 1, name: "Lab", slug: "lab", public_code: "LAB1", telegram_group_chat_id: "", frontend_domain: null, hidden_from_central_directory: false }} onClose={vi.fn()} /></StaffListContext.Provider></QueryClientProvider>);
+function mount(extra: { timezone?: string } = {}) {
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StaffListContext.Provider value={{ ownerName: "desk", canShare: false, actions: ["scan_member_cards"] }}><DirectHandoverWizard makerspace={{ ...extra, id: 1, name: "Lab", slug: "lab", public_code: "LAB1", telegram_group_chat_id: "", frontend_domain: null, hidden_from_central_directory: false }} onClose={vi.fn()} /></StaffListContext.Provider></QueryClientProvider>);
 }
 it("requires an eligible borrower, whole tool quantities and issue photo before writing a receipt", async () => {
   const { container } = mount();
@@ -44,6 +44,26 @@ it("requires an eligible borrower, whole tool quantities and issue photo before 
   expect(request).toHaveBeenCalledWith("/admin/makerspace/1/direct-loans", expect.any(Object));
   expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({ borrower_id: 3, evidence_id: 9, items: [{ product_id: 2, quantity: 2 }] });
   expect(screen.getByText("Drill × 2")).toBeInTheDocument();
+});
+// persona-fx-borrowers F2, F4: the borrower sees when the tool is due, before the confirm and on the receipt.
+it("shows the due time before the confirm, sends another one and prints it on the receipt", async () => {
+  const rows = staffGet.getMockImplementation()!;
+  staffGet.mockImplementation((key: unknown, path: string) => path.includes("/direct-loan-due") ? { data: { due_at: "2027-01-05T12:00:00Z", on_site_only: true } } as never : rows(key, path));
+  request.mockResolvedValue({ id: 12, due_at: "2027-01-02T12:30:00Z" });
+  mount({ timezone: "Asia/Kolkata" });
+  await chooseBorrower("Grace"); fireEvent.click(screen.getByText("Next"));
+  await addTool("Drill"); fireEvent.click(screen.getByText("Next"));
+  expect(screen.getByText(/^Due back: Jan 5, 2027, 5:30 PM/)).toBeVisible();
+  expect(screen.getByText(/covers using items at the space only/)).toBeVisible();
+  expect(staffGet.mock.calls.map(([, path]) => path)).toContain("/admin/makerspace/1/direct-loan-due?borrower_id=4&product_id=2");
+  fireEvent.click(screen.getByText("Upload photo"));
+  fireEvent.change(screen.getByLabelText(/^Another due time/), { target: { value: "2027-01-02T18:00" } });
+  fireEvent.click(screen.getByText("Confirm handout")); await screen.findByText("Handout #12 recorded");
+  expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({ borrower_id: 4, due_at: "2027-01-02T12:30:00.000Z" });
+  const receipt = screen.getByText(/^Due back: Jan 2, 2027, 6:00 PM/).closest(".loan-receipt")!;
+  expect(receipt).toHaveTextContent(/Lab.*Handout #12.*Grace.*Drill × 1/);
+  expect(document.body).not.toHaveTextContent("Evidence photo #");
+  staffGet.mockImplementation(rows);
 });
 it("refuses revoked or foreign member cards without selecting a borrower", async () => {
   resolveCard.mockResolvedValue({ outcome: "revoked" }); mount();

@@ -6,6 +6,7 @@ export const registry: AreaRegistry = {
   owner: "web-reds",
   owns: [
     "features/auth/ChangeEmail.tsx",
+    "features/auth/ConfirmContactPage.tsx",
     "features/auth/ConfirmEmailPage.tsx",
     "features/events/MemberEventAnswers.tsx",
     "features/events/ticketing/TransferCard.tsx",
@@ -37,6 +38,13 @@ export const registry: AreaRegistry = {
       states: {
         "link requested": ["features/auth/ChangeEmail.test.tsx > shows the current address and asks for a link to the new one"],
         "refused address": ["features/auth/ChangeEmail.test.tsx > ties a refused address to its field"],
+      },
+    },
+    "features/auth/ConfirmContactPage.tsx": {
+      flow: "Confirm an address for loan reminders from the e-mailed link",
+      states: {
+        "confirm only on press": ["features/auth/ConfirmContactPage.test.tsx > confirms only when the button is pressed"],
+        "dead link": ["features/auth/ConfirmContactPage.test.tsx > explains a link that no longer works and one without a token"],
       },
     },
     "features/auth/ConfirmEmailPage.tsx": {

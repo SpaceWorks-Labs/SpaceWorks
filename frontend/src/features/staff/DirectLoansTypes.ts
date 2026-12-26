@@ -22,7 +22,8 @@ export type ContainerResponse = ContainerOption[] | { results: ContainerOption[]
 export type DirectLoanMember = ClaimableMember;
 export type DirectLoanMemberResponse = DirectLoanMember[] | { count?: number; results: DirectLoanMember[] };
 export type LineDraft = { key: number; productId: string; quantity: string };
-export type ScannedPayload = { payload: string; label: string };
+/** `target` is the scanned thing as the due-time route reads it, such as "asset_id=5". */
+export type ScannedPayload = { payload: string; label: string; target?: string };
 export type ReturnLoanPayload = { loanId: number; evidenceId: number; notes: string; qrPayload: string; captureSource: "manual" | "camera";
   allowPartial: boolean; resolutions: DirectLoanResolution[]; kitChecklist?: KitCount[] };
 export type QrResolveResponse = {

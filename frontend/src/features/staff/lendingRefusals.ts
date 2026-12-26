@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { StructuredApiError } from "../../lib/api/errors";
-import { refusalCode } from "../../lib/eligibilityCopy";
+import { eligibilityMessage, refusalCode } from "../../lib/eligibilityCopy";
 
 /**
  * UI-EDIT-A 1.0.0 (decision 1121): the lending workflow's typed refusals (`hardware_requests/exceptions.py`,
@@ -18,10 +18,18 @@ export function lendingRefusalText(error: unknown, fallback = ""): string {
     case "idempotency_key_reused": return t`The handout you confirmed first was recorded although its answer was lost. Find it in the On loan list. To hand out what is on this form as well, confirm again.`;
     case "insufficient_stock": return t`There isn't enough stock on the shelf for this. Lower the quantity, or check the item's stock first.`;
     case "requester_blocked": return t`This borrower is blocked from borrowing here. Review their access before handing anything over.`;
+    case "presence_required": return t`The borrower is not checked in. They can check in on their own phone in their member area, or someone who manages members can check them in under Members. Then confirm again.`;
+    case "membership_paused": return t`The borrower's membership is paused in this space. Resume it under Members, in the member's terms, then confirm again.`;
     case "loan_limit": return t`This borrower already has as many loans as the space allows. Record a return first, or raise the limit in loan settings.`;
     case "item_limit": return t`This would give the borrower more items than the space allows. Hand over fewer items, or raise the limit in loan settings.`;
   }
   return error instanceof Error ? error.message : fallback || t`Something went wrong. Try again.`;
+}
+
+/** A refused direct handout, for the staff member at the desk. The member's own sentence ("check in first") would send the
+ *  wrong person to check in, so that code uses the staff sentence. */
+export function handoutRefusalText(error: unknown): string {
+  return ["presence_required", "membership_paused"].includes(refusalCode(error) ?? "") ? lendingRefusalText(error) : eligibilityMessage(error) ?? lendingRefusalText(error);
 }
 
 /** Staff renewals (renewal_workflow.py); the member-voiced copy for the same codes lives in eligibilityCopy. */

@@ -91,6 +91,10 @@ export function protocolFor(row: RouteCase): BrowserCommand | undefined {
     path: "/auth/email-change/confirm", body: { token: PROOF }, fragment: `#token=${PROOF}`, button: "Use this address",
     idle: "Your account will use this address to sign in. We then sign you out everywhere and tell your old address.",
   };
+  if (row.screen === "ConfirmContactPage") return {
+    path: "/auth/walk-in-contact/confirm", body: { token: PROOF }, fragment: `#token=${PROOF}`, button: "Confirm this address",
+    idle: "Confirm that this is your e-mail address. You then get receipts and reminders for what you borrow. This does not make an account.",
+  };
   if (row.screen === "NotMePage") return {
     path: "/auth/security-alerts/not-me", body: { token: PROOF }, fragment: `#token=${PROOF}`, button: "Secure my account",
     idle: "If you don't recognise the activity in the email, secure your account now. This will:",

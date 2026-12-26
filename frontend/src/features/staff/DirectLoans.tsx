@@ -32,8 +32,9 @@ import {
 } from "./DirectLoansTypes";
 import { answerLost, keyHeader, lostAnswerCallout, lostAnswerLeaveText, useHandoutKey } from "./handover/lostAnswer";
 import { Callout } from "../../components/ui";
-import { lendingRefusalText } from "./lendingRefusals";
-import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { handoutRefusalText } from "./lendingRefusals";
+import { HandoutDueField } from "./handover/HandoutDueField";
+import { formatZonedDateTime, typedInstant } from "../../lib/format";
 import { isRetryable } from "../../lib/api/errors";
 
 const standardRemark = () => t`Issued from direct handout.`;
@@ -58,7 +59,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
   useQuickCreate("request", () => { if (canStart) startHandout(); });
   const [borrowerId, setBorrowerId] = useState("");
   const borrower = useBorrower(makerspace.id, borrowerId);
-  const [recorded, setRecorded] = useState<{ id: number; name: string } | null>(null);
+  const [recorded, setRecorded] = useState<{ id: number; name: string; due?: string | null } | null>(null);
   const [lineRows, setLineRows] = useState<LineDraft[]>([{ key: 1, productId: "", quantity: "1" }]);
   const [nextLineKey, setNextLineKey] = useState(2);
   const [scanned, setScanned] = useState<ScannedPayload[]>([]);
@@ -68,6 +69,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
   const [qrPayloads, setQrPayloads] = useState("");
   const [issueEvidenceId, setIssueEvidenceId] = useState<number | null>(null);
   const [issueRemark, setIssueRemark] = useState(standardRemark);
+  const [due, setDue] = useState("");
   const [issueUploadKey, setIssueUploadKey] = useState(0);
   const container = useDirectLoanContainer(makerspace.id);
   const resetContainer = container.reset;
@@ -87,6 +89,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
     resetContainer();
     setIssueEvidenceId(null);
     setIssueRemark(standardRemark());
+    setDue("");
     setIssueUploadKey((key) => key + 1);
   }, [resetContainer]);
   useEffect(() => { clearHandout(); }, [makerspace.id, clearHandout]);
@@ -113,11 +116,12 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
   const handoutKey = useHandoutKey();
   const issue = useMutation({
     mutationFn: () =>
-      staffRequest<{ id: number }>(`/admin/makerspace/${makerspace.id}/direct-loans`, {
+      staffRequest<{ id: number; due_at?: string | null }>(`/admin/makerspace/${makerspace.id}/direct-loans`, {
         method: "POST",
         headers: keyHeader(handoutKey.current()),
         body: JSON.stringify({
           kit_checklist: kits.counts,
+          ...(due ? { due_at: typedInstant(due, makerspace.timezone) } : {}),
           borrower_id: Number(borrowerId),
           evidence_id: issueEvidenceId as number,
           remark: issueRemark.trim(),
@@ -138,7 +142,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
       handoutKey.settle();
       setGuided(false);
       // screens-01a F9: the next person in the queue never inherits this borrower.
-      setRecorded({ id: loan.id, name: borrower?.display_name || borrower?.username || t`account #${ph({ borrowerId })}` });
+      setRecorded({ id: loan.id, due: loan.due_at, name: borrower?.display_name || borrower?.username || t`account #${ph({ borrowerId })}` });
       queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
       invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
       clearHandout();
@@ -148,7 +152,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
   const lost = answerLost(issue.error);
   const hasIssueContent =
     validManualLines.length > 0 || scanned.length > 0 || pastedQrPayloads.length > 0 || Boolean(container.containerId);
-  const entered = Boolean(borrowerId) || hasIssueContent || issueEvidenceId !== null || issueRemark !== standardRemark()
+  const entered = Boolean(borrowerId) || hasIssueContent || issueEvidenceId !== null || issueRemark !== standardRemark() || Boolean(due)
     || lineRows.some((line) => line.productId);
   const closeHandout = () => { handoutKey.settle(); issue.reset(); clearHandout(); setGuided(false); };
   const canIssue =
@@ -181,13 +185,14 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
     setScanError("");
     if (inList) return;
     const mine = attempt.current;
-    let label: string;
+    let label: string, target: string;
     try {
       const result = await staffRequest<QrResolveResponse>("/admin/qr/resolve", {
         method: "POST",
         body: JSON.stringify({ payload: cleanPayload }),
       });
       label = labelForTarget(result.target, cleanPayload);
+      target = `${result.target.type}_id=${result.target.id}`;
     } catch (cause) {
       if (mine !== attempt.current) return;
       // A code we could not check is not a tool: say so in the scanner instead of adding its raw text to the handout.
@@ -198,7 +203,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
     setScanned((items) =>
       items.some((item) => item.payload === cleanPayload)
         ? items
-        : [...items, { payload: cleanPayload, label }],
+        : [...items, { payload: cleanPayload, label, target }],
     );
   };
 
@@ -210,9 +215,10 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
     qr={{ scanned, qrPayloads, onOpenScanner: () => { setScanError(""); setRepeated(false); setShowScanner(true); }, onRemoveScanned: removeScanned, onQrPayloadsChange: setQrPayloads }}
     evidence={{ uploadKey: issueUploadKey, makerspaceId: makerspace.id, disabled: issue.isPending, onUploaded: uploadedFor(attempt.current), remark: issueRemark, onRemarkChange: setIssueRemark }}>
         <KitChecklistCapture checklist={kits} />
+        <HandoutDueField makerspace={makerspace} value={due} onChange={setDue} query={{ borrowerId, productIds: validManualLines.map((line) => Number(line.productId)), targets: scanned.flatMap((item) => item.target ?? []), containerId: container.containerId }} />
         {issueEvidenceId === null ? <p className="mt-3 text-sm text-muted">{t`Upload an issue photo before issuing.`}</p> : null}
         {!hasIssueContent ? <p className="mt-3 text-sm text-muted">{t`Add at least one item, QR payload, or container before issuing.`}</p> : null}
-        {issue.error && !lost ? <p role="alert" className="mt-3 text-sm text-danger">{eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error)}</p> : null}
+        {issue.error && !lost ? <p role="alert" className="mt-3 text-sm text-danger">{handoutRefusalText(issue.error)}</p> : null}
         {showScanner ? <QrScanner feedback={<><LiveStatus>{plural(ph({ scannedCount: scanned.length }), { one: "# tool scanned", other: "# tools scanned" })}{repeated ? ` ${t`This tool is already in the list.`}` : ""}</LiveStatus>{scanError ? <p role="alert" className="text-sm text-danger">{scanError}</p> : null}</>} onScan={handleScan} onClose={() => setShowScanner(false)} /> : null}
         {container.scanning ? <QrScanner feedback={null} onScan={payload => void container.scan(payload)} onClose={container.closeScanner} /> : null}
   </DirectLoanCompactWork></fieldset></>;
@@ -220,7 +226,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
   const tabHref = (key: string) => { const next = new URLSearchParams(params); next.set("handout", key); next.delete("loan"); return `?${next}`; };
   const clearLoan = () => setParams(current => { current.delete("loan"); return current; });
   const startHandout = () => { setRecorded(null); setGuided(true); };
-  return <>{recorded ? <LiveStatus className="mb-3 text-sm text-success-ink">{t`Handout #${ph({ id: recorded.id })} recorded for ${ph({ name: recorded.name })}.`}</LiveStatus> : null}{<ListLayout standalone={false}
+  return <>{recorded ? <LiveStatus className="mb-3 text-sm text-success-ink">{t`Handout #${ph({ id: recorded.id })} recorded for ${ph({ name: recorded.name })}.`}{recorded.due ? ` ${t`Due back: ${ph({ planned: formatZonedDateTime(recorded.due, makerspace.timezone) })}`}` : ""}</LiveStatus> : null}{<ListLayout standalone={false}
     header={{ title: t`Direct handout`, subtitle: t`Lend tools straight from the shelf, without a request.`, primary: canStart ? { label: t`New handout`, icon: "Plus", onClick: startHandout } : undefined }}
     state={tab === "claim-codes" ? { status: "ready" } : { status: loans.isLoading || loans.isPlaceholderData ? "loading" : loans.isError ? "error" : "ready", error: isRetryable(loans.error) ? (t`Couldn't load direct handouts. Try again.`) : (loans.error instanceof Error ? loans.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(loans.error) ? () => void loans.refetch() : undefined }}
     tabs={[{ key: "on-loan", label: t`On loan`, count: tab === "on-loan" ? loans.count : undefined, href: tabHref("on-loan") }, ...(canStart ? [{ key: "returned", label: t`Returned`, count: tab === "returned" ? loans.count : undefined, href: tabHref("returned") }, { key: "claim-codes", label: t`Claim codes`, href: tabHref("claim-codes") }] : [])]} activeTab={tab}

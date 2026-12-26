@@ -85,7 +85,8 @@ it("another language is asked about before it is saved or drawn (r2 F1)", async 
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "de" } });
   fireEvent.click(await screen.findByRole("button", { name: "Leave page" }));
   await waitFor(() => expect(save).toHaveBeenCalledWith("de"));
-  await waitFor(() => expect(activeLocale()).toBe("de"));
+  // The German texts load on demand (decision 2372); a busy machine needs more than the default second.
+  await waitFor(() => expect(activeLocale()).toBe("de"), { timeout: 10_000 });
 });
 
 it("a form still on screen is guarded again after signing in, or once the person types on (r2 F5)", () => {

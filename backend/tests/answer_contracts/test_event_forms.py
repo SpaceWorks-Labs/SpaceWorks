@@ -21,6 +21,12 @@ from apps.forms_schema.validation import validate_answers, validate_form_schema
 from . import event_forms
 from .schema import FIXTURES, answer_problems, as_json, fixture
 
+
+@pytest.fixture(autouse=True)
+def ages_are_collected(settings):
+    """The fixtures show a server with encryption on; without it an age question is not offered."""
+    settings.PII_ENCRYPTION_ENABLED = True
+
 FORMS = event_forms.stored_forms()
 
 

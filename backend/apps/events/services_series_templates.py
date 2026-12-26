@@ -25,6 +25,7 @@ from apps.events.services_calendar import (
     calendar_event_changed,
     calendar_series_changed,
 )
+from apps.forms_schema.collectable import saved_form
 from apps.forms_schema.validation import validate_form_schema
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module, require_module_locked
@@ -61,6 +62,14 @@ def occurrence_inherited_value(event, field):
     if field == "image_key":
         return ""
     return getattr(series, field)
+
+
+def _written_form(schema, *, stored=None):
+    """Only a form being written is checked; an earlier one stays editable and is offered without its age question."""
+    try:
+        return saved_form(schema, stored=stored)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({"custom_form": exc.messages}) from exc
 
 
 def _validate(series):
@@ -192,6 +201,7 @@ def create_series(*, makerspace, actor, **values):
         raise serializers.ValidationError({field: "Unknown field." for field in unknown})
     series = EventSeries(makerspace=locked_space, created_by=actor, **values)
     _validate(series)
+    _written_form(series.custom_form)
     series.save()
     from .ticketing import create_series_ticket_templates
     create_series_ticket_templates(series, templates, actor)

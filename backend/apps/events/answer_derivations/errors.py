@@ -20,11 +20,11 @@ def pii_unavailable():
     )
 
 
-def age_question_refusal(schema):
-    """The message for a form that asks for an age this server cannot collect, else None."""
+def stored_age_question_notice(schema):
+    """What staff are told about a form saved earlier with an age question, else None."""
     from django.conf import settings
-    questions = (schema or {}).get("questions", [])
-    if settings.PII_ENCRYPTION_ENABLED or not any(q.get("type") == "age_at_event" for q in questions):
+    from apps.forms_schema.collectable import asks_age
+    if settings.PII_ENCRYPTION_ENABLED or not asks_age(schema):
         return None
-    return gettext("Age questions need protected-data encryption, which is off on this server. "
-                   "Remove the age question, or ask the server operator to turn encryption on.")
+    return gettext("This server cannot collect ages because protected-data encryption is off, so people register "
+                   "without the age question. Remove the question, or ask the server operator to turn encryption on.")

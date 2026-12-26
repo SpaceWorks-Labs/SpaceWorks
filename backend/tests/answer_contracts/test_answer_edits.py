@@ -15,6 +15,12 @@ from apps.forms_schema.submission import FormContextConflict, validate_submissio
 from . import event_forms
 from .schema import answer_problems, as_json, fixture
 
+
+@pytest.fixture(autouse=True)
+def ages_are_collected(settings):
+    """The fixtures show a server with encryption on; without it an age question is not offered."""
+    settings.PII_ENCRYPTION_ENABLED = True
+
 FORM = event_forms.stored_forms()["form_with_age"]
 AGE_ROW = {"id": "age", "label": "Age at the event", "type": "age_at_event", "derivation_id": 51}
 

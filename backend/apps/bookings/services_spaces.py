@@ -14,7 +14,7 @@ from apps.bookings.exceptions import (
     SpaceStale,
 )
 from apps.bookings.models import BookableSpace
-from apps.forms_schema.validation import validate_form_schema
+from apps.forms_schema.collectable import saved_form
 from apps.core.lock_order import lock_domain_parent, lock_makerspace
 from apps.bookings.constants import LIVE_BOOKING_STATUSES
 from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
@@ -86,9 +86,9 @@ def require_no_live_bookings(space):
         raise SpaceHasLiveBookings(list(rows.order_by('starts_at', 'pk').values_list('pk', flat=True)[:20]), total)
 
 
-def _canonical_form(value):
+def _canonical_form(value, *, stored=None):
     try:
-        return validate_form_schema(value)
+        return saved_form(value, stored=stored)
     except DjangoValidationError as exc:
         raise serializers.ValidationError({'custom_form': exc.messages}) from exc
 
@@ -206,7 +206,7 @@ def update_space(space, *, actor, audit_service, expected_updated_at=None, **cha
             {field: 'This field cannot be updated.' for field in sorted(unknown)}
         )
     if 'custom_form' in changes:
-        changes['custom_form'] = _canonical_form(changes['custom_form'])
+        changes['custom_form'] = _canonical_form(changes['custom_form'], stored=locked.custom_form)
     if 'machine_type' in changes:
         changes['machine_type'] = _machine_type(locked.makerspace, changes['machine_type'])
     if 'machine' in changes:

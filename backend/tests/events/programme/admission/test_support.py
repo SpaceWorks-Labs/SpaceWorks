@@ -46,7 +46,7 @@ class Forms:
     def archive_answers_locked(self, **kwargs):
         return None
 
-    def validate_schema(self, schema):
+    def validate_schema(self, schema, stored=None):
         return schema
 
 

@@ -1,9 +1,11 @@
 """Contributor form integration reuses the same F/P prepared workflow as A/G."""
 from django.utils.translation import gettext
 import json
+from django.core.exceptions import ValidationError as SchemaError
+from rest_framework.exceptions import ValidationError
 from apps.events.answer_derivations.subjects import resolve_subject
 from apps.events.hackathons.admission_models import HackathonConfig
-from apps.forms_schema.validation import validate_form_schema
+from apps.forms_schema.collectable import saved_form
 from . import prepared_forms as engine
 
 
@@ -24,8 +26,11 @@ def project_subject(*, subject, snapshot, audience):
 
 
 class RoleForms:
-    def validate_schema(self, *, schema):
-        return validate_form_schema(schema)
+    def validate_schema(self, *, schema, stored=None):
+        try:
+            return saved_form(schema, stored=stored)
+        except SchemaError as exc:
+            raise ValidationError({"form_schema": exc.messages}) from exc
 
     def context(self, *, actor_id, event_id, schema):
         from apps.events.models_event import Event

@@ -31,9 +31,9 @@ def update(*, event_id, actor, data):
             if any(key in data and data[key] != getattr(config, key) for key in ("team_mode", "application_form", "optional_mlh_schema")):
                 fail("applications_exist", gettext("Reopen a new form revision through the admission review process."))
         if "application_form" in data:
-            ports().forms.validate_schema(data["application_form"])
+            ports().forms.validate_schema(data["application_form"], stored=config.application_form)
         if data.get("optional_mlh_schema"):
-            ports().forms.validate_schema(data["optional_mlh_schema"])
+            ports().forms.validate_schema(data["optional_mlh_schema"], stored=config.optional_mlh_schema)
         if "review_rubric" in data:
             if data["review_rubric"].get("criteria") or (data.get("enabled", config.enabled) and data.get("review_mode", config.review_mode) != "auto"):
                 validate_rubric(data["review_rubric"])

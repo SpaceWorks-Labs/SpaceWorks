@@ -15,7 +15,8 @@ from .services_recurrence import normalize_rule
 from .services_series_collaboration import accepted_series_tenant_ids, materialization_writes
 from .services_write_boundary import event_write, require_declared_writes
 from .services_calendar import CALENDAR_SERIES_FIELDS, calendar_series_changed
-from .services_series_templates import (SERIES_FIELDS, RECURRENCE_FIELDS, _validate,
+from .services_series_templates import (
+    _written_form,SERIES_FIELDS, RECURRENCE_FIELDS, _validate,
                               _apply_template, _materialize_locked, pending_occurrences)
 
 def _rule_parts(value):
@@ -141,6 +142,8 @@ def update_series(series, *, actor, effective_from=None, **changes):
         actor = lock_authority(actor, locked)
         event_authority.require(actor, locked, EDIT_DETAILS)
         locked.organization_admission_blocked = False
+    if "custom_form" in changes:
+        changes["custom_form"] = _written_form(changes["custom_form"], stored=locked.custom_form)
     for field, value in changes.items():
         setattr(locked, field, value)
     if recurrence_changed:

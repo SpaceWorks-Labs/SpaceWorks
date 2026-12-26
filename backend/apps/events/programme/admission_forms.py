@@ -3,17 +3,23 @@ from dataclasses import replace
 import json
 from types import SimpleNamespace
 
+from django.core.exceptions import ValidationError as SchemaError
+from rest_framework.exceptions import ValidationError
 from apps.events.contracts.subjects import SubjectKind
 from apps.events.answer_derivations.subjects import binding_for
 from apps.events.hackathons.admission_ports import PreparedAnswers, OwnerAnswers
 from apps.events.registration_form_adapter import validate_registration_form
-from apps.forms_schema.validation import validate_form_schema
+from apps.forms_schema.collectable import saved_form
 from . import prepared_forms as engine
 
 
 class AdmissionForms:
-    def validate_schema(self, schema):
-        return validate_form_schema(schema)
+    def validate_schema(self, schema, stored=None):
+        try:
+            return saved_form(schema, stored=stored)
+        except SchemaError as exc:
+            raise ValidationError({"code": getattr(exc, "code", None) or "invalid_form_schema",
+                                   "detail": " ".join(exc.messages)}) from exc
 
     def prepare(self, *, event, config, actor, subject, payload, draft):
         from apps.events.hackathons.admission_models import HackathonApplication

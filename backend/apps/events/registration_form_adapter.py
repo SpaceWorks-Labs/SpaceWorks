@@ -13,6 +13,8 @@ from typing import Callable, Mapping, Protocol
 
 from rest_framework.exceptions import ValidationError
 
+from apps.forms_schema.collectable import collectable_form
+
 from .contracts.subjects import AnswerSubject
 
 
@@ -106,7 +108,8 @@ def validate_registration_form(
         payload, schema_version=version, application=application,
     )
     try:
-        validated = validator(schema=schema, payload=normalized.payload, subject=subject)
+        # A stored age question this server cannot collect is not asked (the offered form leaves it out too).
+        validated = validator(schema=collectable_form(schema), payload=normalized.payload, subject=subject)
     except ValidationError as exc:
         # Old callers retain custom_answers; nested compound errors stay intact.
         if normalized.answer_field == "custom_answers" and isinstance(exc.detail, dict):

@@ -52,7 +52,10 @@ def save_posting(*, actor, event_id, payload, posting_id=None):
         missing = {key: gettext("This field is required.") for key in ("role", "title", "opens_at", "closes_at") if key not in payload}
         if missing:
             raise ValidationError(missing)
-    schema = ports().forms.validate_schema(schema=payload["form_schema"]) if "form_schema" in payload else None
+    schema = None
+    if "form_schema" in payload:  # the screen sends every field: an unchanged earlier form stays savable
+        stored = EventRolePosting.objects.filter(pk=posting_id, event_id=event_id).values_list("form_schema", flat=True)
+        schema = ports().forms.validate_schema(schema=payload["form_schema"], stored=stored.first() if posting_id else None)
 
     def mutate(event, locks):
         row = get_object_or_404(EventRolePosting.objects.select_for_update(), pk=posting_id, event=event) if posting_id else (

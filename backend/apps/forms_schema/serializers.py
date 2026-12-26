@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 
+from apps.forms_schema.collectable import collectable_form
 from apps.forms_schema.validation import validate_answers, validate_form_schema
 from .openapi import EDITOR_FORM_SCHEMA, VERSIONED_FORM_SCHEMA
 from apps.core.input_bounds import MaxItemsValidator
@@ -35,6 +36,9 @@ class StoredFormField(serializers.JSONField):
 
     def __init__(self, **kwargs):
         super().__init__(**{"read_only": True, "allow_null": True, **kwargs})
+
+    def to_representation(self, value):
+        return super().to_representation(collectable_form(value))
 
 
 @extend_schema_field(EDITOR_FORM_SCHEMA)

@@ -1,4 +1,5 @@
 """Token-only account bootstrap; reads never create application/vault/membership."""
+from apps.forms_schema.collectable import collectable_form
 from django.utils.translation import gettext
 from copy import deepcopy
 from zoneinfo import ZoneInfo
@@ -26,7 +27,7 @@ def event_context(event):
 
 
 def form_descriptor(event, schema):
-    result = deepcopy(schema)
+    result = deepcopy(collectable_form(schema))
     if isinstance(result, dict):
         result["event_context"] = event_context(event)
     return result

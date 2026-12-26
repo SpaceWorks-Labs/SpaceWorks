@@ -6,6 +6,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.events.models import Event, EventRegistration
+from apps.events.answer_derivations.errors import stored_age_question_notice
 from apps.events.capacity import effective_registration_cutoff, registration_is_open
 from apps.inventory import public_image_storage
 from apps.makerspaces.platform import feature_enabled
@@ -49,6 +50,8 @@ class EventAdminSerializer(EventPublicSurfaceFields, OrganizationAudienceFields,
     )
     badge_sensitive_fields_allowed = serializers.SerializerMethodField()
     broadcasts_enabled = serializers.SerializerMethodField()
+    custom_form_notice = serializers.SerializerMethodField(
+        help_text="Why part of the registration form is not asked on this server, else null.")
     report_features = serializers.SerializerMethodField()
     ticketing_features = serializers.SerializerMethodField()
     makerspace_id = serializers.IntegerField(read_only=True)
@@ -84,7 +87,7 @@ class EventAdminSerializer(EventPublicSurfaceFields, OrganizationAudienceFields,
             'timezone_name', 'accent_preset',
             'location',
             'location_kind', 'venue_address', 'venue_map_url',
-            'custom_form',
+            'custom_form', 'custom_form_notice',
             'capacity',
             'payment_amount', 'currency',
             'registration_requires_approval',
@@ -151,6 +154,10 @@ class EventAdminSerializer(EventPublicSurfaceFields, OrganizationAudienceFields,
                 rbac.can(actor, rbac.Action.MANAGE_EVENTS, makerspace_id)
                 or rbac.can(actor, rbac.Action.VIEW_AUDIT, makerspace_id))
         return allowed[makerspace_id]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_custom_form_notice(self, obj):
+        return stored_age_question_notice(obj.custom_form)
 
     @extend_schema_field(serializers.BooleanField())
     def get_broadcasts_enabled(self, obj):

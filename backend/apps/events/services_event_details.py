@@ -189,7 +189,7 @@ def update_event(event, *, actor, inherit_fields=(), **changes):
             changes[field] = occurrence_inherited_value(locked, field)
 
     if 'custom_form' in changes:
-        changes['custom_form'] = _canonical_form(changes['custom_form'])
+        changes['custom_form'] = _canonical_form(changes['custom_form'], stored=event.custom_form)
     if (
         "registration_requires_approval" in changes
         and changes["registration_requires_approval"]

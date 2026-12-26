@@ -75,7 +75,7 @@ def _admit(space_id, actor, copy_booking_rules, idempotency_key):
 def _create(source, submission, clone_id, assets, actor, copy_booking_rules):
     values = copy_fields(source, COPY_FIELDS)
     values["name"] = source.name[:193].rstrip() + " (copy)"
-    values["custom_form"] = _canonical_form(values["custom_form"])
+    values["custom_form"] = _canonical_form(values["custom_form"], stored=values["custom_form"])
     if copy_booking_rules:
         # Rules are MANAGE_BOOKINGS authority, already required above.
         values.update(copy_fields(source, RULE_FIELDS))

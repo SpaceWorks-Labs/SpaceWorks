@@ -52,6 +52,32 @@ def addressed(world_tuple, operation):
     return SimpleNamespace(space=space, event=event, actor=actor), row, token, clients, reverse(route, kwargs=kwargs)
 
 
+def raw_seat(row):
+    return type(row).objects.filter(pk=row.pk).values().get()
+
+
+def assert_only_the_reason_was_kept(space, row, before, seat_before):
+    """Decision 2265: a refused claim leaves its reason on the paid place, and nothing else.
+
+    The note is its own admitted write after the refusal, so a space without a key gets one then.
+    """
+    changed = {name: value for name, value in raw_seat(row).items() if value != seat_before[name]}
+    assert set(changed) == {"seating_problem", "seating_checked_at"}, set(changed)
+    assert changed["seating_problem"] in {"try_again", "not_allowed"}
+    domain, keys, audits, receipts = retained(space)
+    assert receipts == before[3]
+    new = list(AuditLog.objects.order_by("pk").values_list("action", flat=True))[before[2]:]
+    allowed = {"events.EventOrderSeat", "audit.AuditLog"}
+    if before[1]:
+        assert keys == before[1]
+    else:
+        assert len(keys) == 1
+        allowed |= {label for label in domain if label.startswith("encryption.")}
+        new = [action for action in new if not action.startswith("encryption.")]
+    assert new == ["event.seat_not_filled"]
+    assert {label for label in domain if domain[label] != before[0][label]} <= allowed
+
+
 CASES = [(operation, key) for operation in ("transfer", "seat", "buyer_seat")
          for key in ("events", "events.transfers" if operation == "transfer" else "events.orders",
                      "membership", "member_accounts")]
@@ -77,13 +103,16 @@ def test_recipient_switch_loss_precedes_encrypted_address_broker_preparation_and
     def send():
         cache.clear()
         return clients[native].post(url, {}, format="json")
-    before = retained(world.space)
+    before, seat_before = retained(world.space), raw_seat(row)
     with loss_at(monkeypatch, world, command, phase, change, projection=[(private_module, private_name)]):
         denied = send()
     expected = (403, "membership_required") if key in {"membership", "member_accounts"} else (
         404, "feature_disabled" if "." in key else "module_disabled")
     assert response_pair(denied) == expected, denied.data
-    assert retained(world.space) == before
+    if operation == "transfer" or key == "events":
+        assert retained(world.space) == before
+    else:
+        assert_only_the_reason_was_kept(world.space, row, before, seat_before)
     setattr(world.space, field, original)
     world.space.save(update_fields=[field])
     restored = send()

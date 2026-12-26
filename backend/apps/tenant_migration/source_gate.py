@@ -52,13 +52,15 @@ def claim(
 ):
     """Close the gate after draining pre-existing shared-lock writers."""
     owner_id = owner_id or SourceMigrationGate.new_owner_id()
-    now = now or timezone.now()
+    requested_now = now
     with transaction.atomic():
         # Unscoped HTTP/task writers use this global shared key. Taking it first
         # drains them without changing the tenant-key ordering used by scoped writers.
         acquire_unscoped_writer_exclusive()
         acquire_exclusive(makerspace.pk)
         gate, _ = _gate_for_update(makerspace.pk).get_or_create(makerspace_id=makerspace.pk)
+        # Read after the locks: a writer drained above may have just signed a URL, so the drain counts from here.
+        now = requested_now or timezone.now()
         if gate.state != SourceMigrationGate.State.OPEN:
             if gate.owner_id == owner_id:
                 if gate.purpose != purpose:

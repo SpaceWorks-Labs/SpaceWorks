@@ -32,7 +32,7 @@ def test_full_eager_inbox_commit_persists_without_calling_provider(monkeypatch, 
     monkeypatch.setattr("apps.notifications.browser_alerts.enqueue", lambda *_: None)
     monkeypatch.setattr("apps.notifications.inbox._hint", lambda *_: None)
     envelope = SimpleNamespace(scope={}, audience="staff", makerspace_id=target.pk, recipient_id=actor.pk,
-                               dedup_key=str(uuid4()), feature="test", event="created")
+                               dedup_key=str(uuid4()), feature="test", event="created", source_kind="test")
     write_envelope_inbox(envelope, {"subject": "test", "text": "test", "link": "/"})
     registration.refresh_from_db()
     assert registration.wake_pending_seq == 1 and registration.wake_sent_seq == 0

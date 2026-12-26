@@ -34,10 +34,12 @@ def test_unsubscribe_signed_bearer_and_scanner_safe_get(method, key, settings):
             assert MemberNotificationPreference.objects.get(pk=row.pk).user_id == actor.pk
             assert not MemberNotificationPreference.objects.filter(user=stranger).exists()
     # A signature substitutes for standing (views_preferences); GET only verifies/redirects.
+    # The link is authority on its own, so only the module refuses it, not the settings page's switch (52b24946b).
+    allowed = method == "post" and key == "notifications.member_preferences"
     cycle(space, key, lambda: send(client, method, url, body), check,
           on=(302 if method == "get" else 200, None),
-          off=(302, None) if method == "get" else (404, "module_disabled" if key == "notifications" else "feature_disabled"),
-          off_check=check if method == "get" else None,
+          off=(302, None) if method == "get" else (200, None) if allowed else (404, "module_disabled"),
+          off_check=check if method == "get" or allowed else None, off_mutates=allowed,
           actions=() if method == "get" else ("notification.unsubscribed",))
     bad = send(client, method, url + "tampered", body)
     # The HTML GET has no JSON error vocabulary; field-keyed POST errors retain DRF's field code.

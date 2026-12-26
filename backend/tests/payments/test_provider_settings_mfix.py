@@ -220,7 +220,7 @@ def test_audit_records_names_only_and_superadmin_never_reads_secrets(merchant):
     changes = {"provider": "razorpay", **RAZORPAY}
     assert client.patch(url, changes, format="json").status_code == 200
     log = AuditLog.objects.get(action="payments.settings_updated", makerspace=space)
-    assert log.meta == {"fields": sorted(changes)}
+    assert log.meta == {"fields": sorted(changes), "provider": "razorpay"}
     user = make_user("allowed-superadmin", role=User.Role.SUPERADMIN,
                      access_status=User.AccessStatus.ACTIVE, is_superuser=True, is_staff=True)
     force_recent_authenticate(client, user)

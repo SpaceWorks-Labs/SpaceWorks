@@ -22,17 +22,17 @@ def test_currency_change_needs_confirmation_and_is_audited(path, method):
     send = getattr(authenticated_client(manager), method)
     url = f"/api/v1/admin/makerspace/{space.pk}/{path}"
 
-    refused = send(url, {"default_currency": "usd"}, format="json")
+    refused = send(url, {"default_currency": "eur"}, format="json")
 
     assert refused.status_code == 409
     assert refused.data["code"] == "currency_change_confirmation_required"
     assert [row["kind"] for row in refused.data["affected"]] == ["membership_dues"]
-    assert not MakerspacePaymentSettings.objects.filter(makerspace=space, default_currency="usd").exists()
+    assert not MakerspacePaymentSettings.objects.filter(makerspace=space, default_currency="eur").exists()
 
-    accepted = send(url, {"default_currency": "usd", "confirm_reprice": True}, format="json")
+    accepted = send(url, {"default_currency": "eur", "confirm_reprice": True}, format="json")
 
     assert accepted.status_code == 200
-    assert MakerspacePaymentSettings.objects.get(makerspace=space).default_currency == "usd"
+    assert MakerspacePaymentSettings.objects.get(makerspace=space).default_currency == "eur"
     assert AuditLog.objects.filter(action="payment.currency_change_confirmed", makerspace=space).count() == 1
 
 
@@ -50,7 +50,7 @@ def test_a_venue_fee_not_charged_yet_asks_for_confirmation():
     EventVenueFee.objects.create(makerspace=space, event=event, payer=manager, mode="custom", amount=5000)
 
     refused = authenticated_client(manager).patch(
-        f"/api/v1/admin/makerspace/{space.pk}/profile", {"default_currency": "usd"}, format="json")
+        f"/api/v1/admin/makerspace/{space.pk}/profile", {"default_currency": "eur"}, format="json")
 
     assert refused.status_code == 409
     assert [row["kind"] for row in refused.data["affected"]] == ["venue_fees"]

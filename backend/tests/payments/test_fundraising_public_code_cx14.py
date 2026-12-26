@@ -87,7 +87,7 @@ def test_public_code_off_refuses_before_writes_or_mail_and_on_restores(existing,
     assert restored.status_code == 202, restored.content
     assert restored.content == b""  # Delivery outcome remains private.
     dispatch.assert_called_once_with(EMAIL, CODE)
-    quota.assert_called_once_with()
+    quota.assert_called_once_with(account_mail=False)  # a code anyone can ask for keeps to its own share
     space.refresh_from_db()
     assert space.anonymous_requester_id is not None
     assert User.objects.count() == len(before[User._meta.label]) + int(not existing)
@@ -114,7 +114,7 @@ def test_public_code_off_refuses_before_writes_or_mail_and_on_restores(existing,
     assert replay.json()["code"] == "throttled"
     assert code_snapshot(space) == after
     dispatch.assert_called_once_with(EMAIL, CODE)
-    quota.assert_called_once_with()
+    quota.assert_called_once_with(account_mail=False)
 
 
 def wait_for_disable(space, api, url, body, key, monkeypatch):

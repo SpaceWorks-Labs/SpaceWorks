@@ -140,6 +140,15 @@ describe("the copy of one's own data (decision 2365)", () => {
     fireEvent.click(await screen.findByText("Contact of the operator"));
     expect(screen.getByText(/ops@example.test/)).toBeVisible();
   });
+
+  it("offers another try when the operator's contact could not be loaded", async () => {
+    publicAnonymousRequest.mockRejectedValueOnce(new StructuredApiError(503, { detail: "Down" }))
+      .mockResolvedValue({ markdown: "# Imprint\n\nWrite to ops@example.test", source: "platform" });
+    wrap(<PausedSpacePage primary={{ label: "Find another space", href: "/" }} />);
+    expect(await screen.findByText("Couldn't load the contact of the operator. Try again.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Contact of the operator")).toBeVisible();
+  });
 });
 
 describe("Patch on the paused page", () => {

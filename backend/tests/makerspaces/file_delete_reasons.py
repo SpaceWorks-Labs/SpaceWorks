@@ -169,7 +169,6 @@ backup/reconciliation.py::_reconcile_pending
 backup/reconciliation.py::_tombstone
 backup/restore_control_records.py::rehydrate_control_record
 backup/services_access.py::_purge_archive
-backup/services_archive_failures.py::_fail_archive
 backup/services_archive_failures.py::discard_upload_leftovers
 backup/space_extract.py::_register
 tenant_migration/tenant_dump_cleanup.py::cleanup_refused_tenant_dump_artifacts

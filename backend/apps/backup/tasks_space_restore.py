@@ -44,8 +44,9 @@ def resume_space_restores_task(self):
     _reopen_abandoned_spaces(now)
     from .space_pause import reopen_abandoned_when_idle
     reopen_abandoned_when_idle()
-    from .services_archive_failures import sweep_dead_builds_when_idle
+    from .services_archive_failures import retry_owed_removals, sweep_dead_builds_when_idle
     sweep_dead_builds_when_idle()  # a backup whose worker died shows as failed, not as running for ever
+    retry_owed_removals()
     from .services_pending import sweep_waiting_archives
     sweep_waiting_archives()  # and one refused the backup lock is started again, or ends as failed
     for op in Op.objects.filter(stage=Op.Stage.STAGING, updated_at__lt=now - STALE_PREVIEW)[:10]:

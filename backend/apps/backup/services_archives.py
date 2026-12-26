@@ -33,6 +33,7 @@ from apps.backup.services_archive_failures import (
 )
 from apps.backup.services_lease import _claim_lease, _release_lease
 from apps.backup.space_restore_plan import FORMAT as SPACE_FORMAT
+from apps.operations.sweep_isolation import keep_going
 
 
 logger = logging.getLogger(__name__)
@@ -190,13 +191,14 @@ def _run_archive_locked(archive_id, *, manage_lease=True, lease_holder=None):
             )
         return BackupArchive.objects.get(pk=archive_id)
     except Exception as exc:
-        if archive is not None:
-            _fail_archive(
+        if archive is not None and not _fail_archive(
                 archive.pk,
                 build_holder,
                 _safe_failure_detail(exc),
                 expected_status=expected_status,
-            )
+        ):
+            with keep_going("backup.late_worker", archive_id=str(archive_id)):
+                discard_upload_leftovers(archive.pk)  # somebody else ended the row: take back what we uploaded
         logger.exception(
             "backup_archive_build_failed", extra={"archive_id": str(archive_id)}
         )

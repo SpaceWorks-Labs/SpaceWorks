@@ -40,7 +40,7 @@ def _status(archive):
     return archive.status
 
 
-def test_the_oldest_waiting_backup_is_sent_again_once_the_lock_is_free(sent):
+def test_every_waiting_backup_is_sent_again_oldest_first_once_the_lock_is_free(sent):
     newer, older = _archive(), _archive(timedelta(hours=2))
     fresh = _archive(timedelta(seconds=30))
 
@@ -49,7 +49,7 @@ def test_the_oldest_waiting_backup_is_sent_again_once_the_lock_is_free(sent):
     assert sent == []
 
     assert services_pending.sweep_waiting_archives() is True
-    assert sent == [str(older.pk)]
+    assert sent == [str(older.pk), str(newer.pk)]  # one that cannot start holds back no other
     assert {_status(row) for row in (newer, older, fresh)} == {Status.PENDING}
 
 

@@ -12,6 +12,7 @@ from apps.backup.archive_builder import BackupBuildError
 from apps.backup.models import BackupArchive, BackupArtifactLedger, PlatformBackupSettings
 from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
 from apps.core.lock_order import lock_audited_rows
+from apps.operations.sweep_isolation import keep_going
 
 
 logger = logging.getLogger(__name__)
@@ -35,10 +36,8 @@ def _fail_archive(
     )
     if not won:
         return False
-    for key in cleanup:
-        storage.delete_archive(key)
     if holder is not None or cleanup:
-        storage.delete_archive_prefix(_staging_prefix(archive_id))
+        discard_upload_leftovers(archive_id, cleanup)
     return True
 
 
@@ -125,12 +124,27 @@ def sweep_dead_builds_when_idle():
         return 0
 
 
-def discard_upload_leftovers(archive_id):
-    """What a worker uploaded for its own row; the final file too when the row was failed under it."""
-    storage.delete_archive_prefix(_staging_prefix(archive_id))
+def discard_upload_leftovers(archive_id, locators=()):
+    """What a build left in storage; the final file too when its row was failed.
+
+    A FAILED row keeps ``staging_object_key`` until all of it is gone, so a refused delete is tried again.
+    """
+    removed = storage.delete_archive_prefix(_staging_prefix(archive_id))
     failed = BackupArchive.objects.filter(pk=archive_id, status=BackupArchive.Status.FAILED)
-    for key in failed.values_list("object_key", flat=True):
-        storage.delete_archive(key)
+    for key in dict.fromkeys([*locators, *failed.values_list("object_key", flat=True)]):
+        if key:
+            removed = storage.delete_archive(key) and removed
+    owed = None if removed else f"{_staging_prefix(archive_id)}owed"
+    with transaction.atomic():
+        lock_audited_rows(failed, role="lock_only").update(staging_object_key=owed, updated_at=timezone.now())
+
+
+def retry_owed_removals(*, batch_size=20):
+    """Failed rows whose files storage has not let go of yet, the longest untried first."""
+    owed = BackupArchive.objects.filter(status=BackupArchive.Status.FAILED, staging_object_key__isnull=False)
+    for archive_id, key in list(owed.order_by("updated_at", "pk").values_list("pk", "staging_object_key")[:batch_size]):
+        with keep_going("backup.failed_files", archive_id=str(archive_id)):
+            discard_upload_leftovers(archive_id, (key,))
 
 
 def sweep_stale_promotions(*, batch_size=100):
@@ -140,17 +154,11 @@ def sweep_stale_promotions(*, batch_size=100):
         .order_by("pk")
         .values_list("pk", "build_holder", "status")[:batch_size]
     )
-    return sum(
-        bool(
-            _fail_archive(
-                archive_id,
-                holder,
-                _WORKER_STOPPED,
-                expected_status=status,
-            )
-        )
-        for archive_id, holder, status in stale
-    )
+    ended = 0
+    for archive_id, holder, status in stale:
+        with keep_going("backup.dead_builds", archive_id=str(archive_id)):
+            ended += bool(_fail_archive(archive_id, holder, _WORKER_STOPPED, expected_status=status))
+    return ended
 
 
 def _staging_prefix(archive_id):

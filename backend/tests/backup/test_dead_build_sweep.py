@@ -105,3 +105,37 @@ def test_the_five_minute_task_runs_the_sweep(deleted):
 
     archive.refresh_from_db()
     assert archive.status == BackupArchive.Status.FAILED
+
+
+def test_a_refused_delete_stays_owed_and_is_tried_again(deleted, monkeypatch):
+    first, second = _archive(), _archive()
+    working = failures.storage.delete_archive
+    monkeypatch.setattr(failures.storage, "delete_archive", lambda key: False)
+
+    assert failures.sweep_dead_builds_when_idle() == 2  # one row's storage never stops the next
+
+    owed = BackupArchive.objects.filter(status=BackupArchive.Status.FAILED, staging_object_key__isnull=False)
+    assert owed.count() == 2
+    monkeypatch.setattr(failures.storage, "delete_archive", working)
+    deleted.clear()
+    failures.retry_owed_removals()
+
+    assert owed.count() == 0 and {first.object_key, second.object_key} <= set(deleted)
+    deleted.clear()
+    failures.retry_owed_removals()
+    assert deleted == []
+
+
+def test_a_delete_that_raises_does_not_skip_the_other_rows(deleted, monkeypatch):
+    first, second = _archive(), _archive()
+
+    def refuse_first(key):
+        if key == first.object_key:
+            raise RuntimeError("storage is away")
+        return True
+
+    monkeypatch.setattr(failures.storage, "delete_archive", refuse_first)
+    failures.sweep_dead_builds_when_idle()
+
+    second.refresh_from_db()
+    assert second.status == BackupArchive.Status.FAILED and second.staging_object_key is None

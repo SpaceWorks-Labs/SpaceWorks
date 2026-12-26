@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.backup.models import BackupArchive, BackupRun, PlatformBackupSettings
 from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
 from apps.backup.services_archive_failures import _fail_archive
+from apps.operations.sweep_isolation import keep_going
 
 
 logger = logging.getLogger(__name__)
@@ -19,11 +20,15 @@ logger = logging.getLogger(__name__)
 GRACE = timedelta(minutes=5)
 #: A backup that could not start within this long ends as failed.
 LIMIT = timedelta(hours=24)
+SEND_AT_ONCE = 10
 _NOT_STARTED = "The backup could not start. Start the backup again."
 
 
 def sweep_waiting_archives():
-    """Fail the waiting rows nobody will build, then send the oldest one a person is still waiting for."""
+    """Fail the waiting rows nobody will build, then send those a person is still waiting for, oldest first.
+
+    All of them (up to ten), so one that cannot start never holds back the others.
+    """
     now = timezone.now()
     waiting = BackupArchive.objects.filter(
         status=BackupArchive.Status.PENDING, build_holder__isnull=True, created_at__lt=now - GRACE,
@@ -31,7 +36,7 @@ def sweep_waiting_archives():
     # A space's nightly row belongs to the nightly scheduler, which takes the same row again every night.
     if PlatformBackupSettings.objects.filter(pk=1, automatic_backups_enabled=True).exists():
         waiting = waiting.exclude(trigger=BackupArchive.Trigger.NIGHTLY)
-    again = None
+    again = []
     for archive in waiting[:100]:
         run = archive.backup_run
         if run is not None and run.status in (BackupRun.Status.PENDING, BackupRun.Status.RUNNING):
@@ -39,13 +44,14 @@ def sweep_waiting_archives():
         # A safety copy or a run's archive has nobody left to use it once its restore or run has given up.
         abandoned = run is not None or archive.trigger != BackupArchive.Trigger.ON_DEMAND
         if abandoned or archive.created_at < now - LIMIT:
-            _fail_archive(archive.pk, None, _NOT_STARTED, expected_status=BackupArchive.Status.PENDING)
-        elif again is None:
-            again = archive.pk
+            with keep_going("backup.waiting_archives", archive_id=str(archive.pk)):
+                _fail_archive(archive.pk, None, _NOT_STARTED, expected_status=BackupArchive.Status.PENDING)
+        elif len(again) < SEND_AT_ONCE:
+            again.append(archive.pk)
     return _send_again(again) if again else False
 
 
-def _send_again(archive_id):
+def _send_again(archive_ids):
     from apps.backup.tasks import run_backup_archive_task
 
     try:
@@ -53,9 +59,11 @@ def _send_again(archive_id):
             pass  # only a look: the build takes the lock itself
     except OperationLockUnavailable:
         return False
-    try:
-        run_backup_archive_task.delay(str(archive_id))
-    except Exception:  # the broker is away: the next tick tries again
-        logger.warning("backup_archive_requeue_failed", exc_info=True, extra={"archive_id": str(archive_id)})
-        return False
-    return True
+    sent = False
+    for archive_id in archive_ids:
+        try:
+            run_backup_archive_task.delay(str(archive_id))
+            sent = True
+        except Exception:  # the broker is away for this one: the next tick tries again
+            logger.warning("backup_archive_requeue_failed", exc_info=True, extra={"archive_id": str(archive_id)})
+    return sent

@@ -30,7 +30,7 @@ def test_create_is_superadmin_only_and_audited():
     row = Organization.objects.get(pk=response.data["id"])
     assert row.created_by == actor and not row.public_profile_enabled
     assert AuditLog.objects.filter(actor=actor, action="organization.created", target_id=str(row.pk)).exists()
-    assert client_for(actor).post(BASE, payload, format="json").status_code == 400
+    assert client_for(actor).post(BASE, payload, format="json").status_code == 409  # the slug is taken
 
 
 def test_link_update_unlink_scope_and_audit():

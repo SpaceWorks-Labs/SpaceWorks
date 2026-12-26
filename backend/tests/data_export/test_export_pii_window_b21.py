@@ -151,7 +151,9 @@ def test_an_issued_link_is_refused_after_the_role_is_taken_away(world, monkeypat
     job = DataExportJob.objects.create(makerspace=space, requested_by=root, fidelity="REDACTED", status="available",
                                        object_key="data-exports/r.zip", expires_at=timezone.now() + timedelta(days=1))
     raw, _ = services.issue_download_token(job, root)
-    User.objects.filter(pk=root.pk).update(is_superuser=False, is_staff=False, role=User.Role.REQUESTER)
+    # A platform account that loses the role becomes an ordinary account: the database allows no half state.
+    User.objects.filter(pk=root.pk).update(account_kind="member", is_superuser=False, is_staff=False,
+                                           role=User.Role.REQUESTER)
     monkeypatch.setattr(storage, "open_archive", Mock(side_effect=AssertionError("opened a refused export")))
     answer = APIClient().get(reverse("data-export-download", kwargs={"job_id": job.pk, "token": raw}))
     assert answer.status_code == 404

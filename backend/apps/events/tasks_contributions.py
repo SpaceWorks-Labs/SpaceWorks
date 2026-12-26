@@ -34,7 +34,10 @@ def maintain_tenant(space, counts):
     from .mentoring.models_rounds import MentorNotificationIntent
     from .mentoring.notifications import deliver_one as help_notice, escalate, candidates as help_candidates
 
+    from .transfer_resend import resend_unsent_offers
+
     now = timezone.now()
+    _attempt(resend_unsent_offers, counts, space=space)
     # Expiry removes authority even after a feature is disabled. The domain
     # service rechecks the event/module and owns all audit/lease transitions.
     event_ids = EventHelpRequest.objects.filter(makerspace=space,

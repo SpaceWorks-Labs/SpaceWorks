@@ -27,3 +27,22 @@ def test_offer_mail_row_is_written_with_the_offer(django_capture_on_commit_callb
         offer_transfer(registration, actor=owner, to_email="friend@example.test")
 
     assert EmailLog.objects.filter(makerspace=event.makerspace, event="ticket_transfer_received").count() == 1
+
+
+def test_an_offer_mail_closed_unsent_goes_again_with_a_new_link(django_capture_on_commit_callbacks):
+    from apps.events.transfer_resend import NOT_SENT, resend_unsent_offers
+
+    event, owner, registration = _registered(django_capture_on_commit_callbacks)
+    settings_for(event, transfers_allowed=True)
+    with django_capture_on_commit_callbacks(execute=False):
+        transfer, _replayed = offer_transfer(registration, actor=owner, to_email="friend@example.test")
+    old_digest = transfer.token_digest
+    EmailLog.objects.filter(makerspace=event.makerspace, event="ticket_transfer_received").update(
+        status="failed", error=NOT_SENT)
+
+    with django_capture_on_commit_callbacks(execute=False):
+        assert resend_unsent_offers(event.makerspace) == 1
+
+    transfer.refresh_from_db()
+    assert transfer.token_digest != old_digest
+    assert EmailLog.objects.filter(makerspace=event.makerspace, event="ticket_transfer_received").count() == 2

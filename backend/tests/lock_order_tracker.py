@@ -360,7 +360,9 @@ class LockOrderTracker:
         if db.vendor != "postgresql":
             return
         if self.emulate_test_transactions:
-            self.base_depths[db] = self._test_base_depth(db, 0)
+            # What is open when the autouse guard installs belongs to the harness too: a module-scoped world
+            # holds a plain transaction around every test in its file.
+            self.base_depths[db] = self._test_base_depth(db, 0 if self.focused else len(db.atomic_blocks))
         stack.enter_context(db.execute_wrapper(self))
 
         def boundary(method):

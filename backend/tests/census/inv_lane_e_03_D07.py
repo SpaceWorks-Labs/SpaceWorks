@@ -80,7 +80,7 @@ def vouch_request(operation, world):
         if row is None:
             membership_services.request_membership(applicant, space)
             row = MembershipRequest.objects.filter(makerspace=space, user=applicant).order_by("-pk").first()
-    return {"request_id": row.pk}
+    return {"request_id": row.vouch_code}  # the path takes the applicant's code, never a row number
 
 
 def facts(operation, world):

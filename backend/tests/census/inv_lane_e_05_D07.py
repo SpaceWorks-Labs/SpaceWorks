@@ -69,8 +69,10 @@ def guest_pass(operation, world):
                                          display_name="d07e guest", access_status=User.AccessStatus.ACTIVE, account_kind="member")
         return {}
     row = local_row(GuestPass, world)
+    # A sponsor sees and withdraws only a guest who took part (decision 2278): that pass is ACTIVE, the holder's is new.
+    state = GuestPass.Status.ACTIVE if side == "sponsor" else GuestPass.Status.ISSUED
     with _write(world):
-        GuestPass.objects.filter(pk=row.pk).update(**{side: world.actor, "status": GuestPass.Status.ISSUED})
+        GuestPass.objects.filter(pk=row.pk).update(**{side: world.actor, "status": state})
         if side == "holder" and not MakerspaceWaiver.objects.filter(makerspace=world.space, is_active=True).exists():
             waiver_services.publish_waiver(world.actor, world.space, "D07 lane E waiver", "d07e-1")
     return {"pass_id": row.pk}

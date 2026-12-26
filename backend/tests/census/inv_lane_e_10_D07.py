@@ -48,6 +48,7 @@ def claim_request(operation, world):
     from tests.census.inv_lane_e_05_D07 import _switch
     _switch(world, modules=("membership",), features=("membership.lost_found",))
     item = local_row(LostFoundItem, world)
+    _activate_member(world)  # only an active member may claim
     with _write(world):
         space = Makerspace.objects.get(pk=world.space.pk)
         LostFoundItem.objects.filter(pk=item.pk).update(status=LostFoundItem.Status.FOUND, claim_requested_by=None)
@@ -75,6 +76,11 @@ def community_member(operation, world):
     (`membership_activation._activate_membership`), keyed in the world as `d07_model_rules.holder_membership` reads it."""
     if _short(operation) not in COMMUNITY_ROUTES:
         return {}
+    _activate_member(world)
+    return {}
+
+
+def _activate_member(world):
     from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
     if not MakerspaceMembership.objects.filter(makerspace=world.space, user=world.actor, status="active").exists():
         from apps.makerspaces.membership_activation import _activate_membership
@@ -83,7 +89,6 @@ def community_member(operation, world):
             _activate_membership(world.actor, world.space, world.actor, role, source="manual")
     world.objects["makerspaces.MakerspaceMembership:community"] = MakerspaceMembership.objects.get(
         makerspace=world.space, user=world.actor)
-    return {}
 
 
 def watchable_product(operation, world):

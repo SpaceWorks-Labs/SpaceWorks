@@ -91,7 +91,38 @@ In GitHub Actions, open **Tests → Run workflow**, choose the branch and enter 
 cases in the separate tombstone deployment profile, and selected frontend tests. Backend migration cases are
 included unless explicitly filtered locally. An empty tombstone selection is allowed; actual failures are not.
 Shell/platform/API-contract selections also run the existing Node website/documentation contract suites.
-Leaving **areas** empty preserves all existing full-suite jobs. Pull requests and pushes retain full runs.
+Leaving **areas** empty runs the full suite.
+
+### What runs on GitHub (decision 2385)
+
+| Event | Runs |
+| --- | --- |
+| push to `dev`; pull request into `dev` or `main` | quick: affected tests and the always-run set |
+| nightly, 02:00 IST | full, on `dev`; skipped when those files already passed a full run |
+| pull request with the label `full-tests` (also when the label is added); **Run workflow** without areas | full |
+
+`schedule` and **Run workflow** are read from the default branch, so both start working only after `tests.yml`
+is on `main` (the 1.0.0 merge). The label works before that; create the label `full-tests` once in the repository.
+
+Every run ends with `tests result`, which fails when any job failed or was cancelled and says which mode ran and
+why. A full run also has the job **`full suite`**: it passes only when every job ran and passed. **Before a merge
+into `main`, look for a green `full suite` on the commit being merged.** A quick run has no check of that name.
+
+**Quick runs.** The `plan` job (`scripts/ci/plan_tests.py`) picks the files with `scripts/affected_tests.py`, the
+same selector as `dev.sh affected`. A push starts at the last push run that finished (so a cancelled run's changes
+are not lost); a pull request starts at its merge base with the target. The affected backend files are split into
+at most 8 parts of about 100; `scripts/ci/always_run.txt` (registry, route, tenancy, permission and contract
+guards) is one more part; the web runs `vitest related` on the changed files plus the whole-tree guard tests.
+
+The run becomes a full run by itself when the base is missing or not an ancestor, when shared code or the test
+setup changed (settings, requirements, Dockerfile, conftest, areas, lock, permission and tenancy modules, the
+selector, the workflow), or when more than 2000 test files are affected. So a pull request that carries a whole
+release from `dev` into `main` runs full on every push to it.
+
+**A quick run does not cover:** the two heavy census files (role matrix D07, factory D02); migration-rewind tests
+unless a migration or their own code changed; tombstone tests unless selected; tests that reach a change only
+through two or more imports, a signal, a string lookup or a URL of another app's area; whole-suite effects such as
+test order. The nightly and the pre-merge full run cover these.
 
 ## Add or change tests
 

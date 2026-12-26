@@ -102,6 +102,14 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 - **Why:** Reason not recorded
 - **Status:** current
 
+### D-2385 — Lighter test runs on push, all nightly and before release
+- **Area:** testing-release
+- **Date:** 26 December
+- **Decision:** A push to `dev` and a pull request run the affected tests and an always-run set of guards. The full suite runs nightly on `dev`, for a pull request labelled `full-tests`, and by hand. A green `full suite` job is the proof before a merge into `main`. Anything the plan cannot establish means the full run.
+- **Why:** The owner asked whether every push needs the whole suite (about 40 jobs, several hours).
+- **Status:** current
+- **Implemented in:** `.github/workflows/tests.yml`, `scripts/ci/plan_tests.py`, `scripts/affected_tests.py`, `scripts/ci/always_run.txt`
+
 ### D-245 — Backup and restore audit; README banner
 - **Area:** testing-release
 - **Date:** 10 Nov 2026

@@ -40,8 +40,9 @@
   the branch upstream, else the previous commit; never `origin/dev`, which can sit hundreds of
   commits behind a release branch). `scripts/affected_tests.py` selects the pytest files that import a
   changed module or one of its direct importers (model/migration/view/URL/serializer changes widen
-  to the whole app; settings, requirements or conftest changes run everything), and the frontend
-  uses `vitest related`. Run the full backend and frontend
+  to the whole app), tests that reach the app only by URL, and every user of a changed test file or
+  helper; settings, requirements, conftest and other shared changes run everything. The frontend
+  uses `vitest related` plus the whole-tree guard tests. Run the full backend and frontend
   suites once before a release.
 - **Pre-push hook.** `./scripts/dev.sh hooks` enables `.githooks/pre-push`: repository rules on
   every push, `tsc -b` + ESLint on changed files + related vitest for frontend changes, affected
@@ -273,11 +274,12 @@ colour contrast; `e2e/a11y.spec.ts` covers that in Chromium).
 Run tests locally before pushing (`.githooks/pre-push`; `./scripts/dev.sh hooks` enables it):
 `./scripts/dev.sh affected` for everyday changes, and `./scripts/dev.sh test`, `npm test` and
 `./scripts/dev.sh e2e` as the full regression before a release. GitHub Actions also runs the committed
-suites: `.github/workflows/tests.yml` runs the backend suite in 24 shards (each must fit
+suites in `.github/workflows/tests.yml`: a quick run (affected tests and the always-run guards) on pushes to `dev`
+and on PRs into `main`/`dev`, and the full run nightly, for a PR labelled `full-tests` and by hand (decision 2385;
+[Testing by area](TESTING-BY-AREA.md)). The full run has the backend suite in 24 shards (each must fit
 GitHub's 4-hour job limit; 8 did not), the migration-rewind tests one file per job (three per process were
 OOM-killed), the two slowest census files (role matrix D07, factory D02) one per job (decision 1589), and the tombstone profile, all through the same isolated `scripts/dev.sh test` runner, plus the
-whole vitest suite, on PRs into `main`/`dev`, pushes to `dev`
-and by hand (Playwright e2e stays local: it needs the dev stack). The release workflow builds/publishes backend/frontend images, creates the GitHub Release, promotes rolling
+whole vitest suite (Playwright e2e stays local: it needs the dev stack). The release workflow builds/publishes backend/frontend images, creates the GitHub Release, promotes rolling
 tags and optionally deploys through the self-hosted runner; `security-audit.yml` runs `pip-audit`
 when the requirements change and weekly.
 

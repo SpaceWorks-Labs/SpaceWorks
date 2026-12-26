@@ -13,12 +13,13 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.integrations import outbound_names
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import is_narrowed
 from .notification_api_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models_contract import NotificationDelivery
 from .models_destinations import NotificationDestination
 from .models_endpoints import ChannelConfiguration, NotificationEndpoint
-from .notification_api_access import contract_space
+from .notification_api_access import contract_space, require_channel_writer
 from .notification_api_personal import ProofThrottle
 from .notification_api_serializers import (
     ContractDeliverySerializer, ContractTestSerializer, DeliveryPageSerializer, ProviderResultSerializer,
@@ -36,7 +37,9 @@ class ContractDeliveryListView(APIView):
     def get(self, request, makerspace_id):
         space = contract_space(request.user, makerspace_id)
         rows = policy_rows(NotificationDelivery, space).select_related("envelope")
-        if not rbac.is_space_manager_identity(request.user, space.pk):
+        # A manager limited to one unit sees their own deliveries, as other staff do (decision 2251).
+        if (not rbac.is_space_manager_identity(request.user, space.pk)
+                or is_narrowed(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)):
             rows = rows.filter(envelope__recipient=request.user)
         paginator = PageNumberPagination()
         paginator.page_size = 24
@@ -55,10 +58,12 @@ class ContractTestView(APIView):
         if not sending_allowed():
             raise CutoverClosed()
         space = contract_space(request.user, makerspace_id, manager=True)
-        outbound_names.require_window(request.user, space.pk)
         serializer = ContractTestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        if data.get("room_id"):  # a shared room reaches the whole space (decision 2297); your own endpoint stays open
+            require_channel_writer(request.user, space.pk)
+        outbound_names.require_window(request.user, space.pk)
         if data["channel"] in {"sms", "whatsapp"}:
             if data["channel"] == "whatsapp":
                 get_object_or_404(policy_rows(NotificationEndpoint, space), pk=data["endpoint_id"],

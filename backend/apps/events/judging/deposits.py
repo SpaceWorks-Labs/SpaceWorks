@@ -95,15 +95,20 @@ def _came(event, require_submission):
 
 def _decisions():
     """The cases that say what happens to a deposit. A member's own request that was withdrawn or declined
-    decided nothing, and a case for a duplicate payment is about other money."""
+    decided nothing, nor did a cancellation that was taken back when the person was readmitted. A case for a
+    duplicate payment is about other money."""
     from apps.payments.models import RefundCase
+    from apps.payments.refund_case_money import about
     return RefundCase.objects.filter(separate_capture=False).exclude(
-        kind=RefundCase.Kind.REQUEST, status__in=(RefundCase.Status.WITHDRAWN, RefundCase.Status.DECLINED))
+        kind=RefundCase.Kind.REQUEST, status__in=(RefundCase.Status.WITHDRAWN, RefundCase.Status.DECLINED),
+    ).exclude(pk__in=RefundCase.objects.filter(
+        about("registration_cancelled"), status=RefundCase.Status.VOID).values("pk"))
 
 
 def plan(event):
     """What the batch would do, one row per deposit: return | void | keep | none (already decided)."""
     from apps.payments.models import Payment
+    from apps.payments.refund_policy import refundable_balance
     from django.db.models import OuterRef, Subquery
     from .options import option
     came = _came(event, bool(option(event, "deposit_requires_submission")))
@@ -115,6 +120,8 @@ def plan(event):
     for payment in payments.filter(pk=Subquery(current.values("pk")[:1])).order_by("pk"):
         if payment.status not in ("pending", *PAID_PAYMENT_STATUSES) or _decisions().filter(payment=payment).exists():
             outcome = "none"
+        elif payment.status in PAID_PAYMENT_STATUSES and refundable_balance(payment) <= 0:
+            outcome = "none"  # staff already gave it all back
         elif payment.subject_id in came:
             outcome = "return" if payment.status in PAID_PAYMENT_STATUSES else "void"
         else:

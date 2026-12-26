@@ -64,7 +64,7 @@ function StartForMember({ makerspaceId, machines, onClose }: { makerspaceId: num
   const client = useQueryClient();
   const [machine, setMachine] = useState(machines[0]?.id ? String(machines[0].id) : "");
   const [member, setMember] = useState("");
-  const start = useMutation({ mutationFn: () => staffStartSession(makerspaceId, Number(machine), Number(member)),
+  const start = useMutation({ networkMode: "always", mutationFn: () => staffStartSession(makerspaceId, Number(machine), Number(member)),
     onSuccess: () => { void client.invalidateQueries({ queryKey: sessionKeys.staffAll(makerspaceId) }); onClose(); } });
   return <Modal open onClose={onClose} title={t`Start a session for a member`}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); start.mutate(); }}>

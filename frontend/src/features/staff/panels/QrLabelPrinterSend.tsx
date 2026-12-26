@@ -49,6 +49,7 @@ export function QrLabelPrinterSend({ makerspaceId, batchId, hasItems }: { makers
   const [device, setDevice] = useState("");
   const chosen = active.some(row => row.id === device) ? device : active[0]?.id ?? "";
   const send = useMutation({
+    networkMode: "always", // offline: say so now, never print later by itself
     mutationFn: () => staffRequest<LabelCommand>(`/admin/qr-print-batches/${batchId}/label-commands`,
       { method: "POST", body: JSON.stringify({ device_id: chosen, request_id: crypto.randomUUID() }) }),
     onSuccess: () => { void client.invalidateQueries({ queryKey: key }); },

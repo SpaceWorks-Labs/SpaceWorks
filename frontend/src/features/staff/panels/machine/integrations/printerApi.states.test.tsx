@@ -41,7 +41,7 @@ describe("printer job mutation", () => {
   it("sends a job, then applies a reported result, caching the job and refreshing the list", async () => {
     const { client, wrapper, invalidated } = hookHarness();
     const { result } = renderHook(() => useJobMutation(2), { wrapper });
-    await act(() => result.current.mutateAsync({ create: { binding_id: "b1", service_request_id: 3, external_job_id: "x" } }));
+    await act(() => result.current.mutateAsync({ create: { binding_id: "b1", service_request_id: 3, external_job_id: "x" }, machineId: 5 }));
     expect(last()[0]).toBe("/admin/makerspace/2/printer-jobs");
     await act(() => result.current.mutateAsync({ apply: "j1" }));
     expect(last()).toEqual(["/admin/printer-jobs/j1/apply", { method: "POST", body: "{}" }]);

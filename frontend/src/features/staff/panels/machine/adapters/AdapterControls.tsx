@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { adapterErrorMessage, controlLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding } from "./adaptersApi";
+import { machineKey, sendStart, startsOf } from "./machineStarts";
 import { StopFailed } from "./StopFailed";
 import { stopLast } from "./stopLast";
 import { warnStopFailed } from "./stopWarning";
@@ -40,23 +41,21 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   const left = useRef(false);
   const warn = ({ action, error }: FailedStop) => warnStopFailed("machine", { key: binding.id, name, adapterId, error, retry: () => sendStop(action) });
   useEffect(() => { left.current = false; return () => { left.current = true; if (stopFailed.current) warn(stopFailed.current); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps -- one binding for the life of this row
-  const starting = useRef(new Set<Promise<unknown>>());
-  const starts = useRef(0);
+  const machine = machineKey(binding);
   const done = (action: Pending) => { setSent(t`${ph({ actionLabel: action.label })} sent to ${name}.`);
     void client.invalidateQueries({ queryKey: adapterKeys.commands(makerspaceId, adapterId) }); };
   // "always": offline, a command must fail now, not wait and act on the machine when the connection returns.
   const run = useMutation({ networkMode: "always", mutationFn: async (action: Pending) => {
     const { capability, command, params } = action;
-    const job = send(action, idOf(action)({ binding: binding.id, capability, command, params }));
-    if (capability !== "control") return job;
-    starts.current += 1; starting.current.add(job);
-    return job.finally(() => { starting.current.delete(job); });
+    const operation = idOf(action)({ binding: binding.id, capability, command, params });
+    return capability === "control" ? sendStart(client, machine, () => send(action, operation)) : send(action, operation);
   }, onSuccess: (_row, action) => { idOf(action)(null); if (action.capability === "control") check.reset(); done(action); } });
   // Its own mutation: a start that gets no answer never holds a stop back (screens-02b-r4 F4).
   const stop = useMutation({ networkMode: "always", mutationFn: (action: Pending) => {
     startId(null); // the stop ended every earlier start, so the next one is new too
-    const before = starts.current;
-    return stopLast(() => sendStop(action), starting.current, () => starts.current === before, () => warn({ action }));
+    const starts = startsOf(client, machine); // also the jobs that other parts of the page sent (r6 F2)
+    const before = starts.sent;
+    return stopLast(() => sendStop(action), starts.onTheirWay, () => starts.sent === before, () => warn({ action }));
   },
     onSuccess: (row, action) => { stopFailed.current = null; done(action); check.follow(row, () => sendStop(action)); },
     onError: (error, action) => { stopFailed.current = { action, error }; if (left.current) warn({ action, error }); } });

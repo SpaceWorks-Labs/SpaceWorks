@@ -86,7 +86,7 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
   if (!bindings.length) return null;
   return <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
     event.preventDefault();
-    send.mutate({ create: { binding_id: bindingId, service_request_id: Number(requestId), external_job_id: externalId.trim() } },
+    send.mutate({ create: { binding_id: bindingId, service_request_id: Number(requestId), external_job_id: externalId.trim() }, machineId: binding?.machine ?? null },
       { onSuccess: () => { setRequestId(""); setExternalId(""); } });
   }}>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Printer`}</span>

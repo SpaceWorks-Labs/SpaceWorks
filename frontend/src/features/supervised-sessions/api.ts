@@ -91,6 +91,7 @@ export function useSupervisedSession(id: number) {
 export function useOpenSupervisedSession() {
   const client = useQueryClient();
   return useMutation({
+    networkMode: "always", // offline: fail now, never open a session later by itself (screens-02b-r6 F1)
     mutationFn: ({ machineId, ...body }: { machineId: number; note?: string; event_id?: number }) =>
       post<SupervisedSession>(`/member/machines/${machineId}/supervised-sessions`, body),
     onSuccess: session => { client.setQueryData(supervisedKeys.detail(session.id), session); return client.invalidateQueries({ queryKey: supervisedKeys.all }); },
@@ -108,7 +109,7 @@ export function useSupervisedSteps(id: number) {
   return {
     add: useMutation({ mutationFn: (userId: number) => post<SupervisedSession>(`${base}/supervisees`, { user_id: userId }), onSuccess: settle }),
     remove: useMutation({ mutationFn: (userId: number) => memberRequest<SupervisedSession>(`${base}/supervisees/${userId}`, { method: "DELETE" }), onSuccess: settle }),
-    start: useMutation({ mutationFn: (userId: number) => post<SupervisedUse>(`${base}/uses`, { user_id: userId }), onSuccess: () => settle() }),
+    start: useMutation({ networkMode: "always", mutationFn: (userId: number) => post<SupervisedUse>(`${base}/uses`, { user_id: userId }), onSuccess: () => settle() }),
     end: useMutation({ mutationFn: (useId: number) => post<SupervisedUse>(`/member/supervised-uses/${useId}/end`), onSuccess: () => settle() }),
     close: useMutation({ mutationFn: () => post<SupervisedSession>(`${base}/close`), onSuccess: settle }),
   };

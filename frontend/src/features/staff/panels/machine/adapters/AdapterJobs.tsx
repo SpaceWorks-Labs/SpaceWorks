@@ -10,6 +10,7 @@ import { useJobMutation } from "../integrations/printerApi";
 import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type BindingJob } from "./adaptersApi";
 import { JobCancel } from "./JobCancel";
+import { machineKey, sendStart } from "./machineStarts";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
 import { useStepBackPage } from "../../../../../lib/useStepBackPage";
@@ -35,7 +36,8 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
   const [requestId, setRequestId] = useState("");
   const running = board.data?.lanes?.find(lane => lane.machine_id === binding.machine_id)?.running ?? [];
   const refresh = () => { void client.invalidateQueries({ queryKey: ["device-adapters", makerspaceId, "binding-jobs", binding.id] }); };
-  const send = useMutation({ mutationFn: () => adaptersApi.dispatchJob(binding.id, Number(requestId)), onSuccess: () => { setRequestId(""); refresh(); } });
+  // "always": offline, a job must fail now, not start the machine by itself when the connection returns (screens-02b-r6 F1).
+  const send = useMutation({ networkMode: "always", mutationFn: () => sendStart(client, machineKey(binding), () => adaptersApi.dispatchJob(binding.id, Number(requestId))), onSuccess: () => { setRequestId(""); refresh(); } });
   const rows = jobs.data?.results ?? [];
   return <details className="text-sm"><summary className="cursor-pointer font-semibold">{t`Jobs`}</summary>
     <div className="mt-3 grid gap-3">

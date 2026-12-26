@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectNoA11yViolations } from "../../test/axe";
 import { StructuredApiError } from "../../lib/api";
+import { NetworkError } from "../../lib/api/errors";
 import type { MemberSession, SessionPreview } from "./api";
 import { SessionTimerCard } from "./SessionTimerCard";
 import { UseMachinePage } from "./UseMachinePage";
@@ -57,6 +58,21 @@ describe("Use this machine", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start session" }));
     await waitFor(() => expect(api.startSession).toHaveBeenCalledWith(3, "abc"));
     await expectNoA11yViolations(container);
+  });
+
+  it("offline, Start fails at once and no session opens when the connection returns (screens-02b-r6 F1)", async () => {
+    api.fetchSessionPreview.mockResolvedValue(preview());
+    api.startSession.mockRejectedValue(new NetworkError());
+    show();
+    const start = await screen.findByRole("button", { name: "Start session" });
+    try {
+      onlineManager.setOnline(false);
+      fireEvent.click(start);
+      expect(await screen.findByRole("alert")).toBeVisible();
+      expect(start).toBeEnabled();
+      await act(async () => { onlineManager.setOnline(true); });
+      expect(api.startSession).toHaveBeenCalledTimes(1);
+    } finally { onlineManager.setOnline(true); }
   });
 
   it("explains a refusal in words and keeps Start disabled", async () => {

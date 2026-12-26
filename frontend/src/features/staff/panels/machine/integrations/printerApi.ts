@@ -6,7 +6,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../../../lib/api";
 import { collectPublicPages } from "../../../../../lib/collectPublicPages";
 import type { PaginatedResponse } from "../../../../../types/inventory";
+import { machineKey, sendStart } from "../adapters/machineStarts";
 import { invalidateJobViews } from "../machineJobsApi";
+
 export type PrinterBinding = { id: string; makerspace: number; device: string; machine: number | null; enabled: boolean;
   auto_apply_terminal: boolean; created_at: string; updated_at: string };
 export type PrinterJobState = "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
@@ -42,6 +44,8 @@ export function usePrinterBindings(space: number) {
 export function useBindingMutation(space: number) {
   const client = useQueryClient();
   return useMutation({
+    // Connecting a printer lets it fetch its work, so no change here may wait for the connection and act later.
+    networkMode: "always",
     mutationFn: (change: { create: { device_id: string; machine_id: number; enabled: boolean; auto_apply_terminal: boolean } }
       | { id: string; patch: Partial<Pick<PrinterBinding, "enabled" | "auto_apply_terminal">> } | { id: string; remove: true }): Promise<PrinterBinding | undefined> =>
       "create" in change ? staffRequest<PrinterBinding>(`/admin/makerspace/${space}/device-printer-bindings`, json("POST", change.create))
@@ -66,8 +70,11 @@ export function usePrinterJob(id: string | null) {
 export function useJobMutation(space: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (change: { create: { binding_id: string; service_request_id: number; external_job_id: string } } | { apply: string; waive_material?: boolean }) =>
-      "create" in change ? staffRequest<PrinterJob>(`/admin/makerspace/${space}/printer-jobs`, json("POST", change.create))
+    // Offline, a job must fail now, not start the printer by itself when the connection returns (screens-02b-r6 F1).
+    networkMode: "always",
+    mutationFn: (change: { create: { binding_id: string; service_request_id: number; external_job_id: string }; machineId: number | null } | { apply: string; waive_material?: boolean }) =>
+      "create" in change ? sendStart(client, machineKey({ id: change.create.binding_id, machine_id: change.machineId }),
+        () => staffRequest<PrinterJob>(`/admin/makerspace/${space}/printer-jobs`, json("POST", change.create)))
         : staffRequest<PrinterJob>(`/admin/printer-jobs/${change.apply}/apply`, json("POST", change.waive_material ? { waive_material: true } : {})),
     onSuccess: (job, change) => {
       client.setQueryData(printerKeys.job(job.id), job);
@@ -94,6 +101,8 @@ export function useIntegrationStatus(space: number, typeId: number, enabled: boo
 export function useIntegrationMutation(space: number, typeId: number) {
   const client = useQueryClient();
   return useMutation({
+    // Switching the agent on lets printers fetch their work: never later, by itself.
+    networkMode: "always",
     mutationFn: (change: { create: true } | { id: string; enabled: boolean } | { id: string; remove: true }): Promise<TypeIntegration | undefined> =>
       "create" in change ? staffRequest<TypeIntegration>(`/admin/makerspace/${space}/machine-types/${typeId}/integrations`,
         json("POST", { kind: "printer_agent" }))

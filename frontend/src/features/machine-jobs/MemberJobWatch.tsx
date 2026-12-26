@@ -20,7 +20,7 @@ export function MemberJobWatch({ jobId }: { jobId: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!watch) return; const timer = window.setInterval(() => setNow(Date.now()), 1_000); return () => window.clearInterval(timer); }, [watch]);
   const left = useEndOnLeave(watch, endWatch);
-  const start = useMutation({ mutationFn: () => post(`/member/adapter-watch/requests/${jobId}`) as Promise<Watch>,
+  const start = useMutation({ networkMode: "always", mutationFn: () => post(`/member/adapter-watch/requests/${jobId}`) as Promise<Watch>,
     onSuccess: row => { if (left.current) void endWatch(row.id).catch(() => undefined); else setWatch(row); } });
   const stop = useMutation({ networkMode: "always", mutationFn: () => endWatch(watch!.id), onSuccess: () => setWatch(null) });
   const remaining = watch ? Math.max(0, Math.floor((new Date(watch.expires_at).getTime() - now) / 1_000)) : 0;

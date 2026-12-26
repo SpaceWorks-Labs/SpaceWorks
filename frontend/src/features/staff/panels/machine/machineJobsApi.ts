@@ -89,6 +89,7 @@ export function useJobBoard(makerspaceId: number, typeId: number, enabled: boole
 export function useJobAction(makerspaceId: number, typeId: number) {
   const invalidate = useJobInvalidation(makerspaceId, typeId);
   return useMutation({
+    networkMode: "always", // a printer agent runs what is started here: never later, by itself (screens-02b-r6 F1)
     mutationFn: ({ id, action, body = {} }: { id: number; action: BoardAction; body?: object; machineId?: number }) =>
       staffRequest<StaffJob>(`/admin/machine-service/requests/${id}/${action}`, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (job, { id, machineId }) => { void invalidate([{ id, assigned_machine: job.assigned_machine }], machineId); },
@@ -101,6 +102,7 @@ export type BatchCompleteBody = { actual_minutes: number; actual_quantity?: stri
 export function useBatchStart(makerspaceId: number, typeId: number) {
   const invalidate = useJobInvalidation(makerspaceId, typeId);
   return useMutation({
+    networkMode: "always", // a printer agent runs what is started here: never later, by itself (screens-02b-r6 F1)
     mutationFn: (body: BatchStartBody) => staffRequest<{ batch_id: number; jobs: StaffJob[] }>(
       `/admin/makerspaces/${makerspaceId}/machine-service/batches`, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: ({ jobs }, body) => { void invalidate(jobs, body.machine_id); },

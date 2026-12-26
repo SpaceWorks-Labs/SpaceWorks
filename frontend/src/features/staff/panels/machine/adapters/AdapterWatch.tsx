@@ -35,10 +35,10 @@ export function AdapterWatch({ makerspaceId, adapter, recordingEnabled, switches
   const starting = useRef(false);
   const snapshotOperation = useOperationId();
   const left = useEndOnLeave(watch, adaptersApi.endWatch);
-  const start = useMutation({ mutationFn: (target: string) => adaptersApi.startWatch(target, reason.trim(), recordingEnabled && record, audio),
+  const start = useMutation({ networkMode: "always", mutationFn: (target: string) => adaptersApi.startWatch(target, reason.trim(), recordingEnabled && record, audio),
     onSuccess: row => { if (left.current) { void adaptersApi.endWatch(row.id).catch(() => undefined); return; } setNow(Date.now()); setWatch(row); setAsked(""); },
     onSettled: () => { starting.current = false; } });
-  const still = useMutation({ mutationFn: (watchId: string) => adaptersApi.snapshot(watchId, snapshotOperation(watchId)),
+  const still = useMutation({ networkMode: "always", mutationFn: (watchId: string) => adaptersApi.snapshot(watchId, snapshotOperation(watchId)),
     onSuccess: () => { snapshotOperation(null); setAsked(t`A fresh still was requested from the camera.`); } });
   const stop = useMutation({ networkMode: "always", mutationFn: () => adaptersApi.endWatch(watch!.id), onSuccess: row => { setWatch(row.ended_at ? row : { ...watch!, ended_at: new Date().toISOString() }); } });
   if (!cameras.length) return <p className="text-sm text-muted">{t`No camera is bound to this adapter.`}</p>;

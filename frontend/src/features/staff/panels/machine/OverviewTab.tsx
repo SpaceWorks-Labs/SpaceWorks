@@ -72,6 +72,7 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
   const setStatusMutation = useMachineStatus(machine.id, makerspaceId, status, goingDown
     ? { reason: downReason.trim() || undefined, expected_back_at: typedInstant(downBack, spaceZone) ?? undefined } : undefined);
   const lifecycle = useMutation({
+    networkMode: "always", // a machine never comes back into use later, by itself
     mutationFn: (action: "retire" | "unretire") =>
       action === "retire" ? retireMachine(machine.id) : unretireMachine(machine.id),
     onSuccess: () => Promise.all([

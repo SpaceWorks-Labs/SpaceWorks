@@ -30,6 +30,8 @@ export function useTagOut(msId: number, machineId: number) {
 function useTagOutMutation<Body>(msId: number, machineId: number, suffix: string) {
   const client = useQueryClient();
   return useMutation({
+    // A release must never wait for the connection: the machine may have been tagged out again since. A tag-out may.
+    networkMode: suffix === "/release" ? "always" : "online",
     mutationFn: (body: Body) => staffRequest<TagOutState>(`${path(machineId)}${suffix}`,
       { method: "POST", body: JSON.stringify(body) }),
     onSuccess: data => {

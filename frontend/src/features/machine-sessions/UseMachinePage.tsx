@@ -60,7 +60,8 @@ function UseMachine({ machineId, context }: { machineId: number; context: Member
   // A refusal means this page is out of date: the session closed elsewhere, someone else started, the price moved.
   const refreshIfRefused = (error: unknown) => { if (error instanceof StructuredApiError && error.status >= 400 && error.status < 500) refresh(); };
   const [eventId, setEventId] = useState("");
-  const start = useMutation({ mutationFn: (digest: string) => startSession(machineId, digest, ...(eventId ? [Number(eventId)] as const : [])), onSuccess: refresh,
+  // "always": offline, a session must fail now, not open by itself when the connection returns (screens-02b-r6 F1).
+  const start = useMutation({ networkMode: "always", mutationFn: (digest: string) => startSession(machineId, digest, ...(eventId ? [Number(eventId)] as const : [])), onSuccess: refresh,
     onError: refreshIfRefused });
   const stop = useMutation({ mutationFn: (id: number) => stopSession(id), onSuccess: refresh, onError: refreshIfRefused });
   const data = preview.data;

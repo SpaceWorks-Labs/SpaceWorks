@@ -63,4 +63,9 @@ def test_the_limit_still_refuses_with_the_typed_409():
 def test_every_creator_named_by_the_review_uses_the_locked_check(module, function):
     import importlib
     source = inspect.getsource(getattr(importlib.import_module(module), function))
-    assert "check_extra_quota_locked(" in source
+    # These two already hold the space row (audit fix c04766918), so the plain check is serialised.
+    held = {"create_stocktake": "require_module_locked(", "request": "serialize=True"}.get(function)
+    if held:
+        assert -1 < source.find(held) < source.find("check_extra_quota(")
+    else:
+        assert "check_extra_quota_locked(" in source

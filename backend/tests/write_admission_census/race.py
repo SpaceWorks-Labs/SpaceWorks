@@ -10,7 +10,9 @@ from django.urls import resolve
 from django.utils import timezone
 
 from apps.core import lock_order
+from apps.devices.stop_commands import is_stop
 from apps.space_controls.models import SpaceControlState
+from apps.space_controls import personal_rights
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from apps.tenant_rls.context import tenant_context
 from tests.census.guard_census_D07 import auth_telemetry, capability_audit
@@ -20,6 +22,20 @@ from tests.modules.test_switch_matrix_objects_rest_support import _no_write
 
 STATES = [("open", None), ("read_only", "space_read_only"), ("quiesced", "tenant_migration_quiesced")]
 READ_ONLY_EXPORTS = {"data-export-list-create", "data-export-download-url", "finance-event-payout-export"}
+# The platform superadmin prepares a person's own copy in a read-only space too (decision 195).
+READ_ONLY_PLATFORM = {"platform-member-subject-export-list", "platform-member-subject-export-download"}
+# Staff-role writers answer their own code for a closed space (accounts/staff_account_policy.staff_write).
+STAFF_WRITERS = {
+    "admin-membership-revoke", "admin-staff-invitation-resend", "admin-staff-invitation-revoke",
+    "admin-staff-roles", "admin-staff-roles-detail", "admin-staff-roles-restore", "admin-staff-roles-revoke",
+}
+
+
+def permitted_in_read_only(name, body):
+    """Exports, a person ending something about themselves (decision 2365) and stopping a machine (2328)."""
+    if name == "admin-adapter-binding-command":
+        return is_stop(body.get("capability"), body.get("command"), body.get("params") or {})
+    return name in READ_ONLY_EXPORTS | READ_ONLY_PLATFORM or name in personal_rights.ROUTES
 
 
 @dataclass(frozen=True)
@@ -79,9 +95,9 @@ def assert_admission(request, state, code, monkeypatch):
             attempts.append(sql[:160])
             raise
 
-    # Export creation and token issuance deliberately remain usable in read-only
-    # mode. They still take a write role and must refuse source quiescence.
-    permits_write = state == "read_only" and name in READ_ONLY_EXPORTS
+    # These remain usable in read-only mode. They still take a write role and must
+    # refuse source quiescence.
+    permits_write = state == "read_only" and permitted_in_read_only(name, request.body)
     with monkeypatch.context() as patch:
         patch.setattr(lock_order, "_acquire_rows", race)
         with nullcontext() if permits_write else connection.execute_wrapper(no_domain_writes):
@@ -91,7 +107,8 @@ def assert_admission(request, state, code, monkeypatch):
     if permits_write:
         assert answer(response) == expected_success, (request.path, response.content)
     elif request.failed_id is None:
-        assert answer(response) == (423, code), (request.path, response.content)
+        expected = "tenant_gated" if name in STAFF_WRITERS else code
+        assert answer(response) == (423, expected), (request.path, response.content)
     else:
         assert answer(response) == (409, "bulk_failed"), (request.path, response.content)
         data = response.json()

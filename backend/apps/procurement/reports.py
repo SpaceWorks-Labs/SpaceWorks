@@ -2,6 +2,7 @@ from django.db.models import (
     Avg, Case, CharField, Count, DurationField, ExpressionWrapper, F, Max, OuterRef, Q, Subquery, Sum, When,
 )
 from django.db.models.functions import Cast, Coalesce
+from apps.makerspaces.models import Makerspace
 from apps.operations.report_scope import scoped_ids
 from apps.operations.report_sources import source_q
 from apps.operations.report_types import ReportResult
@@ -40,7 +41,8 @@ def build_procurement_performance(makerspace_id, *, limit=None, date_range=None,
         makerspace_id__in=scoped_ids(makerspace_id, "inventory.tobuy|machines.tobuy")
     ), "created_at", date_range)
     qs = with_purchase_totals(items).annotate(
-        period=period_expression("created_at", grain),
+        period=period_expression("created_at", grain,
+                                 makerspace=None if aggregate else Makerspace.objects.get(pk=makerspace_id)),
         # Keep any historical cost with unknown currency on its own row.
         unknown_currency_item=Case(
             When(Q(estimated_unit_cost__isnull=False, estimated_currency="") |

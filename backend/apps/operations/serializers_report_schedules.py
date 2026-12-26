@@ -12,6 +12,7 @@ from apps.operations.report_schedule_rules import ReportConditionField, validate
 from apps.evidence.storage import StorageUnavailable
 from apps.integrations.models_destinations import NotificationDestination
 from apps.integrations.notification_enums import ChatNotificationChannel
+from apps.makerspaces.local_time import to_local
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.operations.models_report_schedules import (
     MAX_RECIPIENT_EMAILS,
@@ -104,7 +105,8 @@ class ReportDeliverySerializer(serializers.ModelSerializer):
         if self.get_download_withheld(delivery):
             return None
         try:
-            return signed_download_url(delivery.object_key, delivery.created_at.date())
+            made = to_local(delivery.schedule.makerspace, delivery.created_at)  # named after the space's own day
+            return signed_download_url(delivery.object_key, made.date())
         except StorageUnavailable:
             return None
 

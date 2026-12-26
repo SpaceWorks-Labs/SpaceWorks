@@ -4,13 +4,26 @@ Active cards, members without a card, and -- over the period -- cards issued (by
 automatically), reissued, revoked and emailed, public card checks (the daily aggregate)
 and open "photo needs update" requests.
 """
+from datetime import timedelta
+
 from django.utils import timezone
 
-from apps.operations.report_date_ranges import range_days
+from apps.makerspaces.local_time import local_day_bounds, to_local
+from apps.makerspaces.models import Makerspace
+from apps.operations.report_date_ranges import CalendarDateRange, range_days
 from apps.operations.report_member_scope import member_ids, scope_meta
 from apps.operations.report_types import ReportResult
 
 FIELDS = ("metric", "value")
+
+
+def _this_month(makerspace_id, now):
+    """With no dates asked for: from the first of the SPACE's month to now, in its own days."""
+    space = Makerspace.objects.get(pk=makerspace_id)
+    today = to_local(space, now).date()
+    first = today.replace(day=1)
+    bounds = (to_local(space, local_day_bounds(space, first)[0]), to_local(space, now))
+    return CalendarDateRange(bounds, labels=(first, today + timedelta(days=1)))
 
 
 def build_card_issuance(makerspace_id, *, limit=None, date_range=None, now=None, actor=None, grain=None):
@@ -19,7 +32,8 @@ def build_card_issuance(makerspace_id, *, limit=None, date_range=None, now=None,
     from apps.makerspaces.models import MakerspaceMembership, MemberCard
     now = now or timezone.now()
     ids = member_ids(actor, makerspace_id)  # decision 963
-    start, end = window = date_range or (now.replace(day=1, hour=0, minute=0, second=0, microsecond=0), now)
+    window = date_range or _this_month(makerspace_id, now)
+    start, end = window
     first_day, end_day = range_days(window)  # the dates asked for, never the UTC day of a local midnight
     cards = MemberCard.objects.filter(makerspace_id=makerspace_id)
     active = cards.filter(revoked_at__isnull=True, membership__isnull=False)

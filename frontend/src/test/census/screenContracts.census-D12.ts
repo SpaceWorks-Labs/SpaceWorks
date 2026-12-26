@@ -10,6 +10,7 @@ export function pendingCopyFor(row: RouteCase) {
 
 // These are presentation contracts, not error-code substitutions. The wire and
 // real StructuredApiError assertions still run before any sentence is accepted.
+const STATION_REFUSED = "That PIN did not unlock this station. Check it with an organiser. A station also opens only around its event's check-in times.";
 export const SCREEN_COPY: { screen: string; phase: Phase; source: string; text: string }[] = [
   { screen: "PublicEventDetailPage", phase: "empty", source: "features/inventory/PublicEventDetailPage.tsx", text: "This event is no longer available." },
   // AppRoutes.tsx SingleTenantEvent renders PublicEventDetailPage for the configured slug.
@@ -28,6 +29,10 @@ export const SCREEN_COPY: { screen: string; phase: Phase; source: string; text: 
   { screen: "SpaceDisplayPage", phase: "empty", source: "features/spaceDisplay/SpaceDisplayPage.tsx", text: "This screen address is no longer valid. Ask a manager for a new one." },
   { screen: "SpaceDisplayPage", phase: "empty", source: "features/spaceDisplay/SpaceDisplayPage.tsx", text: "In the staff console, open Settings, then Display screens, and enter this code." },
   { screen: "SpaceDisplayPage", phase: "error", source: "features/spaceDisplay/SpaceDisplayPage.tsx", text: "Can't reach the server. Trying again…" },
+  // The door station shows its own sentences only (journeys-leads-2 F6); a refused PIN never says which part was wrong.
+  { screen: "EventCheckInStationPage", phase: "error", source: "features/events/stationRefusals.ts", text: "The station is temporarily unavailable. Try again in a moment." },
+  { screen: "EventCheckInStationPage", phase: "permission", source: "features/events/stationRefusals.ts", text: STATION_REFUSED },
+  { screen: "EventCheckInStationPage", phase: "module", source: "features/events/stationRefusals.ts", text: STATION_REFUSED },
   // presence/views_display.py STATE_DESCRIPTION: unknown, revoked or switched-off screens share one 404.
   { screen: "SpaceDisplayPage", phase: "module", source: "features/spaceDisplay/SpaceDisplayPage.tsx", text: "This screen address is no longer valid. Ask a manager for a new one." },
   { screen: "PrizesPage", phase: "empty", source: "features/events/prizes/MyPrizes.tsx", text: "No prizes yet" },

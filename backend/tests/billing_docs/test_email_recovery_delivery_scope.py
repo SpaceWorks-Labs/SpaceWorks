@@ -18,6 +18,7 @@ from tests.billing_docs.test_r2_email import document_ledger_snapshot, issue_mai
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself switches the space's mail off during the send.")
 @pytest.mark.parametrize("switch", ["email", "billing.documents"])
 @pytest.mark.parametrize("boundary", ["resolution", "smtp_prepare"])
 def test_reserved_document_leg_skip_is_terminal_and_unique_channel_blocks_fresh_attempt(
@@ -69,6 +70,7 @@ def test_reserved_document_leg_skip_is_terminal_and_unique_channel_blocks_fresh_
     assert document_ledger_snapshot(document) == original
 
 
+@pytest.mark.allow_unadmitted_write(reason="The test itself switches the space's mail off during the send.")
 @pytest.mark.parametrize("switch", ["email", "billing.documents"])
 def test_0120_reserved_then_disabled_email_leg_stays_skipped_on_explicit_reemit(
         document, document_mail, lane, switch, django_capture_on_commit_callbacks, mailoutbox):

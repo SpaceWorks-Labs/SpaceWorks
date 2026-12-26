@@ -11,6 +11,7 @@ from rest_framework.exceptions import APIException, ValidationError
 
 from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
+from apps.tenant_migration.gate_runtime import boundary_tenant_write
 
 from .holders import spec_for
 from .models import CardJob
@@ -90,18 +91,24 @@ def accept(actor, kind, card, job):
     transaction.on_commit(lambda: _delete_consumed_candidate(job.pk, key), robust=True)
 
 
-@transaction.atomic
 def _delete_consumed_candidate(job_id, key):
+    """Storage runs with no lock: the candidate is already marked consumed, so nothing else can take it, and a
+    repeated delete is harmless. A crash or a storage failure leaves result_key for the expired-job sweep."""
     rows = CardJob.objects.filter(pk=job_id, result_key=key, params__candidate_consumed=True)
-    job = lock_audited_rows(rows, role="write").first()
-    if job is None:
+    space_id = rows.values_list("makerspace_id", flat=True).first()
+    if space_id is None:
         return
-    try:
-        delete(key)
-    except StorageUnavailable:
-        return  # The expired-job sweep still owns this object.
-    job.result_key, job.result_size = "", 0
-    job.save(update_fields=["result_key", "result_size"])
+    # The boundary checks the space's gate and holds it through the delete, with no row lock.
+    with boundary_tenant_write(space_id):
+        try:
+            delete(key)
+        except StorageUnavailable:
+            return  # The expired-job sweep still owns this object.
+        with transaction.atomic():
+            job = lock_audited_rows(rows, role="write").first()
+            if job is not None:
+                job.result_key, job.result_size = "", 0
+                job.save(update_fields=["result_key", "result_size"])
 
 
 @transaction.atomic
@@ -109,7 +116,8 @@ def discard(actor, job):
     lock_makerspaces((job.makerspace_id,), role="write")
     job = CardJob.objects.select_for_update().get(pk=job.pk)
     key = _candidate(job)
-    delete(key)
-    CardJob.objects.filter(pk=job.pk).update(result_key="", result_size=0)
+    job.params = {**job.params, "candidate_consumed": True}
+    job.save(update_fields=["params"])
     audit.record(actor, "card.photo_cleanup_discarded", makerspace=job.makerspace, target=job,
                  meta={"job_id": job.pk, "holder_kind": job.scope})
+    transaction.on_commit(lambda: _delete_consumed_candidate(job.pk, key), robust=True)

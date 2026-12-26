@@ -11,7 +11,7 @@ from apps.devices.models import AdapterAccessLog, AdapterUsageLog, Device, Label
 from apps.devices.principal import DevicePrincipal
 from apps.devices.services_commands import acknowledge, lease_command
 from apps.devices.services_label_commands import create_label_command
-from tests.census.effects_census_D02 import effects, unchanged
+from tests.census.effects_census_D02 import effects, fresh_nonce, unchanged
 from tests.census.fixtures_census_D02 import no_network  # noqa: F401
 from tests.census.test_adapter_acks_census_D02 import (
     _hide_wider_claim, _live_adapter_session, _offline, _replace_binding, _reported, _usage,
@@ -197,7 +197,7 @@ def test_malformed_report_cannot_distinguish_a_wider_reservation(entry):
             "offline-removed-binding": _offline_report, "offline-rotated": lambda: _offline_report(rotate=True),
         }[entry]
         submit, reserved, field, code = factory()
-    _assert_malformed_pair(submit, reserved, unused, field, code)
+    _assert_malformed_pair(submit, reserved, unused, field, code, recorded=entry == "integration-terminal")
     before = effects(signed=True)
     refused = submit(reserved, False)
     expected = {
@@ -216,21 +216,37 @@ def _error_code(response, field):
     return (response.data if field is None else response.data[field])[0].code
 
 
-def _assert_malformed_pair(submit, reserved, unused, field, code):
-    return _assert_error_pair(submit, reserved, unused, field, code, 400)
+def _assert_malformed_pair(submit, reserved, unused, field, code, *, recorded=False):
+    return _assert_error_pair(submit, reserved, unused, field, code, 400, recorded=recorded)
 
 
-def _assert_error_pair(submit, reserved, unused, field, code, status):
-    results = []
+def _wrote_nothing(before, audits, *, recorded):
+    """Nothing changed; `recorded`: the agent's refused report left its one refusal record and nothing else."""
+    if not recorded:
+        assert AuditLog.objects.count() == audits
+        unchanged(before, signed=True)
+        return None
+    after = effects(signed=True)
+    fresh_nonce(before, after)
+    assert {label for label in before.keys() | after.keys() if before.get(label) != after.get(label)} == {"audit.AuditLog"}
+    assert after.callbacks == before.callbacks
+    assert AuditLog.objects.count() == audits + 1
+    row = AuditLog.objects.latest("pk")
+    assert row.action == "machine_service.agent_report_refused"
+    return row.meta
+
+
+def _assert_error_pair(submit, reserved, unused, field, code, status, *, recorded=False):
+    results, records = [], []
     for key in (unused, reserved):
         before = effects(signed=True)
         audits = AuditLog.objects.count()
         refused = submit(key, True)
         assert (refused.status_code, _error_code(refused, field)) == (status, code)
-        assert AuditLog.objects.count() == audits
-        unchanged(before, signed=True)
+        records.append(_wrote_nothing(before, audits, recorded=recorded))
         results.append(refused.content)
     assert results[0] == results[1]
+    assert records[0] == records[1]  # the record cannot tell a reserved key from an unused one either
     return results[0]
 
 
@@ -242,10 +258,10 @@ def test_uniqueness_recovery_validates_before_concealing_an_out_of_scope_receipt
 
     factories = {"label": _label_result, "usage": _usage_report, "offline": _offline_report}
     submit, reserved, field, code = factories[entry]() if entry in factories else _printer_report(entry)
-    before = effects(signed=True)
+    before, audits = effects(signed=True), AuditLog.objects.count()
     ordinary = submit(str(uuid4()), True)
     assert (ordinary.status_code, _error_code(ordinary, field)) == (400, code)
-    unchanged(before, signed=True)
+    _wrote_nothing(before, audits, recorded=entry == "integration-terminal")
 
     # Simulate a body that reached the insert after an earlier valid read. The real
     # constraint rolls back the attempt, and recovery sees the original invalid body.
@@ -307,8 +323,7 @@ def test_uniqueness_recovery_validates_before_concealing_an_out_of_scope_receipt
     recovered = submit(reserved, True)
     assert (recovered.status_code, _error_code(recovered, field), recovered.content) == (400, code, ordinary.content)
     assert len(validations) == 2
-    assert AuditLog.objects.count() == audits
-    unchanged(before, signed=True)
+    _wrote_nothing(before, audits, recorded=entry.startswith("integration-"))
 
 
 def test_nonce_from_a_previous_credential_cannot_change_malformed_report_response():
@@ -367,15 +382,16 @@ def test_offline_decisions_repeat_within_one_batch_after_credential_rotation():
     unchanged(before, signed=True)
 
 
-def _assert_refusal_pair(submit, target, absent, status=404, code="not_found", *, field="code"):
-    responses = []
+def _assert_refusal_pair(submit, target, absent, status=404, code="not_found", *, field="code", recorded=False):
+    responses, records = [], []
     for pk in (absent, target):
-        before = effects(signed=True)
+        before, audits = effects(signed=True), AuditLog.objects.count()
         response = submit(pk)
         assert (response.status_code, _error_code(response, field)) == (status, code)
-        unchanged(before, signed=True)
+        records.append(_wrote_nothing(before, audits, recorded=recorded))
         responses.append(response.content)
     assert responses[0] == responses[1]
+    assert records[0] == records[1]
 
 
 def test_invalid_integration_start_cannot_disclose_another_adapters_live_dispatch():
@@ -465,10 +481,10 @@ def test_integration_terminal_report_conceals_a_stale_run_on_the_same_request():
         return send({**body, "external_job_id": run})
 
     # 4b226822e services_integration_reports.py:141-148 returns this code for a missing run.
-    _assert_refusal_pair(submit, "run-old", "run-missing", 409, "job_not_reported_started")
+    _assert_refusal_pair(submit, "run-old", "run-missing", 409, "job_not_reported_started", recorded=True)
     current = submit("run-new")
     assert (current.status_code, current.data.get("code"), current.data["state"]) == (200, None, "needs_review")
-    _assert_refusal_pair(submit, "run-old", "run-missing", 409, "job_not_reported_started")
+    _assert_refusal_pair(submit, "run-old", "run-missing", 409, "job_not_reported_started", recorded=True)
 
 
 def test_label_without_its_own_live_binding_matches_missing_after_validation():
@@ -594,7 +610,8 @@ def test_unstorable_report_text_has_the_same_field_error_for_every_key_and_after
     assert json.loads(ordinary)["errors"] == [f"{path}: null_characters_not_allowed"]
 
     bodies, collisions = [], []
-    original_check = service.check_storable
+    hook = "check_storage_envelope" if model is AdapterAccessLog else "check_storable"  # what reads the whole body first
+    original_check = getattr(service, hook)
 
     def track_body(schema, data, **kwargs):
         bodies.append(data)
@@ -611,7 +628,7 @@ def test_unstorable_report_text_has_the_same_field_error_for_every_key_and_after
 
         return wrapped
 
-    monkeypatch.setattr(service, "check_storable", track_body)
+    monkeypatch.setattr(service, hook, track_body)
     if model is AdapterAccessLog:
         monkeypatch.setattr(QuerySet, "create", corrupt_on_collision(QuerySet.create))
     else:

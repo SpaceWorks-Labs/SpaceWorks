@@ -22,6 +22,7 @@ from tests.census.assertions_census_D07 import (
 from tests.census.inventory_census_D07 import (
     BACKEND, MISSING, answer, clients_for, kwargs_for, operations, send,
 )
+from tests.census.adapters import d07_round10_controls as round10
 from tests.census.source_census_D07 import source_trees
 from tests.fixed_roles.helpers import staff_account
 from tests.fixed_roles.test_role_access_matrix import IMPLIED_FOR, STORED
@@ -150,6 +151,11 @@ def test_staff_operations_enforce_their_action_for_every_role(op, role, transpor
     if op.cls.__module__.startswith("apps.managed_hosting."):
         settings.MANAGED_PLANS_ENABLED = True
     allowed = ROLE_HTTP_CASES[op.key] in STORED[role.slug] | IMPLIED_FOR.get(role.slug, set())
+    if (op.bare_name, op.method) == ("platform-tenant-report-download", "POST"):
+        # Its credential is a one-use form ticket (a JSON post is 415 for everyone), so the role is proved with one.
+        world = SimpleNamespace(transports=related_world.clients)
+        round10.assert_aggregate_download_refused(op, world, (role,), transport)
+        return
     before = domain_audit_count()
     with no_domain_writes(route_name=op.bare_name):
         response = send(related_world.clients[role.slug][transport], op, tenant=related_world.home.pk,

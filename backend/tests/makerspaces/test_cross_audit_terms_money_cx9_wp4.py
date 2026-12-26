@@ -52,7 +52,7 @@ def test_term_start_records_exact_frozen_currency_amount_once_or_stays_free(curr
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])
 @pytest.mark.parametrize("state", ["restricted", "suspended"])
 @pytest.mark.parametrize("membership_on", [False, True])
-def test_restricted_payer_keeps_only_own_debt_with_membership_off_but_revocation_refuses(native, state, membership_on):
+def test_restricted_payer_keeps_only_own_debt_with_membership_off_and_after_revocation(native, state, membership_on):
     from apps.accounts.models import User
     from apps.makerspaces.models import MakerspaceMembership
     from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
@@ -77,9 +77,13 @@ def test_restricted_payer_keeps_only_own_debt_with_membership_off_but_revocation
     assert response.status_code == 200
     assert [(row["id"], row["amount"]) for row in response.data] == [(debt.pk, "12.50")]
     MakerspaceMembership.objects.filter(pk=membership.pk).update(status="revoked")
+    # Decision 2382: the debt outlives the membership. A removed member reads their own charge and nothing
+    # else; every other member page asks for an active membership.
     with no_domain_writes():
-        refused = client.get(url)
-    assert refused.status_code == 403
-    assert refused.data["code"] == "permission_denied"
+        former = client.get(url)
+        elsewhere = client.get(f"/api/v1/member/makerspaces/{space.pk}/activity")
+    assert former.status_code == 200
+    assert [(row["id"], row["amount"]) for row in former.data] == [(debt.pk, "12.50")]
+    assert elsewhere.status_code in {403, 404}
     assert list(Payment.objects.order_by("pk").values()) == before
     assert AuditLog.objects.count() == audits

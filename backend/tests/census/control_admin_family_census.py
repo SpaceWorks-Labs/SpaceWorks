@@ -191,6 +191,8 @@ def status_mutations(func):
     for node in ast.walk(tree):
         targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(
             node, ast.AugAssign) else []
+        targets = [inner for target in targets
+                   for inner in (target.elts if isinstance(target, ast.Tuple) else [target])]  # `a.x, a.y = ...`
         found += [f"line {node.lineno}: .{t.attr} = ..." for t in targets
                   if isinstance(t, ast.Attribute) and t.attr in STATUS_NAMES]
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "update":

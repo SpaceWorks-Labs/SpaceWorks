@@ -9,7 +9,7 @@ broadcasts (each has its own recovery), and the free profile (its tick drains pe
 """
 import logging
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.db import transaction
 from django.db.models import Q
@@ -27,9 +27,10 @@ STALE_AFTER = timedelta(minutes=20)  # longer than a sealed code lives and than 
 NOT_SENT_IN_TIME = "delivery_not_sent_in_time"
 MAIL_LIMIT = timedelta(hours=24)
 SHORT_LIMIT = timedelta(hours=6)  # room messages and reminders speak about now
-INVITE_LIMIT = timedelta(days=7)  # the card, ticket or invitation is checked again before it goes
+LASTING_LIMIT = timedelta(days=7)  # still true later; the source checks again before it goes
 INVITES = frozenset({"id_programmes.invite", "events.ticket_claim", "event_invitation"})
 OWN_RECOVERY = "notification.envelope"
+SECURITY = "accounts.security_alert"  # its own recovery mints a new link; the sweep only closes what that left behind
 SCAN_FACTOR = 20  # rows examined per row handled: a paused space's refused rows do not hold up the rest
 
 
@@ -45,11 +46,20 @@ def too_late(log, now=None):
     if isinstance(log, EmailLog):
         if not has_retry_content(log):
             return True
-        limit = (INVITE_LIMIT if log.source_kind in INVITES
-                 else SHORT_LIMIT if "reminder" in log.event else MAIL_LIMIT)
+        limit = SHORT_LIMIT if "reminder" in log.event else LASTING_LIMIT if _stays_true(log, now) else MAIL_LIMIT
     else:
         limit = SHORT_LIMIT
     return log.created_at < (now or timezone.now()) - limit
+
+
+def _stays_true(log, now=None):
+    """An invitation, a receipt or invoice, an account or billing notice, or news of a date still ahead."""
+    if log.source_kind in INVITES or log.event == "document_issued" or "receipt_id" in log.source_metadata:
+        return True
+    try:
+        return datetime.fromisoformat(log.source_metadata["starts_at"]) > (now or timezone.now())
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def _rows(model, now):
@@ -57,7 +67,8 @@ def _rows(model, now):
         error__startswith="deferred:")
     if model is EmailLog:
         rows = rows.filter(Q(email_retry_at=None) | Q(email_retry_at__lte=now)).exclude(
-            source_kind__in=[OWN_RECOVERY, *ADAPTERS])
+            source_kind__in=[OWN_RECOVERY, *ADAPTERS]).exclude(
+            source_kind=SECURITY, created_at__gte=now - MAIL_LIMIT)
     return rows.order_by("updated_at", "pk")
 
 
@@ -97,6 +108,20 @@ def send_again(log):
     return True
 
 
+def _tell(closed):
+    """One staff alert per space and pass. Rows from before the update that brought this outbox raise none."""
+    from apps.operations.notifications_p2_alerts import notify_not_sent
+
+    from .notification_cutover import state
+
+    since, spaces = state().activated_at, {}
+    for log in closed:
+        if log.makerspace_id and log.event != "email.failed" and since and log.created_at >= since:
+            spaces.setdefault(log.makerspace_id, []).append(log)
+    for logs in spaces.values():
+        notify_not_sent(logs[0], len(logs))
+
+
 def recover(limit=100):
     """Send or close up to ``limit`` waiting rows of each kind. -> {"sent", "closed", "refused"}"""
     from apps.operations.cloud_jobs import bounded
@@ -108,28 +133,33 @@ def recover(limit=100):
     counts = {"sent": 0, "closed": 0, "refused": 0}
     if free_profile() or not sending_allowed():
         return counts
-    now, reasons = timezone.now(), Counter()
-    for model in (EmailLog, NotificationDeliveryLog):
-        handled = 0
-        ids = list(_rows(model, now).values_list("pk", flat=True)[:limit * SCAN_FACTOR])
-        for pk in bounded.items(ids):
-            if handled >= limit:
-                break
-            log = model.objects.filter(pk=pk).first()
-            if log is None or not is_stale(log):
-                continue
-            late = too_late(log, now)
-            try:
-                done = close(log) if late else send_again(log)
-            except (BudgetExpired, GuardLost):
-                raise
-            except Exception as exc:  # a paused space or a refusing source: the next run asks again
-                counts["refused"] += 1
-                reasons[type(exc).__name__] += 1
-                continue
-            if done:
-                handled += 1
-                counts["closed" if late else "sent"] += 1
+    now, reasons, closed = timezone.now(), Counter(), []
+    try:
+        for model in (EmailLog, NotificationDeliveryLog):
+            handled = 0
+            ids = list(_rows(model, now).values_list("pk", flat=True)[:limit * SCAN_FACTOR])
+            for pk in bounded.items(ids):
+                if handled >= limit:
+                    break
+                log = model.objects.filter(pk=pk).first()
+                if log is None or not is_stale(log):
+                    continue
+                late = too_late(log, now)
+                try:
+                    done = close(log) if late else send_again(log)
+                except (BudgetExpired, GuardLost):
+                    raise
+                except Exception as exc:  # a paused space or a refusing source: the next run asks again
+                    counts["refused"] += 1
+                    reasons[type(exc).__name__] += 1
+                    continue
+                if done:
+                    handled += 1
+                    counts["closed" if late else "sent"] += 1
+                    if late and model is EmailLog:
+                        closed.append(log)
+    finally:  # a stopped pass still tells about the rows it closed
+        _tell(closed)
     if reasons:
         logger.warning("stale_delivery_refused", extra={"failure_types": dict(reasons)})
     return counts

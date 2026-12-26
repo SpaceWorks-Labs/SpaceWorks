@@ -43,6 +43,12 @@ def _outcome(log):
     return "held"
 
 
+def _never_left(log):
+    """Its process stopped before the send: every sender marks the row before it calls the provider."""
+    from apps.integrations.stale_pending import NOT_SENT_IN_TIME
+    return log is not None and not log.attempts and (log.status == "pending" or log.error == NOT_SENT_IN_TIME)
+
+
 def _log(row):
     from apps.integrations.models import EmailLog
     return EmailLog.objects.filter(source_kind=SOURCE, source_id=str(row.pk),
@@ -122,7 +128,8 @@ def recover(limit=100):
             if row is None:
                 continue
             if row.delivery_state == "sending" and (row.delivery_retry_at is None or row.delivery_retry_at <= now):
-                _finish(row, _outcome(_log(row)))
+                log = _log(row)
+                _finish(row, "retry" if _never_left(log) else _outcome(log))
         deliver(pk)
     return len(ids)
 

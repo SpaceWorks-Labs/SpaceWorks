@@ -84,9 +84,11 @@ flowchart LR
    Ordinary mail and room messages (`EmailLog`, `NotificationDeliveryLog`) have the same recovery in
    `stale_pending.py`. A row is marked `sending` before any provider call, so one still `pending` after
    20 minutes never left. Every ten minutes the sweeper queues it again through the ordinary claim, and
-   `flush_email_outbox` does the same. A row past its age limit (6 hours for reminders and room messages, 24 hours for
-   other mail, 7 days for invitations and tickets), or a code or link that was never stored, is closed as `failed`
-   with `delivery_not_sent_in_time` instead.
+   `flush_email_outbox` does the same. A row past its age limit is closed as `failed` with
+   `delivery_not_sent_in_time`. So is a code or link that was never stored. The limits are 6 hours for reminders and
+   room messages, and 24 hours for other mail. Mail that stays true may go out for 7 days: invitations, receipts and invoices,
+   account and billing notices, and booking news while the booking is still ahead. Staff get one summary alert per
+   space and pass, except for rows from before the canonical outbox was activated. Security alerts keep their own recovery.
 6. **Copy.** Subjects and bodies are rendered in the recipient's language. They come from:
    - the template registry (`email_templates_registry*.py`), which each space can edit;
    - the chat templates (`chat_templates_catalog`);

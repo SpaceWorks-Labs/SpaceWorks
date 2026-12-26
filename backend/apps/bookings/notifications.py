@@ -195,7 +195,8 @@ def notify_booking_status(booking, event, *, sync=False):
                                     text_body=member["text"], html_body=member["html"],
                                     audience="requester", stream="bookings",
                                     source_kind="bookings.guest_mailbox", source_id=live.pk,
-                                    source_metadata={"revision": str(live.calendar_sequence), "status": live.status}),)
+                                    source_metadata={"revision": str(live.calendar_sequence), "status": live.status,
+                                                     "starts_at": live.starts_at.isoformat()}),)
         # `text` is the STAFF summary: chat rooms are a staff surface.
         return LifecyclePayload(text=staff["text"], emails=emails, context=context, scope=scope,
                                 source={"source_kind": LIFECYCLE_SOURCE, "source_id": str(row.pk),

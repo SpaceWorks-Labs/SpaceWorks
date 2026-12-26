@@ -69,7 +69,13 @@ def waiting(monkeypatch):
     from apps.integrations import notification_cutover
     from apps.integrations.mail_providers import budget_config
 
-    rows, calls = {EmailLog: _Rows(), NotificationDeliveryLog: _Rows()}, SimpleNamespace(sent=[], closed=[])
+    from apps.operations import notifications_p2_alerts
+
+    rows, calls = {EmailLog: _Rows(), NotificationDeliveryLog: _Rows()}, SimpleNamespace(sent=[], closed=[], told=[])
+    monkeypatch.setattr(notification_cutover, "state",
+                        lambda: SimpleNamespace(activated_at=timezone.now() - 30 * 24 * HOUR))
+    monkeypatch.setattr(notifications_p2_alerts, "notify_not_sent",
+                        lambda log, count: calls.told.append((log.makerspace_id, log.pk, count)))
     monkeypatch.setattr(budget_config, "free_profile", lambda: False)
     monkeypatch.setattr(notification_cutover, "sending_allowed", lambda: True)
     monkeypatch.setattr(stale_pending, "_rows", lambda model, now: rows[model])
@@ -126,3 +132,76 @@ def test_a_chat_row_gets_a_new_token_and_the_ordinary_task(monkeypatch):
     assert sent == [7] and row.lease_token != "old" and "lease_token" in saved[0]
     monkeypatch.setattr(stale_pending, "_locked", lambda log: None)  # another worker took it meanwhile
     assert not stale_pending.send_again(row) and sent == [7]
+
+
+DAY = 24 * HOUR
+
+
+def _starts(ahead):
+    return {"source_metadata": {"starts_at": (timezone.now() + ahead).isoformat()}}
+
+
+@pytest.mark.parametrize("values,days,late", [
+    ({"event": "document_issued"}, 6, False), ({"event": "document_issued"}, 8, True),
+    ({"source_metadata": {"receipt_id": 1}}, 6, False),
+    ({"event": "confirmed", **_starts(DAY)}, 6, False),
+    ({"event": "confirmed", **_starts(-HOUR)}, 2, True),
+    ({"event": "reminder", **_starts(DAY)}, 1, True),
+    ({"event": "confirmed", "source_metadata": {"starts_at": "soon"}}, 2, True),
+])
+def test_mail_that_stays_true_may_go_for_seven_days(values, days, late):
+    assert stale_pending.too_late(_row(age=days * DAY, **values)) is late
+
+
+def test_staff_get_one_summary_per_space_and_none_for_rows_from_before_the_update(waiting):
+    rows, calls = waiting
+    rows[EmailLog] += [_row(pk=1, makerspace_id=4, age=9 * DAY), _row(pk=2, makerspace_id=4, age=9 * DAY),
+                       _row(pk=3, makerspace_id=5, age=9 * DAY), _row(pk=4, makerspace_id=5, age=40 * DAY),
+                       _row(pk=5, age=9 * DAY), _row(pk=6, makerspace_id=6, event="email.failed", age=9 * DAY),
+                       _row(pk=7, makerspace_id=7)]
+    assert stale_pending.recover()["closed"] == 6
+    assert calls.told == [(4, 1, 2), (5, 3, 1)]
+
+
+def test_a_stopped_pass_still_tells_about_what_it_closed(waiting, monkeypatch):
+    from apps.operations.cloud_jobs.contracts import BudgetExpired
+
+    rows, calls = waiting
+    rows[EmailLog] += [_row(pk=1, makerspace_id=4, age=9 * DAY), _row(pk=2, makerspace_id=4)]
+
+    def stop(log):
+        raise BudgetExpired
+
+    monkeypatch.setattr(stale_pending, "send_again", stop)
+    with pytest.raises(BudgetExpired):
+        stale_pending.recover()
+    assert calls.told == [(4, 1, 1)]
+
+
+@pytest.mark.parametrize("attempts,error,reason,eligible", [
+    (0, stale_pending.NOT_SENT_IN_TIME, "not_sent", True),
+    (0, stale_pending.NOT_SENT_IN_TIME, "first_failure", False),
+    (1, "smtp down", "first_failure", True),
+    (0, "smtp down", "first_failure", False),
+])
+def test_the_alert_of_a_closed_row_is_still_valid_when_it_is_sent(monkeypatch, attempts, error, reason, eligible):
+    from apps.operations import notifications_p2_alerts as alerts
+
+    row = _row(pk=9, attempts=attempts, error=error)
+    row.status = "failed"
+    monkeypatch.setattr(alerts, "scoped", lambda model, space: SimpleNamespace(
+        filter=lambda pk: SimpleNamespace(first=lambda: row)))
+    envelope = SimpleNamespace(makerspace_id=4, source_id=9, audience="staff", event="email.failed",
+                               revision=alerts.revision(9, reason))
+    assert alerts.failure_eligible(envelope) is eligible
+
+
+@pytest.mark.parametrize("status,attempts,error,never", [
+    ("pending", 0, "", True), ("failed", 0, stale_pending.NOT_SENT_IN_TIME, True),
+    ("sending", 0, "", False), ("failed", 1, "timeout", False)])
+def test_a_security_alert_that_never_left_is_tried_again(status, attempts, error, never):
+    from apps.accounts.security_alert_delivery import _never_left
+
+    row = _row(attempts=attempts, error=error)
+    row.status = status
+    assert _never_left(row) is never and not _never_left(None)

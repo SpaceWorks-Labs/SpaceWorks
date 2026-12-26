@@ -83,9 +83,12 @@ def notify_owner(envelope):
         if existing:
             return existing
         content = render(envelope)
+        starts_at = rbac.scope_notification_policy(Booking.objects.all(), makerspace_id=envelope.makerspace_id,
+            field="space__makerspace_id").filter(pk=envelope.source_id).values_list("starts_at", flat=True).first()
         return dispatch_email(makerspace=envelope.makerspace, to_email=envelope.recipient.email,
             recipient_id=envelope.recipient_id, feature=envelope.feature, stream=envelope.stream,
             event=envelope.event, audience="requester", source_kind=KIND, source_id=envelope.pk,
+            source_metadata={"starts_at": starts_at.isoformat()} if starts_at else {},  # how late it may still go
             subject=content["subject"], text_body=content["text"], html_body=content.get("html", ""))
 
 

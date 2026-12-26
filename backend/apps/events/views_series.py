@@ -25,6 +25,7 @@ from apps.events.serializers_series import (
 from apps.events import event_authority
 from apps.events.event_permissions import EDIT_DETAILS, PUBLISH_SCHEDULE, VIEW
 from apps.events import services_series
+from apps.events.views_admin_event_detail import _annotate_registration_counts
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
@@ -167,7 +168,12 @@ class EventSeriesOccurrenceListView(APIView):
     @extend_schema(summary="List event series occurrences", tags=["Admin event series"], request=None, responses={200: EventListResponseSerializer, **SERIES_ERRORS})
     def get(self, request, pk):
         series = manageable_series(request.user, pk, VIEW)
-        queryset = Event.objects.filter(series=series).select_related("series").order_by("starts_at", "pk")
+        # Counts, hosts and organizers come with the page, as on the other event lists: never one query per date.
+        queryset = _annotate_registration_counts(Event.objects.filter(series=series)).select_related(
+            "makerspace__payment_settings", "series",
+        ).prefetch_related(
+            "organizers__organization", "audience_organizations__organization",
+        ).order_by("starts_at", "pk")
         paginator = _Pagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
         context = event_list_context(request, page)

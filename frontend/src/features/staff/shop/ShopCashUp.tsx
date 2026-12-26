@@ -8,6 +8,7 @@ import { shopMoney } from "../../shop/shopApi";
 import { fetchSettings, staffShopError, staffShopKeys, validShopAmount } from "./staffShopApi";
 import { closeCash, confirmCash, listCashSessions, openCash, type ShopCashSession } from "./staffShopOrdersApi";
 import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 function varianceText(session: ShopCashSession) {
   const value = Number(session.variance ?? 0);
@@ -23,6 +24,7 @@ export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLea
   const [float, setFloat] = useState("");
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedForm([float, counted, note]);
   const [finished, setFinished] = useState<ShopCashSession | null>(null);
   const query = useQuery({ queryKey: staffShopKeys.cash(makerspaceId), queryFn: () => listCashSessions(makerspaceId) });
   // A drawer waiting for its second check blocks nobody (decision 2147): a new one can be opened beside it.

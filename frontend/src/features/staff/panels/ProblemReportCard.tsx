@@ -8,12 +8,14 @@ import type { Makerspace } from "./shared";
 import { OUTCOME_OPTIONS, type ProblemReport, type TriageOutcome } from "./AccountabilityTypes";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isStaleLendingConflict, lendingRefusalText } from "../lendingRefusals";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 export function ProblemReportCard({ row, makerspace, onTriaged }: { row: ProblemReport; makerspace: Makerspace; onTriaged: () => void }) {
   const [outcome, setOutcome] = useState<TriageOutcome | null>(null);
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [note, setNote] = useState("");
+  const sent = useUnsavedForm([outcome, quantities, note]);
   const actionable = outcome !== null && outcome !== "no_issue";
   const resolutions = actionable
     ? row.items
@@ -68,7 +70,7 @@ export function ProblemReportCard({ row, makerspace, onTriaged }: { row: Problem
       <div className="flex flex-wrap items-center justify-between gap-3">
         {triage.error ? <p role="alert" className="text-sm text-danger">{lendingRefusalText(triage.error)}</p> : <span />}
         <button className="desk-button-primary" type="button" disabled={outcome === null || triage.isPending || (actionable && resolutions.length === 0)}
-          onClick={() => { if (outcome !== null) triage.mutate(outcome); }}>
+          onClick={() => { if (outcome !== null) triage.mutate(outcome, { onSuccess: sent }); }}>
           {triage.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save triage`}
         </button>
       </div>

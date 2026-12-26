@@ -6,6 +6,7 @@ import { actionErrorText } from "../platformSpaces/ActionDialog";
 import { useSaveNativeApp, type NativeApp, type NativeAppBody } from "./nativeAppsApi";
 import { fieldError } from "./parityRequest";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 const EMPTY: NativeAppBody = { makerspace: null, app_id: "", platform: "android", environment: "production", verifier_config_key: "",
   signing_identities: [], min_supported_version: null, status: "pending" };
@@ -18,6 +19,7 @@ export function NativeAppForm({ row, onDone }: { row?: NativeApp; onDone?: () =>
     environment: row.environment, verifier_config_key: row.verifier_config_key, signing_identities: row.signing_identities,
     min_supported_version: row.min_supported_version, status: row.status } : EMPTY);
   const [signers, setSigners] = useState((row?.signing_identities ?? []).join("\n"));
+  useUnsavedForm([form, signers]);
   const set = <K extends keyof NativeAppBody>(name: K, value: NativeAppBody[K]) => setForm(current => ({ ...current, [name]: value }));
   const valid = form.app_id.trim() && form.verifier_config_key.trim() && signers.trim();
   const general = save.error && !FIELDS.some(name => fieldError(save.error, name)) ? actionErrorText(save.error) : "";

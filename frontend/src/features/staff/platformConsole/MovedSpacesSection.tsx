@@ -14,6 +14,7 @@ import {
   getMoveReceipt, recoverSource, spaceMovesPath, tenantMigrationKeys, type ReceiptEnvelope, type SpaceMove,
 } from "../tenantMigrationApi";
 import { abortReceiptWords, ErrorText, parseReceipt, ReceiptOutput } from "../tenantMigrationUi";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /**
  * Data & recovery › Moved spaces: the way back to a move once its space has left the console (screens-01b F1).
@@ -36,6 +37,7 @@ function MovedSpaceCard({ move }: { move: SpaceMove }) {
   const { id, name } = move.makerspace;
   const client = useQueryClient();
   const [abortText, setAbortText] = useState("");
+  useUnsavedWork(Boolean(abortText.trim()) && !move.reopened_at);
   const [confirm, confirmation] = useMigrationConfirmation();
   const abortReceipt = parseReceipt(abortText);
   const words = abortReceiptWords();

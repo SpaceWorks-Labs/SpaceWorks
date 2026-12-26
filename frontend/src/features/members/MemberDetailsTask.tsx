@@ -12,6 +12,7 @@ import type { Answers, FieldErrors } from "../forms/types";
 import { detailsKey, saveDetails, type MemberDetailsStatus } from "./memberDetailsApi";
 import { renewalKey } from "./memberRenewalApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { filledOnly, useUnsavedForm } from "../../lib/unsavedWork";
 
 /**
  * The "complete your details" task: the space's CURRENT join form, pre-filled with what is already on file. The
@@ -21,6 +22,7 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 export function MemberDetailsTask({ makerspaceId, status, onDone }: { makerspaceId: number; status: MemberDetailsStatus; onDone?: () => void }) {
   const client = useQueryClient();
   const [answers, setAnswers] = useState<CustomAnswers>(() => status.answers as CustomAnswers);
+  const sent = useUnsavedForm(filledOnly(answers));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const send = useMutation({
     mutationFn: () => saveDetails(makerspaceId, answers),
@@ -39,7 +41,7 @@ export function MemberDetailsTask({ makerspaceId, status, onDone }: { makerspace
     if (send.isPending) return;
     const found = validateCustomAnswers(status.application_schema, answers);
     setErrors(found);
-    if (!Object.keys(found).length) send.mutate();
+    if (!Object.keys(found).length) send.mutate(undefined, { onSuccess: sent });
   };
   return <form className="grid gap-3" aria-label={t`Complete your details`} onSubmit={(event) => { event.preventDefault(); submit(); }}>
     {status.blocking ? <LiveStatus className="text-sm font-semibold text-ink">{t`This makerspace needs these details before you carry on.`}</LiveStatus> : null}

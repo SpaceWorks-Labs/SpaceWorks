@@ -23,6 +23,7 @@ import { isRetryable } from "../../lib/api/errors";
 import { prefersReducedMotion } from "../../lib/motion";
 import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
 import { useForgetMissingPrint, usePrintTracking } from "./usePrintTracking";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 export function PublicPrintRequestPage() {
   const queryClient = useQueryClient();
@@ -33,6 +34,7 @@ export function PublicPrintRequestPage() {
   const [form, setForm] = useState<FormState>(initialForm);
   const [modelFiles, setModelFiles] = useState<File[]>([]);
   const [screenshotFiles, setScreenshotFiles] = useState<File[]>([]);
+  useUnsavedForm([form, modelFiles.map(file => file.name), screenshotFiles.map(file => file.name)]);
   const [uploadProgress, setUploadProgress] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const tracking = usePrintTracking(makerspaceSlug);

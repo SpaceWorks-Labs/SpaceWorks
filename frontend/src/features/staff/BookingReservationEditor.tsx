@@ -12,6 +12,7 @@ import { bookingEditBlockedReason, bookingEditRefusalText } from "./bookingEditC
 import { ErrorText } from "../../components/ui";
 import { changedConfirmation, StaffPriceConfirmation } from "./StaffPriceConfirmation";
 import type { StaffBookingQuote } from "./staffBookingApi";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const isBlank = (value: unknown): boolean => value === undefined || value === null || value === ""
   || typeof value === "object" && Object.values(value).every(isBlank);
@@ -42,6 +43,7 @@ export function BookingReservationEditor({ space, booking }: { space: BookableSp
   const noteChanged = note !== booking.note;
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  useUnsavedWork(open === "details" ? noteChanged || answersChanged : open === "time" && Boolean(start || end));
   // The new time is typed on the space's clock, whatever the browser's zone (decision 2306).
   const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const [errors, setErrors] = useState<Record<string, string>>({});

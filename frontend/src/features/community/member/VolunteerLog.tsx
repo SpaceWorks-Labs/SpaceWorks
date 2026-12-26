@@ -12,6 +12,7 @@ import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityMemberApi } from "../api";
 import { creditLabel, creditStatusLabel, entryStatusLabel, hoursLabel } from "../labels";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 /** The credits as a locale list ("2 free days and $5.00 off"), named in one message (line-web-02-r2 F7, P1-F12). */
 function creditsWaitingText(labels: string[]) {
@@ -23,6 +24,7 @@ function creditsWaitingText(labels: string[]) {
 export function VolunteerLog({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [form, setForm] = useState({ minutes: "", day: "", description: "" });
+  useUnsavedForm(form);
   const hours = useQuery({ queryKey: communityKeys.myHours(makerspaceId), queryFn: () => communityMemberApi.hours(makerspaceId), retry: false });
   const credits = useQuery({ queryKey: communityKeys.myCredits(makerspaceId), queryFn: () => communityMemberApi.credits(makerspaceId), retry: false, enabled: hours.isSuccess });
   // line-web-04b-r5: minutes are read as a whole number from 1 to 1440; once typed in, an emptied or unreadable box is

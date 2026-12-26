@@ -15,6 +15,7 @@ import { quizKeys, quizMemberApi, type MemberAttempt, type MemberQuiz, type Quiz
 import type { FieldErrors, FormState } from "./types";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { anyFilled, useUnsavedWork } from "../../lib/unsavedWork";
 
 const EMPTY: FormState = { answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} };
 const tone = (status: QuizStatus) => status === "passed" ? "success" : status === "failed" ? "danger" : "warn";
@@ -45,6 +46,7 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
   const quiz = useQuery({ queryKey: quizKeys.memberOne(makerspaceId, quizId), queryFn: () => quizMemberApi.get(makerspaceId, quizId), enabled: !archived });
   const [state, setState] = useState<FormState>(EMPTY);
   const [confirming, setConfirming] = useState(false);
+  useUnsavedWork(anyFilled(state.answers));
   const operation = useRef<{ body: string; key: string } | null>(null);
   const submit = useMutation({
     mutationFn: () => {

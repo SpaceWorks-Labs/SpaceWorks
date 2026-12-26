@@ -1,13 +1,19 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** Decision 2270: one guard asks before typed work is lost. This test keeps every other way of asking out, and lists the
- *  forms that do not tell the guard about their typed text yet (`unsavedWork.baseline.json`, which may only shrink). */
+ *  forms that do not tell the guard about their typed text (`unsavedWork.baseline.json`), each with the reason why. An empty
+ *  reason is a form still to be fixed. */
 const SRC = join(__dirname, "..");
 const BASELINE = join(__dirname, "unsavedWork.baseline.json");
-/** The list may never be longer than this. Lower it when forms are fixed; raising it needs a reason in the commit. */
-const LONGEST = 130;
+const LIST = JSON.parse(readFileSync(BASELINE, "utf8")) as Record<string, string>;
+/** Forms still to be fixed. Lower it when forms are fixed; never raise it. */
+const OPEN = 114;
+/** Two reasons this test can check. Any other reason is a sentence about that one form. */
+const DRAWN = "Draws a draft its parent keeps; every parent tells the guard.";
+const ONE_DIALOG = "One dialog from top to bottom, which watches its own fields.";
+const because = (reason: string) => Object.keys(LIST).filter(name => LIST[name] === reason);
 function sources(directory: string, out: string[] = []): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const full = join(directory, entry.name);
@@ -36,18 +42,6 @@ export const misses = (text: string) => {
 };
 /** Shared stations clear themselves for the next person, and sign-in screens hold nothing worth a question. */
 const EXEMPT = /^features\/(?:kiosk|auth)\/|^features\/inventory\/Public(?:SelfCheckoutPage|ToolScanPanel)\.tsx$/;
-
-/** Parts with a state of their own (a chosen tab, an open list) that only draw a parent's draft: the parent is the one that tells. */
-const DRAWN_BY: Record<string, string> = {
-  "features/staff/EventWebsiteLayout.tsx": "features/staff/EventWebsiteEditor.tsx",
-  "features/donations/GiverFieldsets.tsx": "features/donations/DonatePage.tsx",
-  "features/staff/panels/ProcurementMoveForms.tsx": "features/staff/panels/ProcurementMoveModal.tsx",
-  "features/staff/OperationalNoticeSettings.tsx": "features/staff/PlatformConfigurationSection.tsx",
-};
-
-/** Files that are one dialog from top to bottom, with the form handed over in `work={...}`: the shared dialog notices the typing. */
-const WHOLE_DIALOG = ["features/staff/PaymentRefundDialog.tsx", "features/staff/RefundReceiptAmendDialog.tsx", "features/staff/refunds/RefundDecisionDialog.tsx",
-  "features/staff/panels/ProcurementMoveModal.tsx"];
 
 /** Editors that stay on screen after a save. In a dialog they must be marked `data-unwatched`, else the dialog's own watching
  *  sees the saved text as typed and asks for nothing (leave-guard-r3 F1). */
@@ -91,32 +85,28 @@ describe("unsaved work", () => {
     expect(offenders(/useBlocker\(/, ["lib/LeaveGuard.tsx"])).toEqual([]);
   });
 
-  it("every form with typed text tells the guard, apart from the known list", () => {
-    const missing = files.filter(({ name, text }) => name.endsWith(".tsx") && !EXEMPT.test(name) && !DRAWN_BY[name] && !WHOLE_DIALOG.includes(name) && misses(text)).map(file => file.name).sort();
-    if (process.env.UPDATE_UNSAVED_BASELINE) {
-      writeFileSync(BASELINE, `${JSON.stringify(missing, null, 2)}\n`);
-      throw new Error(`The list was written with ${missing.length} forms. Read the difference, then run the test without UPDATE_UNSAVED_BASELINE.`);
-    }
-    const known = JSON.parse(readFileSync(BASELINE, "utf8")) as string[];
-    // New form: call `useUnsavedWork(dirty)` from lib/unsavedWork. Fixed form: take it off the list and lower LONGEST.
-    expect(missing.filter(name => !known.includes(name))).toEqual([]);
-    expect(known.filter(name => !missing.includes(name))).toEqual([]);
-    expect(known.length).toBeLessThanOrEqual(LONGEST);
+  it("every form with typed text tells the guard, or the list says why not", () => {
+    const missing = files.filter(({ name, text }) => name.endsWith(".tsx") && !EXEMPT.test(name) && misses(text)).map(file => file.name).sort();
+    // New form: call `useUnsavedForm(values)` from lib/unsavedWork. Fixed form: take it off the list and lower OPEN.
+    expect(missing.filter(name => !(name in LIST))).toEqual([]);
+    expect(Object.keys(LIST).filter(name => !missing.includes(name) && ![DRAWN, ONE_DIALOG].includes(LIST[name]))).toEqual([]);
+    expect(because("").length).toBeLessThanOrEqual(OPEN);
+    expect(Object.entries(LIST).filter(([, reason]) => reason && reason.length < 25)).toEqual([]);
   });
 
-  it.each(WHOLE_DIALOG)("%s is only a dialog that watches its own fields", name => {
-    const text = code(files.find(file => file.name === name)?.text ?? "");
-    expect(text).toMatch(/\breturn \(?\s*<FlowLayout presentation="dialog"/);
+  it.each(because(ONE_DIALOG))("%s is only a dialog that watches its own fields", name => {
+    const text = files.find(file => file.name === name)?.text ?? "";
+    expect(text).toMatch(/\breturn \(?\s*(?:<FlowLayout presentation="dialog"|<Modal\b)/);
     expect(text).not.toMatch(/guardTyping=\{false\}/);
   });
 
-  it("a part that leaves the telling to its parent has a parent that tells", () => {
-    const text = (name: string) => code(files.find(file => file.name === name)?.text ?? "");
-    for (const [part, parent] of Object.entries(DRAWN_BY)) {
-      expect(text(part), part).toMatch(/\bonChange\b/);
-      // A parent that is one watched dialog tells by being one (checked above).
-      if (!WHOLE_DIALOG.includes(parent)) expect(text(parent), parent).toMatch(REGISTERS);
-    }
+  it.each(because(DRAWN))("%s is drawn only by parts that tell the guard", name => {
+    const parts = [...(files.find(file => file.name === name)?.text ?? "").matchAll(/export (?:default )?(?:function|const) ([A-Z]\w+)/g)].map(hit => hit[1]);
+    const draws = (text: string) => parts.some(part => text.includes(`<${part}`) && new RegExp(`<${part}\\b`).test(text));
+    const parents = files.filter(file => file.name !== name && draws(file.text));
+    expect(parents.length).toBeGreaterThan(0);
+    expect(parents.filter(({ name: parent, text }) => !REGISTERS.test(text) && LIST[parent] !== DRAWN && LIST[parent] !== ONE_DIALOG
+      && draws(text.replace(DIALOG, ""))).map(file => file.name)).toEqual([]);
   });
 
   it.each([

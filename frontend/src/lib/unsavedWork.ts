@@ -81,8 +81,11 @@ export function useUnsavedForm(value: unknown) {
 }
 
 /** Does a set of answers hold anything the person filled in? An untouched question is absent, empty or unticked. */
+const isFilled = (value: unknown) => Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "" && value !== false;
 export const anyFilled = (answers: Record<string, unknown>) =>
-  Object.values(answers).some(value => Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "" && value !== false);
+  Object.values(answers).some(isFilled);
+/** The answers that hold something: a question that was emptied again is the same as one never answered. */
+export const filledOnly = (answers: Record<string, unknown>) => Object.fromEntries(Object.entries(answers).filter(([, value]) => isFilled(value)));
 
 /** For a small part of a screen, or below an early return, where a hook cannot go. */
 export function UnsavedWork({ dirty }: { dirty: boolean }) {

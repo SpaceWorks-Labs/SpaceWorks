@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ErrorText, Field, SegmentedControl } from "../../components/ui";
 import { fileToBase64, type WalletCredentialsInput } from "./api";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 type Submit = (input: WalletCredentialsInput) => void;
 function useCredentialFile(read: (file: File) => Promise<string>) {
@@ -30,6 +31,7 @@ export function AppleCredentialForm({ pending, onSubmit }: { pending: boolean; o
   const [password, setPassword] = useState("");
   const certificate = useCredentialFile(fileToBase64);
   const [pem, setPem] = useState({ apple_cert_pem: "", apple_key_pem: "", apple_key_passphrase: "", apple_wwdr_pem: "" });
+  useUnsavedForm([ids, password, Boolean(certificate.value), pem]);
   const ready = ids.apple_pass_type_id.trim() && ids.apple_team_id.trim()
     && (method === "p12" ? Boolean(certificate.value) : Boolean(pem.apple_cert_pem.trim() && pem.apple_key_pem.trim() && pem.apple_wwdr_pem.trim()));
   const area = (field: keyof typeof pem, label: string) => <Field label={label}>
@@ -65,6 +67,7 @@ export function AppleCredentialForm({ pending, onSubmit }: { pending: boolean; o
 export function GoogleCredentialForm({ pending, onSubmit }: { pending: boolean; onSubmit: Submit }) {
   const [form, setForm] = useState({ google_issuer_id: "", google_class_prefix: "" });
   const key = useCredentialFile((file) => file.text());
+  useUnsavedForm([form, Boolean(key.value)]);
   const ready = form.google_issuer_id.trim() && key.value.trim();
   return <form className="grid gap-3" aria-label={t`Google Wallet credentials`} onSubmit={(event) => { event.preventDefault(); if (ready && !pending) onSubmit({ ...form, google_service_account: key.value }); }}>
     <div className="grid gap-3 sm:grid-cols-2">

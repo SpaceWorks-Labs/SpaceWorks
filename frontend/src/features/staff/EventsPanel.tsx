@@ -40,6 +40,7 @@ import { EventInsightsCard, spaceInsightsPath } from "./eventProgramme/EventInsi
 import { guestCounts } from "./guestCounts";
 import { EventTimeZone } from "../events/EventTimeInput";
 import { formInstant } from "../events/clockChange";
+import { agreeToLeave, useUnsavedWork } from "../../lib/unsavedWork";
 
 export { EventDrawer };
 
@@ -100,6 +101,9 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
     navigate({ pathname: location.pathname.replace(/\/events\/\d+(?:\/.*)?$/, "/events"), search: next.toString() });
   };
   const [creating, setCreating] = useState(false);
+  const audience = defaultAudience ? { registration_audience: defaultAudience } : {};
+  useUnsavedWork(creating && JSON.stringify([newValues, newSeriesValues, partners, room]) !== JSON.stringify([{ ...emptyEventForm, timezone_name: spaceZone, ...audience },
+    { ...emptySeriesForm, recurrence_timezone: spaceZone, ...audience }, emptyPartnerValues, emptyRoomChoice]));
   // P6-F11: the price preview uses the space's charge currency; the first listed event is only a fallback
   // for staff who cannot read the finance setting (the endpoint answers 404 to them).
   const spaceCurrency = useQuery({ queryKey: pricingKeys.currency(makerspaceId), queryFn: () => pricingApi.currency(makerspaceId),
@@ -124,6 +128,7 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
     const done = (id: number) => {
       setCreating(false);
       setValues(emptyEventForm); setAudienceEdited(false); setPartners(emptyPartnerValues); setRoom(emptyRoomChoice);
+      agreeToLeave(); // it was just created
       openEvent(id);
     };
     // Decision 223 G6: with a room step the draft and its room go in one call; a failed room keeps the draft.

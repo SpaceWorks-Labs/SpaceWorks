@@ -103,7 +103,8 @@ Guided installs pin the latest published main release from `SPACEWORKS_REPOSITOR
 an optional server GitHub Actions runner after release publication, or `bash scripts/update.sh --force`
 as the install owner. Use `--version X.Y.Z-main.<run>.<12-hex sha>` for an exact published main release.
 The updater backs up PostgreSQL, pulls pinned images, runs migrations and checks readiness. A failed
-deployment attempts application-image rollback; forward schema changes remain applied. Follow your fork
+deployment starts the previous release again only when no migration ran; otherwise the site stays closed and it
+prints the command that continues the update. Follow your fork
 by setting `SPACEWORKS_REPOSITORY=Owner/Repo`; default GHCR image names use its lower-cased owner.
 Automatic deploys require Linux/systemd, runner label `spaceworks-prod`, and the repository variable
 `SPACEWORKS_DEPLOY=true`. See [Updating](self-hosting.md#updating) for registration and the exact GitHub

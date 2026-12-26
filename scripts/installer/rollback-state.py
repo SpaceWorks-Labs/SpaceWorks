@@ -86,7 +86,7 @@ def rotate_session_authority(cursor, backup):
 def main(action, name, oid, identity, backup):
     configure_owner(name)
     sys.path.insert(0, "/app")
-    if action in {"backup", "compare-backup", "compare"}:
+    if action in {"backup", "compare-backup", "compare", "migrations"}:
         # In the 0.9.3 transition the selected image connects to the old schema
         # without loading Django settings from the legacy environment.
         from config.cloud_database.connection import connect_database, database_spec
@@ -102,7 +102,10 @@ def main(action, name, oid, identity, backup):
             cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             prove_owner(cursor, name, oid, identity)
             cursor.execute("SET LOCAL row_security = off; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle = 'ISO, YMD'")
-            if action == "backup":
+            if action == "migrations":
+                cursor.execute("SELECT count(*), coalesce(max(id), 0) FROM public.django_migrations")
+                print("%s|%s" % cursor.fetchone())
+            elif action == "backup":
                 dump_with_snapshot(cursor, spec, backup, major=database.server_version // 10000)
             else:
                 baseline = json.loads(Path("/rollback-input.json").read_text(encoding="utf-8"))

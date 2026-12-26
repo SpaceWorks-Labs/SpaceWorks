@@ -401,11 +401,11 @@ After readiness succeeds it writes `.spaceworks-version` and removes successfull
 containers. Failed jobs remain available for inspection. Database dumps are retained for 14 days and
 contain rows, not uploaded object bytes; keep separate object-storage backups.
 
-If deployment or readiness fails after replacement begins, the updater starts the previous application
-images and checks readiness again. A successful image rollback restores the previous version marker
-and removes successfully completed run-once jobs. **Forward database migrations remain applied**;
-the SQL backup is retained and is never restored automatically. Keep migrations compatible with the
-previous application release. If rollback fails, leave the failed containers for inspection and recover
+A failed update never starts the old release on a changed database. If it failed before any migration ran,
+the updater puts the old server files back, starts the previous release and restores the version marker.
+If a migration had already run, the site stays closed and the updater prints the one command that continues
+the update. **Forward database migrations remain applied**; the SQL backup is retained and is never restored
+automatically. If something fails, leave the failed containers for inspection and recover
 in a maintenance window using the database backup and previous image tag. See
 [Database recovery after an update](update-recovery.md).
 

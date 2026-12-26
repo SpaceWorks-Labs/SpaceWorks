@@ -2,10 +2,11 @@
 # A failed update at the image pull, at a migration and at the health check, then a successful retry.
 # Sourced by install-rehearsal.sh. REHEARSAL_SCENARIOS=failure
 #
-# Two update paths behave differently and both are asserted as they are:
-#   0.9.3 -> this release (pre-H1): a failed pull leaves the old release serving; a failure after the
-#     writers stop leaves the site DOWN and prints the retry command (docs/update-recovery.md);
-#   this release -> the next one: every failure ends with the running release serving again.
+# What a failed update does (scripts/update-rollback.sh):
+#   - a failed download changes nothing and the running release keeps serving;
+#   - a failure before any migration ran brings the running release back by itself;
+#   - a failure after a migration ran keeps the site closed and prints the one command that goes on.
+# 0.9.3 already has the host layout of this release, so it takes the same path as later releases.
 
 install_old() {  # label dir: the 0.9.3 installation exactly as its own installer finished
   local label="$1" dir="$2" key
@@ -64,31 +65,40 @@ old_release_serves() {  # label dir
   check "$1: the old API still answers" wait_http http://127.0.0.1/api/v1/health/
 }
 
-pre_h1_failures() {  # dir: 0.9.3 -> this release
-  local dir="$1" before retry
+closed_and_names_the_command() {  # label log: after a migration the old release is not started
+  check "$1: says the site stays closed" grep -q 'The site stays closed' "$LOGS/$2.log"
+  check "$1: the old release is not started" eval "! curl -fsS -o /dev/null http://127.0.0.1/api/v1/health/"
+}
+
+continue_command() { sed -n 's/^  \(bash .*update\.sh --version .*\)$/\1/p' "$LOGS/$1.log" | tail -n 1; }
+
+old_release_failures() {  # dir: 0.9.3 -> this release
+  local dir="$1" before next
   install_old failure "$dir"
   check 'failure: old API health' eval "old_dirs compose_in '$dir' restart frontend >/dev/null 2>&1; wait_http http://127.0.0.1/api/v1/health/"
   check 'failure: seed a staff grant' old_dirs seed_staff "$dir"
   before="$(old_dirs snapshot "$dir")"
 
   registry stop
-  check '0.9.3 pull: refused with a clear message' failed_with fail-pull 'Cannot pull the pre-H1 target backend image' \
+  check '0.9.3 pull: refused and nothing changed' failed_with fail-pull 'Nothing was changed' \
     pipe_install fail-pull "$dir" --non-interactive
   old_release_serves '0.9.3 pull' "$dir"
   registry start
 
   publish_backend "$NEW_VERSION" migration
-  check '0.9.3 migration: fails and names the retry' failed_with fail-migration 'Retry with: ' \
+  check '0.9.3 migration: fails and names the command' failed_with fail-migration 'continue the update with this one command' \
     pipe_install fail-migration "$dir" --non-interactive
   check '0.9.3 migration: the cause is in the log' grep -q 'division by zero' "$LOGS/fail-migration.log"
-  retry="$(sed -n 's/.*Retry with: //p' "$LOGS/fail-migration.log" | tail -n 1)"
+  closed_and_names_the_command '0.9.3 migration' fail-migration
+  next="$(continue_command fail-migration)"
 
   publish_backend "$NEW_VERSION" health
-  check '0.9.3 health: fails and names the retry' failed_with fail-health 'Retry with: ' \
-    logged fail-health bash -c "$retry"
+  check '0.9.3 health: fails and names the command' failed_with fail-health 'continue the update with this one command' \
+    logged fail-health bash -c "$next"
+  closed_and_names_the_command '0.9.3 health' fail-health
 
   publish_backend "$NEW_VERSION" good
-  check '0.9.3 retry: the printed command finishes the update' logged retry-pre-h1 bash -c "$retry"
+  check '0.9.3 retry: the printed command finishes the update' logged retry-old bash -c "$next"
   check "0.9.3 retry: now $NEW_VERSION" version_is "$dir" "$NEW_VERSION"
   check '0.9.3 retry: API health' wait_http http://127.0.0.1/api/v1/health/
   check '0.9.3 retry: data survived' same_data "${before:-null}" "$(snapshot "$dir")"
@@ -108,16 +118,17 @@ next_release_failures() {  # dir: this release -> the next one
 
   publish_backend "$next" good
   registry stop
-  check 'next pull: the update stops' failed_with next-pull 'connection refused|Error response from daemon' \
+  check 'next pull: the update stops and says nothing changed' failed_with next-pull 'Nothing was changed' \
     pipe_install next-pull "$dir" --non-interactive
   registry start
   check "next pull: $NEW_VERSION still installed" version_is "$dir" "$NEW_VERSION"
   check 'next pull: API still answers' wait_http http://127.0.0.1/api/v1/health/
 
+  # The next release adds no migration of its own, so neither failure changes the database.
   for broken in migration health; do
     publish_backend "$next" "$broken"
     pattern="Rollback complete: ${NEW_VERSION//./\\.} is healthy"
-    check "next $broken: rolls back and says so" failed_with "next-$broken" "$pattern" \
+    check "next $broken: brings the old release back and says so" failed_with "next-$broken" "$pattern" \
       pipe_install "next-$broken" "$dir" --non-interactive
     check "next $broken: $NEW_VERSION still installed" version_is "$dir" "$NEW_VERSION"
     check "next $broken: API answers again" wait_http http://127.0.0.1/api/v1/health/
@@ -136,7 +147,7 @@ failure_scenario() {
   docker pull "$REG/spaceworks-backend:$NEW_VERSION" >/dev/null
   docker tag "$REG/spaceworks-backend:$NEW_VERSION" "$REG/spaceworks-backend:good"
   docker image rm "$REG/spaceworks-backend:$NEW_VERSION" "$REG/spaceworks-frontend:$NEW_VERSION" >/dev/null
-  pre_h1_failures "$dir"
+  old_release_failures "$dir"
   next_release_failures "$dir"
   publish_backend "$NEW_VERSION" good  # the registry volume survives the run
   clear_stacks

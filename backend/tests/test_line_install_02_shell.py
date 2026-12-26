@@ -703,7 +703,8 @@ class InstallerShellTests(unittest.TestCase):
             }
             """)
         self.stub("scripts/update-lock.sh", "acquire_update_lock() { :; }; release_update_lock() { :; }")
-        self.stub("scripts/update-rollback.sh", 'rollback_application_images() { echo rollback >> "$ROOT/actions"; }')
+        self.stub("scripts/update-rollback.sh", 'rollback_application_images() { echo rollback >> "$ROOT/actions"; }\n'
+                  'record_applied_migrations() { :; }')
         self.stub("scripts/update-release-bundle.sh", """
             refuse_release_downgrade() { :; }
             handoff_release_bundle() { :; }

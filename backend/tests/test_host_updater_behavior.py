@@ -151,6 +151,9 @@ case "$*" in
     printf '{"schema":2,"backup":"%s","tables":[]}\\n' "${!#}" ;;
   *"/rollback-state/rollback-state.py arm "*)
     printf '{"schema":2,"backup":"%s","tables":[]}\\n' "${!#}" ;;
+  *"/rollback-state/rollback-state.py migrations "*)
+    if [[ -e "$TEST_RECOVERY_DIR/migrated" ]]; then echo '101|101'; else echo '100|100'; fi ;;
+  *"up -d orchestration-ready"*) [[ "${TEST_MIGRATES:-0}" != 1 ]] || : > "$TEST_RECOVERY_DIR/migrated" ;;
   *"manage.py recompute_storage"*) [[ "${TEST_FAILURE:-}" != storage ]] || exit 1 ;;
   *"ps -a -q"*) printf '%064d\\n' 2 ;;
   *"ps --quiet backend"*) printf '%064d\\n' 1 ;;
@@ -296,8 +299,9 @@ def test_failed_deployment_rolls_back_and_resets_the_version_marker(host, failur
     root, _ = host
     assert result.returncode != 0
     assert "Rollback complete" in result.stdout
-    assert "up -d --no-deps backend live worker beat frontend" in log
-    assert log.count("bundled up -d --no-deps --remove-orphans") == 1
+    # The new release once, then the old one again from its own files; no migration job of the old one.
+    assert log.count("bundled up -d --no-deps --remove-orphans --wait --wait-timeout 300 backend") == 2
+    assert log.count("up -d orchestration-ready") == 1
     assert (root / ".spaceworks-version").read_text(encoding="utf-8").strip() == OLD
     assert "rm -f -s" in log
     assert not (root / ".spaceworks-update.lock").exists()

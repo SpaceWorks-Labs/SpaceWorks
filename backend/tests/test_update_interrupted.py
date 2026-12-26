@@ -115,8 +115,35 @@ def test_an_app_started_by_hand_in_between_makes_a_later_rollback_refuse(server)
 def test_after_a_failed_update_the_next_one_starts_from_the_old_files(server):
     failed = server.update(TEST_STOP="fail-prepare_update_runtime")
     assert failed.returncode != 0 and f"Rollback complete: {OLD}" in failed.stdout, failed.stdout + failed.stderr
-    assert (server.root / JOURNAL).read_text(encoding="utf-8").split()[1] == "reverted"
+    old_files_are_back(server)
     finished(server, server.update())
+
+
+def old_files_are_back(server):
+    assert server.version() == OLD and not (server.root / JOURNAL).exists()
+    assert (server.root / "VERSION").read_text(encoding="utf-8").strip() == "0.5.0"
+    assert server.wrapper().returncode == 0
+    assert server.compose_log().count("up -d orchestration-ready") <= 1  # no migration job of the old release
+
+
+def test_a_failure_after_a_migration_keeps_the_site_closed_and_names_the_one_command(server):
+    failed = server.update(TEST_STOP="fail-record_update_checkpoint", TEST_MIGRATES="1")
+    assert failed.returncode != 0 and "Rollback complete" not in failed.stdout, failed.stdout + failed.stderr
+    assert "The site stays closed" in failed.stdout
+    command, = [line.strip() for line in failed.stdout.splitlines() if line.strip().startswith("bash ")]
+    assert command.endswith("--version 0.6.0-main.2.bbbbbbbbbbbb --no-module-changes"), command
+    assert server.version() == OLD and (server.root / JOURNAL).read_text(encoding="utf-8").split()[1].startswith("migrating-")
+    ups = [line for line in server.compose_log().splitlines() if " up -d --no-deps " in f" {line} "]
+    assert not ups, ups  # nothing was started on the changed database
+    finished(server, server.update())
+
+
+def test_a_failed_download_says_that_nothing_changed(server):
+    before = server.settings.read_bytes()
+    failed = server.update(TEST_PULL_FAILS="1")
+    assert failed.returncode != 0 and "Nothing was changed" in failed.stderr, failed.stderr
+    assert "run the same command again" in failed.stderr
+    assert server.settings.read_bytes() == before and server.version() == OLD and not (server.root / JOURNAL).exists()
 
 
 def test_a_damaged_journal_changes_nothing(server):

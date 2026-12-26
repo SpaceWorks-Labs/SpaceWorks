@@ -1,40 +1,74 @@
 #!/usr/bin/env bash
-# Failed image deployment leaves forward migrations in place; never restore data here.
-# This is the in-flight fallback of a failed update. The explicit --rollback path
-# restores the database and matching host configuration before starting old images.
+# What a failed update does once the app is stopped. Old code never starts on a changed database: with no
+# migration run, the old release comes back by itself; otherwise the app stays closed and the update goes
+# forward. The explicit --rollback path restores the database before it starts old images.
+
+# The applied migrations as the database owner reads them: "how many|last one".
+applied_migrations() {
+  local mark
+  mark="$(rollback_state_run migrations "$SPACEWORKS_PRIVILEGED_TARGET_NAME" "$SPACEWORKS_PRIVILEGED_TARGET_OID" \
+    "$SPACEWORKS_PRIVILEGED_TARGET_UUID")" || return
+  mark="${mark//$'\r'/}"
+  [[ "$mark" =~ ^[0-9]+\|[0-9]+$ ]] || return 1
+  printf '%s\n' "$mark"
+}
+
+# Kept before the app is stopped. A continued update compares with the same record.
+record_applied_migrations() { applied_migrations > "$ROOT/.spaceworks-update-migrations"; }
+
+# Doubt counts as "a migration ran".
+no_migration_ran() {
+  local before now
+  before="$(cat "$ROOT/.spaceworks-update-migrations" 2>/dev/null)" && now="$(applied_migrations)" \
+    && [[ -n "$before" && "$before" == "$now" ]]
+}
+
+# Put the old server files back, then start the old release from them.
+restore_old_release() {
+  UPDATE_STEP=reverted
+  write_update_journal reverted || return
+  restore_previous_host_files stay
+  export MAKERSPACE_IMAGE_TAG="$previous_version"
+  COMPOSE=("$ROOT/scripts/spaceworks-compose.sh" bundled)
+  # --no-deps: no migration job of either release runs.
+  start_update_runtime && refresh_update_proxy_edges && wait_for_backend \
+    && printf '%s\n' "$previous_version" > "$VERSION_FILE"
+}
+
+say_how_to_continue() {
+  say 'Correct the cause shown above, then continue the update with this one command:'
+  printf '  bash %q --version %q --no-module-changes\n' "$ROOT/scripts/update.sh" "$version"
+}
+
 rollback_application_images() {
   UPDATE_ROLLBACK_PROVEN=0
+  if ! "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" migrate; then
+    warn 'Could not stop the application. Check the containers before attempting recovery.'
+    return 1
+  fi
   if [[ ! "$previous_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]]; then
     say "The update failed and the previous release is unknown. The pre-update backup is at backups/$backup_name."
-    if "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}"; then
-      say 'Application writers are stopped.'
-    else
-      warn 'Could not stop application writers. Check their status before attempting recovery.'
-    fi
+    say 'Application writers are stopped.'
     say 'Run bash scripts/update.sh --rollback to check whether the backup can be restored.'
     return 1
   fi
-  say "Update failed; rolling application containers back to $previous_version."
-  export MAKERSPACE_IMAGE_TAG="$previous_version"
-  "${COMPOSE[@]}" pull "${IMAGE_SERVICES[@]}" || \
-    say "Could not refresh previous images; trying the host's cached copies."
-  HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$previous_version"
-  if ! install_producer_capability; then
-    "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || true
-    say 'Previous producer proof could not be installed; writers remain stopped.'
+  if ! no_migration_ran; then
+    say "The update to $version failed after the database may have been changed, so $previous_version was not started on it."
+    say "The site stays closed. The backup is backups/$backup_name."
+    say_how_to_continue
     return 1
   fi
-  # --no-deps prevents old migrations from being applied to the forward schema.
-  if "${COMPOSE[@]}" up -d --no-deps "${ROLLBACK_SERVICES[@]}" && refresh_update_proxy_edges && wait_for_backend; then
-    printf '%s\n' "$previous_version" > "$VERSION_FILE" || return
+  say "Update failed; rolling application containers back to $previous_version."
+  say "The database was not changed."
+  if (restore_old_release); then
     UPDATE_ROLLBACK_PROVEN=1
     say "Rollback complete: $previous_version is healthy."
     cleanup_run_once_jobs || warn "Could not remove finished rollback jobs."
-    say "Database changes remain; backup retained at backups/$backup_name."
+    say "The pre-update backup is kept at backups/$backup_name."
   else
     "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || true
-    say "ERROR: automatic rollback to $previous_version failed."
-    say 'Run scripts/update.sh --rollback to check whether the verified pre-update backup can be restored.'
+    say "ERROR: $previous_version could not be started again. The site stays closed."
+    say_how_to_continue
     return 1
   fi
 }

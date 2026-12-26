@@ -605,7 +605,8 @@ need a **Linux server with systemd** and **admin access to the GitHub repository
    ```
 
    It takes a database backup, pulls the release, runs the orchestration check and `migrate`, waits
-   for the app to report healthy, and rolls back the application images if it doesn't. Overlapping
+   for the app to report healthy. If it doesn't, the old release starts again when no migration ran; otherwise the
+   site stays closed and the log prints the command that continues the update. Overlapping
    deploys queue rather than run together. The job log on GitHub shows each step, and the database
    backup taken before the update stays in `backups/` on the server.
 

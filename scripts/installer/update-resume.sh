@@ -6,7 +6,7 @@
 #   files                 server files or settings may be changed; the old app was not touched
 #   stopped               the new files are complete and the writers are stopped
 #   migrating-0 or -1     migrations may have run (1: somebody wrote after the backup)
-#   reverted              the update failed and the old app runs again, with the new files around it
+#   reverted              the update failed before any migration; the old files are about to come back
 #   restoring             the old files are being put back after that
 write_update_journal() {
   local temporary journal="$ROOT/.spaceworks-update-pending"
@@ -18,7 +18,7 @@ write_update_journal() {
     && env_file_flush "$temporary" && mv -fT -- "$temporary" "$journal" && { sync -f -- "$ROOT" 2>/dev/null || sync; }
 }
 
-clear_update_journal() { rm -f -- "$ROOT/.spaceworks-update-pending"; }
+clear_update_journal() { rm -f -- "$ROOT/.spaceworks-update-pending" "$ROOT/.spaceworks-update-migrations"; }
 
 read_update_journal() {
   local journal="$ROOT/.spaceworks-update-pending" line='' release='[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}'
@@ -211,7 +211,7 @@ restore_previous_host_files() {
   seal_recovery_batch "$UPDATE_SCRIPT_DIR" "$ROOT" rolled_back "${sealed[@]}" \
     || warn 'The copies of the interrupted update are kept and do not expire by themselves.'
   clear_update_journal
-  [[ "$UPDATE_SCRIPT_DIR" == "$ROOT/scripts" ]] || return 0
+  [[ "${1:-}" != stay && "$UPDATE_SCRIPT_DIR" == "$ROOT/scripts" ]] || return 0
   # This program was one of those files: start the one that is there now.
   release_update_lock
   { exec 8>&-; } 2>/dev/null || true

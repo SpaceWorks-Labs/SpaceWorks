@@ -100,8 +100,7 @@ cleanup() {
   if [[ "$deployment_started" == 1 && "$release_healthy" == 0 ]]; then
     rollback_application_images
     if [[ "${UPDATE_ROLLBACK_PROVEN:-0}" == 1 ]]; then
-      # The next update first puts the old server files back, so their copy must not expire.
-      [[ -n "$PRE_H1_BACKUP" ]] || { write_update_journal reverted && HOST_CONFIG_BACKUP_DIR=''; }
+      HOST_CONFIG_BACKUP_DIR='' # The restore already marked the copy of the old server files.
       seal_update_backups rolled_back || warn 'Healthy image rollback retained private backups without automatic expiry.'
     fi
   fi
@@ -190,7 +189,8 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   create_update_backup
   export MAKERSPACE_IMAGE_TAG="$version"
   # Check the new backend image exists before replacing any committed host configuration.
-  docker pull "$MAKERSPACE_BACKEND_IMAGE:$version"
+  docker pull "$MAKERSPACE_BACKEND_IMAGE:$version" \
+    || die "Could not download release $version. Nothing was changed: $current still runs. Check the internet connection and free disk space, then run the same command again."
   provision_update_recovery "$(cd "$UPDATE_SCRIPT_DIR/../.." && pwd -P)" \
     || die 'Could not provision protected recovery tools for the selected release.'
   plan_key_backfill
@@ -233,12 +233,14 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   refresh_compose_config
   COMPOSE=("$UPDATE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
   say "Pulling immutable release images."
-  ${COMPOSE[@]+"${COMPOSE[@]}"} pull ${IMAGE_SERVICES[@]+"${IMAGE_SERVICES[@]}"}
+  ${COMPOSE[@]+"${COMPOSE[@]}"} pull ${IMAGE_SERVICES[@]+"${IMAGE_SERVICES[@]}"} \
+    || die "Could not download all images of release $version. $current keeps running. Check the internet connection and free disk space, then run the same command again."
   # Refresh the producer proof for the new migration tree before any new workers start.
   HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$version"
   source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
   install_producer_capability
   keep_applied_settings
+  record_applied_migrations || die 'Could not read the applied database migrations. The app was not stopped.'
   save_release_rollback "$previous_version" \
     "$SPACEWORKS_PRIVILEGED_TARGET_NAME|$SPACEWORKS_PRIVILEGED_TARGET_OID|$SPACEWORKS_PRIVILEGED_TARGET_UUID"
   write_update_journal stopped || die 'Could not record the progress of the update.'

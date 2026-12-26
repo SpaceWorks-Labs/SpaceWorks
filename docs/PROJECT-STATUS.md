@@ -264,7 +264,7 @@ approvals and repository/workflow restrictions because Docker access is effectiv
 The host validates the exact requested release, or selects the newest main release, takes a SQL backup, pulls pinned images, runs
 migration/orchestration gates, checks readiness and records `.spaceworks-version`. Successful setup,
 update and image rollback remove completed one-shot containers. Failed containers remain for inspection.
-Image rollback keeps forward schema migrations and the SQL backup; verified backup/restore features
+A failed update starts the old images only when no migration ran, and keeps the SQL backup; verified backup/restore features
 retain their independent recovery gates and supervisor. See [Updating](self-hosting.md#updating).
 
 **Per-makerspace integrations are backend-only and never leak.** `Makerspace` holds per-tenant

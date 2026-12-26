@@ -101,6 +101,7 @@ case "$*" in
     MSYS_NO_PATHCONV=1 exec "$TEST_PYTHON" "$TEST_FAKE_DOCKER" "$TEST_REPO" "$@" ;;
   "inspect --format {{.State.StartedAt}} "*) echo "${TEST_APP_STARTED:-2020-01-01T00:00:00Z}"; exit 0 ;;
   "run "*" -s") cat >/dev/null; printf 'age1%058d\n' 0; exit 0 ;;
+  "pull "*) [[ "${TEST_PULL_FAILS:-0}" != 1 ]] || exit 1 ;;
   "image inspect "*) [[ " ${TEST_MISSING_IMAGES:-} " != *" ${!#} "* ]] || exit 1; printf 'sha256:%064d\n' 0; exit 0 ;;
 esac
 exec base-docker "$@"
@@ -115,6 +116,7 @@ stop_around() {
 }
 '''
 STOPS = {
+    "scripts/installer/update-resume.sh": "stop_around record_update_checkpoint",
     "scripts/install-host-bundle.sh": "stop_around install_staged_host_bundle",
     "scripts/setup-host-orchestration.sh": "[[ -v TEST_WRAPPED ]] || { TEST_WRAPPED=1; stop_around refresh_compose_config; }",
     "scripts/installer/update-rollback-state.sh": "stop_around check_update_backup_before_migration",

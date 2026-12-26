@@ -2151,14 +2151,21 @@ default, 404 their routes when off and keep their rows (#95, #128 C-8). These ho
   departure and blanks this space's record, titles, profile, application answers and imported details;
   `Payment`/refund/settlement rows and the audit log stay and the account is never deleted (account
   deletion is U-C's).
-- **One space erases its own data about a guest, and only its own (decisions 2363, 2379).** An erasure request names a
+- **One space erases its own data about a guest, and only its own (decisions 2363, 2379, 2387).** An erasure request names a
   membership or a guest pass holder, never both (`erasure_request_names_one_person`). `guest_erasure.approve_guest` revokes
   the live passes and scrubs this space's data; payments and the audit log stay. The person's record goes only when it is a
   walk-in contact without a sign-in and nobody else knows the person. `accounts/guest_record.only_known_to` asks this over
   the rows of ALL spaces and says no when it can see only some of them: never put such a question to a space-bound
-  connection. The account purge asks again under `FOR UPDATE` on the person (`keep_if_known`). If another space got to know
-  them in between, the purge is called off and `account.restored` with the method `known_elsewhere` is recorded. If the
-  question fails, nothing is deleted. Staff of neither space are told about the other.
+  connection. A space that erased the guest counts as knowing them again only with a live pass, an open obligation or a row
+  made after its approval (`guest_rows.knows_again`); an organization membership always counts. Before each daily purge
+  `settle_guests` asks again under `FOR UPDATE` on the person: a purge is called off when somebody knows them after all
+  (`account.restored`, method `known_elsewhere`), and one is set when the last other space let go. When the question fails
+  for one guest, only that guest waits. Staff of neither space are told about the other.
+- **Only a purge that a guest approval set is ever called off (decision 2387).** That is a recorded fact: `deletion_username`
+  starts with `deleted_guest_` (written by `guest_record.set_purge` only), or an approval carries the same time. Never infer
+  it from `is_walk_in`, because an import creates everybody as a walk-in. A person's own deletion is always carried out.
+- **When a person was told about their erasure request, and how, stays with the request** (`told_at`, `told_by`).
+  `erasure_origins.keep_told` must run before a delivery is deleted.
 - **Refunds.** Membership refunds still move money only through a staff-approved `RefundCase`. An approved
   membership case ends the term the payment bought after the approval commits (X21) unless staff tick
   `keep_membership`; ending it opens no second case. FY/fixed terms are pro-rated to their own end; a
@@ -2337,6 +2344,22 @@ domain row -> Payment -> RefundCase -> Refund (the same Payment-first order as `
   back-fills nothing; no record means the sweep does nothing (decision 72); terms are timed by their
   `membership.term_cancelled` audit entry; the events half is skipped when `events` is tombstoned). Bookings open their case
   in the cancellation transaction and roll back with it.
+- **A cancellation is put before staff once per charge** (`refund_case_money.cancellation_assessed`). A price drop, a refund
+  that did not reach the payer and a void case are no cancellation. Money already waiting in a case stays owed and the
+  cancellation joins it (`open_due_case`). `tests/payments/test_money_sequences_units.py` holds the step sequences in one table.
+- **A direct refund that fails later comes back to staff**, as a case or as a share of the waiting one
+  (`refund_reversal.return_direct_refund`). A refusal in the same request opens a case only if the booking or place ended in
+  between. If the provider pays it after all, its share leaves the case (`paid_after_all`).
+- **Every refund step after an event commit is its own transaction** (`events/orders_refunds.refund_step`). It reads the state
+  again under the event lock, so repeating it opens nothing more. `events/refund_sweep.py` finds unfinished steps of the last
+  seven days by the mark they leave, and `refund_case_sweeper` repeats them. A new step must leave such a mark and be added
+  there. Staff get `refund_needs_check` when the repeated step fails twice in a row (at most weekly), and when refunds that
+  name no place already cover what a cancelled place would be owed (`refund_step_notice.py`).
+- **Rejecting a registration owes what a cancellation owes.** Accepting the person again takes an open offer back, and is
+  refused (`place_refunded`) once the place is void or the money is on its way (`events/registration_decision_money.py`).
+- **One amount is never asked for twice.** An open price-drop item asks for no more than the charge holds beside its waiting
+  case (`price_drop/open_items.py`). A part refund beside a smaller waiting case is refused; naming places lets it pass only
+  on a ticket order (`refund_places.refuse_smaller_case`).
 - **A decision that is taken back takes back only its own share (decision 2380).** When a project is promoted or
   reinstated, or a person readmitted, `services_refund_cases.void_reversed_due_case` takes what that decision added off the
   OPEN case (`refund_case_reversal.take_off`). Other money in the case, such as a price drop, stays owed. When nothing is
@@ -9890,8 +9913,9 @@ releases would therefore not just lose history, it would eventually strand that 
   `SPACEWORKS_DEPLOY=true`. The job has no checkout or action steps and passes the exact release through
   `--version`; manual updates may select the newest published main release. Both validate releases in
   `SPACEWORKS_REPOSITORY` and hold the portable update lock before backup/pull/deployment.
-  `.spaceworks-version` advances only after readiness. Failed deployment attempts image rollback;
-  forward database migrations remain applied and SQL backup restoration is an operator decision.
+  `.spaceworks-version` advances only after readiness. A failed deployment starts the previous release again only
+  when no migration ran since before the writers stopped (doubt counts as ran); otherwise the writers stay stopped
+  and the update goes forward. Old code never starts on a migrated database; SQL restoration is an operator decision.
   Runner installation defaults to No, supports Linux/systemd only, and requires all external-contributor
   workflow approvals plus repository/workflow restrictions: Docker access is effectively root.
   See `docs/self-hosting.md#security` for the required operator settings.

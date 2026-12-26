@@ -9,7 +9,7 @@ import pytest
 from django.db import DatabaseError
 from django.utils import timezone
 
-from apps.accounts import security_not_me_left, security_not_me_links, security_not_me_methods
+from apps.accounts import security_not_me_left, security_not_me_links, security_not_me_methods, security_not_me_review
 from apps.bookings import views_feed as booking_feed
 from apps.events import calendar_feed_tokens, services_calendar_feeds
 from apps.maintenance import calendar_feed as maintenance_feed
@@ -151,3 +151,45 @@ def test_the_click_enters_the_privacy_fence_before_it_locks_a_space():
 
     source = inspect.getsource(security_not_me.use)
     assert 0 <= source.find("enter_pii_fence(()") < source.find("security_not_me_links.lock_first(user)")
+
+
+def _given(at):
+    membership = SimpleNamespace(pk=5, user=SimpleNamespace(display_name="Cara", username="cara"))
+    row = SimpleNamespace(makerspace_id=2, makerspace=SimpleNamespace(name="North Lab"), created_at=at,
+                          accepted_at=at)
+    return row, membership
+
+
+@pytest.fixture
+def review(monkeypatch):
+    now = timezone.now()
+    monkeypatch.setattr(security_not_me_review, "_periods", lambda _user: [(now - timedelta(days=2), now)])
+    monkeypatch.setattr(security_not_me_review, "_may_manage", lambda *_a: True)
+    monkeypatch.setattr(security_not_me_review, "_name", lambda _user, person, _space: person.display_name)
+    monkeypatch.setattr(security_not_me_review, "_roles", lambda _held: "Machine Manager")
+    monkeypatch.setattr(security_not_me_review, "_changed_at", lambda *_a: now)
+    monkeypatch.setattr(security_not_me_left, "given",
+                        lambda _user, _since: [_given(now - timedelta(days=1)), _given(now + timedelta(days=7))])
+    return now
+
+
+def test_only_invitations_of_the_unsafe_time_are_listed_with_the_role_held_now(review):
+    [row] = security_not_me_review.invited_staff(object())
+    assert (row["person"], row["role"], row["changed_at"]) == ("Cara", "Machine Manager", review)
+
+
+def test_a_space_the_owner_no_longer_manages_gives_no_name_and_no_role(review, monkeypatch):
+    monkeypatch.setattr(security_not_me_review, "_may_manage", lambda *_a: False)
+    [row] = security_not_me_review.invited_staff(object())
+    assert (row["can_remove"], row["person"], row["role"], row["membership_id"]) == (False, "", "", None)
+    assert row["space"] == "North Lab"
+
+
+def test_a_superadmin_without_a_window_reads_a_masked_name(monkeypatch):
+    from apps.accounts import pii_presentation
+
+    person = SimpleNamespace(display_name="Cara", username="cara")
+    monkeypatch.setattr(pii_presentation, "pii_visible", lambda *_a, **_k: False)
+    assert security_not_me_review._name(object(), person, 2) == pii_presentation.MASK
+    monkeypatch.setattr(pii_presentation, "pii_visible", lambda *_a, **_k: True)
+    assert security_not_me_review._name(object(), person, 2) == "Cara"

@@ -6,8 +6,8 @@ the space). Every reader of a link or invitation asks ``is_dead`` first, so it i
 ``close`` marks the space's row once the space can be written again (daily, and right after the click). A space that
 has moved away keeps the entry; its links and invitations never travel to the new place.
 
-A click in a mail never takes back an accepted staff role. ``invited_staff`` lists those to the signed-in owner of
-the account, who removes each one through the ordinary staff revoke.
+A click in a mail never takes back an accepted staff role. ``security_not_me_review`` lists those to the signed-in
+owner of the account, who removes each one through the ordinary staff revoke.
 """
 
 import hashlib
@@ -17,7 +17,6 @@ from datetime import timedelta
 from django.apps import apps
 from django.db import transaction
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 
 logger = logging.getLogger(__name__)
 ACTION = "auth.not_me_used"
@@ -68,17 +67,6 @@ def remaining(user, since):
 
     live = [*links._calendars(user, since), *links._browsers(user), (links._invitations(user, since), {})]
     return [key(row) for rows, _also in live for row in rows]
-
-
-def invited_staff(user):
-    """For the signed-in owner: who holds a staff role through an invitation sent while the account was not safe."""
-    dates = [parse_datetime(entry.meta["staff_since"]) for entry in _entries().filter(
-        actor_id=user.pk, meta__has_key="staff_since", created_at__gte=timezone.now() - REVIEW_TIME)]
-    if not dates:
-        return []
-    return [{"membership_id": held.pk, "makerspace_id": row.makerspace_id, "space": row.makerspace.name,
-             "person": held.user.display_name or held.user.username, "role": row.role.name,
-             "invited_at": row.created_at, "accepted_at": row.accepted_at} for row, held in given(user, min(dates))]
 
 
 def _open_row(item):

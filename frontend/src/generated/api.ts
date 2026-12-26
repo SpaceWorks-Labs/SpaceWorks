@@ -16651,13 +16651,15 @@ export type InviteAcceptResult = {
 };
 
 export type InvitedStaff = {
-  "membership_id": number;
   "makerspace_id": number;
   "space": string;
+  "can_remove": boolean;
+  "membership_id": number | null;
   "person": string;
   "role": string;
-  "invited_at": string;
-  "accepted_at": string;
+  "invited_at": string | null;
+  "accepted_at": string | null;
+  "changed_at": string | null;
 };
 
 export type InviteInput = {

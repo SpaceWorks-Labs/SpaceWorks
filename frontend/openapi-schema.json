@@ -428749,32 +428749,49 @@
             "InvitedStaff": {
                 "type": "object",
                 "properties": {
-                    "membership_id": {
-                        "type": "integer"
-                    },
                     "makerspace_id": {
                         "type": "integer"
                     },
                     "space": {
                         "type": "string"
                     },
+                    "can_remove": {
+                        "type": "boolean",
+                        "description": "False where you may not manage staff today: ask a manager of that space; no person or role is given."
+                    },
+                    "membership_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
                     "person": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Masked as on the staff list."
                     },
                     "role": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The roles held now."
                     },
                     "invited_at": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "nullable": true
                     },
                     "accepted_at": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "changed_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "Somebody else gave or changed the roles since."
                     }
                 },
                 "required": [
                     "accepted_at",
+                    "can_remove",
+                    "changed_at",
                     "invited_at",
                     "makerspace_id",
                     "membership_id",

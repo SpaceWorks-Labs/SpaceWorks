@@ -6,7 +6,8 @@ import pytest
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.accounts import security_alerts, security_not_me_left, security_not_me_links, staff_invitation_acceptance
+from apps.accounts import (security_alerts, security_not_me_left, security_not_me_links, security_not_me_review,
+                           staff_invitation_acceptance)
 from apps.accounts.mfa_challenges import digest
 from apps.accounts.models import StaffInvitation
 from apps.audit.models import AuditLog
@@ -25,8 +26,8 @@ RAW = "not-me-left-invitation"
 def _invitation(space, sender, **values):
     return StaffInvitation.objects.create(
         makerspace=space, role=space.roles.get(slug="inventory_manager"),
-        email_ciphertext=encrypt_value("new@example.test"), token_digest=digest(RAW), created_by=sender,
-        expires_at=timezone.now() + timedelta(days=2), **values)
+        email_ciphertext=encrypt_value("new@example.test"), created_by=sender,
+        expires_at=timezone.now() + timedelta(days=2), **{"token_digest": digest(RAW), **values})
 
 
 def _alerted(user, mail, capture):  # noqa: F811
@@ -76,7 +77,7 @@ def test_neither_the_click_nor_the_daily_run_takes_an_accepted_role(
     answer = _not_me(token, django_capture_on_commit_callbacks).data
     security_not_me_left.close_all()
     assert answer["staff_to_review"] is True and _held(space, invited), answer
-    listed = security_not_me_left.invited_staff(user)
+    listed = security_not_me_review.invited_staff(user)
     assert [(row["person"], row["space"]) for row in listed] == [(invited.display_name or invited.username, space.name)]
     assert not AuditLog.objects.filter(action="staff_role.revoked", makerspace=space).exists()
 
@@ -90,7 +91,7 @@ def test_a_pause_after_wrong_passwords_lists_nobody(
     token = _token(mail, "security_account_locked")
     _accepted(space, user, invited)
     answer = _not_me(token, django_capture_on_commit_callbacks).data
-    assert answer["staff_to_review"] is False and security_not_me_left.invited_staff(user) == [], answer
+    assert answer["staff_to_review"] is False and security_not_me_review.invited_staff(user) == [], answer
     assert _held(space, invited)
 
 
@@ -104,3 +105,21 @@ def test_a_dead_invitation_does_not_block_a_new_one(monkeypatch):
     second, raw = invitations.issue(user, space.pk, email="new@example.test", roles=["inventory_manager"])
     first.refresh_from_db()
     assert second.pk != first.pk and raw and first.revoked_at
+
+
+def test_later_honest_invitations_are_not_listed_and_a_lost_space_shows_no_name(
+        mail, resets, django_capture_on_commit_callbacks):  # noqa: F811
+    space, user, invited = make_space("left-window"), person("left-window-inviter"), person("left-window-invited")
+    later = person("left-window-later")
+    grant_staff_role(user, space, role_slug="space_manager")
+    token = _alerted(user, mail, django_capture_on_commit_callbacks)
+    _accepted(space, user, invited)
+    _not_me(token, django_capture_on_commit_callbacks)
+    after = _invitation(space, user, role_snapshot=["inventory_manager"], token_digest="b" * 64)
+    grant_staff_role(later, space, role_slug="inventory_manager")
+    StaffInvitation.objects.filter(pk=after.pk).update(accepted_at=timezone.now(), accepted_by=later)
+    assert [row["person"] for row in security_not_me_review.invited_staff(user)] == [
+        invited.display_name or invited.username]
+    MakerspaceMembership.staff_tracks.filter(makerspace=space, user=user).update(status="revoked")
+    [row] = security_not_me_review.invited_staff(user)
+    assert (row["can_remove"], row["person"], row["role"], row["space"]) == (False, "", "", space.name)

@@ -1,0 +1,88 @@
+"""What the signed-in owner is asked to look at after "this wasn't me" (decision 2386). Reads only.
+
+Only invitations of the unsafe time are listed: from the start of the activity until the account was secured, by the
+click or by a password reset before it. Names are shown only for spaces whose staff the owner may manage today, and
+are masked as on the staff list; the other spaces are named so that one of their managers can be asked. The roles
+are the ones held now, with the last time somebody else gave or changed them.
+"""
+
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from rest_framework.exceptions import APIException, PermissionDenied
+
+from apps.accounts import security_not_me_left as left
+
+CHANGES = ("staff_role.granted", "staff_role.changed", "staff_role.restored")
+RESET = "user.password_reset_via_email"
+
+
+def _periods(user):
+    """``(start, end)`` of each unsafe time that a click of the last weeks recorded."""
+    from apps.audit.models import AuditLog
+
+    periods = []
+    for entry in left._entries().filter(actor_id=user.pk, meta__has_key="staff_since",
+                                        created_at__gte=timezone.now() - left.REVIEW_TIME):
+        start = parse_datetime(entry.meta["staff_since"])
+        reset = AuditLog.objects.filter(action=RESET, target_type="accounts.user", target_id=str(user.pk),
+                                        created_at__gt=start, created_at__lt=entry.created_at
+                                        ).order_by("created_at").first()
+        periods.append((start, reset.created_at if reset else entry.created_at))
+    return periods
+
+
+def _may_manage(user, row, membership):
+    """The staff revoke's own rule, asked for today."""
+    from apps.accounts.platform_authority import is_platform_superadmin
+    from apps.accounts.staff_account_policy import require_authority
+    from apps.makerspaces.staff_limits import staff_row_in_scope
+
+    try:
+        require_authority(user, row.makerspace)
+    except (PermissionDenied, APIException):
+        return False
+    return is_platform_superadmin(user) or staff_row_in_scope(user, membership)
+
+
+def _name(user, person, space_id):
+    """As the staff list shows it: masked for a superadmin without a personal-data window."""
+    from apps.accounts.pii_presentation import mask_data, pii_visible
+
+    data = {"person": person.display_name or person.username}
+    if not pii_visible(user, space_id):
+        mask_data(data, ("person",))
+    return data["person"]
+
+
+def _roles(membership):
+    from apps.accounts.rbac_roles import membership_roles
+
+    return ", ".join(role.name for role in membership_roles(membership))
+
+
+def _changed_at(user, membership, accepted_at):
+    from apps.audit.models import AuditLog
+
+    row = AuditLog.objects.filter(action__in=CHANGES, meta__membership_id=membership.pk, created_at__gt=accepted_at
+                                  ).exclude(actor_id=user.pk).order_by("-created_at").first()
+    return row.created_at if row else None
+
+
+def invited_staff(user):
+    periods = _periods(user)
+    if not periods:
+        return []
+    shown, elsewhere = [], {}
+    for row, held in left.given(user, min(start for start, _end in periods)):
+        if not any(start <= row.created_at <= end for start, end in periods):
+            continue
+        place = {"makerspace_id": row.makerspace_id, "space": row.makerspace.name}
+        if not _may_manage(user, row, held):
+            elsewhere[row.makerspace_id] = {**place, "can_remove": False, "membership_id": None, "person": "",
+                                            "role": "", "invited_at": None, "accepted_at": None, "changed_at": None}
+            continue
+        shown.append({**place, "can_remove": True, "membership_id": held.pk,
+                      "person": _name(user, held.user, row.makerspace_id), "role": _roles(held),
+                      "invited_at": row.created_at, "accepted_at": row.accepted_at,
+                      "changed_at": _changed_at(user, held, row.accepted_at)})
+    return shown + list(elsewhere.values())

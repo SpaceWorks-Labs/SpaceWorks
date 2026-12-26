@@ -8,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.security_not_me_left import invited_staff
+from apps.accounts.security_not_me_review import invited_staff
 from apps.accounts.staff_identity import actor_ids_for, is_person
 from apps.admin_api.permissions import active_user
 from apps.audit.models import AuditLog
@@ -51,13 +51,16 @@ class SecurityActivitySerializer(serializers.Serializer):
 
 
 class InvitedStaffSerializer(serializers.Serializer):
-    membership_id = serializers.IntegerField()
     makerspace_id = serializers.IntegerField()
     space = serializers.CharField()
-    person = serializers.CharField()
-    role = serializers.CharField()
-    invited_at = serializers.DateTimeField()
-    accepted_at = serializers.DateTimeField()
+    can_remove = serializers.BooleanField(help_text=(
+        "False where you may not manage staff today: ask a manager of that space; no person or role is given."))
+    membership_id = serializers.IntegerField(allow_null=True)
+    person = serializers.CharField(allow_blank=True, help_text="Masked as on the staff list.")
+    role = serializers.CharField(allow_blank=True, help_text="The roles held now.")
+    invited_at = serializers.DateTimeField(allow_null=True)
+    accepted_at = serializers.DateTimeField(allow_null=True)
+    changed_at = serializers.DateTimeField(allow_null=True, help_text="Somebody else gave or changed the roles since.")
 
 
 class SecurityActivityPageSerializer(serializers.Serializer):

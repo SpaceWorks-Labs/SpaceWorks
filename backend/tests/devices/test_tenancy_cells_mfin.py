@@ -106,7 +106,11 @@ def test_a_foreign_agent_reporting_a_home_job_gets_the_missing_answer_and_the_ho
     assert (bad.status_code, bad.content) == (gone.status_code, gone.content), (bad.content, gone.content)
     # 4b226822e services_integration_reports.py:114-117 uses this reply for an unknown request.
     assert (bad.status_code, str(bad.data["code"])) == (409, "job_unknown"), (bad.status_code, bad.data)
-    assert AuditLog.objects.count() == audits
+    # The agent's own space keeps one refusal record each; nothing is recorded in the home space.
+    refusals = list(AuditLog.objects.order_by("pk")[audits:])
+    assert [(entry.action, entry.makerspace_id) for entry in refusals] == [
+        ("machine_service.agent_report_refused", foreign["space"].pk)] * 2
+    assert [entry.meta["code"] for entry in refusals] == ["job_unknown"] * 2
     attached = home["agent"].post(path(row.pk), body)
     assert (attached.status_code, attached.data["state"]) == (200, "awaiting"), attached.data
     early = home["agent"].post(path(row.pk), {"event": "completed", "external_job_id": "other-run", "actual_minutes": 3,

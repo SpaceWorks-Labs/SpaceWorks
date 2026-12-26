@@ -457,6 +457,11 @@ def test_head_addressed_ack_lease_and_payload_checks(route, monkeypatch):
             reply = _send(client, signer, route, live, probes["correct-lease-extra"])
             assert reply[:2] == (400, "invalid_payload" if adapter_command else {"invalid"}), reply
             reply = _send(client, signer, route, live, probes["correct-lease"])
+            if gate == "machines.integrations" and route.credential == Device.Kind.ADAPTER:
+                # The adapter's own switch is off: the route is unavailable and nothing moves.
+                assert reply[:2] == (404, "not_found"), reply
+                assert DeviceCommand.objects.get(pk=live).status == "leased"
+                continue
             assert reply[:2] == ((200, None) if adapter_command else (409, "printer_conflict")), reply
             if adapter_command:
                 row = AdapterCommand.objects.get(pk=live)

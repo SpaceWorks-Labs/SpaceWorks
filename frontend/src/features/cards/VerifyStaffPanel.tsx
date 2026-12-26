@@ -50,7 +50,7 @@ export function VerifyStaffPanel({ token, onChanged }: { token: string; onChange
       {facts.map(([label, value]) => <div key={label} className="grid gap-0.5"><dt className="text-xs text-muted">{label}</dt><dd className="font-medium text-ink">{value}</dd></div>)}
     </dl>
     <div className="flex flex-wrap gap-2">
-      {/^\/(?![\/\\])[^\\\s]*$/.test(data.member_url) ? <RouteLink className="desk-button min-h-11" href={data.member_url}>
+      {/^\/(?![/\\])[^\\\s]*$/.test(data.member_url) ? <RouteLink className="desk-button min-h-11" href={data.member_url}>
         {has("renew") || has("record_payment") ? t`Open member to renew or record a payment` : t`Open member`}</RouteLink> : null}
       {revokeAction && data.card_state !== "revoked" ? <button type="button" className="desk-button-danger min-h-11" onClick={() => setRevoking(true)}>{t`Revoke card`}</button> : null}
     </div>

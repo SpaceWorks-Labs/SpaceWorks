@@ -3,13 +3,13 @@ import { t } from "@lingui/core/macro";
 import { lazy, Suspense, type ComponentProps, type ComponentType } from "react";
 import { LogoLoader } from "../../components/LogoLoader";
 
-function onDemand<C extends ComponentType<any>>(load: () => Promise<C>) {
+function onDemand<P extends object>(load: () => Promise<ComponentType<P>>) {
   const Loaded = lazy(() => load().then((component) => ({ default: component })));
-  return function OnDemand(props: ComponentProps<C>) {
+  return function OnDemand(props: P) {
     // A panel that is mounted hidden (partner events beside the member's own) must not announce that it loads.
     const hidden = (props as { visible?: boolean }).visible === false;
     return <Suspense fallback={hidden ? null : <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />}>
-      <Loaded {...(props as any)} />
+      <Loaded {...(props as ComponentProps<typeof Loaded>)} />
     </Suspense>;
   };
 }

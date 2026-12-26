@@ -119,6 +119,7 @@ def rich_world(slug):
     w.event = card_event(w.space)
     reg = EventRegistration.objects.create(event=w.event, member=w.mem, name="M", email="m@e.com", phone="1234567890")
     w.ec = EventIdCard.objects.create(event=w.event, makerspace=w.space, registration=reg, person=w.mem,
+                                      printed_name="M",  # as `id_cards.issue` stores it
                                       valid_until=timezone.now() + timezone.timedelta(days=2))
     resolution.get_or_create(w.space, "event_card", actor=w.sm, event=w.event)
     return w

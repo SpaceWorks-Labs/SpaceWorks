@@ -88,7 +88,10 @@ def test_photo_cleanup_requires_a_valid_card_and_cutout_opt_out_remains_availabl
             else:
                 assert pair(missing) == (404, "not_found")
         asked = send(actor, "member-card-photo-cutout", kw, {"consent": True})
-        assert pair(asked) == (400, "invalid") and "Add a photo first" in asked.json()["detail"]
+        if state == "active":
+            assert pair(asked) == (400, "invalid") and "Add a photo first" in asked.json()["detail"]
+        else:  # only a card that is still valid may send a photo to the eraser service
+            assert pair(asked) == (404, "not_found")
         no_use = send(actor, "member-card-photo-cutout", kw, {}, "patch")
         assert no_use.status_code == 400 and "use" in no_use.json()
         assert pair(send(actor, "member-card-photo-cutout", kw, {}, "delete")) == (404, "not_found")  # nothing to discard

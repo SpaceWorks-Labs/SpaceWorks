@@ -51,7 +51,10 @@ def test_no_wallet_update_carries_the_name_of_a_departing_account(kind, monkeypa
 def test_a_queued_eraser_job_sends_nothing_for_a_revoked_card(kind, monkeypatch):
     w = rich_world(f"b17-queued-{kind[:5]}")
     card = _card(w, kind)
-    type(card).objects.filter(pk=card.pk).update(photo_object_key="card-photos/q", photo_size_bytes=5)
+    stored = {"photo_object_key": "card-photos/q", "photo_size_bytes": 5}
+    if kind == "member_card":  # a member card holds its photo and the consent for it together
+        stored |= {"photo_content_type": "image/png", "photo_consent_at": timezone.now(), "photo_consent_version": "v1"}
+    type(card).objects.filter(pk=card.pk).update(**stored)
     row = CardPhotoCutout.objects.create(makerspace=w.space, requested_by=w.sm, source_key="card-photos/q",
                                          **{kind: card})
     revoked = {"member_card": {"revoked_at": timezone.now()}, "programme_card": {"status": "revoked"},
